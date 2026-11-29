@@ -192,6 +192,13 @@ diapositiva es una promoción `[Repo]`:
 - **Dónde se lee:** GA4 › Informes › Monetización › Promociones, por nombre
   de promoción: vistas, clics y su porcentaje. Un evento nuevo tarda ~24 h en
   aparecer.
+- **En vivo desde el 2026-11-28 a las ~21:40** (Cloud Run
+  `storefront-html-00134-r4g`, fuente `core-bd840ef617e2.server-28748b383f59`).
+  Comprobado en vinabike.cl con Chrome real, pantalla de teléfono y Analytics
+  bloqueado para no contar la visita: al cargar sale la vista de «En bici a
+  Lo Vásquez» (`carrusel_1`), al girar a la tercera la de «Servicios», y al
+  tocar su botón el clic con «Agenda por WhatsApp» `[Prod 2026-11-28]`. Lo
+  anterior a esa hora no existe en GA4: no es retroactivo.
 - **Sigue sin medirse** un bloque de la portada que no es carrusel ni lista
   de productos (categorías, marcas, una imagen con enlace). Las listas de
   productos ya mandan `view_item_list` y `select_item`.
