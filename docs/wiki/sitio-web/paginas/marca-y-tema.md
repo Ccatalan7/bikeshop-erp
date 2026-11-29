@@ -735,6 +735,32 @@ Lo que costó tiempo:
   herramientas viven en `build/instagram-lo-vasquez/herramientas/` (git la
   ignora), con el tablero de antes y el de después.
 
+**Segunda vuelta, el mismo día (versión 90).** El dueño, sobre la prueba: «ese
+número no llama mucho la atención, para la gente no significa mucho»; de
+«Desde Viña del Mar, con 530 m de subida», «lo mismo… datos técnicos que son
+como medio datos freak»; y de la foto, «lo único que se ve es el santuario,
+pero casi ni se nota ninguna bicicleta, ningún ciclista» `[Dueño 2026-11-29]`.
+Ofreció él mismo la salida: «hacer que ese sea el CTA ahí al medio… un botón
+bonito, resaltado, así como con ese efecto de amanecer». Quedó así:
+
+- **Sin cifras en la portada**: salieron el «36 km», los 530 m y el punto más
+  alto. En su lugar, una frase para quien va («¿Vas este año? Ruta, qué llevar
+  y bici lista.») y un botón con los colores del amanecer («Desliza y
+  prepárate»). Las cifras siguen en la imagen de la ruta, que es donde se
+  buscan.
+- **La foto, a su tamaño y más arriba**, con los cerros 90 px más abajo: el
+  ciclista de espaldas con su bici cargada queda al centro, contra el
+  resplandor, y las bicis estacionadas a la derecha. Con la foto a 1,2 la
+  torre y las ruedas no cabían juntas sobre los cerros.
+- **La gente lleva su propia copia, más clara** (`brightness(.85)`) que la de
+  la torre (`.63`): subir todo junto dejaba el santuario más fuerte, que era
+  justo la queja.
+- **El botón no puede tapar el casco**: se midió dónde cae la cabeza del
+  ciclista antes de fijar el ancho del botón.
+
+También dijo «te estáis demorando mucho en todos los cambios»: un ajuste a una
+pieza ya armada se dibuja, se mira una vez y se sube.
+
 ## Trampas
 
 - Un color o una fuente escrita en el código del sitio: rompe el multi-empresa y
