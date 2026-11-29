@@ -318,6 +318,8 @@ Antes, entre 900 y ~1046 px la primera línea quedaba bajo el encabezado, entre 
 - Capa de texto: «Inclinación» (`skew`) y tamaño hasta 240. Capa de botón: «Ícono» (WhatsApp o flecha), «Subrayado» y, en los de aspecto propio, «Tamaño del texto» y «Peso».
 - De cada diapositiva se descargan sólo las imágenes de la composición que se ve (antes, las de escritorio y las de teléfono juntas), y la primera imagen de la primera diapositiva va con prioridad.
 
+**El título de una diapositiva es también su nombre en Analytics (2026-11-28).** La capa marcada «Es el título de la diapositiva» (o el campo «Título» de una diapositiva simple) nombra la promoción con que Google Analytics cuenta sus vistas y sus clics; cambiarlo la renombra desde ese día ([medición](medicion.md#las-diapositivas-como-promociones-2026-11-28)).
+
 La portada usa todo esto desde el 2026-11-27: siete diapositivas (Lo Vásquez, bicicletas de niño, Servicios, Maxxis, horquillas RockShox, cassette XS-1270 y accesorios) con 181 capas, en 1.440 × 750 y 390 × 750. Comprobado en vivo a 360, 390, 768, 1.024, 1.280, 1.440 y 1.920 px (alto 692, 750, 750, 533, 667, 750 y 750), tocando una barra y dejando que avance solo `[Prod 2026-11-27]`. El contenido revisado, sus 53 imágenes y el guion que lo aplica o lo devuelve están en `scripts/website/campaigns/inicio_carrusel_2026_11.md`; cómo pasa a capas un marco aprobado en Claude Design, en [marca-y-tema](marca-y-tema.md#del-lienzo-al-sitio-2026-11-27).
 
 **El catálogo del lienzo es el del cliente (2026-10-07).** Editar cargaba su

@@ -3950,6 +3950,110 @@ void main() {
       },
     );
 
+    // Nothing told whether anyone saw or touched a slide (2026-11-28: «¿esos
+    // banners ya tienen visitas?» could only be answered by the visits to
+    // the pages they lead to). Each slide is a promotion Google Analytics
+    // counts, named by the title its editor shows.
+    test('each slide carries what Google Analytics counts of it as a '
+        'promotion', () async {
+      final html = await (await _get(
+        _FakeReads(
+          homeRow: home(blocks),
+          shell: shell,
+          products: [_product(), second],
+        ),
+        '/',
+      )).readAsString();
+      expect(html, contains('data-promo-id="taller-de-bicicletas"'));
+      expect(html, contains('data-promo-name="Taller de bicicletas"'));
+      expect(html, contains('data-promo-slot="carrusel_1"'));
+      // The second one is drawn as layers and none is marked as its title:
+      // the «Cámaras» it stored before its layers is not on any control.
+      expect(html, contains('data-promo-id="diapositiva-2"'));
+      expect(html, contains('data-promo-name="Diapositiva 2"'));
+      expect(html, contains('data-promo-slot="carrusel_2"'));
+      expect(html, isNot(contains('data-promo-name="Cámaras"')));
+      // Seen once it is on show and in sight; opened by any of its links.
+      expect(html, contains("track('view_promotion', promotionOf(slide))"));
+      expect(html, contains("track('select_promotion', promo)"));
+      expect(html, contains("carousel.addEventListener('car:shown', view)"));
+    });
+
+    test('a slide is named by the title its editor shows', () {
+      // A plain slide: its «Título».
+      expect(carouselSlidePromotion({'title': ' En bici a Lo Vásquez '}, 0), {
+        'data-promo-id': 'en-bici-a-lo-vasquez',
+        'data-promo-name': 'En bici a Lo Vásquez',
+        'data-promo-slot': 'carrusel_1',
+      });
+      // A slide drawn as layers: the layer marked «Es el título de la
+      // diapositiva», whatever lines it is written in, not the title the
+      // slide stored before it had layers.
+      final layered = {
+        'title': 'Horquillas RockShox',
+        'useComposition': true,
+        'elements': [
+          {'id': 'k', 'type': 'text', 'text': 'Desde \$511.990'},
+          {'id': 'i', 'type': 'image', 'imageUrl': 'https://example.invalid/f'},
+          {
+            'id': 'h',
+            'type': 'text',
+            'text': 'Horquillas\nde aire',
+            'heading': true,
+          },
+          // The same title in the phone's composition.
+          {'id': 'h2', 'type': 'text', 'text': 'Horquillas', 'heading': true},
+        ],
+      };
+      expect(carouselSlideTitle(layered), 'Horquillas de aire');
+      expect(carouselSlidePromotion(layered, 4), {
+        'data-promo-id': 'horquillas-de-aire',
+        'data-promo-name': 'Horquillas de aire',
+        'data-promo-slot': 'carrusel_5',
+      });
+    });
+
+    test('a slide without a title is a promotion named by its place', () {
+      for (final slide in <Map<String, dynamic>>[
+        {'title': '  '},
+        {},
+        // Layers and none marked as the title.
+        {
+          'title': 'Nuevo Slide',
+          'elements': [
+            {'id': 't', 'type': 'text', 'text': 'Oferta'},
+          ],
+        },
+        // The title layer is empty.
+        {
+          'useComposition': true,
+          'elements': [
+            {'id': 't', 'type': 'text', 'text': ' ', 'heading': true},
+          ],
+        },
+      ]) {
+        expect(carouselSlidePromotion(slide, 2), {
+          'data-promo-id': 'diapositiva-3',
+          'data-promo-name': 'Diapositiva 3',
+          'data-promo-slot': 'carrusel_3',
+        }, reason: '$slide');
+      }
+      // Only signs: no address can be made of it, the name stays.
+      expect(carouselSlidePromotion({'title': '¡¡!!'}, 0), {
+        'data-promo-id': 'diapositiva-1',
+        'data-promo-name': '¡¡!!',
+        'data-promo-slot': 'carrusel_1',
+      });
+    });
+
+    test('a very long title is cut where Analytics would cut it', () {
+      final long = List.filled(30, 'bici').join(' ');
+      final promo = carouselSlidePromotion({'title': long}, 0);
+      expect(promo['data-promo-name']!.length, lessThanOrEqualTo(100));
+      expect(promo['data-promo-name'], startsWith('bici bici'));
+      expect(promo['data-promo-id']!.length, lessThanOrEqualTo(100));
+    });
+
     test(
       'draws every block under the header that floats over the first',
       () async {

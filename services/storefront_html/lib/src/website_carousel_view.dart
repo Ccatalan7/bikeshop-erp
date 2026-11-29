@@ -7,6 +7,7 @@ import 'package:vinabike_public_core/modules/website/models/website_canvas_respo
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 
 import 'block_composition.dart';
 import 'css_values.dart';
@@ -27,6 +28,54 @@ List<(int, Map<String, dynamic>)> _storedSlides(Map<String, dynamic> data) => [
     for (final (index, slide) in slides.indexed)
       if (slide is Map) (index, Map<String, dynamic>.from(slide)),
 ];
+
+/// A slide's title as whoever edits it set it: on a slide drawn as layers,
+/// the text of the layer marked «Es el título de la diapositiva»; on a plain
+/// one, its «Título». A layered slide still stores the `title` it had before
+/// its layers, which no control shows any more: that one is not read.
+String carouselSlideTitle(Map<String, dynamic> slide) {
+  String clean(Object? raw) =>
+      (raw ?? '').toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (!carouselSlideUsesComposition(slide)) return clean(slide['title']);
+  final layers = slide['elements'];
+  if (layers is List) {
+    for (final layer in layers) {
+      if (layer is Map && layer['heading'] == true) {
+        final text = clean(layer['text']);
+        if (text.isNotEmpty) return text;
+      }
+    }
+  }
+  return '';
+}
+
+/// What Google Analytics counts of a slide as a promotion of the store
+/// (`view_promotion` when it is on show, `select_promotion` when one of its
+/// links is opened; the store script reads these): the slide's title names
+/// it ([carouselSlideTitle]), so a report reads «En bici a Lo Vásquez» and
+/// whoever edits the title in the editor renames the promotion. Its place in
+/// the carousel is the slot. A slide without a title is named by its place.
+/// Analytics keeps 100 characters of a value: a longer title is cut here, so
+/// the id and the name stay the same ones.
+Map<String, String> carouselSlidePromotion(
+  Map<String, dynamic> slide,
+  int index,
+) {
+  final title = carouselSlideTitle(slide);
+  final name = title.isEmpty
+      ? 'Diapositiva ${index + 1}'
+      : String.fromCharCodes(title.runes.take(100)).trim();
+  // A name of signs alone has no letter to make an address of
+  // (`productUrlSlug` would answer its own «producto»): its place does.
+  final lettered = productUrlSlug('x $name') != 'x';
+  return {
+    'data-promo-id': lettered
+        ? productUrlSlug(name)
+        : 'diapositiva-${index + 1}',
+    'data-promo-name': name,
+    'data-promo-slot': 'carrusel_${index + 1}',
+  };
+}
 
 /// A slide drawn as layers (`websiteCarouselSlideUsesComposition`).
 bool carouselSlideUsesComposition(Map<String, dynamic> slide) =>
@@ -347,6 +396,7 @@ class CarouselBlockView extends StatelessComponent {
       ].join(' '),
       attributes: {
         'data-slide': '$index',
+        ...carouselSlidePromotion(slide, index),
         'role': 'group',
         'aria-roledescription': 'diapositiva',
         'aria-label': '${index + 1} de $count',

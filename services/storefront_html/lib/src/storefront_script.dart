@@ -285,6 +285,58 @@ const storefrontScript = r'''
     track('select_item', { item_list_id: list.dataset.listId, item_list_name: list.dataset.listName, items: [listItem(list, a, listCards(list).indexOf(a))] });
   });
 
+  // A carousel's slides are the store's own promotions
+  // (`.car-slide[data-promo-id]`, named by the slide's title):
+  // `view_promotion` for the slide on show while at least half the carousel
+  // is in sight and the tab is the one being looked at, once per page for
+  // each slide, and `select_promotion` when one of its links is opened,
+  // with the words of the link. Until 2026-11-28 nothing told whether
+  // anyone saw or touched a slide: the only trace was a visit to the page a
+  // slide leads to. The promotion travels as the event's item too, which is
+  // what Analytics' own promotions report counts.
+  function promotionOf(slide) {
+    var promo = {
+      promotion_id: slide.dataset.promoId,
+      promotion_name: slide.dataset.promoName,
+      creative_slot: slide.dataset.promoSlot
+    };
+    promo.items = [{
+      item_id: promo.promotion_id,
+      item_name: promo.promotion_name,
+      promotion_id: promo.promotion_id,
+      promotion_name: promo.promotion_name,
+      creative_slot: promo.creative_slot
+    }];
+    return promo;
+  }
+  [].forEach.call(document.querySelectorAll('[data-car]'), function (carousel) {
+    var seen = {}, inSight = false;
+    function view() {
+      if (!inSight || document.visibilityState !== 'visible') return;
+      var slide = carousel.querySelector('.car-slide.on[data-promo-id]');
+      // By its place: two slides may carry the same title.
+      if (!slide || seen[slide.dataset.promoSlot]) return;
+      seen[slide.dataset.promoSlot] = true;
+      track('view_promotion', promotionOf(slide));
+    }
+    carousel.addEventListener('car:shown', view);
+    document.addEventListener('visibilitychange', view);
+    if (typeof IntersectionObserver !== 'function') { inSight = true; view(); return; }
+    new IntersectionObserver(function (entries) {
+      inSight = entries[entries.length - 1].intersectionRatio >= 0.5;
+      view();
+    }, { threshold: [0, 0.5, 1] }).observe(carousel);
+  });
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('a[href]');
+    var slide = link && link.closest('.car-slide[data-promo-id]');
+    if (!slide) return;
+    var promo = promotionOf(slide);
+    promo.creative_name = (link.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) ||
+      link.getAttribute('aria-label') || '';
+    track('select_promotion', promo);
+  });
+
   function itemOf(el) {
     return {
       item_id: el.dataset.itemId,

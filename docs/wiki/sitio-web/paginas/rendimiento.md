@@ -292,7 +292,10 @@ siguiente con el puntero sobre el enlace:
   deslizar cerca de él; los demás lo ignoran. Sólo se lee, no se dibuja
   (`prerender` correría los scripts de medición antes de la visita). Quedan
   fuera carro, checkout, cotización, pedido y cuenta. La respuesta se usa
-  aunque la página diga `private, no-cache`.
+  aunque la página diga `private, no-cache`. En los registros de Cloud Run un
+  adelanto se ve igual que una visita: desde ese día los pedidos por página
+  cuentan de más, y las visitas se leen en GA4
+  ([medición](medicion.md#trampas)).
 - **Las conexiones a Supabase duran 30 s (2026-11-28).** Una pregunta por una
   conexión nueva tardó 348 ms y por una abierta ~30 ms. A 10 s, la tienda
   con poca gente pagaba la conexión en cada visita; el borde de Supabase las

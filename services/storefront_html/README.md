@@ -83,6 +83,14 @@ del Llavero de macOS (`Vinabike ERP Supabase publishable key`) o de
 lo hace Firebase. Con `.claude/launch.json` se abre con `preview_start`
 (`storefront-html`); no recarga solo: se reinicia tras cada cambio.
 
+Un agente lo abre **siempre** con `preview_start` y lo cierra con
+`preview_stop`, nunca desde Bash con `&`. El candado del repo bloquea las
+señales a procesos, así que un servidor abierto desde Bash no lo puede cerrar
+el agente que lo abrió: queda ocupando el puerto 4325, el siguiente
+`preview_start` se va al 4326 sin avisar más que en su respuesta, y cualquier
+herramienta que apunte al 4325 lee el código viejo hasta que el dueño lo
+cierra o reinicia el Mac. Pasó el 2026-11-28.
+
 ## Pruebas y medición
 
 ```bash

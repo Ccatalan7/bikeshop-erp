@@ -2,9 +2,9 @@
 titulo: Medición (GA4, píxel de Meta y consolas)
 resumen: qué eventos manda la tienda a Google Analytics, con qué datos, qué falta del embudo recomendado, cómo leer las consolas y el seguimiento diario de la presencia en Google dentro del ERP
 fuentes: [ga4, consolas-google, repositorio, web-dev]
-archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
+archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
 tablas: [website_settings, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs]
-revisado: 2026-11-24
+revisado: 2026-11-28
 ---
 
 # Medición (GA4, píxel de Meta y consolas)
@@ -96,6 +96,8 @@ carro que se arma para mirar se borra después de su `localStorage`. En
 | `add_to_cart` | se agrega al carrito | `currency`, `value` (precio × cantidad), `items` |
 | `view_item_list` | se muestra una lista de tarjetas: el catálogo y sus categorías (`productos`, `servicios` o el id de la categoría), un bloque de productos (`bloque-<id>`), los relacionados (`relacionados`), una capa de producto del lienzo (`lienzo-<id>`); una copia que una banda esconde no cuenta | `item_list_id`, `item_list_name` (el título que ve el cliente), `items` con su `index` |
 | `select_item` | se abre una tarjeta de esas listas; en el buscador del encabezado, un producto o servicio sugerido (`item_list_id` `buscador`) | lo mismo, con la tarjeta abierta |
+| `view_promotion` | una diapositiva de un carrusel está puesta mientras al menos la mitad del carrusel se ve y la pestaña es la que se mira; cada diapositiva cuenta una vez por página (HTML, 2026-11-28) | `promotion_id` (el título de la diapositiva escrito como dirección: `en-bici-a-lo-vasquez`), `promotion_name` (el título), `creative_slot` (`carrusel_1` para la primera) y un `items` con lo mismo |
+| `select_promotion` | se abre un enlace de una diapositiva (HTML, 2026-11-28) | lo mismo, más `creative_name`: el texto del enlace («Ver la ruta y qué llevar») |
 | `search` | el buscador del encabezado se envía o se pide «Ver los N productos» (HTML, 2026-10-24) | `search_term` |
 | `view_cart` | `/carrito` muestra sus líneas (una vez por visita) | `currency`, `value`, `items` |
 | `add_to_cart` / `remove_from_cart` | en `/carrito`, una unidad más o menos, una línea eliminada, o «Agregar» en «Te puede faltar» (2026-10-24) | `currency`, `value`, `items` con la cantidad que cambió |
@@ -129,12 +131,6 @@ lista al medio de pago. `ga4_commerce_events.dart` (Flutter) no los manda: la
 app ya no dibuja esas páginas a un cliente `[Repo]`. Al ver los informes, un
 evento nuevo tarda ~24 h en aparecer.
 
-**La portada no se mide (2026-11-01).** Ni las diapositivas del carrusel ni
-los bloques mandan `view_promotion` o `select_promotion`, los eventos que GA4
-recomienda para promociones internas. Por eso no se sabe si alguien toca la
-portada: en 30 días hubo 290 visitas desde Chile, 14 contactos y 1 compra web
-`[Prod 2026-11-01]` ([pendientes](estado-y-pendientes.md)).
-
 **El embudo del ERP suma veces, no personas (2026-11-11).** La recolección
 guarda seis eventos (`view_item_list`, `view_item`, `add_to_cart`,
 `begin_checkout`, `purchase`, `contact`) y Presencia en internet suma sus
@@ -153,6 +149,68 @@ subieron el costo de Hosting ([publicación](publicacion-y-despliegue.md#costo-d
 y es lo que permite que ChatGPT recomiende fichas. El pedido web real del
 11-nov (WEB-26-00022, corona Deckas 38T) es de una ficha con 3 visitas desde
 ChatGPT y 0 clics desde Google `[Consola 2026-11-11]` `[Prod 2026-11-11]`.
+
+## Las diapositivas como promociones (2026-11-28)
+
+Corrige «la portada no se mide» (2026-11-01). Hasta ese día ni las
+diapositivas del carrusel ni los bloques mandaban `view_promotion` o
+`select_promotion`, los eventos que GA4 recomienda para promociones internas
+`[GA]`: en 30 días hubo 290 visitas desde Chile, 14 contactos y 1 compra web
+`[Prod 2026-11-01]`, y no se sabía si alguien tocaba la portada. Cuando el
+dueño preguntó si los siete banners nuevos «ya tienen visitas»
+`[Dueño 2026-11-28]`, la respuesta salió por descarte y costó media hora:
+vistas de cada destino por ciudad en GA4, registros de Cloud Run, Search
+Console y los textos de WhatsApp de cada botón. Desde entonces cada
+diapositiva es una promoción `[Repo]`:
+
+- **La nombra su título, el que se edita en el editor.** En una diapositiva
+  por capas es el texto de la capa marcada «Es el título de la diapositiva»
+  (la misma marca que la vuelve `h2` para Google); en una simple, su campo
+  «Título». `carouselSlideTitle` y `carouselSlidePromotion`
+  (`website_carousel_view.dart`) lo escriben en la diapositiva como
+  `data-promo-id` (el título como dirección), `data-promo-name` y
+  `data-promo-slot` (su lugar: `carrusel_1`). Una diapositiva por capas
+  guarda además el `title` que tenía antes de las capas, y ningún control lo
+  muestra: no se lee, ni tampoco el `campaignKey` que dejan los guiones de
+  campaña. Sin capa de título se llama «Diapositiva N», por su lugar. En vivo
+  las siete tienen su marca: «En bici a Lo Vásquez», «Bicicletas para niños»,
+  «Servicios», «Neumáticos Maxxis», «Horquillas», «XS-1270» y «Luces,
+  candados y bombines» `[Prod 2026-11-28]`.
+- **Una vista** es la diapositiva puesta mientras al menos la mitad del
+  carrusel está a la vista y la pestaña es la que se mira, una vez por página.
+  Un carrusel que gira solo suma una vista por cada diapositiva que alcanzó a
+  mostrarse; la que pasó con el cliente más abajo en la página, o con la
+  pestaña atrás, no cuenta. Al volver, cuenta la que esté puesta.
+- **Un clic** es cualquier enlace de la diapositiva; `creative_name` dice
+  cuál, porque una diapositiva puede llevar dos botones. Si el enlace saca a
+  WhatsApp, sale además el `contact` de siempre.
+- **Lleva `items`.** GA4 exige `items` en `view_promotion`, y sin él el
+  informe de promociones no cuenta el evento; cada ítem necesita `item_id` o
+  `item_name` `[GA]`. Una diapositiva no siempre vende un producto, así que
+  el ítem es la promoción misma (id y nombre de la promoción). El texto del
+  enlace baja del evento al ítem, que es como GA4 lo hereda.
+- **Dónde se lee:** GA4 › Informes › Monetización › Promociones, por nombre
+  de promoción: vistas, clics y su porcentaje. Un evento nuevo tarda ~24 h en
+  aparecer.
+- **Sigue sin medirse** un bloque de la portada que no es carrusel ni lista
+  de productos (categorías, marcas, una imagen con enlace). Las listas de
+  productos ya mandan `view_item_list` y `select_item`.
+
+**El primer día de las siete diapositivas, por descarte (2026-11-28).** En
+vivo desde el 27-nov a las 20:36. GA4 del 27 y 28: 126 vistas de 43 usuarios
+en todo el sitio; la portada 48, de ellas 31 de Seattle (nosotros), 5 de
+Santiago (3 personas) y 4 de Viña del Mar (3 personas); la guía de Lo Vásquez
+5, todas de Seattle. Desde que la guía existe (18-nov): 6 vistas de Seattle y
+2 de clientes (Santiago, 2 min 26 s; Viña del Mar, 55 s) `[Consola 2026-11-28]`.
+Search Console no tenía datos de la guía en los 28 días al 26-nov y mostró 8
+apariciones en las últimas 24 horas, lugar medio 7,6 y 0 clics
+`[Consola 2026-11-28]`. En Cloud Run, 78 pedidos a los destinos de las
+diapositivas: 53 de robots y, de los 25 de navegador, uno solo que no es
+nuestro ni un adelanto de Chrome: una entrada a la guía desde Google, de un
+teléfono, el 28 a las 18:42. Ninguno de los 59 mensajes de WhatsApp recibidos
+trae el texto de un botón `[Prod 2026-11-28]`. Con unas 6 personas de Chile
+en la portada en dos días, cero clics no dice nada de las diapositivas:
+faltan visitas a la portada, no medición.
 
 ## Eventos clave
 
@@ -265,6 +323,25 @@ Viñabike (`/u/2`); trampas y mediciones archivadas en la
   el script en Node y falla con el selector anterior. En vivo desde el
   2026-11-24 (Cloud Run `storefront-html-00129-br6`, fuente `core-d8dbb8163714.server-5e9f5a3aa15d`; en vivo la portada tiene 6 botones de tarjeta y ningún producto propio, y la ficha sigue midiendo su sección) `[Repo]`. Lo contado antes no se corrige: para
   comparar con fechas anteriores, descontar esa cámara.
+- **Contar visitas con los registros del servidor (desde el 2026-11-28).**
+  Chrome pide la página de un enlace antes del clic (`speculationrules`,
+  [rendimiento](rendimiento.md)): en los registros de Cloud Run un pedido que
+  viene del propio sitio ya no es una visita, y el destino de la primera
+  diapositiva aparece pedido por teléfonos que nunca lo abrieron. Un adelanto
+  no corre la medición, así que las visitas se leen en GA4 y los clics de una
+  diapositiva en `select_promotion`.
+- **Una promoción se llama como el título de su diapositiva.** Cambiar el
+  título en el editor parte el informe en dos promociones: para un período
+  que cruza el cambio se suman las dos o se mira por `creative_slot` (el
+  lugar en el carrusel). Y una diapositiva por capas sin capa de título se
+  llama por su lugar: al reordenar, «Diapositiva 3» pasa a ser otra. Se
+  arregla marcando su título en el editor, no en el código.
+- **Nombrar la promoción con un dato que el editor no muestra.** La primera
+  versión leía `title` de cada diapositiva; en una por capas ese campo queda
+  escondido (el panel muestra las capas), así que el dueño no habría podido
+  renombrarla, y dos diapositivas nuevas habrían salido las dos como «Nuevo
+  Slide» y contado como una. Se vio antes de publicar, al buscar el control
+  que edita el nombre. Las vistas se cuentan por lugar, no por nombre.
 - Un evento con nombre propio no entra a los informes de comercio de GA4.
 - Medir rendimiento con el LCP del navegador en una página Flutter.
 - Leer en el servidor una cookie que puso la página: detrás de Firebase Hosting
@@ -282,6 +359,15 @@ Viñabike (`/u/2`); trampas y mediciones archivadas en la
   (portal) y `test/widgets/website_presence_page_test.dart`.
 
 - Eventos: `ga4_commerce_events.dart` (y `ga4_bridge_web.dart` que llama a `gtag`).
+- Promociones: `carouselSlidePromotion` de `website_carousel_view.dart` (los
+  atributos de cada diapositiva) y el tramo de `storefront_script.dart` que
+  manda `view_promotion` y `select_promotion`.
+  `test/unit/storefront_html_promotion_contract_test.dart` carga el script en
+  Node y recorre una visita: a la vista, gira, pestaña atrás, enlace abierto.
+- `test/unit/site_wiki_contract_test.dart` lee también los eventos que mandan
+  los scripts de la tienda HTML (`track('…')` y `measure('…')`) y falla si
+  uno no está en la tabla de arriba (2026-11-28; antes sólo leía los de
+  Flutter, que ya no dibuja esas páginas a un cliente).
 - Compra en la tienda HTML: `measurePurchase` de `order_page_script.dart`, que
   sólo corre si la pestaña tiene el acceso al pedido (Trampas).
 - Informe «Viñabike en Google»: `scripts/knowledge/informe_google.sql` arma las

@@ -41,6 +41,24 @@ void main() {
         .map((match) => match.group(1)!)
         .toSet();
     expect(events, isNotEmpty);
+    // La tienda HTML, que es la que ve un cliente desde el 2026-10-07, manda
+    // los suyos desde los scripts de sus páginas: `track('…')` y
+    // `measure('…')`. Hasta el 2026-11-28 esta prueba sólo leía los de
+    // Flutter, y un evento nuevo del sitio podía nacer sin su fila.
+    final storeEvents = Directory('services/storefront_html/lib/src')
+        .listSync()
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .expand(
+          (file) => RegExp(r"\b(?:track|measure)\('([a-z_]+)'")
+              .allMatches(file.readAsStringSync())
+              .map((match) => match.group(1)!),
+        )
+        .toSet();
+    // Si los scripts dejan de llamarse así, esta lista queda vacía en
+    // silencio: se comprueba con eventos que existen desde el principio.
+    expect(storeEvents, containsAll(['view_item', 'view_cart', 'purchase']));
+    events.addAll(storeEvents);
     final wiki = page('medicion');
     final missing = events.where((event) => !wiki.contains('`$event`')).toList()
       ..sort();

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-slide-promotions",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "title": "El sitio cuenta las vistas y clics de cada banner",
+  "summary": "Antes no había cómo saber si alguien veía o tocaba un banner de la portada: sólo quedaban las visitas a la página de destino. Ahora cada diapositiva llega a Google Analytics como una promoción con el nombre de su título, con sus vistas y los clics en cada uno de sus botones.",
+  "items": [
+    "Google Analytics cuenta por banner de la portada: cuántas veces se vio cada diapositiva y cuántas se tocó, con el nombre de su título."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/website_carousel_view.dart",
+      "sha256": "24daacbfc035d2de2fbd8b968078d770ddd2b29e5704ac191261daccab8bd7ed"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_script.dart",
+      "sha256": "7f22fe28ff7817bafd959b6c3e7102f93121fe6ed5f7c1f40350c145b4f9532b"
+    },
+    {
+      "path": "services/storefront_html/lib/storefront_html.dart",
+      "sha256": "e16996d10b241c500817577daeaf5cc0f5cdcf837f761f7d4dc19f30395c79d9"
+    },
+    {
+      "path": "services/storefront_html/README.md",
+      "sha256": "d0c7720a1dcab404009e0a12cabdac152a690737449672777af62ff568fe7cd0"
+    }
+  ]
+}
