@@ -4,7 +4,7 @@ resumen: cómo lee Google una tienda hecha en Flutter, qué hace Viñabike para 
 fuentes: [google-search-central, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/site_layout.dart, services/storefront_html/lib/src/catalog_page_model.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, lib/public_store/services/crawler_semantics.dart, lib/public_store/widgets/public_link_semantics.dart, lib/modules/website/services/website_seo_center_service.dart, lib/modules/website/pages/seo_settings_page.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart]
 tablas: [website_settings, website_pages, products, product_categories]
-revisado: 2026-11-28
+revisado: 2026-11-29
 ---
 
 # SEO técnico
@@ -47,6 +47,8 @@ Viñabike le da a Google tres cosas que no dependen de Flutter `[Repo]`:
 
 ## Sitemap
 
+1.395 URL el 2026-11-29, con 58 categorías y 8 páginas por medida; Search
+Console lo leyó ese día `[Prod 2026-11-29]` `[Consola 2026-11-29]`. Antes,
 1.323 URL el 2026-10-29 (1.238 fichas, 70 categorías, 6 guías, 8 páginas y la
 portada; Google lo leyó el 28-oct) `[Prod 2026-10-29]`. Antes, 1.315 URL el 2026-10-03, todas con `lastmod`: la portada, 8 páginas (`/productos`,
 `/servicios` y las seis fijas: contacto, nosotros, términos, privacidad,
@@ -241,6 +243,7 @@ Medido en `web_presence_*`; el detalle está en la [ficha de consolas](../fuente
   modelos, mínimo de tarjetas), se cambia en la misma tarea
   `isSeoListingStockEligible` y `buildCanonicalCategorySeoProjections`, y se
   compara la lista de categorías del sitemap con el `robots` de la tienda.
+  Publicado el 2026-11-29 (`9b583546f`): 58 categorías en vivo.
   Contar productos en vez de tarjetas habría metido a «Protectores» (seis
   rodilleras, dos modelos, `noindex` en la tienda) `[Prod 2026-11-28]`.
 - **Una tabla sin permisos no se lee por REST ni con la clave de servicio.**

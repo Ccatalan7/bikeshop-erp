@@ -2,7 +2,7 @@
 titulo: Consolas de Google (Search Console, GA4, Merchant)
 resumen: lo que Google dice del sitio, medido con fecha; cómo entrar y cómo no leerlas mal
 tipo: interna
-revisado: 2026-11-28
+revisado: 2026-11-29
 ---
 
 # Consolas de Google `[Consola]`
@@ -63,6 +63,7 @@ permiso.
 | 2026-11-24 | Merchant Center | sin cambios: «Información engañosa», suspendida y sin más revisiones (la del 27-dic-2025 fue la última); 56 productos, 0 aprobados. Estadísticas › Resumen, 28 días: clics de producto 0; clics orgánicos a la tienda online 190 (+48,4 %) y al local 20 (−31,0 %). Search Console ofrece asociar esa cuenta («Merchant opportunities»): no se asocia una cuenta suspendida |
 | 2026-11-24 | Base | reseñas 44 (4,6), 43 el 15-nov; pedidos de reseña por WhatsApp del 5 al 24-nov: 42 enviados y 14 omitidos, 17 de ellos desde el 15-nov, que trajeron una sola reseña. Pedidos web reales: siguen 2, el último WEB-26-00022 del 11-nov. Informe actualizado en el mismo artifact |
 | 2026-11-28 | GA4 (interfaz, 21→29-nov, todo el sitio), Search Console y base | Las bicis de niño a una semana de publicadas. Categoría «Bicicletas»: 13 vistas de 10 personas (Santiago 4, Viña del Mar 4, Los Ángeles 2, Maipú 1, Mendoza 1, Seattle 1), unos 10 s cada una; ninguna visita empezó ahí: llegaron por el menú, en visitas que venían de Google (8 vistas, 7 personas), ChatGPT (3) y Bing (2). «Bicicletas para niños»: 0. Las 11 fichas: 1 vista (Crown aro 24 gris, Los Ángeles, 1 min 31 s). Ninguna bici al carro y ningún pedido web desde el 21-nov. Search Console (21→27-nov): 10 apariciones y 0 clics (categoría 4, Crown 24 roja 4, Chipmunk 12 azul 1, Freestyle 16 roja 1). Indexación: «Bicicletas» indexada (leída el 22-nov, «sin sitemap de referencia»), «Bicicletas para niños» «URL is unknown to Google», 5 de 11 fichas indexadas (una por modelo) y 6 «descubiertas, sin indexar». La causa, en [seo-tecnico](../paginas/seo-tecnico.md#trampas) |
+| 2026-11-29 | Search Console (interfaz) | Sitemap reenviado tras publicar el arreglo: «Success», leído el mismo día, 1.395 páginas descubiertas (1.387 el 28-nov). Indexación pedida y aceptada para `/productos/categoria/bicicletas-para-ninos` y seis fichas de Royal Baby (Crown 24 gris, Crown 20 gris y verde, Freestyle 16 amarilla y azul, Chipmunk 12 rosa); antes del pedido, tres decían «URL is unknown to Google» y cuatro «Discovered - currently not indexed» |
 
 Las cifras de la base del informe «Viñabike en Google» salen de
 `scripts/knowledge/informe_google.sql`: ventanas, meses, semanas, indexación,
@@ -168,6 +169,16 @@ crecieron» y «Qué páginas traen los clics» salía con «—», porque el ar
   El 2026-10-24 a las 02:16 (Chile) la sexta pedida seguida dio «Quota
   Exceeded»: la cuota puede ser menor que 10, o contar pedidos de las 24 h
   anteriores que el wiki no registra. Anotar aquí cada tanda con su hora.
+  El 2026-11-29 entre las 04:55 y las 05:20 (Chile) pasaron siete seguidas
+  sin aviso: «Bicicletas para niños» y seis fichas de bicis, con el visto
+  bueno del dueño. Sin pedidos en las 24 h anteriores, siete caben.
+- **El aviso «Indexing requested» y el cuadro, de corrido (2026-11-29):**
+  cerrar el aviso con «Dismiss», esperar 3 s y recién ahí enfocar el cuadro
+  por referencia funciona en un solo paso; la referencia del cuadro no cambia
+  entre una inspección y la siguiente, la del botón «Request indexing» sí.
+  La interfaz dice «URL is unknown to Google» de fichas que la API de
+  inspección da por «Discovered - currently not indexed»: para el dueño es lo
+  mismo, Google todavía no las lee.
 - **El cuadro «Inspeccionar cualquier URL» tras cerrar un aviso:** el primer
   clic en el cuadro justo después de «Descartar» no lo enfoca y el texto se
   pierde sin error (el encabezado sigue con la URL anterior). Funciona
