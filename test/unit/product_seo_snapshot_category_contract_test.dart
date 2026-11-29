@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_erp/public_store/models/public_commerce_product_projection.dart';
+import 'package:vinabike_erp/shared/models/public_product_visibility_policy.dart';
 
 import '../../scripts/generate_product_seo_snapshots.dart' as snapshots;
 
@@ -98,6 +99,120 @@ void main() {
       expect(
         collections.map((category) => category.categoryId),
         ['root'],
+      );
+    });
+
+    // 2026-11-28: «Bicicletas» and «Bicicletas para niños» were live with
+    // eleven bikes sold on order and none in stock, `index,follow` in the
+    // store, and the sitemap never named them: the generator judged their
+    // listing by stock alone and found them empty.
+    test('a category that only has products sold on order is offered to Google',
+        () {
+      Map<String, dynamic> bike(int i, {bool onOrder = true}) => {
+            ..._product(
+              id: 'bike-$i',
+              categoryId: 'kids',
+              name: 'Bicicleta aro ${12 + i * 4}',
+              sku: 'BICI-$i',
+            ),
+            'product_type': 'product',
+            'track_stock': true,
+            'stock_quantity': 0,
+            if (onOrder) 'sold_out_offer': 'on_order',
+          };
+      List<snapshots.SeoCategoryProjection> listedWith(
+        List<Map<String, dynamic>> rows,
+      ) =>
+          snapshots.buildCanonicalCategorySeoProjections(
+            products: [
+              for (final row in rows)
+                if (snapshots.isSeoListingStockEligible(
+                  row,
+                  PublicCatalogStockPolicy.availableOnly,
+                ))
+                  row,
+            ],
+            activeCategories: [
+              _category(
+                  id: 'bikes', name: 'Bicicletas', fullPath: 'Bicicletas'),
+              _category(
+                id: 'kids',
+                name: 'Bicicletas para niños',
+                fullPath: 'Bicicletas / Bicicletas para niños',
+                parentId: 'bikes',
+              ),
+            ],
+            presentationRegistry: const WebsiteCatalogPresentationRegistry({}),
+            storeUrl: 'https://vinabike.cl',
+          );
+
+      final listed = listedWith([for (var i = 0; i < 3; i++) bike(i)]);
+      expect(
+        {for (final category in listed) category.categoryId},
+        {'bikes', 'kids'},
+      );
+      expect(listed.every((category) => category.allowIndexing), isTrue);
+      expect(listed.first.products, hasLength(3));
+
+      // Sold out and not sold on order, they are no listing at all.
+      expect(
+        listedWith([for (var i = 0; i < 3; i++) bike(i, onOrder: false)]),
+        isEmpty,
+      );
+    });
+
+    // The store lists one card for all the sizes and colors of a model
+    // (20261120230000) and its page needs three cards: «Protectores» lists
+    // six knee guards that are two models and says `noindex`.
+    test('a category is counted in cards, a model once', () {
+      Map<String, dynamic> guard(int i, {String? model}) => {
+            ..._product(
+              id: 'guard-$i',
+              categoryId: 'guards',
+              name: 'Rodillera talla $i',
+              sku: 'ROD-$i',
+            ),
+            if (model != null) 'model_id': model,
+          };
+      snapshots.SeoCategoryProjection guards(
+        List<Map<String, dynamic>> rows,
+      ) =>
+          snapshots
+              .buildCanonicalCategorySeoProjections(
+                products: rows,
+                activeCategories: [
+                  _category(
+                    id: 'guards',
+                    name: 'Protectores',
+                    fullPath: 'Protectores',
+                  ),
+                ],
+                presentationRegistry:
+                    const WebsiteCatalogPresentationRegistry({}),
+                storeUrl: 'https://vinabike.cl',
+              )
+              .single;
+
+      final twoModels = guards([
+        for (var i = 0; i < 6; i++)
+          guard(i, model: i < 4 ? 'model-a' : 'model-b'),
+      ]);
+      expect(twoModels.products, hasLength(6));
+      expect(twoModels.allowIndexing, isFalse);
+
+      // Two models and a product of its own are three cards.
+      expect(
+        guards([
+          for (var i = 0; i < 4; i++)
+            guard(i, model: i < 2 ? 'model-a' : 'model-b'),
+          guard(4),
+        ]).allowIndexing,
+        isTrue,
+      );
+      // Without models every product is its own card, as before.
+      expect(
+        guards([for (var i = 0; i < 3; i++) guard(i)]).allowIndexing,
+        isTrue,
       );
     });
 
@@ -815,6 +930,37 @@ void main() {
     );
   });
 
+  test('the model of each variant is asked 200 products at a time', () async {
+    final asked = <List<String>>[];
+    final ids = [
+      for (var i = 0; i < 250; i++) 'p-${i.toString().padLeft(3, '0')}',
+    ];
+    final modelIds = await snapshots.fetchSeoSnapshotProductModelIds(
+      supabaseUrl: 'https://project.example',
+      tenantId: 'tenant-1',
+      serviceRoleKey: 'not-used-by-loader',
+      productIds: [...ids.reversed, 'p-001', ''],
+      loader: (batch) async {
+        asked.add(batch);
+        return [
+          for (final id in batch)
+            if (id == 'p-001' || id == 'p-002' || id == 'p-249')
+              {'product_id': id, 'model_id': 'model-a', 'variant_count': 3},
+          // A row without a model, and one nobody asked for, say nothing.
+          {'product_id': batch.first, 'model_id': null},
+          {'product_id': 'p-otro', 'model_id': 'model-b'},
+        ];
+      },
+    );
+    expect(asked.map((batch) => batch.length), [200, 50]);
+    expect(asked.expand((batch) => batch).toList(), ids);
+    expect(modelIds, {
+      'p-001': 'model-a',
+      'p-002': 'model-a',
+      'p-249': 'model-a',
+    });
+  });
+
   test(
       'complete SEO owner snapshot is deterministic and rejects every mutated source',
       () async {
@@ -828,6 +974,8 @@ void main() {
           _seoOwnerSourceSnapshot(presentationValue: '{"version":2}'),
       'product price': _seoOwnerSourceSnapshot(price: 12000),
       'availability': _seoOwnerSourceSnapshot(stock: 4),
+      'sold on order': _seoOwnerSourceSnapshot(onOrder: {'product-1'}),
+      'model': _seoOwnerSourceSnapshot(models: {'product-1': 'model-1'}),
       'brand': _seoOwnerSourceSnapshot(brandName: 'Marca actualizada'),
       'category':
           _seoOwnerSourceSnapshot(categoryName: 'Categoría actualizada'),
@@ -846,6 +994,30 @@ void main() {
         reason: mutation.key,
       );
     }
+
+    // Which products are sold on order is a fact of the build, like stock:
+    // it is no revision of what the owner wrote.
+    final onOrder =
+        _seoOwnerSourceSnapshot(onOrder: {'product-2', 'product-1'});
+    expect(onOrder.ownerSourceSha256, baseline.ownerSourceSha256);
+    expect(onOrder.buildInputSha256, isNot(baseline.buildInputSha256));
+    expect(
+      _seoOwnerSourceSnapshot(onOrder: {'product-1', 'product-2'}).revision,
+      onOrder.revision,
+    );
+
+    // So is which products are one card.
+    final models = _seoOwnerSourceSnapshot(
+      models: {'product-2': 'model-1', 'product-1': 'model-1'},
+    );
+    expect(models.ownerSourceSha256, baseline.ownerSourceSha256);
+    expect(models.buildInputSha256, isNot(baseline.buildInputSha256));
+    expect(
+      _seoOwnerSourceSnapshot(
+        models: {'product-1': 'model-1', 'product-2': 'model-1'},
+      ).revision,
+      models.revision,
+    );
 
     final changedAfterGeneration =
         _seoOwnerSourceSnapshot(stock: 1, blockContent: 'Cambio final');
@@ -1336,6 +1508,8 @@ snapshots.SeoOwnerSourceSnapshot _seoOwnerSourceSnapshot({
   String pageTitle = 'Página',
   String blockContent = 'Contenido',
   bool reverseRows = false,
+  Set<String> onOrder = const {},
+  Map<String, String> models = const {},
 }) {
   List<Map<String, dynamic>> ordered(
     List<Map<String, dynamic>> rows,
@@ -1475,5 +1649,7 @@ snapshots.SeoOwnerSourceSnapshot _seoOwnerSourceSnapshot({
               'page-2': const <Map<String, dynamic>>[],
             },
     ),
+    onOrderProductIds: onOrder,
+    productModelIds: models,
   );
 }

@@ -4,7 +4,7 @@ resumen: cómo lee Google una tienda hecha en Flutter, qué hace Viñabike para 
 fuentes: [google-search-central, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/site_layout.dart, services/storefront_html/lib/src/catalog_page_model.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, lib/public_store/services/crawler_semantics.dart, lib/public_store/widgets/public_link_semantics.dart, lib/modules/website/services/website_seo_center_service.dart, lib/modules/website/pages/seo_settings_page.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart]
 tablas: [website_settings, website_pages, products, product_categories]
-revisado: 2026-11-15
+revisado: 2026-11-28
 ---
 
 # SEO técnico
@@ -55,6 +55,18 @@ devoluciones, envíos) y 1.306 bajo `/productos/`
 del límite de 50.000 por archivo. Google ignora `priority` y `changefreq` y sólo
 usa `lastmod` si es exacto: tiene que cambiar sólo cuando cambia el contenido
 `[GSC]`. Se envía en Search Console y se declara en `robots.txt`.
+
+**Qué categorías lleva (2026-11-28).** Las que la tienda deja indexar: una
+categoría publicada cuyo listado muestra **tres tarjetas o más**. El listado
+de la tienda es lo que hay en stock más lo que se vende a pedido
+(`get_public_products_faceted_v2`), con una tarjeta por modelo (las tallas y
+colores de un modelo son una sola). El generador pregunta las dos cosas a las
+lecturas públicas de la tienda, de a 200 productos: qué se vende hoy con plazo
+(`get_public_sold_out_offers_v1`, `mode: on_order`) y de qué modelo es cada
+variante (`get_public_product_models_v1`). Las dos entran a la huella del
+build como el stock, no a la de lo que escribió el dueño. Las páginas por
+medida o marca se cuentan con la misma lectura del listado, también por
+modelo `[Repo 2026-11-28]`.
 
 ## Títulos y descripciones
 
@@ -214,6 +226,37 @@ Medido en `web_presence_*`; el detalle está en la [ficha de consolas](../fuente
   Queda por mirar en Search Console, a las dos y a las cuatro semanas, que
   esa búsqueda no baje ([pendientes](estado-y-pendientes.md#lo-puede-hacer-un-agente))
   `[Repo 2026-11-27]` `[Prod 2026-11-27]`.
+
+- **El generador repite la regla del listado y se queda atrás cuando la
+  tienda la cambia (2026-11-28).** Juzgaba qué categorías tienen algo que
+  listar sólo por stock. El 2026-11-20 la tienda empezó a listar lo que se
+  vende a pedido y a juntar las variantes de un modelo en una tarjeta, y el
+  generador no se enteró: «Bicicletas», «Bicicletas para niños»,
+  «Horquillas», «Cascos», «Bombines», «Cassette», «Parches» y «Soporte
+  celular» respondían `index,follow` en la tienda y no estaban en el sitemap
+  (50 categorías en vez de 58). Costo: a una semana de publicar las bicis de
+  niño para Navidad, Google no sabía que «Bicicletas para niños» existía
+  («URL is unknown to Google») y sólo había leído 5 de las 11 fichas
+  `[Consola 2026-11-28]`. Al cambiar qué lista la tienda (stock, a pedido,
+  modelos, mínimo de tarjetas), se cambia en la misma tarea
+  `isSeoListingStockEligible` y `buildCanonicalCategorySeoProjections`, y se
+  compara la lista de categorías del sitemap con el `robots` de la tienda.
+  Contar productos en vez de tarjetas habría metido a «Protectores» (seis
+  rodilleras, dos modelos, `noindex` en la tienda) `[Prod 2026-11-28]`.
+- **Una tabla sin permisos no se lee por REST ni con la clave de servicio.**
+  `product_model_members` y `product_models` están revocadas para todos
+  (20261120230000): la primera versión del arreglo las leía por REST y el
+  build de la tienda habría fallado con 403. Antes de leer una tabla desde un
+  script, `has_table_privilege('service_role', …)`; lo que la tienda muestra
+  se pide por su lectura pública `[Prod 2026-11-28]`.
+- **Qué se vende a pedido cambia solo, cada media hora.** Depende de la
+  lectura del proveedor (`vinabike_supplier_catalog_feeds`, a los 19 y 49 de
+  cada hora: menos de 3 h y 6 o más unidades). Como el stock, ese conjunto
+  está en la huella del build: si cambia mientras el generador corre, el
+  build aborta con «Una fuente del sitio cambió…» y basta correrlo de nuevo.
+  Si empieza a pasar seguido, la causa es esta y no una edición del dueño.
+  Las dos lecturas nuevas son 14 llamadas por foto y 56 por build (unos 7 s
+  cada foto) y reintentan un 5xx como los GET `[Repo 2026-11-28]`.
 
 ## En el código y la base
 

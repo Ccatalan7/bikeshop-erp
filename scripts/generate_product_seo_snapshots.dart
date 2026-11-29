@@ -230,15 +230,24 @@ void main(List<String> args) async {
     onlyMerchant: onlyMerchant,
   );
   final publicAvailability = seoOwnerSource.publicAvailability;
+  final onOrderProductIds = seoOwnerSource.onOrderProductIds;
+  final productModelIds = seoOwnerSource.productModelIds;
   final products = productCandidates
       .where((product) =>
           publicAvailability.containsKey((product['id'] ?? '').toString()))
       .map((product) {
-    final quantity = publicAvailability[(product['id'] ?? '').toString()]!;
+    final id = (product['id'] ?? '').toString();
+    final quantity = publicAvailability[id]!;
     return <String, dynamic>{
       ...product,
       'stock_quantity': quantity,
       'inventory_qty': quantity,
+      // Sold with a dispatch time: the store lists it without stock
+      // (20261120140000), under the same key its own rows carry.
+      if (onOrderProductIds.contains(id)) 'sold_out_offer': 'on_order',
+      // A size or a color of a model: the store lists one card for all of
+      // them (20261120230000).
+      if (productModelIds[id] case final modelId?) 'model_id': modelId,
     };
   }).toList(growable: false);
   final resolvedBrandNamesById = buildTenantSafeProductBrandNameMap(
@@ -3270,6 +3279,119 @@ Future<Map<String, int>> _fetchPublicProductAvailability({
   return quantities;
 }
 
+typedef SeoSnapshotSoldOutOffersLoader = Future<Map<String, dynamic>> Function(
+  List<String> productIds,
+);
+
+/// Which of [productIds] the store sells today with a dispatch time, as
+/// `get_public_sold_out_offers_v1` answers (`mode: on_order`): the read the
+/// HTML store merges into its own rows. The store's listings add them to what
+/// is in stock (20261120140000), so a category that only has bikes on order
+/// is a page with products. Until 2026-11-28 this generator judged listings
+/// by stock alone: «Bicicletas» and «Bicicletas para niños», eleven bikes on
+/// order and none in stock, were pages the store answered with `index,follow`
+/// and the sitemap never named.
+///
+/// The read answers for 200 products at most and skips the rest in silence.
+Future<Set<String>> fetchSeoSnapshotOnOrderProductIds({
+  required String supabaseUrl,
+  required String tenantId,
+  required String serviceRoleKey,
+  required Iterable<String> productIds,
+  SeoSnapshotSoldOutOffersLoader? loader,
+}) async {
+  final load = loader ??
+      (List<String> batch) async {
+        final response = await seoSnapshotHttpPostRead(
+          Uri.parse('$supabaseUrl/rest/v1/rpc/get_public_sold_out_offers_v1'),
+          headers: {'apikey': serviceRoleKey},
+          body: {'p_tenant_id': tenantId, 'p_product_ids': batch},
+        );
+        final decoded = jsonDecode(response);
+        return decoded is Map
+            ? Map<String, dynamic>.from(decoded)
+            : const <String, dynamic>{};
+      };
+
+  final onOrder = <String>{};
+  for (final batch in _seoSnapshotPublicReadBatches(productIds)) {
+    final offers = await load(batch);
+    for (final id in batch) {
+      final offer = offers[id];
+      if (offer is Map && offer['mode'] == 'on_order') onOrder.add(id);
+    }
+  }
+  return onOrder;
+}
+
+typedef SeoSnapshotProductModelsLoader = Future<List<Map<String, dynamic>>>
+    Function(List<String> productIds);
+
+/// The model of each of [productIds] that the store shows as a size or a
+/// color of one, by product id, as `get_public_product_models_v1` answers
+/// (20261120230000): the read behind the store's own cards. Its listings
+/// show one card for a model, and a category or a measure's page needs three
+/// cards to be offered to Google: «Protectores» lists six knee guards that
+/// are two models, so its page says `noindex` and a sitemap counting products
+/// would name it. The tables themselves are granted to nobody.
+///
+/// A product whose model shows no other variant comes without one, which
+/// counts the same: it is a card of its own either way.
+Future<Map<String, String>> fetchSeoSnapshotProductModelIds({
+  required String supabaseUrl,
+  required String tenantId,
+  required String serviceRoleKey,
+  required Iterable<String> productIds,
+  SeoSnapshotProductModelsLoader? loader,
+}) async {
+  final load = loader ??
+      (List<String> batch) async {
+        final response = await seoSnapshotHttpPostRead(
+          Uri.parse('$supabaseUrl/rest/v1/rpc/get_public_product_models_v1'),
+          headers: {'apikey': serviceRoleKey},
+          body: {'p_tenant_id': tenantId, 'p_product_ids': batch},
+        );
+        final decoded = jsonDecode(response);
+        return [
+          if (decoded is List)
+            for (final row in decoded)
+              if (row is Map) Map<String, dynamic>.from(row),
+        ];
+      };
+
+  final modelIds = <String, String>{};
+  for (final batch in _seoSnapshotPublicReadBatches(productIds)) {
+    final asked = batch.toSet();
+    for (final row in await load(batch)) {
+      final productId = (row['product_id'] ?? '').toString().trim();
+      final modelId = (row['model_id'] ?? '').toString().trim();
+      if (asked.contains(productId) && modelId.isNotEmpty) {
+        modelIds[productId] = modelId;
+      }
+    }
+  }
+  return modelIds;
+}
+
+/// [productIds] without repeats or blanks, in order, in the groups of 200
+/// the store's public reads by id answer for (they skip the rest in silence).
+Iterable<List<String>> _seoSnapshotPublicReadBatches(
+  Iterable<String> productIds,
+) sync* {
+  const batchSize = 200;
+  final ids = {
+    for (final id in productIds)
+      if (id.trim().isNotEmpty) id.trim(),
+  }.toList(growable: false)
+    ..sort();
+  for (var start = 0; start < ids.length; start += batchSize) {
+    yield ids.sublist(
+      start,
+      start + batchSize > ids.length ? ids.length : start + batchSize,
+    );
+  }
+}
+
 typedef SeoSnapshotProductAliasPageLoader = Future<List<Map<String, dynamic>>>
     Function(Uri uri);
 
@@ -3587,6 +3709,8 @@ class SeoOwnerSourceSnapshot {
     required this.productUrlAliases,
     required this.websiteContent,
     this.publishedServiceOwners = const [],
+    this.onOrderProductIds = const {},
+    this.productModelIds = const {},
   }) {
     final editorialProjection = <String, dynamic>{
       'websiteSettings': _sortedSeoSourceRowRevisions(websiteSettings.rows),
@@ -3616,6 +3740,13 @@ class SeoOwnerSourceSnapshot {
       'publishedProductOwners':
           _sortedSeoSourceRowRevisions(publishedProductOwners),
       'publicAvailability': publicAvailability,
+      // What is sold on order decides which categories have something to
+      // list, like stock does: a change invalidates the build the same way.
+      if (onOrderProductIds.isNotEmpty)
+        'onOrderProductIds': onOrderProductIds.toList()..sort(),
+      // Which products are one card decides whether a category has the
+      // three it needs to be offered to Google.
+      if (productModelIds.isNotEmpty) 'productModelIds': productModelIds,
     };
     ownerSourceRevision = _canonicalSeoSourceJson(editorialProjection);
     revision = _canonicalSeoSourceJson(buildProjection);
@@ -3634,6 +3765,15 @@ class SeoOwnerSourceSnapshot {
   /// Servicios del taller publicados en la web. Sólo alimentan `/servicios`:
   /// no tienen ficha propia en el snapshot ni entran a Merchant.
   final List<Map<String, dynamic>> publishedServiceOwners;
+
+  /// Productos que hoy se venden con plazo («Se vende a pedido» que el
+  /// proveedor puede traer), como los responde la lectura pública de la
+  /// tienda. La tienda los lista aunque estén en cero.
+  final Set<String> onOrderProductIds;
+
+  /// El modelo de cada producto que la tienda muestra como una talla o un
+  /// color de un modelo. La tienda lista una tarjeta por modelo.
+  final Map<String, String> productModelIds;
   late final String ownerSourceRevision;
   late final String revision;
   late final String ownerSourceSha256;
@@ -3712,6 +3852,18 @@ Future<SeoOwnerSourceSnapshot> _readSeoOwnerSourceSnapshot({
     serviceRoleKey: serviceRoleKey,
     productIds: productIds,
   );
+  final onOrderProductIds = await fetchSeoSnapshotOnOrderProductIds(
+    supabaseUrl: supabaseUrl,
+    tenantId: tenantId,
+    serviceRoleKey: serviceRoleKey,
+    productIds: publicAvailability.keys,
+  );
+  final productModelIds = await fetchSeoSnapshotProductModelIds(
+    supabaseUrl: supabaseUrl,
+    tenantId: tenantId,
+    serviceRoleKey: serviceRoleKey,
+    productIds: publicAvailability.keys,
+  );
   final brandRows = await _fetchProductBrandRows(
     supabaseUrl: supabaseUrl,
     tenantId: tenantId,
@@ -3753,6 +3905,8 @@ Future<SeoOwnerSourceSnapshot> _readSeoOwnerSourceSnapshot({
       pageBlocks: pageBlocks,
     ),
     publishedServiceOwners: List.unmodifiable(publishedServiceOwners),
+    onOrderProductIds: Set.unmodifiable(onOrderProductIds),
+    productModelIds: Map.unmodifiable(productModelIds),
   );
 }
 
@@ -3917,40 +4071,75 @@ const _transientHttpStatuses = {502, 503, 504, 520, 521, 522, 523, 524};
 Future<String> seoSnapshotHttpGet(
   Uri url, {
   required Map<String, String> headers,
-  List<Duration> retryWaits = const [
-    Duration(seconds: 5),
-    Duration(seconds: 20),
-    Duration(seconds: 60),
-  ],
+  List<Duration> retryWaits = _seoSnapshotRetryWaits,
+}) =>
+    _seoSnapshotHttpRead('GET', url, headers: headers, retryWaits: retryWaits);
+
+/// A read asked with POST (an RPC that only reads: asking twice changes
+/// nothing), with the same patience as [seoSnapshotHttpGet]. The reads by id
+/// of what is sold on order and of each variant's model are fourteen calls a
+/// snapshot, four snapshots a build (2026-11-28): one 522 among them must not
+/// be the build's.
+Future<String> seoSnapshotHttpPostRead(
+  Uri url, {
+  required Map<String, String> headers,
+  required Map<String, dynamic> body,
+  List<Duration> retryWaits = _seoSnapshotRetryWaits,
+}) =>
+    _seoSnapshotHttpRead(
+      'POST',
+      url,
+      headers: headers,
+      body: body,
+      retryWaits: retryWaits,
+    );
+
+const _seoSnapshotRetryWaits = [
+  Duration(seconds: 5),
+  Duration(seconds: 20),
+  Duration(seconds: 60),
+];
+
+Future<String> _seoSnapshotHttpRead(
+  String method,
+  Uri url, {
+  required Map<String, String> headers,
+  required List<Duration> retryWaits,
+  Map<String, dynamic>? body,
 }) async {
   for (var attempt = 0;; attempt++) {
     final client = HttpClient();
     late int status;
-    late String body;
+    late String answer;
     String? reason;
     try {
-      final req = await client.getUrl(url);
+      final req = await client.openUrl(method, url);
       headers.forEach(req.headers.set);
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.write(jsonEncode(body));
+      }
       final res = await req.close();
-      body = await res.transform(utf8.decoder).join();
+      answer = await res.transform(utf8.decoder).join();
       status = res.statusCode;
       reason = res.reasonPhrase;
     } on IOException catch (error) {
       if (attempt >= retryWaits.length) rethrow;
-      stderr.writeln('GET ${url.path} failed (${error.runtimeType}); '
+      stderr.writeln('$method ${url.path} failed (${error.runtimeType}); '
           'asking again in ${retryWaits[attempt].inSeconds} s');
       await Future<void>.delayed(retryWaits[attempt]);
       continue;
     } finally {
       client.close(force: true);
     }
-    if (status >= 200 && status < 300) return body;
-    final failure = HttpException('GET $url failed: $status $reason\n$body');
+    if (status >= 200 && status < 300) return answer;
+    final failure =
+        HttpException('$method $url failed: $status $reason\n$answer');
     if (!_transientHttpStatuses.contains(status) ||
         attempt >= retryWaits.length) {
       throw failure;
     }
-    stderr.writeln('GET ${url.path} answered $status; '
+    stderr.writeln('$method ${url.path} answered $status; '
         'asking again in ${retryWaits[attempt].inSeconds} s');
     await Future<void>.delayed(retryWaits[attempt]);
   }
@@ -4836,12 +5025,15 @@ String _buildCatalogFallbackHtml({
 
 /// Si un producto ya proyectado (con la cantidad pública disponible) aparece
 /// en los listados de la tienda según su ajuste de stock. Mismo criterio que
-/// `PublicProductVisibilityPolicy` usa en la app.
+/// `PublicProductVisibilityPolicy` usa en la app, más lo que se vende a
+/// pedido: `get_public_products_faceted_v2` lo suma a lo que el ajuste deja
+/// pasar, con cualquier ajuste y aunque esté en cero.
 bool isSeoListingStockEligible(
   Map<String, dynamic> product,
   PublicCatalogStockPolicy policy,
 ) {
   if ((product['product_type'] ?? '').toString() == 'service') return true;
+  if (product['sold_out_offer'] == 'on_order') return true;
   final tracksStock = product['track_stock'] != false;
   final quantity = _toInt(product['stock_quantity']) ??
       _toInt(product['inventory_qty']) ??
@@ -5123,6 +5315,9 @@ List<SeoCategoryProjection> buildCanonicalCategorySeoProjections({
 
     final descendantIds = descendantIdsFor(entry.key);
     final categoryProducts = <SeoCategoryProductProjection>[];
+    // What the store's listing shows for it: one card for each product, and
+    // one for all the sizes and colors of a model.
+    final listedCards = <String>{};
     for (final product in products) {
       final categoryId = (product['category_id'] ?? '').toString().trim();
       if (categoryId.isEmpty || !descendantIds.contains(categoryId)) continue;
@@ -5135,6 +5330,9 @@ List<SeoCategoryProjection> buildCanonicalCategorySeoProjections({
         ).title,
       );
       if (productName.isEmpty) continue;
+      final modelId = (product['model_id'] ?? '').toString().trim();
+      listedCards
+          .add(modelId.isEmpty ? 'product:$productPath' : 'model:$modelId');
       categoryProducts.add(
         SeoCategoryProductProjection(
           name: productName,
@@ -5191,10 +5389,11 @@ List<SeoCategoryProjection> buildCanonicalCategorySeoProjections({
             : presentation.heroImageUrl.isNotEmpty
                 ? presentation.heroImageUrl
                 : categoryImageUrl,
-        // One or two products is too thin to rank, as the HTML store's
-        // category page says (2026-10-25): out of the sitemap too.
+        // One or two cards is too thin to rank, as the HTML store's
+        // category page says (2026-10-25): out of the sitemap too. Cards,
+        // not products: the store counts a model once (20261120230000).
         allowIndexing: presentation.allowIndexing &&
-            categoryProducts.length >= websiteCatalogLandingMinimumItems,
+            listedCards.length >= websiteCatalogLandingMinimumItems,
         sortOrder: _toInt(row['sort_order']) ?? 0,
         updatedAt: _parseDateTime(row['updated_at']),
         products: List.unmodifiable(categoryProducts),
@@ -5332,6 +5531,8 @@ Future<List<SeoCategoryLandingPage>> _fetchListedCategoryLandings({
           'p_sort_by': 'name',
           'p_limit': 1,
           'p_offset': 0,
+          // One card per model, as the store's page counts its listing.
+          'p_group_models': true,
         },
         timeout: const Duration(seconds: 30),
       );

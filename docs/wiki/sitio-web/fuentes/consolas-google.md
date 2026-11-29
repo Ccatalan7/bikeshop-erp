@@ -2,7 +2,7 @@
 titulo: Consolas de Google (Search Console, GA4, Merchant)
 resumen: lo que Google dice del sitio, medido con fecha; cómo entrar y cómo no leerlas mal
 tipo: interna
-revisado: 2026-11-24
+revisado: 2026-11-28
 ---
 
 # Consolas de Google `[Consola]`
@@ -62,6 +62,7 @@ permiso.
 | 2026-11-24 | GA4 (Compras de comercio electrónico) y tienda | `view_item` inflado: 281 de 764 (37 %) son la cámara Maxxis aro 29 válvula auto (4717784040202), sin ningún carro. Del 17 al 23-nov la cámara sumó 119 y la portada tuvo 118 vistas: cada visita a la portada la cuenta. Causa en [medición](../paginas/medicion.md#trampas) |
 | 2026-11-24 | Merchant Center | sin cambios: «Información engañosa», suspendida y sin más revisiones (la del 27-dic-2025 fue la última); 56 productos, 0 aprobados. Estadísticas › Resumen, 28 días: clics de producto 0; clics orgánicos a la tienda online 190 (+48,4 %) y al local 20 (−31,0 %). Search Console ofrece asociar esa cuenta («Merchant opportunities»): no se asocia una cuenta suspendida |
 | 2026-11-24 | Base | reseñas 44 (4,6), 43 el 15-nov; pedidos de reseña por WhatsApp del 5 al 24-nov: 42 enviados y 14 omitidos, 17 de ellos desde el 15-nov, que trajeron una sola reseña. Pedidos web reales: siguen 2, el último WEB-26-00022 del 11-nov. Informe actualizado en el mismo artifact |
+| 2026-11-28 | GA4 (interfaz, 21→29-nov, todo el sitio), Search Console y base | Las bicis de niño a una semana de publicadas. Categoría «Bicicletas»: 13 vistas de 10 personas (Santiago 4, Viña del Mar 4, Los Ángeles 2, Maipú 1, Mendoza 1, Seattle 1), unos 10 s cada una; ninguna visita empezó ahí: llegaron por el menú, en visitas que venían de Google (8 vistas, 7 personas), ChatGPT (3) y Bing (2). «Bicicletas para niños»: 0. Las 11 fichas: 1 vista (Crown aro 24 gris, Los Ángeles, 1 min 31 s). Ninguna bici al carro y ningún pedido web desde el 21-nov. Search Console (21→27-nov): 10 apariciones y 0 clics (categoría 4, Crown 24 roja 4, Chipmunk 12 azul 1, Freestyle 16 roja 1). Indexación: «Bicicletas» indexada (leída el 22-nov, «sin sitemap de referencia»), «Bicicletas para niños» «URL is unknown to Google», 5 de 11 fichas indexadas (una por modelo) y 6 «descubiertas, sin indexar». La causa, en [seo-tecnico](../paginas/seo-tecnico.md#trampas) |
 
 Las cifras de la base del informe «Viñabike en Google» salen de
 `scripts/knowledge/informe_google.sql`: ventanas, meses, semanas, indexación,
@@ -122,6 +123,17 @@ crecieron» y «Qué páginas traen los clics» salía con «—», porque el ar
   «+» que aparece al pasar el mouse junto al título de la primera columna; si
   el clic cae en el buscador de arriba, escribe ahí. La búsqueda de la tabla
   filtra también por esa columna y se aplica con Enter.
+- **GA4, vistas de unas páginas por ciudad, día u origen (2026-11-28):**
+  `r=all-pages-and-screens` es «Páginas y pantallas». En `params=`,
+  `_r.explorerCard..filterTerm%3D<texto>` deja las rutas que lo contienen y
+  `_r.explorerCard..seldim%3D%5B%22unifiedPagePathScreen%22%2C%22city%22%5D`
+  agrega la segunda columna sin tocar el «+» (`city`, `date` o
+  `sessionSourceMedium`). El origen es el de la visita, no el de la página:
+  para saber si alguien **entró** por una página se mira `r=landing-page` con
+  el mismo filtro. Así se vio que la categoría «Bicicletas» recibía gente de
+  Google que había entrado por otra página. La herramienta del navegador
+  oculta los parámetros de la dirección («REDACTED»); se leen con
+  `decodeURIComponent(location.hash)`.
 - **Search Console, resúmenes con IA (2026-11-24):** el informe «Rendimiento
   en las funciones de IA de la Búsqueda» (`/performance/search-analytics/ai`)
   cuenta aparte las apariciones en los resúmenes con IA y el modo IA. Explica

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-sitemap-on-order-categories",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/generate_product_seo_snapshots.dart",
+      "sha256": "a317f272dc4e52856bde0b25e0dddbc381bcfc221a0a0fa30c5fbb8b4a45a9e7"
+    }
+  ]
+}
