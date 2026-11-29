@@ -4,7 +4,7 @@ resumen: de dónde salen los colores, fuentes y logo del sitio, quién decide el
 fuentes: [repositorio, referentes]
 archivos: [lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, .github/GUI_DESIGN_PRINCIPLES.md]
 tablas: [website_settings, tenants]
-revisado: 2026-11-27
+revisado: 2026-11-28
 ---
 
 # Marca, tema y aspecto
@@ -647,6 +647,43 @@ depende de lo que tiene debajo. Los guiones con que se hizo, tal como
 corrieron, y lo que costó tiempo están en
 `scripts/website/campaigns/inicio_carrusel_2026_11_tools/README.md`
 `[Repo 2026-11-27]`.
+
+### Una publicación para Instagram desde el lienzo (2026-11-28)
+
+La portada casi no trae visitas a un banner (unas 6 personas de Chile en dos
+días, [medición](medicion.md#las-diapositivas-como-promociones-2026-11-28)),
+así que la guía de Lo Vásquez se empuja por Instagram. El dueño pidió
+«prepárame la publicación de lo vásquez para instagram» `[Dueño 2026-11-28]`.
+Quedó en el tablero «Instagram: En bici a Lo Vásquez» del mismo lienzo
+(versión 88), sin su veredicto todavía y sin publicar:
+
+- **Formatos:** cuatro imágenes para deslizar de 1080 × 1350 (portada, la
+  ruta, qué llevar, frenos al día) y una historia de 1080 × 1920. En la
+  historia lo importante va entre los 270 px de arriba y los 340 de abajo,
+  que tapa la aplicación; abajo queda oscuro para el adhesivo de enlace.
+- **Mismo lenguaje del banner aprobado:** la noche vino, el amanecer ámbar,
+  el cartel verde de la fecha y una cifra gigante que sale detrás de los
+  cerros (36 km, 530 m, $4.000). Cada imagen, una sola cosa.
+- **Los datos son los de la guía publicada:** el perfil se dibuja con el
+  `profile` del bloque «Ruta» de la página, y los textos de la lista y del
+  taller son los de sus bloques. El precio se leyó del catálogo ese día
+  (Regulación de frenos, $4.000) `[Prod 2026-11-28]`.
+- **Cómo se arma:** un guion genera el tablero y, con el mismo marcado, una
+  página suelta por imagen; Chrome sin ventana la captura a 1× y ese PNG es
+  el que se sube. Las fotos del lienzo (`/_blob/<id>`) se sirven desde la
+  copia local que da `Artifact read` con el id.
+
+Lo que costó una vuelta:
+
+- **Las cifras de Oswald miden 0,79 de su tamaño de alto**, no 0,72: la
+  primera versión tapaba la bajada del título. Dos cifras ocupan 0,87 de
+  ancho; con eso se ubica la unidad («KM») sin probar a ojo.
+- **El cielo estrellado trae un resplandor naranjo abajo a la derecha.** En
+  el banner ancho cae detrás del amanecer; en un formato alto la máscara lo
+  cortaba y quedaba una franja. La máscara ahora se apaga entre el 46 % y el
+  88 % del alto de la foto.
+- **Una etiqueta sobre la línea del cerro se monta con ella** cuando el cerro
+  baja hacia ese punto («Santuario»): las etiquetas van dentro del cerro.
 
 ## Trampas
 
