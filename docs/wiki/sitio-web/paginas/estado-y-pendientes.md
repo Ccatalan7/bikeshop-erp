@@ -4,7 +4,7 @@ resumen: qué está en vivo hoy, qué falta y de quién depende — la lista de 
 fuentes: [repositorio, consolas-google, google-search-central]
 archivos: [supabase/migrations/20260728223000_harden_website_navigation_seed.sql, supabase/migrations/20260728230000_add_storefront_publication_contract.sql, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md]
 tablas: [website_navigation, website_settings, products, online_shipping_rate_tiers]
-revisado: 2026-11-28
+revisado: 2026-11-29
 ---
 
 # Estado y pendientes
@@ -54,7 +54,7 @@ Se actualiza cada vez que algo cambia de estado; cada línea con su fecha.
 
 | Desde | Qué | Por qué |
 |---|---|---|
-| 2026-11-28 | Revisar y publicar en Instagram la publicación de Lo Vásquez: cuatro imágenes para deslizar, una historia y el texto, en el tablero «Instagram: En bici a Lo Vásquez» del lienzo. Sirve hasta el 7 de diciembre; publicar en su cuenta es suyo | la portada sola no le trae visitas a la guía ([marca](marca-y-tema.md#una-publicación-para-instagram-desde-el-lienzo-2026-11-28)) |
+| 2026-11-28 | Revisar y publicar en Instagram la publicación de Lo Vásquez: cuatro imágenes para deslizar, una historia y el texto, en el tablero «Instagram: En bici a Lo Vásquez» del lienzo. Sirve hasta el 7 de diciembre; publicar en su cuenta es suyo. Desde el 2026-11-29 hay al lado una portada de prueba con su foto del santuario de fondo: falta que diga si va, y recién entonces pasa a las otras cuatro y a la historia | la portada sola no le trae visitas a la guía ([marca](marca-y-tema.md#una-publicación-para-instagram-desde-el-lienzo-2026-11-28)) |
 | 2026-11-28 | Decidir si la tienda sale por un camino más corto para quien la mira desde lejos. Con las páginas guardadas el servidor ya tarda 0–35 ms; lo que el dueño sigue esperando desde Seattle (0,7–0,9 s por página nueva) es el relevo de Firebase Hosting hasta São Paulo. Directo a Cloud Run la misma página llega en 0,22 s. Dos caminos: un balanceador de Google delante de Cloud Run (~US$18 al mes) o Cloudflare delante del dominio (plan gratis, pero cambia el DNS de vinabike.cl). Un cliente en Chile está a ~50 ms del servidor y lo nota mucho menos `[Prod 2026-11-28]` | cuesta plata o mueve el dominio: no lo decide un agente ([rendimiento](rendimiento.md#lo-que-se-midió-en-vivo)) |
 | 2026-11-27 | Decidir si «mantención» sale también del sitio. El dueño la sacó de las publicaciones del carrusel («creo que formalmente no existe, y mantenimiento no me gusta»), y hoy es el nombre de los servicios (Mantención Básica, Semi y Full, de transmisión, de maza…), de la categoría «Mantenciones» y del texto de Google de `/servicios`. En el taller es la palabra corriente: 37 pedidos contra 1 de «mantenimiento» y 0 de «servicio» `[Prod 2026-11-27]` | renombrar un servicio cambia comprobantes y cotizaciones, y Google hoy encuentra la página por esa palabra ([marca](marca-y-tema.md#publicaciones-de-producto-2026-11-24)) |
 | 2026-11-25 | Neumáticos Maxxis: los 17 que muestra el sitio están sin stock y salen con «Te lo conseguimos» (se cotizan). La publicación de Maxxis del destacado lo dice así; si se compra stock, su texto pasa a precio y disponibilidad `[Prod 2026-11-25]` | promocionar en la portada lo que no hay sólo sirve si el cliente entiende que se pide |

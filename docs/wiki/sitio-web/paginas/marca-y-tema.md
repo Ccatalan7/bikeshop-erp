@@ -4,7 +4,7 @@ resumen: de dónde salen los colores, fuentes y logo del sitio, quién decide el
 fuentes: [repositorio, referentes]
 archivos: [lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, .github/GUI_DESIGN_PRINCIPLES.md]
 tablas: [website_settings, tenants]
-revisado: 2026-11-28
+revisado: 2026-11-29
 ---
 
 # Marca, tema y aspecto
@@ -684,6 +684,56 @@ Lo que costó una vuelta:
   88 % del alto de la foto.
 - **Una etiqueta sobre la línea del cerro se monta con ella** cuando el cerro
   baja hacia ese punto («Santuario»): las etiquetas van dentro del cerro.
+
+#### Con una foto del dueño de fondo (2026-11-29)
+
+El dueño mandó su foto del santuario al amanecer, con la explanada llena de
+bicis, para el fondo: «no utilices la imagen como plenamente esa, sino… como
+el background de la capa más de abajo… con el tono ennegrecido… que se nota
+un poquito nomás» `[Dueño 2026-11-29]`. Quedó como prueba **sólo en la
+portada**, al lado de la original (versión 89 del lienzo), sin veredicto:
+
+- **La foto entra recortada, sin su cielo**, encima de la noche, las
+  estrellas y el amanecer del diseño, y debajo de la cifra, los cerros y el
+  texto. Así la torre tapa las estrellas en vez de transparentarlas, y el
+  título queda sobre el cielo limpio de siempre.
+- **Toma el color de lo que tiene detrás** (`mix-blend-mode: luminosity`): la
+  torre sale lavanda contra la noche y la gente, vino contra el amanecer, sin
+  elegir un tinte a mano. La oscuridad se regula con `contrast()` bajo 1 y
+  `brightness()`: un contraste sobre 1 en una imagen oscura manda las sombras
+  a negro.
+- **Un hueco alrededor del resplandor** (máscara radial) deja la cifra sobre
+  la luz limpia; la gente aparece hacia los lados. La torre lleva la copia
+  nítida y la gente una copia con 2,5 px de desenfoque; detrás de «KM» el muro
+  baja al 60 %.
+- Cuánto se nota, medido contra la portada sin foto: la torre 1,8 : 1 y la
+  gente entre 1,1 y 1,4 : 1 (luminancia relativa). Con 7 px de desenfoque la
+  gente era una mancha; con 2,5 se lee como gente.
+
+Lo que costó tiempo:
+
+- **El recorte de una foto lo hace GPT, no un umbral propio.** Saqué el cielo
+  con reglas de color, en dos vueltas (el muro claro de la iglesia se
+  confundía con el cielo y quedaban franjas celestes), y el dueño vio los
+  borradores: «you fucking suck at striping background, ask gpt to do it»
+  `[Dueño 2026-11-29]`. Es la segunda vez; la primera fue con los productos,
+  el 2026-11-26. `images/edits` con `background=transparent` y
+  `output_format=png` devolvió la torre, la cruz, las banderas y los árboles
+  limpios y sin los cables, en 32 s y por unos US$0,06. Devuelve la foto
+  redibujada, no sus pixeles: sirve para un fondo oscuro, no para mostrar un
+  producto.
+- **Pedirle un tamaño a medida colgó el pedido:** 1440×1920 no respondió en
+  9 minutos, y no se sabe si se cobró. La foto se recortó a 2:3 y se pidió
+  1024×1536, uno de los tamaños normales.
+- **Lo opaco viene al 99 %** (252 o 253 de 255): se estira a 255 o lo de atrás
+  se trasluce.
+- **Un recurso nuevo se prueba en una pieza.** Partí preparándolo para las
+  cinco y el dueño cortó: «hazlo ahora solamente en la principal… para
+  hacerlo de prueba, no lo hagas en las 5 al tiro» `[Dueño 2026-11-29]`.
+- **El generador del 28 se perdió**: quedó en la Papelera y se vació, así que
+  hubo que rehacer el dibujador. Mientras la publicación no esté subida, las
+  herramientas viven en `build/instagram-lo-vasquez/herramientas/` (git la
+  ignora), con el tablero de antes y el de después.
 
 ## Trampas
 
