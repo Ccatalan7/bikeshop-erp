@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "workshop-job-leave-asks-before-losing",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Un trabajo sin guardar ya no se pierde al salir",
+  "summary": "Si sales de un trabajo con algo sin guardar, por el menú, un aviso o cerrando la pestaña, el ERP pregunta antes: guardarlo, salir sin guardar o seguir editando.",
+  "items": [
+    "Salir de un trabajo nuevo o editado sin guardar pregunta antes. Antes el menú lateral lo botaba sin aviso y la pega no quedaba en la tabla.",
+    "Al crear una bici dentro de un trabajo nuevo, el aviso recuerda que el trabajo se crea al apretar «Guardar»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "e978bf515159f762b4fef569cdb99657b640eb33f302635b562d21bb4d17148e"
+    },
+    {
+      "path": "lib/shared/routes/route_exit_guard.dart",
+      "sha256": "f927d1a9d3b1109d7b76ca0daaa110ee65b25453d12ed9527fe5dd657c2781f4"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "70ba241b2cde44ab0271812fa66abeea41eda6d88c3438f5b0d8ef06eb2a3d38"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "e58932ea89583eecdbdfd34b6da5670072d442c32f43909ecd7d9b871e5c2a1c"
+    }
+  ]
+}

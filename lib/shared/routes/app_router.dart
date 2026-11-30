@@ -25,6 +25,7 @@ import '../services/auth_service.dart';
 import '../services/deferred_load_failure.dart';
 // ERP / Admin Modules (Deferred to reduce initial bundle size)
 import 'workspace_page_key.dart';
+import 'route_exit_guard.dart';
 import 'erp_routes_barrel.dart' deferred as erp
     show
         AcceptInvitationPage,
@@ -379,6 +380,15 @@ class AppRouter {
         purchaseInvoiceExitKey(state),
       );
     }
+
+    // La pega con algo sin guardar pregunta antes de que cualquier
+    // navegación la saque de su ruta (barra lateral, aviso, enlace), no sólo
+    // con «atrás» (2026-11-30, `RouteExitGuard`).
+    final jobFormExitScope = Object();
+    Object jobFormExitKey(GoRouterState state) =>
+        (jobFormExitScope, state.pageKey);
+    Future<bool> guardJobFormExit(BuildContext _, GoRouterState state) =>
+        RouteExitGuard.canExit(jobFormExitKey(state));
 
     final router = GoRouter(
       initialLocation: effectiveInitialLocation,
@@ -1478,7 +1488,6 @@ class AppRouter {
           },
         ),
 
-
         // ========================================
         // ADMIN/ERP ROUTES (Auth Required)
         // ========================================
@@ -1792,6 +1801,7 @@ class AppRouter {
         ),
         GoRoute(
           path: '/taller/pegas/nueva',
+          onExit: guardJobFormExit,
           pageBuilder: (context, state) {
             return _buildDeferredPageWithNoTransition(
               context,
@@ -1800,12 +1810,14 @@ class AppRouter {
                 customerId: state.uri.queryParameters['customer_id'],
                 initialBikeId: state.uri.queryParameters['bike_id'],
                 initialJobType: state.uri.queryParameters['type'],
+                exitGuardScope: jobFormExitKey(state),
               ),
             );
           },
         ),
         GoRoute(
           path: '/taller/pegas/:id',
+          onExit: guardJobFormExit,
           pageBuilder: (context, state) {
             final jobId = state.pathParameters['id']!;
             return _buildDeferredPageWithNoTransition(
@@ -1814,6 +1826,7 @@ class AppRouter {
               () => erp.MechanicJobFormPage(
                 jobId: jobId,
                 initialTab: state.uri.queryParameters['tab'],
+                exitGuardScope: jobFormExitKey(state),
               ),
             );
           },

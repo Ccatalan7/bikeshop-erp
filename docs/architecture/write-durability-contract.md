@@ -58,6 +58,7 @@ La causa, medida ese día:
 | Borradores | `lib/shared/widgets/form_draft_scope.dart`, `lib/shared/services/form_drafts/form_draft_store.dart` | El salvado automático de un formulario |
 | Borrador de un documento | `lib/shared/services/form_drafts/document_draft_store.dart` | `DocumentDraftKeeper` (la venta manual entera, con sus líneas) y `DocumentDrafts.claim` (un lugar por documento abierto) |
 | Aviso de recuperado | `lib/shared/widgets/draft_restored_pill.dart` | «Recuperamos… · hace 2 min · Deshacer», igual en los dos borradores |
+| Pregunta al salir | `lib/shared/routes/route_exit_guard.dart` | `RouteExitGuard`: la página con algo sin guardar responde antes de que una navegación saque su ruta (`onExit`); ver «Salir con algo sin guardar» |
 
 La bandeja del taller (`WorkshopCommandOutbox`) y la de WhatsApp siguen siendo
 dueñas de lo suyo: sus comandos (`save_bike_aggregate`,
@@ -252,6 +253,54 @@ trabajo no lo usan: las arma el trabajo.
 - Se suelta con la venta guardada, con «Deshacer», si ya había llegado y al
   cerrar el formulario vacío.
 
+## Salir con algo sin guardar
+
+**Desde el 2026-11-30.** Ninguna navegación saca un trabajo del taller con algo
+sin guardar sin preguntar. La pregunta la hace la ruta (`RouteExitGuard`,
+`lib/shared/routes/route_exit_guard.dart`), no el `PopScope` de la página:
+go_router llama el `onExit` de la ruta con **cualquier** navegación que la saca
+(la barra lateral, un aviso, un enlace, `context.go`), y `PopScope` sólo ve el
+«atrás». Cerrar la pestaña pregunta lo mismo
+(`WorkspaceManager.registerWorkspaceCloseGuard`).
+
+**Por qué.** Un mecánico avisó que creó una pega y nunca apareció en la
+tabla. En el servidor no faltaba nada: las 17 pegas que llegaron entre el 26 y
+el 30 de noviembre existían, con números seguidos, y ningún intento de alta
+había fallado (`workshop_command_attempts`). Lo que faltaba nunca salió del
+Mac. Dentro de una pega nueva el cliente y la bici se guardan apenas se crean,
+con su aviso verde, pero la pega recién con «Guardar». Salir por la barra
+lateral la botaba sin decir nada, y al abrir «Nuevo trabajo» otra vez el
+borrador devolvía sólo el texto, no el cliente, la bici ni las líneas. Así se
+reprodujo en la app el 2026-11-30. En la base quedan clientes y bicis creados
+sin un alta detrás, pero desde el servidor no se distingue cuál fue esto y
+cuál un trabajo que nunca se iba a crear: una pega que no salió del equipo no
+deja rastro.
+
+- **Qué pregunta:** «Seguir editando», «Salir sin guardar» (descarta también el
+  borrador) o «Guardar» (se queda y guarda por el camino de siempre; al guardar
+  bien sale sola). En un trabajo nuevo dice que todavía no existe: «se crea al
+  apretar Guardar; si sales ahora, no queda en la tabla».
+- **Qué cuenta como «sin guardar»:** la huella del formulario
+  (`_buildInlineDraftFingerprint`: cliente, bicis, tipo, líneas, textos,
+  adjuntos) distinta de la que dejó la carga o el último guardado.
+- **Mientras guarda** no se sale: el resultado se vería en una página que ya no
+  está.
+- **Lo que ya va en camino no se pregunta.** Si «Guardar» quedó sin respuesta y
+  nada cambió después, todo está en la bandeja del taller, que lo manda sola:
+  sale sin preguntar, con el aviso de que se envía solo, y suelta el borrador
+  para que al abrir otra pega nueva no vuelva lo que ya va en camino.
+- **Las salidas propias no preguntan.** Después de guardar, de descartar o para
+  abrir lo creado, el formulario marca `_leavingDeliberately` antes de navegar.
+- **Si la pregunta falla, no se sale** (`RouteExitGuard.canExit` responde
+  `false`): perder lo escrito por un error de la pregunta es peor.
+- **Para conectar otra página:** la ruta lleva `onExit` y le pasa a su página
+  `exitGuardScope: (alcance, state.pageKey)`; la página registra su pregunta
+  en `initState` y la suelta en `dispose`. La factura de compra usa el mismo
+  registro (`PurchaseInvoiceExitGuard` lo delega).
+- **Al crear una bici dentro de un trabajo nuevo**, el aviso verde dice «El
+  trabajo se crea al apretar Guardar». Antes decía sólo «creada y agregada»,
+  y eso se leía como si la pega ya estuviera.
+
 ## Altas con identidad
 
 Un alta lleva su `id` desde el equipo: si el primer envío llegó y la respuesta
@@ -364,6 +413,11 @@ pago y cobro rápido.
   base. Antes de afirmar que un registro «ya la sostiene», buscar todos los
   que llaman a su alta (`grep -rn "createCustomer("`), no sólo el formulario
   principal.
+- La pregunta al salir cubre el trabajo del taller rutado y la factura de
+  compra. El trabajo embebido en la tabla del teléfono pregunta sólo con su
+  «Cancelar», y cerrar la app (Cmd+Q o la ventana) no pregunta: lo escrito
+  vuelve con el borrador, que en un trabajo recupera los textos, no el
+  cliente, las bicis ni las líneas.
 - Producto, proveedor y trabajo nuevos no llevan identidad y su borrador sigue
   siendo uno por tipo: abiertos en dos pestañas, el segundo continúa lo que se
   escribió en el primero (en el servidor no se pisa nada).

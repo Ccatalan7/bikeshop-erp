@@ -6594,6 +6594,18 @@ el 2026-09-28; la regla de dominio, pendiente del dueño.**
   - **Factura.** Sus reglas no cambian: la hace el guardado de líneas, en su
     transacción. En pgTAP, servicio, componente y venta la crean; cotización
     y garantía nueva, antes de su decisión, no.
+  - **Salir sin «Guardar» pregunta (2026-11-30).** El alta sale sólo con
+    «Guardar», pero el cliente y la bici que se crean dentro del formulario
+    se guardan al tiro. Salir por la barra lateral, un aviso o un enlace
+    botaba la pega sin aviso; el borrador devolvía sólo el texto. Así se
+    perdieron tres pegas el 27 y el 28 de noviembre, sin rastro en el
+    servidor ni en `workshop_command_attempts` (nunca se respaldaron). Ahora
+    la ruta pregunta (`RouteExitGuard`, «Seguir editando», «Salir sin
+    guardar» o «Guardar»), también al cerrar la pestaña; ver
+    `docs/architecture/write-durability-contract.md`, «Salir con algo sin
+    guardar». Una pega que falta con cliente y bici recién creados y sin
+    alta detrás, o una rehecha cuyo ingreso es la hora del formulario nuevo,
+    es la huella de este caso.
   - **Otros caminos de alta.** No hay otro. La conversión de una cotización
     es sobre la misma fila; el portal sólo lee. «Prueba rápida» del debug
     (`createJob`) llama al mismo RPC, sin líneas.

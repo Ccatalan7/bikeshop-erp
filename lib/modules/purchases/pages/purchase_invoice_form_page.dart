@@ -54,6 +54,7 @@ import 'purchase_credit_note_page.dart';
 import 'purchase_supplier_return_page.dart';
 import '../services/purchase_invoice_ocr_application_policy.dart';
 import '../../mail/work/mail_record_history.dart';
+import '../../../shared/routes/route_exit_guard.dart';
 
 class _OcrPurchaseLineResolution {
   const _OcrPurchaseLineResolution({
@@ -256,47 +257,19 @@ List<PurchaseInvoiceItem> buildPreparedSupplierPurchaseLines({
 class PurchaseInvoiceExitGuard {
   const PurchaseInvoiceExitGuard._();
 
-  static final Map<Object, _PurchaseInvoiceExitRegistration> _handlers =
-      <Object, _PurchaseInvoiceExitRegistration>{};
-
+  // La misma pregunta de salida que usa toda página con algo sin guardar
+  // ([RouteExitGuard]); la factura conserva su nombre para quien ya la llama.
   static void register(
     Object scope,
     Object owner,
     Future<bool> Function() handler,
-  ) {
-    _handlers[scope] = _PurchaseInvoiceExitRegistration(
-      owner: owner,
-      handler: handler,
-    );
-  }
+  ) =>
+      RouteExitGuard.register(scope, owner, handler);
 
-  static void unregister(Object scope, Object owner) {
-    final registration = _handlers[scope];
-    if (registration == null || !identical(registration.owner, owner)) return;
-    _handlers.remove(scope);
-  }
+  static void unregister(Object scope, Object owner) =>
+      RouteExitGuard.unregister(scope, owner);
 
-  static Future<bool> canExit(Object scope) async {
-    final handler = _handlers[scope]?.handler;
-    if (handler == null) return true;
-    try {
-      return await handler();
-    } catch (error, stackTrace) {
-      debugPrint('Purchase invoice exit guard failed closed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      return false;
-    }
-  }
-}
-
-class _PurchaseInvoiceExitRegistration {
-  const _PurchaseInvoiceExitRegistration({
-    required this.owner,
-    required this.handler,
-  });
-
-  final Object owner;
-  final Future<bool> Function() handler;
+  static Future<bool> canExit(Object scope) => RouteExitGuard.canExit(scope);
 }
 
 class PurchaseInvoiceFormPage extends StatefulWidget {

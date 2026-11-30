@@ -74,6 +74,8 @@ import 'bike_form_dialog.dart';
 import '../widgets/bike_diagram_illustration.dart';
 import '../widgets/bike_system_controller.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
+import '../../../shared/routes/route_exit_guard.dart';
+import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/vb_button.dart';
 
 /// Una pestaña a la que se puede pasar una línea, como la ofrece su menú.
@@ -1080,6 +1082,68 @@ class MechanicJobDiscardDialog extends StatelessWidget {
   }
 }
 
+/// Lo que la persona eligió al salir de un trabajo con algo sin guardar.
+enum MechanicJobLeaveChoice { stay, discard, save }
+
+/// La pregunta antes de salir de un trabajo con algo sin guardar, por
+/// cualquier camino: la barra lateral, un aviso, un enlace o cerrar la
+/// pestaña ([RouteExitGuard]). En un trabajo nuevo dice que todavía no existe:
+/// el cliente y la bici se guardan apenas se crean, el trabajo recién con
+/// «Guardar» (2026-11-30).
+@visibleForTesting
+class MechanicJobLeaveDialog extends StatelessWidget {
+  const MechanicJobLeaveDialog({super.key, required this.isNewJob});
+
+  final bool isNewJob;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      namesRoute: true,
+      label: isNewJob
+          ? 'El trabajo nuevo no está guardado'
+          : 'Hay cambios del trabajo sin guardar',
+      child: AlertDialog(
+        key: const ValueKey('mechanic-job-leave-dialog'),
+        title: Text(
+          isNewJob
+              ? 'Este trabajo todavía no está guardado'
+              : 'Hay cambios sin guardar',
+        ),
+        content: Text(
+          isNewJob
+              ? 'Se crea al apretar «Guardar». Si sales ahora, no queda en la '
+                  'tabla de trabajos.'
+              : 'Si sales ahora, los cambios de este trabajo se pierden.',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('mechanic-job-leave-stay'),
+            onPressed: () =>
+                Navigator.of(context).pop(MechanicJobLeaveChoice.stay),
+            child: const Text('Seguir editando'),
+          ),
+          TextButton(
+            key: const ValueKey('mechanic-job-leave-discard'),
+            onPressed: () =>
+                Navigator.of(context).pop(MechanicJobLeaveChoice.discard),
+            style: TextButton.styleFrom(foregroundColor: colors.error),
+            child: const Text('Salir sin guardar'),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('mechanic-job-leave-save'),
+            onPressed: () =>
+                Navigator.of(context).pop(MechanicJobLeaveChoice.save),
+            icon: const Icon(Icons.save_outlined, size: 18),
+            label: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Responsive presentation for the bicycle context used by the canonical job
 /// form. The compact disclosure changes composition only; the snapshot and every
 /// command still belong to the same job-form owners used on larger surfaces.
@@ -1595,6 +1659,11 @@ class MechanicJobFormPage extends StatefulWidget {
   final VoidCallback? onSaved;
   final VoidCallback? onCanceled;
 
+  /// La llave con que su ruta pregunta antes de que una navegación la saque
+  /// ([RouteExitGuard]). La pone el router; sin ella (embebida, pruebas) la
+  /// pregunta sólo cubre «Cancelar», «atrás» y cerrar la pestaña.
+  final Object? exitGuardScope;
+
   const MechanicJobFormPage({
     super.key,
     this.jobId,
@@ -1606,6 +1675,7 @@ class MechanicJobFormPage extends StatefulWidget {
     this.isInlineWorkspace = false,
     this.onSaved,
     this.onCanceled,
+    this.exitGuardScope,
   }) : assert(
           !isInlineWorkspace || isEmbedded,
           'isInlineWorkspace requires isEmbedded.',
@@ -1621,6 +1691,21 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   /// Lo escrito en la ficha queda en el equipo hasta guardarlo (2026-11-04):
   /// diagnóstico, solicitud, notas por sistema. Las líneas, no.
   final _draftScope = GlobalKey<FormDraftScopeState>();
+
+  /// Con algo sin guardar, ninguna navegación saca la pega sin preguntar: la
+  /// barra lateral, un aviso, un enlace ([RouteExitGuard]) ni cerrar su
+  /// pestaña. Antes del 2026-11-30 sólo preguntaban «Cancelar» y «atrás», y
+  /// salir por la barra lateral botaba una pega nueva sin decir nada.
+  final Object _workspaceCloseGuardOwner = Object();
+  WorkspaceManager? _workspaceManager;
+  String? _workspaceId;
+
+  /// La pega sale por su cuenta (guardó, se descartó, abre lo guardado): la
+  /// pregunta de salida ya está respondida.
+  bool _leavingDeliberately = false;
+
+  /// La pregunta abierta: dos navegaciones seguidas comparten la respuesta.
+  Future<bool>? _leaveDecision;
 
   String get _jobDraftKey => widget.jobId != null
       ? 'trabajo:${widget.jobId}'
@@ -1693,6 +1778,9 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   // de la app); aquí queda lo que el formulario necesita para adoptar su
   // recibo. El próximo guardado lo resuelve antes de escribir nada.
   _PendingLineSave? _pendingLineSave;
+  // Lo que la pega mostraba cuando se mandó ese guardado: si no cambió
+  // después, todo lo de la persona está en la bandeja y salir no pierde nada.
+  String? _queuedSaveFingerprint;
   // La cabecera tal como la mandó el servidor al cargar (o en el último
   // recibo): el valor visto de cada campo que el guardado cambia.
   Map<String, dynamic> _headerBaseline = {};
@@ -1944,6 +2032,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   @override
   void initState() {
     super.initState();
+    final exitGuardScope = widget.exitGuardScope;
+    if (exitGuardScope != null) {
+      RouteExitGuard.register(exitGuardScope, this, _confirmCanLeave);
+    }
     _selectedWorkbenchTab = switch (widget.initialTab) {
       'diagnosis' => _JobWorkbenchTab.diagnosis,
       'products' => _JobWorkbenchTab.products,
@@ -2036,7 +2128,143 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   }
 
   @override
+  void didUpdateWidget(covariant MechanicJobFormPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.exitGuardScope == widget.exitGuardScope) return;
+    final oldScope = oldWidget.exitGuardScope;
+    if (oldScope != null) RouteExitGuard.unregister(oldScope, this);
+    final newScope = widget.exitGuardScope;
+    if (newScope != null) {
+      RouteExitGuard.register(newScope, this, _confirmCanLeave);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bindWorkspaceCloseGuard();
+  }
+
+  /// Cerrar la pestaña de la pega hace la misma pregunta. Embebida (el panel
+  /// de la tabla) la pestaña no es suya.
+  void _bindWorkspaceCloseGuard() {
+    if (widget.isEmbedded) return;
+    WorkspaceManager? manager;
+    Workspace? workspace;
+    try {
+      manager = context.read<WorkspaceManager>();
+      workspace = context.read<Workspace>();
+    } on ProviderNotFoundException {
+      _unbindWorkspaceCloseGuard();
+      return;
+    }
+    if (identical(_workspaceManager, manager) && _workspaceId == workspace.id) {
+      return;
+    }
+    _unbindWorkspaceCloseGuard();
+    if (manager.registerWorkspaceCloseGuard(
+      workspaceId: workspace.id,
+      owner: _workspaceCloseGuardOwner,
+      guard: _confirmCanLeave,
+    )) {
+      _workspaceManager = manager;
+      _workspaceId = workspace.id;
+    }
+  }
+
+  void _unbindWorkspaceCloseGuard() {
+    final manager = _workspaceManager;
+    final workspaceId = _workspaceId;
+    _workspaceManager = null;
+    _workspaceId = null;
+    if (manager == null || workspaceId == null) return;
+    manager.unregisterWorkspaceCloseGuard(
+      workspaceId: workspaceId,
+      owner: _workspaceCloseGuardOwner,
+    );
+  }
+
+  /// Si se puede salir de la pega. Sin nada sin guardar, sí. Con algo sin
+  /// guardar pregunta: «Seguir editando», «Salir sin guardar» (se descarta,
+  /// también el borrador) o «Guardar» (se queda y guarda; al guardar bien sale
+  /// sola, como siempre). Mientras guarda no se sale: el resultado se vería en
+  /// una página que ya no está.
+  Future<bool> _confirmCanLeave() {
+    final open = _leaveDecision;
+    if (open != null) return open;
+    final decision = _decideLeave().whenComplete(() => _leaveDecision = null);
+    _leaveDecision = decision;
+    return decision;
+  }
+
+  Future<bool> _decideLeave() async {
+    if (!mounted || _leavingDeliberately) return true;
+    if (_isSaving) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Espera a que termine de guardarse el trabajo antes de salir.',
+            ),
+          ),
+        );
+      return false;
+    }
+    if (!_inlineDraftHasUnsavedChanges) return true;
+    // Sin red, «Guardar» dejó la pega entera en la bandeja del equipo, que
+    // la manda sola: salir no pierde nada. El borrador se suelta, para que
+    // al abrir otra pega nueva no vuelva lo que ya va en camino y nadie la
+    // tenga que escribir de nuevo.
+    final queued = _pendingLineSave;
+    if (queued != null &&
+        _queuedSaveFingerprint == _buildInlineDraftFingerprint()) {
+      _draftScope.currentState?.markSaved();
+      unawaited(FormDraftScope.forget(_jobDraftKey));
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'El trabajo quedó guardado en este equipo y se envía solo '
+              'apenas vuelva la conexión.',
+            ),
+          ),
+        );
+      return true;
+    }
+    final choice = await showDialog<MechanicJobLeaveChoice>(
+      context: context,
+      builder: (_) => MechanicJobLeaveDialog(
+        // Con el alta en la bandeja el trabajo ya va en camino: lo que se
+        // pierde al salir es lo cambiado después.
+        isNewJob: widget.jobId == null &&
+            _savedJobId == null &&
+            queued?.creation == null,
+      ),
+    );
+    if (!mounted) return true;
+    switch (choice) {
+      case MechanicJobLeaveChoice.discard:
+        _draftScope.currentState?.discard();
+        _leavingDeliberately = true;
+        return true;
+      case MechanicJobLeaveChoice.save:
+        unawaited(_saveJob());
+        return false;
+      case MechanicJobLeaveChoice.stay:
+      case null:
+        return false;
+    }
+  }
+
+  @override
   void dispose() {
+    final exitGuardScope = widget.exitGuardScope;
+    if (exitGuardScope != null) {
+      RouteExitGuard.unregister(exitGuardScope, this);
+    }
+    _unbindWorkspaceCloseGuard();
     // Adjuntos subidos que ningún guardado se llevó: nadie más los reclama.
     // Los que van en un guardado pendiente se quedan con él en la bandeja, y
     // los que algún trabajo ya muestra nunca se borran.
@@ -4366,6 +4594,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
 
   Future<void> _leaveRoutedForm({Object? result}) async {
     if (!mounted) return;
+    _leavingDeliberately = true;
     if (!context.canPop()) {
       context.go('/taller/pegas');
       return;
@@ -5817,6 +6046,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
         } else if (bikeFactProblems.isNotEmpty && widget.jobId == null) {
           // Trabajo nuevo: se abre el guardado, que lee la ficha vigente y
           // retoma lo que faltó.
+          _leavingDeliberately = true;
           context.go('/taller/pegas/$jobId');
         } else {
           await _leaveRoutedForm(result: true);
@@ -5857,6 +6087,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       if (!mounted) return;
       await showJobCompletionBlocked(context, blocked);
       if (mounted && persistedJobId != null && widget.jobId == null) {
+        _leavingDeliberately = true;
         context.go('/taller/pegas/$persistedJobId?tab=products');
       } else if (mounted) {
         _selectWorkbenchTab(_JobWorkbenchTab.products);
@@ -5882,6 +6113,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
           ),
         );
         if (persistedJobId != null && widget.jobId == null) {
+          _leavingDeliberately = true;
           context.go('/taller/pegas/$persistedJobId');
         }
       }
@@ -8589,6 +8821,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       ),
     );
     _pendingLineSave = pendingSave;
+    _queuedSaveFingerprint = _buildInlineDraftFingerprint();
 
     final JobLineSaveResult result;
     try {
@@ -16467,10 +16700,18 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     if (newBike != null && mounted) {
                       _addBikeTab(newBike);
 
+                      // El aviso verde de la bici no es el del trabajo: en
+                      // uno nuevo se dice que falta «Guardar» (2026-11-30).
+                      final jobIsSaved =
+                          widget.jobId != null || _savedJobId != null;
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                              'Bicicleta "${newBike.displayName}" creada y agregada'),
+                            jobIsSaved
+                                ? 'Bicicleta "${newBike.displayName}" creada y agregada'
+                                : 'Bicicleta "${newBike.displayName}" creada. '
+                                    'El trabajo se crea al apretar «Guardar».',
+                          ),
                           backgroundColor: Colors.green,
                         ),
                       );
