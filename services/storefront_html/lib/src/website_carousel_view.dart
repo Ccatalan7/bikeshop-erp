@@ -10,6 +10,7 @@ import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.d
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 
 import 'block_composition.dart';
+import 'block_product_picks.dart';
 import 'css_values.dart';
 import 'material_icons.dart';
 import 'website_blocks_view.dart';
@@ -152,6 +153,36 @@ Map<String, double>? carouselHeightDesignWidths(Map<String, dynamic> data) {
     widths[viewport.wireName[0]] = width;
   }
   return widths;
+}
+
+/// The picture a visit to the carousel sees first at [viewport]: the first
+/// slide's own photo or, when the slide is drawn as layers, its first image
+/// layer's. `null` when it has none or shows a product's photo, which only
+/// the page's products name.
+String? carouselFirstImage(
+  Map<String, dynamic> data,
+  WebsiteViewport viewport,
+) {
+  final slides = carouselSlides(data);
+  if (slides.isEmpty) return null;
+  final slide = slides.first;
+  final own = (slide['imageUrl'] ?? '').toString().trim();
+  if (own.isNotEmpty) return own;
+  if (!carouselSlideUsesComposition(slide)) return null;
+  for (final layer in WebsiteCanvasResponsiveDocument.visibleLayers(
+    data: _slideDocument(slide),
+    viewport: viewport,
+  )) {
+    final image = layer.data;
+    if (WebsiteCanvasLayerKind.fromRaw(image['type']) !=
+        WebsiteCanvasLayerKind.image) {
+      continue;
+    }
+    if (canvasLayerProductId(image) != null) return null;
+    final url = (image['imageUrl'] ?? '').toString().trim();
+    return url.isEmpty ? null : url;
+  }
+  return null;
 }
 
 /// How a slide wants the counter and bars drawn over it at [viewport]: `l`

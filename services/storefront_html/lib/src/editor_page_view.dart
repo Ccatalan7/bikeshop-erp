@@ -19,14 +19,27 @@ import 'website_route_view.dart';
 /// A page the editor creates, as `DynamicWebsitePage` composes it; a page
 /// without blocks says it is under construction (`_buildEmptyState`). A
 /// guide draws its trail, title and date above its blocks and the other
-/// guides after them.
+/// guides after them; the carousels it starts with go above the title, at
+/// the top of the page ([EditorPageModel.openingCount]).
 Component editorPageDocument(EditorPageModel model) {
-  final drawn = _drawnBlocks(model);
   final guide = model.guide;
+  final render = _renderContext(model);
+  final opening = windowPageBlocks(
+    model.blocks.take(model.openingCount).toList(),
+    render,
+    draft: model.draft,
+  );
+  final drawn = windowPageBlocks(
+    model.blocks.skip(model.openingCount).toList(),
+    render,
+    draft: model.draft,
+  );
   return sitePage(
     context: model.page,
     meta: model.meta,
     content: [
+      if (opening.blocks.isNotEmpty)
+        div(classes: 'home-page blocks guide-open', opening.blocks),
       if (guide != null) guideHeader(guide),
       if (model.blocks.isEmpty && guide == null)
         div(classes: 'pg-empty', [
@@ -36,7 +49,7 @@ Component editorPageDocument(EditorPageModel model) {
             .text('Vuelve pronto para ver el contenido'),
           ]),
         ])
-      else if (model.blocks.isNotEmpty)
+      else if (model.blocks.length > model.openingCount)
         div(
           classes: guide == null
               ? 'home-page blocks'
@@ -45,7 +58,7 @@ Component editorPageDocument(EditorPageModel model) {
         ),
       if (guide != null) ?guideRelated(guide),
     ],
-    afterFooter: drawn.scripts,
+    afterFooter: windowPageScripts(model.blocks),
   );
 }
 
@@ -70,17 +83,15 @@ Component guidesIndexDocument(GuidesIndexModel model) {
 
 ({List<Component> blocks, List<Component> scripts}) _drawnBlocks(
   EditorPageModel model,
-) => windowPageBlocks(
-  model.blocks,
-  BlockRenderContext(
-    shell: model.page.shell,
-    theme: model.theme,
-    storeUrl: model.page.storeUrl,
-    products: model.products,
-    productLists: model.productLists,
-    thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
-    draft: model.draft,
-  ),
+) => windowPageBlocks(model.blocks, _renderContext(model), draft: model.draft);
+
+BlockRenderContext _renderContext(EditorPageModel model) => BlockRenderContext(
+  shell: model.page.shell,
+  theme: model.theme,
+  storeUrl: model.page.storeUrl,
+  products: model.products,
+  productLists: model.productLists,
+  thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
   draft: model.draft,
 );
 
@@ -93,11 +104,6 @@ Component guidesIndexDocument(GuidesIndexModel model) {
   BlockRenderContext render, {
   bool draft = false,
 }) {
-  bool draws(WebsiteBlockType type) => blocks.any(
-    (composed) =>
-        composed.block.type == type &&
-        sharedBlockCovers(composed, pageCoveredBlockTypes),
-  );
   return (
     blocks: [
       for (final composed in blocks)
@@ -111,26 +117,36 @@ Component guidesIndexDocument(GuidesIndexModel model) {
         else if (draft)
           draftMissingBlock(composed),
     ],
-    scripts: [
-      if (draws(WebsiteBlockType.carousel)) script(content: carouselScript),
-      if (draws(WebsiteBlockType.brandLogos)) script(content: brandLogosScript),
-      if (draws(WebsiteBlockType.route)) script(content: routeScript),
-      if (blocks.any(
-        (composed) =>
-            composed.block.type == WebsiteBlockType.products &&
-            productsBlockIsCarousel(composed.data) &&
-            sharedBlockCovers(composed, pageCoveredBlockTypes),
-      ))
-        script(content: productsCarouselScript),
-      if (blocks.any(
-        (composed) =>
-            composed.block.type == WebsiteBlockType.canvas &&
-            canvasBlockPlaysVideo(composed.block.blockData) &&
-            sharedBlockCovers(composed, pageCoveredBlockTypes),
-      ))
-        script(content: canvasMediaScript),
-    ],
+    scripts: windowPageScripts(blocks),
   );
+}
+
+/// The scripts the blocks a page draws need, once each.
+List<Component> windowPageScripts(List<ComposedBlock> blocks) {
+  bool draws(WebsiteBlockType type) => blocks.any(
+    (composed) =>
+        composed.block.type == type &&
+        sharedBlockCovers(composed, pageCoveredBlockTypes),
+  );
+  return [
+    if (draws(WebsiteBlockType.carousel)) script(content: carouselScript),
+    if (draws(WebsiteBlockType.brandLogos)) script(content: brandLogosScript),
+    if (draws(WebsiteBlockType.route)) script(content: routeScript),
+    if (blocks.any(
+      (composed) =>
+          composed.block.type == WebsiteBlockType.products &&
+          productsBlockIsCarousel(composed.data) &&
+          sharedBlockCovers(composed, pageCoveredBlockTypes),
+    ))
+      script(content: productsCarouselScript),
+    if (blocks.any(
+      (composed) =>
+          composed.block.type == WebsiteBlockType.canvas &&
+          canvasBlockPlaysVideo(composed.block.blockData) &&
+          sharedBlockCovers(composed, pageCoveredBlockTypes),
+    ))
+      script(content: canvasMediaScript),
+  ];
 }
 
 /// A block of the editor's draft the HTML does not draw yet, in its place:

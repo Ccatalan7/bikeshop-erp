@@ -321,10 +321,12 @@ const _draftScript = r'''
     return seen || first;
   }
   function refresh() {
-    // A hidden block that starts under the header laid over the home's
-    // first block names itself below it (each band's copy, as drawn).
-    var head = document.querySelector('header.top.over');
-    var headHeight = head ? head.offsetHeight : 0;
+    // A hidden block that starts under the header laid over the page's
+    // first block (the home's; a guide's opening carousel, at the widths it
+    // floats) names itself below it (each band's copy, as drawn).
+    var head = document.querySelector('header.top.over,header.top.over-b');
+    var headHeight = head && getComputedStyle(head).position === 'fixed'
+      ? head.offsetHeight : 0;
     [].forEach.call(document.querySelectorAll('[data-hidden]'), function (b) {
       if (!b.getClientRects().length) return;
       var top = b.getBoundingClientRect().top + scrollY;

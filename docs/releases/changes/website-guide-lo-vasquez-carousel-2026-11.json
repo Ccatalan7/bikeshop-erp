@@ -13,15 +13,15 @@
   "evidence": [
     {
       "path": "scripts/website/campaigns/apply_guia_lo_vasquez_carrusel_2026_11.sh",
-      "sha256": "5db4eb0bb2cb52dc57b089e831a78094a1c4dfc1a04c5cf024994025e49ce948"
+      "sha256": "4b1b27b27a61350a79d84434b0252124dbd5d763d1e3569aaebf522dd1053923"
     },
     {
       "path": "scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.block.json",
-      "sha256": "a48cd414dce9e71348416d3892019a88315e25a359084379781224219958eeca"
+      "sha256": "d0ba4ff0d30be03c5f7d75855bbaecc9e9f600aad8299c3e040b41d7f24b023d"
     },
     {
       "path": "scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.md",
-      "sha256": "fab059a947ff8c5239bd621f18c0a109c8215e9d5df6af391bf698304a2511d0"
+      "sha256": "9952fbd0d5741a75a0f4682f3ee9484aa803443e44072d7b6b7f441b5f938189"
     }
   ]
 }

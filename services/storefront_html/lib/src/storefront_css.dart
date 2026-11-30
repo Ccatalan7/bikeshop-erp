@@ -1,5 +1,31 @@
 import 'storefront_fonts.dart';
 
+/// The rules of a header that floats over the page's first block, for the
+/// header that carries the class [over]; [light] selects it while its words
+/// are white.
+String _floatingHeaderRules(String over, String light) =>
+    '''
+.top.$over{position:fixed;top:0;left:0;right:0}
+.top.$over:not(.clear) .banner{display:none}
+.top.$over.clear:not(.mega-open){background-color:transparent}
+.top.$over.clear::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgb(0 0 0 / .52),rgb(0 0 0 / .24));pointer-events:none;transition:opacity .3s ease-in-out}
+.top.$over.clear.mega-open::before{opacity:0}
+$light .logo img{filter:brightness(0) invert(1)}
+$light :is(.logo-name,.menu>ul>li>a,.menu>ul>li>button,.tools,.menu-button){color:#fff}
+$light .menu>ul>li>a[aria-current]{color:#fff;border-bottom-color:#fff}
+$light .tools>a.login{background:rgb(0 0 0 / .18);border-color:rgb(255 255 255 / .36)}
+$light .acct{color:#fff}
+$light .tools>a.login:hover{background:linear-gradient(rgb(255 255 255 / .08),rgb(255 255 255 / .08)),rgb(0 0 0 / .18)}''';
+
+/// The same floating header only at the widths of [media], for a header that
+/// carries `over-b`: a guide that opens with a carousel only a phone draws
+/// floats its header there and keeps the painted one, in the page's flow, on
+/// every other screen.
+String floatingHeaderCssAt(String media) =>
+    '@media $media{'
+    "${_floatingHeaderRules('over-b', '.top.over-b.clear:not(.mega-open)')}"
+    '}';
+
 /// The storefront's stylesheet. Colors and fonts come from the editor's theme
 /// (`theme_primary_color`, `theme_accent_color`, `theme_heading_font`,
 /// `theme_body_font` through `WebsiteFontRegistry`); the logo and the full
@@ -95,17 +121,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,su
    (`MegaMenuController.isAnyMenuOpen`): header and panel are one surface.
    The veil is a layer of its own that fades out with that color; until
    2026-10-25 it stayed over the surface and the open header was a dim grey. */
-.top.over{position:fixed;top:0;left:0;right:0}
-.top.over:not(.clear) .banner{display:none}
-.top.over.clear:not(.mega-open){background-color:transparent}
-.top.over.clear::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgb(0 0 0 / .52),rgb(0 0 0 / .24));pointer-events:none;transition:opacity .3s ease-in-out}
-.top.over.clear.mega-open::before{opacity:0}
-$light .logo img{filter:brightness(0) invert(1)}
-$light :is(.logo-name,.menu>ul>li>a,.menu>ul>li>button,.tools,.menu-button){color:#fff}
-$light .menu>ul>li>a[aria-current]{color:#fff;border-bottom-color:#fff}
-$light .tools>a.login{background:rgb(0 0 0 / .18);border-color:rgb(255 255 255 / .36)}
-$light .acct{color:#fff}
-$light .tools>a.login:hover{background:linear-gradient(rgb(255 255 255 / .08),rgb(255 255 255 / .08)),rgb(0 0 0 / .18)}
+${_floatingHeaderRules('over', light)}
 
 /* Product page: product_detail_page.dart and product_spec_sheet_view.dart.
    Its colors are the store theme's commerce roles: text #1e293b, accent the

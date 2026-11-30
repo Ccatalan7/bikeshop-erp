@@ -7,19 +7,39 @@
   "platforms": [
     "web"
   ],
-  "title": "Una guía puede abrir con un carrusel sólo en el teléfono",
-  "summary": "Antes, un bloque puesto al principio de una guía y visible sólo en el teléfono dejaba un espacio vacío bajo el título y corría la ruta hacia abajo en las otras pantallas. Ahora lo que abre la guía en cada pantalla queda pegado a su encabezado.",
+  "title": "Una guía puede abrir con un carrusel, bajo el encabezado del sitio",
+  "summary": "Antes, un carrusel puesto al principio de una guía quedaba bajo el título. Ahora la guía abre con él: va arriba del título y el encabezado del sitio flota encima, como en la portada, en las pantallas donde el carrusel se muestra.",
   "items": [
-    "Guías del sitio: un carrusel puesto al principio y visible sólo en el teléfono queda pegado al título; en tableta y escritorio la guía se ve igual que antes."
+    "Guías del sitio: un carrusel puesto al principio abre la guía, sobre el título y con el encabezado del sitio encima, en las pantallas donde se muestra."
   ],
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/guide_page.dart",
-      "sha256": "aa8b964c46b9348caa3128ffce1838819a70a78f7937950794a62f9bc8dc12c5"
+      "sha256": "e61b441480d25f1fe1a3e0801d22a6b2e3bfa31c016b99b8bbbba91cdb122cad"
     },
     {
       "path": "services/storefront_html/lib/src/editor_page_model.dart",
-      "sha256": "3bf4e83d5674e8f638fc021c4385e4f3d895ed242558a42e2e685b014470e331"
+      "sha256": "a031029f151c2330b87eb3ee86c693df39aab22d6d7f17df90cd44066d2e2e59"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_view.dart",
+      "sha256": "33fe0fed37ffa5d1eab0b2ba4c9ab3f34dffe234523f864654896b0c36587ead"
+    },
+    {
+      "path": "services/storefront_html/lib/src/site_layout.dart",
+      "sha256": "9dec6ddf7aa8e55f86e228ad2fa146156c697ecd4fc6207b1f1cd0345098e78e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_css.dart",
+      "sha256": "0fd222019fd4edcfbde0f7ab35448296455886e43daea915b581a87b6e890d2e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_view.dart",
+      "sha256": "0478c394ed3134f0e58561dbf3285487d640c7b166811677ef6d331c30d7cf89"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_carousel_view.dart",
+      "sha256": "dafb0340c6b50a92846b4c2fc52ec899bf34daf5b8bc6bc2fa0e0dfe7991b90b"
     }
   ]
 }

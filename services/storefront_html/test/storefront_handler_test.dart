@@ -4467,75 +4467,197 @@ void main() {
       expect(html, contains("document.querySelectorAll('.rt-chart')"));
     });
 
-    test('a block drawn only on phones does not take the route off the '
-        'header on the other screens', () async {
-      // 2026-11-29: a carousel shown only on phones was put before the route
-      // of «En bici a Lo Vásquez». It is the document's first block at every
-      // width, hidden or not, so the rule that counted in the document
-      // stopped matching and the route went 48 px down on a desktop.
-      final page = {
-        ...pages['mantencion']!,
-        'id': 'g-carrusel',
-        'slug': 'con-carrusel',
-        'title': 'Con carrusel en el teléfono',
-        'website_blocks': [
-          block(0, type: 'carousel', {
-            'visibility': {
-              'version': 2,
-              'desktop': false,
-              'tablet': false,
-              'mobile': true,
+    // What a guide with a route draws after [first], its first block.
+    Map<String, dynamic> guideStartingWith(Map<String, dynamic> first) => {
+      ...pages['mantencion']!,
+      'id': 'g-abre',
+      'slug': 'abre',
+      'title': 'En bici a Lo Vásquez',
+      'website_blocks': [
+        first,
+        block(1, type: 'route', {
+          'destination': 'Santuario',
+          'routes': [
+            {
+              'label': 'Desde Viña',
+              'track': '-33.0250, -71.5522\n-33.2580, -71.4382',
+              'profile': '0, 17\n36.18, 291',
             },
-            'scaleHeight': true,
-            'blockHeight': 531.5,
-            'slides': [
-              {
-                'title': 'La ruta',
-                'useComposition': true,
-                'designWidth': 390,
-                'designHeight': 531.5,
-                'elements': [
-                  {
-                    'id': 'imagen',
-                    'type': 'image',
-                    'x': 0,
-                    'y': 0,
-                    'w': 390,
-                    'h': 487.5,
-                    'imageUrl': 'https://cdn.example/ruta.webp',
-                    'altText': 'La ruta desde Viña del Mar',
-                  },
-                ],
-              },
-            ],
-          }),
-          block(1, type: 'route', {
-            'destination': 'Santuario',
-            'routes': [
-              {
-                'label': 'Desde Viña',
-                'track': '-33.0250, -71.5522\n-33.2580, -71.4382',
-                'profile': '0, 17\n36.18, 291',
-              },
-            ],
-          }),
-        ],
-      };
+          ],
+        }),
+      ],
+    };
+    Map<String, dynamic> openingCarousel({Map<String, dynamic>? visibility}) =>
+        block(0, type: 'carousel', {
+          'visibility': ?visibility,
+          'scaleHeight': true,
+          'blockHeight': 551,
+          'slides': [
+            {
+              'title': 'La ruta',
+              'useComposition': true,
+              'designWidth': 390,
+              'designHeight': 551,
+              'elements': [
+                {
+                  'id': 'imagen',
+                  'type': 'image',
+                  'x': 0,
+                  'y': 0,
+                  'w': 390,
+                  'h': 507,
+                  'imageUrl': 'https://cdn.example/ruta.webp',
+                  'altText': 'La ruta desde Viña del Mar',
+                },
+              ],
+            },
+          ],
+        });
+    const onPhones = {
+      'version': 2,
+      'desktop': false,
+      'tablet': false,
+      'mobile': true,
+    };
+
+    test('a guide that starts with a carousel opens with it, under a header '
+        'that floats where the carousel is drawn', () async {
+      // 2026-11-29: the three pictures of «En bici a Lo Vásquez» open the
+      // guide on a phone. The owner asked for the carousel to be the first
+      // thing seen, with the site's header over it carrying the logo, as on
+      // the home: above the title, not under it.
       final response = await _get(
-        _FakeReads(editorPages: {...pages, 'con-carrusel': page}),
-        '/guias/con-carrusel',
+        _FakeReads(
+          editorPages: {
+            ...pages,
+            'abre': guideStartingWith(openingCarousel(visibility: onPhones)),
+          },
+        ),
+        '/guias/abre',
       );
       final html = await response.readAsString();
       expect(response.statusCode, 200);
-      // The carousel is in the document for phones only, and before the
-      // route.
+      expect(response.headers['x-storefront-uncovered'], isNull);
+      // The carousel, then the guide's title, then the route.
+      final opening = html.indexOf('class="home-page blocks guide-open"');
       final carousel = html.indexOf('data-block="carousel" data-bands="0"');
+      final title = html.indexOf('class="guide-head article"');
+      final body = html.indexOf('class="home-page blocks guide-body"');
       final route = html.indexOf('data-block="route"');
-      expect(carousel, greaterThan(0));
-      expect(route, greaterThan(carousel));
-      // Each width asks which block is the first one drawn there: the
-      // carousel on a phone, the route on the rest; either goes against the
-      // header.
+      expect(opening, greaterThan(0));
+      expect(carousel, greaterThan(opening));
+      expect(title, greaterThan(carousel));
+      expect(body, greaterThan(title));
+      expect(route, greaterThan(body));
+      expect('data-block="carousel"'.allMatches(html).length, 1);
+      // The header floats only on a phone: on the other screens the carousel
+      // is not drawn and the header stays painted, above the title.
+      expect(html, contains('<header class="top over-b"'));
+      expect(
+        html,
+        contains(
+          '@media (max-width:639.98px){'
+          '.top.over-b{position:fixed;top:0;left:0;right:0}',
+        ),
+      );
+      expect(
+        html,
+        contains(
+          '.top.over-b.clear:not(.mega-open) .logo img'
+          '{filter:brightness(0) invert(1)}',
+        ),
+      );
+      // Its first picture is fetched ahead, and only where it is drawn.
+      expect(
+        html,
+        matches(
+          RegExp(
+            r'<link rel="preload" as="image" '
+            r'href="https://cdn\.example/ruta\.webp" '
+            r'media="\(max-width:639\.98px\)" fetchpriority="high"',
+          ),
+        ),
+      );
+      // The route is again the first of the guide's blocks.
+      expect(
+        html,
+        matches(
+          RegExp(
+            r'class="home-page blocks guide-body">\s*<div class="blk[^>]*'
+            r'data-block="route"',
+          ),
+        ),
+      );
+      // The carousel's script comes once, with the route's.
+      expect('data-car-prev'.allMatches(html).length, lessThanOrEqualTo(1));
+      expect(html, contains("document.querySelectorAll('.rt-chart')"));
+    });
+
+    test(
+      'a carousel drawn on every screen floats the header on all of them, '
+      'and a guide that starts with anything else keeps it painted',
+      () async {
+        final everywhere = await _get(
+          _FakeReads(
+            editorPages: {
+              ...pages,
+              'abre': guideStartingWith(openingCarousel()),
+            },
+          ),
+          '/guias/abre',
+        );
+        final html = await everywhere.readAsString();
+        expect(html, contains('<header class="top over"'));
+        expect(html, isNot(contains('over-b')));
+        expect(
+          html,
+          contains(
+            '<link rel="preload" as="image" '
+            'href="https://cdn.example/ruta.webp" fetchpriority="high"',
+          ),
+        );
+        expect(
+          html.indexOf('data-block="carousel"'),
+          lessThan(html.indexOf('class="guide-head article"')),
+        );
+
+        final plain = await _get(
+          _FakeReads(editorPages: pages),
+          '/guias/mantencion',
+        );
+        final plainHtml = await plain.readAsString();
+        expect(plainHtml, contains('<header class="top"'));
+        expect(plainHtml, isNot(contains('guide-open')));
+        expect(plainHtml, isNot(contains('over-b')));
+      },
+    );
+
+    test('a block drawn only on phones does not take the route off the '
+        'header on the other screens', () async {
+      // A block shown only on phones before the route is the document's
+      // first block at every width, hidden or not: a rule that counts in the
+      // document alone left the route 48 px down on a desktop.
+      final response = await _get(
+        _FakeReads(
+          editorPages: {
+            ...pages,
+            'abre': guideStartingWith(
+              block(0, type: 'text', {
+                'text': 'Sólo en el teléfono.',
+                'visibility': onPhones,
+              }),
+            ),
+          },
+        ),
+        '/guias/abre',
+      );
+      final html = await response.readAsString();
+      expect(response.statusCode, 200);
+      final text = html.indexOf('data-block="text" data-bands="0"');
+      final route = html.indexOf('data-block="route"');
+      expect(text, greaterThan(html.indexOf('class="guide-head article"')));
+      expect(route, greaterThan(text));
+      // Each width asks which block is the first one drawn there.
       for (final (query, band) in [
         ('(max-width:639.98px)', 0),
         ('(min-width:640px) and (max-width:1023.98px)', 1),
@@ -4545,20 +4667,11 @@ void main() {
           html,
           contains(
             '@media $query{.guide-head+.blocks:has(>.blk:nth-child(1 of '
-            ':not([data-bands]:not([data-bands~="$band"])))>:is(.rt,.car))'
+            ':not([data-bands]:not([data-bands~="$band"])))>.rt)'
             '{padding-top:0}}',
           ),
         );
       }
-      // The carousel is that block's own child, as the rule reads it.
-      expect(
-        html,
-        matches(
-          RegExp(
-            r'data-block="carousel" data-bands="0"[^>]*>\s*<section class="car ',
-          ),
-        ),
-      );
     });
 
     test('an index without guides says so and stays out of Google', () async {

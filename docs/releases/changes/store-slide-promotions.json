@@ -15,7 +15,7 @@
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/website_carousel_view.dart",
-      "sha256": "24daacbfc035d2de2fbd8b968078d770ddd2b29e5704ac191261daccab8bd7ed"
+      "sha256": "dafb0340c6b50a92846b4c2fc52ec899bf34daf5b8bc6bc2fa0e0dfe7991b90b"
     },
     {
       "path": "services/storefront_html/lib/src/storefront_script.dart",

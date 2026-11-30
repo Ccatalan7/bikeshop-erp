@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # «En bici a Lo Vásquez»: a carousel of three images opens the guide on a
-# phone (the route, what to carry, brakes), hidden on tablet and desktop.
+# phone (the route, what to carry, brakes), above its title and under the
+# site's header; hidden on tablet and desktop.
 # Editor-native data: a Carousel block with its visibility per screen, each
 # slide a Canvas with one image layer the inspector reopens.
 # See guia_lo_vasquez_carrusel_2026_11.md.
@@ -31,7 +32,7 @@ BLOCK_ID="26d5fbc6-46c7-4250-8cb7-5ff29d50c50a"
 # The reviewed block, and the guide's other ten blocks as they were reviewed
 # (ids and contents, in order): either one changed means someone edited the
 # guide since, and this does not write over that.
-BLOCK_MD5="5fb63b18a558e8bfe292f17b8b3c1dd1"
+BLOCK_MD5="288300006a0d5d4c2000527a99326438"
 OTHERS_MD5="630c6f193b6ae22fc9f05e303a10fa53"
 OTHERS_COUNT="10"
 BLOCK_JSON="$ROOT/scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.block.json"

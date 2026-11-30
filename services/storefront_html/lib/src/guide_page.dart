@@ -1,5 +1,6 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
@@ -174,16 +175,41 @@ Component guidesIndexList(List<GuideCard> cards) =>
         guideRows(cards),
     ]);
 
-/// What opens a guide at each width goes against its header. A block the
-/// store draws only at some widths (`data-bands`) is not there at the
-/// others, and there the block after it opens the guide: counted in the
-/// document alone, a carousel shown only on phones pushed the route 48 px
-/// down on every other screen. A route or a carousel that opens a guide
-/// leaves no gap under the header.
+/// How many of a guide's [blocks] open it: the carousels it starts with.
+/// They are drawn above its title, at the top of the page, and the site's
+/// header floats over them as over the home's first block: the guide opens
+/// with its pictures and the header carries the logo, so no picture needs
+/// one of its own (owner, 2026-11-29). A guide that starts with anything
+/// else opens with its title.
+int guideOpeningCount(List<ComposedBlock> blocks) => blocks
+    .takeWhile((composed) => composed.block.type == WebsiteBlockType.carousel)
+    .length;
+
+/// The bands in which a visitor sees one of a guide's [opening] carousels:
+/// where the header floats. A carousel the editor shows only on phones
+/// leaves every other screen with the painted header above the title.
+List<WidthBand> guideOpeningBands(
+  List<ComposedBlock> opening,
+  List<WidthBand> bands,
+) => [
+  for (final band in bands)
+    if (opening.any(
+      (composed) =>
+          composed.hidden == null &&
+          (composed.bands?.contains(band.index) ?? true),
+    ))
+      band,
+];
+
+/// The route that opens a guide's blocks at some width goes against the
+/// guide's header, with no gap. A block the store draws only at some widths
+/// (`data-bands`) is not there at the others, and there the block after it
+/// is the first: counted in the document alone, a block shown only on
+/// phones pushed the route 48 px down on every other screen.
 String guideLeadCss(List<WidthBand> bands) => [
   for (final band in bands)
     '@media ${band.mediaQuery}{.guide-head+.blocks:has(>.blk:nth-child(1 of '
-        ':not([data-bands]:not([data-bands~="${band.index}"])))>:is(.rt,.car))'
+        ':not([data-bands]:not([data-bands~="${band.index}"])))>.rt)'
         '{padding-top:0}}',
 ].join('\n');
 

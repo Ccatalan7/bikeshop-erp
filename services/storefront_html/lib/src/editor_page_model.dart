@@ -13,11 +13,14 @@ import 'home_page_model.dart';
 import 'public_reads.dart';
 import 'site_layout.dart';
 import 'website_blocks_view.dart';
+import 'website_carousel_view.dart';
 import 'website_page_css.dart';
 
 /// A page the editor creates (`/pagina/<slug>`), as Flutter's
 /// `DynamicWebsitePage` composes it: its blocks at the window's width, as
-/// the home, under the header (only the home's header floats).
+/// the home, under the header. The header floats over the home's first
+/// block and over the carousels a guide opens with ([openingCount]); on
+/// every other page it is painted, above the page.
 class EditorPageModel {
   EditorPageModel._({
     required this.page,
@@ -30,6 +33,7 @@ class EditorPageModel {
     required this.brandRows,
     required this.thumbnails,
     this.guide,
+    this.openingCount = 0,
   });
 
   /// [guides] are the published guides (`PublicReads.guides`) and
@@ -153,10 +157,33 @@ class EditorPageModel {
             ].take(3).toList(),
           );
 
+    final blocks = composeBlocks(
+      rows: rows,
+      bands: homeBands,
+      sectionSpacing: theme.sectionSpacing,
+      draft: page.showsHidden,
+    );
+    // A guide that starts with carousels opens with them, under the header
+    // that floats where a visitor sees one.
+    final openingCount = isGuide ? guideOpeningCount(blocks) : 0;
+    final opening = blocks.take(openingCount).toList();
+    final floating = guideOpeningBands(opening, homeBands);
+    String? mediaOf(List<WidthBand> bands) => bands.length == homeBands.length
+        ? null
+        : bands.map((band) => band.mediaQuery).join(',');
+    // The picture a visit opens on, fetched ahead where it is drawn.
+    final lead = opening
+        .where((composed) => composed.hidden == null)
+        .firstOrNull;
+    final leadImage = lead == null
+        ? null
+        : carouselFirstImage(lead.data, lead.viewport);
+
     return EditorPageModel._(
       draft: draft,
       page: page,
       guide: guide,
+      openingCount: openingCount,
       meta: PageMeta(
         title: title,
         description: description,
@@ -181,13 +208,19 @@ class EditorPageModel {
         styles:
             '${homePageCss(theme)}\n${editorPageEmptyCss(theme)}'
             '${isGuide ? '\n${guidePageCss(theme)}\n${guideLeadCss(homeBands)}' : ''}',
+        overlayHeader: floating.isNotEmpty,
+        overlayHeaderMedia: mediaOf(floating),
+        preloadImage: leadImage == null
+            ? null
+            : (src: leadImage, srcset: null, sizes: null),
+        preloadImageMedia: lead == null
+            ? null
+            : mediaOf([
+                for (final band in homeBands)
+                  if (lead.bands?.contains(band.index) ?? true) band,
+              ]),
       ),
-      blocks: composeBlocks(
-        rows: rows,
-        bands: homeBands,
-        sectionSpacing: theme.sectionSpacing,
-        draft: page.showsHidden,
-      ),
+      blocks: blocks,
       theme: theme,
       products: products,
       productLists: blockProductLists(reads.lists, products),
@@ -200,6 +233,10 @@ class EditorPageModel {
 
   /// What a guide's page draws around its blocks; null on any other page.
   final GuideChrome? guide;
+
+  /// How many of [blocks], from the first, a guide draws above its title
+  /// ([guideOpeningCount]); 0 on any other page.
+  final int openingCount;
 
   /// The editor's draft ([editorDraftResponse]): each block names its id and
   /// a block the HTML does not draw yet says so in its place.

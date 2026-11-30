@@ -57,10 +57,12 @@ class PageMeta {
     this.ogType = 'website',
     this.imageUrl = '',
     this.preloadImage,
+    this.preloadImageMedia,
     this.structuredData = const [],
     this.preloadHeadingFont = false,
     this.styles = '',
     this.overlayHeader = false,
+    this.overlayHeaderMedia,
   });
 
   final String title;
@@ -70,6 +72,11 @@ class PageMeta {
   final String ogType;
   final String imageUrl;
   final ({String src, String? srcset, String? sizes})? preloadImage;
+
+  /// The widths at which [preloadImage] is on screen, as a media query;
+  /// `null` is every width. A picture only a phone draws is fetched ahead
+  /// only there.
+  final String? preloadImageMedia;
   final List<Map<String, dynamic>> structuredData;
 
   /// The heading font (172 KB for Oswald) draws the price of a product page
@@ -85,6 +92,12 @@ class PageMeta {
   /// until the page scrolls 50 px (`_StickyHeaderScaffold` with
   /// `allowOverlayAtTop`, which the store gives only to its home).
   final bool overlayHeader;
+
+  /// The widths at which the header floats ([overlayHeader]), as a media
+  /// query; `null` is every width. A guide that opens with a carousel only
+  /// a phone draws floats its header there, and on every other screen keeps
+  /// the painted header above its title.
+  final String? overlayHeaderMedia;
 }
 
 /// Request facts every page needs.
@@ -246,6 +259,7 @@ Component sitePage({
             'href': image.src,
             'imagesrcset': ?image.srcset,
             'imagesizes': ?image.sizes,
+            'media': ?meta.preloadImageMedia,
             'fetchpriority': 'high',
           },
         ),
@@ -264,6 +278,9 @@ Component sitePage({
               lightMenuSurface: menuColors.surfaceLight,
             ),
           ),
+          if (meta.overlayHeader)
+            if (meta.overlayHeaderMedia case final media?)
+              RawText(floatingHeaderCssAt(media)),
           if (menus) RawText(headerMenuCss(menuColors)),
           const RawText(searchOverlayCss),
           RawText(SiteFooter.wrapCss(s)),
@@ -292,7 +309,11 @@ Component sitePage({
     ],
     body: Component.fragment([
       a(classes: 'skip', href: '#contenido', [.text('Ir al contenido')]),
-      SiteHeader(context, overlay: meta.overlayHeader),
+      SiteHeader(
+        context,
+        overlay: meta.overlayHeader,
+        overlayMedia: meta.overlayHeaderMedia,
+      ),
       searchOverlay(
         offersOutOfStock: PublicProductVisibilityPolicy.offersOutOfStockSearch(
           context.shell.settings,
@@ -378,12 +399,20 @@ const _overlayHeaderScript =
     '(document.currentScript.parentNode)';
 
 class SiteHeader extends StatelessComponent {
-  const SiteHeader(this.page, {this.overlay = false, super.key});
+  const SiteHeader(
+    this.page, {
+    this.overlay = false,
+    this.overlayMedia,
+    super.key,
+  });
 
   final PageContext page;
 
   /// See [PageMeta.overlayHeader].
   final bool overlay;
+
+  /// See [PageMeta.overlayHeaderMedia].
+  final String? overlayMedia;
 
   @override
   Component build(BuildContext context) {
@@ -415,7 +444,11 @@ class SiteHeader extends StatelessComponent {
     // The phone menu's levels, filled while its rows are written.
     final levels = <Component>[];
     return header(
-      classes: overlay ? 'top over' : 'top',
+      classes: !overlay
+          ? 'top'
+          : overlayMedia == null
+          ? 'top over'
+          : 'top over-b',
       attributes: page.pick('header', 'Encabezado'),
       [
         if (banner.isNotEmpty) p(classes: 'banner', [.text(banner)]),

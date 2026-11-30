@@ -7,6 +7,13 @@ the images drawn for Instagram (the route, what to carry, brakes) were not
 going to be posted there. Desktop and tablet are left as they were; how those
 images enter a wide screen is still to be decided.
 
+A guide that starts with a carousel opens with it: the store draws it above
+the guide's title, at the top of the page, and floats the site's header over
+it as over the home's first block. The owner's words the same day, on seeing
+it under the title: «lo primero que tiene que verse es el carrusel», with the
+header over it «para que no tengas que poner Viñabike de forma manual». So
+the images carry no logo of their own.
+
 It is editor-native data, not a renderer branch or content in code: a
 Carousel block with its visibility per screen, each slide a Canvas with one
 image layer the inspector reopens, replaces or deletes.
@@ -30,11 +37,17 @@ and the script refuses to run if any of them changed since the review.
 | 2 | `guia-lo-vasquez-2026-11-que-llevar` | `que-llevar.webp` | the eight things to carry at night |
 | 3 | `guia-lo-vasquez-2026-11-frenos` | `frenos.webp` | brake adjustment at $4.000, the shop's address |
 
-Each slide is a 390 × 531,5 composition: the image (4:5, drawn for Instagram
-at 1080 × 1350) on top and a 44-unit strip in the colour of the image's
-hills under it, where the counter («1 / 3») and its bars sit without covering
-the image. The carousel does not play on its own (a list is read at the
-reader's pace); it moves with a swipe or the bars.
+Each slide is a 390 × 551 composition: the image (1080 × 1404) on top and a
+44-unit strip in the colour of the image's hills under it, where the counter
+(«1 / 3») and its bars sit without covering the image. The carousel does not
+play on its own (a list is read at the reader's pace); it moves with a swipe
+or the bars.
+
+The images are the Instagram pieces (4:5, 1080 × 1350) redrawn for the page:
+no logo, 54 more pixels of sky on top so the words start under the header
+(68 px on a phone) instead of behind it, and the last one without the line
+that sends to the guide, since it is drawn on the guide. The Instagram
+versions stay on the design canvas as they were.
 
 What the block sets, all of it controls of the Carousel panel:
 `visibility` (phone only), `scaleHeight` («El alto acompaña al ancho», so a
@@ -56,11 +69,10 @@ and in the Carousel image picker's public bucket and prefix, as
 
 ## Review and apply
 
-1. The storefront has to be running the renderer that keeps what opens a
-   guide against its header at every width
-   (`services/storefront_html/deploy_cloud_run.sh`). With an older one the
-   block still shows, but the route drops 48 px on a desktop and the carousel
-   sits 48 px under the header on a phone.
+1. The storefront has to be running the renderer that opens a guide with
+   its carousel (`services/storefront_html/deploy_cloud_run.sh`). With an
+   older one the block shows under the guide's title with the header painted
+   above the page, and the route drops 48 px on a desktop.
 2. Upload the images (from the repository root, absolute paths):
    `VINABIKE_SUPABASE_STORAGE_WRITE_CONFIRM=xzdvtzdqjeyqxnkqprtf scripts/supabase_cli.sh storage cp <file> ss:///vinabike-assets/website-images/guia-lo-vasquez-2026-11-<file> --linked --experimental --content-type image/webp --cache-control "max-age=31536000, immutable"`
 3. `scripts/website/campaigns/apply_guia_lo_vasquez_carrusel_2026_11.sh validate`
