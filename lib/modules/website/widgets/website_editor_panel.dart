@@ -81,6 +81,7 @@ import 'website_editor_control_density.dart';
 import 'website_editor_host_theme.dart';
 import 'website_editor_navigation_guard.dart';
 import 'website_media_picker.dart';
+import 'website_quantity_stepper.dart';
 import 'website_workspace_scope.dart';
 
 part 'editor_panel/add_blocks_tab.dart';

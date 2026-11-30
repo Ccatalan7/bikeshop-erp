@@ -172,6 +172,7 @@ abstract final class WebsiteCanvasResponsivePolicy {
       // (`WebsiteCatalogPrice`): what the words say, on every screen.
       'priceProductIds': WebsiteResponsivePropertyPolicy.sharedOnly,
       'priceMode': WebsiteResponsivePropertyPolicy.sharedOnly,
+      'priceQuantities': WebsiteResponsivePropertyPolicy.sharedOnly,
     },
     WebsiteCanvasLayerKind.button: <String, WebsiteResponsivePropertyPolicy>{
       'label': WebsiteResponsivePropertyPolicy.sharedOnly,
@@ -192,6 +193,7 @@ abstract final class WebsiteCanvasResponsivePolicy {
       // The products its `{precio}` is read from (`WebsiteCatalogPrice`).
       'priceProductIds': WebsiteResponsivePropertyPolicy.sharedOnly,
       'priceMode': WebsiteResponsivePropertyPolicy.sharedOnly,
+      'priceQuantities': WebsiteResponsivePropertyPolicy.sharedOnly,
     },
     WebsiteCanvasLayerKind.image: <String, WebsiteResponsivePropertyPolicy>{
       'productId': WebsiteResponsivePropertyPolicy.sharedOnly,

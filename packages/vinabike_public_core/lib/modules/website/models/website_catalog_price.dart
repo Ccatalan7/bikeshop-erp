@@ -21,6 +21,13 @@ abstract final class WebsiteCatalogPrice {
   /// How several products make one price: [sum] or [lowest].
   static const String modeKey = 'priceMode';
 
+  /// How many of a product the price counts, by product id (1 when it does
+  /// not say): a pack regulates two brakes, each charged on its own.
+  static const String quantitiesKey = 'priceQuantities';
+
+  /// The most of one product a price counts.
+  static const int maxQuantity = 99;
+
   /// What all the products cost together: a pack.
   static const String sum = 'sum';
 
@@ -39,6 +46,29 @@ abstract final class WebsiteCatalogPrice {
               when id.isNotEmpty && seen.add(id))
             id,
     ];
+  }
+
+  /// How many of each product [data] counts, by id: only the ones it says,
+  /// each from 2 to [maxQuantity] (1 is the default and is left out).
+  static Map<String, int> quantities(Map<String, dynamic> data) =>
+      decodeQuantities(data[quantitiesKey]) ?? const {};
+
+  /// [raw] as quantities by product id, or `null` when it holds none: the
+  /// stored form, and what the editor's binding reads.
+  static Map<String, int>? decodeQuantities(Object? raw) {
+    if (raw is! Map) return null;
+    final quantities = <String, int>{};
+    for (final MapEntry(:key, :value) in raw.entries) {
+      final id = key?.toString().trim() ?? '';
+      final count = switch (value) {
+        final num number => number.round(),
+        final String text => int.tryParse(text.trim()),
+        _ => null,
+      };
+      if (id.isEmpty || count == null || count < 2) continue;
+      quantities[id] = count.clamp(2, maxQuantity);
+    }
+    return quantities.isEmpty ? null : quantities;
   }
 
   /// [sum] unless [data] asks for the [lowest]: a price read as a sum by
@@ -84,17 +114,21 @@ abstract final class WebsiteCatalogPrice {
   /// The price [data] asks for with what the site sells today ([priceOf]
   /// gives a product's price by its id, `null` when it cannot be bought):
   /// the sum when every one of its products is there, or the cheapest of
-  /// those that are. `null` when it cannot be said.
+  /// those that are, each times its [quantities]. `null` when it cannot be
+  /// said.
   static double? amount(
     Map<String, dynamic> data,
     double? Function(String id) priceOf,
   ) {
     final ids = productIds(data);
     if (ids.isEmpty) return null;
+    final counts = quantities(data);
     final prices = <double>[];
     for (final id in ids) {
       final price = priceOf(id);
-      if (price != null && price.round() > 0) prices.add(price);
+      if (price != null && price.round() > 0) {
+        prices.add(price * (counts[id] ?? 1));
+      }
     }
     if (prices.isEmpty) return null;
     if (mode(data) == lowest) return prices.reduce(math.min);

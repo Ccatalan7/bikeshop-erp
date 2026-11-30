@@ -580,7 +580,8 @@ list and reuse `CanvasBlock` plus `_CanvasBlockControls`.
 - A price is never typed into a layer that can read it (2026-11-29). A text
   or a button layer writes `{precio}` in its words and names the products it
   is read from in `priceProductIds` (several add up, or with `priceMode:
-  lowest` the cheapest counts): `WebsiteCatalogPrice` is the one rule, the
+  lowest` the cheapest counts; `priceQuantities` counts one product several
+  times, two brakes charged one by one): `WebsiteCatalogPrice` is the one rule, the
   inspector's «Precio del catálogo» the one control, and both renderers ask
   the catalog for those products **apart from the cards' products**
   (`PagePicks.priceIds`, `PublicInventoryService.getCatalogPricesForTenant`):

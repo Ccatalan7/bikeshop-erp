@@ -5862,6 +5862,15 @@ void main() {
                       'priceProductIds': ['luz'],
                       'y': 300,
                     }),
+                    // Two brakes, each charged on its own.
+                    at({
+                      'id': 't6',
+                      'type': 'text',
+                      'text': 'Por separado {precio}',
+                      'priceProductIds': ['frenos', 'luz'],
+                      'priceQuantities': {'frenos': 2},
+                      'y': 420,
+                    }),
                     // What is sold with a dispatch time has its price.
                     at({
                       'id': 't5',
@@ -5885,6 +5894,7 @@ void main() {
       expect(html, contains(r'LUCES DESDE $6.000.'));
       expect(html, contains(r'Escrito a mano: $9.990'));
       expect(html, contains(r'Horquillas desde $511.990.'));
+      expect(html, contains(r'Por separado $18.000'));
       expect(html, isNot(contains('{precio}')));
       expect(html, isNot(contains('Pack agotado')));
       expect(html, isNot(contains('Sin producto')));

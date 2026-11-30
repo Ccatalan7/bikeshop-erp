@@ -2158,6 +2158,7 @@ class _CanvasBlockControls extends StatelessWidget {
   }) {
     final id = active.id;
     final ids = WebsiteCatalogPrice.productIds(active.data);
+    final quantities = WebsiteCatalogPrice.quantities(active.data);
     return <Widget>[
       const SizedBox(height: 12),
       _mount<List<String>>(
@@ -2172,8 +2173,8 @@ class _CanvasBlockControls extends StatelessWidget {
           children: [
             const Text(
               'Escribe ${WebsiteCatalogPrice.placeholder} donde va el precio '
-              'y elige de qué producto o servicio se lee. Cuando cambie en '
-              'el catálogo, cambia aquí solo.',
+              'y elige de qué productos o servicios se lee, con cuántos de '
+              'cada uno. Cuando cambie en el catálogo, cambia aquí solo.',
               style: TextStyle(
                 color: Colors.white38,
                 fontSize: 11,
@@ -2185,9 +2186,25 @@ class _CanvasBlockControls extends StatelessWidget {
               selectedIds: binding.value ?? const <String>[],
               asyncBinding: _asyncFieldBinding(binding),
               onConfirm: binding.write,
+              quantities: quantities,
+              // Both keys belong to the layer, shared by every screen: one
+              // write, as the action editor writes its label and link.
+              onQuantity: (productId, quantity) {
+                final next = Map<String, int>.of(quantities);
+                if (quantity <= 1) {
+                  next.remove(productId);
+                } else {
+                  next[productId] =
+                      quantity.clamp(2, WebsiteCatalogPrice.maxQuantity);
+                }
+                binding.writeMany(<String, Object?>{
+                  WebsiteCatalogPrice.quantitiesKey: next,
+                });
+              },
             ),
             _CanvasCatalogPriceStatus(
               productIds: ids,
+              quantities: quantities,
               mode: WebsiteCatalogPrice.mode(active.data),
               asked: WebsiteCatalogPrice.asksFor(words),
             ),
@@ -2827,10 +2844,14 @@ class _CanvasCatalogPriceStatus extends StatefulWidget {
     required this.productIds,
     required this.mode,
     required this.asked,
+    this.quantities = const {},
   });
 
   /// The products the price is read from.
   final List<String> productIds;
+
+  /// How many of each it counts, by id (1 when absent).
+  final Map<String, int> quantities;
 
   /// [WebsiteCatalogPrice.sum] or [WebsiteCatalogPrice.lowest].
   final String mode;
@@ -2899,6 +2920,7 @@ class _CanvasCatalogPriceStatusState extends State<_CanvasCatalogPriceStatus> {
   Widget build(BuildContext context) {
     final (:message, :warns) = websiteCatalogPriceStatus(
       productIds: widget.productIds,
+      quantities: widget.quantities,
       mode: widget.mode,
       asked: widget.asked,
       onSale: _onSale,
@@ -2940,10 +2962,17 @@ class _CanvasProductsMultiSelector extends StatefulWidget {
   final ValueChanged<List<String>> onConfirm;
   final WebsiteAsyncFieldBinding asyncBinding;
 
+  /// How many of each selected product count, by id (1 when absent), and
+  /// what changes it; without [onQuantity] the rows have no quantity.
+  final Map<String, int> quantities;
+  final void Function(String productId, int quantity)? onQuantity;
+
   const _CanvasProductsMultiSelector({
     required this.selectedIds,
     required this.onConfirm,
     required this.asyncBinding,
+    this.quantities = const {},
+    this.onQuantity,
   });
 
   @override
@@ -3008,7 +3037,7 @@ class _CanvasProductsMultiSelectorState
       final productsResponse = await supabase
           .from('products')
           .select(
-              'id, name, sku, price, image_url, is_active, is_published, stock_quantity, inventory_qty')
+              'id, name, sku, price, image_url, is_active, is_published, stock_quantity, inventory_qty, product_type, track_stock')
           .eq('tenant_id', authority.tenantId)
           .order('name', ascending: true)
           .limit(2000);
@@ -3158,8 +3187,16 @@ class _CanvasProductsMultiSelectorState
         else
           ...selectedProducts.map((p) {
             final id = p['id']?.toString() ?? '';
+            final onQuantity = widget.onQuantity;
             return _SelectedProductRow(
               product: p,
+              trailing: onQuantity == null
+                  ? null
+                  : WebsiteQuantityStepper(
+                      quantity: widget.quantities[id] ?? 1,
+                      max: WebsiteCatalogPrice.maxQuantity,
+                      onChanged: (next) => onQuantity(id, next),
+                    ),
               onRemove: () {
                 final next = List<String>.from(widget.selectedIds)..remove(id);
                 widget.onConfirm(next);

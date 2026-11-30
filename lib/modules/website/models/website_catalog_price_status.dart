@@ -13,6 +13,7 @@ import 'package:vinabike_public_core/modules/website/models/website_catalog_pric
   required String mode,
   required bool asked,
   required Map<String, double>? onSale,
+  Map<String, int> quantities = const {},
   bool failed = false,
 }) {
   const placeholder = WebsiteCatalogPrice.placeholder;
@@ -40,6 +41,7 @@ import 'package:vinabike_public_core/modules/website/models/website_catalog_pric
     <String, dynamic>{
       WebsiteCatalogPrice.productIdsKey: productIds,
       WebsiteCatalogPrice.modeKey: mode,
+      WebsiteCatalogPrice.quantitiesKey: quantities,
     },
     (id) => onSale[id],
   );

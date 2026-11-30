@@ -98,6 +98,19 @@ void main() {
     expect(single.warns, isTrue);
   });
 
+  test('counts the quantities of each product', () {
+    expect(
+      websiteCatalogPriceStatus(
+        productIds: const ['frenos', 'luz'],
+        quantities: const {'frenos': 2},
+        mode: 'sum',
+        asked: true,
+        onSale: onSale,
+      ).message,
+      r'Hoy se lee $18.000.',
+    );
+  });
+
   test('while reading and when the read fails', () {
     expect(
       websiteCatalogPriceStatus(

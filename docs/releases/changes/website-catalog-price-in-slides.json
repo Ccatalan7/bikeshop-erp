@@ -18,15 +18,15 @@
   "evidence": [
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart",
-      "sha256": "a690dab1b9581b115c53cf8c1cf9cacd5b363ed5c7f5960d60035189134e2da0"
+      "sha256": "51168574c719f0ca9bc0f39f45c15c8bf55ebcca8b2749d77079e4a53a5d679a"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart",
-      "sha256": "4ee45fdb83a41a874e6e3c37dc2be569b94726d42caa489cc0bc0a8098428636"
+      "sha256": "e742acb27ab552b2345f5d93b828170323b2cdf95bee82eee8d127b44eae3bb0"
     },
     {
       "path": "lib/modules/website/widgets/editor_panel/canvas_controls.dart",
-      "sha256": "f0640ce5755241b1b8b65f6f0ce135dea7a57d9acfca8cebf0700634f3066579"
+      "sha256": "2e3d37167ae21bb705c8e868858df49e57fe0e2a93cd4b2b5a5990d3025d3555"
     },
     {
       "path": "lib/modules/website/widgets/canvas_block.dart",
@@ -34,11 +34,11 @@
     },
     {
       "path": "lib/modules/website/widgets/website_editor_panel.dart",
-      "sha256": "edd59f52c9c074b782e056ecbedac61ef174ab7c24f52e7e83f2b499c81110e1"
+      "sha256": "6ba542456cdbe18f21632c5a7f06d3a67aabc3485c699efaadc16728fec8fbce"
     },
     {
       "path": "lib/modules/website/models/website_catalog_price_status.dart",
-      "sha256": "ea9d5cd4d5fd9af56cf226aac8d1cb74da7e5b6438668c9e44264c8cee2e8e30"
+      "sha256": "99e5cce72719edaf11848aaca422537fd708d22b4cb72a86642c742af0570a31"
     },
     {
       "path": "lib/public_store/services/public_inventory_service.dart",
@@ -87,6 +87,14 @@
     {
       "path": "services/storefront_html/lib/src/home_page_view.dart",
       "sha256": "55bbb409fb91efbab2f2eee2905bd89613bc66dd474ab3a5047eec0f10fa5574"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_quantity_stepper.dart",
+      "sha256": "2d52f683e1f5ff45dd3678400893e1e6a2b13dc0e8598f411cebc5f3cae71eb9"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
+      "sha256": "3f0fe2801cd847026161341d9eb716ef936c0d3826791f7511ad84a7d5db1535"
     }
   ]
 }

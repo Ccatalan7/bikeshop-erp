@@ -120,6 +120,46 @@ void main() {
       );
     });
 
+    test('counts a product as many times as the layer says', () {
+      // Two brakes and two derailleurs, each charged on its own.
+      final pack = {
+        'priceProductIds': ['frenos', 'luz'],
+        'priceQuantities': {'frenos': 2},
+      };
+      expect(WebsiteCatalogPrice.amount(pack, read), 18000);
+      expect(
+        WebsiteCatalogPrice.amount({
+          ...pack,
+          'priceMode': 'lowest',
+          'priceQuantities': {'frenos': 3},
+        }, read),
+        10000,
+      );
+      expect(
+        WebsiteCatalogPrice.words('Por separado {precio}', pack, read),
+        r'Por separado $18.000',
+      );
+    });
+
+    test('quantities are whole numbers from 2 to 99; the rest count once', () {
+      expect(
+        WebsiteCatalogPrice.decodeQuantities({
+          ' frenos ': 2,
+          'luz': 2.4,
+          'trasera': '3',
+          'uno': 1,
+          'cero': 0,
+          'mucho': 500,
+          'raro': 'dos',
+          '': 4,
+        }),
+        {'frenos': 2, 'luz': 2, 'trasera': 3, 'mucho': 99},
+      );
+      expect(WebsiteCatalogPrice.decodeQuantities({'uno': 1}), isNull);
+      expect(WebsiteCatalogPrice.decodeQuantities(['frenos']), isNull);
+      expect(WebsiteCatalogPrice.quantities(const {}), isEmpty);
+    });
+
     test('every place of the words gets the price', () {
       expect(
         WebsiteCatalogPrice.words('{precio} hoy, {precio} mañana', {

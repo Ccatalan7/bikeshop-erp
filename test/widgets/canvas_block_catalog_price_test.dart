@@ -119,6 +119,15 @@ const _layers = <Map<String, dynamic>>[
     'priceProductIds': ['horquilla'],
     'y': 360,
   },
+  // Two brakes, each charged on its own.
+  {
+    'id': 't6',
+    'type': 'text',
+    'text': 'Por separado {precio}',
+    'priceProductIds': ['frenos', 'luz'],
+    'priceQuantities': {'frenos': 2},
+    'y': 420,
+  },
 ];
 
 Future<_Inventory> _pump(WidgetTester tester, {required bool editable}) async {
@@ -195,6 +204,7 @@ void main() {
     expect(find.text(r'LUCES DESDE $6.000.'), findsOneWidget);
     expect(find.text(r'Escrito a mano: $9.990'), findsOneWidget);
     expect(find.text(r'Horquillas desde $511.990.'), findsOneWidget);
+    expect(find.text(r'Por separado $18.000'), findsOneWidget);
     expect(find.textContaining('{precio}'), findsNothing);
     expect(find.textContaining('Pack agotado'), findsNothing);
     expect(find.textContaining('Sin producto'), findsNothing);

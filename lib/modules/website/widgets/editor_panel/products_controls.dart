@@ -976,9 +976,13 @@ class _SelectedProductRow extends StatelessWidget {
   final Map<String, dynamic> product;
   final VoidCallback onRemove;
 
+  /// A control of the row's own, before the ✕ (the quantity of a price).
+  final Widget? trailing;
+
   const _SelectedProductRow({
     required this.product,
     required this.onRemove,
+    this.trailing,
   });
 
   @override
@@ -988,10 +992,15 @@ class _SelectedProductRow extends StatelessWidget {
     final stockQty = (product['inventory_qty'] as num?)?.toInt() ??
         (product['stock_quantity'] as num?)?.toInt() ??
         0;
-    final isAvailable = isActive && isPublished && stockQty > 0;
+    // A service has no stock to run out of (2026-11-29: the services of a
+    // price read «Sin stock»).
+    final tracksStock = product['track_stock'] != false &&
+        product['product_type']?.toString() != 'service';
+    final inStock = !tracksStock || stockQty > 0;
+    final isAvailable = isActive && isPublished && inStock;
     final statusText = !isActive
         ? 'Inactivo'
-        : stockQty <= 0
+        : !inStock
             ? 'Sin stock'
             : !isPublished
                 ? 'No publicado'
@@ -1068,6 +1077,10 @@ class _SelectedProductRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (trailing != null) ...[
+              trailing!,
+              const SizedBox(width: 4),
+            ],
             IconButton(
               icon: const Icon(Icons.close, size: 16),
               color: Colors.white38,
