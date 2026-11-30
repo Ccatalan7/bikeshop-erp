@@ -437,7 +437,7 @@ las guías. Las etiquetas sobre los títulos («Preguntas frecuentes») y los
 íconos de cada fila siguen siendo contenido del editor; si sobran, se quitan
 editando la guía.
 
-**Una guía que parte con un carrusel abre con él (2026-11-29, en local).** El
+**Una guía que parte con un carrusel abre con él (2026-11-29).** El
 dueño pidió que las imágenes hechas para Instagram de «En bici a Lo Vásquez»
 (la ruta, qué llevar, frenos) fueran «un header carrusel por lo menos en
 mobile», porque la guía se ve «tan pobre visualmente» `[Dueño 2026-11-29]`. La
@@ -471,10 +471,12 @@ La regla quedó en la tienda, para cualquier guía `[Repo 2026-11-29]`:
   (`data-bands`) sigue en el documento en los demás, oculto: la ruta bajaba
   48 px. Ahora cada ancho mira su primer bloque dibujado (`guideLeadCss`).
 
-Comprobado en local con los bloques reales de la guía: en 390 px el carrusel
-parte en 0 bajo el encabezado transparente, y al bajar el encabezado queda
-blanco y fijo; en 768 y 1440 px la página es la de hoy, y sus imágenes no se
-descargan.
+Comprobado en local con los bloques reales de la guía y después en vivo
+`[Prod 2026-11-29]`: en 390 px el carrusel parte en 0 bajo el encabezado
+transparente (`top over-b clear`, fijo) y el título queda en 551; al bajar,
+el encabezado queda blanco y fijo. En 1440 px el encabezado es el pintado
+(`sticky`), el título parte en 56 y la ruta en 369, como antes, y las
+imágenes del carrusel no se piden.
 
 - **El carrusel de la guía** está escrito como parche revisable
   (`scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.md`, con su
@@ -484,8 +486,11 @@ descargan.
   piezas de Instagram vueltas a dibujar desde el tablero para la página
   (1080 × 1404): sin el logo, con 54 px más de cielo arriba (la pieza crece,
   y el cielo, el dibujo y el texto bajan lo mismo) y la última sin la línea
-  «vinabike.cl/guias», porque ya se está en la guía. **Sin publicar: espera
-  la palabra del dueño.** Escritorio queda por decidir.
+  «vinabike.cl/guias», porque ya se está en la guía. **Publicado el
+  2026-11-29** con «Sí, publícalo» del dueño en el diálogo: Cloud Run
+  `storefront-html-00135-6jm`, las tres imágenes en el bucket, el bloque
+  aplicado con su guion (11 bloques, el carrusel en el orden 0) y el push
+  `9b583546f..46205c8c4`. Escritorio queda por decidir.
 - **Cómo se miró sin escribir en producción:** `EditorDraftReads` dibuja una
   página con los bloques que se le pasan, con el motor y los datos reales.
   Una herramienta suelta lo usa para escribir el HTML a un archivo
