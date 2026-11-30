@@ -607,6 +607,45 @@ Google. Se guarda con el mismo «Guardar» de todo el sitio (ver
   Android que salió antes (1.0.58) no conoce `plan_rows`: si guarda cualquier
   página del catálogo, el registro se vuelve a escribir sin las filas. La web
   del ERP las conserva desde el push del mismo día.
+  - **Más pestañas de planes (2026-11-30):** los tres packs de Lo Vásquez se
+    crearon como copias de «Mantención Básica» (M001) **con su categoría**, y
+    toda la categoría de los planes se dibuja como plan: quedaron mezclados
+    con las cuatro mantenciones. El dueño: «porque mierda pusiste todos los
+    planes juntos? si lo de lo vasquez va a ser un rato nomás. pon los de lo
+    vasquez en un segundo tab» `[Dueño 2026-11-30]`. Se movieron a su
+    categoría «Servicio / Packs Lo Vásquez» (`cdbf163c`, orden 0, con la
+    frase de la fecha como descripción;
+    `scripts/website/campaigns/packs_lo_vasquez_2026_11.category.sql` y su
+    reverso). La presentación guarda `plan_tabs`: cada pestaña es una
+    categoría, con su nombre o uno propio. Se edita en Planes › «Más
+    pestañas de planes» (agregar, elegir categoría, nombre, «Quitar esta
+    pestaña»). Sus servicios van en columnas como los planes, sin filas para
+    comparar, y salen de la lista de abajo. Con dos pestañas o más, el
+    título de la sección pasa a ser las pestañas (`role="tablist"`, flechas,
+    Inicio y Fin; el `h2` «Planes» queda para lectores de pantalla) y la
+    descripción de la categoría cambia con la pestaña. Sin script se ve la
+    primera. Una pestaña sin nada publicado no se dibuja: cuando los packs
+    se despublican, la pestaña se va sola. «La más completa» se calcula por
+    pestaña; los packs dicen lo suyo en una línea cada uno, así que gana el
+    más caro del empate, Completo, que de verdad trae los otros dos. La
+    cabeza comparte **todas** las palabras con que empiezan los nombres, sin
+    los dos puntos del final («PACK LO VÁSQUEZ» arriba, «Completo» como
+    nombre); cada nombre se queda con al menos una palabra, y las
+    mantenciones siguen compartiendo sólo «Mantención» `[Repo 2026-11-30]`.
+    **En vivo desde el 2026-11-30** con «dale nomás, publícalos»: Cloud Run
+    `storefront-html-00137-fjr` (`core-fffd2e7d70cc.server-49634252fc98`),
+    push `320445978..9d08ba5c9` y la pestaña escrita como el editor con
+    `apply_servicios_pestana_packs_2026_11.sh` (comparación por md5 del
+    registro leído; volver a codificarlo en Python da el mismo texto byte a
+    byte). Comprobado en vivo a 1.440 y 390 px y con un clic en la pestaña
+    `[Prod 2026-11-30]`. Mac y Android en la 1.0.67 no conocen `plan_tabs` y
+    el registro se codifica entero: si guardan **cualquier** página del
+    catálogo antes de recibir la versión nueva, la pestaña se pierde y los
+    packs vuelven a ser un grupo de la lista (ya no un plan, porque tienen
+    su categoría). Se vuelve a poner con el guion o el control.
+  - **Al copiar un servicio, mirar su categoría:** en /servicios la
+    categoría decide si algo es plan, pestaña o línea de la lista. Un
+    servicio nuevo hecho como copia de una mantención nace plan del taller.
 - **La lista:** el resto, agrupado por **su propia categoría** en el orden del
   catálogo y del más barato al más caro. El precio dice lo que el ERP marcó en
   el servicio (`products.website_price_mode`, 2026-10-10): exacto, **«Desde
