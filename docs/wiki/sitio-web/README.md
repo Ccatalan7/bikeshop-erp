@@ -66,6 +66,8 @@ con fecha).
    - `[MC]` ayuda de Google Merchant Center, `[GA]` GA4, `[WD]` web.dev,
      `[FL]` documentación de Flutter, `[SO]` schema.org, `[Ref]` medición en vivo
      de tiendas de referencia,
+   - `[IG]` Instagram y Meta Business Suite: lo observado en la cuenta o leído
+     en una guía de terceros (con fecha; la frase dice cuál),
    - `[Repo]` contrato, código o documento del repositorio (la frase nombra cuál),
    - `[Prod]` lectura de producción con `scripts/db/query.sh` o de
      `https://vinabike.cl` (con fecha),

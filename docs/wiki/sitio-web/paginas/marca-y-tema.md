@@ -1,7 +1,7 @@
 ---
 titulo: Marca, tema y aspecto
 resumen: de dónde salen los colores, fuentes y logo del sitio, quién decide el aspecto y qué le gusta y qué no al dueño
-fuentes: [repositorio, referentes]
+fuentes: [repositorio, referentes, instagram-y-meta]
 archivos: [lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, .github/GUI_DESIGN_PRINCIPLES.md]
 tablas: [website_settings, tenants]
 revisado: 2026-11-29
@@ -802,7 +802,7 @@ subida» y sin «Punto más alto 416 m», por lo mismo que en la portada (las
 cifras técnicas no son el gancho); y sin la línea del pie, que le deja el
 lugar al sticker de enlace, que es el enlace que un dedo sí puede abrir.
 
-Cómo se sube una historia desde el computador `[Consola 2026-11-29]`:
+Cómo se sube una historia desde el computador `[IG 2026-11-29]`, observado:
 
 - **Instagram en el computador no crea historias:** su menú Crear ofrece
   Publicación, Video en vivo y Anuncio. Se hace en Meta Business Suite
@@ -828,6 +828,51 @@ Cómo se sube una historia desde el computador `[Consola 2026-11-29]`:
   Instagram (`utm_content=link_in_bio`).
 - Comprobado en `instagram.com/stories/vina.bike/`: el sticker «Ver la guía»
   ofrece «Visit link» hacia `/guias/en-bici-a-lo-vasquez`.
+
+**El enlace de una historia no va suelto (2026-11-29).** Al ver esa historia:
+«investiga un poco más el uso de enlaces en historias de insta y sus diseños y
+formas de hacer que se vean bien. No vas a usar siempre ese link super plano
+que usaste para la publicación de Lo Vásquez» `[Dueño 2026-11-29]`. La
+pastilla blanca había quedado sola sobre los cerros, además de un botón
+dibujado que no se podía tocar: dos llamados, y el que funcionaba era el feo.
+
+Lo que se encontró ([fuente](../fuentes/instagram-y-meta.md)):
+
+- En la app del teléfono el sticker tiene varios esquemas de color (se cambia
+  tocándolo) y se agranda con los dedos. Desde Meta Business Suite hay uno
+  solo: pastilla blanca, ícono y letra con serifa `[IG 2026-11-29]`, observado.
+- Lo que hacen las cuentas cuidadas, según las guías `[IG 2026-11-29]`, leído:
+  un llamado concreto («Ver bicicletas», no «clic aquí»); el sticker en una
+  zona despejada y de buen contraste, a la altura del pulgar; algo que lo
+  señale (flecha, marco); y el **botón propio**: una imagen PNG transparente
+  puesta encima del sticker en la app, que deja pasar el toque. Eso último
+  sólo se puede desde el teléfono (o con una herramienta de pago que publica
+  el sticker invisible); no se ha probado aquí.
+- **Desde el computador, blanco sobre blanco:** la pieza trae dibujado un
+  botón blanco (`#fff`) más grande que la pastilla, con su placa roja corrida
+  detrás y unas estrellas doradas. La pastilla se pone dentro y desaparece:
+  quedan su ícono y sus palabras como la etiqueta de un botón diseñado, y el
+  botón entero es el que se toca. Un solo llamado. Así salió la historia
+  «Prepara tus regalos» (bicicletas para niños) el 2026-11-29.
+
+Medidas y mañas, para la próxima `[IG 2026-11-29]`, observado:
+
+- La pastilla «Ver bicicletas» (14 letras) mide 512 × 127 px de la historia
+  a su tamaño inicial; el botón dibujado, 560 × 156 con esquinas de 38. El
+  tirador de tamaño no respondió: se dibuja el botón a la medida de la
+  pastilla, no al revés.
+- Zonas: nada que se toque o se lea en los 250 px de arriba ni bajo los
+  1.580 px (la barra de respuesta); la imagen sí puede seguir hasta ~1.720.
+- El editor de Business Suite ignora casi todo un arrastre hecho por la
+  herramienta (llegan dos o tres movimientos y el editor todavía no está
+  escuchando). Funciona mandarle a la página los eventos de puntero con
+  pausas: presionar, esperar ~180 ms, mover en 24 pasos de 24 ms, soltar. La
+  posición se lee del `margin-left` y `margin-top` de la pastilla, medidos
+  desde la caja de la vista previa (514 px de ancho, la imagen de 331 al
+  centro: 1 px de vista previa son 3,26 de la historia), y avanza de a ~1 px.
+- La historia nueva se arma como página suelta (`historia.html`, 1080 × 1920)
+  con los materiales del slide: el bosque y la bici salen del lienzo y del
+  repositorio (`assets/images/campaigns/inicio-2026-11/`).
 
 ## Trampas
 

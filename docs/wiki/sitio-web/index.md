@@ -63,7 +63,8 @@ qué pide Google y el oficio, qué está en vivo y qué falta. Cómo se mantiene
 - Externas: [Google Search Central](fuentes/google-search-central.md) ·
   [Merchant Center](fuentes/merchant-center.md) · [web.dev](fuentes/web-dev.md) ·
   [Flutter web](fuentes/flutter-web.md) · [GA4](fuentes/ga4.md) ·
-  [schema.org](fuentes/schema-org.md) · [tiendas de referencia](fuentes/referentes.md)
+  [schema.org](fuentes/schema-org.md) · [tiendas de referencia](fuentes/referentes.md) ·
+  [Instagram y Meta Business Suite](fuentes/instagram-y-meta.md)
 - Internas: [contratos del repositorio](fuentes/repositorio.md) ·
   [consolas de Google](fuentes/consolas-google.md)
 - Wiki hermano: [compatibilidad de partes](../compatibilidad/index.md) (fichas
