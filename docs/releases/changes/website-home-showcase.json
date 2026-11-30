@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "website-home-showcase",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Vitrina de productos con pestañas y movimiento",
+  "summary": "El bloque de productos del sitio puede mostrar varias listas en pestañas dentro de una fila que se desliza y avanza sola, con pausa. Suma la lista «Lo más visto», que cambia en cada visita, y tarjetas renovadas.",
+  "items": [
+    "«Lo más visto» ordena por visitas desde Chile, clics, carro, ventas del local y novedad, sin llenar la fila con una sola categoría.",
+    "En el panel del bloque: «Varias listas en pestañas», «Mezclar en cada visita», «Avanzar solo» y «De borde a borde».",
+    "Lo que se vende con plazo de despacho ya no desaparece de los bloques de productos cuando el sitio muestra sólo lo disponible."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/widgets/canvas_block.dart",
+      "sha256": "d3c20f7d9a69b59f427a582af04f58b15bf58daa9eaf8d93f2c08d7faa00fcec"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
+      "sha256": "3acc48df1c69f21c2b2f69d804cca87e20d3e66732ba8a148c2caf7319f4c424"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/shared_field_widgets.dart",
+      "sha256": "c918b570bf0c96a347042918050a086a0ae1a62ba57c2e91bb97f9be50cc7a3b"
+    },
+    {
+      "path": "lib/modules/website/widgets/premium_product_card.dart",
+      "sha256": "50a3b541f22b8d38730cc552c68cdce034052209a95f87e76fe926113e213dc3"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "3a524506e75b5a50df158a7ddc6315f0b1fac1bd58326301d4dd9cac5bcb8167"
+    },
+    {
+      "path": "lib/public_store/services/public_inventory_service.dart",
+      "sha256": "06609e60f95a2086479ec0911271997663ac6f42ac6990f1f8463b13efdbf810"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
+      "sha256": "dcd0e3a0d360d8dc157f168494feeebe21794296f7ca733a14433725d607d7bd"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart",
+      "sha256": "695a0a0022719d067d5dfe4e182ba281c58e8fb4cea7b32064fb342589c3167c"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart",
+      "sha256": "eec767fb5ee0c0a69328c19bc87e3048a39a72fbbc32be8d45ef62ceac2303ad"
+    },
+    {
+      "path": "services/storefront_html/lib/src/block_product_picks.dart",
+      "sha256": "35691a2a8dd18a4760c44887de0414af99589b0774073c6755ffe37698d50bdd"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "d6ebbc80576d9f0c26601b34fee80030ffbc358faab33cdc45d03bfb5dffa280"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_view.dart",
+      "sha256": "926d1bbc0c3285e479051639157b19de6a466f2aa85a89c9dffe6e4411e613ee"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_model.dart",
+      "sha256": "38f6beaea4cf8661a3497df4ac46cd6d63672f0f172ee747aaa95df8e332d701"
+    },
+    {
+      "path": "services/storefront_html/lib/src/material_icons.dart",
+      "sha256": "b4098354b8b8aa1e1cc7b56c26b8947a437f840b5eac1afbb4327835641e6923"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "db8bedaa336956882dcef7f508e2ef5ec013f788aa85717702b374695c6344d4"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_css.dart",
+      "sha256": "8cced02dcaa45ee8d750a4e54a1fad0d34a1ced65540602d39656125bdd59400"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_page_css.dart",
+      "sha256": "82d17804c78d18382f465fe495e1936f7115bf92dc2c7843b7247df3e7aab529"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_products_view.dart",
+      "sha256": "872ee6d566334591e1ec1dbcb8384edb54bd00a5f43239203a719715ac175cd3"
+    }
+  ]
+}

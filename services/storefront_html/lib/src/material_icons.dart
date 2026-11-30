@@ -76,6 +76,8 @@ const mdKeyboardArrowDown = 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z';
 /// `Icons.chevron_right` and `Icons.chevron_left`, square-ended.
 const mdChevronRightSharp = 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z';
 const mdChevronLeft = 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z';
+const mdPause = 'M6 19h4V5H6v14zm8-14v14h4V5h-4z';
+const mdPlayArrow = 'M8 5v14l11-7z';
 const mdCheck = 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z';
 const mdInfoOutline =
     'M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10'

@@ -3,8 +3,8 @@ titulo: Medición (GA4, píxel de Meta y consolas)
 resumen: qué eventos manda la tienda a Google Analytics, con qué datos, qué falta del embudo recomendado, cómo leer las consolas y el seguimiento diario de la presencia en Google dentro del ERP
 fuentes: [ga4, consolas-google, repositorio, web-dev]
 archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
-tablas: [website_settings, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs]
-revisado: 2026-11-28
+tablas: [website_settings, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs, web_presence_items_daily]
+revisado: 2026-11-30
 ---
 
 # Medición (GA4, píxel de Meta y consolas)
@@ -267,6 +267,24 @@ no hay que entrar a las consolas para saber cómo vamos:
   informes; si algún día el ERP tiene que crear un evento clave o una
   dimensión, se sube a Editor. La primera lectura trajo desde el 19-sep-2025
   (1.539 filas: 629 de Chile y 910 del sitio) `[Prod 2026-10-23]`.
+- **Las vistas por producto, desde el 2026-11-30.** `collect` también pide a
+  Analytics el informe de artículos y lo guarda en `web_presence_items_daily`:
+  - por día y por artículo, las vistas, los clics desde una lista, los
+    agregados al carrito y las compras;
+  - el artículo es el SKU, o el id del producto cuando no tiene SKU, igual
+    que en `view_item`;
+  - en dos alcances: `sitio` y `chile`;
+  - cada día vuelve a pedir los últimos 4 días.
+
+  La primera lectura trajo desde el 26-oct-2025: 453 filas de Chile y 577 del
+  sitio `[Prod 2026-11-30]`.
+  - **Quién la lee:** sólo `get_public_showcase_products_v1`, la vitrina del
+    inicio ([editor](editor-del-sitio.md)). La clave pública no lee la tabla
+    (RLS y sin `select` para `anon`).
+  - **«Lo más visto» cuenta sólo Chile.** En el sitio completo la rodillera
+    Leatt sumaba 162 vistas, casi todas de revisores de enlaces de Meta y de
+    las visitas del dueño desde fuera de Chile; en Chile, la primera era la
+    cámara Maxxis 29, con 174 `[Prod 2026-11-30]`.
 - **La tarea semanal no corrió nunca** (0 ejecuciones al 2026-10-23, tampoco
   la medición única de las guías del 16-oct): las tareas programadas del Mac
   esperan un permiso la primera vez. Hay que abrirla en la app de Claude

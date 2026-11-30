@@ -1,10 +1,10 @@
 ---
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
-fuentes: [repositorio]
-archivos: [docs/architecture/website-editor-contract.md, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md]
+fuentes: [repositorio, referentes]
+archivos: [docs/architecture/website-editor-contract.md, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-11-29
+revisado: 2026-11-30
 ---
 
 # El editor del sitio
@@ -234,6 +234,53 @@ que agrega uno al carrito sin salir de la página (no sale para servicios,
 conjuntos ni productos sin stock). El bloque de productos pone el título como
 se escribe con «Ver todos» a su derecha, y en el teléfono muestra dos por
 fila `[Repo 2026-10-24]`.
+
+**La vitrina: pestañas, movimiento y lo más visto (2026-11-30).** El dueño
+pidió que «Productos Destacados» del inicio dejara de ser «súper estático»:
+que se mueva, que cambie en cada visita y que muestre lo más visto y lo más
+nuevo. La propuesta está en el lienzo «Vitrina del inicio»
+(`GHfZV36KkiSijeGMBYX532`); lo que quedó en el panel del bloque de productos:
+
+- **De dónde salen los productos** es una lista a la vista, no un menú:
+  - **«Lo más visto»**, con categoría opcional que incluye sus hijas;
+  - **«Recién llegados»**;
+  - **«Destacados»**;
+  - **«Categoría»**;
+  - **«Manual»**.
+- **«Varias listas en pestañas»** pone hasta cuatro listas en una sola fila
+  con pestañas. Cada una lleva su nombre, su fuente y su categoría, y una
+  pestaña sin productos no se muestra. Así no se gastan dos filas de alto,
+  como el carril «Favoritos de los ciclistas» de Specialized
+  ([referentes](../fuentes/referentes.md)).
+- **«Mezclar en cada visita»:** la tienda lee el doble de lo que muestra y el
+  navegador elige con peso (Efraimidis–Spirakis): lo más visto sale casi
+  siempre y el resto rota. Nunca se aplica a «Recién llegados».
+- **«Avanzar solo»** (sólo en carrusel) corre una tarjeta cada 4,5 s mientras
+  el bloque se ve a la mitad o más. Se detiene:
+  - con el mouse encima;
+  - con el foco en el bloque;
+  - durante 8 s después de un toque;
+  - con la pestaña oculta;
+  - si el visitante pidió menos movimiento.
+
+  Tiene botón de pausa.
+- **«De borde a borde (sin márgenes)»** (`fullBleed`, el mismo del lienzo
+  libre) deja la fila llegar al borde de la ventana. Sin él, el margen de la
+  página (`.blk`, `--w-cp` = 24 px) la corta antes, también en el teléfono.
+- **La tarjeta:**
+  - un recuadro de 12 px con un degradado suave;
+  - «Nuevo» en lo que llegó hace menos de 30 días, con la tinta que el tema
+    da a su acento (oscura sobre el naranjo: el blanco no da el contraste);
+  - el «+» redondo aparece al pasar el mouse y siempre se ve en una pantalla
+    táctil;
+  - al pasar el mouse se ve la segunda foto;
+  - el precio va en 19 px y en tinta.
+
+Lo que se muestra lo decide la base: la vitrina
+([medición](medicion.md), [catálogo](catalogo-y-fichas.md)). Construido el
+2026-11-30, sin publicar: espera el «publica» del dueño, y el inicio lo deja
+como en el lienzo `scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh`
+`[Repo 2026-11-30]`.
 
 **Lo que se revirtió el mismo día `[Dueño 2026-10-24]`.** También se habían
 publicado la portada «Partida», la franja de promesas, las categorías
@@ -721,6 +768,20 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   `PublicInventoryService.getCatalogPricesForTenant`; el control, en
   `editor_panel/canvas_controls.dart` (`_buildCatalogPriceControls`), y lo
   que dice debajo, en `website_catalog_price_status.dart` `[Repo]`.
+- La vitrina (2026-11-30):
+  - **el contrato**, en el núcleo: `WebsiteProductsBlockContract` (`tabs`,
+    `rotate`, `autoplay`, `shownLists`) y `WebsiteProductsTab`, en
+    `website_block_base_definitions.dart`;
+  - **el HTML**, en `website_products_view.dart` (`ProductsBlockView`,
+    `productCard`, `productsCarouselScript`, `productsShuffleScript`) y
+    `block_product_picks.dart` (`BlockProductList.ofTab`, `poolSize`,
+    `shuffles`);
+  - **Flutter**: `_ProductsTabsBar`, `_ProductsRail` y el temporizador en
+    `website_block_renderer.dart`, más `PremiumProductCard`;
+  - **el panel**, en `editor_panel/products_controls.dart`, con la lista
+    `_EditorChoiceList` de `shared_field_widgets.dart`;
+  - **la lectura**: `PublicInventoryService.getShowcaseProductsForTenant` y
+    `get_public_showcase_products_v1` `[Repo]`.
 - Tablas: `website_pages`, `website_blocks`, `website_navigation`,
   `website_settings`, `featured_products`.
 - Diálogo de una página (`/website/pages`, `page_management_page.dart`):

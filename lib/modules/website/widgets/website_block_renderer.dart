@@ -3292,6 +3292,13 @@ class _ProductsBlockWidget extends StatefulWidget {
 class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
   List<Product> _products = [];
   bool _isLoading = true;
+
+  /// The tab shown when the block has several lists (2026-11-30).
+  int _tabIndex = 0;
+
+  /// The row of a carousel: the header's arrows and the autoplay turn it.
+  final ScrollController _rail = ScrollController();
+  Timer? _autoplay;
   int _loadToken = 0;
   PublicInventoryService? _observedInventoryService;
   bool _inventoryRevalidationPending = false;
@@ -3333,11 +3340,16 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
     super.didUpdateWidget(oldWidget);
     final oldContract = WebsiteProductsBlockContract.fromData(oldWidget.data);
     final nextContract = _contract;
+    if (_tabIndex >= nextContract.shownLists.length) _tabIndex = 0;
+    String tabsOf(WebsiteProductsBlockContract contract) => jsonEncode([
+          for (final tab in contract.tabs) tab.toJson(),
+        ]);
     final ownerChanged = oldContract.productSource !=
             nextContract.productSource ||
         oldContract.selectionFingerprint != nextContract.selectionFingerprint ||
         oldContract.categoryId != nextContract.categoryId ||
         oldContract.maxProducts != nextContract.maxProducts ||
+        tabsOf(oldContract) != tabsOf(nextContract) ||
         oldWidget.tenantId != widget.tenantId;
     final featuredInputChanged =
         oldWidget.featuredProductsReady != widget.featuredProductsReady ||
@@ -3385,13 +3397,65 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
   WebsiteProductsBlockContract get _contract =>
       WebsiteProductsBlockContract.fromData(widget.data);
 
-  String get _productSource => _contract.productSource;
+  /// The list shown: the selected tab, or the block's own source.
+  WebsiteProductsTab get _activeList {
+    final lists = _contract.shownLists;
+    return lists[_tabIndex.clamp(0, lists.length - 1)];
+  }
+
+  String get _productSource => _contract.hasTabs
+      ? _activeList.productSource
+      : _contract.productSource;
   bool get _usesParentFeaturedProducts =>
       _productSource == 'featured' && widget.featuredProducts != null;
 
   List<String> get _selectedProductIds => _contract.productIds;
-  String? get _categoryId => _contract.categoryId;
+  String? get _categoryId =>
+      _contract.hasTabs ? _activeList.categoryId : _contract.categoryId;
   int get _maxProducts => _contract.maxProducts;
+
+  void _selectTab(int index) {
+    if (index == _tabIndex) return;
+    setState(() => _tabIndex = index);
+    if (_rail.hasClients) _rail.jumpTo(0);
+    _loadProducts();
+  }
+
+  /// One card of the row: its width plus the gap.
+  double _railStep(double cardWidth) => cardWidth + 20;
+
+  void _turnRail(int direction, double cardWidth, {bool one = false}) {
+    if (!_rail.hasClients) return;
+    final position = _rail.position;
+    final step = _railStep(cardWidth);
+    final page = one
+        ? step
+        : (position.viewportDimension / step).floor().clamp(1, 99) * step;
+    final atEnd = position.pixels >= position.maxScrollExtent - 2;
+    final target = direction > 0 && atEnd
+        ? 0.0
+        : (position.pixels + direction * page)
+            .clamp(0.0, position.maxScrollExtent);
+    _rail.animateTo(
+      target,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// The row moves on a card every 4,5 s in Preview and on the site, as the
+  /// HTML's `data-autoplay`; never while editing or for less motion.
+  void _syncAutoplay(bool wanted, double cardWidth) {
+    if (!wanted) {
+      _autoplay?.cancel();
+      _autoplay = null;
+      return;
+    }
+    _autoplay ??= Timer.periodic(const Duration(milliseconds: 4500), (_) {
+      if (!mounted) return;
+      _turnRail(1, cardWidth, one: true);
+    });
+  }
 
   Future<void> _loadProducts({bool preserveVisible = false}) async {
     if (!mounted) return;
@@ -3484,6 +3548,8 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
   @override
   void dispose() {
     _loadToken++;
+    _autoplay?.cancel();
+    _rail.dispose();
     _observedInventoryService
         ?.removeListener(_handlePublicInventoryInvalidated);
     super.dispose();
@@ -3532,15 +3598,26 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
         );
         return page.products;
 
+      // «Recién llegados» and «Lo más visto»: the showcase, as the HTML
+      // store reads it (`get_public_showcase_products_v1`).
       case 'newest':
-        final page = await inventoryService.getProductPageForTenant(
+      case 'trending':
+        final showcase = await inventoryService.getShowcaseProductsForTenant(
           tenantId: tenantId,
-          policy: policy,
-          onlyInStock: true,
-          sortBy: 'newest',
+          order: _productSource,
+          categoryId: _productSource == 'trending' ? _categoryId : null,
           limit: _maxProducts,
         );
-        return page.products;
+        // The showcase answers only what the cart sells today: one without
+        // stock in it is sold on order now (20261130240000), and «available
+        // only» keeps it, as the store does.
+        return showcase
+            .where(
+              (product) =>
+                  policy == null ||
+                  policy.allowsProduct(product, soldOnOrder: true),
+            )
+            .toList(growable: false);
 
       case 'featured':
       default:
@@ -3761,7 +3838,22 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                     ),
                 ],
               ),
-              const SizedBox(height: 28),
+              if (contract.hasTabs) ...[
+                const SizedBox(height: 20),
+                _ProductsTabsBar(
+                  labels: [
+                    for (final list in contract.shownLists) list.shownLabel,
+                  ],
+                  selected: _tabIndex.clamp(
+                    0,
+                    contract.shownLists.length - 1,
+                  ),
+                  onSelect: _selectTab,
+                  headingFont: widget.headingFont,
+                  accentColor: widget.accentColor,
+                ),
+              ],
+              SizedBox(height: contract.hasTabs ? 24 : 28),
               // Layout is a real rendered property at phone, tablet and
               // desktop widths. Only the carousel implementation adapts to
               // touch-sized pages below the canonical 600 boundary. A block
@@ -3779,49 +3871,50 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                       onNavigate: widget.onNavigate,
                     )
                   : layout == 'carousel'
-                      ? viewport == WebsiteViewport.mobile
-                          ? _MobileProductAutoCarousel(
+                      ? LayoutBuilder(
+                          builder: (context, constraints) {
+                            // The row that slides (2026-11-30), as the HTML's
+                            // `.prod-car`: the next card peeks at the edge.
+                            final perView = switch (viewport) {
+                              WebsiteViewport.mobile => 1.55,
+                              WebsiteViewport.tablet => 2.4,
+                              WebsiteViewport.desktop => itemsPerRow + 0.25,
+                            };
+                            final gap = viewport == WebsiteViewport.mobile
+                                ? 12.0
+                                : 20.0;
+                            final cardWidth = (constraints.maxWidth -
+                                    gap * (perView.ceil() - 1)) /
+                                perView;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              _syncAutoplay(
+                                contract.autoplay &&
+                                    widget.visitorInteractionsEnabled &&
+                                    !MediaQuery.disableAnimationsOf(context),
+                                cardWidth,
+                              );
+                            });
+                            return _ProductsRail(
+                              controller: _rail,
                               products: displayProducts,
-                              bodyFont: widget.bodyFont,
-                              showPrice: contract.showPrice,
-                              showSku: contract.showSku,
-                              showBrand: contract.showBrand,
-                              showStock: contract.showStock,
-                              interactionsEnabled:
-                                  widget.visitorInteractionsEnabled,
-                              onNavigate: widget.onNavigate,
-                              onAdd: _addToCart,
-                            )
-                          : Builder(
-                              builder: (context) {
-                                final cardWidth = switch (itemsPerRow) {
-                                  <= 2 => 350.0,
-                                  3 => 300.0,
-                                  _ => 260.0,
-                                };
-                                return SizedBox(
-                                  height: PremiumProductCard.heightFor(
-                                        cardWidth,
-                                        brand: contract.showBrand,
-                                        sku: contract.showSku,
-                                      ) +
-                                      20,
-                                  child: ListView.builder(
-                                    scrollDirection: Axis.horizontal,
-                                    padding: const EdgeInsets.only(bottom: 20),
-                                    itemCount: displayProducts.length,
-                                    itemBuilder: (context, index) => Container(
-                                      width: cardWidth,
-                                      margin: const EdgeInsets.only(right: 20),
-                                      child: _card(
-                                        displayProducts[index],
-                                        contract,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            )
+                              cardWidth: cardWidth,
+                              gap: gap,
+                              cardHeight: PremiumProductCard.heightFor(
+                                cardWidth,
+                                brand: contract.showBrand,
+                                sku: contract.showSku,
+                              ),
+                              showArrows: viewport != WebsiteViewport.mobile,
+                              onTurn: (direction) =>
+                                  _turnRail(direction, cardWidth),
+                              cardBuilder: (product) => _card(
+                                product,
+                                contract,
+                              ),
+                            );
+                          },
+                        )
                       : LayoutBuilder(
                           builder: (context, constraints) {
                             // The tiles stand close together like one wall,
@@ -3890,6 +3983,10 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
       onAdd: canAdd ? () => _addToCart(product) : null,
       interactionsEnabled: widget.visitorInteractionsEnabled,
       onNavigate: widget.onNavigate,
+      isNew: !product.isService &&
+          !product.id.startsWith('preview-product-') &&
+          PremiumProductCard.arrivedRecently(product.createdAt),
+      accentColor: widget.accentColor,
     );
   }
 
@@ -4180,152 +4277,202 @@ class _VideoBannerWidgetState extends State<_VideoBannerWidget> {
   }
 }
 
-class _MobileProductAutoCarousel extends StatefulWidget {
-  final List<Product> products;
-  final String? bodyFont;
-  final bool showPrice;
-  final bool showSku;
-  final bool showBrand;
-  final bool showStock;
-  final bool interactionsEnabled;
-  final Function(String)? onNavigate;
-  final void Function(Product product)? onAdd;
-
-  const _MobileProductAutoCarousel({
+/// The row of a products carousel (2026-11-30), as the HTML's `.prod-car`:
+/// cards of [cardWidth] that slide sideways, the arrows over its right end on
+/// a tablet and a desktop, and a thin bar under it that says where it is.
+/// How many cards it shows is its caller's, from the viewport.
+class _ProductsRail extends StatelessWidget {
+  const _ProductsRail({
+    required this.controller,
     required this.products,
-    this.bodyFont,
-    required this.showPrice,
-    required this.showSku,
-    required this.showBrand,
-    this.showStock = false,
-    this.interactionsEnabled = true,
-    this.onNavigate,
-    this.onAdd,
+    required this.cardWidth,
+    required this.gap,
+    required this.cardHeight,
+    required this.showArrows,
+    required this.onTurn,
+    required this.cardBuilder,
   });
 
-  @override
-  State<_MobileProductAutoCarousel> createState() =>
-      _MobileProductAutoCarouselState();
-}
-
-class _MobileProductAutoCarouselState
-    extends State<_MobileProductAutoCarousel> {
-  late final PageController _pageController;
-  Timer? _timer;
-  int _currentPage = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(viewportFraction: 1.0);
-    _startTimer();
-  }
-
-  void _startTimer() {
-    _timer?.cancel();
-    if (widget.products.length <= 1) return;
-
-    _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-
-      int next = _currentPage + 1;
-      if (next >= widget.products.length) {
-        next = 0;
-        _pageController.animateToPage(
-          0,
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.fastOutSlowIn,
-        );
-        _currentPage = 0;
-      } else {
-        _pageController.animateToPage(
-          next,
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.fastOutSlowIn,
-        );
-        _currentPage = next;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _pageController.dispose();
-    super.dispose();
-  }
+  final ScrollController controller;
+  final List<Product> products;
+  final double cardWidth;
+  final double gap;
+  final double cardHeight;
+  final bool showArrows;
+  final void Function(int direction) onTurn;
+  final Widget Function(Product product) cardBuilder;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) => SizedBox(
-            // A page's card: its square photo and its words.
-            height: PremiumProductCard.heightFor(
-              constraints.maxWidth - 16,
-              brand: widget.showBrand,
-              sku: widget.showSku,
+    final scheme = Theme.of(context).colorScheme;
+    Widget arrow(IconData icon, String label, int direction) => Semantics(
+          button: true,
+          label: label,
+          child: Material(
+            color: scheme.surface,
+            shape: CircleBorder(side: BorderSide(color: scheme.outlineVariant)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => onTurn(direction),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(icon, size: 22, color: scheme.onSurface),
+              ),
             ),
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: widget.products.length,
-              onPageChanged: (index) {
-                setState(() => _currentPage = index);
-              },
-              itemBuilder: (context, index) {
-                final product = widget.products[index];
-                final canAdd = widget.onAdd != null &&
-                    !product.isService &&
-                    !product.isSet &&
-                    product.price > 0 &&
-                    (!product.trackStock || product.stockQuantity > 0);
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: PremiumProductCard(
-                    productId: product.id,
-                    productSku: product.sku,
-                    productBrand: product.brand,
-                    name: product.name,
-                    price: product.price,
-                    imageUrl: publicProductPrimaryImageUrl(product),
-                    bodyFont: widget.bodyFont,
-                    showPrice: widget.showPrice,
-                    showSku: widget.showSku,
-                    showBrand: widget.showBrand,
-                    showStock: widget.showStock && !product.isService,
-                    showAdd: canAdd,
-                    onAdd: canAdd ? () => widget.onAdd!(product) : null,
-                    interactionsEnabled: widget.interactionsEnabled,
-                    onNavigate: widget.onNavigate,
-                  ),
-                );
-              },
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showArrows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                arrow(Icons.chevron_left, 'Productos anteriores', -1),
+                const SizedBox(width: 8),
+                arrow(Icons.chevron_right, 'Más productos', 1),
+              ],
+            ),
+          ),
+        SizedBox(
+          height: cardHeight,
+          child: ListView.separated(
+            controller: controller,
+            scrollDirection: Axis.horizontal,
+            itemCount: products.length,
+            separatorBuilder: (context, index) => SizedBox(width: gap),
+            itemBuilder: (context, index) => SizedBox(
+              width: cardWidth,
+              child: cardBuilder(products[index]),
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        if (widget.products.length > 1)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(widget.products.length, (index) {
-              final isActive = index == _currentPage;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                height: 8,
-                width: isActive ? 24 : 8,
-                decoration: BoxDecoration(
-                  color: isActive ? Colors.black : Colors.grey[300],
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              );
-            }),
-          ),
+        const SizedBox(height: 22),
+        AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            var visible = 1.0;
+            var at = 0.0;
+            if (controller.hasClients &&
+                controller.position.hasContentDimensions) {
+              final position = controller.position;
+              final total =
+                  position.maxScrollExtent + position.viewportDimension;
+              visible = total <= 0
+                  ? 1
+                  : (position.viewportDimension / total).clamp(0.0, 1.0);
+              at = position.maxScrollExtent <= 0
+                  ? 0
+                  : (position.pixels / position.maxScrollExtent)
+                      .clamp(0.0, 1.0);
+            }
+            if (visible >= 0.999) return const SizedBox(height: 2);
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                return SizedBox(
+                  height: 2,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ColoredBox(color: scheme.outlineVariant),
+                      ),
+                      Positioned(
+                        left: at * width * (1 - visible),
+                        top: 0,
+                        bottom: 0,
+                        width: width * visible,
+                        child: ColoredBox(color: scheme.onSurface),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ],
+    );
+  }
+}
+
+/// The tabs of a products block with several lists (2026-11-30), as the
+/// HTML's `.prod-tabs`: the heading font's capitals, the one shown
+/// underlined in the site's accent.
+class _ProductsTabsBar extends StatelessWidget {
+  const _ProductsTabsBar({
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+    required this.accentColor,
+    this.headingFont,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final Color accentColor;
+  final String? headingFont;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var index = 0; index < labels.length; index++)
+              Padding(
+                padding: EdgeInsets.only(
+                  right: index == labels.length - 1 ? 0 : 28,
+                ),
+                child: Semantics(
+                  selected: index == selected,
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey<String>('products-tab-$index'),
+                    onTap: () => onSelect(index),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            width: 2,
+                            color: index == selected
+                                ? accentColor
+                                : Colors.transparent,
+                          ),
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        labels[index].toUpperCase(),
+                        style: TextStyle(
+                          fontFamily: headingFont,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 1.05,
+                          height: 1.2,
+                          color: index == selected
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

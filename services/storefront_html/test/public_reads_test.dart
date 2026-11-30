@@ -623,6 +623,96 @@ void main() {
     },
   );
 
+  // The showcase (20261130230000): «Lo más visto» and «Recién llegados»
+  // read it, of a category when the tab names one; a shuffled block reads
+  // twice what it shows of «Lo más visto», for the browser to choose from,
+  // and «Recién llegados» keeps its order.
+  test(
+    'the tabs of a products block read the showcase in their order, twice '
+    'what they show when shuffled, with their category',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final asked = <String, List<Map<String, dynamic>>>{};
+      server.listen((request) async {
+        final name = request.uri.pathSegments.last;
+        final text = await utf8.decodeStream(request);
+        if (text.isNotEmpty && text.startsWith('{')) {
+          (asked[name] ??= []).add(
+            Map<String, dynamic>.from(jsonDecode(text) as Map),
+          );
+        }
+        Object? body;
+        switch (name) {
+          case 'get_public_storefront_shell_if_changed_v1':
+            body = {'stamp': 'a', 'shell': <String, Object?>{}};
+          case 'website_pages':
+            body = [
+              {
+                'id': 'home',
+                'slug': 'inicio',
+                'is_published': true,
+                'website_blocks': [
+                  {
+                    'id': 'v',
+                    'block_type': 'products',
+                    'order_index': 0,
+                    'is_visible': true,
+                    'block_data': {
+                      'maxProducts': 6,
+                      'rotate': true,
+                      'tabs': [
+                        {
+                          'id': 'bicis',
+                          'productSource': 'trending',
+                          'categoryId': 'cat-bici',
+                        },
+                        {'id': 'nuevo', 'productSource': 'newest'},
+                      ],
+                    },
+                  },
+                ],
+              },
+            ];
+          case 'get_public_showcase_products_v1':
+            final order = asked[name]!.last['p_order'];
+            body = [
+              order == 'trending'
+                  ? {'id': 'p1', 'name': 'Bici', 'sku': 'B1', 'price': 149990}
+                  : {'id': 'p2', 'name': 'Casco', 'sku': 'C1', 'price': 39990},
+            ];
+          default:
+            body = <Object?>[];
+        }
+        request.response
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode(body));
+        await request.response.close();
+      });
+      final reads = SupabasePublicReads(
+        StorefrontConfig(
+          supabaseUrl: 'http://127.0.0.1:${server.port}',
+          publishableKey: 'test',
+        ),
+      );
+      final home = await reads.homePage(pagePicks);
+      expect(
+        asked['get_public_showcase_products_v1'],
+        unorderedEquals([
+          {
+            'p_tenant_id': isA<String>(),
+            'p_order': 'trending',
+            'p_category_ids': ['cat-bici'],
+            'p_limit': 12,
+          },
+          {'p_tenant_id': isA<String>(), 'p_order': 'newest', 'p_limit': 6},
+        ]),
+      );
+      expect(home.lists['trending:cat-bici:12'], ['p1']);
+      expect(home.lists['newest::6'], ['p2']);
+    },
+  );
+
   // How a product is offered without stock (20261103070000): one read for
   // the page and its related cards, or a listing, in stock too (the quote
   // page needs it beyond the stock); each row carries `sold_out_offer` and,

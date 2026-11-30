@@ -1242,6 +1242,45 @@ class PublicInventoryService extends ChangeNotifier {
     }
   }
 
+  /// The showcase (20261130230000): what can be bought on the site today,
+  /// with a photo, one card per model, in [order]: `trending` («Lo más
+  /// visto»: Chile's views, interest, sales and newness) or `newest` («Recién
+  /// llegados»); with [categoryId], of that category and its children. The
+  /// HTML store reads the same function (`BlockProductList`).
+  Future<List<Product>> getShowcaseProductsForTenant({
+    required String tenantId,
+    String order = 'trending',
+    String? categoryId,
+    int limit = 16,
+  }) async {
+    try {
+      final category = categoryId?.trim() ?? '';
+      final response = await _supabase.rpc(
+        'get_public_showcase_products_v1',
+        params: _cleanRpcParams({
+          'p_tenant_id': tenantId,
+          'p_order': order == 'newest' ? 'newest' : 'trending',
+          if (category.isNotEmpty) 'p_category_ids': [category],
+          'p_limit': limit,
+        }),
+      );
+      final rows = (response as List)
+          .map((json) => Map<String, dynamic>.from(json as Map))
+          .toList();
+      final enrichedRows = await _enrichPublicProductRows(
+        tenantId: tenantId,
+        rows: rows,
+      );
+      final products = enrichedRows.map(Product.fromJson).toList();
+      _cacheProductSnapshots(tenantId: tenantId, products: products);
+      return products;
+    } catch (e) {
+      debugPrint(
+          '❌ PublicInventoryService: Error fetching showcase products: $e');
+      return [];
+    }
+  }
+
   /// Get product count for specific tenant
   ///
   /// Useful for pagination

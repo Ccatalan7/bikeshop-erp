@@ -2567,6 +2567,37 @@ que no viene de un cambio nuevo. No se investigó si es la copia (no trae datos
 sembrados) o una diferencia real de producción. Mientras siga, estos dos
 archivos se leen comparando prueba por prueba con y sin el cambio.
 
+## Sembrar lo que el sitio y el carrito dejan pasar (2026-11-30)
+
+El pgTAP de la vitrina (`storefront_showcase_products.sql`) costó tres corridas
+de ~10 min en la copia de la forma por lo que pide la regla, no por la vitrina:
+
+- **Un producto sembrado necesita `tax_rate`** (0, 0.19 o 19) si pasa por
+  `catalog_product_web_block_v1`. Sin él, la regla lo bloquea como
+  `missing_tax`, y la función devolvió cero filas sin ningún error.
+- **`products.sku` es único entre empresas** (`products_sku_key`). El producto
+  de la otra tienda de la prueba no puede repetir un SKU de la primera.
+- **«Se vende a pedido» sembrado no basta para que se venda.**
+  `product_on_order_offer_internal_v1` pide `supplier_id` en los términos.
+  - **Sin lector del proveedor:** vende hasta el tope.
+  - **Con lector:** un `supplier_catalog_feeds` habilitado necesita una
+    lectura de menos de 3 horas y stock por sobre lo que se le deja al
+    proveedor (5 bajo $200.000, 1 sobre eso).
+  - **El caso «sólo se cotiza»** se siembra con un lector fresco y menos stock
+    que esa reserva.
+
+  Con `session_replication_role = replica` las FK no se revisan, pero los
+  CHECK sí. Por eso el lector lleva `format = 'mkr_csv_v1'` y un
+  `endpoint_template` `https://…/{token}`.
+
+**Medir lo que cuesta una función**:
+- Lo que funciona es `explain (analyze, timing off, summary on)` por
+  `query.sh`, que da «Execution Time».
+- Un `clock_timestamp()` dentro de una CTE dio 0 ms: se evalúa antes de lo
+  medido.
+- Un `do $$ … raise notice` lo niega la lectura remota («cannot manage
+  transactions»).
+
 ## La cola de `pg_net` se lee con `left()`, no con `like '\x%'` (2026-11-21)
 
 Las pruebas de avisos leen `net.http_request_queue` para ver qué se encoló.

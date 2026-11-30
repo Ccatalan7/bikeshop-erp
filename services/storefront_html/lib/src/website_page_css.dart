@@ -472,43 +472,76 @@ final productsBlockCss =
 .prod-all svg{fill:currentColor;transition:transform .2s}
 .prod-all:hover svg{transform:translateX(3px)}
 .prod-all:focus-visible{outline:2px solid var(--w-prim);outline-offset:2px}
-.prod-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:36px 8px;list-style:none;margin:28px 0 0;padding:0}
-/* PremiumProductCard (2026-10-24): Canyon's grid idea in Viñabike's voice.
-   The photo sits on a flat grey tile with square corners, and the tiles
-   stand close together like one wall. A white supplier photo melts into the
-   grey. Under it go the brand, the name as written and the price in the
-   heading font and the site's color, as on the product page. The «+» is a
-   square cut into the tile's corner. The name's link covers the whole card. */
+.prod-tools{display:flex;align-items:center;gap:16px;margin-left:auto}
+.prod-nav{display:flex;align-items:center;gap:8px}
+.prod-nav button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--w-ovar);border-radius:50%;background:var(--w-bg);color:var(--w-on);cursor:pointer;transition:background-color .2s,color .2s,border-color .2s,opacity .2s}
+.prod-nav button svg{fill:currentColor}
+.prod-nav button:hover:not(:disabled){background:var(--w-prim);border-color:var(--w-prim);color:#fff}
+.prod-nav button:disabled{opacity:.35;cursor:default}
+.prod-nav button:focus-visible{outline:2px solid var(--w-prim);outline-offset:2px}
+.prod-play .i-play,.prod-blk.paused .prod-play .i-pause{display:none}
+.prod-blk.paused .prod-play .i-play{display:block}
+/* The tabs (2026-11-30): the lists of one row, in the heading font's
+   capitals, the one shown underlined in the brand's orange. */
+.prod-tabs{display:flex;gap:4px 28px;margin:20px 0 0;border-bottom:1px solid var(--w-ovar);overflow-x:auto;scrollbar-width:none}
+.prod-tabs::-webkit-scrollbar{display:none}
+.prod-tab{flex:none;min-height:44px;margin:0 0 -1px;padding:10px 0;border:0;border-bottom:2px solid transparent;background:none;font:500 15px/1.2 var(--head);letter-spacing:.07em;text-transform:uppercase;color:var(--w-onv);cursor:pointer;transition:color .2s,border-color .2s}
+.prod-tab:hover{color:var(--w-on)}
+.prod-tab[aria-selected=true]{color:var(--w-on);border-bottom-color:var(--w-accent)}
+.prod-tab:focus-visible{outline:2px solid var(--w-prim);outline-offset:-2px}
+.prod-pane[hidden]{display:none}
+.prod-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:36px 16px;list-style:none;margin:28px 0 0;padding:0}
+/* PremiumProductCard (2026-11-30, «no son tan elegantes… se ven un poco
+   todos con lo mismo»; Specialized's and Apple's tiles in Viñabike's voice):
+   the photo on a rounded tile lit from above, where a white supplier photo
+   melts in (multiply), «Nuevo» in the brand's orange, the second photo when
+   the pointer rests on the card, and a round «+» that rises on hover (always
+   there on a touch screen). Under it the brand in small capitals, the name
+   as written and the price in the heading font, calm in ink. The name's link
+   covers the whole card. */
 .pcard{position:relative;display:flex;flex-direction:column;gap:14px;height:100%;color:var(--w-on)}
-.pcard-shot{position:relative;display:grid;place-items:center;aspect-ratio:1/1;background:color-mix(in srgb,var(--w-on) 6%,var(--w-bg));color:#bdbdbd;overflow:hidden;transition:background-color .25s}
-.pcard:hover .pcard-shot{background:color-mix(in srgb,var(--w-on) 9%,var(--w-bg))}
-.pcard-shot img{position:absolute;inset:12%;display:block;width:76%;height:76%;object-fit:contain;mix-blend-mode:multiply;transition:transform .35s cubic-bezier(.215,.61,.355,1)}
-.pcard:hover .pcard-shot img{transform:scale(1.04)}
-.pcard-add{position:absolute;right:0;bottom:0;z-index:2;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:0;background:var(--w-prim);color:var(--w-onprim);cursor:pointer;transition:background-color .2s}
+.pcard-shot{position:relative;display:grid;place-items:center;aspect-ratio:1/1;border-radius:12px;background:radial-gradient(130% 95% at 50% 30%,#fff 0%,color-mix(in srgb,var(--w-on) 4%,#fff) 55%,color-mix(in srgb,var(--w-on) 9%,#fff) 100%);color:#bdbdbd;overflow:hidden;isolation:isolate}
+.pcard-shot img{position:absolute;inset:10%;display:block;width:80%;height:80%;object-fit:contain;mix-blend-mode:multiply;transition:transform .5s cubic-bezier(.2,.7,.2,1),opacity .35s ease}
+.pcard-alt{opacity:0}
+.pcard:hover .pcard-shot img{transform:scale(1.05)}
+.pcard.alt-ready:hover .pcard-alt{opacity:1}
+.pcard.alt-ready:hover .pcard-img{opacity:0}
+.pcard-tag{position:absolute;top:12px;left:12px;z-index:2;padding:5px 9px;border-radius:999px;background:var(--w-accent);font:700 10.5px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--w-onacc)}
+.pcard-add{position:absolute;right:12px;bottom:12px;z-index:2;display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:#fff;color:var(--w-prim);box-shadow:0 1px 2px rgb(0 0 0/.08),0 4px 14px rgb(0 0 0/.1);cursor:pointer;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s,background-color .2s,color .2s}
+.pcard:hover .pcard-add,.pcard-add:focus-visible,.pcard-add.is-done{opacity:1;transform:none}
+@media (hover:none){.pcard-add{opacity:1;transform:none}}
 .pcard-add svg{fill:currentColor}
-.pcard-add:hover{background:color-mix(in srgb,var(--w-prim) 80%,#000)}
+.pcard-add:hover{background:var(--w-prim);color:#fff}
 .pcard-add:focus-visible{outline:2px solid var(--w-prim);outline-offset:2px}
 .pcard-add .pcard-ok,.pcard-add.is-done .pcard-plus{display:none}
 .pcard-add.is-done .pcard-ok{display:block}
-.pcard-add.is-done{background:#1F7A46}
+.pcard-add.is-done{background:#1F7A46;color:#fff}
 .pcard-add:disabled{cursor:default}
-.pcard-info{display:flex;flex-direction:column;gap:4px}
-.pcard-brand{min-height:1.3em;font:700 11px/1.3 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--w-onv);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard-info{display:flex;flex-direction:column;gap:4px;padding:0 2px}
+.pcard-brand{min-height:1.3em;font:600 11px/1.3 var(--body);letter-spacing:.11em;text-transform:uppercase;color:var(--w-onv);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcard-name{min-height:2.7em;font:500 15px/1.35 var(--body);color:var(--w-on);text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pcard-name::after{content:"";position:absolute;inset:0;z-index:1}
 .pcard:hover .pcard-name{text-decoration:underline;text-underline-offset:3px}
 .pcard-name:focus-visible{outline:none}
-.pcard-name:focus-visible::after{outline:2px solid var(--w-prim);outline-offset:4px}
+.pcard-name:focus-visible::after{outline:2px solid var(--w-prim);outline-offset:4px;border-radius:14px}
 .pcard-sku{font:500 12px/1.4 var(--body);color:var(--w-onv)}
-.pcard-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px}
-.pcard-price{font:500 22px/1.15 var(--head);font-variant-numeric:tabular-nums;color:var(--w-prim)}
+.pcard-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px}
+.pcard-price{font:500 19px/1.15 var(--head);letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--w-on)}
 .pcard-stock{display:inline-flex;align-items:center;gap:6px;font:600 13px/1.3 var(--body);color:#1F7A46;white-space:nowrap}
 .pcard-stock::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.prod-row{display:flex;margin:28px 0 0;padding:0 0 20px;list-style:none;overflow-x:auto;scrollbar-width:thin}
-.prod-row>li{flex:0 0 var(--card);margin-right:20px}
-.prod-dots{display:none;justify-content:center;gap:8px;margin-top:16px}
-.prod-dots span{width:8px;height:8px;border-radius:4px;background:#e0e0e0;transition:width .3s,background-color .3s}
-.prod-dots span.on{width:24px;background:var(--w-prim)}
+@media (prefers-reduced-motion:reduce){.pcard-shot img,.pcard-add{transition:none}.pcard:hover .pcard-shot img{transform:none}}
+/* The row that slides (2026-11-30): its cards start at the page's column
+   and run out past the window's right edge, the next one peeking; a thin
+   bar under it says where it is. It scrolls by touch and trackpad, by the
+   arrows, and by itself when the block asks. */
+.prod-blk.is-rail{overflow-x:clip}
+.prod-car{--gap:20px;--W:min(1200px,100vw - 48px);margin:28px calc(50% - 50vw) 0 0}
+.prod-row{display:flex;gap:var(--gap);margin:0;padding:0 24px 4px 0;list-style:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
+.prod-row::-webkit-scrollbar{display:none}
+.prod-row>li{flex:0 0 calc((var(--W) - (var(--n) - 1) * var(--gap)) / var(--n));min-width:0;scroll-snap-align:start}
+.prod-bar{position:relative;max-width:var(--W);height:2px;margin-top:22px;background:var(--w-ovar);border-radius:2px;overflow:hidden}
+.prod-bar span{position:absolute;left:0;top:0;bottom:0;width:30%;background:var(--w-on);border-radius:2px;transition:transform .15s linear}
+.prod-car.fits .prod-bar{visibility:hidden}
 .prod-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;margin:28px 0 0;padding:0;list-style:none;border-top:1px solid #000}
 .prod-rows.one{grid-template-columns:minmax(0,1fr)}
 .prod-rows li{border-bottom:1px solid #e0e0e0}
@@ -528,8 +561,10 @@ final productsBlockCss =
 @media (max-width:899.98px){.prod-blk.cn .prod-grid{--cols:2!important}}
 @media (max-width:639.98px){.prod-blk.lg .prod-rows{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:599.98px){.prod-blk.cn .prod-rows{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:639.98px){.prod-blk.lg{${surfacePaddingInline(0)}}.prod-blk.lg .prod-grid{--cols:2!important;gap:28px 6px}.prod-blk.lg .pcard-add{width:40px;height:40px}.prod-blk.lg .pcard-name{font-size:14px}.prod-blk.lg .pcard-price{font-size:20px}.prod-blk.lg .prod-head h2{font-size:28px}.prod-blk.lg .prod-row{padding:0;scroll-snap-type:x mandatory;scrollbar-width:none}.prod-blk.lg .prod-row>li{flex-basis:100%;margin:0;padding:0 8px;box-sizing:border-box;scroll-snap-align:start}.prod-blk.lg .prod-dots{display:flex}}
-@media (max-width:599.98px){.prod-blk.cn{${surfacePaddingInline(0)}}.prod-blk.cn .prod-grid{--cols:2!important;gap:28px 6px}.prod-blk.cn .pcard-add{width:40px;height:40px}.prod-blk.cn .pcard-name{font-size:14px}.prod-blk.cn .pcard-price{font-size:20px}.prod-blk.cn .prod-head h2{font-size:28px}.prod-blk.cn .prod-row{padding:0;scroll-snap-type:x mandatory;scrollbar-width:none}.prod-blk.cn .prod-row>li{flex-basis:100%;margin:0;padding:0 8px;box-sizing:border-box;scroll-snap-align:start}.prod-blk.cn .prod-dots{display:flex}}
+@media (max-width:1023.98px){.prod-blk.lg .prod-car{--W:calc(100vw - 48px);--n:2.4!important}}
+@media (max-width:899.98px){.prod-blk.cn .prod-car{--W:calc(100vw - 48px);--n:2.4!important}}
+@media (max-width:639.98px){.prod-blk.lg{${surfacePaddingInline(0)}}.prod-blk.lg .prod-head,.prod-blk.lg .prod-tabs{margin-inline:16px}.prod-blk.lg .prod-grid{--cols:2!important;gap:28px 10px;padding:0 12px}.prod-blk.lg .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.lg .pcard-tag{top:8px;left:8px}.prod-blk.lg .pcard-name{font-size:14px}.prod-blk.lg .pcard-price{font-size:18px}.prod-blk.lg .prod-head h2{font-size:28px}.prod-blk.lg .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.lg .prod-nav .prod-prev,.prod-blk.lg .prod-nav .prod-next{display:none}.prod-blk.lg .prod-car{--gap:12px;--W:calc(100vw - 32px);--n:1.55!important;margin:20px 0 0}.prod-blk.lg .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.lg .prod-bar{margin-inline:16px}.prod-blk.lg .prod-tabs{gap:4px 22px}.prod-blk.lg .prod-tab{font-size:14px}}
+@media (max-width:599.98px){.prod-blk.cn{${surfacePaddingInline(0)}}.prod-blk.cn .prod-head,.prod-blk.cn .prod-tabs{margin-inline:16px}.prod-blk.cn .prod-grid{--cols:2!important;gap:28px 10px;padding:0 12px}.prod-blk.cn .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.cn .pcard-tag{top:8px;left:8px}.prod-blk.cn .pcard-name{font-size:14px}.prod-blk.cn .pcard-price{font-size:18px}.prod-blk.cn .prod-head h2{font-size:28px}.prod-blk.cn .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.cn .prod-nav .prod-prev,.prod-blk.cn .prod-nav .prod-next{display:none}.prod-blk.cn .prod-car{--gap:12px;--W:calc(100vw - 32px);--n:1.55!important;margin:20px 0 0}.prod-blk.cn .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.cn .prod-bar{margin-inline:16px}.prod-blk.cn .prod-tabs{gap:4px 22px}.prod-blk.cn .prod-tab{font-size:14px}}
 ''';
 
 /// Category grid (`_AutoCategoryGrid`, `_CategoryGridLayout` and

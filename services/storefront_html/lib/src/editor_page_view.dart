@@ -136,7 +136,7 @@ List<Component> windowPageScripts(List<ComposedBlock> blocks) {
     if (blocks.any(
       (composed) =>
           composed.block.type == WebsiteBlockType.products &&
-          productsBlockIsCarousel(composed.data) &&
+          productsBlockNeedsScript(composed.data) &&
           sharedBlockCovers(composed, pageCoveredBlockTypes),
     ))
       script(content: productsCarouselScript),

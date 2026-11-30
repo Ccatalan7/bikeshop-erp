@@ -25,6 +25,9 @@ class WebsiteProductsBlockContract {
     required this.showBrand,
     required this.showViewAll,
     this.showStock = false,
+    this.tabs = const <WebsiteProductsTab>[],
+    this.rotate = false,
+    this.autoplay = false,
   });
 
   /// The most products a block shows: what a page reads ahead for all its
@@ -50,6 +53,41 @@ class WebsiteProductsBlockContract {
   /// «En stock» beside the price (2026-10-24).
   final bool showStock;
 
+  /// Several lists in one row, a tab each («Lo más visto», «Recién
+  /// llegados», «Bicicletas»; owner, 2026-11-30: «que se vayan moviendo
+  /// lateralmente para que no ocupen 2 filas verticalmente»). With two or
+  /// more the block shows them instead of [productSource]; at most
+  /// [tabsLimit].
+  final List<WebsiteProductsTab> tabs;
+
+  /// Each visit shows its lists in another order, the first ones more often
+  /// (2026-11-30): the page the store keeps is one, the browser shuffles it.
+  /// A shuffled list reads twice [maxProducts] and keeps [maxProducts].
+  final bool rotate;
+
+  /// A carousel moves on by itself, a card at a time, while it is on screen
+  /// and nobody touches it (2026-11-30); never for a visitor who asks for
+  /// less motion, and it can always be paused.
+  final bool autoplay;
+
+  static const int tabsLimit = 4;
+
+  /// Whether the block shows its [tabs] (two or more) instead of its source.
+  bool get hasTabs => tabs.length >= 2;
+
+  /// The lists the block shows, in order: its [tabs], or its own source as
+  /// the only one.
+  List<WebsiteProductsTab> get shownLists => hasTabs
+      ? tabs
+      : <WebsiteProductsTab>[
+          WebsiteProductsTab(
+            id: 'main',
+            label: title,
+            productSource: productSource,
+            categoryId: categoryId,
+          ),
+        ];
+
   factory WebsiteProductsBlockContract.fromData(Map<String, dynamic> data) {
     final rawSource = data['productSource']?.toString().trim();
     final productSource =
@@ -58,6 +96,7 @@ class WebsiteProductsBlockContract {
           'category',
           'manual',
           'newest',
+          'trending',
         }.contains(rawSource)
         ? rawSource!
         : 'featured';
@@ -93,6 +132,9 @@ class WebsiteProductsBlockContract {
           ? data['showViewAll'] as bool
           : true,
       showStock: data['showStock'] is bool ? data['showStock'] as bool : false,
+      tabs: WebsiteProductsTab.listFrom(data['tabs']),
+      rotate: data['rotate'] is bool ? data['rotate'] as bool : false,
+      autoplay: data['autoplay'] is bool ? data['autoplay'] as bool : false,
     );
   }
 
@@ -146,6 +188,100 @@ class WebsiteProductsBlockContract {
         : int.tryParse(raw?.toString() ?? '');
     return (value ?? fallback).clamp(min, max);
   }
+}
+
+/// One list of a products block shown in tabs ([WebsiteProductsBlockContract.tabs]):
+/// its label and where its products come from — the most viewed
+/// (`trending`, optionally of a category and its children), the newest, the
+/// featured ones or a category's.
+class WebsiteProductsTab {
+  const WebsiteProductsTab({
+    required this.id,
+    required this.label,
+    required this.productSource,
+    this.categoryId,
+  });
+
+  /// The sources a tab can read. A hand-picked list stays the block's own.
+  static const Set<String> sources = <String>{
+    'trending',
+    'newest',
+    'featured',
+    'category',
+  };
+
+  /// A stable id, so a tab keeps its place while it is renamed.
+  final String id;
+  final String label;
+
+  /// `trending`, `newest`, `featured` or `category`.
+  final String productSource;
+
+  /// The category it shows (`category`), or keeps to (`trending`).
+  final String? categoryId;
+
+  /// What the tab says: its label, or its source's name without one.
+  String get shownLabel {
+    final written = label.trim();
+    return written.isNotEmpty ? written : defaultLabel(productSource);
+  }
+
+  /// The name a source goes by in a tab.
+  static String defaultLabel(String source) => switch (source) {
+    'trending' => 'Lo más visto',
+    'newest' => 'Recién llegados',
+    'featured' => 'Destacados',
+    'category' => 'Categoría',
+    _ => 'Productos',
+  };
+
+  static WebsiteProductsTab? fromData(Object? raw) {
+    if (raw is! Map) return null;
+    final source = raw['productSource']?.toString().trim() ?? '';
+    if (!sources.contains(source)) return null;
+    final id = raw['id']?.toString().trim() ?? '';
+    final category = raw['categoryId']?.toString().trim() ?? '';
+    return WebsiteProductsTab(
+      id: id.isEmpty ? source : id,
+      label: raw['label']?.toString() ?? '',
+      productSource: source,
+      categoryId: category.isEmpty ? null : category,
+    );
+  }
+
+  /// The tabs a block keeps, in order, at most
+  /// [WebsiteProductsBlockContract.tabsLimit], each id once.
+  static List<WebsiteProductsTab> listFrom(Object? raw) {
+    if (raw is! List) return const <WebsiteProductsTab>[];
+    final seen = <String>{};
+    final tabs = <WebsiteProductsTab>[];
+    for (final entry in raw) {
+      final tab = fromData(entry);
+      if (tab == null || !seen.add(tab.id)) continue;
+      tabs.add(tab);
+      if (tabs.length == WebsiteProductsBlockContract.tabsLimit) break;
+    }
+    return List<WebsiteProductsTab>.unmodifiable(tabs);
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'label': label,
+    'productSource': productSource,
+    if (categoryId != null) 'categoryId': categoryId,
+  };
+
+  WebsiteProductsTab copyWith({
+    String? label,
+    String? productSource,
+    String? categoryId,
+    bool clearCategory = false,
+  }) => WebsiteProductsTab(
+    id: id,
+    label: label ?? this.label,
+    productSource: productSource ?? this.productSource,
+    categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
+  );
 }
 
 /// The small capitals above a section's title («Servicios», «El taller en

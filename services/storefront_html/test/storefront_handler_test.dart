@@ -3968,6 +3968,69 @@ void main() {
       },
     );
 
+    // The site lists «available only», and the Royal Baby bikes are sold out
+    // but sold with a dispatch time: the home's showcase lost its whole
+    // «Bicicletas» tab to that rule on 2026-11-30, while the catalog listed
+    // them and the cart sold them. What the cart sells on order is available;
+    // what is only quoted is not.
+    test('«available only» keeps what the cart sells on order and leaves '
+        'out what is only quoted', () async {
+      Map<String, dynamic> bike(String id, String name) => {
+        ..._product(name: name, sku: id.toUpperCase()),
+        'id': id,
+        'stock_quantity': 0,
+        'inventory_qty': 0,
+        'track_stock': true,
+      };
+      final html = await (await _get(
+        _FakeReads(
+          homeRow: home([
+            block('vit', 'products', 0, {
+              'title': 'Para tu próxima salida',
+              'productSource': 'trending',
+              'maxProducts': 4,
+            }),
+          ]),
+          shell: _shell()
+            ..['settings'] = {
+              ...(_shell()['settings'] as Map),
+              'product_visibility_stock_policy': 'available_only',
+            },
+          products: [
+            {
+              ...bike('b1', 'Bicicleta despachada en días'),
+              'sold_out_offer': 'on_order',
+              'on_order': {
+                'leadDaysMin': 3,
+                'leadDaysMax': 5,
+                'maxQuantity': 2,
+              },
+            },
+            {
+              ...bike('b2', 'Bicicleta que sólo se cotiza'),
+              'sold_out_offer': 'quote',
+            },
+            {
+              ...bike('b3', 'Bicicleta que el proveedor ya no tiene'),
+              'sold_out_offer': 'on_order',
+              'on_order': {
+                'leadDaysMin': 3,
+                'leadDaysMax': 5,
+                'maxQuantity': 0,
+              },
+            },
+          ],
+          lists: {
+            'trending': ['b1', 'b2', 'b3'],
+          },
+        ),
+        '/',
+      )).readAsString();
+      expect(html, contains('Bicicleta despachada en días'));
+      expect(html, isNot(contains('Bicicleta que sólo se cotiza')));
+      expect(html, isNot(contains('Bicicleta que el proveedor ya no tiene')));
+    });
+
     // Nothing told whether anyone saw or touched a slide (2026-11-28: «¿esos
     // banners ya tienen visitas?» could only be answered by the visits to
     // the pages they lead to). Each slide is a promotion Google Analytics
@@ -6027,8 +6090,9 @@ void main() {
       expect(html, contains('text-align:center'));
     });
 
-    test('a products carousel is a row of cards as wide as the author\'s '
-        'count, with dots and the script that turns it on a phone', () async {
+    test('a products carousel is a row that slides, the author\'s count of '
+        'cards a row, with its arrows, its bar and the script that turns '
+        'it', () async {
       Map<String, dynamic> row(String id, String name) => {
         ..._product(name: name, sku: id.toUpperCase()),
         'id': id,
@@ -6052,20 +6116,130 @@ void main() {
       );
       expect(response.headers['x-storefront-uncovered'], isNull);
       final html = await response.readAsString();
-      expect(
-        html,
-        contains('<div class="prod-car" data-pcar style="--card:300px">'),
-      );
+      expect(html, contains('<section class="prod-blk lg is-rail" data-pblk>'));
+      expect(html, contains('<div class="prod-car" data-pcar style="--n:3">'));
       expect(html, contains('<ul class="prod-row" data-list-id="bloque-'));
+      expect(html, contains('aria-label="Productos anteriores"'));
+      expect(html, contains('aria-label="Más productos"'));
+      // No pause without autoplay, and no shuffle unless asked.
+      expect(html, isNot(contains('class="prod-play"')));
+      expect(html, isNot(contains('data-keep=')));
       expect(
         html,
         contains(
-          '<div class="prod-dots" aria-hidden="true">'
-          '<span class="on"></span><span></span></div>',
+          '<div class="prod-bar" aria-hidden="true"><span></span></div>',
         ),
       );
-      expect(html, contains('document.querySelectorAll("[data-pcar]")'));
+      expect(html, contains('document.querySelectorAll("[data-pblk]")'));
       expect(html, isNot(contains('class="prod-grid"')));
+      expect(html, isNot(contains('role="tablist"')));
+    });
+
+    test('a products block with tabs shows each list in its tab, «Lo más '
+        'visto» shuffled per visit from twice what it shows, moving by '
+        'itself with a pause; a tab without products is left out', () async {
+      Map<String, dynamic> row(String id, String name) => {
+        ..._product(name: name, sku: id.toUpperCase()),
+        'id': id,
+      };
+      final response = await _get(
+        _FakeReads(
+          products: [
+            for (var i = 1; i <= 9; i++) row('p$i', 'Producto número $i'),
+          ],
+          lists: {
+            'trending': ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9'],
+            'newest': ['p9', 'p2'],
+            'category': [],
+          },
+          editorPages: {
+            'arriendo': page([
+              block('vit', 'products', 0, {
+                'title': 'Para tu próxima salida',
+                'layout': 'carousel',
+                'itemsPerRow': 4,
+                'maxProducts': 4,
+                'rotate': true,
+                'autoplay': true,
+                'tabs': [
+                  {'id': 'lista-1', 'label': '', 'productSource': 'trending'},
+                  {
+                    'id': 'lista-2',
+                    'label': 'Lo nuevo',
+                    'productSource': 'newest',
+                  },
+                  {
+                    'id': 'lista-3',
+                    'label': 'Bicicletas',
+                    'productSource': 'category',
+                    'categoryId': 'cat-bici',
+                  },
+                ],
+              }),
+            ]),
+          },
+        ),
+        '/pagina/arriendo',
+      );
+      expect(response.headers['x-storefront-uncovered'], isNull);
+      final html = await response.readAsString();
+      expect(
+        html,
+        contains(
+          '<section class="prod-blk lg is-rail has-tabs" data-pblk '
+          'data-autoplay>',
+        ),
+      );
+      expect(
+        html,
+        contains(
+          '<div class="prod-tabs" role="tablist" '
+          'aria-label="Para tu próxima salida">',
+        ),
+      );
+      // Two tabs: the default name of «Lo más visto», then «Lo nuevo»;
+      // «Bicicletas» has nothing to show.
+      final shown = html.substring(
+        html.indexOf('<section class="prod-blk'),
+        html.indexOf('</section>', html.indexOf('<section class="prod-blk')),
+      );
+      expect('role="tab"'.allMatches(shown), hasLength(2));
+      expect(
+        html,
+        contains(
+          'aria-selected="true" aria-controls="pb-vit-p0" '
+          'tabindex="0">Lo más visto</button>',
+        ),
+      );
+      expect(html, contains('>Lo nuevo</button>'));
+      expect(html, isNot(contains('>Bicicletas</button>')));
+      expect(
+        html,
+        contains(
+          '<div id="pb-vit-p1" class="prod-pane" role="tabpanel" '
+          'aria-labelledby="pb-vit-t1" hidden>',
+        ),
+      );
+      // «Lo más visto» reads twice the four it shows and keeps four.
+      final first = html.substring(
+        html.indexOf('id="pb-vit-p0"'),
+        html.indexOf('id="pb-vit-p1"'),
+      );
+      expect(
+        first,
+        contains(
+          '<ul class="prod-row" data-list-id="bloque-vit-lista-1" '
+          'data-list-name="Lo más visto" data-keep="4">',
+        ),
+      );
+      expect(
+        RegExp(r'class="pcard(?: has-alt)?"').allMatches(first),
+        hasLength(8),
+      );
+      expect(first, isNot(contains('Producto número 9')));
+      expect(first, contains('(document.currentScript)'));
+      expect(html, contains('class="prod-play"'));
+      expect(html, contains('aria-label="Pausar el movimiento"'));
     });
 
     test('a products block of services only is the price list of '

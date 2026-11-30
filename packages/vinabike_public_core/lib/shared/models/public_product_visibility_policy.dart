@@ -140,13 +140,19 @@ class PublicProductVisibilityPolicy {
     );
   }
 
+  /// [soldOnOrder]: sold out, but the cart sells it today with a dispatch
+  /// time (`PublicOnOrderLead.buyable`, 20261120210000). It is available:
+  /// the catalog lists it and the cart takes it, so «available only» keeps
+  /// it too (the home's showcase lost its «Bicicletas» on 2026-11-30, every
+  /// one of them sold that way).
   bool allowsProduct(
     Product product, {
     Set<String>? visibleCategoryIds,
+    bool soldOnOrder = false,
   }) {
     if (!product.isActive || !product.isPublished) return false;
 
-    if (!_allowsStock(product)) return false;
+    if (!_allowsStock(product, soldOnOrder)) return false;
     if (requireImage && !_hasPublicImage(product)) return false;
     if (requireVisibleCategory) {
       final categoryId = product.categoryId?.trim();
@@ -161,14 +167,14 @@ class PublicProductVisibilityPolicy {
     return true;
   }
 
-  bool _allowsStock(Product product) {
+  bool _allowsStock(Product product, bool soldOnOrder) {
     if (product.productType == ProductType.service) return true;
     final tracksStock = product.trackStock;
     final hasStock = product.stockQuantity > 0;
 
     switch (stockPolicy) {
       case PublicCatalogStockPolicy.availableOnly:
-        return !tracksStock || hasStock;
+        return !tracksStock || hasStock || soldOnOrder;
       case PublicCatalogStockPolicy.outOfStockOnly:
         return tracksStock && !hasStock;
       case PublicCatalogStockPolicy.all:

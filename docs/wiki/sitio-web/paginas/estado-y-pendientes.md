@@ -3,8 +3,8 @@ titulo: Estado y pendientes
 resumen: qué está en vivo hoy, qué falta y de quién depende — la lista de trabajo del sitio, con fecha
 fuentes: [repositorio, consolas-google, google-search-central]
 archivos: [supabase/migrations/20260728223000_harden_website_navigation_seed.sql, supabase/migrations/20260728230000_add_storefront_publication_contract.sql, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md]
-tablas: [website_navigation, website_settings, products, online_shipping_rate_tiers]
-revisado: 2026-11-29
+tablas: [website_navigation, website_settings, products, online_shipping_rate_tiers, web_presence_items_daily]
+revisado: 2026-11-30
 ---
 
 # Estado y pendientes
@@ -54,6 +54,8 @@ Se actualiza cada vez que algo cambia de estado; cada línea con su fecha.
 
 | Desde | Qué | Por qué |
 |---|---|---|
+| 2026-11-30 | Aprobar la **vitrina del inicio** (lienzo `GHfZV36KkiSijeGMBYX532`) y decir «publica». Quedan construidos sin publicar la tienda, el editor y el bloque. En la base ya están `web_presence_items_daily`, la recolección diaria de vistas por producto y `get_public_showcase_products_v1` (`20261130230000`, `233000`, `240000`). Al publicar: el servidor de la tienda, la web y la app, y después `scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh apply` | pidió darle vida al bloque «súper estático» de productos destacados; publicar espera su palabra |
+| 2026-11-30 | Arreglar los datos que la vitrina deja a la vista: (1) marcas que no son marcas: «China», «Taiwan», «Genérico» y «Aliexpress», que la tarjeta muestra como marca; (2) 11 productos con la foto de AliExpress de 220 px, que en la tarjeta grande se ven borrosos: sillín antiprostático, rodamiento 163110, pastillas Bucklos BRP-04 y otros; (3) «CAMBIO TRASERO 6-7 VEL SU / MOD. RDM37 SD», sin nombre web y con un salto de línea en el nombre | un arreglo de datos que no pidió espera su sí; las fotos, una mejor |
 | 2026-11-29 | Decir cómo entran en escritorio (y tableta) las tres imágenes que abren la guía de Lo Vásquez en el teléfono: ahí la guía sigue sin ellas | pidió el carrusel «por lo menos en mobile» y «después vemos» escritorio ([editor](editor-del-sitio.md#guías-del-taller-2026-10-09)) |
 | 2026-11-28 | Decidir si la tienda sale por un camino más corto para quien la mira desde lejos. Con las páginas guardadas el servidor ya tarda 0–35 ms; lo que el dueño sigue esperando desde Seattle (0,7–0,9 s por página nueva) es el relevo de Firebase Hosting hasta São Paulo. Directo a Cloud Run la misma página llega en 0,22 s. Dos caminos: un balanceador de Google delante de Cloud Run (~US$18 al mes) o Cloudflare delante del dominio (plan gratis, pero cambia el DNS de vinabike.cl). Un cliente en Chile está a ~50 ms del servidor y lo nota mucho menos `[Prod 2026-11-28]` | cuesta plata o mueve el dominio: no lo decide un agente ([rendimiento](rendimiento.md#lo-que-se-midió-en-vivo)) |
 | 2026-11-27 | Decidir si «mantención» sale también del sitio. El dueño la sacó de las publicaciones del carrusel («creo que formalmente no existe, y mantenimiento no me gusta»), y hoy es el nombre de los servicios (Mantención Básica, Semi y Full, de transmisión, de maza…), de la categoría «Mantenciones» y del texto de Google de `/servicios`. En el taller es la palabra corriente: 37 pedidos contra 1 de «mantenimiento» y 0 de «servicio» `[Prod 2026-11-27]` | renombrar un servicio cambia comprobantes y cotizaciones, y Google hoy encuentra la página por esa palabra ([marca](marca-y-tema.md#publicaciones-de-producto-2026-11-24)) |

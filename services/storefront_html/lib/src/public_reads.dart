@@ -1005,7 +1005,16 @@ class SupabasePublicReads implements PublicReads {
       for (final list in picks.lists)
         optional(
           list.key,
-          list.source == 'featured'
+          // «Lo más visto» and «Recién llegados» (20261130230000): what can
+          // be bought today, with a photo, a card per model.
+          list.source == 'trending' || list.source == 'newest'
+              ? _rpc('get_public_showcase_products_v1', {
+                  'p_tenant_id': config.tenantId,
+                  'p_order': list.source,
+                  if (list.categoryId case final id?) 'p_category_ids': [id],
+                  'p_limit': list.limit,
+                })
+              : list.source == 'featured'
               ? _rpc('get_public_featured_products', {
                   'p_tenant_id': config.tenantId,
                   'p_limit': list.limit,

@@ -17,6 +17,18 @@ class _Inventory extends PublicInventoryService {
   final List<Product> catalog;
   final List<({List<String>? ids, String sortBy, bool inStock, int limit})>
       asked = [];
+  final List<({String order, String? categoryId, int limit})> showcase = [];
+
+  @override
+  Future<List<Product>> getShowcaseProductsForTenant({
+    required String tenantId,
+    String order = 'trending',
+    String? categoryId,
+    int limit = 16,
+  }) async {
+    showcase.add((order: order, categoryId: categoryId, limit: limit));
+    return catalog.take(limit).toList();
+  }
 
   @override
   Future<PublicProductPage> getProductPageForTenant({
@@ -66,7 +78,8 @@ Product _product(String id, String name) => Product(
 /// The canvas reads its product layers as the visitor's store does (the
 /// public read, in stock, by SKU), as the products block and the HTML
 /// storefront: until 2026-10-07 it read `products` directly, without stock,
-/// and its cards linked by id.
+/// and its cards linked by id. Its gallery of the newest asks the showcase
+/// (2026-11-30), as the store's does.
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues(const <String, Object>{});
@@ -155,9 +168,13 @@ void main() {
     expect(byIds, hasLength(1));
     expect(byIds.every((ask) => ask.inStock), isTrue);
     expect(byIds.expand((ask) => ask.ids!).toSet(), {'p1', 'p2'});
-    final newest = inventory.asked.singleWhere((ask) => ask.ids == null);
-    expect(newest.sortBy, 'newest');
-    expect(newest.inStock, isTrue);
+    // The gallery's newest are the showcase's, as the HTML store reads them
+    // since 20261130230000: what can be bought today, with a photo, one card
+    // per model (the old read by date also brought services and colors).
+    expect(inventory.asked.where((ask) => ask.ids == null), isEmpty);
+    final newest = inventory.showcase.single;
+    expect(newest.order, 'newest');
+    expect(newest.categoryId, isNull);
     expect(newest.limit, 2);
 
     // The card and the gallery's two newest (Luz and Casco).

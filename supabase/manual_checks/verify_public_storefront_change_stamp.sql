@@ -76,6 +76,7 @@ roots(name) as (values
   ('get_public_spec_option_labels_v1'),
   ('get_public_image_thumbnails_v1'),
   ('get_public_featured_products'),
+  ('get_public_showcase_products_v1'),
   ('resolve_public_product_url_alias')
 ),
 fn as (

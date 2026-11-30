@@ -2,7 +2,7 @@
 titulo: Tiendas de referencia (medición en vivo)
 resumen: cómo se midió la configuración SEO pública de tiendas de bicicletas chilenas e internacionales, y con qué cuidado leerla
 tipo: externa
-revisado: 2026-11-27
+revisado: 2026-11-30
 ---
 
 # Tiendas de referencia `[Ref]`
@@ -236,6 +236,39 @@ Better Bike, Tienda Ride, Fanatik y Jenson no se dejaron leer (404, 429 o 403).
 
 Lo que se tomó de cada una, y el plan, está en el documento
 [«Darle vida a vinabike.cl»](https://claude.ai/artifact/3fn5NfDnTQSx4gkHgyZSkr).
+
+## Vitrinas de productos en la portada (2026-11-30)
+
+El dueño quería que «Productos Destacados» se moviera y cambiara en cada
+visita. Pensó en dos filas, una de lo más visto o lo nuevo y otra de
+bicicletas, o en una que se moviera hacia el lado. Se capturaron en vivo las
+portadas de estas tiendas.
+
+- **Specialized Chile** (`specialized.com/cl/es`), «Favoritos de los
+  ciclistas»:
+  - una sola fila que se desliza: cuatro tarjetas y la quinta asomando en el
+    borde, que invita a pasar;
+  - flechas abajo a la derecha;
+  - la foto sobre un gris plano, el nombre en negrita y el precio chico;
+  - bicis y zapatillas mezcladas en la misma fila.
+- **Padrobikes** (`padrobikes.cl`): dos grillas apiladas, «Ofertas» y
+  «Productos», cada una con «Ver todo» y la etiqueta «Oferta» sobre la foto.
+  Son las dos filas que pensaba el dueño, y gastan el doble de alto.
+- **Canyon** (`canyon.com`): lo que se capturó fue una categoría en grilla
+  fija, con el aviso de cookies encima. No tenía una vitrina que rote.
+
+**Lo que se tomó:**
+- de Specialized, la fila única con la tarjeta siguiente asomando;
+- en vez de una segunda fila, pestañas («Lo más visto», «Recién llegados»,
+  «Bicicletas»), para no gastar dos altos;
+- un sorteo con peso en cada visita;
+- el avance solo con botón de pausa. Las pautas de accesibilidad (WCAG 2.2.2)
+  piden poder detener lo que se mueve solo por más de 5 segundos, y el
+  bloque se detiene también con el mouse encima, con el foco o tras un
+  toque.
+
+Está en el lienzo «Vitrina del inicio» (`GHfZV36KkiSijeGMBYX532`) y en
+[el editor](../paginas/editor-del-sitio.md).
 
 ## Tienda Ride: vender sin stock (2026-11-12)
 

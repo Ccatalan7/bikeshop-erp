@@ -65,7 +65,11 @@ class EditorPageModel {
         if (product is Map)
           ...() {
             final parsed = Product.fromJson(Map<String, dynamic>.from(product));
-            return policy == null || policy.allowsProduct(parsed)
+            return policy == null ||
+                    policy.allowsProduct(
+                      parsed,
+                      soldOnOrder: pageRowSoldOnOrder(product),
+                    )
                 ? {parsed.id: parsed}
                 : const <String, Product>{};
           }(),

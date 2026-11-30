@@ -1,0 +1,32 @@
+{
+  "block": "5bb0b0de-7492-4e38-bdb5-c2b4a5380ea8",
+  "note": "Keys of the home products block this change owns: what production held on 2026-11-30 (before) and what the approved canvas «Vitrina del inicio» asks (after). null means the key is absent. Every other key of the block stays as it is.",
+  "before": {
+    "title": "Productos Destacados",
+    "subtitle": "Descubre nuestras mejores ofertas",
+    "layout": "grid",
+    "showBrand": false,
+    "maxProducts": 6,
+    "itemsPerRow": 4,
+    "tabs": null,
+    "rotate": null,
+    "autoplay": null,
+    "fullBleed": null
+  },
+  "after": {
+    "title": "Para tu próxima salida",
+    "subtitle": "",
+    "layout": "carousel",
+    "showBrand": true,
+    "maxProducts": 12,
+    "itemsPerRow": 4,
+    "tabs": [
+      {"id": "lista-1", "label": "", "productSource": "trending"},
+      {"id": "lista-2", "label": "", "productSource": "newest"},
+      {"id": "lista-3", "label": "Bicicletas", "productSource": "trending", "categoryId": "29f464d8-8290-5d99-8782-efc8aae20c60"}
+    ],
+    "rotate": true,
+    "autoplay": true,
+    "fullBleed": true
+  }
+}

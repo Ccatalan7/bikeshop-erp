@@ -7,6 +7,11 @@
 // -2.png… para revisarla por partes. Bloquea Analytics y el píxel de Meta
 // (una captura no es un visitante, como en measure.mjs) y recorre la página
 // antes, para que carguen las fotos con loading="lazy".
+// Una página guardada en un archivo (`file://`, la de una vista previa sin
+// servidor) no encuentra `/fonts/…` ni `/assets/…`: sale con letra de
+// reemplazo, títulos partidos y sin logo, y parece un defecto de la tienda.
+// Se capturan servidas, o con las fuentes y el logo metidos como `data:`
+// (2026-11-30: la vitrina del inicio se vio así una vuelta).
 import { createRequire } from 'node:module';
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { chromium } = require('playwright-core');

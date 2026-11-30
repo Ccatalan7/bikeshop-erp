@@ -99,4 +99,67 @@ void main() {
       );
     });
   });
+
+  // «Lo más visto», tabs, shuffle and autoplay (owner, 2026-11-30).
+  group('WebsiteProductsBlockContract showcase', () {
+    test('trending is a source; an old block keeps one list, still', () {
+      final contract = WebsiteProductsBlockContract.fromData(
+        const {'productSource': 'trending', 'categoryId': 'bicis'},
+      );
+      expect(contract.productSource, 'trending');
+      expect(contract.hasTabs, isFalse);
+      expect(contract.rotate, isFalse);
+      expect(contract.autoplay, isFalse);
+      expect(contract.shownLists, hasLength(1));
+      expect(contract.shownLists.single.productSource, 'trending');
+      expect(contract.shownLists.single.categoryId, 'bicis');
+    });
+
+    test(
+        'two or more tabs are its lists, at most four, each id once, '
+        'none of an unknown source', () {
+      final contract = WebsiteProductsBlockContract.fromData(const {
+        'productSource': 'manual',
+        'rotate': true,
+        'autoplay': true,
+        'tabs': [
+          {'id': 'a', 'label': '', 'productSource': 'trending'},
+          {'id': 'a', 'label': 'Repetida', 'productSource': 'newest'},
+          {'id': 'b', 'label': 'Lo nuevo', 'productSource': 'newest'},
+          {'id': 'c', 'productSource': 'manual'},
+          {'id': 'd', 'productSource': 'category', 'categoryId': ' x '},
+          {'id': 'e', 'productSource': 'featured'},
+          {'id': 'f', 'productSource': 'trending'},
+          'not a tab',
+        ],
+      });
+      expect(contract.hasTabs, isTrue);
+      expect(contract.rotate, isTrue);
+      expect(contract.autoplay, isTrue);
+      expect(
+        [for (final tab in contract.shownLists) tab.id],
+        ['a', 'b', 'd', 'e'],
+      );
+      expect(contract.shownLists.first.shownLabel, 'Lo más visto');
+      expect(contract.shownLists[1].shownLabel, 'Lo nuevo');
+      expect(contract.shownLists[2].categoryId, 'x');
+    });
+
+    test('a tab writes back what it reads', () {
+      const tab = WebsiteProductsTab(
+        id: 'lista-1',
+        label: 'Bicicletas',
+        productSource: 'trending',
+        categoryId: 'bicis',
+      );
+      final again = WebsiteProductsTab.fromData(
+        jsonDecode(jsonEncode(tab.toJson())) as Map,
+      )!;
+      expect(again.toJson(), tab.toJson());
+      expect(
+        tab.copyWith(productSource: 'newest', clearCategory: true).toJson(),
+        {'id': 'lista-1', 'label': 'Bicicletas', 'productSource': 'newest'},
+      );
+    });
+  });
 }

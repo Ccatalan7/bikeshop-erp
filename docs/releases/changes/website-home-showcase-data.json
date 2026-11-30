@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-home-showcase-data",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "supabase/functions/web-presence-collect/index.ts",
+      "sha256": "4392ff608a4982f22559873f7f4fc88beaad883d8e148a55d867218e7be581a9"
+    },
+    {
+      "path": "supabase/manual_checks/verify_public_storefront_change_stamp.sql",
+      "sha256": "b7a231ba9fbef8ce6c3fd10f769f17f08c82ecd3cee597c606264f62c5b77baa"
+    },
+    {
+      "path": "supabase/migrations/20261130230000_storefront_showcase_products.sql",
+      "sha256": "0b45bf48ff37f897635511696c7376495305c4344dc9bd88607be6b127b6a497"
+    },
+    {
+      "path": "supabase/migrations/20261130233000_storefront_showcase_asks_the_web_rule_of_the_best.sql",
+      "sha256": "c672ca230af52f0700bc655e311d8731c81187fbd405cdef2de16353eadf3bf1"
+    },
+    {
+      "path": "supabase/migrations/20261130240000_storefront_showcase_sells_on_order_as_the_cart.sql",
+      "sha256": "c8cd75c4cd7b33c7e6e914f172ff0ba12c2c8af8dbfe0f7ccd0d660a459cff1c"
+    },
+    {
+      "path": "supabase/migrations/verify_storefront_showcase_products.sql",
+      "sha256": "331ab915ef60e4588c499b436bff72302d99beb69544501a68cf913029ccc4f4"
+    },
+    {
+      "path": "supabase/migrations/verify_storefront_showcase_asks_the_web_rule_of_the_best.sql",
+      "sha256": "266aab34332039ae3c1bcc655cb888f9dbc95f80a3da2ebcac2f5e24cd302cbc"
+    },
+    {
+      "path": "supabase/migrations/verify_storefront_showcase_sells_on_order_as_the_cart.sql",
+      "sha256": "80aa0a27c78728944577230b98672eef988057df5760d2e9e9f1f41b49f9203d"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh",
+      "sha256": "530db3bdf686558dfa1cf92fd32db85bb3e5757cc083aa949563dc424188e8ad"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_vitrina_2026_11.plan.json",
+      "sha256": "a97c729df224f92bd9e818ba58d7f81441f3e2e7c8d98beeca0498f4852bd508"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_vitrina_2026_11.md",
+      "sha256": "9d72027240da55fa769587aa2472c2d8913293a4ddc6da189e7a3a6533c4593e"
+    },
+    {
+      "path": "services/storefront_html/tool/capture.mjs",
+      "sha256": "d3e34ab27d1535feaf7a247d6a4e2657edde147a5f2fcf0bbee80e5182cf9216"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ resumen: qué producto sale en la tienda y por qué, cómo se arman categorías,
 fuentes: [repositorio, google-search-central]
 archivos: [lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart]
 tablas: [products, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-11-21
+revisado: 2026-11-30
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -272,6 +272,28 @@ las rodilleras Leatt a pedido al final `[Prod 2026-11-20]`. La misma migración
 saca de la lista de compras lo a pedido que nunca se compró para tener: un
 producto nuevo en cero entraba solo a `smart_purchase_list` con prioridad 75
 `[Prod 2026-11-20]`.
+
+**La vitrina del inicio vende lo mismo que el carrito (2026-11-30).** Dos
+tropiezos salieron al dibujarla con los datos reales, y los dos se arreglaron
+antes de publicar.
+
+- **Lo que muestra la vitrina.** `get_public_showcase_products_v1` muestra
+  sólo lo que el carrito vende hoy:
+  - lo que tiene stock;
+  - lo que no lleva control de stock;
+  - lo que se vende a pedido según la regla de arriba (`20261130240000`).
+
+  Un «Se vende a pedido» que el proveedor hoy no tiene sólo se cotiza, y la
+  vitrina no lo muestra. Ese día eran 17 de 165: una Freestyle 7 amarilla,
+  horquillas RockShox, cadenas SRAM y guantes Leatt `[Prod 2026-11-30]`.
+- **«Sólo disponibles» en las páginas de bloques.** En el inicio y las
+  páginas del editor, esa regla (`available_only`) sacaba también lo que se
+  vende a pedido. Lo hacía aunque el catálogo lo listara y el carrito lo
+  vendiera. La pestaña «Bicicletas» quedaba vacía, porque todas las Royal
+  Baby se venden así. Ahora `PublicProductVisibilityPolicy.allowsProduct`
+  recibe `soldOnOrder`, que es verdadero cuando la fila trae su `on_order`
+  comprable (`pageRowSoldOnOrder` en `home_page_model.dart`), y lo deja pasar
+  `[Repo 2026-11-30]`.
 
 ## Categorías
 

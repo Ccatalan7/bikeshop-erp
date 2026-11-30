@@ -12,7 +12,6 @@ import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geome
 import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
-import 'package:vinabike_erp/shared/widgets/vb_segmented.dart';
 
 void main() {
   WebsiteEditModeProvider providerFor(Map<String, dynamic> data) {
@@ -100,9 +99,18 @@ void main() {
     await tester.pumpWidget(host(provider));
     await settle(tester);
 
-    final source = find.byWidgetPredicate((widget) => widget is VbSegmented);
-    expect(source, findsOneWidget);
-    expect(tester.getSize(source).height, greaterThanOrEqualTo(48));
+    // The source is a list in sight (2026-11-30): five rows of 48 or more.
+    for (final value in [
+      'trending',
+      'newest',
+      'featured',
+      'category',
+      'manual'
+    ]) {
+      final row = find.byKey(Key('products-source-$value'));
+      expect(row, findsOneWidget);
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    }
 
     final add = find.byKey(const Key('products-add-selection'));
     expect(add, findsOneWidget);
@@ -245,6 +253,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // The home's showcase runs its row of cards to the window's edge, as the
+  // canvas «Vitrina del inicio» (2026-11-30): the page's margins are the
+  // block's own choice, written where a person can turn them back.
+  testWidgets('«De borde a borde» writes the block\'s full width in one undo',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final provider = providerFor(<String, dynamic>{
+      'title': 'Para tu próxima salida',
+      'productSource': 'trending',
+      'layout': 'carousel',
+      'itemsPerRow': 4,
+      'maxProducts': 12,
+      'showPrice': true,
+      'showViewAll': true,
+    });
+
+    await tester.pumpWidget(host(provider));
+    await settle(tester);
+    await openSection(tester, 'Diseño de productos');
+    final toggle = find.descendant(
+      of: find.byKey(const Key('products-full-bleed-toggle')),
+      matching: find.byType(Switch),
+    );
+    await tester.ensureVisible(toggle);
+    await settle(tester);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(toggle);
+    await settle(tester);
+    expect(dataOf(provider)['fullBleed'], isTrue);
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+
+    provider.undo();
+    await settle(tester);
+    expect(dataOf(provider)['fullBleed'], isNot(isTrue));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one rendered source selector accepts only its first callback',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 1200));
@@ -261,16 +309,10 @@ void main() {
 
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    final source = tester.widget<VbSegmented<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is VbSegmented<String> &&
-            widget.groupLabel == 'Fuente de productos',
-      ),
-    );
-
-    source.onChanged!('manual');
-    source.onChanged!('newest');
+    // Two taps on the rendered list before it rebuilds: the second reaches
+    // the same one-shot write.
+    await tester.tap(find.byKey(const Key('products-source-manual')));
+    await tester.tap(find.byKey(const Key('products-source-newest')));
     await settle(tester);
 
     expect(dataOf(provider)['productSource'], 'manual');

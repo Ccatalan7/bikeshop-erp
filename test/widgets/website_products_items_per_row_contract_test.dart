@@ -75,17 +75,16 @@ void main() {
       expect(rendererSource, isNot(contains('screenWidth < 450')));
       expect(rendererSource, isNot(contains('screenWidth < 700')));
       expect(rendererSource, contains("layout == 'carousel'"));
-      // El carrusel adapta su implementación, no el valor guardado de layout.
-      expect(
-        rendererSource,
-        contains('viewport == WebsiteViewport.mobile'),
-      );
-      expect(rendererSource, contains('_MobileProductAutoCarousel'));
+      // El carrusel adapta cuántas tarjetas muestra por viewport (2026-11-30:
+      // una y media en el teléfono, dos y algo en la tableta), no el valor
+      // guardado de layout.
+      expect(rendererSource, contains('WebsiteViewport.mobile => 1.55'));
+      expect(rendererSource, contains('WebsiteViewport.tablet => 2.4'));
+      expect(rendererSource, contains('_ProductsRail'));
     });
 
-    test('el carrusel móvil no recibe ni lee itemsPerRow', () {
-      final carouselStart =
-          rendererSource.indexOf('class _MobileProductAutoCarousel');
+    test('la fila del carrusel no recibe ni lee itemsPerRow', () {
+      final carouselStart = rendererSource.indexOf('class _ProductsRail');
       expect(carouselStart, greaterThan(-1));
       final carouselSource = rendererSource.substring(
         carouselStart,

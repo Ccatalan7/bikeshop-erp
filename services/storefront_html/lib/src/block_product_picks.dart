@@ -8,38 +8,69 @@ import 'package:vinabike_public_core/shared/models/product.dart';
 import 'website_carousel_view.dart';
 
 /// A list of products a block asks for instead of picking them by hand: the
-/// featured ones, the newest or a category's, at most [limit] — the products
-/// block's `productSource` as `_loadPublicProductsFromPolicy` reads it
-/// (`get_public_featured_products`, or `get_public_products` in stock by
-/// newest, or by name for a category).
+/// most viewed (of a category and its children, or all) or the newest — the
+/// showcase, what can be bought today with a photo, a card per model
+/// (`get_public_showcase_products_v1`) —, the featured ones
+/// (`get_public_featured_products`) or a category's by name
+/// (`get_public_products` in stock), at most [limit]: the products block's
+/// `productSource`, one of its tabs or a canvas gallery of the newest, as
+/// `_loadPublicProductsFromPolicy` reads it.
 class BlockProductList {
   const BlockProductList._(this.source, this.categoryId, this.limit);
 
   /// The list a products block shows, or null when it picks by hand or asks
   /// for a category without naming one (Flutter shows none then).
-  static BlockProductList? of(WebsiteProductsBlockContract contract) {
-    final limit = contract.maxProducts;
-    return switch (contract.productSource) {
+  static BlockProductList? of(WebsiteProductsBlockContract contract) =>
+      contract.productSource == 'manual'
+      ? null
+      : ofTab(contract.shownLists.first, contract);
+
+  /// The list one of the block's lists reads ([WebsiteProductsBlockContract
+  /// .shownLists]): a shuffled one ([WebsiteProductsBlockContract.rotate])
+  /// reads twice what it shows, at most 32, for the browser to choose from.
+  static BlockProductList? ofTab(
+    WebsiteProductsTab tab,
+    WebsiteProductsBlockContract contract,
+  ) {
+    final limit = poolSize(contract, tab);
+    final category = tab.categoryId?.trim();
+    return switch (tab.productSource) {
+      'trending' => BlockProductList._(
+        'trending',
+        category == null || category.isEmpty ? null : category,
+        limit,
+      ),
       'featured' => BlockProductList._('featured', null, limit),
       'newest' => BlockProductList._('newest', null, limit),
-      'category' => switch (contract.categoryId?.trim()) {
-        final id? when id.isNotEmpty => BlockProductList._(
-          'category',
-          id,
-          limit,
-        ),
-        _ => null,
-      },
+      'category' when category != null && category.isNotEmpty =>
+        BlockProductList._('category', category, limit),
       _ => null,
     };
   }
+
+  /// How many [tab] of [contract] reads: what it shows, or twice that (at
+  /// most 32) when the browser shuffles it ([shuffles]).
+  static int poolSize(
+    WebsiteProductsBlockContract contract,
+    WebsiteProductsTab tab,
+  ) => shuffles(contract, tab)
+      ? (contract.maxProducts * 2).clamp(1, 32)
+      : contract.maxProducts;
+
+  /// Whether the browser shuffles [tab] of [contract] on each visit: every
+  /// list of a block that asks for it, but «Recién llegados», whose order
+  /// is the point.
+  static bool shuffles(
+    WebsiteProductsBlockContract contract,
+    WebsiteProductsTab tab,
+  ) => contract.rotate && tab.productSource != 'newest';
 
   /// The newest [limit] public products in stock, as a canvas gallery asks
   /// for them (`CanvasBlock._loadLatestProducts`: 1 to 24).
   static BlockProductList newest(int limit) =>
       BlockProductList._('newest', null, limit.clamp(1, 24));
 
-  /// `featured`, `newest` or `category`.
+  /// `trending`, `featured`, `newest` or `category`.
   final String source;
   final String? categoryId;
   final int limit;
@@ -101,10 +132,14 @@ PagePicks pagePicks(Map<String, dynamic> page) {
     switch (block['block_type']) {
       case 'products':
         final contract = WebsiteProductsBlockContract.fromData(data);
-        if (contract.productSource == 'manual') {
+        if (!contract.hasTabs && contract.productSource == 'manual') {
           ids.addAll(contract.productIds);
-        } else if (BlockProductList.of(contract) case final list?) {
-          lists.add(list);
+        } else {
+          for (final tab in contract.shownLists) {
+            if (BlockProductList.ofTab(tab, contract) case final list?) {
+              lists.add(list);
+            }
+          }
         }
       case 'canvas':
         canvas(data);

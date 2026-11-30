@@ -478,6 +478,11 @@ int? _toInt(dynamic value) {
 String? publicProductPrimaryImageUrl(Product product) =>
     _productImageUrls(product).firstOrNull;
 
+/// Every public photo of [product], its primary first: a card shows the
+/// second one when the pointer rests on it (2026-11-30).
+List<String> publicProductImageUrls(Product product) =>
+    _productImageUrls(product);
+
 List<String> _productImageUrls(Product product) {
   final websitePrimaryVariants = [
     product.websiteImageUrlOptimized,

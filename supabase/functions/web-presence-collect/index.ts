@@ -185,6 +185,7 @@ async function runTenant(db: Db, token: string, tenant: Tenant, action: string, 
     await step("search_terms", () => collectSearchTerms(db, token, tenant, left));
     await step("sitemap", () => refreshSitemap(db, token, tenant));
     await step("traffic", () => collectTraffic(db, token, tenant));
+    await step("items", () => collectItems(db, token, tenant));
     await step("notes", () => collectNotes(db, tenant));
   }
   await step("inspect", () => inspectBatch(db, token, tenant, action === "inspect" ? 80 : 20, left));
@@ -547,6 +548,67 @@ async function collectTraffic(db: Db, token: string, tenant: Tenant) {
     }));
     await upsertChunks(db, "web_presence_events_daily", eventRows, "tenant_id,scope,day,event_name");
     out[scope] = trafficRows.length;
+  }
+  return { from: start, rows: out };
+}
+
+// Cada producto por día: cuántas veces se vio su página, se tocó su tarjeta
+// en una lista, se agregó al carrito y se compró (20261130230000). Lo lee la
+// vitrina «Lo más visto» (get_public_showcase_products_v1). El producto es el
+// item_id que manda la tienda: su SKU, o su id cuando no tiene.
+async function collectItems(db: Db, token: string, tenant: Tenant) {
+  if (!tenant.ga4PropertyId) return { skipped: "sin propiedad de Analytics configurada" };
+  const today = isoDay(new Date());
+  const last = await lastDay(db, "web_presence_items_daily", tenant.tenantId);
+  const start = last ? addDays(last, -refetchDays) : addDays(today, -trafficHistoryDays);
+  const hostFilter = {
+    filter: {
+      fieldName: "hostName",
+      inListFilter: { values: [tenant.host, `www.${tenant.host}`] },
+    },
+  };
+  const chileFilter = {
+    filter: { fieldName: "country", stringFilter: { matchType: "EXACT", value: "Chile" } },
+  };
+  const out: Record<string, number> = {};
+  for (const scope of ["sitio", "chile"] as const) {
+    const items = await google(
+      token,
+      `https://analyticsdata.googleapis.com/v1beta/properties/${tenant.ga4PropertyId}:runReport`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          dateRanges: [{ startDate: start, endDate: today }],
+          dimensions: [{ name: "date" }, { name: "itemId" }],
+          metrics: [
+            { name: "itemsViewed" },
+            { name: "itemsClickedInList" },
+            { name: "itemsAddedToCart" },
+            { name: "itemsPurchased" },
+          ],
+          dimensionFilter: scope === "sitio"
+            ? hostFilter
+            : { andGroup: { expressions: [hostFilter, chileFilter] } },
+          limit: 100000,
+        }),
+      },
+    );
+    const rows = (items.rows ?? [])
+      .map((r: Record<string, Record<string, string>[]>) => ({
+        tenant_id: tenant.tenantId,
+        day: ga4Day(r.dimensionValues[0].value),
+        scope,
+        item_id: (r.dimensionValues[1].value ?? "").trim(),
+        items_viewed: Number(r.metricValues[0].value),
+        items_clicked_in_list: Number(r.metricValues[1].value),
+        items_added_to_cart: Number(r.metricValues[2].value),
+        items_purchased: Number(r.metricValues[3].value),
+      }))
+      .filter((row: { item_id: string }) =>
+        row.item_id !== "" && row.item_id !== "(not set)" && row.item_id.length <= 200
+      );
+    await upsertChunks(db, "web_presence_items_daily", rows, "tenant_id,scope,day,item_id");
+    out[scope] = rows.length;
   }
   return { from: start, rows: out };
 }

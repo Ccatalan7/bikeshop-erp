@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
 import '../../../public_store/utils/product_url.dart';
 import '../../../public_store/widgets/public_link_semantics.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import 'website_section_frame.dart';
 
-/// The product card of the website (2026-10-24), as the HTML storefront's
-/// `productCard` draws it. It takes Canyon's grid idea in Viñabike's voice:
-/// the photo on a flat grey tile with square corners, which a white supplier
-/// photo melts into. Under it go the brand, the name as the catalog writes it
-/// and the price in the heading font and the site's color, as on the product
-/// page, with «En stock» when asked. The «+» is a square in the tile's corner.
+/// The product card of the website (2026-11-30), as the HTML storefront's
+/// `productCard` draws it: the photo on a rounded tile lit from above, which
+/// a white supplier photo melts into, with «Nuevo» in the site's accent on
+/// what arrived in the last 30 days. Under it go the brand in small capitals,
+/// the name as the catalog writes it and the price in the heading font, calm
+/// in ink, with «En stock» when asked. The «+» is a round button on the
+/// photo's corner.
 ///
 /// - [interactionsEnabled] is an EXPLICIT interaction flag: visitor surfaces
 ///   (public AND Preview) enable it; editors (Edit blocks, editable Canvas)
@@ -38,6 +41,12 @@ class PremiumProductCard extends StatefulWidget {
   final bool interactionsEnabled;
   final void Function(String route)? onNavigate;
 
+  /// «Nuevo» on the photo: the product arrived in the last 30 days.
+  final bool isNew;
+
+  /// The badge's color, the site's accent (the theme's tertiary when null).
+  final Color? accentColor;
+
   const PremiumProductCard({
     super.key,
     required this.productId,
@@ -56,7 +65,13 @@ class PremiumProductCard extends StatefulWidget {
     this.onAdd,
     required this.interactionsEnabled,
     this.onNavigate,
+    this.isNew = false,
+    this.accentColor,
   });
+
+  /// Whether a product created at [createdAt] is «Nuevo» (30 days).
+  static bool arrivedRecently(DateTime createdAt) =>
+      DateTime.now().toUtc().difference(createdAt.toUtc()).inDays < 30;
 
   /// The «+» on the photo.
   static const addKey = ValueKey<String>('premium-product-card-add');
@@ -87,6 +102,7 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
   String get _semanticLabel {
     final parts = <String>[
       widget.name.trim().isEmpty ? 'Producto' : widget.name.trim(),
+      if (widget.isNew) 'Nuevo',
       if (widget.showBrand && (widget.productBrand?.trim().isNotEmpty ?? false))
         'Marca ${widget.productBrand!.trim()}',
       if (widget.showSku && (widget.productSku?.trim().isNotEmpty ?? false))
@@ -114,11 +130,17 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
     final scheme = Theme.of(context).colorScheme;
     final hasImage = widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
     final hovered = _isInteractive && _isHovered;
-    // The flat grey tile: the page's ink at 6 % over the page (9 % under the
-    // pointer), as the HTML's `color-mix(in srgb, var(--w-on) 6%, var(--w-bg))`.
-    final tile = Color.alphaBlend(
-      scheme.onSurface.withValues(alpha: hovered ? 0.09 : 0.06),
-      scheme.surface,
+    // The tile lit from above, as the HTML's radial gradient: white at the
+    // top center, the page's ink at 4 % and 9 % toward the edges. The photo
+    // is multiplied by its middle tone, so a white background melts in.
+    Color ink(double alpha) => Color.alphaBlend(
+        scheme.onSurface.withValues(alpha: alpha), Colors.white);
+    final tile = ink(0.035);
+    final light = RadialGradient(
+      center: const Alignment(0, -0.4),
+      radius: 1.05,
+      colors: [Colors.white, ink(0.04), ink(0.09)],
+      stops: const [0, 0.55, 1],
     );
     final brand = widget.productBrand?.trim() ?? '';
     final sku = widget.productSku?.trim() ?? '';
@@ -138,25 +160,25 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
       ),
     );
 
-    final photo = ClipRect(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        color: tile,
+    final photo = ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(gradient: light),
         child: Stack(
           fit: StackFit.expand,
           children: [
             ExcludeSemantics(
               child: FractionallySizedBox(
-                widthFactor: 0.76,
-                heightFactor: 0.76,
+                widthFactor: 0.8,
+                heightFactor: 0.8,
                 child: hasImage
                     // Multiplied by the tile, as the HTML's `mix-blend-mode`:
                     // a white background takes the tile's color.
                     ? ColorFiltered(
                         colorFilter: ColorFilter.mode(tile, BlendMode.multiply),
                         child: AnimatedScale(
-                          scale: hovered ? 1.04 : 1,
-                          duration: const Duration(milliseconds: 350),
+                          scale: hovered ? 1.05 : 1,
+                          duration: const Duration(milliseconds: 500),
                           curve: Curves.easeOutCubic,
                           child: Image.network(
                             widget.imageUrl!,
@@ -169,27 +191,66 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
                     : placeholder,
               ),
             ),
+            if (widget.isNew)
+              Positioned(
+                left: 12,
+                top: 12,
+                child: ExcludeSemantics(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: widget.accentColor ?? scheme.tertiary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      // The ink the theme picks for its accent (dark on the
+                      // shop's orange): white there fails contrast.
+                      child: Text(
+                        'NUEVO',
+                        style: text(
+                          10.5,
+                          FontWeight.w700,
+                          websiteSectionColor(
+                            WebsiteRgba.readableOn(
+                              websiteSectionRgba(
+                                widget.accentColor ?? scheme.tertiary,
+                              ),
+                            ),
+                          ),
+                        ).copyWith(height: 1, letterSpacing: 0.95),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (widget.showAdd)
               Positioned(
-                right: 0,
-                bottom: 0,
+                right: 12,
+                bottom: 12,
                 child: Semantics(
                   button: true,
                   label: 'Agregar $name al carrito',
                   child: ExcludeSemantics(
                     child: Material(
                       key: PremiumProductCard.addKey,
-                      color: scheme.primary,
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      elevation: 2,
+                      shadowColor: Colors.black26,
                       child: InkWell(
+                        customBorder: const CircleBorder(),
                         onTap:
                             widget.interactionsEnabled ? widget.onAdd : () {},
                         child: SizedBox(
-                          width: 44,
-                          height: 44,
+                          width: 42,
+                          height: 42,
                           child: Icon(
                             Icons.add,
                             size: 20,
-                            color: scheme.onPrimary,
+                            color: scheme.primary,
                           ),
                         ),
                       ),
@@ -212,8 +273,8 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
           if (widget.showBrand) ...[
             Text(
               brand.toUpperCase(),
-              style: text(11, FontWeight.w700, scheme.onSurfaceVariant)
-                  .copyWith(letterSpacing: 1.3, height: 1.3),
+              style: text(11, FontWeight.w600, scheme.onSurfaceVariant)
+                  .copyWith(letterSpacing: 1.2, height: 1.3),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -249,7 +310,8 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
                   Expanded(
                     child: Text(
                       ChileanUtils.formatCurrency(widget.price),
-                      style: text(22, FontWeight.w500, scheme.primary).copyWith(
+                      style:
+                          text(19, FontWeight.w500, scheme.onSurface).copyWith(
                         fontFamily: widget.headingFont ??
                             Theme.of(context)
                                 .textTheme

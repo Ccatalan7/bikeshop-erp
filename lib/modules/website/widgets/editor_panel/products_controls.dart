@@ -305,6 +305,23 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
     final writeCategory = _sharedMutationBinding(
       <WebsiteInlineManipulationProperty>[_sharedProperty('categoryId')],
     );
+    // The lists in tabs (2026-11-30): one write of the whole list, so a label
+    // typed letter by letter rearms from the provider's new source.
+    final writeTabs = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('tabs')],
+      recaptureAccepted: true,
+    );
+    final writeRotate = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('rotate')],
+    );
+    final writeAutoplay = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('autoplay')],
+    );
+    // The page's own margins (`fullBleed`, as the canvas block's «De borde a
+    // borde»): without them the row of cards runs to the window's edge.
+    final writeFullBleed = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('fullBleed')],
+    );
     final selectionProperties = <WebsiteInlineManipulationProperty>[
       _sharedProperty(
         WebsiteProductsBlockContract.productIdsKey,
@@ -386,23 +403,49 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
             const _SectionHeader('Fuente de productos'),
             const SizedBox(height: 12),
 
-            // Product source selector
-            _buildSourceSelector(
-              (value) => writeProductSource(
-                <String, Object?>{'productSource': value},
+            // Several lists in one row, a tab each (2026-11-30).
+            _EditorToggle(
+              key: const Key('products-tabs-toggle'),
+              label: 'Varias listas en pestañas',
+              value: _contract.hasTabs,
+              onChanged: (on) => writeTabs(
+                _tabsWrite(on ? _startingTabs() : const []),
               ),
             ),
+            const SizedBox(height: 12),
 
-            const SizedBox(height: 16),
-
-            // Conditional content based on source
-            if (_productSource == 'category')
-              _buildCategorySelector(
-                (value) => writeCategory(
-                  <String, Object?>{'categoryId': value},
+            if (_contract.hasTabs)
+              _buildTabsEditor(writeTabs)
+            else ...[
+              // Product source selector
+              _buildSourceSelector(
+                (value) => writeProductSource(
+                  <String, Object?>{'productSource': value},
                 ),
               ),
-            if (_productSource == 'manual')
+
+              const SizedBox(height: 16),
+
+              // Conditional content based on source
+              if (_productSource == 'category')
+                _buildCategorySelector(
+                  (value) => writeCategory(
+                    <String, Object?>{'categoryId': value},
+                  ),
+                ),
+              // «Lo más visto» may keep to one category and its children.
+              if (_productSource == 'trending')
+                _buildCategorySelector(
+                  (value) => writeCategory(
+                    <String, Object?>{
+                      'categoryId': value.isEmpty ? null : value
+                    },
+                  ),
+                  label: 'Sólo de una categoría (opcional)',
+                  allowAll: true,
+                ),
+            ],
+            if (!_contract.hasTabs && _productSource == 'manual')
               _buildProductSelector(
                 onRemove: (productId) {
                   final next = List<String>.from(_selectedProductIds)
@@ -437,6 +480,36 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
                   VbSegmentedOption(value: 'carousel', label: 'Carrusel'),
                 ],
                 onChanged: binding.write,
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Each visit sees other products first (2026-11-30).
+            _EditorToggle(
+              key: const Key('products-rotate-toggle'),
+              label: 'Mezclar en cada visita',
+              value: _contract.rotate,
+              onChanged: (value) => writeRotate(
+                <String, Object?>{'rotate': value},
+              ),
+            ),
+            if (_contract.layout == 'carousel') ...[
+              const SizedBox(height: 8),
+              _EditorToggle(
+                key: const Key('products-autoplay-toggle'),
+                label: 'Avanzar solo',
+                value: _contract.autoplay,
+                onChanged: (value) => writeAutoplay(
+                  <String, Object?>{'autoplay': value},
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            _EditorToggle(
+              key: const Key('products-full-bleed-toggle'),
+              label: 'De borde a borde (sin márgenes)',
+              value: widget.data['fullBleed'] == true,
+              onChanged: (value) => writeFullBleed(
+                <String, Object?>{'fullBleed': value},
               ),
             ),
             const SizedBox(height: 12),
@@ -575,21 +648,58 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
     );
   }
 
+  /// Where the block's products come from, every option in sight with its
+  /// word (2026-11-30: five, more than a segmented control holds).
   Widget _buildSourceSelector(ValueChanged<String> onChanged) {
-    return VbSegmented<String>(
+    return _EditorChoiceList<String>(
+      key: const Key('products-source-selector'),
       groupLabel: 'Fuente de productos',
+      keyPrefix: 'products-source',
       value: _productSource,
       options: const [
-        VbSegmentedOption(value: 'featured', label: 'Destacados'),
-        VbSegmentedOption(value: 'category', label: 'Categoría'),
-        VbSegmentedOption(value: 'manual', label: 'Manual'),
-        VbSegmentedOption(value: 'newest', label: 'Recientes'),
+        _EditorChoice(
+          value: 'trending',
+          label: 'Lo más visto',
+          description: 'Lo que más miran en Chile, lo nuevo y lo que más se '
+              'vende, mezclado. Se pone al día solo.',
+        ),
+        _EditorChoice(
+          value: 'newest',
+          label: 'Recientes',
+          description: 'Lo último que se publicó.',
+        ),
+        _EditorChoice(
+          value: 'featured',
+          label: 'Destacados',
+          description: 'La lista de productos destacados de la tienda.',
+        ),
+        _EditorChoice(
+          value: 'category',
+          label: 'Categoría',
+          description: 'Los de una categoría.',
+        ),
+        _EditorChoice(
+          value: 'manual',
+          label: 'Manual',
+          description: 'Los que elijas, en tu orden.',
+        ),
       ],
       onChanged: onChanged,
     );
   }
 
-  Widget _buildCategorySelector(ValueChanged<String> onChanged) {
+  /// A category of the catalog. [selectedId] is the block's own unless a
+  /// tab gives its own; with [allowAll], «Todas las categorías» comes first
+  /// and answers an empty id.
+  Widget _buildCategorySelector(
+    ValueChanged<String> onChanged, {
+    String? selectedId,
+    bool useBlockCategory = true,
+    String label = 'Seleccionar categoría',
+    bool allowAll = false,
+    Key targetKey = const Key('products-category-selector'),
+  }) {
+    final current = useBlockCategory ? _selectedCategoryId : selectedId;
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.all(16),
@@ -601,8 +711,8 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
-        const Text('Seleccionar categoría',
-            style: TextStyle(
+        Text(label,
+            style: const TextStyle(
                 color: Colors.white54,
                 fontSize: 11,
                 fontWeight: FontWeight.w600)),
@@ -618,41 +728,61 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
               surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
               padding: WidgetStateProperty.all(EdgeInsets.zero),
             ),
-            menuChildren: _availableCategories.map((cat) {
-              final catId = cat['id'].toString();
-              return MenuItemButton(
-                onPressed: () => onChanged(catId),
-                style: ButtonStyle(
-                  backgroundColor: _selectedCategoryId == catId
-                      ? WidgetStateProperty.all(
-                          Colors.white.withValues(alpha: 0.1))
-                      : null,
-                  foregroundColor: WidgetStateProperty.all(Colors.white),
-                  padding: WidgetStateProperty.all(
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            menuChildren: [
+              if (allowAll)
+                MenuItemButton(
+                  onPressed: () => onChanged(''),
+                  style: ButtonStyle(
+                    backgroundColor: current == null
+                        ? WidgetStateProperty.all(
+                            Colors.white.withValues(alpha: 0.1))
+                        : null,
+                    foregroundColor: WidgetStateProperty.all(Colors.white),
+                    padding: WidgetStateProperty.all(
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                  ),
+                  child: const Text(
+                    'Todas las categorías',
+                    style: TextStyle(fontSize: 13),
                   ),
                 ),
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 120),
-                  child: Text(
-                    cat['name']?.toString() ?? 'Sin nombre',
-                    style: const TextStyle(fontSize: 13),
+              ..._availableCategories.map((cat) {
+                final catId = cat['id'].toString();
+                return MenuItemButton(
+                  onPressed: () => onChanged(catId),
+                  style: ButtonStyle(
+                    backgroundColor: current == catId
+                        ? WidgetStateProperty.all(
+                            Colors.white.withValues(alpha: 0.1))
+                        : null,
+                    foregroundColor: WidgetStateProperty.all(Colors.white),
+                    padding: WidgetStateProperty.all(
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
                   ),
-                ),
-              );
-            }).toList(),
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 120),
+                    child: Text(
+                      cat['name']?.toString() ?? 'Sin nombre',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                );
+              }),
+            ],
             builder: (context, controller, child) {
               final selectedName = _availableCategories
                       .firstWhere(
-                        (c) => c['id'].toString() == _selectedCategoryId,
+                        (c) => c['id'].toString() == current,
                         orElse: () => {},
                       )['name']
                       ?.toString() ??
-                  'Seleccionar...';
+                  (allowAll ? 'Todas las categorías' : 'Seleccionar...');
 
               return WebsiteEditorControlTarget(
-                targetKey: const Key('products-category-selector'),
-                semanticLabel: 'Seleccionar categoría. $selectedName',
+                targetKey: targetKey,
+                semanticLabel: '$label. $selectedName',
                 minimumWidth: true,
                 onTap: () {
                   if (controller.isOpen) {
@@ -671,7 +801,7 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
                         child: Text(
                           selectedName,
                           style: TextStyle(
-                            color: _selectedCategoryId == null
+                            color: current == null && !allowAll
                                 ? Colors.white54
                                 : Colors.white,
                             fontSize: 13,
@@ -688,6 +818,233 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
             },
           ),
         ),
+      ],
+    );
+  }
+
+  /// What a write of [tabs] stores: each tab as its JSON, in order.
+  Map<String, Object?> _tabsWrite(List<WebsiteProductsTab> tabs) =>
+      <String, Object?>{
+        'tabs': [for (final tab in tabs) tab.toJson()],
+      };
+
+  /// The two tabs a block starts with when its lists go into tabs: its own
+  /// source (or «Lo más visto») and the newest.
+  List<WebsiteProductsTab> _startingTabs() {
+    final own = WebsiteProductsTab.sources.contains(_productSource)
+        ? _productSource
+        : 'trending';
+    return [
+      WebsiteProductsTab(
+        id: 'lista-1',
+        label: '',
+        productSource: own,
+        categoryId:
+            own == 'category' || own == 'trending' ? _selectedCategoryId : null,
+      ),
+      WebsiteProductsTab(
+        id: 'lista-2',
+        label: '',
+        productSource: own == 'newest' ? 'trending' : 'newest',
+      ),
+    ];
+  }
+
+  /// A tab id no other tab of the block has.
+  String _freshTabId(List<WebsiteProductsTab> tabs) {
+    var next = tabs.length + 1;
+    final taken = {for (final tab in tabs) tab.id};
+    while (taken.contains('lista-$next')) {
+      next++;
+    }
+    return 'lista-$next';
+  }
+
+  /// The block's lists as tabs: each with its name, where its products come
+  /// from and, for a category or «Lo más visto», its category; they can be
+  /// moved, removed (two stay) and added (four at most).
+  Widget _buildTabsEditor(
+    WebsiteInlineMutationResult Function(Map<String, Object?>) writeTabs,
+  ) {
+    final tabs = _contract.tabs;
+    void write(List<WebsiteProductsTab> next) => writeTabs(_tabsWrite(next));
+    void replace(int index, WebsiteProductsTab tab) =>
+        write([...tabs]..[index] = tab);
+    void move(int index, int by) {
+      final next = [...tabs];
+      final tab = next.removeAt(index);
+      next.insert(index + by, tab);
+      write(next);
+    }
+
+    Widget iconButton(
+      IconData icon,
+      String tooltip,
+      VoidCallback? onPressed, {
+      Key? key,
+    }) =>
+        IconButton(
+          key: key,
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 18),
+          color: Colors.white70,
+          disabledColor: Colors.white24,
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < tabs.length; index++) ...[
+          Container(
+            key: ValueKey<String>('products-tab-editor-${tabs[index].id}'),
+            padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF262626),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Pestaña ${index + 1}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    iconButton(
+                      Icons.arrow_upward,
+                      'Subir',
+                      index == 0 ? null : () => move(index, -1),
+                    ),
+                    iconButton(
+                      Icons.arrow_downward,
+                      'Bajar',
+                      index == tabs.length - 1 ? null : () => move(index, 1),
+                    ),
+                    iconButton(
+                      Icons.delete_outline,
+                      tabs.length <= 2
+                          ? 'Quedan dos: para una sola lista, apaga las pestañas'
+                          : 'Quitar pestaña',
+                      tabs.length <= 2
+                          ? null
+                          : () => write([...tabs]..removeAt(index)),
+                      key: ValueKey<String>(
+                        'products-tab-remove-${tabs[index].id}',
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _EditorTextField(
+                        key: ValueKey<String>(
+                          'products-tab-label-${tabs[index].id}',
+                        ),
+                        label: 'Nombre',
+                        hint: WebsiteProductsTab.defaultLabel(
+                          tabs[index].productSource,
+                        ),
+                        value: tabs[index].label,
+                        asyncBinding: _asyncFieldBinding(
+                          'root.tabs.${tabs[index].id}.label',
+                        ),
+                        onChanged: (value) => replace(
+                          index,
+                          tabs[index].copyWith(label: value),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      VbSegmented<String>(
+                        groupLabel: 'Fuente de la pestaña ${index + 1}',
+                        value: tabs[index].productSource,
+                        options: const [
+                          VbSegmentedOption(
+                            value: 'trending',
+                            label: 'Lo más visto',
+                          ),
+                          VbSegmentedOption(
+                            value: 'newest',
+                            label: 'Recientes',
+                          ),
+                          VbSegmentedOption(
+                            value: 'featured',
+                            label: 'Destacados',
+                          ),
+                          VbSegmentedOption(
+                            value: 'category',
+                            label: 'Categoría',
+                          ),
+                        ],
+                        onChanged: (value) => replace(
+                          index,
+                          tabs[index].copyWith(
+                            productSource: value,
+                            clearCategory:
+                                value != 'category' && value != 'trending',
+                          ),
+                        ),
+                      ),
+                      if (tabs[index].productSource == 'category' ||
+                          tabs[index].productSource == 'trending')
+                        _buildCategorySelector(
+                          (value) => replace(
+                            index,
+                            value.isEmpty
+                                ? tabs[index].copyWith(clearCategory: true)
+                                : tabs[index].copyWith(categoryId: value),
+                          ),
+                          selectedId: tabs[index].categoryId,
+                          useBlockCategory: false,
+                          label: tabs[index].productSource == 'trending'
+                              ? 'Sólo de una categoría (opcional)'
+                              : 'Categoría',
+                          allowAll: tabs[index].productSource == 'trending',
+                          targetKey: ValueKey<String>(
+                            'products-tab-category-${tabs[index].id}',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (tabs.length < WebsiteProductsBlockContract.tabsLimit)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('products-tab-add'),
+              onPressed: () => write([
+                ...tabs,
+                WebsiteProductsTab(
+                  id: _freshTabId(tabs),
+                  label: '',
+                  productSource: 'trending',
+                ),
+              ]),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Agregar pestaña'),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 44),
+              ),
+            ),
+          ),
       ],
     );
   }

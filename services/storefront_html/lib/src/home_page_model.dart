@@ -1,5 +1,6 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/models/public_on_order_lead.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
 import 'package:vinabike_public_core/shared/models/public_product_visibility_policy.dart';
 
@@ -37,6 +38,13 @@ const homeBands = <WidthBand>[
     canvasWidth: 1440,
   ),
 ];
+
+/// Whether a page's product row is sold out but sold today with a dispatch
+/// time: the read merges its offer as `on_order` ([PublicOnOrderLead]), and
+/// the cart takes it only while [PublicOnOrderLead.buyable]. The site's
+/// «available only» keeps it, as the catalog does (2026-11-30).
+bool pageRowSoldOnOrder(Map<Object?, Object?> row) =>
+    PublicOnOrderLead.fromJson(row['on_order'])?.buyable ?? false;
 
 List<Map<String, dynamic>> _rows(Map<String, dynamic>? page) =>
     normalizeWebsiteBlockRows([
@@ -99,7 +107,11 @@ class HomePageModel {
         if (row is Map)
           ...() {
             final product = Product.fromJson(Map<String, dynamic>.from(row));
-            return policy == null || policy.allowsProduct(product)
+            return policy == null ||
+                    policy.allowsProduct(
+                      product,
+                      soldOnOrder: pageRowSoldOnOrder(row),
+                    )
                 ? {product.id: product}
                 : const <String, Product>{};
           }(),

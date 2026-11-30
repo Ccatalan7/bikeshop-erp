@@ -466,6 +466,139 @@ class _EditorToggle extends StatelessWidget {
   }
 }
 
+/// One option of an [_EditorChoiceList].
+class _EditorChoice<T> {
+  const _EditorChoice({
+    required this.value,
+    required this.label,
+    this.description,
+  });
+
+  final T value;
+  final String label;
+
+  /// One line that says what choosing it does.
+  final String? description;
+}
+
+/// A choice among a handful of options, all in sight (2026-11-30): a row of
+/// at least 48 each, its name and a line that says what it does, the chosen
+/// one marked in the inspector's accent. For more options than
+/// `VbSegmented`'s four, or when each needs its word; never a floating menu.
+/// [keyPrefix] names each row (`<keyPrefix>-<value>`).
+class _EditorChoiceList<T> extends StatelessWidget {
+  const _EditorChoiceList({
+    super.key,
+    required this.groupLabel,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    required this.keyPrefix,
+  });
+
+  final String groupLabel;
+  final T value;
+  final List<_EditorChoice<T>> options;
+  final ValueChanged<T>? onChanged;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = websiteEditorAccent(context);
+    return Semantics(
+      container: true,
+      label: groupLabel,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final option in options)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Semantics(
+                inMutuallyExclusiveGroup: true,
+                checked: option.value == value,
+                button: true,
+                label: option.label,
+                hint: option.description,
+                excludeSemantics: true,
+                child: Material(
+                  color: option.value == value
+                      ? accent.withValues(alpha: 0.14)
+                      : Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    side: BorderSide(
+                      color: option.value == value
+                          ? accent.withValues(alpha: 0.7)
+                          : Colors.white12,
+                    ),
+                  ),
+                  child: InkWell(
+                    key: ValueKey<String>('$keyPrefix-${option.value}'),
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: onChanged == null
+                        ? null
+                        : () => onChanged!(option.value),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              option.value == value
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
+                              size: 18,
+                              color: option.value == value
+                                  ? accent
+                                  : Colors.white38,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    option.label,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (option.description != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      option.description!,
+                                      style: const TextStyle(
+                                        color: Colors.white60,
+                                        fontSize: 11.5,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EditorSlider extends StatelessWidget {
   final String label;
   final double value;

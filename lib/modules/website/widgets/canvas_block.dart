@@ -330,14 +330,23 @@ class _CanvasBlockState extends State<CanvasBlock> {
     final tenantId = await _effectiveTenantId();
     if (tenantId == null || tenantId.isEmpty) return const [];
     try {
-      final page = await _inventory.getProductPageForTenant(
+      // The newest as the HTML store reads them (20261130230000): what can
+      // be bought today, with a photo, a card per model.
+      final policy = _visibilityPolicy;
+      final newest = await _inventory.getShowcaseProductsForTenant(
         tenantId: tenantId,
-        policy: _visibilityPolicy,
-        onlyInStock: true,
-        sortBy: 'newest',
+        order: 'newest',
         limit: limit.clamp(1, 24),
       );
-      return page.products;
+      // What the cart sells today: one without stock in the showcase is
+      // sold on order now (20261130240000).
+      return newest
+          .where(
+            (product) =>
+                policy == null ||
+                policy.allowsProduct(product, soldOnOrder: true),
+          )
+          .toList(growable: false);
     } catch (_) {
       return const [];
     }

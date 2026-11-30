@@ -373,38 +373,37 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .cards-box{container-type:inline-size}
 /* The tiles stand close together like one wall (Canyon's idea,
    2026-10-24): 8 px between columns, 6 on a phone. */
-.cards{--cols:4;--ratio:.75;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:40px 8px;list-style:none;margin:0;padding:0}
-.cards.compact{--cols:5;gap:40px 8px}.cards.editorial{--cols:4;--ratio:.82}
-@container (max-width:987px){.cards,.cards.compact{--cols:4;--ratio:.72;gap:36px 8px}.cards.editorial{--cols:3;--ratio:.76}}
-@container (max-width:859px){.cards,.cards.compact,.cards.editorial{--cols:3;--ratio:.69;gap:30px 8px}}
-@container (max-width:567px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.63;gap:28px 6px}}
-@container (max-width:367px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.58;gap:26px 6px}}
+.cards{--cols:4;--ratio:.75;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:40px 16px;list-style:none;margin:0;padding:0}
+.cards.compact{--cols:5;gap:40px 14px}.cards.editorial{--cols:4;--ratio:.82}
+@container (max-width:987px){.cards,.cards.compact{--cols:4;--ratio:.72;gap:36px 14px}.cards.editorial{--cols:3;--ratio:.76}}
+@container (max-width:859px){.cards,.cards.compact,.cards.editorial{--cols:3;--ratio:.69;gap:30px 12px}}
+@container (max-width:567px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.63;gap:28px 10px}}
+@container (max-width:367px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.58;gap:26px 8px}}
 .card{min-width:0}
-/* 2026-10-24: the soft tile of the site's color (a white supplier photo
-   melts into it), then the brand, the name as written and the price, as the
-   editor blocks' card. */
+/* 2026-11-30: the rounded tile lit from above (a white supplier photo melts
+   into it), then the brand, the name as written and the price in ink, as
+   the editor blocks' card (`productCard`). */
 .card a{display:flex;flex-direction:column;aspect-ratio:var(--ratio);color:var(--ink);text-decoration:none}
-.card .shot{position:relative;flex:1;min-height:0;background:color-mix(in srgb,var(--ink) 6%,#fff);overflow:hidden;transition:background-color .25s}
-.card a:hover .shot{background:color-mix(in srgb,var(--ink) 9%,#fff)}
-.card .shot img,.card .no-photo{position:absolute;inset:12%;width:76%;height:76%;object-fit:contain;mix-blend-mode:multiply;transition:transform .35s cubic-bezier(.215,.61,.355,1)}
+.card .shot{position:relative;flex:1;min-height:0;border-radius:12px;background:radial-gradient(130% 95% at 50% 30%,#fff 0%,color-mix(in srgb,var(--ink) 4%,#fff) 55%,color-mix(in srgb,var(--ink) 9%,#fff) 100%);overflow:hidden;isolation:isolate}
+.card .shot img,.card .no-photo{position:absolute;inset:10%;width:80%;height:80%;object-fit:contain;mix-blend-mode:multiply;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
 /* «Agotado» as a tag in the tile's corner, not beside the price. */
-.card .out{position:absolute;top:10px;left:10px;z-index:1;padding:4px 8px;background:#fff;border:1px solid var(--ink);font:700 11px/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.card .out{position:absolute;top:12px;left:12px;z-index:1;padding:5px 9px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.1);font:700 10.5px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--ink)}
 .card .no-photo{display:grid;place-items:center;color:#c7cfda}
 .card .info{flex:none;height:100px;padding:12px 2px 0;display:flex;flex-direction:column;gap:3px}
-.card .maker{min-height:15px;font:700 11px/15px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .maker{min-height:15px;font:600 11px/15px var(--body);letter-spacing:.11em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .name{font:500 15px/1.35 var(--body);color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* One card per model (20261120230000): «2 colores · 3 tallas» under a name
    of one line, so the row of cards still lines up. */
 .card .model-vars{font:500 12.5px/17px var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.has-variants .name{-webkit-line-clamp:1}
 .card .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:auto}
-.card .p{font:500 22px/1.15 var(--head);font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card a:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
+.card .p{font:500 19px/1.15 var(--head);letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card a:focus-visible{outline:2px solid var(--primary);outline-offset:4px;border-radius:14px}
 @media (hover:hover){
-.card a:hover .shot img{transform:scale(1.04)}
+.card a:hover .shot img{transform:scale(1.05)}
 .card a:hover .name{text-decoration:underline;text-underline-offset:3px}
 }
-@media (max-width:567.98px){.card .name{font-size:14px}.card .p{font-size:20px}.card .info{height:96px}}
+@media (max-width:567.98px){.card .name{font-size:14px}.card .p{font-size:18px}.card .info{height:96px}.card .out{top:8px;left:8px}}
 @media (prefers-reduced-motion:reduce){.card .shot img{transition:none}}
 
 /* Catalog: product_catalog_page.dart and catalog_collection_presentation.dart */
