@@ -66,6 +66,10 @@
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.category_rollback.sql",
       "sha256": "4b9d5273d5ec6c6f1190e83f7a13f948395a50e9d6e235043c3826485ed985ce"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_servicios_pestana_packs_2026_11.sh",
+      "sha256": "ca0f3e90a7844250da40a02fc46a88a408537e8f40dbb482fcbfd8446cc13d1a"
     }
   ]
 }
