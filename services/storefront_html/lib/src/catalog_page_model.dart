@@ -157,6 +157,9 @@ class CatalogPageModel {
             compareCategories: shell.compareCategories,
             categoryLabel: shell.categoryName,
             plansCategoryId: presentation.plansCategoryId,
+            tabCategoryIds: [
+              for (final tab in presentation.planTabs) tab.categoryId,
+            ],
           )
         : null;
     return CatalogPageModel._(

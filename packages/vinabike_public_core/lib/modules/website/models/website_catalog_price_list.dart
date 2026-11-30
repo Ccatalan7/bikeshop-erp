@@ -118,15 +118,26 @@ class CatalogPlanInclude {
 }
 
 class CatalogPriceList {
-  const CatalogPriceList({required this.plans, required this.groups});
+  const CatalogPriceList({
+    required this.plans,
+    required this.groups,
+    this.tabPlans = const {},
+  });
 
   final List<CatalogPricePlan> plans;
   final List<CatalogPriceGroup> groups;
 
+  /// The plans of each more tab ([CatalogPlanTab]), by its category, in the
+  /// tabs' order: left out of the list like the price list's own plans.
+  final Map<String, List<CatalogPricePlan>> tabPlans;
+
   int get listedCount =>
       groups.fold(0, (count, group) => count + group.items.length);
 
-  int get totalCount => listedCount + plans.length;
+  int get totalCount =>
+      listedCount +
+      plans.length +
+      tabPlans.values.fold(0, (count, each) => count + each.length);
 
   /// The plans side by side with the presentation's [rows]
   /// ([CatalogPlanTable]).
@@ -136,7 +147,10 @@ class CatalogPriceList {
   /// The plan the cards mark («La más completa»): the one that includes the
   /// most, the dearest of a tie; none for a single plan. A fact of the
   /// catalog, not a claim.
-  CatalogPricePlan? get fullestPlan {
+  CatalogPricePlan? get fullestPlan => fullestOf(plans);
+
+  /// [fullestPlan] of any list of plans, a tab's too.
+  static CatalogPricePlan? fullestOf(List<CatalogPricePlan> plans) {
     if (plans.length < 2) return null;
     CatalogPricePlan? fullest;
     for (final plan in plans) {
@@ -152,12 +166,15 @@ class CatalogPriceList {
 
   /// [items] grouped by category; [compareCategories] is the catalog's order
   /// (`sort_order`, then name) and [categoryLabel] a category's own name.
-  /// Items without a category close the list as «Otros».
+  /// Items without a category close the list as «Otros». The items of
+  /// [plansCategoryId] are the plans, and those of each of
+  /// [tabCategoryIds] a tab's ([tabPlans]); none of them is listed again.
   static CatalogPriceList build({
     required List<CatalogPriceItem> items,
     required int Function(String a, String b) compareCategories,
     required String Function(String categoryId) categoryLabel,
     String plansCategoryId = '',
+    List<String> tabCategoryIds = const [],
   }) {
     int byPrice(CatalogPriceItem a, CatalogPriceItem b) {
       final pa = (a.price ?? 0) > 0 ? a.price! : double.infinity;
@@ -167,10 +184,17 @@ class CatalogPriceList {
     }
 
     final plans = <CatalogPriceItem>[];
+    final tabbed = <String, List<CatalogPriceItem>>{
+      for (final id in tabCategoryIds)
+        if (id.trim().isNotEmpty && id.trim() != plansCategoryId)
+          id.trim(): <CatalogPriceItem>[],
+    };
     final byCategory = <String, List<CatalogPriceItem>>{};
     for (final item in items) {
       if (plansCategoryId.isNotEmpty && item.categoryId == plansCategoryId) {
         plans.add(item);
+      } else if (tabbed[item.categoryId] case final tab?) {
+        tab.add(item);
       } else {
         byCategory.putIfAbsent(item.categoryId, () => []).add(item);
       }
@@ -180,6 +204,12 @@ class CatalogPriceList {
     if (byCategory.containsKey('')) categoryIds.add('');
     return CatalogPriceList(
       plans: [for (final item in plans..sort(byPrice)) CatalogPricePlan(item)],
+      tabPlans: {
+        for (final MapEntry(:key, :value) in tabbed.entries)
+          key: [
+            for (final item in value..sort(byPrice)) CatalogPricePlan(item),
+          ],
+      },
       groups: [
         for (final id in categoryIds)
           CatalogPriceGroup(
@@ -264,6 +294,62 @@ class CatalogPlanRow {
   };
 }
 
+/// One more tab of plans next to the price list's own (2026-11-30). The
+/// owner, on the Lo Vásquez packs that sat among the shop's plans: «si lo de
+/// lo vasquez va a ser un rato nomás. pon los de lo vasquez en un segundo
+/// tab». The services of [categoryId] go side by side like the plans, under
+/// [label] or, without one, the category's name, and no row compares them
+/// (each says what it includes). A tab with nothing published is not drawn,
+/// so a campaign's tab leaves with its services.
+class CatalogPlanTab {
+  CatalogPlanTab({required String categoryId, String label = ''})
+    : categoryId = categoryId.trim(),
+      label = label.trim();
+
+  factory CatalogPlanTab.fromJson(Map<String, dynamic> json) => CatalogPlanTab(
+    categoryId: (json['category_id'] ?? '').toString(),
+    label: (json['label'] ?? '').toString(),
+  );
+
+  final String categoryId;
+  final String label;
+
+  CatalogPlanTab copyWith({String? categoryId, String? label}) =>
+      CatalogPlanTab(
+        categoryId: categoryId ?? this.categoryId,
+        label: label ?? this.label,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'category_id': categoryId,
+    if (label.isNotEmpty) 'label': label,
+  };
+}
+
+/// One tab of the plans section as the page draws it: the price list's own
+/// plans (compared by the presentation's rows) or a [CatalogPlanTab]'s.
+class CatalogPlanTabView {
+  const CatalogPlanTabView({
+    required this.categoryId,
+    required this.label,
+    required this.intro,
+    required this.plans,
+    this.rows = const [],
+  });
+
+  final String categoryId;
+  final String label;
+
+  /// The category's description, said next to the tabs.
+  final String intro;
+  final List<CatalogPricePlan> plans;
+  final List<CatalogPlanRow> rows;
+
+  CatalogPlanTable get table => CatalogPlanTable.of(plans, rows);
+
+  CatalogPricePlan? get fullest => CatalogPriceList.fullestOf(plans);
+}
+
 /// How a line of a «qué incluye» is recognized in a row: its words, case,
 /// accents and spacing aside.
 String catalogPlanLineKey(String title) =>
@@ -284,8 +370,10 @@ class CatalogPlanHead {
   final String note;
 }
 
-/// The plans' heads: a word all the names share at the start goes above as
-/// the kicker, and a closing parenthesis goes below as a note with its first
+/// The plans' heads: the words all the names share at the start go above as
+/// the kicker («Mantención»; «Pack Lo Vásquez» for «Pack Lo Vásquez: Noche
+/// segura», 2026-11-30, without its colon), each name keeping at least a
+/// word, and a closing parenthesis goes below as a note with its first
 /// letter raised. One plan, or names that share nothing, keep their name.
 List<CatalogPlanHead> catalogPlanHeads(List<String> names) {
   final parsed = [
@@ -301,19 +389,30 @@ List<CatalogPlanHead> catalogPlanHeads(List<String> names) {
   final words = [
     for (final each in parsed) each.base.split(RegExp(r'\s+')),
   ];
-  final shared =
-      names.length > 1 &&
-      words.every((each) => each.length > 1) &&
-      words.every(
-        (each) =>
-            catalogPriceSearchKey(each.first) ==
-            catalogPriceSearchKey(words.first.first),
-      );
+  var shared = 0;
+  if (names.length > 1) {
+    final shortest = words
+        .map((each) => each.length)
+        .reduce((a, b) => a < b ? a : b);
+    while (shared < shortest - 1 &&
+        words.every(
+          (each) =>
+              catalogPriceSearchKey(each[shared]) ==
+              catalogPriceSearchKey(words.first[shared]),
+        )) {
+      shared++;
+    }
+  }
   return [
     for (final (index, each) in parsed.indexed)
       CatalogPlanHead(
-        kicker: shared ? words[index].first : '',
-        name: shared ? words[index].skip(1).join(' ') : each.base,
+        kicker: shared == 0
+            ? ''
+            : words[index]
+                  .take(shared)
+                  .join(' ')
+                  .replaceFirst(RegExp(r'[\s:·,–—-]+$'), ''),
+        name: shared == 0 ? each.base : words[index].skip(shared).join(' '),
         note: each.note,
       ),
   ];

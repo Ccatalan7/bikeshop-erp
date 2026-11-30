@@ -3037,7 +3037,6 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
     final pathById = {
       for (final product in products) product.id: publicProductPath(product),
     };
-    final plans = categories[presentation.plansCategoryId];
     final websiteService = context.read<WebsiteService>();
     final rating = CatalogPriceListRating.read(websiteService.getSetting);
     final editing = editProvider.isEditMode;
@@ -3061,6 +3060,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
       compareCategories: compareCategories,
       categoryLabel: (id) => categories[id]?.name ?? '',
       plansCategoryId: presentation.plansCategoryId,
+      tabCategoryIds: [for (final tab in presentation.planTabs) tab.categoryId],
     );
     if (onCanvas) {
       final counts = <String, int>{};
@@ -3109,8 +3109,11 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
       intro: presentation.heroDescription.trim(),
       heroImageUrl: presentation.heroImageUrl.trim(),
       rootLabel: 'Servicios',
-      plansTitle: plans?.name ?? '',
-      plansIntro: plans?.description?.trim() ?? '',
+      planTabs: presentation.planTabViews(
+        list,
+        categoryName: (id) => categories[id]?.name ?? '',
+        categoryIntro: (id) => categories[id]?.description ?? '',
+      ),
       rating: presentation.heroShowRating ? rating : null,
       initialQuery: _searchQuery,
       itemHref: (id) => pathById[id],

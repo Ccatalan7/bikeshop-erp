@@ -58,6 +58,14 @@
     {
       "path": "services/storefront_html/tool/capture.mjs",
       "sha256": "d3e34ab27d1535feaf7a247d6a4e2657edde147a5f2fcf0bbee80e5182cf9216"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.category.sql",
+      "sha256": "363d60b5e2de9b039b417db4f4a29d3b3a857f5f6fe7875f8601cb67c2e5b29a"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.category_rollback.sql",
+      "sha256": "4b9d5273d5ec6c6f1190e83f7a13f948395a50e9d6e235043c3826485ed985ce"
     }
   ]
 }

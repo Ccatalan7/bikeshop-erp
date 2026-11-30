@@ -57,8 +57,7 @@ class CatalogPriceListView extends StatefulWidget {
     required this.intro,
     required this.heroImageUrl,
     required this.rootLabel,
-    required this.plansTitle,
-    required this.plansIntro,
+    required this.planTabs,
     this.rating,
     this.initialQuery = '',
     this.noun = 'servicios',
@@ -82,9 +81,10 @@ class CatalogPriceListView extends StatefulWidget {
   /// «Servicios»: the last step of the hero's trail.
   final String rootLabel;
 
-  /// The plan category's own name and description.
-  final String plansTitle;
-  final String plansIntro;
+  /// The plans section's tabs ([WebsiteCatalogPresentation.planTabViews]):
+  /// the plan category's own, with its name and description, then each more
+  /// tab with something to show (2026-11-30). One is drawn as the title.
+  final List<CatalogPlanTabView> planTabs;
 
   /// The store's Google rating, when the hero shows it and there is one.
   final CatalogPriceListRating? rating;
@@ -123,6 +123,9 @@ class _CatalogPriceListViewState extends State<CatalogPriceListView> {
   /// The groups a phone shows open: the first, until one is opened or
   /// searched.
   Set<String>? _open;
+
+  /// The plans' tab that is open, the first until another is chosen.
+  int _planTab = 0;
 
   @override
   void initState() {
@@ -168,7 +171,7 @@ class _CatalogPriceListViewState extends State<CatalogPriceListView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _section(CatalogPriceListSection.hero, _hero(look)),
-              if (widget.list.plans.isNotEmpty)
+              if (widget.planTabs.isNotEmpty)
                 _section(CatalogPriceListSection.plans, _plans(look)),
               _section(CatalogPriceListSection.list, _listSection(look)),
               if (widget.presentation.hasClosing)
@@ -425,14 +428,17 @@ class _CatalogPriceListViewState extends State<CatalogPriceListView> {
   /// (three stay in one line), and on a phone one band per plan, edge to
   /// edge, with only what it includes.
   Widget _plans(_PriceListLook look) {
-    final list = widget.list;
-    final fullest = list.fullestPlan;
-    final table = list.planTable(widget.presentation.planRows);
+    final tabs = widget.planTabs;
+    final selected = _planTab.clamp(0, tabs.length - 1);
+    final tab = tabs[selected];
+    final fullest = tab.fullest;
+    final table = tab.table;
     final count = table.plans.length;
     final head = _head(
       look,
-      title: widget.plansTitle.isEmpty ? 'Planes' : widget.plansTitle,
-      intro: widget.plansIntro,
+      lead: tabs.length > 1 ? _planTabsBar(look, tabs, selected) : null,
+      title: tab.label.isEmpty ? 'Planes' : tab.label,
+      intro: tab.intro,
     );
     if (look.phone) {
       return ColoredBox(
@@ -793,14 +799,48 @@ class _CatalogPriceListViewState extends State<CatalogPriceListView> {
     );
   }
 
+  /// The plans' tabs as the section's title, as the HTML's `.pl-tabs`: the
+  /// open one in ink over the accent, the others muted.
+  Widget _planTabsBar(
+    _PriceListLook look,
+    List<CatalogPlanTabView> tabs,
+    int selected,
+  ) {
+    return Semantics(
+      container: true,
+      label: 'Planes',
+      child: Wrap(
+        spacing: look.phone ? 22 : 32,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        children: [
+          for (final (index, tab) in tabs.indexed)
+            _PlanTabButton(
+              key: ValueKey<String>('catalog-plan-tab-$index'),
+              label: (tab.label.isEmpty ? 'Planes' : tab.label).toUpperCase(),
+              selected: index == selected,
+              style: look.phone
+                  ? look.sectionTitle.copyWith(fontSize: 24)
+                  : look.sectionTitle,
+              ink: look.ink,
+              mute: look.mute,
+              accent: look.accent,
+              onTap: () => setState(() => _planTab = index),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _head(
     _PriceListLook look, {
     required String title,
     String intro = '',
+    Widget? lead,
     Widget? trailing,
     double runSpacing = 8,
   }) {
-    final heading = Text(title.toUpperCase(), style: look.sectionTitle);
+    final heading = lead ?? Text(title.toUpperCase(), style: look.sectionTitle);
     final side = trailing ??
         (intro.isEmpty
             ? null
@@ -1272,6 +1312,66 @@ class _CatalogPriceListViewState extends State<CatalogPriceListView> {
       href: href,
       enabled: onTap != null,
       child: InkWell(onTap: onTap, child: child),
+    );
+  }
+}
+
+/// One of the plans' tabs: its name in the section title's capitals, the
+/// open one in ink over a line of the accent, at least 48 high to tap.
+class _PlanTabButton extends StatelessWidget {
+  const _PlanTabButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.style,
+    required this.ink,
+    required this.mute,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final TextStyle style;
+  final Color ink;
+  final Color mute;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: selected ? accent : Colors.transparent,
+                    width: 3,
+                  ),
+                ),
+              ),
+              child: Opacity(
+                opacity: selected ? 1 : 0.62,
+                child: Text(
+                  label,
+                  style: style.copyWith(color: selected ? ink : mute),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

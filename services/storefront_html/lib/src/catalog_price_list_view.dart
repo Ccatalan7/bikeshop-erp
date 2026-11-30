@@ -18,6 +18,12 @@ Component catalogPriceListDocument(CatalogPageModel page) {
   final shell = page.shell;
   final theme = WebsiteThemeRoles.resolve(shell.setting);
   final meta = page.meta;
+  final tabs = page.presentation.planTabViews(
+    page.priceList!,
+    categoryName: shell.categoryName,
+    categoryIntro: (id) =>
+        (shell.categories[id]?['description'] ?? '').toString(),
+  );
   return sitePage(
     context: page.page,
     meta: PageMeta(
@@ -32,7 +38,7 @@ Component catalogPriceListDocument(CatalogPageModel page) {
     ),
     content: [
       _hero(page),
-      if (page.priceList!.plans.isNotEmpty) _plans(page),
+      if (tabs.isNotEmpty) _plans(page, tabs),
       _list(page),
       if (page.presentation.hasClosing) _closing(page),
       script(content: _filterScript),
@@ -181,50 +187,117 @@ Component _hero(CatalogPageModel page) {
 /// head, price and button share their lines with the others' (a CSS subgrid),
 /// then the presentation's rows, a plan that does not include one saying so,
 /// then what each plan includes that no row holds. On a phone each plan is a
-/// band with only what it includes.
-Component _plans(CatalogPageModel page) {
-  final shell = page.shell;
-  final list = page.priceList!;
-  final id = page.presentation.plansCategoryId;
-  final title = shell.categoryName(id);
-  final intro = (shell.categories[id]?['description'] ?? '').toString().trim();
-  final fullest = list.fullestPlan;
-  final table = list.planTable(page.presentation.planRows);
-  final count = table.plans.length;
-  final lines = table.cellLines;
+/// band with only what it includes. With more tabs of plans (2026-11-30, the
+/// Lo Vásquez packs apart from the shop's plans) the titles are the tabs,
+/// each with its own table; the first is open, and without script only it
+/// shows.
+Component _plans(CatalogPageModel page, List<CatalogPlanTabView> tabs) {
+  if (tabs.length < 2) {
+    final tab = tabs.first;
+    return section(
+      classes: 'pl-plans',
+      attributes: page.pickSection(WebsiteCatalogDraftSection.plans),
+      [
+        div(classes: 'pl-in', [
+          div(classes: 'pl-head', [
+            h2([.text(tab.label.isEmpty ? 'Planes' : tab.label)]),
+            if (tab.intro.isNotEmpty) p([.text(tab.intro)]),
+          ]),
+          _planTable(page, tab),
+        ]),
+      ],
+    );
+  }
   return section(
     classes: 'pl-plans',
     attributes: page.pickSection(WebsiteCatalogDraftSection.plans),
     [
       div(classes: 'pl-in', [
-        div(classes: 'pl-head', [
-          h2([.text(title.isEmpty ? 'Planes' : title)]),
-          if (intro.isNotEmpty) p([.text(intro)]),
-        ]),
-        div(
-          classes: 'pl-table',
-          attributes: {
-            'style':
-                '--pl-cols:${count < 4 ? count : 4};'
-                // Two by two on a tablet; three stay in one line rather
-                // than leave a hole.
-                '--pl-cols-md:${count == 3 ? 3 : (count < 2 ? count : 2)};'
-                '--pl-span:${lines + 3};--pl-lines:$lines',
-          },
-          [
-            for (final (index, plan) in table.plans.indexed)
-              _planColumn(
-                page,
-                table,
-                index,
-                highlighted: identical(plan, fullest),
+        div(classes: 'pl-head tabs', [
+          h2(classes: 'pl-vh', [.text('Planes')]),
+          div(
+            classes: 'pl-tabs',
+            attributes: {'role': 'tablist', 'aria-label': 'Planes'},
+            [
+              for (final (index, tab) in tabs.indexed)
+                button(
+                  classes: 'pl-tab',
+                  id: 'pl-tab-$index',
+                  attributes: {
+                    'type': 'button',
+                    'role': 'tab',
+                    'aria-selected': index == 0 ? 'true' : 'false',
+                    'aria-controls': 'pl-pane-$index',
+                    'tabindex': index == 0 ? '0' : '-1',
+                    'data-pl-tab': '$index',
+                  },
+                  [.text(tab.label.isEmpty ? 'Planes' : tab.label)],
+                ),
+            ],
+          ),
+          for (final (index, tab) in tabs.indexed)
+            if (tab.intro.isNotEmpty)
+              p(
+                attributes: {
+                  'data-pl-intro': '$index',
+                  if (index > 0) 'hidden': '',
+                },
+                [.text(tab.intro)],
               ),
-          ],
-        ),
+        ]),
+        for (final (index, tab) in tabs.indexed)
+          div(
+            classes: 'pl-pane',
+            id: 'pl-pane-$index',
+            attributes: {
+              'role': 'tabpanel',
+              'aria-labelledby': 'pl-tab-$index',
+              if (index > 0) 'hidden': '',
+            },
+            [_planTable(page, tab)],
+          ),
       ]),
+      script(content: _tabsScript),
     ],
   );
 }
+
+/// One tab's plans side by side.
+Component _planTable(CatalogPageModel page, CatalogPlanTabView tab) {
+  final fullest = tab.fullest;
+  final table = tab.table;
+  final count = table.plans.length;
+  final lines = table.cellLines;
+  return div(
+    classes: 'pl-table',
+    attributes: {
+      'style':
+          '--pl-cols:${count < 4 ? count : 4};'
+          // Two by two on a tablet; three stay in one line rather
+          // than leave a hole.
+          '--pl-cols-md:${count == 3 ? 3 : (count < 2 ? count : 2)};'
+          '--pl-span:${lines + 3};--pl-lines:$lines',
+    },
+    [
+      for (final (index, plan) in table.plans.indexed)
+        _planColumn(page, table, index, highlighted: identical(plan, fullest)),
+    ],
+  );
+}
+
+/// The plans' tabs: a click or the arrow keys open one, as WAI-ARIA's tabs
+/// with automatic activation; its description goes with it.
+const _tabsScript = r'''
+(function(){
+var tabs=[].slice.call(document.querySelectorAll('[data-pl-tab]'));
+if(tabs.length<2)return;
+function open(i,focus){tabs.forEach(function(t,k){var on=k===i;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;var pane=document.getElementById(t.getAttribute('aria-controls'));if(pane)pane.hidden=!on;var intro=document.querySelector('[data-pl-intro="'+k+'"]');if(intro)intro.hidden=!on;});if(focus)tabs[i].focus();}
+tabs.forEach(function(t,k){
+t.addEventListener('click',function(){open(k,false);});
+t.addEventListener('keydown',function(e){var n=tabs.length,i=-1;if(e.key==='ArrowRight')i=(k+1)%n;else if(e.key==='ArrowLeft')i=(k+n-1)%n;else if(e.key==='Home')i=0;else if(e.key==='End')i=n-1;if(i<0)return;e.preventDefault();open(i,true);});
+});
+})();
+''';
 
 Component _planColumn(
   CatalogPageModel page,
@@ -497,6 +570,11 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 .pl-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 32px}
 .pl-head h2{margin:0;font:500 clamp(26px,2.6vw,34px)/1.05 var(--head);text-transform:uppercase;color:var(--pl-ink)}
 .pl-head p{margin:0;max-width:420px;font:400 16px/1.5 var(--body);color:var(--pl-mute)}
+.pl-tabs{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 32px}
+.pl-tab{margin:0;padding:0 0 8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font:500 clamp(26px,2.6vw,34px)/1.05 var(--head);text-transform:uppercase;color:var(--pl-mute);opacity:.62;cursor:pointer;transition:color .15s,opacity .15s,border-color .15s}
+.pl-tab:hover{opacity:1;color:var(--pl-ink)}
+.pl-tab[aria-selected="true"]{opacity:1;color:var(--pl-ink);border-bottom-color:var(--pl-acc)}
+.pl-tab:focus-visible{outline:2px solid var(--pl-prim);outline-offset:4px}
 .pl-head.line{row-gap:12px;padding-bottom:22px;border-bottom:2px solid var(--pl-ink)}
 
 .pl-plans{padding-block:40px 72px;background:var(--pl-paper)}
@@ -578,6 +656,8 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 .pl-closing .pl-btn{flex:1 1 100%}
 .pl-plans{padding-block:28px 40px}
 .pl-head p{font-size:15px}
+.pl-tabs{gap:4px 22px}
+.pl-tab{font-size:24px;padding-bottom:6px}
 .pl-table{grid-template-columns:minmax(0,1fr);margin-top:18px;margin-inline:-20px;border-inline:0}
 .pl-col{display:block;grid-row:auto}
 .pl-col+.pl-col{border-top:1px solid var(--pl-line)}

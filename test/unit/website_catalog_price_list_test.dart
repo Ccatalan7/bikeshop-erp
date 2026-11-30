@@ -280,13 +280,16 @@ void main() {
           '4) Purgado de frenos\n5) Cables, piolas y fundas nuevas',
     );
 
-    test('the heads share the word every name starts with, and a closing '
+    test(
+        'the heads share the word every name starts with, and a closing '
         'parenthesis goes under the name', () {
       final heads = catalogPlanHeads([
         basica.item.name,
         full.item.name,
       ]);
-      expect([for (final head in heads) head.kicker], [
+      expect([
+        for (final head in heads) head.kicker
+      ], [
         'Mantención',
         'Mantención',
       ]);
@@ -301,11 +304,12 @@ void main() {
         ],
         [('', 'Ajuste'), ('', 'Mantención Full')],
       );
-      expect(catalogPlanHeads(['Mantención Full']).single.name,
-          'Mantención Full');
+      expect(
+          catalogPlanHeads(['Mantención Full']).single.name, 'Mantención Full');
     });
 
-    test('each row puts on one line what each plan includes for it; a plan '
+    test(
+        'each row puts on one line what each plan includes for it; a plan '
         'without it is an empty cell', () {
       final table = CatalogPlanTable.of(
         [basica, full],
@@ -326,7 +330,9 @@ void main() {
           ),
         ],
       );
-      expect([for (final row in table.rows) row.label], [
+      expect([
+        for (final row in table.rows) row.label
+      ], [
         'Frenos y cambios',
         'Mantención de transmisión',
       ]);
@@ -352,13 +358,17 @@ void main() {
       expect(table.cellLines, 4);
     });
 
-    test('without rows each plan lists what it includes; a row no plan '
+    test(
+        'without rows each plan lists what it includes; a row no plan '
         'answers is left out', () {
       final bare = CatalogPlanTable.of([basica, full], const []);
       expect(bare.rows, isEmpty);
       expect(bare.extras[1], hasLength(5));
       expect(bare.cellLines, 5);
-      final stale = CatalogPlanTable.of([basica, full], [
+      final stale = CatalogPlanTable.of([
+        basica,
+        full
+      ], [
         CatalogPlanRow(
           label: 'Ejes',
           picks: {
@@ -369,7 +379,8 @@ void main() {
       expect(stale.rows, isEmpty);
     });
 
-    test('a row ticks and unticks a line, and the presentation keeps its '
+    test(
+        'a row ticks and unticks a line, and the presentation keeps its '
         'rows only on a price list with plans', () {
       final row = CatalogPlanRow(label: ' Frenos ')
           .toggled('b', 'Regulación de frenos y cambios')
@@ -442,6 +453,225 @@ void main() {
       expect(serviceNode('from', 1000)['offers']['lowPrice'], isNotNull);
       expect(serviceNode('quote', 0).containsKey('offers'), isFalse);
       expect(serviceNode('quote', 50000).containsKey('offers'), isFalse);
+    });
+  });
+
+  group('more tabs of plans (2026-11-30)', () {
+    // The Lo Vásquez packs sat among the shop's plans; the owner: «pon los
+    // de lo vasquez en un segundo tab».
+    CatalogPriceItem service(
+      String id,
+      String name,
+      num price,
+      String category, [
+      String description = '',
+    ]) =>
+        CatalogPriceItem(
+          id: id,
+          name: name,
+          price: price,
+          categoryId: category,
+          description: description,
+        );
+
+    final items = [
+      service('basica', 'Mantención Básica', 24990, 'mant', '1) Frenos'),
+      service('full', 'Mantención Full', 70000, 'mant', '1) Todo\n2) Más'),
+      service('completo', 'Pack Lo Vásquez: Completo', 37990, 'packs',
+          'Lo de los otros dos más una cámara.'),
+      service('puesta', 'Pack Lo Vásquez: Puesta a punto', 14990, 'packs',
+          'Frenos y cambios.'),
+      service('noche', 'Pack Lo Vásquez: Noche segura', 27990, 'packs',
+          'La puesta a punto más luces.'),
+      service('purgado', 'Purgado', 18000, 'frenos'),
+    ];
+    const names = {
+      'mant': 'Mantenciones',
+      'packs': 'Packs Lo Vásquez',
+      'frenos': 'Frenos',
+    };
+    const intros = {'packs': 'Tu bici lista para la noche del 7 al 8.'};
+    const order = {'packs': 0, 'mant': 1, 'frenos': 2};
+
+    CatalogPriceList build({List<String> tabs = const ['packs']}) =>
+        CatalogPriceList.build(
+          items: items,
+          compareCategories: (a, b) => order[a]!.compareTo(order[b]!),
+          categoryLabel: (id) => names[id] ?? '',
+          plansCategoryId: 'mant',
+          tabCategoryIds: tabs,
+        );
+
+    List<CatalogPlanTabView> views(
+      WebsiteCatalogPresentation presentation,
+      CatalogPriceList list,
+    ) =>
+        presentation.planTabViews(
+          list,
+          categoryName: (id) => names[id] ?? '',
+          categoryIntro: (id) => intros[id] ?? '',
+        );
+
+    final services = WebsiteCatalogPresentation.catalogRoot(
+      WebsiteCatalogRoot.services,
+    ).copyWith(
+      layout: WebsiteCatalogLayout.priceList,
+      plansCategoryId: 'mant',
+      planTabs: [CatalogPlanTab(categoryId: 'packs')],
+    );
+
+    test(
+        "a tab's services leave the list and go side by side, cheapest "
+        'first', () {
+      final list = build();
+      expect(list.plans.map((plan) => plan.item.id), ['basica', 'full']);
+      expect(list.tabPlans['packs']?.map((plan) => plan.item.id), [
+        'puesta',
+        'noche',
+        'completo',
+      ]);
+      expect(list.groups.map((group) => group.label), ['Frenos']);
+      expect(list.listedCount, 1);
+      expect(list.totalCount, 6);
+      // Without the tab, the packs are a group of the list again.
+      expect(
+        build(tabs: const []).groups.map((group) => group.label),
+        ['Packs Lo Vásquez', 'Frenos'],
+      );
+      // The plans' own category is never a tab.
+      expect(build(tabs: const ['mant']).tabPlans, isEmpty);
+    });
+
+    test(
+        'the tabs are the plans first, then each tab under its category '
+        'or its label; one with nothing published is not drawn', () {
+      final list = build();
+      final tabs = views(services, list);
+      expect([
+        for (final tab in tabs) tab.label
+      ], [
+        'Mantenciones',
+        'Packs Lo Vásquez',
+      ]);
+      expect(tabs.first.intro, isEmpty);
+      expect(tabs.last.intro, 'Tu bici lista para la noche del 7 al 8.');
+      expect(tabs.first.plans.length, 2);
+      expect(tabs.last.rows, isEmpty);
+      // Each pack says what it includes in one line, so the dearest of the
+      // tie is the fullest: Completo has the other two inside.
+      expect(tabs.last.fullest?.item.id, 'completo');
+      expect(
+        views(
+          services.copyWith(
+            planTabs: [
+              CatalogPlanTab(categoryId: 'packs', label: ' Lo Vásquez ')
+            ],
+          ),
+          list,
+        ).last.label,
+        'Lo Vásquez',
+      );
+      // The campaign over (its services unpublished), its tab goes.
+      final over = CatalogPriceList.build(
+        items: [
+          for (final item in items)
+            if (item.categoryId != 'packs') item,
+        ],
+        compareCategories: (a, b) => order[a]!.compareTo(order[b]!),
+        categoryLabel: (id) => names[id] ?? '',
+        plansCategoryId: 'mant',
+        tabCategoryIds: const ['packs'],
+      );
+      expect([
+        for (final tab in views(services, over)) tab.label
+      ], [
+        'Mantenciones',
+      ]);
+    });
+
+    test(
+        'the presentation keeps its tabs, once each and never the plans '
+        "own; a grid keeps none", () {
+      final restored = WebsiteCatalogPresentation.fromJson(
+        services.copyWith(
+          planTabs: [CatalogPlanTab(categoryId: 'packs', label: 'Packs')],
+        ).toJson(),
+      );
+      expect(restored.planTabs.single.categoryId, 'packs');
+      expect(restored.planTabs.single.label, 'Packs');
+      expect(restored.toJson()['plan_tabs'], [
+        {'category_id': 'packs', 'label': 'Packs'},
+      ]);
+      expect(
+        services.copyWith(planTabs: const []).toJson().containsKey('plan_tabs'),
+        isFalse,
+      );
+      final dirty = WebsiteCatalogPresentation.fromJson(const {
+        'category_id': websiteServicesCatalogPresentationId,
+        'layout': 'price_list',
+        'plans_category_id': 'mant',
+        'plan_tabs': [
+          {'category_id': 'packs'},
+          {'category_id': ' packs '},
+          {'category_id': 'mant'},
+          {'category_id': ''},
+          'not a tab',
+        ],
+      }).normalizedForOwner();
+      expect([for (final tab in dirty.planTabs) tab.categoryId], ['packs']);
+      final grid = WebsiteCatalogPresentation.fromJson(const {
+        'category_id': websiteServicesCatalogPresentationId,
+        'layout': 'grid',
+        'plan_tabs': [
+          {'category_id': 'packs'},
+        ],
+      });
+      expect(grid.planTabs, isEmpty);
+    });
+
+    test(
+        'the heads share every word the names start with, without the '
+        'colon that closes them', () {
+      final heads = catalogPlanHeads([
+        'Pack Lo Vásquez: Puesta a punto',
+        'Pack Lo Vásquez: Noche segura',
+        'Pack Lo Vásquez: Completo',
+      ]);
+      expect({for (final head in heads) head.kicker}, {'Pack Lo Vásquez'});
+      expect([
+        for (final head in heads) head.name
+      ], [
+        'Puesta a punto',
+        'Noche segura',
+        'Completo',
+      ]);
+      // Each name keeps a word of its own, and the shop's plans still share
+      // one word only.
+      expect(
+        [
+          for (final head in catalogPlanHeads([
+            'Mantención Full',
+            'Mantención Full Plus',
+          ]))
+            (head.kicker, head.name),
+        ],
+        [('Mantención', 'Full'), ('Mantención', 'Full Plus')],
+      );
+      expect(
+        [
+          for (final head in catalogPlanHeads([
+            'Mantención Básica',
+            'Mantención Semi',
+            'Mantención Full (bici rígida, frenos mecánicos)',
+          ]))
+            (head.kicker, head.name),
+        ],
+        [
+          ('Mantención', 'Básica'),
+          ('Mantención', 'Semi'),
+          ('Mantención', 'Full'),
+        ],
+      );
     });
   });
 }

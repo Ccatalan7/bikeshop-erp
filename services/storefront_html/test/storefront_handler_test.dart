@@ -2923,6 +2923,151 @@ void main() {
         );
       });
 
+      test(
+        'a second tab of plans (2026-11-30): the packs of a date apart '
+        'from the shop\'s plans, out of the list, the first tab open',
+        () async {
+          // The owner: «pon los de lo vasquez en un segundo tab».
+          const packs = 'c0000000-0000-4000-8000-0000000000a3';
+          Map<String, dynamic> withPacks(Map<String, Object?> look) {
+            final value = shell(look: look);
+            value['categories'] = [
+              ...value['categories'] as List,
+              {
+                'id': packs,
+                'name': 'Packs Lo Vásquez',
+                'parent_id': null,
+                'full_path': 'Servicio / Packs Lo Vásquez',
+                'show_on_website': false,
+                'description': 'Tu bici lista para la noche del 7 al 8.',
+                'sort_order': 0,
+              },
+            ];
+            return value;
+          }
+
+          final campaign = [
+            ...services,
+            service(
+              'Pack Lo Vásquez: Completo',
+              '7',
+              37990,
+              packs,
+              description:
+                  'La puesta a punto y las luces, más cámara y bombín.',
+            )..['website_price_mode'] = 'from',
+            service(
+              'Pack Lo Vásquez: Puesta a punto',
+              '5',
+              14990,
+              packs,
+              description: 'Frenos y cambios regulados, cadena lubricada.',
+            ),
+            service(
+              'Pack Lo Vásquez: Noche segura',
+              '6',
+              27990,
+              packs,
+              description: 'La puesta a punto más luces para ir de noche.',
+            ),
+          ];
+          Future<String> page(Map<String, Object?> look) async => (await _get(
+            _PagedReads(shell: withPacks(look), products: campaign),
+            '/servicios',
+          )).readAsString();
+
+          final html = await page({
+            'plan_tabs': [
+              {'category_id': packs},
+            ],
+          });
+          // The titles are the tabs, the first open; the heading stays for
+          // readers that skip the tabs.
+          expect(html, contains('<h2 class="pl-vh">Planes</h2>'));
+          expect(html, contains('role="tablist"'));
+          expect(
+            html,
+            contains(
+              '<button id="pl-tab-0" class="pl-tab" type="button" role="tab" '
+              'aria-selected="true" aria-controls="pl-pane-0" tabindex="0" '
+              'data-pl-tab="0">Mantenciones</button>',
+            ),
+          );
+          expect(
+            html,
+            contains(
+              '<button id="pl-tab-1" class="pl-tab" type="button" role="tab" '
+              'aria-selected="false" aria-controls="pl-pane-1" tabindex="-1" '
+              'data-pl-tab="1">Packs Lo Vásquez</button>',
+            ),
+          );
+          expect(RegExp(r'id="pl-pane-0"[^>]*hidden').hasMatch(html), isFalse);
+          expect(RegExp(r'id="pl-pane-1"[^>]*hidden').hasMatch(html), isTrue);
+          expect(
+            html,
+            contains(
+              '<p data-pl-intro="0">Para dejar la bici al día de una vez.</p>',
+            ),
+          );
+          expect(
+            html,
+            contains(
+              '<p data-pl-intro="1" hidden>Tu bici lista para la noche del 7 '
+              'al 8.</p>',
+            ),
+          );
+          expect(html, contains("querySelectorAll('[data-pl-tab]')"));
+          // The packs, cheapest first, under the words their names share;
+          // Completo has the other two inside, so it is the one marked.
+          final pane = html.substring(html.indexOf('id="pl-pane-1"'));
+          expect(
+            pane,
+            contains('<span class="pl-kick">Pack Lo Vásquez</span>'),
+          );
+          expect(
+            pane.indexOf('>Puesta a punto</a>'),
+            lessThan(pane.indexOf('>Noche segura</a>')),
+          );
+          expect(
+            RegExp(
+              r'class="pl-col hi">\s*<div class="pl-top">\s*'
+              r'<div class="pl-top-l">\s*<span class="pl-kick">Pack Lo Vásquez'
+              r'</span>\s*<span class="pl-pill">La más completa</span>\s*</div>'
+              r'\s*<h3>\s*<a aria-label="Pack Lo Vásquez: Completo"',
+            ).hasMatch(pane),
+            isTrue,
+          );
+          expect(pane, contains('Desde'));
+          // Each table marks its own fullest plan.
+          expect(RegExp('class="pl-col hi"').allMatches(html), hasLength(2));
+          // Not listed again below.
+          expect(html, isNot(contains('<h3>Packs Lo Vásquez</h3>')));
+          expect(html, contains('<h3>Frenos</h3>'));
+
+          // Without the tab the packs are a group of the list, as before.
+          final listed = await page(const {});
+          expect(listed, isNot(contains('role="tablist"')));
+          expect(listed, contains('<h2>Mantenciones</h2>'));
+          expect(listed, contains('<h3>Packs Lo Vásquez</h3>'));
+
+          // The date over and its packs unpublished, the tab goes by itself.
+          final over = await (await _get(
+            _PagedReads(
+              shell: withPacks({
+                'plan_tabs': [
+                  {'category_id': packs},
+                ],
+              }),
+              products: services,
+            ),
+            '/servicios',
+          )).readAsString();
+          expect(over, isNot(contains('role="tablist"')));
+          expect(over, contains('<h2>Mantenciones</h2>'));
+          expect(over, isNot(contains('data-pl-tab')));
+        },
+      );
+
       test('reads past the hundred the listing answers at a time', () async {
         final many = [
           for (var index = 0; index < 150; index++)

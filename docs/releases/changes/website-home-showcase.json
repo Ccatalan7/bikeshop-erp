@@ -10,17 +10,25 @@
     "web"
   ],
   "module": "website",
-  "title": "Vitrina de productos con pestañas y movimiento",
-  "summary": "El bloque de productos del sitio puede mostrar varias listas en pestañas dentro de una fila que se desliza y avanza sola, con pausa. Suma la lista «Lo más visto», que cambia en cada visita, y tarjetas renovadas.",
+  "title": "Pestañas en la vitrina de productos y en servicios",
+  "summary": "El bloque de productos del sitio puede mostrar varias listas en pestañas, en una fila que se desliza y avanza sola, con «Lo más visto» y tarjetas renovadas. En servicios, otra categoría puede ir en su propia pestaña al lado de los planes.",
   "items": [
-    "«Lo más visto» ordena por visitas desde Chile, clics, carro, ventas del local y novedad, sin llenar la fila con una sola categoría.",
+    "«Lo más visto» ordena por visitas desde Chile, clics, carro, ventas y novedad; lo que se vende con plazo de despacho ya no desaparece de los bloques.",
     "En el panel del bloque: «Varias listas en pestañas», «Mezclar en cada visita», «Avanzar solo» y «De borde a borde».",
-    "Lo que se vende con plazo de despacho ya no desaparece de los bloques de productos cuando el sitio muestra sólo lo disponible."
+    "En Servicios, «Más pestañas de planes» pone otra categoría, como los packs de una fecha, en su pestaña junto a los planes y fuera de la lista."
   ],
   "evidence": [
     {
+      "path": "lib/modules/website/catalog/catalog_services_view.dart",
+      "sha256": "e282a2d7df517fb741f058e33d1f5323b72e67107ea1e6bc55882cb242e46763"
+    },
+    {
       "path": "lib/modules/website/widgets/canvas_block.dart",
       "sha256": "d3c20f7d9a69b59f427a582af04f58b15bf58daa9eaf8d93f2c08d7faa00fcec"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/catalog_section_controls.dart",
+      "sha256": "0363534140ad1a87b79a879d626de50882ebd6127f10473cc75552ec574021cf"
     },
     {
       "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
@@ -39,12 +47,28 @@
       "sha256": "3a524506e75b5a50df158a7ddc6315f0b1fac1bd58326301d4dd9cac5bcb8167"
     },
     {
+      "path": "lib/public_store/pages/product_catalog_page.dart",
+      "sha256": "56fdefbf170269a11d2cbe673ee03536f36fc1d4d778871d0fa85c65fdfcfc2d"
+    },
+    {
       "path": "lib/public_store/services/public_inventory_service.dart",
       "sha256": "06609e60f95a2086479ec0911271997663ac6f42ac6990f1f8463b13efdbf810"
     },
     {
+      "path": "lib/public_store/widgets/catalog_price_list_view.dart",
+      "sha256": "15df7c90c0d2745de7ff5e6400b4e856ed8bb4826be5c9baf9fcaf46fc835274"
+    },
+    {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
       "sha256": "dcd0e3a0d360d8dc157f168494feeebe21794296f7ca733a14433725d607d7bd"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_catalog_presentation.dart",
+      "sha256": "6394868a26a644649a088bc3bc032191224250fda9e851b6a47ae0420e87c73f"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart",
+      "sha256": "4e92ef2181fb5ad83535fbde5ca893dac1dd89dbdae31ed78e8552435f3bbf3c"
     },
     {
       "path": "packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart",
@@ -57,6 +81,14 @@
     {
       "path": "services/storefront_html/lib/src/block_product_picks.dart",
       "sha256": "35691a2a8dd18a4760c44887de0414af99589b0774073c6755ffe37698d50bdd"
+    },
+    {
+      "path": "services/storefront_html/lib/src/catalog_page_model.dart",
+      "sha256": "67e5c787ace3c2083398ef720eb9e4be4eeb8858e20bdcf0b4f5701f6f1fa907"
+    },
+    {
+      "path": "services/storefront_html/lib/src/catalog_price_list_view.dart",
+      "sha256": "8988ed600d6899c73dcac6eb068f61e24dd688e770a32d76775342133c0811aa"
     },
     {
       "path": "services/storefront_html/lib/src/editor_page_model.dart",

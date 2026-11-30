@@ -438,8 +438,8 @@ class _ServicesPagePreview extends StatelessWidget {
       compareCategories: compareCategories,
       categoryLabel: (id) => categories[id]?.name ?? '',
       plansCategoryId: presentation.plansCategoryId,
+      tabCategoryIds: [for (final tab in presentation.planTabs) tab.categoryId],
     );
-    final plans = categories[presentation.plansCategoryId];
     return Theme(
       data: catalogStoreTheme(context),
       child: CatalogPriceListView(
@@ -451,9 +451,11 @@ class _ServicesPagePreview extends StatelessWidget {
         intro: presentation.heroDescription.trim(),
         heroImageUrl: presentation.heroImageUrl.trim(),
         rootLabel: 'Servicios',
-        plansTitle: plans?.name ?? '',
-        plansIntro:
-            controller.categoryText(presentation.plansCategoryId).trim(),
+        planTabs: presentation.planTabViews(
+          list,
+          categoryName: (id) => categories[id]?.name ?? '',
+          categoryIntro: controller.categoryText,
+        ),
       ),
     );
   }

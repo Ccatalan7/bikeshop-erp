@@ -245,6 +245,7 @@ class WebsiteCatalogPresentation {
     this.heroShowRating = false,
     String plansCategoryId = '',
     List<CatalogPlanRow> planRows = const [],
+    List<CatalogPlanTab> planTabs = const [],
     String closingTitle = '',
     String closingText = '',
     this.closingAction,
@@ -254,6 +255,7 @@ class WebsiteCatalogPresentation {
     String landingsLabel = '',
   }) : plansCategoryId = plansCategoryId.trim(),
        planRows = List<CatalogPlanRow>.unmodifiable(planRows),
+       planTabs = List<CatalogPlanTab>.unmodifiable(planTabs),
        landingsLabel = landingsLabel.trim(),
        landings = List<WebsiteCatalogLanding>.unmodifiable(landings),
        closingTitle = closingTitle.trim(),
@@ -320,6 +322,40 @@ class WebsiteCatalogPresentation {
   /// The rows the plans are compared by, in order (2026-11-18): each says
   /// which line of each plan's «qué incluye» goes on it ([CatalogPlanTable]).
   final List<CatalogPlanRow> planRows;
+
+  /// More tabs of plans next to [plansCategoryId]'s, in order (2026-11-30):
+  /// each a category whose services go side by side, out of the list.
+  final List<CatalogPlanTab> planTabs;
+
+  /// The plans section's tabs as the page draws them: [plansCategoryId]'s
+  /// plans first, compared by [planRows], then each of [planTabs] that has
+  /// something published, under its label or its category's name. One tab
+  /// is drawn as the plans' title; none, no section.
+  List<CatalogPlanTabView> planTabViews(
+    CatalogPriceList list, {
+    required String Function(String categoryId) categoryName,
+    required String Function(String categoryId) categoryIntro,
+  }) => [
+    if (list.plans.isNotEmpty)
+      CatalogPlanTabView(
+        categoryId: plansCategoryId,
+        label: categoryName(plansCategoryId).trim(),
+        intro: categoryIntro(plansCategoryId).trim(),
+        plans: list.plans,
+        rows: planRows,
+      ),
+    for (final tab in planTabs)
+      if (list.tabPlans[tab.categoryId] case final plans?
+          when plans.isNotEmpty)
+        CatalogPlanTabView(
+          categoryId: tab.categoryId,
+          label: tab.label.isNotEmpty
+              ? tab.label
+              : categoryName(tab.categoryId).trim(),
+          intro: categoryIntro(tab.categoryId).trim(),
+          plans: plans,
+        ),
+  ];
 
   /// The closing band after the list: a title, a line and a button.
   final String closingTitle;
@@ -486,6 +522,13 @@ class WebsiteCatalogPresentation {
           for (final raw in rawRows.whereType<Map>())
             CatalogPlanRow.fromJson(Map<String, dynamic>.from(raw)),
       ],
+      planTabs: [
+        if (json['plan_tabs'] case final List rawTabs)
+          for (final raw in rawTabs.whereType<Map>())
+            if (CatalogPlanTab.fromJson(Map<String, dynamic>.from(raw))
+                case final tab when tab.categoryId.isNotEmpty)
+              tab,
+      ],
       closingTitle: json['closing_title']?.toString() ?? '',
       closingText: json['closing_text']?.toString() ?? '',
       closingAction: _actionFromJson(json['closing_action']),
@@ -548,6 +591,9 @@ class WebsiteCatalogPresentation {
     if (landingsLabel.isNotEmpty) 'landings_label': landingsLabel,
     if (planRows.isNotEmpty)
       'plan_rows': [for (final row in planRows) row.toJson()],
+    // Written only when there is one (2026-11-30), as the rows.
+    if (planTabs.isNotEmpty)
+      'plan_tabs': [for (final tab in planTabs) tab.toJson()],
   };
 
   WebsiteCatalogPresentation copyWith({
@@ -579,6 +625,7 @@ class WebsiteCatalogPresentation {
     bool? heroShowRating,
     String? plansCategoryId,
     List<CatalogPlanRow>? planRows,
+    List<CatalogPlanTab>? planTabs,
     String? closingTitle,
     String? closingText,
     WebsiteActionValue? closingAction,
@@ -619,6 +666,7 @@ class WebsiteCatalogPresentation {
       heroShowRating: heroShowRating ?? this.heroShowRating,
       plansCategoryId: plansCategoryId ?? this.plansCategoryId,
       planRows: planRows ?? this.planRows,
+      planTabs: planTabs ?? this.planTabs,
       closingTitle: closingTitle ?? this.closingTitle,
       closingText: closingText ?? this.closingText,
       closingAction: clearClosingAction
@@ -662,6 +710,7 @@ class WebsiteCatalogPresentation {
               heroShowRating ||
               plansCategoryId.isNotEmpty ||
               planRows.isNotEmpty ||
+              planTabs.isNotEmpty ||
               hasClosing
           ? copyWith(
               layout: WebsiteCatalogLayout.grid,
@@ -669,6 +718,7 @@ class WebsiteCatalogPresentation {
               heroShowRating: false,
               plansCategoryId: '',
               planRows: const [],
+              planTabs: const [],
               closingTitle: '',
               closingText: '',
               clearClosingAction: true,
@@ -717,6 +767,8 @@ class WebsiteCatalogPresentation {
       plansCategoryId: plansCategoryId.trim(),
       // Rows compare the plans: without plans there is nothing to compare.
       planRows: plansCategoryId.trim().isEmpty ? const [] : planRows,
+      // Each more tab is a category once, never the plans' own.
+      planTabs: _cleanPlanTabs(planTabs, plansCategoryId.trim()),
       closingTitle: closingTitle.trim(),
       closingText: closingText.trim(),
       closingAction: _completeAction(closingAction),
@@ -733,6 +785,20 @@ class WebsiteCatalogPresentation {
           href: action.href.trim(),
           variant: action.variant,
         );
+}
+
+List<CatalogPlanTab> _cleanPlanTabs(
+  List<CatalogPlanTab> tabs,
+  String plansCategoryId,
+) {
+  final seen = <String>{};
+  return [
+    for (final tab in tabs)
+      if (tab.categoryId.isNotEmpty &&
+          tab.categoryId != plansCategoryId &&
+          seen.add(tab.categoryId))
+        tab,
+  ];
 }
 
 bool _sameLandings(

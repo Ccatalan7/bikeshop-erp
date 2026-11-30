@@ -261,7 +261,8 @@ void main() {
             plans: [
               plan('basica', 'Mantención Básica',
                   '1) Cambio de piolas\n2) Ajuste de cambios'),
-              plan('full', 'Mantención Full', '1) Desarme\n2) Ajuste de cambios'),
+              plan('full', 'Mantención Full',
+                  '1) Desarme\n2) Ajuste de cambios'),
             ],
             offersPriceList: true,
           ),
@@ -305,6 +306,86 @@ void main() {
             'Ajuste de cambios.'),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'more tabs of plans are a category each, named or not, and leave '
+        'with a tap (2026-11-30)', (tester) async {
+      final canvas = _canvas();
+      final provider = WebsiteEditModeProvider()
+        ..enterEditMode(
+          const <Map<String, dynamic>>[],
+          const <String, dynamic>{},
+          pageSlug: 'servicios',
+        )
+        ..publishCatalogCanvas(
+          WebsiteCatalogCanvasContext(
+            saved: canvas.saved,
+            rootLabel: canvas.rootLabel,
+            noun: canvas.noun,
+            itemCount: canvas.itemCount,
+            groupCount: canvas.groupCount,
+            planCount: canvas.planCount,
+            categories: const [
+              WebsiteCatalogCanvasCategory(
+                id: 'mantenciones',
+                name: 'Mantenciones',
+                itemCount: 4,
+              ),
+              WebsiteCatalogCanvasCategory(
+                id: 'packs',
+                name: 'Packs Lo Vásquez',
+                itemCount: 3,
+              ),
+              WebsiteCatalogCanvasCategory(
+                id: 'frenos',
+                name: 'Frenos',
+                itemCount: 8,
+              ),
+            ],
+            offersPriceList: true,
+          ),
+          publisher: _publisher,
+        )
+        ..selectBlock(_id(WebsiteCatalogSection.plans));
+      addTearDown(provider.dispose);
+      await pump(tester, provider);
+      List<CatalogPlanTab> tabs() =>
+          provider.effectiveCatalogPresentation(_saved()).planTabs;
+
+      await tester.tap(find.text('Más pestañas de planes'));
+      await tester.pumpAndSettle();
+      final add = find.byKey(const ValueKey('catalog-plan-tab-add'));
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      // The first category that is not the plans' own nor a tab already.
+      expect(tabs().single.categoryId, 'packs');
+      expect(tabs().single.label, isEmpty);
+      expect(find.text('Packs Lo Vásquez · 3 servicios'), findsOneWidget);
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('catalog-plan-tab-label-0')),
+          matching: find.byType(TextFormField),
+        ),
+        'Lo Vásquez',
+      );
+      await tester.pump();
+      expect(tabs().single.label, 'Lo Vásquez');
+      expect(
+        provider.effectiveCatalogPresentation(_saved()).toJson()['plan_tabs'],
+        [
+          {'category_id': 'packs', 'label': 'Lo Vásquez'},
+        ],
+      );
+
+      final remove = find.byKey(const ValueKey('catalog-plan-tab-remove-0'));
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(tabs(), isEmpty);
       expect(tester.takeException(), isNull);
     });
 
@@ -393,8 +474,11 @@ void main() {
                 intro: shown.heroDescription,
                 heroImageUrl: '',
                 rootLabel: 'Servicios',
-                plansTitle: 'Mantenciones',
-                plansIntro: '',
+                planTabs: shown.planTabViews(
+                  list(),
+                  categoryName: (_) => 'Mantenciones',
+                  categoryIntro: (_) => '',
+                ),
                 editing: editing,
               ),
             ),

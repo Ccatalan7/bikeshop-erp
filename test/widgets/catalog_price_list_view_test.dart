@@ -64,26 +64,42 @@ void main() {
         plansCategoryId: plans,
       );
 
+  /// The plans' tabs as the pages give them: the plan category's name and
+  /// description.
+  List<CatalogPlanTabView> tabsOf(
+    WebsiteCatalogPresentation shown,
+    CatalogPriceList built, {
+    Map<String, String> intros = const {
+      plans: 'Para dejar la bici al día de una vez.',
+    },
+  }) =>
+      shown.planTabViews(
+        built,
+        categoryName: (id) => names[id] ?? '',
+        categoryIntro: (id) => intros[id] ?? '',
+      );
+
   Widget view({
     String initialQuery = '',
     bool Function(String href)? isActionShown,
     List<String>? opened,
-  }) =>
-      CatalogPriceListView(
-        presentation: presentation,
-        list: list(),
-        title: presentation.heroTitle,
-        intro: 'Con su precio, IVA incluido.',
-        heroImageUrl: '',
-        rootLabel: 'Servicios',
-        plansTitle: 'Mantenciones',
-        plansIntro: 'Para dejar la bici al día de una vez.',
-        rating: const CatalogPriceListRating(4.4, 36),
-        initialQuery: initialQuery,
-        isActionShown: isActionShown,
-        onOpenItem: opened?.add,
-        onAction: opened == null ? null : (action) => opened.add(action.href),
-      );
+  }) {
+    final built = list();
+    return CatalogPriceListView(
+      presentation: presentation,
+      list: built,
+      title: presentation.heroTitle,
+      intro: 'Con su precio, IVA incluido.',
+      heroImageUrl: '',
+      rootLabel: 'Servicios',
+      planTabs: tabsOf(presentation, built),
+      rating: const CatalogPriceListRating(4.4, 36),
+      initialQuery: initialQuery,
+      isActionShown: isActionShown,
+      onOpenItem: opened?.add,
+      onAction: opened == null ? null : (action) => opened.add(action.href),
+    );
+  }
 
   Future<List<String>> pump(
     WidgetTester tester, {
@@ -140,8 +156,7 @@ void main() {
                   intro: '',
                   heroImageUrl: '',
                   rootLabel: 'Servicios',
-                  plansTitle: 'Mantenciones',
-                  plansIntro: '',
+                  planTabs: tabsOf(compared, list(), intros: const {}),
                 ),
               ),
             ),
@@ -282,4 +297,126 @@ void main() {
     expect(find.text('Centrado de rueda'), findsOneWidget);
     expect(find.text('Purgado de frenos'), findsNothing);
   });
+
+  testWidgets(
+    'a second tab of plans (2026-11-30): the campaign\'s packs apart from '
+    'the shop\'s plans, out of the list, one tab open at a time',
+    (tester) async {
+      // The owner: «pon los de lo vasquez en un segundo tab».
+      const packs = 'packs';
+      final tabbed = presentation.copyWith(
+        planTabs: [CatalogPlanTab(categoryId: packs)],
+      );
+      final built = CatalogPriceList.build(
+        items: [
+          ...list().plans.map((plan) => plan.item),
+          for (final group in list().groups) ...group.items,
+          const CatalogPriceItem(
+            id: 'puesta',
+            name: 'Pack Lo Vásquez: Puesta a punto',
+            price: 14990,
+            categoryId: packs,
+            description: 'Frenos, cambios y aprietes.',
+          ),
+          const CatalogPriceItem(
+            id: 'completo',
+            name: 'Pack Lo Vásquez: Completo',
+            price: 37990,
+            priceMode: 'from',
+            categoryId: packs,
+            description: 'Lo del pack más luces, cámara y bombín.',
+          ),
+        ],
+        compareCategories: (a, b) => (order[a] ?? 0).compareTo(order[b] ?? 0),
+        categoryLabel: (id) =>
+            id == packs ? 'Packs Lo Vásquez' : names[id] ?? '',
+        plansCategoryId: plans,
+        tabCategoryIds: const [packs],
+      );
+      Future<void> show(Size size) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: CatalogPriceListView(
+                  presentation: tabbed,
+                  list: built,
+                  title: tabbed.heroTitle,
+                  intro: '',
+                  heroImageUrl: '',
+                  rootLabel: 'Servicios',
+                  planTabs: tabbed.planTabViews(
+                    built,
+                    categoryName: (id) =>
+                        id == packs ? 'Packs Lo Vásquez' : names[id] ?? '',
+                    categoryIntro: (id) => id == packs
+                        ? 'Tu bici lista para la noche del 7 al 8.'
+                        : 'Para dejar la bici al día de una vez.',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      addTearDown(tester.view.reset);
+      await show(const Size(1280, 3200));
+      final first = find.byKey(const ValueKey<String>('catalog-plan-tab-0'));
+      final second = find.byKey(const ValueKey<String>('catalog-plan-tab-1'));
+      expect(
+        find.descendant(of: first, matching: find.text('MANTENCIONES')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: second, matching: find.text('PACKS LO VÁSQUEZ')),
+        findsOneWidget,
+      );
+      // The packs are no group of the list: their name is only the tab's.
+      expect(find.text('PACKS LO VÁSQUEZ'), findsOneWidget);
+      expect(find.text('BÁSICA'), findsOneWidget);
+      expect(find.text('PUESTA A PUNTO'), findsNothing);
+      expect(
+        find.text('Para dejar la bici al día de una vez.'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(first),
+        matchesSemantics(
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: true,
+          isInMutuallyExclusiveGroup: true,
+          isFocusable: true,
+          hasFocusAction: true,
+          hasTapAction: true,
+          label: 'MANTENCIONES',
+        ),
+      );
+
+      await tester.tap(second);
+      await tester.pump();
+      expect(find.text('BÁSICA'), findsNothing);
+      // The words the packs' names share go above; the rest is the name.
+      expect(find.text('PACK LO VÁSQUEZ'), findsNWidgets(2));
+      expect(find.text('PUESTA A PUNTO'), findsOneWidget);
+      expect(find.text('COMPLETO'), findsOneWidget);
+      expect(
+          find.text('Tu bici lista para la noche del 7 al 8.'), findsOneWidget);
+      expect(find.text('Para dejar la bici al día de una vez.'), findsNothing);
+      // Completo has the other inside: one line each, the dearest marked.
+      expect(find.text('LA MÁS COMPLETA'), findsOneWidget);
+      expect(find.textContaining('Desde'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // On a phone the tabs stay and the open one keeps its plans.
+      await show(const Size(390, 5000));
+      expect(find.text('PUESTA A PUNTO'), findsOneWidget);
+      expect(tester.getSize(second).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

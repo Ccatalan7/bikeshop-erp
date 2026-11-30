@@ -700,6 +700,7 @@ class _CatalogSectionControls extends StatelessWidget {
           ),
         ],
       ),
+      _planTabsSection(value, categories, selected, stage),
       if (selected.isNotEmpty && (canvas?.plans.length ?? 0) > 1)
         _CollapsibleSection(
           title: 'Filas para comparar',
@@ -723,6 +724,108 @@ class _CatalogSectionControls extends StatelessWidget {
                 'en qué fila va cada cosa.',
       ),
     ];
+  }
+
+  /// More tabs of plans next to the plan category's (2026-11-30): each a
+  /// category of services side by side, named or with its category's name.
+  /// For what lasts a while, like the Lo Vásquez packs: a tab whose
+  /// services stop being published leaves by itself.
+  Widget _planTabsSection(
+    WebsiteCatalogPresentation value,
+    List<WebsiteCatalogCanvasCategory> categories,
+    String plansCategoryId,
+    ValueChanged<WebsiteCatalogPresentation> stage,
+  ) {
+    final tabs = value.planTabs;
+    String label(WebsiteCatalogCanvasCategory category) =>
+        '${category.name} · ${category.itemCount} '
+        '${category.itemCount == 1 ? 'servicio' : 'servicios'}';
+    bool taken(String id) =>
+        id == plansCategoryId || tabs.any((tab) => tab.categoryId == id);
+    final available = [
+      for (final category in categories)
+        if (!taken(category.id)) category,
+    ];
+    void write(List<CatalogPlanTab> next) =>
+        stage(value.copyWith(planTabs: next));
+    return _CollapsibleSection(
+      title: 'Más pestañas de planes',
+      icon: Icons.tab_outlined,
+      initiallyExpanded: tabs.isNotEmpty,
+      children: [
+        for (final (index, tab) in tabs.indexed) ...[
+          if (index > 0) const SizedBox(height: 16),
+          KeyedSubtree(
+            key: ValueKey('catalog-plan-tab-category-$index'),
+            child: _EditorDropdown(
+              label: 'Pestaña ${index + 2}: categoría',
+              value: tab.categoryId,
+              options: [
+                for (final category in categories)
+                  if (category.id == tab.categoryId || !taken(category.id))
+                    (category.id, label(category)),
+                if (!categories.any(
+                  (category) => category.id == tab.categoryId,
+                ))
+                  (tab.categoryId, 'Categoría sin servicios publicados'),
+              ],
+              onChanged: (id) => write([
+                for (final (k, each) in tabs.indexed)
+                  k == index ? each.copyWith(categoryId: id) : each,
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _EditorTextField(
+            key: ValueKey('catalog-plan-tab-label-$index'),
+            label: 'Nombre de la pestaña',
+            value: tab.label,
+            hint: categories
+                    .where((category) => category.id == tab.categoryId)
+                    .firstOrNull
+                    ?.name ??
+                'El nombre de la categoría',
+            onChanged: (text) => write([
+              for (final (k, each) in tabs.indexed)
+                k == index ? each.copyWith(label: text) : each,
+            ]),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: ValueKey('catalog-plan-tab-remove-$index'),
+              onPressed: () => write([
+                for (final (k, each) in tabs.indexed)
+                  if (k != index) each,
+              ]),
+              icon: const Icon(Icons.close_rounded, size: 16),
+              label: const Text('Quitar esta pestaña'),
+            ),
+          ),
+        ],
+        if (available.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('catalog-plan-tab-add'),
+              onPressed: () => write([
+                ...tabs,
+                CatalogPlanTab(categoryId: available.first.id),
+              ]),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Agregar una pestaña'),
+            ),
+          ),
+        const SizedBox(height: 8),
+        const _CatalogHelp(
+          'Cada pestaña muestra los servicios de su categoría en columnas, '
+          'al lado de los planes, y no se repiten en la lista de abajo. '
+          'Sirve para lo que dura un tiempo, como los packs de una fecha: '
+          'cuando sus servicios dejan de publicarse, la pestaña desaparece '
+          'sola.',
+        ),
+      ],
+    );
   }
 
   List<Widget> _list(
