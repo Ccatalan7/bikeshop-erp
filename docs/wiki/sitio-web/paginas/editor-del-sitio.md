@@ -437,27 +437,54 @@ las guías. Las etiquetas sobre los títulos («Preguntas frecuentes») y los
 íconos de cada fila siguen siendo contenido del editor; si sobran, se quitan
 editando la guía.
 
-**Lo que abre una guía, pantalla por pantalla (2026-11-29, en local).** El
+**Una guía que parte con un carrusel abre con él (2026-11-29, en local).** El
 dueño pidió que las imágenes hechas para Instagram de «En bici a Lo Vásquez»
 (la ruta, qué llevar, frenos) fueran «un header carrusel por lo menos en
-mobile», porque la guía se ve «tan pobre visualmente» `[Dueño 2026-11-29]`. El
-editor ya lo sabía hacer: un bloque Carrusel al principio de la página, con su
-visibilidad sólo en teléfono, y cada diapositiva un lienzo con una capa de
-imagen. Lo que faltaba era del servidor: un bloque que la tienda dibuja sólo
-en algunos anchos (`data-bands`) sigue en el documento en los demás, oculto, y
-la regla que pega la ruta al encabezado contaba el primer bloque **del
-documento**. Con el carrusel de teléfono delante, la ruta bajaba 48 px en
-tableta y escritorio, y el carrusel quedaba 48 px bajo el título. Ahora cada
-ancho pregunta cuál es el primer bloque que se dibuja ahí (`guideLeadCss`,
-`:nth-child(1 of …)` dentro de la consulta de cada banda), y una ruta o un
-carrusel que abre la guía va pegado al encabezado. Comprobado comparando la
-guía en 1440 y 768 px antes y después: iguales `[Repo 2026-11-29]`.
+mobile», porque la guía se ve «tan pobre visualmente» `[Dueño 2026-11-29]`. La
+primera versión lo dejó bajo el título, como primer bloque. Su respuesta al
+verla: «lo primero que tiene que verse es el carrusel, es más, tendrá el
+sticky header también, para que no tengas que poner Viñabike de forma manual,
+sino que el header lo integre solito» `[Dueño 2026-11-29]`. Costó una vuelta
+completa: «header carrusel» era literal, arriba de todo y con el encabezado
+encima, como la portada.
+
+La regla quedó en la tienda, para cualquier guía `[Repo 2026-11-29]`:
+
+- Los carruseles con que parte una guía (`guideOpeningCount`) se dibujan
+  **arriba del título**, en `.guide-open`, y el encabezado del sitio flota
+  sobre ellos como sobre el primer bloque de la portada: transparente, con su
+  velo y el logo en blanco mientras la página está arriba; pintado y fijo al
+  bajar 50 px. Una guía que parte con otra cosa abre con su título, como
+  siempre.
+- Flota sólo en los anchos donde un visitante ve el carrusel
+  (`guideOpeningBands`). Con un carrusel de sólo teléfono, el encabezado lleva
+  `over-b` y sus reglas van dentro de la consulta de esa banda
+  (`floatingHeaderCssAt`, las mismas de `over`); en tableta y escritorio la
+  guía queda igual que antes. La primera imagen se pide por adelantado sólo
+  en esos anchos (`preloadImageMedia`).
+- En el editor no hay nada nuevo: es poner un bloque Carrusel primero en la
+  guía y elegir en qué pantallas se ve. Una imagen pensada para ir ahí no
+  lleva logo (lo pone el encabezado) y deja libres arriba los 68 px del
+  encabezado del teléfono.
+- De paso: la regla que pega la ruta al título contaba el primer bloque **del
+  documento**, y un bloque que se dibuja sólo en algunos anchos
+  (`data-bands`) sigue en el documento en los demás, oculto: la ruta bajaba
+  48 px. Ahora cada ancho mira su primer bloque dibujado (`guideLeadCss`).
+
+Comprobado en local con los bloques reales de la guía: en 390 px el carrusel
+parte en 0 bajo el encabezado transparente, y al bajar el encabezado queda
+blanco y fijo; en 768 y 1440 px la página es la de hoy, y sus imágenes no se
+descargan.
 
 - **El carrusel de la guía** está escrito como parche revisable
   (`scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.md`, con su
-  `apply`, `rollback` y `validate`): tres diapositivas de 390 × 531,5, la
+  `apply`, `rollback` y `validate`): tres diapositivas de 390 × 551, la
   imagen arriba y una franja del color de sus cerros abajo para el contador;
-  no avanza solo; se mueve con el dedo o las barras. **Sin publicar: espera
+  no avanza solo; se mueve con el dedo o las barras. Las imágenes son las
+  piezas de Instagram vueltas a dibujar desde el tablero para la página
+  (1080 × 1404): sin el logo, con 54 px más de cielo arriba (la pieza crece,
+  y el cielo, el dibujo y el texto bajan lo mismo) y la última sin la línea
+  «vinabike.cl/guias», porque ya se está en la guía. **Sin publicar: espera
   la palabra del dueño.** Escritorio queda por decidir.
 - **Cómo se miró sin escribir en producción:** `EditorDraftReads` dibuja una
   página con los bloques que se le pasan, con el motor y los datos reales.
