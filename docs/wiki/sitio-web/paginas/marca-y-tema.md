@@ -861,20 +861,40 @@ de ancho (1 px de pantalla es 1 px de la historia):
 - **Dos imágenes:** la historia sin botón (`historia.html`, 1080 × 1920) y el
   botón (`boton.html`, 556 × 146). En la historia va sólo lo que asoma
   detrás: la placa roja, corrida 13 px a la derecha y 15 abajo.
-- **El sticker de foto entra a la mitad del ancho** (540 px) y la app le
-  redondea las esquinas con un radio del 9,33 % de su ancho (56 px a 600 de
-  ancho). No respeta una forma propia: el botón se dibuja como un rectángulo
-  lleno y la esquina la pone Instagram. La placa de la historia lleva ese
-  mismo radio.
+- **El sticker de foto respeta la transparencia del PNG:** un botón con forma
+  propia (inclinado, con sus esquinas) sale tal cual, sin caja alrededor. A
+  una imagen opaca la app le redondea las esquinas con un radio del 9,33 % de
+  su ancho (56 px a 600 de ancho), y así salió el botón blanco de «Prepara
+  tus regalos», con la placa de la historia dibujada a ese radio. Entra a la
+  mitad del ancho (540 px).
 - **El sticker de enlace** «Ver bicicletas» mide 543 × 116. El botón lo tapa
   entero, esquinas incluidas: a 600 × 158 le sobran 30 px a cada lado y 21
   arriba y abajo. Su texto se escribe con sentido aunque no se vea: lo lee un
   lector de pantalla y define el ancho de la zona que se toca.
-- **Un solo llamado:** en la pieza no queda otro botón dibujado.
+- **Un solo llamado:** lo que se toca es el único botón de la pieza. Si la
+  historia ya traía uno dibujado, el sticker de foto es ese mismo botón,
+  puesto exactamente encima.
 - Zonas: nada que se toque o se lea en los 250 px de arriba ni bajo los
   1.580 px (la barra de respuesta); la imagen sí puede seguir hasta ~1.720.
 - Los materiales de un slide del inicio (el bosque, la bici) salen del lienzo
   y del repositorio (`assets/images/campaigns/inicio-2026-11/`).
+
+**Lo Vásquez, rehecha con su propio botón.** «Sí bro, rehazla, hazle un botón
+ad hoc a esa historia» `[Dueño 2026-11-29]`. El botón de amanecer que la pieza
+ya traía dibujado (el de la portada) pasó a ser el enlace: se dibujó solo, en
+un PNG transparente (`boton.html`, 800 × 144), y se puso en la app encima del
+dibujado, a su mismo tamaño; debajo, el sticker de enlace achicado al 80 %
+para que cupiera entero. La anterior, con la pastilla blanca sobre los
+cerros, se borró con su sí.
+
+**Una historia publicada no se edita.** Para cambiarle el botón hay que
+subirla de nuevo y borrar la anterior; la nueva parte de cero en vistas.
+Después de las dos rehechas, el dueño: «¿por qué rehiciste ambas y borraste
+las antiguas? ¿no se podía simplemente editar las originales?»
+`[Dueño 2026-11-29]`. No se puede, y había que decírselo antes de proponer
+rehacerlas, no después. Antes de borrar se leen los números de la historia
+(«Activity» › «Stories Insights»), porque se van con ella: la de Lo Vásquez
+anterior llevaba 98 personas, 129 vistas y 7 toques al enlace en cinco horas.
 
 **Desde el computador (Meta Business Suite)** `[IG 2026-11-29]`, observado en
 el editor sin publicar:

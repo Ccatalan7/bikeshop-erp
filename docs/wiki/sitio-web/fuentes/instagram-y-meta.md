@@ -32,6 +32,9 @@ no es documentación de Meta.
 | 2026-11-29 | app de Instagram 457 en el teléfono del dueño (Android), editor de historias | bandeja de stickers con «Link Sticker» y «Photo sticker»; el de enlace mide 543 × 116 px con «Ver bicicletas» en una pantalla de 1080; el de foto entra a 540 px de ancho, con las esquinas redondeadas por la app (radio 9,33 % del ancho), y queda encima del que se puso antes |
 | 2026-11-29 | historia publicada desde la app, vista en la cuenta del negocio | un sticker de foto que tapa el de enlace no le quita el toque: tocar ahí ofrece «Visit Link» con la dirección |
 | 2026-11-29 | app de Instagram, menú «More» de una historia propia | «Delete» pide confirmar y deja la historia 24 horas en «Recently deleted» (30 días si estaba archivada) |
+| 2026-11-29 | app de Instagram, sticker de foto con un PNG transparente | la transparencia se respeta: un botón inclinado sale con su forma, sin caja ni sombra; el redondeo de esquinas sólo se nota en una imagen opaca |
+| 2026-11-29 | app de Instagram, menú «More» de una historia propia | no hay «editar»: Delete, Archive, Save photo, Send to, Highlight, Edit AI label, Share, ajustes y comentarios. Cambiar el enlace es subirla de nuevo |
+| 2026-11-29 | app de Instagram, «Activity» › «Stories Insights» | por historia: espectadores, vistas, interacciones, «Link clicks» y navegación (adelante, salieron, siguiente historia, atrás). Lo Vásquez con la pastilla blanca, a 5 horas: 98 personas, 129 vistas, 7 toques al enlace, 1 me gusta, 23 salidas. Bicis de niños con botón propio, a 45 minutos: 38 personas, 43 vistas, sin toques al enlace todavía |
 
 ## Guías leídas (2026-11-29)
 

@@ -64,6 +64,7 @@ permiso.
 | 2026-11-24 | Base | reseñas 44 (4,6), 43 el 15-nov; pedidos de reseña por WhatsApp del 5 al 24-nov: 42 enviados y 14 omitidos, 17 de ellos desde el 15-nov, que trajeron una sola reseña. Pedidos web reales: siguen 2, el último WEB-26-00022 del 11-nov. Informe actualizado en el mismo artifact |
 | 2026-11-28 | GA4 (interfaz, 21→29-nov, todo el sitio), Search Console y base | Las bicis de niño a una semana de publicadas. Categoría «Bicicletas»: 13 vistas de 10 personas (Santiago 4, Viña del Mar 4, Los Ángeles 2, Maipú 1, Mendoza 1, Seattle 1), unos 10 s cada una; ninguna visita empezó ahí: llegaron por el menú, en visitas que venían de Google (8 vistas, 7 personas), ChatGPT (3) y Bing (2). «Bicicletas para niños»: 0. Las 11 fichas: 1 vista (Crown aro 24 gris, Los Ángeles, 1 min 31 s). Ninguna bici al carro y ningún pedido web desde el 21-nov. Search Console (21→27-nov): 10 apariciones y 0 clics (categoría 4, Crown 24 roja 4, Chipmunk 12 azul 1, Freestyle 16 roja 1). Indexación: «Bicicletas» indexada (leída el 22-nov, «sin sitemap de referencia»), «Bicicletas para niños» «URL is unknown to Google», 5 de 11 fichas indexadas (una por modelo) y 6 «descubiertas, sin indexar». La causa, en [seo-tecnico](../paginas/seo-tecnico.md#trampas) |
 | 2026-11-29 | Search Console (interfaz) | Sitemap reenviado tras publicar el arreglo: «Success», leído el mismo día, 1.395 páginas descubiertas (1.387 el 28-nov). Indexación pedida y aceptada para `/productos/categoria/bicicletas-para-ninos` y seis fichas de Royal Baby (Crown 24 gris, Crown 20 gris y verde, Freestyle 16 amarilla y azul, Chipmunk 12 rosa); antes del pedido, tres decían «URL is unknown to Google» y cuatro «Discovered - currently not indexed» |
+| 2026-11-29 (noche) | Search Console (inspección de URL, `web_presence_urls`), GA4 e Instagram | A horas de pedir la indexación: «Bicicletas para niños» pasó de «URL is unknown to Google» a indexada (leída el 29-nov 05:23) y las fichas de Royal Baby de 5 a 9 de 11 indexadas (faltan Freestyle 16 amarilla, «unknown», y azul, «discovered»). Guía de Lo Vásquez: indexada (leída el 27-nov) y con 34 apariciones el 28-nov en el puesto 6,2, sin clics; las bicis de niño suman 16 apariciones del 23 al 28-nov (Crown 24 roja 9, puesto 7,2). GA4 procesado, 17→29-nov: la guía 13 vistas de 9 personas (Google 7 vistas de 3, directo 3, ChatGPT 2, Bing 1); «Bicicletas para niños» 0; «Bicicletas» 13 vistas de 10 personas, igual que el 28-nov. Las historias de Instagram de esa tarde todavía no aparecen procesadas (ninguna fila `instagram / social`; sí `ig / social`, el enlace de la biografía: 13 vistas de 5 personas del 27 al 30-nov). En vivo, a las 00:23 del 30-nov de Chile: 4 personas en 30 minutos, 4 vistas de la guía, 2 de «Bicicletas para niños» y 2 de la portada; de las 4, una es de Dublín (el revisor de enlaces de Meta) y otra de Seattle (el dueño). Instagram cuenta 7 toques al enlace de la primera historia de Lo Vásquez en 5 horas |
 
 Las cifras de la base del informe «Viñabike en Google» salen de
 `scripts/knowledge/informe_google.sql`: ventanas, meses, semanas, indexación,
@@ -96,6 +97,13 @@ crecieron» y «Qué páginas traen los clics» salía con «—», porque el ar
   con Google del portal `/cuenta`, no otro sitio que enlace (15 sesiones del
   14-oct al 10-nov). Se saca con la lista de referencias no deseadas del flujo
   web, un ajuste de la cuenta de Analytics que decide el dueño.
+- **GA4, lo que llega de una historia de Instagram (2026-11-29):** el mismo
+  día no está en los informes; sólo se ve en «Tiempo real». Ahí, una visita
+  desde **Dublín** minutos después de publicar es el revisor de enlaces de
+  Meta, no un cliente, y Seattle es el dueño probando el botón. Lo que se
+  compara al día siguiente es `instagram / social` (el enlace de las
+  historias, con `utm_campaign`) contra los «Link clicks» que cuenta
+  Instagram; `ig / social` es el enlace de la biografía.
 - **GA4, compras de hoy:** el informe «Hoy» no muestra una compra hasta horas
   después: el pedido de las 16:46 del 11-nov no aparecía a las 20:56. La fuente
   de una venta se mira al día siguiente.

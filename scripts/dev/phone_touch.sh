@@ -6,6 +6,7 @@
 #   phone_touch.sh drag X1 Y1 X2 Y2 [ms] [holdStartMs holdEndMs]
 #   phone_touch.sh pinch CX CY D0 D1 [angleDeg] [ms]   # fingers D0 px apart -> D1 px apart
 #   phone_touch.sh stickers     # bounds of the stickers in Instagram's story editor
+#   phone_touch.sh tap REGEX    # tap the first node whose text, description or id matches
 #   phone_touch.sh build        # compile only
 #   phone_touch.sh clean        # remove the helper from the phone
 #
@@ -46,7 +47,7 @@ push() {
   build
   local here there
   here="$(wc -c < "$OUT/classes.dex" | tr -d ' ')"
-  there="$("$ADB" shell "wc -c < $REMOTE 2>/dev/null" | tr -d ' \r')"
+  there="$("$ADB" shell "[ -f $REMOTE ] && wc -c < $REMOTE || echo 0" | tr -d ' \r')"
   [[ "$here" == "$there" ]] || "$ADB" push "$OUT/classes.dex" "$REMOTE" >/dev/null
 }
 
@@ -63,6 +64,32 @@ case "${1:-}" in
     push
     "$ADB" shell CLASSPATH="$REMOTE" app_process / PhoneTouch pinch "$2" "$3" "$4" "$5" "${6:-0}" "${7:-600}"
     ;;
+  tap)
+    # Never tap a remembered coordinate on the owner's phone: the screen may not
+    # be the one expected (a tray that did not open, a prompt, him using it).
+    # This reads the screen and taps only what it finds by name.
+    [[ $# -ge 2 ]] || { echo "tap REGEX" >&2; exit 2; }
+    found="$("$ADB" shell 'rm -f /sdcard/window_dump.xml; uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1; cat /sdcard/window_dump.xml 2>/dev/null' \
+      | /usr/bin/python3 -c '
+import html, re, sys
+pattern = re.compile(sys.argv[1])
+screen = sys.stdin.read()
+if not screen.strip():
+    sys.exit("no dump (a video on screen keeps the phone from going idle)")
+for node in re.findall(r"<node[^>]*>", screen):
+    get = lambda name: html.unescape(re.search(name + "=\"([^\"]*)\"", node).group(1))
+    text, desc, rid = get("text"), get("content-desc"), get("resource-id").split("/")[-1]
+    if pattern.search(text) or pattern.search(desc) or pattern.search(rid):
+        x0, y0, x1, y1 = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node).groups())
+        print((x0 + x1) // 2, (y0 + y1) // 2, "|", text[:40], "|", desc[:50], "|", rid)
+        break
+else:
+    sys.exit("not on screen: " + sys.argv[1])
+' "$2")"
+    echo "tap $found"
+    read -r px py _ <<<"$found"
+    "$ADB" shell input tap "$px" "$py"
+    ;;
   stickers)
     # The story editor exposes each sticker as a node whose description starts
     # with «Sticker. Touch and hold to reposition»: its bounds are exact.
@@ -78,5 +105,5 @@ if not found:
     sys.exit(1)
 '
     ;;
-  *) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

@@ -1960,53 +1960,87 @@ razón y las medidas de diseño están en
 `docs/wiki/sitio-web/paginas/marca-y-tema.md`, «El enlace de una historia no
 va suelto».
 
+**Una historia publicada no se edita.** Su menú trae borrar, archivar,
+guardar, enviar, destacar y poco más. Cambiarle el enlace o el botón es
+subirla de nuevo y borrar la anterior, y la nueva parte de cero en vistas.
+Eso se le dice al dueño antes de proponer rehacerla: después de dos historias
+rehechas preguntó «¿no se podía simplemente editar las originales?».
+
 Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
 
 - **`adb` no está en el `PATH`:** `~/Library/Android/sdk/platform-tools/adb`.
-- **Cuenta:** la app está en su cuenta personal. Mantener apretada la pestaña
-  de perfil abre el cambio de cuenta; ahí está `vina.bike`. Al terminar se
-  vuelve a la personal.
+- **Ningún toque a una coordenada recordada.** `scripts/dev/phone_touch.sh
+  tap <expresión>` lee la pantalla y toca sólo lo que encuentra por su texto,
+  descripción o id. Dos accidentes con toques a ciegas el primer día: la
+  bandeja de stickers no había abierto y la dirección del enlace quedó
+  escrita en una caja de texto de la historia; y el selector de fotos abrió
+  sin el aviso previo, así que el toque que iba al aviso marcó una foto
+  personal del dueño (se desmarcó al tiro).
+- **Cuenta:** la app suele estar en su cuenta personal. Mantener apretada la
+  pestaña de perfil abre el cambio de cuenta; ahí está `vina.bike`. Se deja
+  como se encontró.
 - **Las imágenes:** `adb push` a `/sdcard/Pictures/Vinabike/` y `content call
   --uri content://media --method scan_file --arg <ruta>`. `adb push` conserva
   la fecha del archivo y la galería ordena por ella: se hace `touch` antes de
   copiar para que queden primeras.
-- **Los avisos de permiso son del dueño:** al tocar «Create», Android pregunta
-  por las fotos. Eligió acceso limitado: en el selector del sistema se marcan
-  sólo las imágenes copiadas. Para sumar otras después: «Manage» › «Select
-  more photos». La pestaña STORY pide cámara y micrófono; con «Don't allow»
-  en los dos, el botón de la galería sigue ahí y alcanza.
+- **Los avisos de permiso son del dueño.** Al tocar «Create», Android pregunta
+  por las fotos: eligió acceso limitado, y en el selector del sistema se
+  marcan sólo las imágenes copiadas (después, «Manage» › «Select more
+  photos»). La pestaña STORY pide cámara y micrófono: no hacen falta, y el
+  aviso se cierra con Atrás, sin responder. Negarlo dos veces lo deja en «no
+  volver a preguntar». Detrás queda el botón de la galería, que alcanza.
 - **El editor:** el lienzo ocupa de `0,94` a `1080,2014`, y la imagen se
   dibuja un píxel más abajo: `y` de pantalla = `y` de la historia + 95.
   «Your story» publica al tiro; hasta el sí del dueño no se toca.
 - **El sticker de enlace:** «Stickers» › «Link Sticker», la dirección, y
   «Customize sticker text». `adb shell "input text '<dirección>'"` con la
   dirección entre comillas simples; en el texto, los espacios van como `%s`.
-  Se lee de vuelta cada campo en el volcado antes de confirmar.
+  `input text` sólo escribe letras sin tilde: el texto del sticker, que queda
+  tapado, se elige sin tildes ni eñes («Ver la ruta al santuario»). Se lee de
+  vuelta cada campo en el volcado antes de confirmar.
 - **Dónde quedó cada sticker:** `scripts/dev/phone_touch.sh stickers`. El
   editor expone cada uno con sus `bounds` exactos; no hace falta medir en la
   captura.
-- **Mover y agrandar:** `scripts/dev/phone_touch.sh drag` y `pinch`. El
-  `input` de Android no hace el gesto de dos dedos.
-  - Un arrastre mueve 22,6 px menos de lo pedido (lo que el teléfono espera
-    antes de creer que es un arrastre): se pide la distancia más 22,6 en la
-    misma dirección, y queda a 1 px en una pasada.
-  - Un gesto de dos dedos escala `D1 / (D0 + 16)` al abrir y `D1 / (D0 − 15)`
-    al cerrar, en pasos de cerca de 1 %. Los dos dedos parten sobre el
-    sticker: fuera de él, lo que se escala es la foto de fondo.
-- **Orden:** primero el enlace en su lugar, después «Photo sticker» con el
-  botón; el último puesto queda arriba. Tocar un sticker de foto le cambia la
-  forma: se arrastra, no se toca.
+- **El sticker de foto respeta la transparencia del PNG.** Un botón con
+  forma propia (inclinado, con esquinas suyas) sale tal cual, sin caja ni
+  sombra. A una imagen opaca la app le redondea las esquinas (radio 9,33 %
+  del ancho). Entra a 540 px de ancho. Tocarlo le cambia la forma: se
+  arrastra, no se toca.
+- **Agrandar o achicar:** `phone_touch.sh pinch`; el `input` de Android no
+  hace el gesto de dos dedos. Escala `D1 / (D0 + 16)` al abrir y
+  `D1 / (D0 − 15)` al cerrar, en pasos de cerca de 1 %. Los dos dedos parten
+  sobre el sticker: fuera de él, lo que se escala es la foto de fondo.
+- **Mover:** `phone_touch.sh drag`. El sticker no se mueve hasta que el dedo
+  pasa unos 22 px, y esa parte del recorrido se pierde. La herramienta avanza
+  en pasos de 12 ms: con 700 ms son 58 pasos, y se pierde hasta el primero
+  que pasa los 22 px (22,6 px en un arrastre de 195; 25,4 en uno de 246).
+  Para caer exacto se pide `R` tal que `R − k·R/58` sea la distancia, con `k`
+  el primer paso que supera 22 px. Un empujón de menos de 25 px no mueve
+  nada.
+- **Los stickers se imantan entre sí:** el borde de uno contra el centro del
+  otro. Un arrastre corto queda pegado ahí. Lo que funcionó: alejarlo y
+  traerlo de vuelta con un solo arrastre calculado; cayó a medio píxel.
+- **Orden:** primero el enlace en su lugar (achicado, si hace falta, para que
+  quepa entero bajo el botón), después «Photo sticker» con el botón; el
+  último puesto queda arriba.
 - **Compartir:** la flecha abre la hoja. «Sharing options» pregunta si va
   también a Facebook: «Not now» si la historia es sólo de Instagram. Después
   de «Share» sale «Also share to», con botones «Send» para mensajes: se
   cierra con Atrás. Y «Your notifications are off»: «Not now».
 - **Comprobar:** se abre la historia propia desde la cuenta del negocio y se
-  toca el botón: tiene que salir «Visit Link» con la dirección. No se
-  comprueba desde la bandeja de la cuenta personal: la bandeja se reordena, el
-  toque abre otra historia y el visor sigue con las de otras personas, que
-  quedan como vistas a nombre del dueño.
-- **Borrar una historia:** «More» › «Delete» y confirmar. Queda 24 horas en
-  «Recently deleted».
+  toca el botón: tiene que salir «Visit Link» con la dirección. En el visor
+  la historia va 161 px más abajo que su `y` (66 más que en el editor). No se
+  comprueba desde la bandeja de la cuenta personal: la bandeja se reordena,
+  el toque abre otra historia y el visor sigue con las de otras personas, que
+  quedan como vistas a nombre del dueño. Un toque fuera del botón también
+  pasa a la historia siguiente.
+- **Los números de una historia:** en el visor, «Activity» muestra las
+  historias vivas con sus espectadores; «Stories Insights» da vistas, toques
+  al enlace («Link clicks») y cómo salió la gente. Se leen **antes** de
+  borrar: después no están.
+- **Borrar una historia:** en esa misma hoja, elegir la miniatura, confirmar
+  por su número de espectadores que es la que se quiere, «Delete story» y
+  confirmar. Queda 24 horas en «Recently deleted».
 - **Un volcado fallido deja el anterior.** Con un video en pantalla,
   `uiautomator dump` responde «could not get idle state» y el archivo viejo
   sigue ahí: se borra antes de cada volcado. Dos veces leí una pantalla que ya
