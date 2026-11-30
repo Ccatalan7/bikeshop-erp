@@ -73,3 +73,8 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   «mantenimiento» y 0 de «servicio»; al dueño no le gusta para las
   publicaciones del sitio, donde va «Servicios»
   ([palabras del taller](paginas/palabras-del-taller.md)).
+- 2026-11-30 — La compatibilidad se apagó en el taller por decisión del
+  dueño: el cierre, las líneas de un trabajo terminado y «Configurar» ya no
+  se detienen por la ficha, el buscador muestra todo y la línea no juzga si
+  calza. Hay un interruptor en la base y otro en la app
+  ([modelo](paginas/modelo-vinabike.md)).

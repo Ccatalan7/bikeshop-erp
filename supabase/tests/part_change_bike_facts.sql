@@ -1,5 +1,10 @@
 begin;
 
+-- Prueba del motor de compatibilidad: lo enciende en su transacción.
+-- En el taller está apagado (dueño, 2026-11-30; ver
+-- workshop_compatibility_checks_off.sql).
+select set_config('app.workshop_compatibility_checks', 'on', true);
+
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 select no_plan();

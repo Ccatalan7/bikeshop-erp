@@ -2264,14 +2264,21 @@ Codex antes del despliegue de `20261002170000`.
 - **Insertar el tenant pone `request.jwt.claim.sub` con su id.** Un
   `created_by` posterior falla por la llave foránea a `auth.users`. Se reponen
   los claims del empleado de prueba después de insertar el tenant, como hace
-  `part_change_rim.sql`.
+  `part_change_rim.sql`. Quien lo pone es `seed_payment_methods_for_tenant`,
+  y `trg_mechanic_jobs_created_by` lo toma como autor. **Se repitió el
+  2026-11-30** en `workshop_compatibility_checks_off.sql`, armado sin leer
+  esta lista: costó una corrida de `test_production_shape.sh` (~10 min).
 - **En `like`, la barra invertida es el escape.** `like '%(\.[0-9]+)?$%'` sobre
   `pg_get_functiondef` nunca coincide aunque el texto esté. Un read-back que
   busca un fragmento literal usa `position(... in ...) > 0`.
 - **Una línea `incompatible` o `stale_change` bloquea terminar el trabajo**
   (`job_completion_blocked`) y revierte todo lo que ese cierre escribía, eventos
   incluidos. Un caso que espera el bloqueo va en un trabajo propio; si comparte
-  trabajo con casos que escriben, se lleva sus aserciones.
+  trabajo con casos que escriben, se lleva sus aserciones. **Desde el
+  2026-11-30 sólo con la compatibilidad encendida**
+  (`workshop_compatibility_checks_enabled()`, 20261130210000): las pruebas del
+  motor la encienden con `set_config('app.workshop_compatibility_checks', 'on',
+  true)` al empezar; sin eso el cierre no se bloquea.
 - **Una pasada sobre el historial no pasa por la puerta.** No puede marcar
   líneas viejas (la factura pagada las protege), así que escribe la ficha
   directo; entonces tiene que repetir lo que la puerta revisa —rango y

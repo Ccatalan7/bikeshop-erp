@@ -37,6 +37,7 @@ import '../config/bottom_bracket_canonical_data.dart';
 import '../config/diagnosis_field_definitions.dart';
 import '../config/drivetrain_canonical_data.dart';
 import '../config/service_question_contract.dart';
+import '../config/workshop_compatibility.dart';
 import '../services/bike_product_compatibility_service.dart';
 import '../services/bikeshop_service.dart';
 import '../services/mechanic_job_form_persistence_policy.dart';
@@ -3778,6 +3779,9 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   }
 
   Object? get _partCompatibilityContextKey {
+    // Sin contexto no hay motor: el buscador muestra todo, en su orden
+    // (compatibilidad apagada, dueño, 2026-11-30).
+    if (!kWorkshopCompatibilityChecks) return null;
     final currentTab = _currentBikeTab;
     final profile = _selectedBikeProfile;
     final bike = currentTab?.bike;
@@ -20594,9 +20598,12 @@ class _PartItemRowState extends State<_PartItemRow> {
             ),
           ),
         ),
-      // Lo que el repuesto le hace a la ficha de la bici al terminar.
+      // Lo que el repuesto le hace a la ficha de la bici al terminar. Si
+      // calza o no, sólo con la compatibilidad encendida (dueño, 2026-11-30).
       for (final (changeIndex, partChange) in partChanges.indexed)
-        if (!(widget.locked &&
+        if ((kWorkshopCompatibilityChecks ||
+                !partChange.status.isCompatibilityVerdict) &&
+            !(widget.locked &&
                 (partChange.status == PartBikeFactChangeStatus.chooseWheel ||
                     partChange.status == PartBikeFactChangeStatus.chooseBike ||
                     partChange.status ==

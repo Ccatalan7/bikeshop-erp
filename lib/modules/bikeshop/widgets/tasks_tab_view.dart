@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/workshop_compatibility.dart';
 import '../models/bikeshop_models.dart';
 import '../services/bike_product_compatibility_service.dart';
 import '../services/smart_task_service.dart';
@@ -122,6 +123,8 @@ class _TasksTabViewState extends State<TasksTabView> {
   }
 
   Object? get _compatibilityContextKey {
+    // Compatibilidad apagada (dueño, 2026-11-30): el buscador muestra todo.
+    if (!kWorkshopCompatibilityChecks) return null;
     final bike = _compatibilityBike;
     final profile = _compatibilityBikeProfile;
     if (bike == null || profile == null) {

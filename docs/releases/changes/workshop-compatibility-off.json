@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "workshop-compatibility-off",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Compatibilidad apagada en los trabajos",
+  "summary": "Por decisión del dueño, el taller deja de juzgar compatibilidad: el buscador de repuestos de un trabajo muestra todo el catálogo y la línea ya no marca si la pieza calza. Sigue diciendo qué cambia en la ficha de la bici.",
+  "items": [
+    "Antes el buscador de un trabajo escondía lo que el motor juzgaba incompatible y la línea decía «no calza» o «revisar»; ahora muestra todo y no lo juzga."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/config/workshop_compatibility.dart",
+      "sha256": "c21bbcb17d586a636ed20674a5924d53088c2fcffa6b327e193bbbf1027856ec"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "f8d3a9d83569e5b6aaeb742cd5a58eca5277fe748a8dd0213a0c51f26a92152b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/part_bike_fact_change.dart",
+      "sha256": "324dcf3888fe2f9fc24a01b0bf829c5f800e5c174d2f113dd4736a8e0a6c2219"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/tasks_tab_view.dart",
+      "sha256": "fec497b3b2a03d28a68f3f6e24419402873194351c44f49db16d0b1c8ca62bfc"
+    }
+  ]
+}

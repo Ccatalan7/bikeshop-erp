@@ -5582,6 +5582,40 @@ un comando es otro proyecto, y lo instalado no lo necesita.
   confirmado. Las pruebas de trabajos históricos que antes terminaban
   parcialmente usan fixtures explícitos de estado legado para seguir
   comprobando la puerta de edición y la autoría sin simular un cierre nuevo.
+  **Corrección del dueño, 2026-11-30: la compatibilidad está apagada en el
+  taller** («no más chequeo de compatibilidad por ahora»). En 45 días ese
+  freno rechazó 31 cierres de 4 trabajos. Uno de trece líneas no se pudo
+  cerrar y terminó cancelado sin factura. Además, «Configurar» detuvo dos
+  guardados porque la ficha había cambiado. Desde
+  `20261130210000_workshop_compatibility_checks_off.sql` hay un interruptor,
+  `workshop_compatibility_checks_enabled()`. Lee
+  `app.workshop_compatibility_checks` y sólo `on` lo enciende; producción no
+  lo fija.
+
+  Con el interruptor apagado:
+  - El cierre no se detiene por la ficha. Lo que calza limpio se escribe;
+    lo demás queda como aviso en la historia de la bici (los avisos que ya
+    anota `apply_job_installed_bike_facts_internal`) y en
+    `bike_facts_not_applied` de la respuesta. `installed_bike_facts.problems`
+    va vacío, así que ni la app instalada lo muestra. Tampoco espera a una
+    ficha ocupada: lo que no entró se reintenta al guardar el trabajo.
+  - `sync_job_installed_bike_facts_v1` funciona igual.
+  - `job_line_gate_check_internal` no rechaza la línea de un trabajo
+    terminado.
+  - `save_mechanic_job_lines_v1` guarda las líneas aunque la ficha no tome
+    lo de «Configurar» (cambió, PT409, o no acepta el dato). Esa bici queda
+    fuera de `bike_facts` y el recibo la nombra en `bike_facts_skipped`. Un
+    error pasajero sigue deshaciendo el guardado para que la bandeja lo
+    reintente.
+
+  En la app, `kWorkshopCompatibilityChecks = false`
+  (`lib/modules/bikeshop/config/workshop_compatibility.dart`) quita el motor
+  del buscador del trabajo y de la pestaña de tareas, que antes escondía lo
+  que juzgaba incompatible. También quita de la línea los chips que juzgan:
+  `fits`, `pending`, `incompatible` y `caution`. Los que dicen qué cambia en
+  la ficha y en qué rueda siguen. Las pruebas del motor encienden el
+  interruptor en su transacción; `workshop_compatibility_checks_off.sql`
+  prueba el taller apagado.
 - **Una línea corregida en un trabajo terminado**
   (`20260928070000_job_line_installed_bike_facts.sql`). Con el trabajo
   FINALIZADO o ENTREGADO, agregar una línea con perforaciones o cambiarle la

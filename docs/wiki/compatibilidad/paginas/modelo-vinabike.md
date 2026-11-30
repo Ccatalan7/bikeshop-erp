@@ -5,7 +5,7 @@ fuentes: [bike-matrix]
 k: [K36, K51]
 claves_bici: [drivetrainPlatform, drivetrainPlatformFamily, shiftActuationFamily, largestCogTeeth, rearLargestCogTeeth, chainWidthFamily, bikeType, wheelSize, brakeType, rimBrakeFamily, suspensionLayout, frontHubSpacingMm, rearHubSpacingMm, freehubType, drivetrainSpeeds, drivetrainConfig, frontSpokeHoles, rearSpokeHoles, valveType, bottomBracketFamily, bbShellWidthMm, bbShellDiameterMm, spindleInterface, frontAxleInterface, rearAxleInterface, frontBrakeFluidType, rearBrakeFluidType, frontRotorSizeMm, rearRotorSizeMm, steererFit, headsetUpperShis, headsetLowerShis, handlebarClampMm, controlsBarDiameterMm, seatpostDiameterMm, seatpostKind]
 claves_producto: [bead_seat_diameter_mm, hub_old_mm, axle_type, spoke_hole_count, freehub_type, cassette_spline_standard, chain_speeds, shift_actuation_family, bb_shell_standard, crank_axle_interface_declarations, brake_type, rotor_diameter_mm, fluid_type, valve_type, steerer_fit, bar_clamp_diameter_mm, grip_area_diameter_mm, handlebar_clamp_mm, grip_bar_nominal_diameter_mm, stem_steerer_clamp_diameter_mm, seatpost_diameter_mm, seatpost_kind]
-revisado: 2026-10-02
+revisado: 2026-11-30
 ---
 
 # Cómo guarda y juzga Vinabike la compatibilidad
@@ -22,9 +22,35 @@ manda el código y la base viva; se corrige la que esté atrasada.
 | **Catálogo de bicis** | `bike_catalog` | la ficha de fábrica por modelo; punto de partida |
 | **Ficha técnica del producto** | `spec_facts` sobre `spec_definitions` (902 definiciones globales) y `spec_templates` por familia | cada dato del producto con su origen (`mechanic`, `supplier_text`, `research`, `inferred`…) |
 | **Reglas que la base hace cumplir** | `form_contract` de cada plantilla, `field_applicability`, `row_conditions`, funciones `spec_*_internal_v1` | qué opciones valen, qué campo aplica cuando otro tiene cierto valor, filas válidas |
-| **El motor del taller** | `BikeProductCompatibilityService` (`lib/modules/bikeshop/services/`) | compara bici y producto en 26 familias; devuelve *Compatible*, *Revisar* o *No compatible* con detalle |
+| **El motor del taller** | `BikeProductCompatibilityService` (`lib/modules/bikeshop/services/`) | compara bici y producto en 26 familias; devuelve *Compatible*, *Revisar* o *No compatible* con detalle. **Apagado en el taller desde el 2026-11-30** (ver abajo) |
 | **Evidencia** | registro K01–K52 (`docs/architecture/bicycle-compatibility-knowledge.md`) | afirmaciones de un modelo concreto con su fuente |
 | **Método y conceptos** | este wiki | el oficio y el mapa |
+
+## Apagado en el taller desde el 2026-11-30
+
+El dueño apagó la compatibilidad en el taller: «no más chequeo de
+compatibilidad por ahora». Dijo que el motor «está super mal hecho, por
+agentes antiguos». El freno del cierre había rechazado 31 cierres en 45 días.
+Un trabajo de trece líneas terminó cancelado porque no se pudo cerrar. Además,
+el buscador del trabajo escondía los repuestos que el motor juzgaba
+incompatibles.
+
+Apagado quiere decir esto:
+- Nada del taller se detiene por compatibilidad: ni el cierre, ni la línea
+  de un trabajo terminado, ni «Configurar».
+- El buscador muestra todo, en su orden.
+- La línea ya no dice si la pieza calza.
+- La ficha de la bici sigue tomando lo instalado cuando calza limpio. Lo
+  demás queda como aviso en la historia de la bici.
+
+Hay dos interruptores, uno en la base y otro en la app.
+`workshop_compatibility_checks_enabled()` está en la base
+(`20261130210000_workshop_compatibility_checks_off.sql`) y
+`kWorkshopCompatibilityChecks` en la app. El detalle de cada uno está en el
+Master Schema, en la sección de lo instalado al terminar. Las pruebas del
+motor lo encienden en su transacción. Rehacer el motor es otro proyecto. Para
+encenderlo de nuevo no basta con cambiar los interruptores: el dueño lo pidió
+apagado porque el motor no está a la altura.
 
 **Al consultar la ficha de la bici en la base:** cada dato vive en
 `technical_profile -> 'values'`, su origen en `-> 'sources'` y si está

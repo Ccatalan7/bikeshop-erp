@@ -1,5 +1,10 @@
 begin;
 
+-- Prueba del motor de compatibilidad: lo enciende en su transacción.
+-- En el taller está apagado (dueño, 2026-11-30; ver
+-- workshop_compatibility_checks_off.sql).
+select set_config('app.workshop_compatibility_checks', 'on', true);
+
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 select no_plan();
@@ -352,6 +357,71 @@ select is(
   'un dato que la ficha no acepta sí dice de qué bici es');
 select is(pg_temp.config('e28a0000-0000-4000-8000-000000000061'),
   '{"brake_type": "rim"}'::jsonb, 'y en los dos casos la línea no se guardó');
+
+-- Con la compatibilidad apagada (dueño, 2026-11-30) la misma ficha vieja no
+-- detiene las líneas: se guardan, la ficha queda como estaba y el recibo
+-- nombra la bici apartada. Un corte antes del recibo lo muestra sin dejar
+-- nada escrito, para que lo que sigue parta igual.
+select set_config('app.workshop_compatibility_checks', 'off', true);
+create function public.test_cut_reports_skipped_sheet()
+returns trigger language plpgsql as $$
+begin
+  raise exception 'corte con la ficha apartada (línea: %, pastillas: %, ficha: %, apartada: %, %, escritas: %)',
+    (select service_configuration_data->>'brake_type' from public.mechanic_job_items
+      where id = 'e28a0000-0000-4000-8000-000000000061'),
+    (select count(*) from public.mechanic_job_items where product_name = 'Pastillas'),
+    (select technical_profile->'values'->>'brakeType' from public.bike_profiles
+      where bike_id = 'e28a0000-0000-4000-8000-000000000031'),
+    new.result_snapshot->'bike_facts_skipped'->0->>'bike_id',
+    new.result_snapshot->'bike_facts_skipped'->0->>'code',
+    jsonb_array_length(new.result_snapshot->'bike_facts');
+end;
+$$;
+create trigger zz_test_cut_reports_skipped_sheet
+  before insert on public.mechanic_job_line_saves
+  for each row execute function public.test_cut_reports_skipped_sheet();
+select throws_like(
+  $$select public.save_mechanic_job_lines_v1('guardar-ficha-vieja-apagada',
+      'e28a0000-0000-4000-8000-000000000051',
+      (select seen from payloads where label = 'guardar'),
+      (select lines from payloads where label = 'guardar'),
+      jsonb_build_array(jsonb_build_object(
+        'bike_id', 'e28a0000-0000-4000-8000-000000000031',
+        'facts', jsonb_build_array(jsonb_build_object(
+          'key', 'brakeType', 'op', 'set', 'value', 'hydraulic_disc',
+          'expected', 'mechanical_disc', 'expected_confirmed', true)))))$$,
+  '%corte con la ficha apartada (línea: hydraulic_disc, pastillas: 1, ficha: rim, apartada: e28a0000-0000-4000-8000-000000000031, PT409, escritas: 0)%',
+  'apagada, la ficha vieja no detiene las líneas y el recibo la aparta');
+select throws_like(
+  $$select public.save_mechanic_job_lines_v1('guardar-dato-invalido-apagada',
+      'e28a0000-0000-4000-8000-000000000051',
+      (select seen from payloads where label = 'guardar'),
+      (select lines from payloads where label = 'guardar'),
+      jsonb_build_array(jsonb_build_object(
+        'bike_id', 'e28a0000-0000-4000-8000-000000000031',
+        'facts', jsonb_build_array(jsonb_build_object(
+          'key', 'brakeType', 'op', 'set', 'value', 'freno_volador',
+          'expected', 'rim', 'expected_confirmed', true)))))$$,
+  '%corte con la ficha apartada (línea: hydraulic_disc, pastillas: 1, ficha: rim, apartada: e28a0000-0000-4000-8000-000000000031, P0001, escritas: 0)%',
+  'apagada, un dato que la ficha no acepta tampoco las detiene');
+drop trigger zz_test_cut_reports_skipped_sheet on public.mechanic_job_line_saves;
+
+create trigger zz_test_transient_fact_error
+  before insert on public.bike_technical_fact_patches
+  for each row execute function public.test_transient_fact_error();
+select is(
+  (pg_temp.save_error('guardar-pasajero-apagada',
+     'e28a0000-0000-4000-8000-000000000051',
+     (select seen from payloads where label = 'guardar'),
+     (select lines from payloads where label = 'guardar'),
+     (select facts from payloads where label = 'guardar'))
+   - 'message' - 'detail'),
+  jsonb_build_object('state', '55P03', 'hint', ''),
+  'apagada, un error pasajero sigue deshaciendo el guardado para reintentarlo');
+drop trigger zz_test_transient_fact_error on public.bike_technical_fact_patches;
+select set_config('app.workshop_compatibility_checks', 'on', true);
+select is(pg_temp.config('e28a0000-0000-4000-8000-000000000061'),
+  '{"brake_type": "rim"}'::jsonb, 'y nada de eso quedó escrito');
 
 -- ============================================================================
 -- El reintento con la misma llave, ya sin corte: una sola vez

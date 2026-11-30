@@ -397,6 +397,26 @@ enum PartBikeFactChangeStatus {
   caution,
 }
 
+extension PartBikeFactChangeStatusVerdict on PartBikeFactChangeStatus {
+  /// Si el estado juzga la compatibilidad (calza, no calza, cuidado, espera a
+  /// otra pieza) en vez de decir qué cambia en la ficha. Con la compatibilidad
+  /// del taller apagada (`kWorkshopCompatibilityChecks`, 2026-11-30) la línea
+  /// no lo muestra.
+  bool get isCompatibilityVerdict => switch (this) {
+        PartBikeFactChangeStatus.fits ||
+        PartBikeFactChangeStatus.pending ||
+        PartBikeFactChangeStatus.incompatible ||
+        PartBikeFactChangeStatus.caution =>
+          true,
+        PartBikeFactChangeStatus.chooseBike ||
+        PartBikeFactChangeStatus.chooseWheel ||
+        PartBikeFactChangeStatus.unconfirmed ||
+        PartBikeFactChangeStatus.change ||
+        PartBikeFactChangeStatus.confirms =>
+          false,
+      };
+}
+
 /// Por qué queda pendiente: qué pieza del mismo trabajo lo decide.
 enum PartBikeFactPending { hubChange, shifterChange }
 
