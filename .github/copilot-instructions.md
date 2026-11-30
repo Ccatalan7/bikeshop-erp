@@ -3162,6 +3162,20 @@ Never replace verified public business data with placeholders.
   `.gitleaksignore` or a bare `git push`. What is in the agent's hands is not
   creating it: run `gitleaks git --log-opts=origin/main..HEAD` before
   committing a test with a key-like literal, and name it after what it is.
+- **A bare `git push` skips the pre-push scan, and site campaign data
+  trips the same rule (2026-11-29).** The reviewed carousel block of the
+  Lo Vásquez guide went up with `git push origin main`, not through
+  `prepare_erp_update.sh`, and nobody ran gitleaks first: Secret Scan turned
+  red on `46205c8c4` for the three slide names in
+  `scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.block.json`.
+  The allowlist of 2026-11-28 covers the files that end in `.before.json` or
+  `.after.json` and names of one word on each side of the date; this file
+  ends in `.block.json` and its names have several words. No credential was
+  involved and no other workflow reads that check, but the red run stays in
+  main's history and cannot be re-run green. Before any direct push, from
+  the root: `gitleaks git --log-opts=origin/main..HEAD`. A new campaign file
+  takes the allowlisted suffix and name shape instead of needing one more
+  exception.
 
 ## 🔐 No Local App Secrets / OAuth Credential Rule
 

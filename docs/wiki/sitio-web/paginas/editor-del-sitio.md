@@ -491,6 +491,13 @@ imágenes del carrusel no se piden.
   `storefront-html-00135-6jm`, las tres imágenes en el bucket, el bloque
   aplicado con su guion (11 bloques, el carrusel en el orden 0) y el push
   `9b583546f..46205c8c4`. Escritorio queda por decidir.
+- **Lo que salió mal al subirlo:** se empujó con `git push` directo, sin
+  correr antes el detector de secretos, y el flujo «Secret Scan» quedó en
+  rojo en `46205c8c4` por los tres nombres de campaña del archivo del bloque
+  (no son credenciales). La excepción del 2026-11-28 sólo cubre archivos
+  `.before.json`/`.after.json` con nombres de una palabra a cada lado de la
+  fecha. El detalle y qué correr antes de un push directo están en
+  `.github/copilot-instructions.md`, junto a las otras notas de Gitleaks.
 - **Ida y vuelta, por los datos:** el bloque pasa por lo que el editor
   aplica al cargar y guardar (`normalizeWebsiteBlockRows`, que termina en
   `sanitizeWebsiteBlockDataForPersistence`) y sale idéntico, dos veces; se ve

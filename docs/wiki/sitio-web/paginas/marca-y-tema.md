@@ -781,6 +781,18 @@ una etiqueta «hecho con IA» para fotos realistas; quedó apagada, porque la
 foto es del dueño y GPT sólo le sacó el cielo, y se le dijo. Las otras tres
 imágenes van a la guía del sitio ([editor](editor-del-sitio.md#guías-del-taller-2026-10-09)).
 
+**Era una historia, no una publicación (corrección del dueño, 2026-11-29).**
+Al verla en el perfil: «la idea era que fuera una historia, no una
+publicación, pero bueno, ya la publicaste, déjala nomás, pero para la próxima
+van a seguir siendo sólo historias, sólo puntualmente te pediré que hagas
+publicaciones» `[Dueño 2026-11-29]`. La publicación se queda. Desde ese día,
+lo que se arma y se sube a Instagram es una **historia** (9:16, 1080 × 1920,
+como la columna «Historia» del tablero); una publicación del feed sólo
+cuando él la pide con esa palabra. «Lo vas a publicar» se leyó como
+publicación del feed y costó una pieza subida donde no iba: ante un «súbelo a
+Instagram» sin más, es historia, y si hay duda se pregunta antes de subir,
+porque subir no tiene vuelta.
+
 ## Trampas
 
 - Un color o una fuente escrita en el código del sitio: rompe el multi-empresa y
