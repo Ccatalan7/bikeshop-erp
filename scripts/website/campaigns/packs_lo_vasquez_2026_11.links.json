@@ -1,0 +1,353 @@
+{
+ "home": {
+  "before": {
+   "h": 32.0,
+   "w": 270.8,
+   "x": 330.0,
+   "y": 481.4,
+   "id": "lovasquez_d_enlace",
+   "anim": "none",
+   "icon": "arrow",
+   "link": "/servicios",
+   "type": "button",
+   "label": "Frenos al día antes del 7: $4.000",
+   "style": "text",
+   "locked": false,
+   "radius": 4,
+   "shadow": false,
+   "actions": [
+    {
+     "to": "/servicios",
+     "type": "navigate",
+     "label": "Frenos al día antes del 7: $4.000",
+     "variant": "text"
+    }
+   ],
+   "bgColor": "#FFFFFF",
+   "fgColor": "#FFFFFF",
+   "visible": true,
+   "fontSize": 17,
+   "rotation": 0,
+   "underline": true,
+   "uppercase": false,
+   "fontWeight": "w500",
+   "responsive": {
+    "mobile": {
+     "visible": false
+    },
+    "tablet": {
+     "visible": false
+    },
+    "version": 2
+   },
+   "inheritTheme": false,
+   "letterSpacing": 0
+  },
+  "after": {
+   "h": 32.0,
+   "w": 273.0,
+   "x": 330.0,
+   "y": 481.4,
+   "id": "lovasquez_d_enlace",
+   "anim": "none",
+   "icon": "arrow",
+   "link": "/pagina/packs-lo-vasquez",
+   "type": "button",
+   "label": "Packs Lo Vásquez desde {precio}",
+   "style": "text",
+   "locked": false,
+   "radius": 4,
+   "shadow": false,
+   "actions": [
+    {
+     "to": "/pagina/packs-lo-vasquez",
+     "type": "navigate",
+     "label": "Packs Lo Vásquez desde {precio}",
+     "variant": "text"
+    }
+   ],
+   "bgColor": "#FFFFFF",
+   "fgColor": "#FFFFFF",
+   "visible": true,
+   "fontSize": 17,
+   "rotation": 0,
+   "underline": true,
+   "uppercase": false,
+   "fontWeight": "w500",
+   "responsive": {
+    "mobile": {
+     "visible": false
+    },
+    "tablet": {
+     "visible": false
+    },
+    "version": 2
+   },
+   "inheritTheme": false,
+   "letterSpacing": 0,
+   "priceProductIds": [
+    "385df36a-5295-4e91-91da-3a7b73195169"
+   ]
+  },
+  "phone": {
+   "h": 28.0,
+   "w": 257.0,
+   "x": 20.0,
+   "y": 292.0,
+   "id": "lovasquez_m_enlace",
+   "anim": "none",
+   "icon": "arrow",
+   "link": "/pagina/packs-lo-vasquez",
+   "type": "button",
+   "label": "Packs Lo Vásquez desde {precio}",
+   "style": "text",
+   "locked": false,
+   "radius": 4,
+   "shadow": false,
+   "actions": [
+    {
+     "to": "/pagina/packs-lo-vasquez",
+     "type": "navigate",
+     "label": "Packs Lo Vásquez desde {precio}",
+     "variant": "text"
+    }
+   ],
+   "bgColor": "#FFFFFF",
+   "fgColor": "#FFFFFF",
+   "visible": false,
+   "fontSize": 16,
+   "rotation": 0,
+   "underline": true,
+   "uppercase": false,
+   "fontWeight": "w500",
+   "responsive": {
+    "mobile": {
+     "visible": true
+    },
+    "tablet": {
+     "visible": true
+    },
+    "version": 2
+   },
+   "inheritTheme": false,
+   "letterSpacing": 0,
+   "priceProductIds": [
+    "385df36a-5295-4e91-91da-3a7b73195169"
+   ]
+  },
+  "phone_after": "lovasquez_m_bajada"
+ },
+ "guide_slide": {
+  "index": 2,
+  "before_from": "guia_lo_vasquez_carrusel_2026_11.block.json",
+  "after": {
+   "title": "Packs Lo Vásquez",
+   "subtitle": "",
+   "actions": [],
+   "ctaLink": "",
+   "ctaText": "",
+   "buttonLink": "",
+   "buttonText": "",
+   "actionVariant": "filled",
+   "imageUrl": "",
+   "altText": "",
+   "videoUrl": "",
+   "videoFileUrl": "",
+   "showOverlay": false,
+   "overlayOpacity": 0,
+   "style": {
+    "backgroundType": "solid",
+    "backgroundColor": "#140A17"
+   },
+   "campaignKey": "packs-lo-vasquez-2026-11-guia",
+   "useComposition": true,
+   "canvasResponsiveVersion": 2,
+   "designWidth": 390,
+   "designHeight": 551,
+   "constrainElementsToSafeArea": false,
+   "scaleText": true,
+   "navTone": "light",
+   "navPlate": false,
+   "elements": [
+    {
+     "id": "guia_lv_packs_fondo",
+     "type": "image",
+     "x": 0.0,
+     "y": 0.0,
+     "w": 390.0,
+     "h": 507.0,
+     "rotation": 0,
+     "anim": "none",
+     "locked": true,
+     "visible": true,
+     "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-guia-diapositiva.webp",
+     "fit": "cover",
+     "radius": 0,
+     "altText": "",
+     "focalPointX": 0.5,
+     "focalPointY": 0.5
+    },
+    {
+     "id": "guia_lv_packs_cartel_fondo",
+     "type": "shape",
+     "x": 20.0,
+     "y": 92.0,
+     "w": 213.9,
+     "h": 28.0,
+     "rotation": 0,
+     "anim": "none",
+     "locked": false,
+     "visible": true,
+     "shape": "rectangle",
+     "fillColor": "#0A6B47",
+     "radius": 5,
+     "borderColor": "#DBFFFFFF",
+     "borderWidth": 1.5
+    },
+    {
+     "id": "guia_lv_packs_cartel",
+     "type": "text",
+     "x": 30.0,
+     "y": 99.0,
+     "w": 199.9,
+     "h": 13.0,
+     "rotation": 0,
+     "anim": "none",
+     "locked": false,
+     "visible": true,
+     "text": "Noche del 7 al 8 de diciembre",
+     "fontRole": "heading",
+     "fontSize": 13.0,
+     "fontWeight": "w500",
+     "color": "#FFFFFF",
+     "align": "left",
+     "lineHeight": 1,
+     "letterSpacing": 1.3,
+     "uppercase": true
+    },
+    {
+     "id": "guia_lv_packs_titulo",
+     "type": "text",
+     "x": 20.0,
+     "y": 133.2,
+     "w": 270.0,
+     "h": 107.0,
+     "rotation": 0,
+     "anim": "none",
+     "locked": false,
+     "visible": true,
+     "text": "Packs\nLo Vásquez",
+     "fontRole": "heading",
+     "fontSize": 50.0,
+     "fontWeight": "w600",
+     "color": "#FFFFFF",
+     "align": "left",
+     "lineHeight": 1.07,
+     "letterSpacing": 0.2,
+     "uppercase": true,
+     "skew": -8,
+     "heading": true
+    },
+    {
+     "id": "guia_lv_packs_bajada",
+     "type": "text",
+     "x": 20.0,
+     "y": 252.1,
+     "w": 340.0,
+     "h": 23.8,
+     "rotation": 0,
+     "anim": "none",
+     "locked": false,
+     "visible": true,
+     "text": "Puesta a punto, luces y repuesto.",
+     "fontRole": "body",
+     "fontSize": 17.0,
+     "fontWeight": "w500",
+     "color": "#E0FFFFFF",
+     "align": "left",
+     "lineHeight": 1.4,
+     "letterSpacing": 0.0,
+     "uppercase": false
+    },
+    {
+     "id": "guia_lv_packs_precio",
+     "type": "text",
+     "x": 20.0,
+     "y": 288.0,
+     "w": 340.0,
+     "h": 34.0,
+     "rotation": 0,
+     "anim": "none",
+     "locked": false,
+     "visible": true,
+     "text": "Desde {precio}",
+     "fontRole": "heading",
+     "fontSize": 30.0,
+     "fontWeight": "w600",
+     "color": "#FFFFFF",
+     "align": "left",
+     "lineHeight": 1.1,
+     "letterSpacing": 0.3,
+     "uppercase": true,
+     "priceProductIds": [
+      "385df36a-5295-4e91-91da-3a7b73195169"
+     ]
+    },
+    {
+     "id": "guia_lv_packs_boton",
+     "type": "button",
+     "x": 16.0,
+     "y": 432.0,
+     "w": 358.0,
+     "h": 52.0,
+     "rotation": 0,
+     "anim": "none",
+     "locked": false,
+     "visible": true,
+     "label": "Ver los packs",
+     "link": "/pagina/packs-lo-vasquez",
+     "style": "filled",
+     "inheritTheme": false,
+     "bgColor": "#FFFFFF",
+     "fgColor": "#131517",
+     "radius": 8,
+     "fontSize": 18,
+     "uppercase": false,
+     "letterSpacing": 0.0,
+     "shadow": false,
+     "actions": [
+      {
+       "to": "/pagina/packs-lo-vasquez",
+       "type": "navigate",
+       "label": "Ver los packs",
+       "variant": "filled"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "guide_products": {
+  "before": {
+   "showViewAll": false,
+   "viewAllText": "",
+   "viewAllLink": "",
+   "actionVariant": "outline",
+   "actions": []
+  },
+  "after": {
+   "showViewAll": true,
+   "viewAllText": "Ver los packs Lo Vásquez",
+   "viewAllLink": "/pagina/packs-lo-vasquez",
+   "actionVariant": "outline",
+   "actions": [
+    {
+     "to": "/pagina/packs-lo-vasquez",
+     "type": "navigate",
+     "label": "Ver los packs Lo Vásquez",
+     "variant": "outline"
+    }
+   ]
+  }
+ }
+}

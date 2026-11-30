@@ -1,0 +1,3608 @@
+{
+ "page": {
+  "id": "8359e2ae-f3c2-487f-90e8-ccdc77062384",
+  "slug": "packs-lo-vasquez",
+  "title": "Packs Lo Vásquez",
+  "meta_title": "Packs Lo Vásquez: tu bici lista para la peregrinación",
+  "meta_description": "Puesta a punto, luces para ir de noche y repuesto: tres packs para dejar tu bici lista antes de la noche del 7 al 8 de diciembre, en el taller de Viña del Mar.",
+  "meta_keywords": "packs lo vásquez, puesta a punto bicicleta, luces bicicleta, peregrinación lo vásquez en bici",
+  "og_image_url": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-tarjeta.jpg",
+  "template": "default"
+ },
+ "blocks": [
+  {
+   "id": "e02bf135-9af7-4255-b205-3a5860fef2ba",
+   "block_type": "canvas",
+   "order_index": 0,
+   "is_visible": true,
+   "block_data": {
+    "canvasResponsiveVersion": 2,
+    "designWidth": 1120.0,
+    "blockHeight": 440.0,
+    "backgroundColor": "#2A1024",
+    "fullBleed": true,
+    "scaleText": true,
+    "showGrid": false,
+    "constrainElementsToSafeArea": false,
+    "spacingAfter": 0,
+    "responsive": {
+     "mobile": {
+      "designWidth": 390.0,
+      "blockHeight": 380.0,
+      "backgroundImageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-apertura-telefono.webp"
+     },
+     "tablet": {
+      "designWidth": 390.0,
+      "blockHeight": 380.0
+     },
+     "version": 2
+    },
+    "elements": [
+     {
+      "id": "packs_d_cartel_fondo",
+      "type": "shape",
+      "x": 40.0,
+      "y": 72.0,
+      "w": 249.8,
+      "h": 32.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#0A6B47",
+      "radius": 5,
+      "borderColor": "#DBFFFFFF",
+      "borderWidth": 1.5
+     },
+     {
+      "id": "packs_d_cartel",
+      "type": "text",
+      "x": 53.0,
+      "y": 80.0,
+      "w": 229.8,
+      "h": 15.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Noche del 7 al 8 de diciembre",
+      "fontRole": "heading",
+      "fontSize": 15.0,
+      "fontWeight": "w500",
+      "color": "#FFFFFF",
+      "align": "left",
+      "lineHeight": 1,
+      "letterSpacing": 1.5,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_titulo",
+      "type": "text",
+      "x": 40.0,
+      "y": 120.0,
+      "w": 720.0,
+      "h": 90.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Packs Lo Vásquez",
+      "fontRole": "heading",
+      "fontSize": 84.0,
+      "fontWeight": "w600",
+      "color": "#FFFFFF",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.4,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_d_bajada",
+      "type": "text",
+      "x": 40.0,
+      "y": 228.0,
+      "w": 440.0,
+      "h": 29.4,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Deja tu bici lista antes del 7.",
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "fontWeight": "w500",
+      "color": "#E0FFFFFF",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_cartel_fondo",
+      "type": "shape",
+      "x": 20.0,
+      "y": 40.0,
+      "w": 213.9,
+      "h": 28.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#0A6B47",
+      "radius": 5,
+      "borderColor": "#DBFFFFFF",
+      "borderWidth": 1.5
+     },
+     {
+      "id": "packs_m_cartel",
+      "type": "text",
+      "x": 30.0,
+      "y": 47.0,
+      "w": 199.9,
+      "h": 13.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Noche del 7 al 8 de diciembre",
+      "fontRole": "heading",
+      "fontSize": 13.0,
+      "fontWeight": "w500",
+      "color": "#FFFFFF",
+      "align": "left",
+      "lineHeight": 1,
+      "letterSpacing": 1.3,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_titulo",
+      "type": "text",
+      "x": 20.0,
+      "y": 82.0,
+      "w": 270.0,
+      "h": 107.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Packs\nLo Vásquez",
+      "fontRole": "heading",
+      "fontSize": 50.0,
+      "fontWeight": "w600",
+      "color": "#FFFFFF",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.2,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_m_bajada",
+      "type": "text",
+      "x": 20.0,
+      "y": 201.0,
+      "w": 320.0,
+      "h": 23.8,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Deja tu bici lista antes del 7.",
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "fontWeight": "w500",
+      "color": "#E0FFFFFF",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     }
+    ],
+    "backgroundImageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-apertura-escritorio.webp",
+    "backgroundFit": "cover",
+    "focalPointX": 0.5,
+    "focalPointY": 1.0,
+    "backgroundImageAltText": ""
+   }
+  },
+  {
+   "id": "4ba14502-cd82-45d6-b259-996e2df22f0c",
+   "block_type": "canvas",
+   "order_index": 1,
+   "is_visible": true,
+   "block_data": {
+    "canvasResponsiveVersion": 2,
+    "designWidth": 1120.0,
+    "blockHeight": 576.0,
+    "backgroundColor": "#FFFFFF",
+    "fullBleed": true,
+    "scaleText": true,
+    "showGrid": false,
+    "constrainElementsToSafeArea": false,
+    "spacingAfter": 0,
+    "responsive": {
+     "mobile": {
+      "designWidth": 390.0,
+      "blockHeight": 1189.0
+     },
+     "tablet": {
+      "designWidth": 390.0,
+      "blockHeight": 1189.0
+     },
+     "version": 2
+    },
+    "elements": [
+     {
+      "id": "packs_d_1_tipo",
+      "type": "text",
+      "x": 40.0,
+      "y": 64.0,
+      "w": 320.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Pack 1 · Sólo servicio",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#8A2C38",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_1_nombre",
+      "type": "text",
+      "x": 40.0,
+      "y": 90.0,
+      "w": 320.0,
+      "h": 36.4,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Puesta a punto",
+      "fontRole": "heading",
+      "fontSize": 34.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.2,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_d_1_precio",
+      "type": "text",
+      "x": 40.0,
+      "y": 156.0,
+      "w": 320.0,
+      "h": 44.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "{precio}",
+      "fontRole": "heading",
+      "fontSize": 44.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.0,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "385df36a-5295-4e91-91da-3a7b73195169"
+      ]
+     },
+     {
+      "id": "packs_d_1_separado",
+      "type": "text",
+      "x": 40.0,
+      "y": 206.0,
+      "w": 320.0,
+      "h": 19.6,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Por separado {precio}",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w500",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+       "74a9cddd-c3f1-4789-a352-4667cde652ba",
+       "a354d6ad-7b2a-4bde-abc3-fc3b8cccec56",
+       "eb6c37f9-970b-45ec-afb4-4b5acbc3db74"
+      ],
+      "priceQuantities": {
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d": 2,
+       "74a9cddd-c3f1-4789-a352-4667cde652ba": 2
+      }
+     },
+     {
+      "id": "packs_d_1_linea",
+      "type": "shape",
+      "x": 40.0,
+      "y": 244.0,
+      "w": 320.0,
+      "h": 1.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_d_1_incluye_1",
+      "type": "image",
+      "x": 40.0,
+      "y": 270.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_d_1_servicio_1",
+      "type": "text",
+      "x": 68.0,
+      "y": 268.0,
+      "w": 292.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Presión de neumáticos",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_1_incluye_2",
+      "type": "image",
+      "x": 40.0,
+      "y": 300.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_d_1_servicio_2",
+      "type": "text",
+      "x": 68.0,
+      "y": 298.0,
+      "w": 292.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Regulación de frenos",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_1_incluye_3",
+      "type": "image",
+      "x": 40.0,
+      "y": 330.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_d_1_servicio_3",
+      "type": "text",
+      "x": 68.0,
+      "y": 328.0,
+      "w": 292.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Regulación de cambios",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_1_incluye_4",
+      "type": "image",
+      "x": 40.0,
+      "y": 360.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_d_1_servicio_4",
+      "type": "text",
+      "x": 68.0,
+      "y": 358.0,
+      "w": 292.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Lubricación de cadena",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_1_incluye_5",
+      "type": "image",
+      "x": 40.0,
+      "y": 390.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_d_1_servicio_5",
+      "type": "text",
+      "x": 68.0,
+      "y": 388.0,
+      "w": 292.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Revisión de aprietes",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_1_reservar",
+      "type": "button",
+      "x": 40.0,
+      "y": 460.0,
+      "w": 320.0,
+      "h": 52.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "label": "Reservar por WhatsApp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Puesta%20a%20punto.",
+      "style": "filled",
+      "inheritTheme": false,
+      "bgColor": "#FFD27F",
+      "fgColor": "#2A1024",
+      "radius": 8,
+      "fontSize": 16,
+      "uppercase": true,
+      "letterSpacing": 0.8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Puesta%20a%20punto.",
+        "type": "navigate",
+        "label": "Reservar por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "icon": "whatsapp"
+     },
+     {
+      "id": "packs_d_division_1",
+      "type": "shape",
+      "x": 379.5,
+      "y": 64.0,
+      "w": 1.0,
+      "h": 448.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_d_2_tipo",
+      "type": "text",
+      "x": 400.0,
+      "y": 64.0,
+      "w": 320.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Pack 2 · Para ir de noche",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#8A2C38",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_2_nombre",
+      "type": "text",
+      "x": 400.0,
+      "y": 90.0,
+      "w": 320.0,
+      "h": 36.4,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Noche segura",
+      "fontRole": "heading",
+      "fontSize": 34.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.2,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_d_2_precio",
+      "type": "text",
+      "x": 400.0,
+      "y": 156.0,
+      "w": 320.0,
+      "h": 44.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "{precio}",
+      "fontRole": "heading",
+      "fontSize": 44.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.0,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "0abd6ce9-3d65-4834-97b1-b51d2a7a928f"
+      ]
+     },
+     {
+      "id": "packs_d_2_separado",
+      "type": "text",
+      "x": 400.0,
+      "y": 206.0,
+      "w": 320.0,
+      "h": 19.6,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Por separado {precio}",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w500",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+       "74a9cddd-c3f1-4789-a352-4667cde652ba",
+       "a354d6ad-7b2a-4bde-abc3-fc3b8cccec56",
+       "eb6c37f9-970b-45ec-afb4-4b5acbc3db74",
+       "ea31dd6e-6b27-4f79-959f-5b0f371728f8",
+       "42b72e74-f9c5-4efa-b1e9-000cfc196020"
+      ],
+      "priceQuantities": {
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d": 2,
+       "74a9cddd-c3f1-4789-a352-4667cde652ba": 2
+      }
+     },
+     {
+      "id": "packs_d_2_linea",
+      "type": "shape",
+      "x": 400.0,
+      "y": 244.0,
+      "w": 320.0,
+      "h": 1.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_d_2_ademas",
+      "type": "text",
+      "x": 400.0,
+      "y": 268.0,
+      "w": 320.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "La puesta a punto y además",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.4,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_2_luz_marco",
+      "type": "shape",
+      "x": 400.0,
+      "y": 294.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_d_2_luz_foto",
+      "type": "image",
+      "x": 402.0,
+      "y": 296.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-luz-delantera-ae0322.webp",
+      "fit": "cover",
+      "radius": 6,
+      "altText": "Luz delantera recargable de 1000 lúmenes",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_d_2_luz",
+      "type": "text",
+      "x": 474.0,
+      "y": 303.0,
+      "w": 246.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Luz delantera de 1000 lúmenes",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_2_luz_nota",
+      "type": "text",
+      "x": 474.0,
+      "y": 327.0,
+      "w": 246.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Recargable por USB",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_2_trasera_marco",
+      "type": "shape",
+      "x": 400.0,
+      "y": 368.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_d_2_trasera_foto",
+      "type": "image",
+      "x": 402.0,
+      "y": 370.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/5443b130-cc28-45af-a420-cd500b288890/AE0253/Luz_De_Seguridad_Trasera_optimized.jpg",
+      "fit": "contain",
+      "radius": 6,
+      "altText": "Luz trasera de seguridad",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5,
+      "productId": "42b72e74-f9c5-4efa-b1e9-000cfc196020",
+      "imageSource": "product"
+     },
+     {
+      "id": "packs_d_2_trasera",
+      "type": "text",
+      "x": 474.0,
+      "y": 377.0,
+      "w": 246.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Luz trasera de seguridad",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_2_trasera_nota",
+      "type": "text",
+      "x": 474.0,
+      "y": 401.0,
+      "w": 246.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Para que te vean de lejos",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_2_reservar",
+      "type": "button",
+      "x": 400.0,
+      "y": 460.0,
+      "w": 320.0,
+      "h": 52.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "label": "Reservar por WhatsApp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Noche%20segura.",
+      "style": "filled",
+      "inheritTheme": false,
+      "bgColor": "#FFD27F",
+      "fgColor": "#2A1024",
+      "radius": 8,
+      "fontSize": 16,
+      "uppercase": true,
+      "letterSpacing": 0.8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Noche%20segura.",
+        "type": "navigate",
+        "label": "Reservar por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "icon": "whatsapp"
+     },
+     {
+      "id": "packs_d_division_2",
+      "type": "shape",
+      "x": 739.5,
+      "y": 64.0,
+      "w": 1.0,
+      "h": 448.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_d_3_tipo",
+      "type": "text",
+      "x": 760.0,
+      "y": 64.0,
+      "w": 320.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Pack 3 · Con repuesto",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#8A2C38",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_3_nombre",
+      "type": "text",
+      "x": 760.0,
+      "y": 90.0,
+      "w": 320.0,
+      "h": 36.4,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Completo",
+      "fontRole": "heading",
+      "fontSize": 34.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.2,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_d_3_desde",
+      "type": "text",
+      "x": 760.0,
+      "y": 140.0,
+      "w": 320.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Desde",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_3_precio",
+      "type": "text",
+      "x": 760.0,
+      "y": 156.0,
+      "w": 320.0,
+      "h": 44.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "{precio}",
+      "fontRole": "heading",
+      "fontSize": 44.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.0,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "eda737ca-84a0-43a9-9dc1-2e2a1e4099f4"
+      ]
+     },
+     {
+      "id": "packs_d_3_separado",
+      "type": "text",
+      "x": 760.0,
+      "y": 206.0,
+      "w": 320.0,
+      "h": 19.6,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Por separado desde {precio}",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w500",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+       "74a9cddd-c3f1-4789-a352-4667cde652ba",
+       "a354d6ad-7b2a-4bde-abc3-fc3b8cccec56",
+       "eb6c37f9-970b-45ec-afb4-4b5acbc3db74",
+       "ea31dd6e-6b27-4f79-959f-5b0f371728f8",
+       "42b72e74-f9c5-4efa-b1e9-000cfc196020",
+       "a1833eee-c61e-49bb-9b97-4439d2c6f0db",
+       "4c278aaa-30bb-4b3f-a4a3-52c0ccf5e19d"
+      ],
+      "priceQuantities": {
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d": 2,
+       "74a9cddd-c3f1-4789-a352-4667cde652ba": 2
+      }
+     },
+     {
+      "id": "packs_d_3_linea",
+      "type": "shape",
+      "x": 760.0,
+      "y": 244.0,
+      "w": 320.0,
+      "h": 1.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_d_3_ademas",
+      "type": "text",
+      "x": 760.0,
+      "y": 268.0,
+      "w": 320.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Todo el pack Noche segura y además",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.4,
+      "uppercase": true
+     },
+     {
+      "id": "packs_d_3_camara_marco",
+      "type": "shape",
+      "x": 760.0,
+      "y": 294.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_d_3_camara_foto",
+      "type": "image",
+      "x": 762.0,
+      "y": 296.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/5443b130-cc28-45af-a420-cd500b288890/4717784040202/Captura_de_pantalla_2025-03-24_132219_optimized.jpg",
+      "fit": "contain",
+      "radius": 6,
+      "altText": "Cámara de repuesto Maxxis",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5,
+      "productId": "967a79d7-0e08-4cec-b4f5-920510fc080e",
+      "imageSource": "product"
+     },
+     {
+      "id": "packs_d_3_camara",
+      "type": "text",
+      "x": 834.0,
+      "y": 303.0,
+      "w": 246.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Cámara de repuesto",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_3_camara_nota",
+      "type": "text",
+      "x": 834.0,
+      "y": 327.0,
+      "w": 246.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "De la medida de tu bici",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_3_bombin_marco",
+      "type": "shape",
+      "x": 760.0,
+      "y": 368.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_d_3_bombin_foto",
+      "type": "image",
+      "x": 762.0,
+      "y": 370.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/inventory/products/optimized/1772741149523_Captura_de_pantalla_2026-03-05_a_la_s_5.05.14_p.m._optimized.jpg",
+      "fit": "contain",
+      "radius": 6,
+      "altText": "Bombín de mano Giyo GP-46L",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5,
+      "productId": "4c278aaa-30bb-4b3f-a4a3-52c0ccf5e19d",
+      "imageSource": "product"
+     },
+     {
+      "id": "packs_d_3_bombin",
+      "type": "text",
+      "x": 834.0,
+      "y": 377.0,
+      "w": 246.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Bombín de mano",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_3_bombin_nota",
+      "type": "text",
+      "x": 834.0,
+      "y": 401.0,
+      "w": 246.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Giyo GP-46L",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_d_3_reservar",
+      "type": "button",
+      "x": 760.0,
+      "y": 460.0,
+      "w": 320.0,
+      "h": 52.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "label": "Reservar por WhatsApp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Completo.",
+      "style": "filled",
+      "inheritTheme": false,
+      "bgColor": "#FFD27F",
+      "fgColor": "#2A1024",
+      "radius": 8,
+      "fontSize": 16,
+      "uppercase": true,
+      "letterSpacing": 0.8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Completo.",
+        "type": "navigate",
+        "label": "Reservar por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "icon": "whatsapp"
+     },
+     {
+      "id": "packs_m_1_tipo",
+      "type": "text",
+      "x": 20.0,
+      "y": 36.0,
+      "w": 350.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Pack 1 · Sólo servicio",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#8A2C38",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_1_nombre",
+      "type": "text",
+      "x": 20.0,
+      "y": 62.0,
+      "w": 220.0,
+      "h": 33.2,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Puesta a punto",
+      "fontRole": "heading",
+      "fontSize": 31.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.1,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_m_1_precio",
+      "type": "text",
+      "x": 240.0,
+      "y": 62.0,
+      "w": 130.0,
+      "h": 33.2,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "{precio}",
+      "fontRole": "heading",
+      "fontSize": 31.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "right",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "385df36a-5295-4e91-91da-3a7b73195169"
+      ]
+     },
+     {
+      "id": "packs_m_1_separado",
+      "type": "text",
+      "x": 150.0,
+      "y": 100.0,
+      "w": 220.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Por separado {precio}",
+      "fontRole": "body",
+      "fontSize": 13.5,
+      "fontWeight": "w500",
+      "color": "#5D6570",
+      "align": "right",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+       "74a9cddd-c3f1-4789-a352-4667cde652ba",
+       "a354d6ad-7b2a-4bde-abc3-fc3b8cccec56",
+       "eb6c37f9-970b-45ec-afb4-4b5acbc3db74"
+      ],
+      "priceQuantities": {
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d": 2,
+       "74a9cddd-c3f1-4789-a352-4667cde652ba": 2
+      }
+     },
+     {
+      "id": "packs_m_1_incluye_1",
+      "type": "image",
+      "x": 20.0,
+      "y": 138.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_m_1_servicio_1",
+      "type": "text",
+      "x": 48.0,
+      "y": 136.0,
+      "w": 322.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Presión de neumáticos",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_1_incluye_2",
+      "type": "image",
+      "x": 20.0,
+      "y": 168.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_m_1_servicio_2",
+      "type": "text",
+      "x": 48.0,
+      "y": 166.0,
+      "w": 322.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Regulación de frenos",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_1_incluye_3",
+      "type": "image",
+      "x": 20.0,
+      "y": 198.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_m_1_servicio_3",
+      "type": "text",
+      "x": 48.0,
+      "y": 196.0,
+      "w": 322.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Regulación de cambios",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_1_incluye_4",
+      "type": "image",
+      "x": 20.0,
+      "y": 228.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_m_1_servicio_4",
+      "type": "text",
+      "x": 48.0,
+      "y": 226.0,
+      "w": 322.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Lubricación de cadena",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_1_incluye_5",
+      "type": "image",
+      "x": 20.0,
+      "y": 258.0,
+      "w": 18.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-incluye.webp",
+      "fit": "contain",
+      "radius": 0,
+      "altText": "",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_m_1_servicio_5",
+      "type": "text",
+      "x": 48.0,
+      "y": 256.0,
+      "w": 322.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Revisión de aprietes",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_1_reservar",
+      "type": "button",
+      "x": 20.0,
+      "y": 302.0,
+      "w": 350.0,
+      "h": 52.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "label": "Reservar por WhatsApp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Puesta%20a%20punto.",
+      "style": "filled",
+      "inheritTheme": false,
+      "bgColor": "#FFD27F",
+      "fgColor": "#2A1024",
+      "radius": 8,
+      "fontSize": 16,
+      "uppercase": true,
+      "letterSpacing": 0.8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Puesta%20a%20punto.",
+        "type": "navigate",
+        "label": "Reservar por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "icon": "whatsapp"
+     },
+     {
+      "id": "packs_m_1_linea",
+      "type": "shape",
+      "x": 20.0,
+      "y": 384.0,
+      "w": 350.0,
+      "h": 1.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_m_2_tipo",
+      "type": "text",
+      "x": 20.0,
+      "y": 413.0,
+      "w": 350.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Pack 2 · Para ir de noche",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#8A2C38",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_2_nombre",
+      "type": "text",
+      "x": 20.0,
+      "y": 439.0,
+      "w": 220.0,
+      "h": 33.2,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Noche segura",
+      "fontRole": "heading",
+      "fontSize": 31.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.1,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_m_2_precio",
+      "type": "text",
+      "x": 240.0,
+      "y": 439.0,
+      "w": 130.0,
+      "h": 33.2,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "{precio}",
+      "fontRole": "heading",
+      "fontSize": 31.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "right",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "0abd6ce9-3d65-4834-97b1-b51d2a7a928f"
+      ]
+     },
+     {
+      "id": "packs_m_2_separado",
+      "type": "text",
+      "x": 150.0,
+      "y": 477.0,
+      "w": 220.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Por separado {precio}",
+      "fontRole": "body",
+      "fontSize": 13.5,
+      "fontWeight": "w500",
+      "color": "#5D6570",
+      "align": "right",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+       "74a9cddd-c3f1-4789-a352-4667cde652ba",
+       "a354d6ad-7b2a-4bde-abc3-fc3b8cccec56",
+       "eb6c37f9-970b-45ec-afb4-4b5acbc3db74",
+       "ea31dd6e-6b27-4f79-959f-5b0f371728f8",
+       "42b72e74-f9c5-4efa-b1e9-000cfc196020"
+      ],
+      "priceQuantities": {
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d": 2,
+       "74a9cddd-c3f1-4789-a352-4667cde652ba": 2
+      }
+     },
+     {
+      "id": "packs_m_2_ademas",
+      "type": "text",
+      "x": 20.0,
+      "y": 509.0,
+      "w": 350.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "La puesta a punto y además",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.4,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_2_luz_marco",
+      "type": "shape",
+      "x": 20.0,
+      "y": 535.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_m_2_luz_foto",
+      "type": "image",
+      "x": 22.0,
+      "y": 537.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-luz-delantera-ae0322.webp",
+      "fit": "cover",
+      "radius": 6,
+      "altText": "Luz delantera recargable de 1000 lúmenes",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "id": "packs_m_2_luz",
+      "type": "text",
+      "x": 94.0,
+      "y": 544.0,
+      "w": 276.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Luz delantera de 1000 lúmenes",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_2_luz_nota",
+      "type": "text",
+      "x": 94.0,
+      "y": 568.0,
+      "w": 276.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Recargable por USB",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_2_trasera_marco",
+      "type": "shape",
+      "x": 20.0,
+      "y": 609.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_m_2_trasera_foto",
+      "type": "image",
+      "x": 22.0,
+      "y": 611.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/5443b130-cc28-45af-a420-cd500b288890/AE0253/Luz_De_Seguridad_Trasera_optimized.jpg",
+      "fit": "contain",
+      "radius": 6,
+      "altText": "Luz trasera de seguridad",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5,
+      "productId": "42b72e74-f9c5-4efa-b1e9-000cfc196020",
+      "imageSource": "product"
+     },
+     {
+      "id": "packs_m_2_trasera",
+      "type": "text",
+      "x": 94.0,
+      "y": 618.0,
+      "w": 276.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Luz trasera de seguridad",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_2_trasera_nota",
+      "type": "text",
+      "x": 94.0,
+      "y": 642.0,
+      "w": 276.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Para que te vean de lejos",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_2_reservar",
+      "type": "button",
+      "x": 20.0,
+      "y": 693.0,
+      "w": 350.0,
+      "h": 52.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "label": "Reservar por WhatsApp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Noche%20segura.",
+      "style": "filled",
+      "inheritTheme": false,
+      "bgColor": "#FFD27F",
+      "fgColor": "#2A1024",
+      "radius": 8,
+      "fontSize": 16,
+      "uppercase": true,
+      "letterSpacing": 0.8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Noche%20segura.",
+        "type": "navigate",
+        "label": "Reservar por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "icon": "whatsapp"
+     },
+     {
+      "id": "packs_m_2_linea",
+      "type": "shape",
+      "x": 20.0,
+      "y": 775.0,
+      "w": 350.0,
+      "h": 1.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#E2E5E9",
+      "radius": 0
+     },
+     {
+      "id": "packs_m_3_tipo",
+      "type": "text",
+      "x": 20.0,
+      "y": 804.0,
+      "w": 350.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Pack 3 · Con repuesto",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#8A2C38",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.7,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_3_nombre",
+      "type": "text",
+      "x": 20.0,
+      "y": 830.0,
+      "w": 220.0,
+      "h": 33.2,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Completo",
+      "fontRole": "heading",
+      "fontSize": 31.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.1,
+      "uppercase": true,
+      "skew": -8,
+      "heading": true
+     },
+     {
+      "id": "packs_m_3_desde",
+      "type": "text",
+      "x": 250.0,
+      "y": 830.0,
+      "w": 120.0,
+      "h": 13.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Desde",
+      "fontRole": "body",
+      "fontSize": 11.0,
+      "fontWeight": "w600",
+      "color": "#5D6570",
+      "align": "right",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.5,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_3_precio",
+      "type": "text",
+      "x": 240.0,
+      "y": 844.0,
+      "w": 130.0,
+      "h": 33.2,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "{precio}",
+      "fontRole": "heading",
+      "fontSize": 31.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "right",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "eda737ca-84a0-43a9-9dc1-2e2a1e4099f4"
+      ]
+     },
+     {
+      "id": "packs_m_3_separado",
+      "type": "text",
+      "x": 150.0,
+      "y": 882.0,
+      "w": 220.0,
+      "h": 18.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Por separado desde {precio}",
+      "fontRole": "body",
+      "fontSize": 13.5,
+      "fontWeight": "w500",
+      "color": "#5D6570",
+      "align": "right",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "priceProductIds": [
+       "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+       "74a9cddd-c3f1-4789-a352-4667cde652ba",
+       "a354d6ad-7b2a-4bde-abc3-fc3b8cccec56",
+       "eb6c37f9-970b-45ec-afb4-4b5acbc3db74",
+       "ea31dd6e-6b27-4f79-959f-5b0f371728f8",
+       "42b72e74-f9c5-4efa-b1e9-000cfc196020",
+       "a1833eee-c61e-49bb-9b97-4439d2c6f0db",
+       "4c278aaa-30bb-4b3f-a4a3-52c0ccf5e19d"
+      ],
+      "priceQuantities": {
+       "20632eec-cef3-4b88-9437-c9c8b227bb0d": 2,
+       "74a9cddd-c3f1-4789-a352-4667cde652ba": 2
+      }
+     },
+     {
+      "id": "packs_m_3_ademas",
+      "type": "text",
+      "x": 20.0,
+      "y": 914.0,
+      "w": 350.0,
+      "h": 14.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Todo el pack Noche segura y además",
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "fontWeight": "w600",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 1.4,
+      "uppercase": true
+     },
+     {
+      "id": "packs_m_3_camara_marco",
+      "type": "shape",
+      "x": 20.0,
+      "y": 940.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_m_3_camara_foto",
+      "type": "image",
+      "x": 22.0,
+      "y": 942.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/5443b130-cc28-45af-a420-cd500b288890/4717784040202/Captura_de_pantalla_2025-03-24_132219_optimized.jpg",
+      "fit": "contain",
+      "radius": 6,
+      "altText": "Cámara de repuesto Maxxis",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5,
+      "productId": "967a79d7-0e08-4cec-b4f5-920510fc080e",
+      "imageSource": "product"
+     },
+     {
+      "id": "packs_m_3_camara",
+      "type": "text",
+      "x": 94.0,
+      "y": 949.0,
+      "w": 276.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Cámara de repuesto",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_3_camara_nota",
+      "type": "text",
+      "x": 94.0,
+      "y": 973.0,
+      "w": 276.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "De la medida de tu bici",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_3_bombin_marco",
+      "type": "shape",
+      "x": 20.0,
+      "y": 1014.0,
+      "w": 60.0,
+      "h": 60.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "shape": "rectangle",
+      "fillColor": "#FFFFFF",
+      "radius": 8,
+      "borderColor": "#E2E5E9",
+      "borderWidth": 1.0
+     },
+     {
+      "id": "packs_m_3_bombin_foto",
+      "type": "image",
+      "x": 22.0,
+      "y": 1016.0,
+      "w": 56.0,
+      "h": 56.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/inventory/products/optimized/1772741149523_Captura_de_pantalla_2026-03-05_a_la_s_5.05.14_p.m._optimized.jpg",
+      "fit": "contain",
+      "radius": 6,
+      "altText": "Bombín de mano Giyo GP-46L",
+      "focalPointX": 0.5,
+      "focalPointY": 0.5,
+      "productId": "4c278aaa-30bb-4b3f-a4a3-52c0ccf5e19d",
+      "imageSource": "product"
+     },
+     {
+      "id": "packs_m_3_bombin",
+      "type": "text",
+      "x": 94.0,
+      "y": 1023.0,
+      "w": 276.0,
+      "h": 22.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Bombín de mano",
+      "fontRole": "body",
+      "fontSize": 16.5,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_3_bombin_nota",
+      "type": "text",
+      "x": 94.0,
+      "y": 1047.0,
+      "w": 276.0,
+      "h": 19.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Giyo GP-46L",
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "fontWeight": "w400",
+      "color": "#5D6570",
+      "align": "left",
+      "lineHeight": 1.3,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "packs_m_3_reservar",
+      "type": "button",
+      "x": 20.0,
+      "y": 1098.0,
+      "w": 350.0,
+      "h": 52.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "label": "Reservar por WhatsApp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Completo.",
+      "style": "filled",
+      "inheritTheme": false,
+      "bgColor": "#FFD27F",
+      "fgColor": "#2A1024",
+      "radius": 8,
+      "fontSize": 16,
+      "uppercase": true,
+      "letterSpacing": 0.8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20reservar%20el%20pack%20Lo%20V%C3%A1squez%20Completo.",
+        "type": "navigate",
+        "label": "Reservar por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "icon": "whatsapp"
+     }
+    ]
+   }
+  },
+  {
+   "id": "10287776-878f-4570-b91a-adcccc2c79c5",
+   "block_type": "canvas",
+   "order_index": 2,
+   "is_visible": true,
+   "block_data": {
+    "canvasResponsiveVersion": 2,
+    "designWidth": 1120.0,
+    "blockHeight": 200.0,
+    "backgroundColor": "#F3F4F6",
+    "fullBleed": true,
+    "scaleText": true,
+    "showGrid": false,
+    "constrainElementsToSafeArea": false,
+    "spacingAfter": 0,
+    "responsive": {
+     "mobile": {
+      "designWidth": 390.0,
+      "blockHeight": 268.0
+     },
+     "tablet": {
+      "designWidth": 390.0,
+      "blockHeight": 268.0
+     },
+     "version": 2
+    },
+    "elements": [
+     {
+      "id": "donde_d_titulo",
+      "type": "text",
+      "x": 40.0,
+      "y": 48.0,
+      "w": 480.0,
+      "h": 30.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Dónde y cuándo",
+      "fontRole": "heading",
+      "fontSize": 26.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "heading": true
+     },
+     {
+      "id": "donde_d_direccion",
+      "type": "text",
+      "x": 40.0,
+      "y": 92.0,
+      "w": 520.0,
+      "h": 24.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Alvarez 32, local 17, Viña del Mar.",
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "donde_d_horario",
+      "type": "text",
+      "x": 40.0,
+      "y": 120.0,
+      "w": 560.0,
+      "h": 24.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "text": "Lunes a viernes de 10:30 a 19:00 y sábados de 10:30 a 15:30.",
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "fontWeight": "w400",
+      "color": "#2C333B",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "donde_d_whatsapp",
+      "type": "button",
+      "x": 640.0,
+      "y": 88.0,
+      "w": 226.0,
+      "h": 32.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "label": "WhatsApp +56 9 9835 7797",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20de%20los%20packs%20Lo%20V%C3%A1squez.",
+      "style": "text",
+      "inheritTheme": false,
+      "bgColor": "#123F68",
+      "fgColor": "#123F68",
+      "radius": 4,
+      "fontSize": 17,
+      "uppercase": false,
+      "letterSpacing": 0.0,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20de%20los%20packs%20Lo%20V%C3%A1squez.",
+        "type": "navigate",
+        "label": "WhatsApp +56 9 9835 7797",
+        "variant": "text"
+       }
+      ],
+      "icon": "whatsapp",
+      "underline": true,
+      "fontWeight": "w500"
+     },
+     {
+      "id": "donde_d_guia",
+      "type": "button",
+      "x": 640.0,
+      "y": 128.0,
+      "w": 192.0,
+      "h": 32.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": true,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "label": "Ver la ruta y qué llevar",
+      "link": "/guias/en-bici-a-lo-vasquez",
+      "style": "text",
+      "inheritTheme": false,
+      "bgColor": "#123F68",
+      "fgColor": "#123F68",
+      "radius": 4,
+      "fontSize": 17,
+      "uppercase": false,
+      "letterSpacing": 0.0,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/guias/en-bici-a-lo-vasquez",
+        "type": "navigate",
+        "label": "Ver la ruta y qué llevar",
+        "variant": "text"
+       }
+      ],
+      "icon": "arrow",
+      "underline": true,
+      "fontWeight": "w500"
+     },
+     {
+      "id": "donde_m_titulo",
+      "type": "text",
+      "x": 20.0,
+      "y": 32.0,
+      "w": 350.0,
+      "h": 30.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Dónde y cuándo",
+      "fontRole": "heading",
+      "fontSize": 24.0,
+      "fontWeight": "w600",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.15,
+      "letterSpacing": 0.0,
+      "uppercase": false,
+      "heading": true
+     },
+     {
+      "id": "donde_m_direccion",
+      "type": "text",
+      "x": 20.0,
+      "y": 72.0,
+      "w": 350.0,
+      "h": 24.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Alvarez 32, local 17, Viña del Mar.",
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "fontWeight": "w500",
+      "color": "#16191D",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "donde_m_horario",
+      "type": "text",
+      "x": 20.0,
+      "y": 100.0,
+      "w": 350.0,
+      "h": 48.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "text": "Lunes a viernes de 10:30 a 19:00 y sábados de 10:30 a 15:30.",
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "fontWeight": "w400",
+      "color": "#2C333B",
+      "align": "left",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0,
+      "uppercase": false
+     },
+     {
+      "id": "donde_m_whatsapp",
+      "type": "button",
+      "x": 20.0,
+      "y": 164.0,
+      "w": 226.0,
+      "h": 32.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "label": "WhatsApp +56 9 9835 7797",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20de%20los%20packs%20Lo%20V%C3%A1squez.",
+      "style": "text",
+      "inheritTheme": false,
+      "bgColor": "#123F68",
+      "fgColor": "#123F68",
+      "radius": 4,
+      "fontSize": 17,
+      "uppercase": false,
+      "letterSpacing": 0.0,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20de%20los%20packs%20Lo%20V%C3%A1squez.",
+        "type": "navigate",
+        "label": "WhatsApp +56 9 9835 7797",
+        "variant": "text"
+       }
+      ],
+      "icon": "whatsapp",
+      "underline": true,
+      "fontWeight": "w500"
+     },
+     {
+      "id": "donde_m_guia",
+      "type": "button",
+      "x": 20.0,
+      "y": 204.0,
+      "w": 192.0,
+      "h": 32.0,
+      "rotation": 0,
+      "anim": "none",
+      "locked": false,
+      "visible": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "label": "Ver la ruta y qué llevar",
+      "link": "/guias/en-bici-a-lo-vasquez",
+      "style": "text",
+      "inheritTheme": false,
+      "bgColor": "#123F68",
+      "fgColor": "#123F68",
+      "radius": 4,
+      "fontSize": 17,
+      "uppercase": false,
+      "letterSpacing": 0.0,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/guias/en-bici-a-lo-vasquez",
+        "type": "navigate",
+        "label": "Ver la ruta y qué llevar",
+        "variant": "text"
+       }
+      ],
+      "icon": "arrow",
+      "underline": true,
+      "fontWeight": "w500"
+     }
+    ]
+   }
+  }
+ ]
+}

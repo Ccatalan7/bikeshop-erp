@@ -4,7 +4,7 @@ El dueño preguntó si los precios del sitio «están pintados manualmente» o
 vienen de la base, porque no quiere que nadie los cambie a mano en dos
 lugares. Todo lo que es bloque de datos los lee del catálogo; los únicos
 escritos eran nueve precios en 18 capas de texto y de botón del carrusel de
-la portada. Este cambio los deja leídos del catálogo con el control «Precio
+la portada; quedan ocho en 17 (ver abajo). Este cambio los deja leídos del catálogo con el control «Precio
 del catálogo» de cada capa (`{precio}` en sus palabras y `priceProductIds`,
 `priceMode`): la regla está en `WebsiteCatalogPrice`
 (`packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart`)
@@ -16,9 +16,15 @@ y el cómo se usa, en `docs/wiki/sitio-web/paginas/editor-del-sitio.md`.
 precio que tenía escrito, los productos de los que se lee y si es el más
 barato de varios (`mode: lowest`).
 
+El segundo enlace de Lo Vásquez (`lovasquez_d_enlace`, «Frenos al día antes
+del 7: $4.000») salió de esta lista el mismo día: lo reemplazó «Packs Lo
+Vásquez desde {precio}», que ya nace leído del catálogo (M017) y lo escribe
+`apply_packs_lo_vasquez_2026_11.sh` (`packs_lo_vasquez_2026_11.md`). Con él
+adentro, este guion habría visto la capa cambiada y no habría aplicado
+ninguna.
+
 | Diapositiva | Capas | Decía | Se lee de |
 |---|---|---|---|
-| Lo Vásquez | `lovasquez_d_enlace` | Frenos al día antes del 7: $4.000 | M003 Regulación de frenos |
 | Bicicletas para niños | `ninos_*_bajada_fuerte` | Desde $139.990. | la más barata de las 11 Royal Baby |
 | Bicicletas para niños | `ninos_d_enlace_2`, `ninos_m_enlace` | $149.990 | Freestyle 7 aro 16 rojo |
 | Servicios | `servicios_*_precio` | $24.990 | M001 Mantención Básica |

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-packs-lo-vasquez-page-script",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_packs_lo_vasquez_2026_11.sh",
+      "sha256": "810ce75987f4dc2cfe0e482b841c57aa7e330952344dfa29fc9e5ac626028212"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.items.sql",
+      "sha256": "ea54da0ca74923a7d0b0cd3ba07d392050fc841b2f0db8bc7016e35ecabc4c30"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.page.json",
+      "sha256": "8eb37024dcdb24df1be1fdd2f481b64dbddac4d2c5be4aa14a0917704a350d54"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.links.json",
+      "sha256": "294efec0bb31d73d2e63bd46cc85ab37fd6d765adbf2a78b8cfb4f1163acb6bc"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.md",
+      "sha256": "e542dbee031709c3a8009965f49a2917cd583b866fc8ac1b351c41162a1e5e94"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/README.md",
+      "sha256": "e1d679097e66933b5bc885d6c76f57b508cecca2d592de8fe4f3393d6e3d4ead"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/armar.py",
+      "sha256": "57c6c50adde76896e8ecefa757011cbbcd9e4de17d0ca0f662c39742f1478cb1"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/disparar.cjs",
+      "sha256": "1d573b5ae8728ea3964a21091680bfd2cf25caeeb297ba6ca4afa67b2afc060e"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/fondos.py",
+      "sha256": "076997b8752c51b3efa635ace7d9d91e7be9013d47f5523678dd4a52c7b2720e"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/tarjeta.cjs",
+      "sha256": "cfbf90406ecab3d1a3c93d753ecc54b62d6997028339cab0a9cdbde147f12e55"
+    },
+    {
+      "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/tarjeta.py",
+      "sha256": "36a73c03aa6bdafcbcab43e4fff5677d98ac9e026848e13f0d7b6f6eddabadc7"
+    }
+  ]
+}

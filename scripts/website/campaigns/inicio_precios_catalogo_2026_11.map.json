@@ -4,14 +4,6 @@
   "block": "0d155450-981e-4afd-8c74-c5bff74837b8",
   "layers": [
     {
-      "layer": "lovasquez_d_enlace",
-      "typed": "$4.000",
-      "productIds": [
-        "20632eec-cef3-4b88-9437-c9c8b227bb0d"
-      ],
-      "reads": "M003 Regulación de frenos"
-    },
-    {
       "layer": "ninos_d_bajada_fuerte",
       "typed": "$139.990",
       "productIds": [

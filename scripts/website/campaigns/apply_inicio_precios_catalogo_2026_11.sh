@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The home carousel's prices read from the catalog: the nine prices typed by
-# hand in 18 text and button layers become `{precio}` with the products they
+# The home carousel's prices read from the catalog: the eight prices typed by
+# hand in 17 text and button layers become `{precio}` with the products they
 # are read from («Precio del catálogo» in the layer's panel), so a price
 # changed in the ERP changes on the home by itself.
 # Editor-native data: each layer keeps its words, with `{precio}` where the
