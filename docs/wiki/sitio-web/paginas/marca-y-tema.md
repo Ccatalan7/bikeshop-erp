@@ -793,6 +793,42 @@ publicación del feed y costó una pieza subida donde no iba: ante un «súbelo 
 Instagram» sin más, es historia, y si hay duda se pregunta antes de subir,
 porque subir no tiene vuelta.
 
+**La historia, publicada el mismo día desde Meta Business Suite.** «Ahora
+modifica la que habías hecho para la historia, cambia el 36km por el botón, y
+agrega los enlaces que sean necesarios al publicar» `[Dueño 2026-11-29]`. La
+pieza (versión 93 del lienzo, 1080 × 1920): el botón de la portada publicada
+donde iba el «36 km»; la frase de esa portada en vez de «con 530 m de
+subida» y sin «Punto más alto 416 m», por lo mismo que en la portada (las
+cifras técnicas no son el gancho); y sin la línea del pie, que le deja el
+lugar al sticker de enlace, que es el enlace que un dedo sí puede abrir.
+
+Cómo se sube una historia desde el computador `[Consola 2026-11-29]`:
+
+- **Instagram en el computador no crea historias:** su menú Crear ofrece
+  Publicación, Video en vivo y Anuncio. Se hace en Meta Business Suite
+  (`business.facebook.com` › «Crear historia»), con la sesión de Facebook del
+  dueño en su Chrome.
+- «Compartir en» trae marcadas la página de Facebook y la cuenta de
+  Instagram: se desmarca Facebook si la historia es sólo para Instagram.
+- «Agregar foto/video» crea su campo de archivo al vuelo y abre el diálogo
+  del sistema, que un agente no maneja. Antes de apretarlo se intercepta en
+  la página el `click()` de los campos de archivo: el campo queda en el
+  documento y se le entrega el archivo por su referencia.
+- **El enlace de una historia de Instagram es un sticker,** no el botón
+  «Agregar enlace» (ése es de Facebook): Editar › Más stickers › Enlace, con
+  la dirección y un texto de hasta 25 letras. Uno por historia. Se arrastra
+  en la vista previa; quedó sobre los cerros, bajo el botón dibujado.
+- Los campos del sticker se enfocan por su referencia, no por coordenada:
+  con el campo sin foco, el «?» de la dirección abrió la ayuda de atajos de
+  Facebook, y el Escape que la cerró se llevó también el sticker.
+- La dirección lleva sus etiquetas de campaña (`utm_source=instagram`,
+  `utm_medium=social`, `utm_campaign=lo_vasquez_2026`,
+  `utm_content=historia`) para contar en Analytics lo que llega de la
+  historia. El enlace de la biografía ya trae las suyas, puestas por
+  Instagram (`utm_content=link_in_bio`).
+- Comprobado en `instagram.com/stories/vina.bike/`: el sticker «Ver la guía»
+  ofrece «Visit link» hacia `/guias/en-bici-a-lo-vasquez`.
+
 ## Trampas
 
 - Un color o una fuente escrita en el código del sitio: rompe el multi-empresa y
