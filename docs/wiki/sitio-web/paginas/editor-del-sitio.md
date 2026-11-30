@@ -4,7 +4,7 @@ resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos plan
 fuentes: [repositorio]
 archivos: [docs/architecture/website-editor-contract.md, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-11-27
+revisado: 2026-11-29
 ---
 
 # El editor del sitio
@@ -436,6 +436,39 @@ Lo que esto **no** cambia: los bloques en el resto del sitio, ni el contenido de
 las guías. Las etiquetas sobre los títulos («Preguntas frecuentes») y los
 íconos de cada fila siguen siendo contenido del editor; si sobran, se quitan
 editando la guía.
+
+**Lo que abre una guía, pantalla por pantalla (2026-11-29, en local).** El
+dueño pidió que las imágenes hechas para Instagram de «En bici a Lo Vásquez»
+(la ruta, qué llevar, frenos) fueran «un header carrusel por lo menos en
+mobile», porque la guía se ve «tan pobre visualmente» `[Dueño 2026-11-29]`. El
+editor ya lo sabía hacer: un bloque Carrusel al principio de la página, con su
+visibilidad sólo en teléfono, y cada diapositiva un lienzo con una capa de
+imagen. Lo que faltaba era del servidor: un bloque que la tienda dibuja sólo
+en algunos anchos (`data-bands`) sigue en el documento en los demás, oculto, y
+la regla que pega la ruta al encabezado contaba el primer bloque **del
+documento**. Con el carrusel de teléfono delante, la ruta bajaba 48 px en
+tableta y escritorio, y el carrusel quedaba 48 px bajo el título. Ahora cada
+ancho pregunta cuál es el primer bloque que se dibuja ahí (`guideLeadCss`,
+`:nth-child(1 of …)` dentro de la consulta de cada banda), y una ruta o un
+carrusel que abre la guía va pegado al encabezado. Comprobado comparando la
+guía en 1440 y 768 px antes y después: iguales `[Repo 2026-11-29]`.
+
+- **El carrusel de la guía** está escrito como parche revisable
+  (`scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.md`, con su
+  `apply`, `rollback` y `validate`): tres diapositivas de 390 × 531,5, la
+  imagen arriba y una franja del color de sus cerros abajo para el contador;
+  no avanza solo; se mueve con el dedo o las barras. **Sin publicar: espera
+  la palabra del dueño.** Escritorio queda por decidir.
+- **Cómo se miró sin escribir en producción:** `EditorDraftReads` dibuja una
+  página con los bloques que se le pasan, con el motor y los datos reales.
+  Una herramienta suelta lo usa para escribir el HTML a un archivo
+  (`tool/_vista_previa_guia.dart`, fuera de git como
+  `_vista_previa_producto.dart`), y la captura lo sirve como si fuera la
+  página del servidor local. Las imágenes del repo se piden en
+  `/assets/assets/images/…`, no en `/assets/images/…`.
+- Lo que costó tiempo: una búsqueda con expresiones regulares sobre el HTML de
+  la página (500 KB en pocas líneas) se quedó pegada dos minutos. Sobre ese
+  HTML se busca con texto fijo.
 
 **El texto de Google de las guías (2026-10-23).** Dos semanas después de
 publicadas estaban las seis indexadas y en la posición ~6, con 319 vistas y 2

@@ -768,6 +768,19 @@ va en su mismo lugar.
 También dijo «te estáis demorando mucho en todos los cambios»: un ajuste a una
 pieza ya armada se dibuja, se mira una vez y se sube.
 
+**Publicada el 2026-11-29, sólo la portada.** «Dejé Instagram abierto en
+Chrome, así que lo vas a publicar. Y las otras imágenes no las vas a poner en
+Instagram… haz que apunte hacia la guía» `[Dueño 2026-11-29]`. El botón pasó a
+«Mira la guía en vinabike.cl» (versión 92 del lienzo), que es también el
+enlace de la biografía de la cuenta, y la publicación quedó en
+instagram.com/vina.bike/p/DgWBXfKgSKD/ con el texto preparado el 28. Cómo se
+publica desde el Chrome del dueño: Crear › Publicación, el archivo se entrega
+al campo oculto del diálogo, el recorte viene cuadrado y se cambia a 4:5, y
+el texto se escribe por párrafos con Enter entre ellos. El compositor ofrece
+una etiqueta «hecho con IA» para fotos realistas; quedó apagada, porque la
+foto es del dueño y GPT sólo le sacó el cielo, y se le dijo. Las otras tres
+imágenes van a la guía del sitio ([editor](editor-del-sitio.md#guías-del-taller-2026-10-09)).
+
 ## Trampas
 
 - Un color o una fuente escrita en el código del sitio: rompe el multi-empresa y
