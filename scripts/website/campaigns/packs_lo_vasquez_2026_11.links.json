@@ -139,6 +139,7 @@
  },
  "guide_slide": {
   "index": 2,
+  "position": 0,
   "before_from": "guia_lo_vasquez_carrusel_2026_11.block.json",
   "after": {
    "title": "Packs Lo Vásquez",

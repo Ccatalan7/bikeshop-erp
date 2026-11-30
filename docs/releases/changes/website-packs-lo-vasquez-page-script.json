@@ -13,7 +13,7 @@
   "evidence": [
     {
       "path": "scripts/website/campaigns/apply_packs_lo_vasquez_2026_11.sh",
-      "sha256": "810ce75987f4dc2cfe0e482b841c57aa7e330952344dfa29fc9e5ac626028212"
+      "sha256": "99c823e76117e23c7c8992a4d27f54ef0a3611c52edf2ead051c50c3c1076f3e"
     },
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.items.sql",
@@ -25,11 +25,11 @@
     },
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.links.json",
-      "sha256": "294efec0bb31d73d2e63bd46cc85ab37fd6d765adbf2a78b8cfb4f1163acb6bc"
+      "sha256": "90cf6db33bb4d1de769d95b2d850bcb256ad2148908fcd7742c825c5ca93e486"
     },
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11.md",
-      "sha256": "e542dbee031709c3a8009965f49a2917cd583b866fc8ac1b351c41162a1e5e94"
+      "sha256": "67edc4e386671dde3ada085b480ef327d54e104893166fef7ad7307c3199a9ae"
     },
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/README.md",
@@ -37,7 +37,7 @@
     },
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/armar.py",
-      "sha256": "57c6c50adde76896e8ecefa757011cbbcd9e4de17d0ca0f662c39742f1478cb1"
+      "sha256": "23ab3852543a1b83c95ace2759442ea2390971b2f6533a45ddb0cce8e28faa89"
     },
     {
       "path": "scripts/website/campaigns/packs_lo_vasquez_2026_11_tools/disparar.cjs",

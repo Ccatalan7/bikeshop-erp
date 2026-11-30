@@ -47,7 +47,10 @@ Todo es dato del editor, que una persona reabre y cambia sin agentes:
   imagen con «regulación de frenos a $4.000» dibujado, que además se leía
   como el precio de los dos frenos) pasa a ser la de los packs: el cielo sin
   palabras de fondo y encima capas del editor (cartel, título, «Desde
-  {precio}» y el botón «Ver los packs»). La sección «En el taller» suma su
+  {precio}» y el botón «Ver los packs»), y va **primera**: «en la guía en
+  mobile, cambia el orden de las diapostivas del carrousel, haz que la de los
+  packs sea la primera» (el dueño, la misma noche; las otras dos siguen en su
+  orden: la ruta y qué llevar). La sección «En el taller» suma su
   enlace «Ver los packs Lo Vásquez» (el «Ver todos» del bloque Productos),
   que se ve también en escritorio, donde el carrusel no aparece.
 

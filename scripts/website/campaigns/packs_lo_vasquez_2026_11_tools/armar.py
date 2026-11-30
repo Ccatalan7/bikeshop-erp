@@ -417,7 +417,9 @@ links = {
              'phone_after': 'lovasquez_m_bajada'},
     # What the slide held is read from the guide's reviewed block, not copied:
     # one owner for it.
-    'guide_slide': {'index': 2, 'before_from': 'guia_lo_vasquez_carrusel_2026_11.block.json',
+    # It goes first: «haz que la de los packs sea la primera» (2026-11-29).
+    'guide_slide': {'index': 2, 'position': 0,
+                    'before_from': 'guia_lo_vasquez_carrusel_2026_11.block.json',
                     'after': after_slide},
     'guide_products': {
         'before': {'showViewAll': False, 'viewAllText': '', 'viewAllLink': '',

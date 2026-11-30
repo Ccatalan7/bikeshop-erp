@@ -9,11 +9,12 @@
 #                   guide's blocks as «apply» would leave them, and nothing
 #                   to production: to draw them with the store's engine first
 #   apply           creates the page with its three Canvas blocks and points
-#                   the home's slide, the guide's third slide and the guide's
+#                   the home's slide, the guide's carousel (the packs slide
+#                   in place of the brakes one, first) and the guide's
 #                   «En el taller» section to it
 #   rollback        unpublishes the page, puts the home's link, the guide's
-#                   slide and its section back as they were, and takes the
-#                   three packs off the site
+#                   slides (in their order) and its section back as they
+#                   were, and takes the three packs off the site
 #
 # Each place is compared with what it held when this was reviewed and with
 # what this leaves: one that is neither (someone edited it since) stops the
@@ -137,9 +138,16 @@ saved_page, saved_blocks = load(live['page']), load(live['page_blocks'])
 home, guide, packs = load(live['home']), load(live['guide']), load(live['packs'])
 reviewed = json.load(open(page_path, encoding='utf8'))
 links = json.load(open(links_path, encoding='utf8'))
-# The guide's third slide as it was reviewed: from the guide's own block file.
+# The guide's slides as they were reviewed (the guide's own block file): the
+# packs slide takes the place of the third one (brakes) and goes to
+# `position` (first: «haz que la de los packs sea la primera», 2026-11-29).
 guide_file = links_path.rsplit('/', 1)[0] + '/' + links['guide_slide']['before_from']
-links['guide_slide']['before'] = json.load(open(guide_file, encoding='utf8'))['block_data']['slides'][links['guide_slide']['index']]
+slides_before = json.load(open(guide_file, encoding='utf8'))['block_data']['slides']
+index = links['guide_slide']['index']
+position = links['guide_slide'].get('position', index)
+packs_slide = links['guide_slide']['after']
+others = [s for i, s in enumerate(slides_before) if i != index]
+slides_after = others[:position] + [packs_slide] + others[position:]
 report, odd = [], 0
 
 def show(place, state, words=''):
@@ -189,12 +197,17 @@ show('inicio: enlace de la diapositiva', home_state, (desk or {}).get('label', '
 # The guide: its third slide and its «En el taller» section.
 by_id = {b['id']: b for b in guide}
 carousel, section = by_id.get(carousel_id), by_id.get(products_id)
-index = links['guide_slide']['index']
 slides = (carousel or {}).get('block_data', {}).get('slides', [])
-slide = slides[index] if len(slides) > index else None
-slide_state = ('antes' if slide == links['guide_slide']['before'] else
-               'después' if slide == links['guide_slide']['after'] else 'OTRO')
-show('guía: tercera diapositiva', slide_state, (slide or {}).get('title', 'no está'))
+if slides == slides_before:
+    slide_state = 'antes'
+elif slides == slides_after:
+    slide_state = 'después'
+elif packs_slide in slides and [s for s in slides if s != packs_slide] == others:
+    # The packs slide in, at another place: apply and rollback both move it.
+    slide_state = 'otro orden'
+else:
+    slide_state = 'OTRO'
+show('guía: diapositivas', slide_state, ' · '.join(s.get('title', '?') for s in slides) or 'no está')
 keys = links['guide_products']['before'].keys()
 held = {k: (section or {}).get('block_data', {}).get(k) for k in keys}
 section_state = ('antes' if held == links['guide_products']['before'] else
@@ -232,9 +245,9 @@ if (forward and home_state == 'antes') or (not forward and home_state == 'despu�
     else:
         data['slides'][si]['elements'] = [e for e in elements if e.get('id') != 'lovasquez_m_enlace']
     plan['home'] = data
-if (forward and slide_state == 'antes') or (not forward and slide_state == 'después'):
+if (forward and slide_state in ('antes', 'otro orden')) or (not forward and slide_state in ('después', 'otro orden')):
     data = copy.deepcopy(carousel['block_data'])
-    data['slides'][index] = copy.deepcopy(links['guide_slide']['after' if forward else 'before'])
+    data['slides'] = copy.deepcopy(slides_after if forward else slides_before)
     plan['carousel'] = data
 if (forward and section_state == 'antes') or (not forward and section_state == 'después'):
     data = copy.deepcopy(section['block_data'])
