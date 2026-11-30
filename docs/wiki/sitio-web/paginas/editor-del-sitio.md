@@ -491,6 +491,13 @@ imágenes del carrusel no se piden.
   `storefront-html-00135-6jm`, las tres imágenes en el bucket, el bloque
   aplicado con su guion (11 bloques, el carrusel en el orden 0) y el push
   `9b583546f..46205c8c4`. Escritorio queda por decidir.
+- **Ida y vuelta, por los datos:** el bloque pasa por lo que el editor
+  aplica al cargar y guardar (`normalizeWebsiteBlockRows`, que termina en
+  `sanitizeWebsiteBlockDataForPersistence`) y sale idéntico, dos veces; se ve
+  sólo en ancho de teléfono (`isWebsiteBlockVisibleAtLogicalWidth`) y cada
+  diapositiva abre en el lienzo con su única capa de imagen. Falta mirarlo
+  abierto en el editor: ese día la extensión de Chrome no respondía y el
+  navegador integrado no tiene sesión del ERP.
 - **Cómo se miró sin escribir en producción:** `EditorDraftReads` dibuja una
   página con los bloques que se le pasan, con el motor y los datos reales.
   Una herramienta suelta lo usa para escribir el HTML a un archivo
