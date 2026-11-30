@@ -35,6 +35,7 @@ no es documentación de Meta.
 | 2026-11-29 | app de Instagram, sticker de foto con un PNG transparente | la transparencia se respeta: un botón inclinado sale con su forma, sin caja ni sombra; el redondeo de esquinas sólo se nota en una imagen opaca |
 | 2026-11-29 | app de Instagram, menú «More» de una historia propia | no hay «editar»: Delete, Archive, Save photo, Send to, Highlight, Edit AI label, Share, ajustes y comentarios. Cambiar el enlace es subirla de nuevo |
 | 2026-11-29 | app de Instagram, «Activity» › «Stories Insights» | por historia: espectadores, vistas, interacciones, «Link clicks» y navegación (adelante, salieron, siguiente historia, atrás). Lo Vásquez con la pastilla blanca, a 5 horas: 98 personas, 129 vistas, 7 toques al enlace, 1 me gusta, 23 salidas. Bicis de niños con botón propio, a 45 minutos: 38 personas, 43 vistas, sin toques al enlace todavía |
+| 2026-11-30 | Meta Business Suite › Estadísticas › Contenido (`/latest/insights/content`) | lista las historias y las publicaciones de Instagram con visualizaciones, alcance, interacciones, compartidas, «Clics en el enlace» y respuestas, sin el teléfono. Cada historia se reconoce por su miniatura (no tiene texto) y su hora sale en la zona del navegador (Seattle). Una historia borrada desaparece de la lista: sus números hay que leerlos antes de borrarla. Al entrar puede aparecer un aviso de «Objetivos», que se cierra con «Mostrar más tarde» |
 
 ## Guías leídas (2026-11-29)
 
