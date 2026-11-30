@@ -836,43 +836,64 @@ que usaste para la publicación de Lo Vásquez» `[Dueño 2026-11-29]`. La
 pastilla blanca había quedado sola sobre los cerros, además de un botón
 dibujado que no se podía tocar: dos llamados, y el que funcionaba era el feo.
 
-Lo que se encontró ([fuente](../fuentes/instagram-y-meta.md)):
+**Un marco alrededor del sticker sigue siendo el sticker.** La primera
+respuesta fue dibujar en la pieza un botón blanco más grande y meter la
+pastilla adentro: su ícono y su letra quedaban como etiqueta del botón. Así
+se publicó «Prepara tus regalos» (bicicletas para niños) desde el computador,
+y el dueño: «pero broder, volviste a usar el mismo botón de enlace de mierda
+que te dije que no ocuparas» `[Dueño 2026-11-29]`. Lo que él ve es la letra y
+el ícono de Instagram; lo que tengan alrededor no los cambia. Costó una
+historia publicada, borrada y vuelta a subir. «Que se vea bien» es que el
+sticker **no se vea**.
 
-- En la app del teléfono el sticker tiene varios esquemas de color (se cambia
-  tocándolo) y se agranda con los dedos. Desde Meta Business Suite hay uno
-  solo: pastilla blanca, ícono y letra con serifa `[IG 2026-11-29]`, observado.
-- Lo que hacen las cuentas cuidadas, según las guías `[IG 2026-11-29]`, leído:
-  un llamado concreto («Ver bicicletas», no «clic aquí»); el sticker en una
-  zona despejada y de buen contraste, a la altura del pulgar; algo que lo
-  señale (flecha, marco); y el **botón propio**: una imagen PNG transparente
-  puesta encima del sticker en la app, que deja pasar el toque. Eso último
-  sólo se puede desde el teléfono (o con una herramienta de pago que publica
-  el sticker invisible); no se ha probado aquí.
-- **Desde el computador, blanco sobre blanco:** la pieza trae dibujado un
-  botón blanco (`#fff`) más grande que la pastilla, con su placa roja corrida
-  detrás y unas estrellas doradas. La pastilla se pone dentro y desaparece:
-  quedan su ícono y sus palabras como la etiqueta de un botón diseñado, y el
-  botón entero es el que se toca. Un solo llamado. Así salió la historia
-  «Prepara tus regalos» (bicicletas para niños) el 2026-11-29.
+**El botón es una imagen nuestra, puesta encima en la app del teléfono.** En
+la app de Instagram se pone el sticker de enlace y, encima, el botón diseñado
+como «sticker de foto». El de enlace queda tapado y sigue recibiendo el toque
+`[IG 2026-11-29]`, observado: en la historia publicada, tocar el botón ofrece
+«Visit Link» con la dirección puesta. El dueño enchufa su teléfono con
+Instagram abierto y lo demás se hace por `adb`, sin publicar hasta su sí. El
+paso a paso está en `docs/development/AGENT_MACOS_APP_CONTROL.md`, «Una
+historia de Instagram con botón propio».
 
-Medidas y mañas, para la próxima `[IG 2026-11-29]`, observado:
+Medidas `[IG 2026-11-29]`, observadas en la app 457 con la pantalla a 1080 px
+de ancho (1 px de pantalla es 1 px de la historia):
 
-- La pastilla «Ver bicicletas» (14 letras) mide 512 × 127 px de la historia
-  a su tamaño inicial; el botón dibujado, 560 × 156 con esquinas de 38. El
-  tirador de tamaño no respondió: se dibuja el botón a la medida de la
-  pastilla, no al revés.
+- **Dos imágenes:** la historia sin botón (`historia.html`, 1080 × 1920) y el
+  botón (`boton.html`, 556 × 146). En la historia va sólo lo que asoma
+  detrás: la placa roja, corrida 13 px a la derecha y 15 abajo.
+- **El sticker de foto entra a la mitad del ancho** (540 px) y la app le
+  redondea las esquinas con un radio del 9,33 % de su ancho (56 px a 600 de
+  ancho). No respeta una forma propia: el botón se dibuja como un rectángulo
+  lleno y la esquina la pone Instagram. La placa de la historia lleva ese
+  mismo radio.
+- **El sticker de enlace** «Ver bicicletas» mide 543 × 116. El botón lo tapa
+  entero, esquinas incluidas: a 600 × 158 le sobran 30 px a cada lado y 21
+  arriba y abajo. Su texto se escribe con sentido aunque no se vea: lo lee un
+  lector de pantalla y define el ancho de la zona que se toca.
+- **Un solo llamado:** en la pieza no queda otro botón dibujado.
 - Zonas: nada que se toque o se lea en los 250 px de arriba ni bajo los
   1.580 px (la barra de respuesta); la imagen sí puede seguir hasta ~1.720.
-- El editor de Business Suite ignora casi todo un arrastre hecho por la
-  herramienta (llegan dos o tres movimientos y el editor todavía no está
-  escuchando). Funciona mandarle a la página los eventos de puntero con
-  pausas: presionar, esperar ~180 ms, mover en 24 pasos de 24 ms, soltar. La
-  posición se lee del `margin-left` y `margin-top` de la pastilla, medidos
-  desde la caja de la vista previa (514 px de ancho, la imagen de 331 al
-  centro: 1 px de vista previa son 3,26 de la historia), y avanza de a ~1 px.
-- La historia nueva se arma como página suelta (`historia.html`, 1080 × 1920)
-  con los materiales del slide: el bosque y la bici salen del lienzo y del
-  repositorio (`assets/images/campaigns/inicio-2026-11/`).
+- Los materiales de un slide del inicio (el bosque, la bici) salen del lienzo
+  y del repositorio (`assets/images/campaigns/inicio-2026-11/`).
+
+**Desde el computador (Meta Business Suite)** `[IG 2026-11-29]`, observado en
+el editor sin publicar:
+
+- El sticker de enlace es una pastilla blanca con letra con serifa, sin otros
+  estilos. Acepta como texto caracteres en blanco (U+2800): queda la pastilla
+  sola con su ícono.
+- «Texto» ofrece ocho fuentes (Helvetica, Roboto, AvenyT, Cosmopolitan,
+  Courier, Montserrat, Chalkboard, Arapey) y deja el texto por encima del
+  sticker en la vista previa. No se publicó nada así: falta ver si la
+  historia publicada respeta ese orden.
+- «Más stickers» tiene el de enlace y emojis; una imagen propia encima no se
+  puede. «Agregar enlace» es de Facebook.
+- El editor ignora casi todo un arrastre hecho por la herramienta. Funciona
+  mandarle a la página los eventos de puntero con pausas: presionar, esperar
+  ~180 ms, mover en 24 pasos de 24 ms, soltar. La posición se lee del
+  `margin-left` y `margin-top` del sticker.
+
+Sirve para una historia sin enlace. Con enlace, va por el teléfono.
 
 ## Trampas
 

@@ -8,10 +8,11 @@ revisado: 2026-11-29
 # Instagram y Meta Business Suite `[IG]`
 
 Lo que el sitio publica en Instagram (`vina.bike`) sale desde el Chrome del
-dueño: las publicaciones del feed por `instagram.com` y las historias por Meta
-Business Suite (`business.facebook.com`), con su sesión. Esta ficha guarda lo
-que se vio ahí con fecha y qué guías se leyeron; el detalle de uso está en
-[marca y tema](../paginas/marca-y-tema.md).
+dueño: las publicaciones del feed por `instagram.com` y las historias sin
+enlace por Meta Business Suite (`business.facebook.com`), con su sesión. Una
+historia con enlace se arma en la app de su teléfono, enchufado por USB. Esta
+ficha guarda lo que se vio ahí con fecha y qué guías se leyeron; el detalle de
+uso está en [marca y tema](../paginas/marca-y-tema.md).
 
 Una etiqueta `[IG fecha]` es una de dos cosas, y la frase dice cuál: algo
 **observado** en la cuenta ese día (la interfaz cambia sin aviso: se vuelve a
@@ -27,6 +28,10 @@ no es documentación de Meta.
 | 2026-11-29 | Meta Business Suite › Editar › Más stickers › Enlace | un sticker de enlace por historia; dirección y texto propio de hasta 25 letras; se ve como una pastilla blanca con ícono y letra con serifa, sin otros estilos; se arrastra en la vista previa |
 | 2026-11-29 | historia publicada, vista en `instagram.com/stories/vina.bike/` | la pastilla sale igual que en la vista previa de Business Suite y ofrece «Visit link» a la dirección puesta, con sus parámetros |
 | 2026-11-29 | enlace de la biografía | Instagram le agrega `utm_source=ig`, `utm_medium=social` y `utm_content=link_in_bio` |
+| 2026-11-29 | Meta Business Suite › Editar (sin publicar) | el sticker de enlace acepta como texto caracteres en blanco y queda la pastilla sola con su ícono; «Texto» tiene ocho fuentes y queda sobre el sticker en la vista previa; «Más stickers» son el de enlace y emojis; «Agregar enlace» dice que sus enlaces salen sólo en historias de Facebook |
+| 2026-11-29 | app de Instagram 457 en el teléfono del dueño (Android), editor de historias | bandeja de stickers con «Link Sticker» y «Photo sticker»; el de enlace mide 543 × 116 px con «Ver bicicletas» en una pantalla de 1080; el de foto entra a 540 px de ancho, con las esquinas redondeadas por la app (radio 9,33 % del ancho), y queda encima del que se puso antes |
+| 2026-11-29 | historia publicada desde la app, vista en la cuenta del negocio | un sticker de foto que tapa el de enlace no le quita el toque: tocar ahí ofrece «Visit Link» con la dirección |
+| 2026-11-29 | app de Instagram, menú «More» de una historia propia | «Delete» pide confirmar y deja la historia 24 horas en «Recently deleted» (30 días si estaba archivada) |
 
 ## Guías leídas (2026-11-29)
 
@@ -37,7 +42,7 @@ No son de Meta; coinciden entre sí y se anotan con sus palabras resumidas.
   agranda con los dedos y al tocarlo cambia entre esquemas de color; su texto
   se puede escribir. Describe el botón propio: una imagen PNG con fondo
   transparente puesta encima del sticker desde la galería, que deja pasar el
-  toque.
+  toque. Comprobado aquí el 2026-11-29 con el sticker de foto de la app.
 - Linktree, «How to add a link to an Instagram Story»:
   `https://linktr.ee/blog/how-to-add-link-to-instagram-story`. El mismo botón
   propio hecho en una herramienta de diseño, y llamados concretos en vez de

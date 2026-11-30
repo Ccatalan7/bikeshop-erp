@@ -1948,3 +1948,71 @@ del teléfono del dueño, y montarlos con subtítulos en inglés. En el Mac no h
     frase, y la nota lleva una voz que no es la de nadie.
   - **Cuidado, hay dos WhatsApp:** `com.whatsapp` y `com.whatsapp.w4b`. La
     prueba de cliente sale del personal, `com.whatsapp`.
+
+## Una historia de Instagram con botón propio (2026-11-29)
+
+El enlace de una historia de Instagram es un sticker con la letra y el ícono
+de Instagram. Para que no se vea, el botón diseñado se pone encima como
+«sticker de foto», y eso sólo existe en la app del teléfono (Meta Business
+Suite no deja poner una imagen encima). El dueño enchufa el teléfono con
+Instagram abierto; lo demás se hace por `adb`, sin publicar hasta su sí. La
+razón y las medidas de diseño están en
+`docs/wiki/sitio-web/paginas/marca-y-tema.md`, «El enlace de una historia no
+va suelto».
+
+Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
+
+- **`adb` no está en el `PATH`:** `~/Library/Android/sdk/platform-tools/adb`.
+- **Cuenta:** la app está en su cuenta personal. Mantener apretada la pestaña
+  de perfil abre el cambio de cuenta; ahí está `vina.bike`. Al terminar se
+  vuelve a la personal.
+- **Las imágenes:** `adb push` a `/sdcard/Pictures/Vinabike/` y `content call
+  --uri content://media --method scan_file --arg <ruta>`. `adb push` conserva
+  la fecha del archivo y la galería ordena por ella: se hace `touch` antes de
+  copiar para que queden primeras.
+- **Los avisos de permiso son del dueño:** al tocar «Create», Android pregunta
+  por las fotos. Eligió acceso limitado: en el selector del sistema se marcan
+  sólo las imágenes copiadas. Para sumar otras después: «Manage» › «Select
+  more photos». La pestaña STORY pide cámara y micrófono; con «Don't allow»
+  en los dos, el botón de la galería sigue ahí y alcanza.
+- **El editor:** el lienzo ocupa de `0,94` a `1080,2014`, y la imagen se
+  dibuja un píxel más abajo: `y` de pantalla = `y` de la historia + 95.
+  «Your story» publica al tiro; hasta el sí del dueño no se toca.
+- **El sticker de enlace:** «Stickers» › «Link Sticker», la dirección, y
+  «Customize sticker text». `adb shell "input text '<dirección>'"` con la
+  dirección entre comillas simples; en el texto, los espacios van como `%s`.
+  Se lee de vuelta cada campo en el volcado antes de confirmar.
+- **Dónde quedó cada sticker:** `scripts/dev/phone_touch.sh stickers`. El
+  editor expone cada uno con sus `bounds` exactos; no hace falta medir en la
+  captura.
+- **Mover y agrandar:** `scripts/dev/phone_touch.sh drag` y `pinch`. El
+  `input` de Android no hace el gesto de dos dedos.
+  - Un arrastre mueve 22,6 px menos de lo pedido (lo que el teléfono espera
+    antes de creer que es un arrastre): se pide la distancia más 22,6 en la
+    misma dirección, y queda a 1 px en una pasada.
+  - Un gesto de dos dedos escala `D1 / (D0 + 16)` al abrir y `D1 / (D0 − 15)`
+    al cerrar, en pasos de cerca de 1 %. Los dos dedos parten sobre el
+    sticker: fuera de él, lo que se escala es la foto de fondo.
+- **Orden:** primero el enlace en su lugar, después «Photo sticker» con el
+  botón; el último puesto queda arriba. Tocar un sticker de foto le cambia la
+  forma: se arrastra, no se toca.
+- **Compartir:** la flecha abre la hoja. «Sharing options» pregunta si va
+  también a Facebook: «Not now» si la historia es sólo de Instagram. Después
+  de «Share» sale «Also share to», con botones «Send» para mensajes: se
+  cierra con Atrás. Y «Your notifications are off»: «Not now».
+- **Comprobar:** se abre la historia propia desde la cuenta del negocio y se
+  toca el botón: tiene que salir «Visit Link» con la dirección. No se
+  comprueba desde la bandeja de la cuenta personal: la bandeja se reordena, el
+  toque abre otra historia y el visor sigue con las de otras personas, que
+  quedan como vistas a nombre del dueño.
+- **Borrar una historia:** «More» › «Delete» y confirmar. Queda 24 horas en
+  «Recently deleted».
+- **Un volcado fallido deja el anterior.** Con un video en pantalla,
+  `uiautomator dump` responde «could not get idle state» y el archivo viejo
+  sigue ahí: se borra antes de cada volcado. Dos veces leí una pantalla que ya
+  no estaba.
+- **El dueño toma el teléfono apenas lee «listo».** Si aparece una pantalla
+  que el agente no abrió, es él: se deja de tocar. Un toque mío para ir al
+  inicio cayó en el campo de comentario del video que él estaba mirando.
+- **Al cerrar:** se borran del teléfono las imágenes copiadas y
+  `scripts/dev/phone_touch.sh clean` saca la herramienta.
