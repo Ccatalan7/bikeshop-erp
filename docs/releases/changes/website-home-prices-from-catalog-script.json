@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-home-prices-from-catalog-script",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh",
+      "sha256": "0b3c76f122b700d2000e80fec5d915c1d7c679ec3356fb020ac9a31ef8da94e9"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_precios_catalogo_2026_11.map.json",
+      "sha256": "40abac50ba1a7dca86ed83cb1e02d4e53949d42e2d96f142ad398e90e9f3ac75"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_precios_catalogo_2026_11.md",
+      "sha256": "701964a7394b2bdc7c851e757e68b5ca2bf205b0328768abcbc96f115b1ccf40"
+    }
+  ]
+}

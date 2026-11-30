@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "dev-phone-touch-for-stories",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/PhoneTouch.java",
+      "sha256": "fb1486c4cde0a861a1f68d3f5e5af51e4637461e699715dba2fd8e8de2dd8a0b"
+    },
+    {
+      "path": "scripts/dev/phone_touch.sh",
+      "sha256": "400fc4d98ea23227b867015dfce34ad90800f1fad1476b4d29c99a58132a76bb"
+    }
+  ]
+}

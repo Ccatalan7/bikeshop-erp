@@ -4,6 +4,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_canvas_responsive_document.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
@@ -327,13 +328,35 @@ class CanvasLayersView extends StatelessComponent {
     );
   }
 
-  Component _text(
+  /// A text or a button whose words ask for a price the catalog cannot
+  /// give today (`WebsiteCatalogPrice.words`): nothing for a visitor, who
+  /// never reads `{precio}` nor a price the store cannot honor; its box in
+  /// the editor's draft, so the layer can still be picked and fixed.
+  Component? _unpriced(
+    String kind,
+    List<String> classes,
+    List<String> box,
+    Map<String, String> mark,
+  ) => context.draft
+      ? div(
+          classes: [...classes, kind, 'unpriced'].join(' '),
+          attributes: {...mark, 'style': box.join(';')},
+          const [],
+        )
+      : null;
+
+  /// The words of a layer with today's price where they ask for it.
+  String? _priced(String words, Map<String, dynamic> layer) =>
+      WebsiteCatalogPrice.words(words, layer, (id) => context.prices[id]);
+
+  Component? _text(
     Map<String, dynamic> layer,
     List<String> classes,
     List<String> box,
     Map<String, String> mark,
   ) {
-    final source = (layer['text'] ?? 'Texto').toString();
+    final source = _priced((layer['text'] ?? 'Texto').toString(), layer);
+    if (source == null) return _unpriced('cl-text', classes, box, mark);
     final text = layer['uppercase'] == true ? source.toUpperCase() : source;
     final size = numberValue(layer['fontSize']) ?? 24;
     final weight = switch (layer['fontWeight']?.toString()) {
@@ -503,6 +526,8 @@ class CanvasLayersView extends StatelessComponent {
         const WebsiteActionValue(label: 'Botón', href: '/');
     final href = context.publicHref(action.href);
     if (href == null) return null;
+    final words = _priced(action.label, layer);
+    if (words == null) return _unpriced('cl-btn', classes, box, mark);
     final style = action.variant.storageValue;
     // The glyph a button carries: WhatsApp before its words, an arrow after
     // them. It takes the label's color and size.
@@ -533,7 +558,7 @@ class CanvasLayersView extends StatelessComponent {
         ].join(' '),
         href: href,
         attributes: {...mark, 'style': box.join(';')},
-        content(action.label),
+        content(words),
       );
     }
     final size = numberValue(layer['fontSize']) ?? 14;
@@ -544,9 +569,7 @@ class CanvasLayersView extends StatelessComponent {
       const WebsiteRgba(1, 1, 1, 1),
     );
     final spacing = numberValue(layer['letterSpacing']) ?? 0;
-    final label = layer['uppercase'] == true
-        ? action.label.toUpperCase()
-        : action.label;
+    final label = layer['uppercase'] == true ? words.toUpperCase() : words;
     final weight = switch (layer['fontWeight']?.toString()) {
       'w400' => 400,
       'w500' => 500,

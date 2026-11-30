@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-catalog-price-in-slides",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "Un texto puede tomar su precio del catálogo",
+  "summary": "Antes, un precio escrito en una diapositiva había que cambiarlo a mano cuando cambiaba en el catálogo. Ahora un texto o un botón de una diapositiva toma el precio de los productos o servicios elegidos en «Precio del catálogo» y cambia solo.",
+  "items": [
+    "En una diapositiva, «Precio del catálogo» muestra el precio actual de lo elegido, la suma de un pack o el más barato de varios."
+  ],
+  "evidence": [
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart",
+      "sha256": "a690dab1b9581b115c53cf8c1cf9cacd5b363ed5c7f5960d60035189134e2da0"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart",
+      "sha256": "4ee45fdb83a41a874e6e3c37dc2be569b94726d42caa489cc0bc0a8098428636"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/canvas_controls.dart",
+      "sha256": "f0640ce5755241b1b8b65f6f0ce135dea7a57d9acfca8cebf0700634f3066579"
+    },
+    {
+      "path": "lib/modules/website/widgets/canvas_block.dart",
+      "sha256": "5c0aa650825b68172dc8eac671b05c81b30c063d69ef155a1fbc0a9a6e717e08"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "edd59f52c9c074b782e056ecbedac61ef174ab7c24f52e7e83f2b499c81110e1"
+    },
+    {
+      "path": "lib/modules/website/models/website_catalog_price_status.dart",
+      "sha256": "ea9d5cd4d5fd9af56cf226aac8d1cb74da7e5b6438668c9e44264c8cee2e8e30"
+    },
+    {
+      "path": "lib/public_store/services/public_inventory_service.dart",
+      "sha256": "29c4950b739a9f586c575af6578729949736dd4d7b4c6985dfb20707c56f4e48"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_canvas_view.dart",
+      "sha256": "2352045ce2a0718f5c2bf3ce44764d6956bff359d12d8022822e52ada6c9d94a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/block_product_picks.dart",
+      "sha256": "101c124f27ab3e6427dfad332c93298de5cae846c89c4534b5baf24d5b455b9c"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "c57422ff01e5fcbab55ff0732cfde19318c9c8d2fcb30a646c64051bbfaa8c81"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_blocks_view.dart",
+      "sha256": "f17203d93f0bafb99cb100c6ef41a810d58aa86e38a2c64fd8f77379ddfe02b6"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_carousel_view.dart",
+      "sha256": "561f3b3cb134f263a2fe700a80c2646ddde83be06454cc060a1cce9a52eadb7a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_view.dart",
+      "sha256": "6a2e351aec9b779b4daf34974e672e46c6b9edbe96c489af64d2c1058483758d"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_reads.dart",
+      "sha256": "7ecf36e598b8e517ccb375cd73375ee73929bd655581e4dc4e85f7d7ef27ddd5"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "5917ee8d044db2448466839fbf0ed49bfefa3e51807bc8862417ade0009736e0"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_view.dart",
+      "sha256": "94cb1c73ba09cd23c1f592c4df3a8f718c564019aa7c909a7479c43d2d7195ac"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_model.dart",
+      "sha256": "e3c81e7643f84030aff081696f73ff3c30b01594a74fa54ef73cd7d495b4636f"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_view.dart",
+      "sha256": "55bbb409fb91efbab2f2eee2905bd89613bc66dd474ab3a5047eec0f10fa5574"
+    }
+  ]
+}

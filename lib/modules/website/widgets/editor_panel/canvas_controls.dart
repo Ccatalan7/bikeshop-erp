@@ -1460,7 +1460,7 @@ class _CanvasBlockControls extends StatelessWidget {
   ) {
     final id = active.id;
     return <Widget>[
-      if (inspectorSection != _InspectorSection.style)
+      if (inspectorSection != _InspectorSection.style) ...[
         _mount<String>(
           surface.text('text', label: 'Texto', layerId: id),
           (binding) => _EditorTextField(
@@ -1471,6 +1471,12 @@ class _CanvasBlockControls extends StatelessWidget {
             maxLines: 3,
           ),
         ),
+        ..._buildCatalogPriceControls(
+          surface,
+          active,
+          words: (active.data['text'] ?? '').toString(),
+        ),
+      ],
       if (inspectorSection != _InspectorSection.content) ...[
         _mount<num>(
           surface.number('fontSize', label: 'Tamaño fuente', layerId: id),
@@ -1694,7 +1700,7 @@ class _CanvasBlockControls extends StatelessWidget {
       // therefore lives under Apariencia with its own binding, and the
       // `actions` mirror is rebuilt from the layer's SHARED variant so the
       // mirror never records a projected phone value as the common one.
-      if (inspectorSection != _InspectorSection.style)
+      if (inspectorSection != _InspectorSection.style) ...[
         _mount<String>(
           surface.text('label', label: 'Acción', layerId: id),
           (binding) => WebsiteActionEditor(
@@ -1713,6 +1719,12 @@ class _CanvasBlockControls extends StatelessWidget {
             }),
           ),
         ),
+        ..._buildCatalogPriceControls(
+          surface,
+          active,
+          words: sharedAction.label,
+        ),
+      ],
       if (inspectorSection != _InspectorSection.content) ...[
         _mount<String>(
           surface.text(
@@ -2131,6 +2143,78 @@ class _CanvasBlockControls extends StatelessWidget {
               );
             },
           ),
+      ],
+    ];
+  }
+
+  /// «Precio del catálogo» of a text or a button: the products its
+  /// `{precio}` is read from ([WebsiteCatalogPrice]) and, with more than
+  /// one, whether they add up (a pack) or the cheapest counts (a «desde»).
+  /// [words] are the layer's, to say what the site shows of them today.
+  List<Widget> _buildCatalogPriceControls(
+    _CanvasSurface surface,
+    WebsiteCanvasLayerProjection active, {
+    required String words,
+  }) {
+    final id = active.id;
+    final ids = WebsiteCatalogPrice.productIds(active.data);
+    return <Widget>[
+      const SizedBox(height: 12),
+      _mount<List<String>>(
+        surface.field<List<String>>(
+          WebsiteCatalogPrice.productIdsKey,
+          label: 'Precio del catálogo',
+          layerId: id,
+          decode: WebsiteResponsiveScalarBinding.decodeStringList,
+        ),
+        (binding) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Escribe ${WebsiteCatalogPrice.placeholder} donde va el precio '
+              'y elige de qué producto o servicio se lee. Cuando cambie en '
+              'el catálogo, cambia aquí solo.',
+              style: TextStyle(
+                color: Colors.white38,
+                fontSize: 11,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _CanvasProductsMultiSelector(
+              selectedIds: binding.value ?? const <String>[],
+              asyncBinding: _asyncFieldBinding(binding),
+              onConfirm: binding.write,
+            ),
+            _CanvasCatalogPriceStatus(
+              productIds: ids,
+              mode: WebsiteCatalogPrice.mode(active.data),
+              asked: WebsiteCatalogPrice.asksFor(words),
+            ),
+          ],
+        ),
+      ),
+      if (ids.length > 1) ...[
+        const SizedBox(height: 12),
+        _mount<String>(
+          surface.text(
+            WebsiteCatalogPrice.modeKey,
+            label: 'Con varios productos',
+            layerId: id,
+            type: WebsiteBlockFieldType.select,
+          ),
+          (binding) => _EditorDropdown(
+            label: '',
+            value: binding.value == WebsiteCatalogPrice.lowest
+                ? WebsiteCatalogPrice.lowest
+                : WebsiteCatalogPrice.sum,
+            options: const [
+              (WebsiteCatalogPrice.sum, 'La suma de todos (un pack)'),
+              (WebsiteCatalogPrice.lowest, 'El más barato (un «desde»)'),
+            ],
+            onChanged: binding.write,
+          ),
+        ),
       ],
     ];
   }
@@ -2732,6 +2816,110 @@ class _CanvasNotComposedNotice extends StatelessWidget {
   }
 }
 
+/// What the site shows today of a text or a button that takes its price
+/// from the catalog: the price it reads, or why it shows nothing.
+///
+/// It asks the catalog as a visitor's page does (what the cart takes
+/// today: in stock, or sold with a dispatch time), so the panel never
+/// promises a price the store would not say.
+class _CanvasCatalogPriceStatus extends StatefulWidget {
+  const _CanvasCatalogPriceStatus({
+    required this.productIds,
+    required this.mode,
+    required this.asked,
+  });
+
+  /// The products the price is read from.
+  final List<String> productIds;
+
+  /// [WebsiteCatalogPrice.sum] or [WebsiteCatalogPrice.lowest].
+  final String mode;
+
+  /// Whether the layer's words carry `{precio}`.
+  final bool asked;
+
+  @override
+  State<_CanvasCatalogPriceStatus> createState() =>
+      _CanvasCatalogPriceStatusState();
+}
+
+class _CanvasCatalogPriceStatusState extends State<_CanvasCatalogPriceStatus> {
+  Map<String, double>? _onSale;
+  bool _failed = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CanvasCatalogPriceStatus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameCanvasProductIds(oldWidget.productIds, widget.productIds)) {
+      _read();
+    }
+  }
+
+  Future<void> _read() async {
+    final ids = List<String>.of(widget.productIds);
+    final generation = ++_generation;
+    if (ids.isEmpty) {
+      _onSale = const {};
+      _failed = false;
+      return;
+    }
+    _onSale = null;
+    _failed = false;
+    try {
+      PublicInventoryService inventory;
+      try {
+        inventory = context.read<PublicInventoryService>();
+      } catch (_) {
+        inventory = PublicInventoryService();
+      }
+      final tenantId = await TenantService().getTenantId();
+      if (tenantId == null || tenantId.isEmpty) {
+        throw StateError('sin tenant');
+      }
+      final prices = await inventory.getCatalogPricesForTenant(
+        tenantId: tenantId,
+        productIds: ids,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() => _onSale = prices);
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (:message, :warns) = websiteCatalogPriceStatus(
+      productIds: widget.productIds,
+      mode: widget.mode,
+      asked: widget.asked,
+      onSale: _onSale,
+      failed: _failed,
+    );
+    if (message.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        message,
+        style: TextStyle(
+          color: warns ? const Color(0xFFFFCC80) : Colors.white70,
+          fontSize: 11,
+          height: 1.35,
+          fontWeight: warns ? FontWeight.w600 : FontWeight.w400,
+        ),
+      ),
+    );
+  }
+}
+
 class _CanvasProductSelector extends StatefulWidget {
   final String currentProductId;
   final ValueChanged<String> onChanged;
@@ -2928,15 +3116,21 @@ class _CanvasProductsMultiSelectorState
       children: [
         Row(
           children: [
-            Text(
-              'Productos seleccionados (${widget.selectedIds.length})',
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+            // The words give way to the button: in a phone's panel the two
+            // did not fit side by side (2026-11-29).
+            Expanded(
+              child: Text(
+                'Productos seleccionados (${widget.selectedIds.length})',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             OutlinedButton.icon(
               onPressed: _isLoadingProducts ? null : _openPicker,
               icon: const Icon(Icons.add, size: 18),

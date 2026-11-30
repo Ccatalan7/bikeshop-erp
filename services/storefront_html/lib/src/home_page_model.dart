@@ -78,6 +78,7 @@ class HomePageModel {
     required this.theme,
     required this.products,
     required this.productLists,
+    required this.prices,
     required this.brandRows,
     required this.thumbnails,
   });
@@ -137,6 +138,7 @@ class HomePageModel {
       theme: theme,
       products: products,
       productLists: blockProductLists(reads.lists, products),
+      prices: reads.prices,
       brandRows: reads.brandRows,
       thumbnails: reads.thumbnails,
     );
@@ -156,6 +158,10 @@ class HomePageModel {
 
   /// Each list a block asks for, by [BlockProductList.key].
   final Map<String, List<Product>> productLists;
+
+  /// Today's price of each product the page's words name the price of
+  /// ([BlockRenderContext.prices]).
+  final Map<String, double> prices;
   final List<Object?> brandRows;
   final List<Object?> thumbnails;
 

@@ -33,6 +33,12 @@ const _draftCss = '''
 [data-hidden]::after{content:"Oculto";position:absolute;top:var(--vb-badge,8px);left:8px;z-index:4;padding:4px 8px;border-radius:4px;
   background:#424242;color:#fff;font:500 12px/16px system-ui,-apple-system,sans-serif;pointer-events:none}
 [data-hidden="aqui"]::after{content:"Oculto en este tamaño"}
+/* A text or a button whose `{precio}` the catalog cannot give today: the
+   store does not show it, the draft keeps its box and says why. */
+.cl.unpriced{display:flex;align-items:center;justify-content:center;overflow:hidden;
+  border:1px dashed rgb(255 255 255 / .8);background:rgb(66 66 66 / .72)}
+.cl.unpriced::after{content:"Sin precio: no se muestra";padding:0 6px;color:#fff;
+  font:500 11px/14px system-ui,-apple-system,sans-serif;text-align:center}
 .vb-mark.vb-layer{border:2px solid #1a73e8;border-radius:0}
 .vb-mark.vb-layer span{display:none}
 .vb-grip{position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;box-sizing:border-box;border-radius:3px;

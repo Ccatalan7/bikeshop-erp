@@ -16,6 +16,7 @@ Component homePageDocument(HomePageModel model) {
     storeUrl: model.page.storeUrl,
     products: model.products,
     productLists: model.productLists,
+    prices: model.prices,
     thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
     draft: model.draft,
   );

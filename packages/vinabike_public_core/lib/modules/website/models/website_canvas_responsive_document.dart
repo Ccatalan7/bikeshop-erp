@@ -168,6 +168,10 @@ abstract final class WebsiteCanvasResponsivePolicy {
       // Whether this text is the title of its slide or section (a heading
       // for search engines and screen readers): a fact about the text.
       'heading': WebsiteResponsivePropertyPolicy.sharedOnly,
+      // The products its `{precio}` is read from and how they add up
+      // (`WebsiteCatalogPrice`): what the words say, on every screen.
+      'priceProductIds': WebsiteResponsivePropertyPolicy.sharedOnly,
+      'priceMode': WebsiteResponsivePropertyPolicy.sharedOnly,
     },
     WebsiteCanvasLayerKind.button: <String, WebsiteResponsivePropertyPolicy>{
       'label': WebsiteResponsivePropertyPolicy.sharedOnly,
@@ -185,6 +189,9 @@ abstract final class WebsiteCanvasResponsivePolicy {
       'underline': WebsiteResponsivePropertyPolicy.responsiveOptional,
       // The glyph it carries (`whatsapp`, `arrow`): part of what it says.
       'icon': WebsiteResponsivePropertyPolicy.sharedOnly,
+      // The products its `{precio}` is read from (`WebsiteCatalogPrice`).
+      'priceProductIds': WebsiteResponsivePropertyPolicy.sharedOnly,
+      'priceMode': WebsiteResponsivePropertyPolicy.sharedOnly,
     },
     WebsiteCanvasLayerKind.image: <String, WebsiteResponsivePropertyPolicy>{
       'productId': WebsiteResponsivePropertyPolicy.sharedOnly,

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:jaspr/server.dart';
 import 'package:test/test.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
@@ -173,6 +174,20 @@ Map<String, dynamic> _page({Map<String, dynamic>? product}) => {
 /// The product's canonical path, which the page answers without a redirect.
 String _canonical([Map<String, dynamic>? product]) =>
     publicProductPath(Product.fromJson(product ?? _product()));
+
+/// What a visitor pays today for each of [ids] among [rows]
+/// (`WebsiteCatalogPrice.priceOfRow`).
+Map<String, double> _pricesOf(List<Object?> rows, List<String> ids) {
+  final prices = <String, double>{};
+  for (final row in rows) {
+    if (row is! Map || !ids.contains(row['id'])) continue;
+    final price = WebsiteCatalogPrice.priceOfRow(
+      Map<String, dynamic>.from(row),
+    );
+    if (price != null) prices[row['id'].toString()] = price;
+  }
+  return prices;
+}
 
 class _FakeReads implements PublicReads {
   _FakeReads({
@@ -659,6 +674,9 @@ class _FakeReads implements PublicReads {
       brandRows: brandRows,
       thumbnails: thumbnails,
       lists: read,
+      // As the real read: by id whatever the stock, each row with the offer
+      // without stock it carries.
+      prices: _pricesOf(products, wanted.priceIds),
     );
   }
 
@@ -4011,6 +4029,23 @@ void main() {
         'data-promo-name': 'Horquillas de aire',
         'data-promo-slot': 'carrusel_5',
       });
+      // A title that carries a price from the catalog names the slide
+      // without it: the promotion keeps its name when the price changes.
+      expect(
+        carouselSlideTitle({
+          'useComposition': true,
+          'elements': [
+            {
+              'id': 'h',
+              'type': 'text',
+              'text': 'Packs Lo Vásquez\ndesde {precio}',
+              'heading': true,
+              'priceProductIds': ['p1'],
+            },
+          ],
+        }),
+        'Packs Lo Vásquez desde',
+      );
     });
 
     test('a slide without a title is a promotion named by its place', () {
@@ -5722,6 +5757,138 @@ void main() {
       // The photo is the product's, not the layer's own.
       expect(html, contains('src="https://example.invalid/p2.jpg"'));
       expect(html, isNot(contains('own.jpg')));
+    });
+
+    test('a text or a button of a canvas takes its price from the catalog: '
+        'the sum of a pack, the cheapest of a «desde», and nothing when '
+        'the catalog cannot say it', () async {
+      Map<String, dynamic> row(String id, String name, int price) => {
+        ..._product(name: name, sku: id.toUpperCase()),
+        'id': id,
+        'price': price,
+      };
+      Map<String, dynamic> at(Map<String, dynamic> layer) => {
+        'x': 0,
+        'y': 0,
+        'w': 300,
+        'h': 40,
+        ...layer,
+      };
+      final reads = _FakeReads(
+        products: [
+          row('frenos', 'Regulación de frenos', 4000),
+          row('luz', 'Luz delantera', 10000),
+          {...row('trasera', 'Luz trasera', 8000), 'website_price': 6000},
+          // Sold out and sold with a dispatch time: the cart takes it, so
+          // its price is said.
+          {
+            ...row('horquilla', 'Horquilla', 511990),
+            'stock_quantity': 0,
+            'inventory_qty': 0,
+            'sold_out_offer': 'on_order',
+            'on_order': {'leadDaysMin': 3, 'leadDaysMax': 5, 'maxQuantity': 1},
+          },
+          // Sold out, nothing more: no price to say.
+          {
+            ...row('agotada', 'Luz agotada', 3000),
+            'stock_quantity': 0,
+            'inventory_qty': 0,
+          },
+        ],
+        editorPages: {
+          'packs': {
+            'id': 'p9',
+            'slug': 'packs',
+            'title': 'Packs',
+            'is_published': true,
+            'website_blocks': [
+              {
+                'id': 'cv',
+                'block_type': 'canvas',
+                'order_index': 0,
+                'is_visible': true,
+                'block_data': {
+                  'canvasResponsiveVersion': 2,
+                  'blockHeight': 600.0,
+                  'heightMode': 'fixed',
+                  'elements': [
+                    at({
+                      'id': 't1',
+                      'type': 'text',
+                      'text': 'Frenos al día: {precio}',
+                      'priceProductIds': ['frenos'],
+                    }),
+                    // A pack: what its products cost together, the price
+                    // for the site where a product has one.
+                    at({
+                      'id': 'b1',
+                      'type': 'button',
+                      'label': 'Noche segura por {precio}',
+                      'link': '/servicios',
+                      'priceProductIds': ['frenos', 'luz', 'trasera'],
+                      'y': 60,
+                    }),
+                    // A «desde»: the cheapest of the ones on sale.
+                    at({
+                      'id': 't2',
+                      'type': 'text',
+                      'text': 'Luces desde {precio}.',
+                      'uppercase': true,
+                      'priceProductIds': ['luz', 'agotada', 'trasera'],
+                      'priceMode': 'lowest',
+                      'y': 120,
+                    }),
+                    // A pack with a product out of stock has no price to
+                    // say: the visitor does not see these words.
+                    at({
+                      'id': 't3',
+                      'type': 'text',
+                      'text': 'Pack agotado por {precio}',
+                      'priceProductIds': ['luz', 'agotada'],
+                      'y': 180,
+                    }),
+                    at({
+                      'id': 'b2',
+                      'type': 'button',
+                      'label': 'Sin producto {precio}',
+                      'link': '/servicios',
+                      'y': 240,
+                    }),
+                    // Words that ask for no price are the words.
+                    at({
+                      'id': 't4',
+                      'type': 'text',
+                      'text': 'Escrito a mano: \$9.990',
+                      'priceProductIds': ['luz'],
+                      'y': 300,
+                    }),
+                    // What is sold with a dispatch time has its price.
+                    at({
+                      'id': 't5',
+                      'type': 'text',
+                      'text': 'Horquillas desde {precio}.',
+                      'priceProductIds': ['horquilla'],
+                      'y': 360,
+                    }),
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      );
+      final response = await _get(reads, '/pagina/packs');
+      final html = await response.readAsString();
+      expect(response.headers['x-storefront-uncovered'], isNull);
+      expect(html, contains(r'Frenos al día: $4.000'));
+      expect(html, contains(r'Noche segura por $20.000'));
+      expect(html, contains(r'LUCES DESDE $6.000.'));
+      expect(html, contains(r'Escrito a mano: $9.990'));
+      expect(html, contains(r'Horquillas desde $511.990.'));
+      expect(html, isNot(contains('{precio}')));
+      expect(html, isNot(contains('Pack agotado')));
+      expect(html, isNot(contains('Sin producto')));
+      expect(html, isNot(contains('unpriced')));
     });
 
     test('a page that does not exist answers 404, an upper-case slug the '
@@ -8120,6 +8287,29 @@ void main() {
                       'w': 120,
                       'h': 4,
                     },
+                    // Words that ask the catalog for a price it cannot
+                    // give: the store leaves them out, the draft keeps
+                    // their box so the layer can be picked and fixed.
+                    {
+                      'id': 'cam_price',
+                      'type': 'text',
+                      'text': 'Desde {precio}',
+                      'priceProductIds': ['agotada'],
+                      'x': 80,
+                      'y': 260,
+                      'w': 300,
+                      'h': 40,
+                    },
+                    {
+                      'id': 'cam_buy',
+                      'type': 'button',
+                      'label': 'Comprar por {precio}',
+                      'link': '/productos',
+                      'x': 80,
+                      'y': 320,
+                      'w': 300,
+                      'h': 48,
+                    },
                   ],
                 },
               ],
@@ -8137,6 +8327,20 @@ void main() {
         expect(html, contains('data-canvas-slide="1"'));
         expect(html, contains('data-layer="cam_title"'));
         expect(html, contains('data-layer="cam_rule"'));
+        expect(
+          html,
+          contains(
+            RegExp(r'class="cl cl-text unpriced"[^>]*data-layer="cam_price"'),
+          ),
+        );
+        expect(
+          html,
+          contains(
+            RegExp(r'class="cl cl-btn unpriced"[^>]*data-layer="cam_buy"'),
+          ),
+        );
+        expect(html, contains('.cl.unpriced::after{content:"Sin precio'));
+        expect(html, isNot(contains('Desde {precio}')));
         expect(html, contains("send('vbDraftLayer'"));
         // The picked layer moves and resizes in the page, written by the
         // editor when the drag ends, and lands as the canvas lands it: the
@@ -8180,6 +8384,9 @@ void main() {
         );
         final visit = await public.readAsString();
         expect(visit, contains('CÁMARAS'));
+        expect(visit, isNot(contains('unpriced')));
+        expect(visit, isNot(contains('{precio}')));
+        expect(visit, isNot(contains('Comprar por')));
         expect(visit, isNot(contains('data-layer')));
         expect(visit, isNot(contains('data-canvas-slide')));
         expect(visit, isNot(contains('data-grid')));

@@ -1,6 +1,7 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
 import 'package:vinabike_public_core/modules/website/models/website_canvas_responsive_document.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
 
@@ -57,12 +58,22 @@ class BlockProductList {
 /// What a page's blocks show of the catalog, read before the page is drawn:
 /// the products they pick by hand and the lists they ask for.
 class PagePicks {
-  const PagePicks({this.ids = const [], this.lists = const []});
+  const PagePicks({
+    this.ids = const [],
+    this.lists = const [],
+    this.priceIds = const [],
+  });
 
   final List<String> ids;
   final List<BlockProductList> lists;
 
-  bool get isEmpty => ids.isEmpty && lists.isEmpty;
+  /// The products whose price the page's words carry
+  /// (`WebsiteCatalogPrice`). They are read apart from [ids]: a card shows
+  /// what is in stock, a price is said of everything the cart takes today,
+  /// what is sold with a dispatch time too.
+  final List<String> priceIds;
+
+  bool get isEmpty => ids.isEmpty && lists.isEmpty && priceIds.isEmpty;
 }
 
 /// Reads [PagePicks] off a page row, once the page is known.
@@ -75,10 +86,12 @@ typedef PagePicker = PagePicks Function(Map<String, dynamic> page);
 PagePicks pagePicks(Map<String, dynamic> page) {
   final ids = <String>{};
   final lists = <BlockProductList>{};
+  final priceIds = <String>{};
   void canvas(Map<String, dynamic> document) {
     final picks = canvasDocumentPicks(document);
     ids.addAll(picks.ids);
     lists.addAll(picks.lists);
+    priceIds.addAll(picks.priceIds);
   }
 
   for (final block in _rows(page)) {
@@ -111,6 +124,7 @@ PagePicks pagePicks(Map<String, dynamic> page) {
   return PagePicks(
     ids: ids.toList(growable: false),
     lists: lists.toList(growable: false),
+    priceIds: priceIds.toList(growable: false),
   );
 }
 
@@ -187,10 +201,13 @@ class CanvasProductGallery {
   }
 }
 
-/// What the product layers of a canvas [document] show, in any viewport.
+/// What the layers of a canvas [document] show of the catalog, in any
+/// viewport: its product cards and galleries, the photos taken from a
+/// product and the prices its words carry (`WebsiteCatalogPrice`).
 PagePicks canvasDocumentPicks(Map<String, dynamic> document) {
   final ids = <String>{};
   final lists = <BlockProductList>{};
+  final priceIds = <String>{};
   for (final viewport in WebsiteViewport.values) {
     for (final layer in WebsiteCanvasResponsiveDocument.visibleLayers(
       data: document,
@@ -198,6 +215,8 @@ PagePicks canvasDocumentPicks(Map<String, dynamic> document) {
     )) {
       final data = layer.data;
       if (canvasLayerProductId(data) case final id?) ids.add(id);
+      // The products a text or a button reads its `{precio}` from.
+      priceIds.addAll(WebsiteCatalogPrice.layerProductIds(data));
       if (WebsiteCanvasLayerKind.fromRaw(data['type']) ==
           WebsiteCanvasLayerKind.productsGallery) {
         final gallery = CanvasProductGallery.of(data);
@@ -212,6 +231,7 @@ PagePicks canvasDocumentPicks(Map<String, dynamic> document) {
   return PagePicks(
     ids: ids.toList(growable: false),
     lists: lists.toList(growable: false),
+    priceIds: priceIds.toList(growable: false),
   );
 }
 

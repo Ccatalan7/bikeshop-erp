@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/public_store/models/cart_suggestions_copy.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
 import 'package:vinabike_public_core/public_store/models/customer_portal_snapshot.dart';
@@ -129,6 +130,11 @@ typedef HomePageReads = ({
   /// The ids of each list the page's blocks ask for, in its order, by
   /// [BlockProductList.key]; their rows are among [products].
   Map<String, List<String>> lists,
+
+  /// What a visitor pays today for each product the page's words name the
+  /// price of (`WebsiteCatalogPrice`, [PagePicks.priceIds]), by id: one the
+  /// cart does not take today is missing.
+  Map<String, double> prices,
 });
 
 /// The saved cart's products by id, in stock or not (Flutter's
@@ -942,6 +948,7 @@ class SupabasePublicReads implements PublicReads {
       brandRows: listing.brands,
       thumbnails: listing.thumbnails,
       lists: listing.lists,
+      prices: listing.prices,
     );
   }
 
@@ -955,6 +962,7 @@ class SupabasePublicReads implements PublicReads {
       List<Object?> brands,
       List<Object?> thumbnails,
       Map<String, List<String>> lists,
+      Map<String, double> prices,
     })
   >
   _pageProducts(PagePicks picks) async {
@@ -964,8 +972,10 @@ class SupabasePublicReads implements PublicReads {
         brands: const <Object?>[],
         thumbnails: const <Object?>[],
         lists: const <String, List<String>>{},
+        prices: const <String, double>{},
       );
     }
+    final pricesRead = _prices(picks.priceIds);
     // A list that cannot be read leaves its block empty, as Flutter's
     // products block does when its read fails, instead of the whole page.
     Future<Object?> optional(String what, Future<Object?> read) async {
@@ -1037,7 +1047,42 @@ class SupabasePublicReads implements PublicReads {
       brands: listing.brands,
       thumbnails: listing.thumbnails,
       lists: lists,
+      prices: await pricesRead,
     );
+  }
+
+  /// What a visitor pays today for each of [ids]
+  /// (`WebsiteCatalogPrice.priceOfRow`): the products by id whatever their
+  /// stock (`get_public_products` keeps the rule of what is sold online),
+  /// each with its offer without stock, so what is sold with a dispatch
+  /// time has its price and what is only sold out has none. A read that
+  /// fails says no price, and the words that asked for one are not shown.
+  Future<Map<String, double>> _prices(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    try {
+      final read = await _rpc('get_public_products', {
+        'p_tenant_id': config.tenantId,
+        'p_product_ids': ids,
+        'p_only_in_stock': false,
+        'p_sort_by': 'name',
+        'p_limit': ids.length,
+        'p_offset': 0,
+      });
+      final rows = read is List ? read.cast<Object?>() : const <Object?>[];
+      final offers = await _soldOutOffers(rows);
+      final prices = <String, double>{};
+      for (final row in rows) {
+        if (row is! Map || row['id'] == null) continue;
+        final price = WebsiteCatalogPrice.priceOfRow(
+          _withSoldOutOffer(row, offers),
+        );
+        if (price != null) prices[row['id'].toString()] = price;
+      }
+      return prices;
+    } on Exception catch (error) {
+      stderr.writeln('page prices read failed: $error');
+      return const {};
+    }
   }
 
   @override
@@ -1068,6 +1113,7 @@ class SupabasePublicReads implements PublicReads {
               List<Object?> brands,
               List<Object?> thumbnails,
               Map<String, List<String>> lists,
+              Map<String, double> prices,
             });
     return (
       shell: results[0] as Map<String, dynamic>,
@@ -1077,6 +1123,7 @@ class SupabasePublicReads implements PublicReads {
       brandRows: listing.brands,
       thumbnails: listing.thumbnails,
       lists: listing.lists,
+      prices: listing.prices,
     );
   }
 

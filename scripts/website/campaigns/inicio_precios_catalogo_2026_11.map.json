@@ -1,0 +1,249 @@
+{
+  "reviewed": "2026-11-29",
+  "page": "inicio",
+  "block": "0d155450-981e-4afd-8c74-c5bff74837b8",
+  "layers": [
+    {
+      "layer": "lovasquez_d_enlace",
+      "typed": "$4.000",
+      "productIds": [
+        "20632eec-cef3-4b88-9437-c9c8b227bb0d"
+      ],
+      "reads": "M003 Regulación de frenos"
+    },
+    {
+      "layer": "ninos_d_bajada_fuerte",
+      "typed": "$139.990",
+      "productIds": [
+        "fd4a4445-e6e6-55d7-8fcd-3b7215199994",
+        "817ea971-db60-596e-af43-466424e6b744",
+        "e218c643-9a9f-500c-a96b-9a33ba3da190",
+        "de386315-0243-5075-b2a8-5dbee2722966",
+        "3f10c0fd-6c20-515e-b928-0fada3a603c3",
+        "9725fbf3-bb6f-5c48-b2df-288db1b112dc",
+        "9d26d1e3-4da4-502e-b446-2efb75afa967",
+        "db168bca-64fc-5219-8f1f-11d5abb1f5ee",
+        "50120c1c-1a8e-5619-8923-cd074654fbc7",
+        "d9a6ed43-7b63-5277-b5da-aab4a8ccdde3",
+        "7422370c-9003-5b18-8d60-6715b002dc77"
+      ],
+      "mode": "lowest",
+      "reads": "la más barata de las 11 Royal Baby"
+    },
+    {
+      "layer": "ninos_m_bajada_fuerte",
+      "typed": "$139.990",
+      "productIds": [
+        "fd4a4445-e6e6-55d7-8fcd-3b7215199994",
+        "817ea971-db60-596e-af43-466424e6b744",
+        "e218c643-9a9f-500c-a96b-9a33ba3da190",
+        "de386315-0243-5075-b2a8-5dbee2722966",
+        "3f10c0fd-6c20-515e-b928-0fada3a603c3",
+        "9725fbf3-bb6f-5c48-b2df-288db1b112dc",
+        "9d26d1e3-4da4-502e-b446-2efb75afa967",
+        "db168bca-64fc-5219-8f1f-11d5abb1f5ee",
+        "50120c1c-1a8e-5619-8923-cd074654fbc7",
+        "d9a6ed43-7b63-5277-b5da-aab4a8ccdde3",
+        "7422370c-9003-5b18-8d60-6715b002dc77"
+      ],
+      "mode": "lowest",
+      "reads": "la más barata de las 11 Royal Baby"
+    },
+    {
+      "layer": "ninos_d_enlace_2",
+      "typed": "$149.990",
+      "productIds": [
+        "3f10c0fd-6c20-515e-b928-0fada3a603c3"
+      ],
+      "reads": "6975531562089 Royal Baby Freestyle 7 aro 16 rojo"
+    },
+    {
+      "layer": "ninos_m_enlace",
+      "typed": "$149.990",
+      "productIds": [
+        "3f10c0fd-6c20-515e-b928-0fada3a603c3"
+      ],
+      "reads": "6975531562089 Royal Baby Freestyle 7 aro 16 rojo"
+    },
+    {
+      "layer": "servicios_d_precio",
+      "typed": "$24.990",
+      "productIds": [
+        "edb85b24-115c-4ee1-b735-af4652836ca0"
+      ],
+      "reads": "M001 Mantención Básica"
+    },
+    {
+      "layer": "servicios_m_precio",
+      "typed": "$24.990",
+      "productIds": [
+        "edb85b24-115c-4ee1-b735-af4652836ca0"
+      ],
+      "reads": "M001 Mantención Básica"
+    },
+    {
+      "layer": "servicios_d_precio_2",
+      "typed": "$40.000",
+      "productIds": [
+        "8d11277a-fed1-4f3a-8538-8dd9448df1f1"
+      ],
+      "reads": "NNV96 Mantención Semi"
+    },
+    {
+      "layer": "servicios_m_precio_2",
+      "typed": "$40.000",
+      "productIds": [
+        "8d11277a-fed1-4f3a-8538-8dd9448df1f1"
+      ],
+      "reads": "NNV96 Mantención Semi"
+    },
+    {
+      "layer": "servicios_d_precio_3",
+      "typed": "$70.000",
+      "productIds": [
+        "d5eff34a-0429-45f3-89b2-92d6aa853e57"
+      ],
+      "reads": "M002 Mantención Full, frenos mecánicos"
+    },
+    {
+      "layer": "servicios_m_precio_3",
+      "typed": "$70.000",
+      "productIds": [
+        "d5eff34a-0429-45f3-89b2-92d6aa853e57"
+      ],
+      "reads": "M002 Mantención Full, frenos mecánicos"
+    },
+    {
+      "layer": "servicios_d_detalle_3",
+      "typed": "$90.000",
+      "productIds": [
+        "d8f484c0-3550-43fd-a6ff-1f36f4ad2636"
+      ],
+      "reads": "M016 Mantención Full, frenos hidráulicos"
+    },
+    {
+      "layer": "servicios_m_detalle_3",
+      "typed": "$90.000",
+      "productIds": [
+        "d8f484c0-3550-43fd-a6ff-1f36f4ad2636"
+      ],
+      "reads": "M016 Mantención Full, frenos hidráulicos"
+    },
+    {
+      "layer": "horquillas_d_bajada_fuerte",
+      "typed": "$511.990",
+      "productIds": [
+        "5e8d698b-0239-5be3-8590-eb47b854a24a",
+        "50021af9-61d8-546d-ac2b-3cf0bf908255",
+        "bfed26c4-efc1-5944-ba6a-9b79f2bf1363",
+        "ee8ed430-a420-544e-a2b0-e46f30a4c826",
+        "fbd5010a-9fbc-5e77-99ad-5217bb570d53",
+        "c344db74-315c-5cc0-8e9c-71b1304b53a6",
+        "99affd29-705d-52bf-b24f-3e8cf930883c",
+        "845f81bf-6d00-5656-965c-9c62fe39f0d3",
+        "192f85cf-c127-507f-9d50-e335af7a6581",
+        "f7da8a1f-1525-514c-9769-78a3afcd0a3e",
+        "9d70ff9f-b2ec-53e7-aa4d-37db9fc46fff",
+        "664a675d-cd69-5a31-bfd4-5dc1558be7d5",
+        "778c12ea-f77f-5c51-a4d5-731fef2b77c3",
+        "c236d420-bbf7-5778-9ca7-94fd38a768fc",
+        "45e14922-855b-5ac2-a28a-a77e0750b460",
+        "800bc7f0-e891-5d17-820d-c8964bc04dce",
+        "f8de9631-a465-5be4-b27d-6c4e7599e959",
+        "f04571f7-9d66-5fe3-8298-75c5c6f5cb85",
+        "1d65a155-eed7-53e1-8e0b-a196af841691",
+        "a54059eb-a87e-5b0c-9ae2-bb9a1173f4b5",
+        "2dd5663a-c8f2-5861-a3ae-37eeccda5d01",
+        "2dc9999e-7aed-5dec-84f2-7b0ee4ce03a1",
+        "75e4ccdd-4ebd-5fba-a50c-ebf0121fc891"
+      ],
+      "mode": "lowest",
+      "reads": "la más barata de las 23 horquillas RockShox"
+    },
+    {
+      "layer": "horquillas_m_bajada_fuerte",
+      "typed": "$511.990",
+      "productIds": [
+        "5e8d698b-0239-5be3-8590-eb47b854a24a",
+        "50021af9-61d8-546d-ac2b-3cf0bf908255",
+        "bfed26c4-efc1-5944-ba6a-9b79f2bf1363",
+        "ee8ed430-a420-544e-a2b0-e46f30a4c826",
+        "fbd5010a-9fbc-5e77-99ad-5217bb570d53",
+        "c344db74-315c-5cc0-8e9c-71b1304b53a6",
+        "99affd29-705d-52bf-b24f-3e8cf930883c",
+        "845f81bf-6d00-5656-965c-9c62fe39f0d3",
+        "192f85cf-c127-507f-9d50-e335af7a6581",
+        "f7da8a1f-1525-514c-9769-78a3afcd0a3e",
+        "9d70ff9f-b2ec-53e7-aa4d-37db9fc46fff",
+        "664a675d-cd69-5a31-bfd4-5dc1558be7d5",
+        "778c12ea-f77f-5c51-a4d5-731fef2b77c3",
+        "c236d420-bbf7-5778-9ca7-94fd38a768fc",
+        "45e14922-855b-5ac2-a28a-a77e0750b460",
+        "800bc7f0-e891-5d17-820d-c8964bc04dce",
+        "f8de9631-a465-5be4-b27d-6c4e7599e959",
+        "f04571f7-9d66-5fe3-8298-75c5c6f5cb85",
+        "1d65a155-eed7-53e1-8e0b-a196af841691",
+        "a54059eb-a87e-5b0c-9ae2-bb9a1173f4b5",
+        "2dd5663a-c8f2-5861-a3ae-37eeccda5d01",
+        "2dc9999e-7aed-5dec-84f2-7b0ee4ce03a1",
+        "75e4ccdd-4ebd-5fba-a50c-ebf0121fc891"
+      ],
+      "mode": "lowest",
+      "reads": "la más barata de las 23 horquillas RockShox"
+    },
+    {
+      "layer": "horquillas_d_enlace_2",
+      "typed": "$1.084.990",
+      "productIds": [
+        "800bc7f0-e891-5d17-820d-c8964bc04dce"
+      ],
+      "reads": "710845916991 RockShox Lyrik Ultimate RC2 27,5″"
+    },
+    {
+      "layer": "accesorios_d_bajada_fuerte",
+      "typed": "$4.000",
+      "productIds": [
+        "cb4ecc34-04cc-4e70-90af-80e69595f193",
+        "718eaaaf-876a-403c-bcea-6013c60d77a3",
+        "42b72e74-f9c5-4efa-b1e9-000cfc196020",
+        "10d2ed60-7ce5-4ada-b555-6c60ed40a97e",
+        "ea31dd6e-6b27-4f79-959f-5b0f371728f8",
+        "34eba7c3-7dc0-4734-9a2b-de0249daffdf",
+        "93fc25a5-8916-44e1-b819-b085e6274303",
+        "c9c74777-9deb-43be-a9ac-7d501b2cf296",
+        "e1acbdf6-2ee8-4bf6-ad6c-1ea99b95b79a",
+        "3cc7d913-9545-492d-8b20-bfafecd4120a",
+        "dbf144f5-0411-42c2-a7b7-f6612b01e889",
+        "b5d67288-50d7-42db-9d1c-f48bc4786420",
+        "593dd012-c8b8-4fc6-812b-d4ea5294fd7a",
+        "cf5f9783-c3c8-44eb-adb5-0179bd9605b5",
+        "4c278aaa-30bb-4b3f-a4a3-52c0ccf5e19d"
+      ],
+      "mode": "lowest",
+      "reads": "lo más barato de 7 luces, 6 candados y 2 bombines"
+    },
+    {
+      "layer": "accesorios_m_bajada_fuerte",
+      "typed": "$4.000",
+      "productIds": [
+        "cb4ecc34-04cc-4e70-90af-80e69595f193",
+        "718eaaaf-876a-403c-bcea-6013c60d77a3",
+        "42b72e74-f9c5-4efa-b1e9-000cfc196020",
+        "10d2ed60-7ce5-4ada-b555-6c60ed40a97e",
+        "ea31dd6e-6b27-4f79-959f-5b0f371728f8",
+        "34eba7c3-7dc0-4734-9a2b-de0249daffdf",
+        "93fc25a5-8916-44e1-b819-b085e6274303",
+        "c9c74777-9deb-43be-a9ac-7d501b2cf296",
+        "e1acbdf6-2ee8-4bf6-ad6c-1ea99b95b79a",
+        "3cc7d913-9545-492d-8b20-bfafecd4120a",
+        "dbf144f5-0411-42c2-a7b7-f6612b01e889",
+        "b5d67288-50d7-42db-9d1c-f48bc4786420",
+        "593dd012-c8b8-4fc6-812b-d4ea5294fd7a",
+        "cf5f9783-c3c8-44eb-adb5-0179bd9605b5",
+        "4c278aaa-30bb-4b3f-a4a3-52c0ccf5e19d"
+      ],
+      "mode": "lowest",
+      "reads": "lo más barato de 7 luces, 6 candados y 2 bombines"
+    }
+  ]
+}

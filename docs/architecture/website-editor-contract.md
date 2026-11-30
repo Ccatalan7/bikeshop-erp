@@ -577,6 +577,19 @@ list and reuse `CanvasBlock` plus `_CanvasBlockControls`.
   container. An application older than a key drops that key's per-viewport
   value when it edits the document, and keeps the shared one: a rule a design
   cannot lose is stored shared, or the design tolerates falling back to it.
+- A price is never typed into a layer that can read it (2026-11-29). A text
+  or a button layer writes `{precio}` in its words and names the products it
+  is read from in `priceProductIds` (several add up, or with `priceMode:
+  lowest` the cheapest counts): `WebsiteCatalogPrice` is the one rule, the
+  inspector's «Precio del catálogo» the one control, and both renderers ask
+  the catalog for those products **apart from the cards' products**
+  (`PagePicks.priceIds`, `PublicInventoryService.getCatalogPricesForTenant`):
+  a card shows what is in stock, a price is said of everything the cart
+  takes today, what is sold with a dispatch time too
+  (`WebsiteCatalogPrice.priceOfRow`). Words that ask for a price nobody can
+  say are not drawn for a visitor — never the placeholder, never a stale
+  number — and keep their place in the editor so the layer can be fixed.
+  These two keys are shared by every viewport.
 
 ## Media-control contract
 
@@ -1203,6 +1216,7 @@ persist through the editor-wide `Guardar` action.
 | The video banner's «Formato» saves but nothing changes | Neither renderer read `titleFormatting`/`subtitleFormatting` | Every formatting control is drawn by both renderers; the HTML contract test builds every one |
 | «Hay un borrador local sin guardar» appears right after switching to «Vista HTML» or back | The view's slot in the shell's `Stack` was conditional and unkeyed, so the recovery host after it was rebuilt; its disposal flushed the open draft and the new one offered it back | A conditional sibling of a stateful one keeps its place by key (`website-html-draft-slot`, `website-draft-recovery-slot`) |
 | A canvas product card shows a sold-out product, or links to `/productos/<id>` instead of its SKU path | The canvas read `products` directly (no stock, no `sku`, its own «latest» order) instead of the public read the products block uses | Canvas product layers read through `PublicInventoryService` (public, in stock, visibility rules) and the server reads them with the page (`canvasDocumentPicks`) |
+| «Desde {precio}» of the kids' bikes and the forks draws nothing, though both are on sale | Their price was read with the cards' products (`p_only_in_stock`), and what is sold with a dispatch time has no stock | Prices are read by id whatever the stock, each with its offer without stock; `WebsiteCatalogPrice.priceOfRow` decides with `purchasable`, the cart's own rule (2026-11-29, found drawing the real home, not in tests) |
 | A banner button reads dark on dark in Edit only | Material paints a button without `onPressed` in its disabled grey, over the colors the block gave it | `WebsiteActionButton` keeps the block's colors when inert; an ineligible destination hides the button instead |
 | Logo or header icons disappear over a bright hero layer | Overlay mode recolored only some header descendants and trusted the hero to provide contrast | Resolve one global header foreground, tint the logo and controls together, and use the shared automatic overlay protection in Edit, Preview, and public rendering |
 

@@ -40,6 +40,7 @@ class BlockRenderContext {
     required this.storeUrl,
     this.products = const {},
     this.productLists = const {},
+    this.prices = const {},
     this.thumbnails = const {},
     this.draft = false,
   });
@@ -54,6 +55,11 @@ class BlockRenderContext {
   /// The lists the page's blocks ask for (the featured, the newest, a
   /// category's), by `BlockProductList.key`.
   final Map<String, List<Product>> productLists;
+
+  /// What a visitor pays today for each product the page's words name the
+  /// price of (`WebsiteCatalogPrice`), by id: in stock or sold with a
+  /// dispatch time; one the cart does not take today is missing.
+  final Map<String, double> prices;
 
   /// Smaller copies of product photos, by the photo's URL.
   final Map<String, PublicImageThumbnail> thumbnails;

@@ -4,6 +4,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_canvas_responsive_document.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -34,9 +35,15 @@ List<(int, Map<String, dynamic>)> _storedSlides(Map<String, dynamic> data) => [
 /// the text of the layer marked «Es el título de la diapositiva»; on a plain
 /// one, its «Título». A layered slide still stores the `title` it had before
 /// its layers, which no control shows any more: that one is not read.
+///
+/// A title that carries a price from the catalog (`{precio}`) names the
+/// slide without it: the promotion keeps its name when the price changes.
 String carouselSlideTitle(Map<String, dynamic> slide) {
-  String clean(Object? raw) =>
-      (raw ?? '').toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  String clean(Object? raw) => (raw ?? '')
+      .toString()
+      .replaceAll(WebsiteCatalogPrice.placeholder, ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
   if (!carouselSlideUsesComposition(slide)) return clean(slide['title']);
   final layers = slide['elements'];
   if (layers is List) {

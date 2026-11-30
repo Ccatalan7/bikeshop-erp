@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
 import '../../../public_store/services/public_inventory_service.dart';
 import '../../../shared/models/product.dart';
@@ -171,6 +172,12 @@ class _CanvasBlockState extends State<CanvasBlock> {
   // asking again on every build would read the catalog without end.
   final Set<String> _requestedProductIds = {};
   final Set<String> _pendingProductIds = {};
+
+  // What a visitor pays today for the products a text or a button names the
+  // price of (`{precio}`), by id; one the cart does not take is missing.
+  final Map<String, double> _priceCache = {};
+  final Set<String> _requestedPriceIds = {};
+  final Set<String> _pendingPriceIds = {};
   // Cache for latest products queries to prevent FutureBuilder reset on rebuild
   final Map<int, Future<List<Product>>> _latestProductsCache = {};
 
@@ -229,6 +236,52 @@ class _CanvasBlockState extends State<CanvasBlock> {
           : null;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// The words of a text or a button layer with today's price where they
+  /// ask for it (`{precio}`, [WebsiteCatalogPrice]): as written when they
+  /// ask for none, `null` while the catalog cannot say it (the product is
+  /// not sold today, or its price is still being read).
+  String? _pricedWords(String words, Map<String, dynamic> el) {
+    final ids = WebsiteCatalogPrice.layerProductIds(el);
+    if (ids.isNotEmpty) _ensurePricesLoaded(ids.toSet());
+    return WebsiteCatalogPrice.words(words, el, (id) => _priceCache[id]);
+  }
+
+  /// Asks for the price of [productIds] together with what the other layers
+  /// ask for in the same build: one read for the whole canvas, as the HTML
+  /// storefront reads its page's prices at once.
+  void _ensurePricesLoaded(Set<String> productIds) {
+    final missing = productIds
+        .where((id) => !_requestedPriceIds.contains(id))
+        .toList(growable: false);
+    if (missing.isEmpty) return;
+    _requestedPriceIds.addAll(missing);
+    final first = _pendingPriceIds.isEmpty;
+    _pendingPriceIds.addAll(missing);
+    if (first) scheduleMicrotask(_loadPendingPrices);
+  }
+
+  Future<void> _loadPendingPrices() async {
+    final missing = _pendingPriceIds.toList(growable: false);
+    _pendingPriceIds.clear();
+    if (missing.isEmpty || !mounted) return;
+    final tenantId = await _effectiveTenantId();
+    if (tenantId == null || tenantId.isEmpty) {
+      _requestedPriceIds.removeAll(missing);
+      return;
+    }
+    try {
+      final prices = await _inventory.getCatalogPricesForTenant(
+        tenantId: tenantId,
+        productIds: missing,
+      );
+      _priceCache.addAll(prices);
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Silent: the words stay as they are; a later build asks again.
+      _requestedPriceIds.removeAll(missing);
     }
   }
 
@@ -3344,12 +3397,16 @@ class _CanvasBlockState extends State<CanvasBlock> {
               ),
             ) ??
             const WebsiteActionValue(label: 'Botón', href: '/');
-        final label = action.label;
+        final pricedLabel = _pricedWords(action.label, el);
+        // The editor keeps the words as written (`{precio}` and all), so
+        // the layer can be found and fixed; a visitor gets no button.
+        final label = pricedLabel ?? action.label;
         final style = action.variant.storageValue;
         final link = action.href;
         if (!widget.editable &&
-            widget.isNavigationEligible != null &&
-            !widget.isNavigationEligible!(link)) {
+            (pricedLabel == null ||
+                (widget.isNavigationEligible != null &&
+                    !widget.isNavigationEligible!(link)))) {
           content = const SizedBox.shrink();
           break;
         }
@@ -3653,7 +3710,15 @@ class _CanvasBlockState extends State<CanvasBlock> {
         break;
       case 'text':
       default:
-        final sourceText = (el['text'] ?? 'Texto').toString();
+        final writtenText = (el['text'] ?? 'Texto').toString();
+        final pricedText = _pricedWords(writtenText, el);
+        if (pricedText == null && !widget.editable) {
+          content = const SizedBox.shrink();
+          break;
+        }
+        // The editor keeps the words as written (`{precio}` and all), so
+        // the layer can be found and fixed.
+        final sourceText = pricedText ?? writtenText;
         final text =
             el['uppercase'] == true ? sourceText.toUpperCase() : sourceText;
         // Text that goes with the canvas (`scaleText`) is sized in design

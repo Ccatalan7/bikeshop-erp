@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_brand_names.dart';
 import 'package:vinabike_public_core/public_store/models/public_catalog_facets.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_identity_columns.dart';
@@ -535,6 +536,63 @@ class PublicInventoryService extends ChangeNotifier {
       limit,
       offset,
     ].map((value) => Uri.encodeComponent(value?.toString() ?? '')).join('|');
+  }
+
+  /// What a visitor pays today for each of [productIds], by id
+  /// ([WebsiteCatalogPrice.priceOfRow]), as the HTML storefront reads it for
+  /// the words that carry a price (`{precio}`): the products by id whatever
+  /// their stock, each with its offer without stock, so what is sold with a
+  /// dispatch time has its price and what is only sold out has none. One
+  /// the cart does not take today is missing.
+  Future<Map<String, double>> getCatalogPricesForTenant({
+    required String tenantId,
+    required List<String> productIds,
+  }) async {
+    final ids = {
+      for (final id in productIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    }.toList(growable: false);
+    if (ids.isEmpty) return const {};
+    final response = await _supabase.rpc(
+      'get_public_products',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_product_ids': ids,
+        'p_only_in_stock': false,
+        'p_sort_by': 'name',
+        'p_limit': ids.length,
+        'p_offset': 0,
+      },
+    );
+    final rows = [
+      for (final row in response as List) Map<String, dynamic>.from(row as Map),
+    ];
+    final goods = [
+      for (final row in rows)
+        if (row['product_type'] != 'service' && row['id'] != null)
+          row['id'].toString(),
+    ];
+    Map<String, dynamic> offers = const {};
+    if (goods.isNotEmpty) {
+      try {
+        final read = await _supabase.rpc(
+          'get_public_sold_out_offers_v1',
+          params: {'p_tenant_id': tenantId, 'p_product_ids': goods},
+        );
+        if (read is Map) offers = Map<String, dynamic>.from(read);
+      } catch (e) {
+        // As the storefront: a failed read offers nothing without stock.
+        debugPrint('PublicInventoryService: sold-out offers unavailable: $e');
+      }
+    }
+    final prices = <String, double>{};
+    for (final row in rows) {
+      final id = row['id']?.toString();
+      if (id == null) continue;
+      final price = WebsiteCatalogPrice.priceOfRow(row, offer: offers[id]);
+      if (price != null) prices[id] = price;
+    }
+    return prices;
   }
 
   Future<PublicProductPage> _fetchProductPageForTenant({

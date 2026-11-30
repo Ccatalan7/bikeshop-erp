@@ -2062,6 +2062,38 @@ void main() {
     });
 
     test(
+        'los productos del precio de un texto o un botón son de la capa, no '
+        'de un dispositivo', () {
+      for (final type in const ['text', 'button']) {
+        final priced = WebsiteCanvasResponsiveDocument.normalizeLayer(
+          layer(
+            'price-$type',
+            type: type,
+            extra: <String, dynamic>{
+              'text': 'Desde {precio}',
+              'label': 'Desde {precio}',
+              'priceProductIds': <String>['p1', 'p2'],
+              'priceMode': 'lowest',
+              'responsive': <String, dynamic>{
+                'version': 2,
+                'mobile': <String, dynamic>{
+                  'priceProductIds': <String>['p9'],
+                  'priceMode': 'sum',
+                },
+              },
+            },
+          ),
+        );
+        expect(priced['priceProductIds'], ['p1', 'p2'], reason: type);
+        expect(priced['priceMode'], 'lowest', reason: type);
+        final phone = (priced['responsive'] as Map?)?['mobile'] as Map?;
+        expect(phone?.containsKey('priceProductIds') ?? false, isFalse,
+            reason: type);
+        expect(phone?.containsKey('priceMode') ?? false, isFalse, reason: type);
+      }
+    });
+
+    test(
         'el documento de una diapositiva lleva sus reglas y no inventa las '
         'que no tiene', () {
       final withRules =
