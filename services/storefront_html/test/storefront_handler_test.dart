@@ -4467,6 +4467,100 @@ void main() {
       expect(html, contains("document.querySelectorAll('.rt-chart')"));
     });
 
+    test('a block drawn only on phones does not take the route off the '
+        'header on the other screens', () async {
+      // 2026-11-29: a carousel shown only on phones was put before the route
+      // of «En bici a Lo Vásquez». It is the document's first block at every
+      // width, hidden or not, so the rule that counted in the document
+      // stopped matching and the route went 48 px down on a desktop.
+      final page = {
+        ...pages['mantencion']!,
+        'id': 'g-carrusel',
+        'slug': 'con-carrusel',
+        'title': 'Con carrusel en el teléfono',
+        'website_blocks': [
+          block(0, type: 'carousel', {
+            'visibility': {
+              'version': 2,
+              'desktop': false,
+              'tablet': false,
+              'mobile': true,
+            },
+            'scaleHeight': true,
+            'blockHeight': 531.5,
+            'slides': [
+              {
+                'title': 'La ruta',
+                'useComposition': true,
+                'designWidth': 390,
+                'designHeight': 531.5,
+                'elements': [
+                  {
+                    'id': 'imagen',
+                    'type': 'image',
+                    'x': 0,
+                    'y': 0,
+                    'w': 390,
+                    'h': 487.5,
+                    'imageUrl': 'https://cdn.example/ruta.webp',
+                    'altText': 'La ruta desde Viña del Mar',
+                  },
+                ],
+              },
+            ],
+          }),
+          block(1, type: 'route', {
+            'destination': 'Santuario',
+            'routes': [
+              {
+                'label': 'Desde Viña',
+                'track': '-33.0250, -71.5522\n-33.2580, -71.4382',
+                'profile': '0, 17\n36.18, 291',
+              },
+            ],
+          }),
+        ],
+      };
+      final response = await _get(
+        _FakeReads(editorPages: {...pages, 'con-carrusel': page}),
+        '/guias/con-carrusel',
+      );
+      final html = await response.readAsString();
+      expect(response.statusCode, 200);
+      // The carousel is in the document for phones only, and before the
+      // route.
+      final carousel = html.indexOf('data-block="carousel" data-bands="0"');
+      final route = html.indexOf('data-block="route"');
+      expect(carousel, greaterThan(0));
+      expect(route, greaterThan(carousel));
+      // Each width asks which block is the first one drawn there: the
+      // carousel on a phone, the route on the rest; either goes against the
+      // header.
+      for (final (query, band) in [
+        ('(max-width:639.98px)', 0),
+        ('(min-width:640px) and (max-width:1023.98px)', 1),
+        ('(min-width:1024px)', 2),
+      ]) {
+        expect(
+          html,
+          contains(
+            '@media $query{.guide-head+.blocks:has(>.blk:nth-child(1 of '
+            ':not([data-bands]:not([data-bands~="$band"])))>:is(.rt,.car))'
+            '{padding-top:0}}',
+          ),
+        );
+      }
+      // The carousel is that block's own child, as the rule reads it.
+      expect(
+        html,
+        matches(
+          RegExp(
+            r'data-block="carousel" data-bands="0"[^>]*>\s*<section class="car ',
+          ),
+        ),
+      );
+    });
+
     test('an index without guides says so and stays out of Google', () async {
       final response = await _get(
         _FakeReads(editorPages: {'guias': pages['guias']!}),

@@ -180,7 +180,7 @@ class EditorPageModel {
         ],
         styles:
             '${homePageCss(theme)}\n${editorPageEmptyCss(theme)}'
-            '${isGuide ? '\n${guidePageCss(theme)}' : ''}',
+            '${isGuide ? '\n${guidePageCss(theme)}\n${guideLeadCss(homeBands)}' : ''}',
       ),
       blocks: composeBlocks(
         rows: rows,

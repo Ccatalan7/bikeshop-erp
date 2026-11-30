@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-guide-lo-vasquez-carousel-2026-11",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_guia_lo_vasquez_carrusel_2026_11.sh",
+      "sha256": "5db4eb0bb2cb52dc57b089e831a78094a1c4dfc1a04c5cf024994025e49ce948"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.block.json",
+      "sha256": "a48cd414dce9e71348416d3892019a88315e25a359084379781224219958eeca"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_lo_vasquez_carrusel_2026_11.md",
+      "sha256": "fab059a947ff8c5239bd621f18c0a109c8215e9d5df6af391bf698304a2511d0"
+    }
+  ]
+}

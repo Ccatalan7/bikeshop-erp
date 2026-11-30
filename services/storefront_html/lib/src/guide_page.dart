@@ -3,6 +3,7 @@ import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
+import 'block_composition.dart';
 import 'css_values.dart';
 
 /// A guide as a row of the index or of «Sigue leyendo».
@@ -172,6 +173,19 @@ Component guidesIndexList(List<GuideCard> cards) =>
       else
         guideRows(cards),
     ]);
+
+/// What opens a guide at each width goes against its header. A block the
+/// store draws only at some widths (`data-bands`) is not there at the
+/// others, and there the block after it opens the guide: counted in the
+/// document alone, a carousel shown only on phones pushed the route 48 px
+/// down on every other screen. A route or a carousel that opens a guide
+/// leaves no gap under the header.
+String guideLeadCss(List<WidthBand> bands) => [
+  for (final band in bands)
+    '@media ${band.mediaQuery}{.guide-head+.blocks:has(>.blk:nth-child(1 of '
+        ':not([data-bands]:not([data-bands~="${band.index}"])))>:is(.rt,.car))'
+        '{padding-top:0}}',
+].join('\n');
 
 /// The rules of the guides: their header, the rows of the index and of
 /// «Sigue leyendo», and how a guide draws the editor's blocks

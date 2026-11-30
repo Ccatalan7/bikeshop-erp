@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-guide-opening-block",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "title": "Una guía puede abrir con un carrusel sólo en el teléfono",
+  "summary": "Antes, un bloque puesto al principio de una guía y visible sólo en el teléfono dejaba un espacio vacío bajo el título y corría la ruta hacia abajo en las otras pantallas. Ahora lo que abre la guía en cada pantalla queda pegado a su encabezado.",
+  "items": [
+    "Guías del sitio: un carrusel puesto al principio y visible sólo en el teléfono queda pegado al título; en tableta y escritorio la guía se ve igual que antes."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/guide_page.dart",
+      "sha256": "aa8b964c46b9348caa3128ffce1838819a70a78f7937950794a62f9bc8dc12c5"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "3bf4e83d5674e8f638fc021c4385e4f3d895ed242558a42e2e685b014470e331"
+    }
+  ]
+}
