@@ -954,7 +954,12 @@ desplegar el cierre; hubo que adelantar la migración.
 prueba reproduzca su caso. Se reproduce la forma (montos, estados, largo del
 texto) con datos inventados: lo que entra a un commit queda en el historial
 público aunque el commit siguiente lo cambie, y sacarlo exige reescribir
-`main`.
+`main`. **Tampoco el mensaje del commit ni un comentario del código**
+(2026-11-30): un commit sin empujar de la pega nombraba a tres clientes en el
+mensaje, en el «Por qué» de un contrato y en un comentario. Se rehízo antes del
+push con `git reset --soft HEAD~1`, que el hook permite (sólo niega
+`--hard`). Un caso se cuenta por su número de pega o sin nombre, y antes de
+commitear se busca en `git diff --cached` y en el mensaje.
 
 Desde el 2026-09-25 no se abren PR (ver «Trabajar directamente en `main`»): el
 texto que describe una fuga va en el mensaje del commit, así que el orden es el

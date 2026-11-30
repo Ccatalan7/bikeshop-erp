@@ -48,9 +48,14 @@ Hay dos interruptores, uno en la base y otro en la app.
 (`20261130210000_workshop_compatibility_checks_off.sql`) y
 `kWorkshopCompatibilityChecks` en la app. El detalle de cada uno está en el
 Master Schema, en la sección de lo instalado al terminar. Las pruebas del
-motor lo encienden en su transacción. Rehacer el motor es otro proyecto. Para
-encenderlo de nuevo no basta con cambiar los interruptores: el dueño lo pidió
-apagado porque el motor no está a la altura.
+motor lo encienden en su transacción. Rehacer el motor es otro proyecto, y el dueño quiere dejarle la puerta
+abierta: «tenemos que dejar la puerta abierta para retomar este tema más
+adelante, cuando los agentes de IA sean más avanzados». Para encenderlo de
+nuevo no basta con cambiar los interruptores. El plan para retomarlo está en el
+Master Schema, en «La compatibilidad está apagada en el taller: para
+retomarla»: los cuatro trabajos reales que el motor frenó (tres transmisiones
+de 7 velocidades y un Enrayado) y lo que un motor nuevo tiene que cumplir
+antes de encenderse.
 
 **Al consultar la ficha de la bici en la base:** cada dato vive en
 `technical_profile -> 'values'`, su origen en `-> 'sources'` y si está

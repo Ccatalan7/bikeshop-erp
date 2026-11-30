@@ -2553,6 +2553,20 @@ diciembre es hábil». Se vuelve a pasar la migración que siembra con otro
 `--apply` antes de la nueva (`--apply …030000.sql --apply …040000.sql`); una
 migración idempotente lo soporta.
 
+## Dos rojos de la copia de la forma que no son tuyos: la factura confirmada (2026-11-30)
+
+En `test_production_shape.sh`, `save_mechanic_job_lines.sql` cae en la
+sección de la factura confirmada. Falla «sin escribir nada: ni la línea, ni la
+factura, ni el recibo» y después aparece un `invalid input syntax for type
+json` que aborta el resto, unos 84 errores. `part_change_rear_cogs.sql` falla
+sus pruebas 49 a 51. La causa es la misma: el guardado de líneas contra una
+factura confirmada devuelve `22023` sin pista donde la prueba espera
+`55000`/`invoice_posted`. Se comprobó corriendo el archivo original contra las
+funciones originales (`--apply` de sus definiciones previas): falla igual, así
+que no viene de un cambio nuevo. No se investigó si es la copia (no trae datos
+sembrados) o una diferencia real de producción. Mientras siga, estos dos
+archivos se leen comparando prueba por prueba con y sin el cambio.
+
 ## La cola de `pg_net` se lee con `left()`, no con `like '\x%'` (2026-11-21)
 
 Las pruebas de avisos leen `net.http_request_queue` para ver qué se encoló.

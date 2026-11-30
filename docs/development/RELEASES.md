@@ -35,6 +35,18 @@ not publish for a day while the store, on its own workflow, did. Check
 `gh run list --status queued` when a deploy shows `pending` without jobs, and
 cancel the stuck run; the next queued one deploys the latest commit.
 
+**GitHub cancela el build de macOS si no consigue un Mac (2026-11-30).** En
+la 1.0.67 el job «Build, verify, and package macOS app» quedó `queued` 24
+minutos y salió `cancelled` con la anotación «The job was not acquired by
+Runner of type hosted even after multiple attempts» (falta de capacidad de los
+`macos-15` arm64). `publish_macos_update.sh` terminó con «Nothing was
+published» y el resto del release ya estaba verde: el gate, Android, la web y
+la tienda. No hay nada que arreglar en el código. Se vuelve a correr
+`bash scripts/publish_macos_update.sh --prepared-state auto` con el checkout
+intacto y publica el mismo commit (`macos-v1.0.67-588`). La causa se lee con
+`gh api repos/<repo>/check-runs/<job-id>/annotations`; el resumen del
+publicador dice sólo «unavailable from GitHub jobs API».
+
 **Storefront correction, 2026-10-01:** when a storefront push fails its gate,
 a subsequent fix confined to tests/docs does not trigger its `paths` filter.
 Read the live version before reporting delivery; the daily rebuild is pending

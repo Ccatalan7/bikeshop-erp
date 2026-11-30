@@ -1073,6 +1073,10 @@ These guardrails are meant to prevent architecture drift, not to block justified
 
 Agents are still allowed to evolve the architecture when the current layers are genuinely insufficient, but they must do it deliberately, verify the live system first, and document the change in this file instead of improvising a side path.
 
+**La compatibilidad está apagada en el taller desde el 2026-11-30**, con la
+puerta abierta para rehacerla. Antes de tocar el motor, las fichas o el flujo
+del taller, lee «La compatibilidad está apagada en el taller: para retomarla».
+
 If you are a fresh agent touching bike workshop architecture, do not start by proposing a solution.
 
 Start by proving that you understand the current system.
@@ -1413,6 +1417,93 @@ The implementation is allowed to start with a small mandatory kernel first.
 But when extended detail is added later, that detail must grow through the same upstream backbone at the same time instead of being trapped inside a single job row, a wizard-answer blob, a temporary diagnosis-only hack, or a product-local vocabulary.
 
 If the app starts asking for a new durable component spec in a service wizard before the bike profile and compatibility layer can represent it upstream, the architecture is drifting.
+
+## La compatibilidad está apagada en el taller: para retomarla (dueño, 2026-11-30)
+
+**Estado.** El dueño la apagó con «no más chequeo de compatibilidad por
+ahora», y pidió en el mismo día dejar la puerta abierta: «tenemos que dejar la
+puerta abierta para retomar este tema más adelante, cuando los agentes de IA
+sean más avanzados y puedan implementar bien el compatibility engine». Lo que
+este archivo dice de compatibilidad, desde «V1 Compatibility Strategy», el
+alcance por familia y el freno del cierre en el ítem 4, describe el motor tal
+como se construyó. Está apagado en el flujo del taller, pero no se borró: es el
+punto de partida para rehacerlo.
+
+**Qué está apagado y dónde.** Son dos interruptores, y los dos están apagados.
+- Base: `workshop_compatibility_checks_enabled()`
+  (`20261130210000_workshop_compatibility_checks_off.sql`) lee
+  `app.workshop_compatibility_checks`, y sólo `on` lo enciende. Apagado:
+  - el cierre (`transition_mechanic_job_status`) no se detiene;
+  - `sync_job_installed_bike_facts_v1` no devuelve avisos;
+  - `job_line_gate_check_internal` no rechaza la línea de un trabajo
+    terminado;
+  - `save_mechanic_job_lines_v1` guarda las líneas aunque la ficha no tome lo
+    de «Configurar».
+- App: `kWorkshopCompatibilityChecks`
+  (`lib/modules/bikeshop/config/workshop_compatibility.dart`). Apagado, el
+  buscador del trabajo y el de la pestaña de tareas no reciben el motor, y la
+  línea no muestra los chips que juzgan (`fits`, `pending`, `incompatible`,
+  `caution`).
+
+**Qué sigue vivo.**
+- La ficha de la bici toma lo instalado cuando calza limpio.
+- Lo que no entra queda como aviso en la historia de la bici
+  (`bike_events`, `installed_fact_*`), en `bike_facts_not_applied` del recibo
+  del cierre y en `bike_facts_skipped` del recibo del guardado.
+- El motor de la app (`BikeProductCompatibilityService`, 26 familias), las
+  reglas de la base (`apply_job_installed_bike_facts_internal`,
+  `bike_fact_part_conflict_internal`, `bike_fact_part_misfit_internal`) y sus
+  pgTAP, que encienden el interruptor en su transacción.
+- El conocimiento: `docs/wiki/compatibilidad`, el registro K01–K52 y
+  `spec_definitions` / `spec_facts`.
+
+**Por qué se apagó (medido el 2026-11-30, últimos 45 días).**
+- El freno del cierre rechazó 31 cierres de 4 trabajos.
+- Uno de ellos, de trece líneas, terminó cancelado sin factura.
+- El buscador escondía por defecto («Solo compatibles») los repuestos que el
+  motor juzgaba incompatibles.
+- «Configurar» detuvo dos guardados porque la ficha había cambiado (PT409).
+
+Los mecánicos lo vivían como «errores de compatibilidad» que no los dejaban
+terminar una pega.
+
+**Los casos reales: regresión obligatoria de un motor nuevo.**
+
+| Trabajo | Línea que frenó | Rechazos | Fechas |
+|---|---|---|---|
+| PG-00646 | «Piñon 7 Veloc 12/32T CS-HG200-7V» | 16 cierres + 1 PT409 | 31-oct, 5 al 11-nov |
+| PG-00704 | «Enrayado + centrado» | 10 cierres | 21 al 24-nov |
+| PG-00642 | «PIÑON FW-71 FOR 7 SPEED 14-28T» | 4 cierres | 2-nov |
+| PG-00716 | «Manilla Cambio Freno Shimano St-ef500-7r Derecha 7-speed» | 1 cierre + 1 PT409 | 28-nov; terminó cancelada |
+
+Están en `workshop_command_attempts`: `error_code = '23514'` con
+`command_kind = 'job_status_transition'`, y `error_code = 'PT409'` con
+`command_kind = 'job_line_save'`. El detalle de cada problema (clave, valor,
+con qué chocaba) no quedó guardado, porque el rechazo deshacía todo. Hay que
+reconstruirlo desde las líneas y la ficha de cada bici. Tres de los cuatro
+son transmisiones de 7 velocidades (cassette, rueda libre de rosca, mando) y
+uno es un Enrayado: ahí el motor fallaba con bicis y repuestos reales del
+taller.
+
+**Lo que un motor nuevo tiene que cumplir antes de encenderse.**
+1. Nunca frena trabajo por una duda. «No sé» es *sin confirmar*
+   (`docs/wiki/compatibilidad/paginas/principios.md`). Sólo una
+   incompatibilidad física confirmada con datos verificados puede detener
+   algo, y aun así nunca el cierre de un trabajo que ya se hizo: la bici ya
+   salió con la pieza.
+2. El buscador nunca esconde: puede ordenar y marcar, pero muestra todo.
+3. Se ensaya contra la historia antes de encenderse. Se corre sobre los
+   trabajos cerrados de los últimos meses, con los cuatro casos de arriba, y
+   no puede marcar como incompatible una pieza que el taller instaló y
+   entregó. Cada falso positivo se mide por familia.
+4. Guarda el detalle de lo que juzga aunque no bloquee, para medir cuántas
+   veces acierta.
+5. Lo enciende el dueño. Se enciende cambiando el valor por defecto de
+   `workshop_compatibility_checks_enabled()` con una migración, o con un
+   interruptor por taller, y volteando `kWorkshopCompatibilityChecks`. En la
+   misma tarea se actualizan esta sección, el wiki,
+   `workshop_compatibility_checks_off.sql` (que hoy prueba el taller apagado)
+   y el registro de cambios.
 
 ## V1 Compatibility Strategy: Base Kernel First
 
