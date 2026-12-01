@@ -1536,6 +1536,10 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       // columnas las calcula el propio renderer por ancho y no se declaran.
       // El valor guardado del mosaico sigue siendo `masonry`, como antes del
       // diseño de secciones: los documentos existentes no cambian.
+      // «Collage» (2026-12-01): las fotos cubren el bloque entero, sin
+      // espacios y algunas montadas, con el texto encima
+      // (`website_collage.dart`). Lo pidió el dueño para el inicio en lugar
+      // del video, con las fotos de Instagram.
       WebsiteBlockFieldSchema(
         key: 'layout',
         label: 'Diseño',
@@ -1544,9 +1548,58 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         options: [
           WebsiteBlockFieldOption(value: 'masonry', label: 'Mosaico'),
           WebsiteBlockFieldOption(value: 'grid', label: 'Cuadrícula'),
+          WebsiteBlockFieldOption(value: 'collage', label: 'Collage'),
         ],
         responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
         propertyFamily: WebsiteResponsivePropertyFamily.geometry,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'source',
+        label: 'Fotos',
+        type: WebsiteBlockFieldType.select,
+        defaultValue: 'images',
+        options: [
+          WebsiteBlockFieldOption(value: 'images', label: 'Las de este bloque'),
+          WebsiteBlockFieldOption(
+            value: 'instagram',
+            label: 'Lo último de Instagram',
+          ),
+        ],
+        helpText:
+            'Instagram: las historias y publicaciones de la cuenta de la '
+            'tienda, la más nueva primero. Se copian solas cada 15 minutos; '
+            'en «Fotos de Instagram» se oculta una, se mueve su encuadre o se '
+            'le da un enlace.',
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'subtitle',
+        label: 'Texto',
+        type: WebsiteBlockFieldType.textarea,
+        textRole: WebsiteTextRole.paragraph,
+        helpText: 'Bajo el título del collage. Vacío, no se muestra.',
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'buttonText',
+        label: 'Texto del botón',
+        type: WebsiteBlockFieldType.text,
+        textRole: WebsiteTextRole.buttonLabel,
+        helpText: 'Del collage. Vacío, sin botón.',
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'buttonLink',
+        label: 'Enlace del botón',
+        type: WebsiteBlockFieldType.link,
+        defaultValue: '',
+        helpText: 'Vacío, abre el Instagram de la tienda.',
+        actionRole: WebsiteActionRole.primary,
+        actionLabelKey: 'buttonText',
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'note',
+        label: 'Nota bajo el botón',
+        type: WebsiteBlockFieldType.text,
+        textRole: WebsiteTextRole.caption,
+        helpText: 'Del collage. Vacío, no se muestra.',
       ),
       WebsiteBlockFieldSchema(
         key: 'images',
@@ -1582,6 +1635,13 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             type: WebsiteBlockFieldType.text,
             textRole: WebsiteTextRole.caption,
           ),
+          WebsiteBlockFieldSchema(
+            key: 'link',
+            label: 'Enlace',
+            type: WebsiteBlockFieldType.link,
+            defaultValue: '',
+            helpText: 'En el collage, adónde lleva la foto. Vacío, a ninguna parte.',
+          ),
         ],
       ),
       WebsiteBlockFieldSchema(
@@ -1591,7 +1651,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         defaultValue: true,
         helpText:
             'Un recuadro del mosaico con la dirección de Configuración → '
-            'Contacto (no va en el teléfono).',
+            'Contacto (no va en el teléfono ni en el collage).',
       ),
       _sectionToneBand,
     ],
@@ -1599,7 +1659,17 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       WebsiteBlockControlSection(
         id: 'content',
         label: 'Contenido',
-        fieldKeys: ['eyebrow', 'title', 'images', 'showAddress'],
+        fieldKeys: [
+          'eyebrow',
+          'title',
+          'subtitle',
+          'buttonText',
+          'buttonLink',
+          'note',
+          'source',
+          'images',
+          'showAddress',
+        ],
       ),
       WebsiteBlockControlSection(
         id: 'layout',

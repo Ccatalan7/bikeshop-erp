@@ -2,9 +2,9 @@
 titulo: Carrito, checkout y pedidos online
 resumen: cómo compra un cliente en vinabike.cl, qué pagos acepta, qué pasa con el stock, la venta y los correos, y dónde opera el pedido el equipo
 fuentes: [repositorio]
-archivos: [docs/runbooks/ONLINE_ORDER_OPERATIONS.md, supabase/functions/_shared/mercadopago_paid_amount.ts, supabase/functions/_shared/transactional_email/templates.ts, supabase/migrations/20261013120000_mercadopago_paid_amount_includes_shipping.sql, supabase/migrations/20261013150000_online_order_test_flag.sql, services/storefront_html/lib/src/checkout_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/checkout_records_script.dart, services/storefront_html/tool/local_checkout_seed.sql, supabase/migrations/20261006090000_public_checkout_processes_signed_in_transfer.sql, docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md, lib/public_store/pages/checkout_page.dart, lib/public_store/pages/order_confirmation_page.dart, lib/public_store/providers/cart_provider.dart, lib/public_store/services/public_checkout_capability_service.dart, lib/modules/website/pages/online_orders_page.dart, lib/modules/website/widgets/online_order_sheet.dart, lib/modules/website/services/online_order_shipping_label_pdf.dart, lib/modules/website/widgets/online_order_shipping_label_dialog.dart, lib/modules/website/widgets/shipment_receipt_dialog.dart, lib/modules/website/services/online_order_shipment_service.dart, lib/modules/website/models/online_order_shipment.dart, lib/modules/website/widgets/online_order_shipment_section.dart, supabase/migrations/20261013210000_online_order_shipment_receipt.sql, supabase/migrations/20261013220000_transactional_email_brand_from_site_theme.sql, supabase/migrations/20261013230000_online_order_shipment_email_preview.sql, supabase/migrations/20261014010000_online_order_shipment_expense.sql, supabase/migrations/20261014020000_online_order_shipment_expense_skips_tests.sql, supabase/migrations/20261014030000_online_shipping_zones.sql, supabase/migrations/20261121120000_bike_shipping.sql, supabase/tests/online_shipping_bikes.sql, lib/modules/website/pages/shipping_zones_page.dart, lib/modules/website/models/shipping_zone.dart, lib/modules/website/widgets/shipment_expense_fields.dart, supabase/functions/preview-transactional-order-email/index.ts, lib/shared/widgets/email_html_view.dart, lib/modules/website/services/mercadopago_service.dart, supabase/migrations/20261009020000_online_order_push_alert.sql, supabase/functions/push-notification/online_order_push.ts]
-tablas: [online_orders, online_order_items, online_order_inventory_reservations, online_order_access_tokens, online_order_payment_preferences, online_order_events, online_order_official_documents, online_order_corrections, online_order_shipments, online_shipping_zones, online_shipping_rate_tiers, online_shipping_bike_categories, expenses, expense_attachments, website_settings]
-revisado: 2026-11-21
+archivos: [docs/runbooks/ONLINE_ORDER_OPERATIONS.md, supabase/migrations/20261201120000_mercadopago_unpaid_orders_close.sql, supabase/functions/_shared/mercadopago_order_settlement.ts, supabase/functions/_shared/mercadopago_payment_application.ts, supabase/functions/_shared/mercadopago_paid_amount.ts, supabase/functions/_shared/transactional_email/templates.ts, supabase/migrations/20261013120000_mercadopago_paid_amount_includes_shipping.sql, supabase/migrations/20261013150000_online_order_test_flag.sql, services/storefront_html/lib/src/checkout_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/checkout_records_script.dart, services/storefront_html/tool/local_checkout_seed.sql, supabase/migrations/20261006090000_public_checkout_processes_signed_in_transfer.sql, docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md, lib/public_store/pages/checkout_page.dart, lib/public_store/pages/order_confirmation_page.dart, lib/public_store/providers/cart_provider.dart, lib/public_store/services/public_checkout_capability_service.dart, lib/modules/website/pages/online_orders_page.dart, lib/modules/website/widgets/online_order_sheet.dart, lib/modules/website/services/online_order_shipping_label_pdf.dart, lib/modules/website/widgets/online_order_shipping_label_dialog.dart, lib/modules/website/widgets/shipment_receipt_dialog.dart, lib/modules/website/services/online_order_shipment_service.dart, lib/modules/website/models/online_order_shipment.dart, lib/modules/website/widgets/online_order_shipment_section.dart, supabase/migrations/20261013210000_online_order_shipment_receipt.sql, supabase/migrations/20261013220000_transactional_email_brand_from_site_theme.sql, supabase/migrations/20261013230000_online_order_shipment_email_preview.sql, supabase/migrations/20261014010000_online_order_shipment_expense.sql, supabase/migrations/20261014020000_online_order_shipment_expense_skips_tests.sql, supabase/migrations/20261014030000_online_shipping_zones.sql, supabase/migrations/20261121120000_bike_shipping.sql, supabase/tests/online_shipping_bikes.sql, lib/modules/website/pages/shipping_zones_page.dart, lib/modules/website/models/shipping_zone.dart, lib/modules/website/widgets/shipment_expense_fields.dart, supabase/functions/preview-transactional-order-email/index.ts, lib/shared/widgets/email_html_view.dart, lib/modules/website/services/mercadopago_service.dart, supabase/migrations/20261009020000_online_order_push_alert.sql, supabase/functions/push-notification/online_order_push.ts]
+tablas: [online_orders, online_order_payment_settlements, online_order_items, online_order_inventory_reservations, online_order_access_tokens, online_order_payment_preferences, online_order_events, online_order_official_documents, online_order_corrections, online_order_shipments, online_shipping_zones, online_shipping_rate_tiers, online_shipping_bike_categories, expenses, expense_attachments, website_settings]
+revisado: 2026-12-01
 ---
 
 # Carrito, checkout y pedidos online
@@ -386,14 +386,29 @@ entrega vuelven por `resend-transactional-webhook` `[Repo]` `[Prod 2026-10-04]`.
 
 | Evento del pedido | Correo | Asunto |
 |---|---|---|
-| pedido creado | `order_received` | «Recibimos tu pedido …» |
-| pago a `paid` | `payment_confirmed` | «Pago confirmado · …» |
+| pedido creado (transferencia, contra entrega o cotización; **no** Mercado Pago) | `order_received` | «Recibimos tu pedido …» |
+| pago a `paid` | `payment_confirmed` | «Confirmamos tu compra …»: «Gracias por tu compra», productos, entrega y total pagado |
 | `processing` | `processing` | «Estamos preparando tu pedido …» |
 | `ready_for_pickup` | `ready_for_pickup` | «Tu pedido … está listo para retiro» |
 | `shipped` | `shipped` | «Tu pedido … ya fue enviado»: transportista, servicio, el código en grande, botón a la página de seguimiento, admisión, dirección de entrega y total pagado |
 | `delivered` | `delivered` | «Tu pedido … fue entregado» |
-| `cancelled` | `cancelled` | «Actualización de tu pedido …» |
+| `cancelled` (no un pedido de Mercado Pago que nunca se pagó) | `cancelled` | «Actualización de tu pedido …» |
 | reembolso | `refund_completed` | «Reembolso completado · …» |
+
+**Un pago de Mercado Pago habla una vez, cuando está aprobado (2026-12-01).**
+WEB-26-00023 recibió «Recibimos tu pedido» a las 14:20, mientras el cliente
+todavía estaba en Mercado Pago; nunca pagó, el enlace venció a las 14:49 y el
+pedido siguió días en «Pago pendiente · Esperando que el cliente pague». El
+dueño pidió hacerlo «como lo hacen todas las empresas», sin pasos inventados
+(nada de un correo «te falta pagar» con un botón): así funcionan Shopify y
+WooCommerce con un pago en línea. Desde `20261201120000` un pedido de Mercado
+Pago no manda nada al crearse; su primer correo es «Confirmamos tu compra»
+(`payment_confirmed`: «Gracias por tu compra», los productos, la entrega y el
+total pagado) y, si nunca se paga, tampoco recibe la anulación. La
+transferencia y el pedido de una cotización siguen con «Recibimos tu pedido»
+(ahí el pedido existe antes del pago; en la cotización es el aviso de que se
+aceptó). En el ERP, el aviso «Nueva venta online» tampoco nace para un pedido
+de Mercado Pago sin pagar: el pago trae «Venta online pagada» `[Repo]`.
 
 Los dos correos con montos (`order_received`, `payment_confirmed`) muestran
 **Productos**, **Despacho a domicilio** (o «Retiro en tienda · Sin costo») y
@@ -432,7 +447,24 @@ aviso abre el pedido (`trg_online_orders_push_alert` → `push-notification`, de
 ## Estados del pedido
 
 Pendiente → Confirmado → En preparación → Listo para retiro / Despachado →
-Entregado; o Cancelado (sólo impago, con motivo). Sin retrocesos silenciosos: una
+Entregado; o Cancelado (sólo impago, con motivo).
+
+**Un pedido de Mercado Pago que nadie pagó se cierra solo (2026-12-01).** El
+trabajador `mercadopago-expire-preferences` (cada minuto) toma los pedidos de
+Mercado Pago sin pagar con más de 40 minutos, sin enlace vivo (ninguno en
+creación ni que haya vencido hace menos de 10 minutos), sin reserva activa y
+sin cotización (`claim_mercadopago_order_settlements_v1`). Antes de cerrar le
+pregunta a Mercado Pago por los pagos de cada referencia de sus enlaces y del
+propio pedido (`/v1/payments/search`), relee cada pago por su id y lo pasa por
+el camino del webhook (`applyMercadoPagoPayment`): aprobado → queda pagado
+aunque el aviso se haya perdido; en revisión → vuelve a mirar en 30 minutos;
+ninguno o sólo rechazados → se anula con el motivo «Sin pago: …», sin
+`cancelled_by` y con el evento `mercadopago_unpaid_close:<pedido>`
+(`complete_mercadopago_order_settlement_v1` →
+`private.close_unpaid_mercadopago_order_v1`, que vuelve a revisar todo bajo el
+bloqueo del pedido: un pago aprobado ya observado gana). Si Mercado Pago no
+responde no se cierra nada y se reintenta (5, 10, 20… minutos, hasta 6 horas).
+Lo que dijo Mercado Pago queda en `online_order_payment_settlements` `[Repo]`. Sin retrocesos silenciosos: una
 excepción es una operación aparte con motivo, actor y hora. Un pedido pagado no
 se cancela: va por devolución, corrección o nota de crédito y reembolso
 (`mercadopago-refund-payment`) `[Repo]`.

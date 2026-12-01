@@ -1,0 +1,385 @@
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/server.dart';
+import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
+import 'package:vinabike_public_core/modules/website/models/website_section_content.dart';
+import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
+
+import 'block_composition.dart';
+import 'website_blocks_view.dart';
+
+/// `WebsiteGalleryBlockContent` as a collage (`layout: collage`,
+/// 2026-12-01): the photos cover the whole block edge to edge, the text
+/// piece and the shop's badge sit on them (`website_collage.dart`).
+///
+/// The three compositions are one list of photos: the i-th newest photo is
+/// the i-th tile, and each tile carries its place in the phone, tablet and
+/// desktop composition as custom properties the stylesheet picks by the
+/// block's own width ([collageCss]). A tile a composition has no place for
+/// is hidden there.
+class CollageSectionView extends StatelessComponent {
+  const CollageSectionView(this.composed, this.context, {super.key});
+
+  final ComposedBlock composed;
+  final BlockRenderContext context;
+
+  @override
+  Component build(BuildContext _) {
+    final data = composed.data;
+    final instagram = websiteGalleryUsesInstagram(data);
+    final photos = websiteCollagePhotos(
+      data: data,
+      setting: context.shell.setting,
+      // The editor's draft keeps a place still without a photo, as the
+      // mosaic does, to choose one where it goes.
+      includeEmpty: context.draft && !instagram,
+    ).take(WebsiteCollageComposition.maxPhotos).toList();
+    final now = DateTime.now();
+    final eyebrow = websiteSectionText(data, const ['eyebrow']).trim();
+    final title = websiteSectionText(data, const ['title']).trim();
+    final lede = websiteSectionText(data, const ['subtitle']).trim();
+    final note = websiteSectionText(data, const ['note']).trim();
+    final buttonText = websiteSectionText(data, const ['buttonText']).trim();
+    final profile = websiteCollageSafeLink(context.shell.setting('instagram'));
+    final buttonLink = websiteCollageSafeLink(
+      (data['buttonLink'] ?? '').toString(),
+    );
+    final buttonHref = context.publicHref(
+      buttonLink.isNotEmpty ? buttonLink : profile,
+    );
+    final handle = _instagramHandle(profile);
+    final titleId = 'cl-${composed.block.id}';
+    final logo = storefrontFirstLogoSource(
+      configuredUrl: context.shell.setting('logo_url'),
+      tenantId: context.tenantId,
+    );
+
+    final tiles = <Component>[
+      for (final (index, photo) in photos.indexed)
+        _tile(index, photo, instagram: instagram, now: now),
+    ];
+
+    return section(
+      classes: 'cl',
+      attributes: {if (title.isNotEmpty) 'aria-labelledby': titleId},
+      [
+        div(classes: 'cl-in', [
+          if (tiles.isNotEmpty)
+            ul(
+              classes: 'cl-ph',
+              attributes: {
+                'aria-label': instagram && handle.isNotEmpty
+                    ? 'Lo último de @$handle'
+                    : 'Fotos',
+              },
+              tiles,
+            ),
+          div(classes: 'cl-tx', [
+            RawText(_contours),
+            if (eyebrow.isNotEmpty)
+              p(
+                classes: 'cl-eye',
+                attributes: context.editText(const ['eyebrow']),
+                [if (instagram) RawText(_instagramGlyph), .text(eyebrow)],
+              ),
+            if (title.isNotEmpty)
+              h2(
+                classes: 'cl-title',
+                attributes: {
+                  'id': titleId,
+                  ...context.editText(const ['title']),
+                  ...formattedStyle(
+                    data['titleFormatting'],
+                    family: context.theme.headingFont,
+                    weight: 600,
+                    fallback: 'var(--head)',
+                    fontSize: WebsiteCollageComposition.desktop.titleSize,
+                    lineHeight: 1.02,
+                    responsiveSize: true,
+                  ),
+                },
+                [.text(title)],
+              ),
+            if (lede.isNotEmpty)
+              p(
+                classes: 'cl-lede',
+                attributes: context.editText(const ['subtitle']),
+                [.text(lede)],
+              ),
+            if (buttonText.isNotEmpty && buttonHref != null)
+              div(classes: 'cl-act', [
+                a(
+                  classes: 'cl-btn',
+                  href: buttonHref,
+                  attributes: {
+                    ...context.editText(const ['buttonText']),
+                    if (buttonHref.startsWith('https://')) ...{
+                      'target': '_blank',
+                      'rel': 'noopener',
+                    },
+                  },
+                  [.text(buttonText), RawText(_arrow)],
+                ),
+              ]),
+            if (note.isNotEmpty)
+              p(
+                classes: 'cl-note',
+                attributes: context.editText(const ['note']),
+                [.text(note)],
+              ),
+          ]),
+          if (logo.isNotEmpty)
+            span(classes: 'cl-av', attributes: {'aria-hidden': 'true'}, [
+              img(
+                src: logo.startsWith('http') ? logo : '/$logo',
+                alt: '',
+                attributes: {'loading': 'lazy', 'decoding': 'async'},
+              ),
+            ]),
+        ]),
+      ],
+    );
+  }
+
+  Component _tile(
+    int index,
+    WebsiteCollagePhoto photo, {
+    required bool instagram,
+    required DateTime now,
+  }) {
+    final places = <String>[];
+    for (final composition in WebsiteCollageComposition.all) {
+      if (index >= composition.slots.length) continue;
+      final slot = composition.slots[index];
+      final band = _bandPrefix(composition.band);
+      places
+        ..add('--${band}l:${_pct(slot.rect.left, composition.designWidth)}')
+        ..add('--${band}t:${_pct(slot.rect.top, composition.designHeight)}')
+        ..add('--${band}w:${_pct(slot.rect.width, composition.designWidth)}')
+        ..add('--${band}h:${_pct(slot.rect.height, composition.designHeight)}')
+        ..add('--${band}z:${slot.paint + 1}');
+    }
+    final classes = [
+      'cl-t',
+      if (index >= WebsiteCollageComposition.phone.slots.length) 'cl-np',
+      if (index >= WebsiteCollageComposition.tablet.slots.length) 'cl-nt',
+    ].join(' ');
+    final focal =
+        '${_num(photo.focalX * 100)}% ${_num(photo.focalY * 100)}%';
+    final takenAt = photo.takenAt;
+    final when = takenAt == null ? '' : websiteCollageWhen(takenAt, now);
+    final recent = takenAt != null && now.difference(takenAt).inDays < 7;
+    final picture = [
+      if (photo.imageUrl.isNotEmpty)
+        img(
+          src: photo.imageUrl,
+          alt: photo.altText,
+          attributes: {
+            'loading': 'lazy',
+            'decoding': 'async',
+            if (focal != '50% 50%') 'style': 'object-position:$focal',
+            if (!instagram && photo.sourceIndex != null)
+              ...context.editImage(
+                WebsiteImageFields.gallery,
+                index: photo.sourceIndex!,
+              ),
+          },
+        ),
+      if (when.isNotEmpty)
+        span(classes: recent ? 'cl-when cl-on' : 'cl-when', [.text(when)]),
+    ];
+    final link = photo.link;
+    final href = link.isEmpty ? null : context.publicHref(link);
+    return li(classes: classes, attributes: {'style': places.join(';')}, [
+      if (href != null)
+        a(
+          href: href,
+          attributes: {
+            'aria-label': _label(photo, when, link),
+            if (link.startsWith('https://')) ...{
+              'target': '_blank',
+              'rel': 'noopener',
+            },
+          },
+          picture,
+        )
+      else
+        span(classes: 'cl-f', picture),
+    ]);
+  }
+}
+
+String _bandPrefix(WebsiteCollageBand band) => switch (band) {
+  WebsiteCollageBand.phone => 'p',
+  WebsiteCollageBand.tablet => 't',
+  WebsiteCollageBand.desktop => 'd',
+};
+
+/// What a photo's link says to a screen reader: what it is, when, and where
+/// it leads.
+String _label(WebsiteCollagePhoto photo, String when, String link) {
+  final what = photo.altText.isNotEmpty
+      ? photo.altText
+      : photo.takenAt == null
+      ? 'Foto'
+      : photo.kind == WebsiteInstagramKind.story
+      ? 'Historia'
+      : 'Publicación';
+  final whenText = when.isEmpty
+      ? ''
+      : when.startsWith('Hoy') || when.startsWith('Ayer') || when.startsWith('Hace')
+      ? ' de ${when[0].toLowerCase()}${when.substring(1)}'
+      : ' del $when';
+  final where = link.contains('instagram.com') ? 'Abre Instagram' : 'Abre el enlace';
+  return '$what$whenText. $where';
+}
+
+String _instagramHandle(String profile) {
+  final uri = Uri.tryParse(profile);
+  if (uri == null || !uri.host.endsWith('instagram.com')) return '';
+  return uri.pathSegments.where((part) => part.isNotEmpty).firstOrNull ?? '';
+}
+
+String _num(double value) {
+  if (value == value.roundToDouble()) return value.round().toString();
+  return value
+      .toStringAsFixed(3)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+}
+
+String _pct(double value, double total) => '${_num(value / total * 100)}%';
+
+/// A design length of [composition] at the block's width: it follows the
+/// width inside the composition's scales, never under [min].
+String _scaled(WebsiteCollageComposition composition, double px, {double? min}) {
+  final low = px * composition.minScale;
+  final high = px * composition.maxScale;
+  final fluid = px / composition.designWidth * 100;
+  final clamp = 'clamp(${_num(low)}px,${_num(fluid)}cqw,${_num(high)}px)';
+  return min == null || min <= low ? clamp : 'max(${_num(min)}px,$clamp)';
+}
+
+String _bandRules(WebsiteCollageComposition c) {
+  final text = c.text;
+  final band = _bandPrefix(c.band);
+  final badge = c.badgeCenter;
+  return [
+    '.cl-in{height:${_scaled(c, c.designHeight)}}',
+    '.cl-t{left:var(--${band}l);top:var(--${band}t);width:var(--${band}w);'
+        'height:var(--${band}h);z-index:var(--${band}z)}',
+    '.cl-tx{left:${_pct(text.left, c.designWidth)};top:${_pct(text.top, c.designHeight)};'
+        'width:${_pct(text.width, c.designWidth)};height:${_pct(text.height, c.designHeight)};'
+        'padding:${_scaled(c, c.textPadding)};gap:${_scaled(c, c.textGap)}}',
+    '.cl-eye{font-size:${_scaled(c, c.eyebrowSize, min: WebsiteCollageComposition.minEyebrowSize)}}',
+    '.cl-title{font-size:${_scaled(c, c.titleSize)}}',
+    '.cl-lede{font-size:${_scaled(c, c.ledeSize, min: WebsiteCollageComposition.minLedeSize)}}',
+    '.cl-note{font-size:${_scaled(c, c.noteSize, min: WebsiteCollageComposition.minNoteSize)}}',
+    '.cl-btn{min-height:${_scaled(c, c.buttonHeight, min: WebsiteCollageComposition.minButtonHeight)};'
+        'padding:0 ${_scaled(c, 22)};font-size:${_scaled(c, 16, min: 15)}}',
+    if (badge == null)
+      '.cl-av{display:none}'
+    else
+      '.cl-av{display:grid;left:${_pct(badge.x - c.badgeSize / 2, c.designWidth)};'
+          'top:${_pct(badge.y - c.badgeSize / 2, c.designHeight)};'
+          'width:${_scaled(c, c.badgeSize)};height:${_scaled(c, c.badgeSize)}}',
+  ].join('\n');
+}
+
+/// The collage's stylesheet: the colors come from the theme's primary and
+/// accent, the sizes from the three compositions, picked by the block's own
+/// width (the phone below 600, the tablet below 1200, the desktop from it).
+String collageCss() => '''
+/* Collage: photos edge to edge, the text piece and the badge on them. */
+.cl{container-type:inline-size;position:relative;overflow:hidden;--cl-ground:color-mix(in srgb,var(--primary) 58%,#000);--cl-tile:color-mix(in srgb,var(--primary) 72%,#000);--cl-mist:color-mix(in srgb,var(--primary) 9%,#fff);--cl-ink:color-mix(in srgb,var(--primary) 58%,#000);--cl-kick:color-mix(in srgb,var(--primary) 78%,#fff);--cl-lede:color-mix(in srgb,var(--cl-ink) 80%,var(--cl-mist));--cl-meta:color-mix(in srgb,var(--cl-ink) 64%,var(--cl-mist));background:var(--cl-ground)}
+.cl-in{position:relative}
+.cl-ph{list-style:none;margin:0;padding:0}
+.cl-t{position:absolute;overflow:hidden;background:var(--cl-tile)}
+.cl-t.cl-np{display:none}
+.cl-t>a,.cl-t>.cl-f{position:relative;display:block;width:100%;height:100%}
+.cl-t img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.cl-t a:hover img{transform:scale(1.05)}
+.cl-t a:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.cl-when{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(14,35,55,.78);font:600 11px/1 var(--body);letter-spacing:.11em;text-transform:uppercase;color:#fff;opacity:0;transition:opacity .2s}
+.cl-when.cl-on,.cl-t a:hover .cl-when,.cl-t a:focus-visible .cl-when{opacity:1}
+.cl-when.cl-on::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.cl-tx{position:absolute;z-index:20;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center;background:var(--cl-mist);color:var(--cl-ink)}
+.cl-cn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--cl-ink)}
+.cl-tx>:not(.cl-cn){position:relative;margin:0}
+.cl-eye{display:flex;align-items:center;gap:.7em;font-family:var(--body);font-weight:600;line-height:1;letter-spacing:.14em;text-transform:uppercase;color:var(--cl-kick)}
+.cl-eye svg{width:1.4em;height:1.4em;flex:none}
+.cl-title{font-family:var(--head);font-weight:600;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:var(--cl-ink);text-wrap:balance}
+.cl-lede{font-family:var(--body);font-weight:400;line-height:1.5;color:var(--cl-lede)}
+.cl-act{margin-top:.25em}
+.cl-btn{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;border-radius:10px;background:var(--cl-ink);color:#fff;font-family:var(--body);font-weight:700;line-height:1.1;text-decoration:none}
+.cl-btn:hover{background:var(--primary);color:#fff}
+.cl-btn svg{width:18px;height:18px;flex:none}
+.cl-note{font-family:var(--body);font-weight:500;line-height:1.4;color:var(--cl-meta)}
+.cl-av{position:absolute;z-index:21;place-items:center;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--cl-mist),0 0 0 6px var(--accent),0 10px 28px rgba(15,34,54,.3)}
+.cl-av img{display:block;width:76%;height:auto}
+@media (prefers-reduced-motion:reduce){.cl-t img,.cl-when{transition:none}.cl-t a:hover img{transform:none}}
+${_bandRules(WebsiteCollageComposition.phone)}
+@container (min-width:${_num(WebsiteCollageComposition.tabletFrom)}px){
+${_bandRules(WebsiteCollageComposition.tablet)}
+.cl-t.cl-np{display:block}
+.cl-t.cl-nt{display:none}
+.cl-btn{display:inline-flex}
+.cl-act{align-self:flex-start}
+}
+@container (min-width:${_num(WebsiteCollageComposition.desktopFrom)}px){
+${_bandRules(WebsiteCollageComposition.desktop)}
+.cl-t.cl-nt{display:block}
+}
+''';
+
+/// The contour lines behind the text piece, drawn once in the desktop
+/// piece's design pixels and sliced to whichever piece holds them: only the
+/// runs of each ring that cross the piece, in whole pixels.
+final String _contours = () {
+  final piece = WebsiteCollageComposition.desktop.text;
+  final paths = StringBuffer();
+  for (final ring in websiteCollageContours(WebsiteCollageComposition.desktop)) {
+    final runs = <List<({double x, double y})>>[];
+    var run = <({double x, double y})>[];
+    for (final point in [...ring.points, ring.points.first]) {
+      final inside =
+          point.x > -24 &&
+          point.x < piece.width + 24 &&
+          point.y > -24 &&
+          point.y < piece.height + 24;
+      if (inside) {
+        run.add(point);
+      } else if (run.isNotEmpty) {
+        runs.add(run);
+        run = [];
+      }
+    }
+    if (run.isNotEmpty) runs.add(run);
+    final d = [
+      for (final run in runs)
+        if (run.length > 1)
+          'M${run.map((point) => '${point.x.round()} ${point.y.round()}').join('L')}',
+    ].join();
+    if (d.isEmpty) continue;
+    paths.write(
+      '<path d="$d" fill="none" stroke="currentColor" '
+      'stroke-opacity="${ring.index ? '.13' : '.075'}" '
+      'stroke-width="${ring.index ? '1.6' : '1.1'}"/>',
+    );
+  }
+  return '<svg class="cl-cn" viewBox="0 0 ${_num(piece.width)} ${_num(piece.height)}" '
+      'preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
+      '$paths</svg>';
+}();
+
+const _instagramGlyph =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" aria-hidden="true" focusable="false">'
+    '<rect x="3" y="3" width="18" height="18" rx="5"/>'
+    '<circle cx="12" cy="12" r="4.2"/>'
+    '<circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg>';
+
+const _arrow =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
+    'focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';

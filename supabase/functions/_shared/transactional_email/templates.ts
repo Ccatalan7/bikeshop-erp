@@ -26,10 +26,13 @@ const copyByTemplate: Record<TransactionalTemplateKey, Copy> = {
     heading: "Gracias, recibimos tu pedido",
     body: "Ya tenemos los detalles de tu compra. Te avisaremos por este mismo medio cuando avance.",
   },
+  // The purchase confirmation. For Mercado Pago it is the first and only
+  // email before the order moves: nothing is sent before payment
+  // (20261201120000).
   payment_confirmed: {
-    eyebrow: "PAGO CONFIRMADO",
-    heading: "Tu pago quedó confirmado",
-    body: "El pago fue validado y tu pedido puede continuar con su preparación.",
+    eyebrow: "COMPRA CONFIRMADA",
+    heading: "Gracias por tu compra",
+    body: "Recibimos tu pago y ya estamos preparando tu pedido. Te avisaremos por este mismo medio cuando avance.",
   },
   processing: {
     eyebrow: "EN PREPARACIÓN",

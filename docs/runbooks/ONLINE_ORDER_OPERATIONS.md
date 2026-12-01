@@ -280,6 +280,45 @@ instalado pero fail-closed. La observabilidad operativa mínima es:
 - `expiration_failed`: revisar credencial/API; el worker reintenta con backoff;
 - `expired`: terminal, conserva identificador y timestamps del proveedor.
 
+### Pedido de Mercado Pago que nadie pagó (desde el 2026-12-01)
+
+Como en cualquier tienda en línea seria (Shopify, WooCommerce), un pago en
+línea que no se completó no es una compra (`20261201120000`):
+
+- **Correos:** el pedido de Mercado Pago no manda nada al crearse. Su primer
+  correo es `payment_confirmed`, «Confirmamos tu compra …», con los productos,
+  la entrega y el total pagado. Si nunca se paga, tampoco recibe la anulación,
+  la haga el sistema o el equipo. La transferencia, el contra entrega y el
+  pedido de una cotización siguen mandando «Recibimos tu pedido».
+- **ERP:** no nace «Nueva venta online» para un pedido de Mercado Pago sin
+  pagar; el pago trae «Venta online pagada» (y el aviso al teléfono, como
+  antes).
+- **Cierre automático:** `mercadopago-expire-preferences` (cada minuto) toma
+  hasta cinco pedidos de Mercado Pago sin pagar con más de 40 minutos, sin
+  enlace en creación ni enlace vencido hace menos de 10 minutos, sin reserva
+  activa y sin cotización (`claim_mercadopago_order_settlements_v1`). Por cada
+  referencia de sus enlaces y por el id del pedido consulta
+  `GET /v1/payments/search?external_reference=…`, relee cada pago por su id y
+  lo aplica con `applyMercadoPagoPayment` (el mismo camino del webhook).
+  `complete_mercadopago_order_settlement_v1` recibe el veredicto:
+  - un pago aprobado → el pedido queda pagado, aunque el aviso se haya perdido;
+  - un pago en revisión (`pending`, `in_process`, `authorized`,
+    `in_mediation`) → se vuelve a mirar en 30 minutos;
+  - ninguno o sólo rechazados → `private.close_unpaid_mercadopago_order_v1`
+    revisa todo otra vez bajo el bloqueo del pedido y lo anula con el motivo
+    «Sin pago: …», `cancelled_by` nulo y la operación
+    `mercadopago_unpaid_close:<pedido>` en `online_order_events`;
+  - Mercado Pago no responde o falta la credencial → no se cierra nada; se
+    reintenta a los 5, 10, 20… minutos (hasta 6 horas).
+- **Diagnóstico:** `online_order_payment_settlements` guarda por pedido el
+  estado (`checking`, `retry`, `in_review`, `closed`, `paid`, `skipped`), los
+  intentos, qué pagos tenía Mercado Pago (id y estado) y el último error.
+  `busy` en `last_error` significa que al cerrar apareció un enlace vivo, una
+  reserva o un pago no rechazado: se mira de nuevo en 10 minutos.
+- Un pago aprobado que llegue después del cierre sigue la regla de siempre:
+  se conserva como verdad financiera y avisa «Pago de un pedido cancelado:
+  devolverlo».
+
 ### Clasificación tributaria del catálogo
 
 La tasa no se infiere desde el nombre, la categoría ni el medio de pago. Cada
@@ -351,8 +390,10 @@ proveedor y estados de entrega/rebote.
 
 Cadencia recomendada:
 
-- pedido recibido, con resumen e instrucciones de pago si corresponde;
-- pago confirmado;
+- pedido recibido, con resumen e instrucciones de pago si corresponde (no en
+  un pedido de Mercado Pago: ahí el primero es el de compra confirmada, ver
+  «Pedido de Mercado Pago que nadie pagó»);
+- pago confirmado («Confirmamos tu compra»);
 - pedido en preparación;
 - listo para retiro;
 - despachado, con tracking HTTPS cuando exista;

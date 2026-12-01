@@ -6,6 +6,11 @@ import {
   preferenceSearchIds,
 } from "../_shared/mercadopago_preference_lifecycle.ts";
 import { summarizeMercadoPagoApiError } from "../_shared/mercadopago_webhook_resources.ts";
+import { applyMercadoPagoPayment } from "../_shared/mercadopago_payment_application.ts";
+import {
+  settleUnpaidMercadoPagoOrders,
+  type SettlementSummary,
+} from "../_shared/mercadopago_order_settlement.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -240,5 +245,25 @@ serve(async (request) => {
     }
   }
 
-  return json({ claimed: rows.length, expired, provider_absent: absent, retry });
+  // The orders whose payment window ended: ask Mercado Pago, then close the
+  // unpaid ones (`mercadopago_order_settlement.ts`, 2026-12-01).
+  let settlement: SettlementSummary | { error: string };
+  try {
+    settlement = await settleUnpaidMercadoPagoOrders({
+      supabase,
+      workerId: `mercadopago-settlement:${crypto.randomUUID()}`,
+      limit: 5,
+      applyPayment: (payment, claim, paymentId) =>
+        applyMercadoPagoPayment(supabase, {
+          payment,
+          paymentId,
+          orderId: claim.order_id,
+          tenantId: claim.tenant_id,
+        }),
+    });
+  } catch {
+    settlement = { error: "settlement_unavailable" };
+  }
+
+  return json({ claimed: rows.length, expired, provider_absent: absent, retry, settlement });
 });

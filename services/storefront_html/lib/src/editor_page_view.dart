@@ -94,6 +94,7 @@ BlockRenderContext _renderContext(EditorPageModel model) => BlockRenderContext(
   prices: model.prices,
   thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
   draft: model.draft,
+  tenantId: model.page.tenantId,
 );
 
 /// The blocks of a page composed at the window's width (the home and the

@@ -23,6 +23,11 @@ import {
   type MetaMessageMediaSweep,
   resolveDueMetaMessageMedia,
 } from "./meta_message_media.ts";
+import { metaGraphVersion } from "./meta_contact_profile.ts";
+import {
+  type InstagramCollageSweep,
+  syncInstagramCollageMedia,
+} from "./meta_instagram_media.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -43,6 +48,8 @@ export type MetaChannelSweepAnswer = {
       provider: string;
       profiles: MetaContactProfileSweep;
       media: MetaMessageMediaSweep;
+      /** An Instagram channel also feeds the site collage (2026-12-01). */
+      collage?: InstagramCollageSweep;
     };
 };
 
@@ -59,6 +66,9 @@ export async function runScheduledMetaChannelSweep(params: {
   payload: unknown;
   graphVersion?: string;
   fetchImpl?: MetaFetch;
+  /** The project's public URL, for the collage's photos. Defaults to
+   * `SUPABASE_URL`. */
+  publicUrl?: string;
 }): Promise<MetaChannelSweepAnswer> {
   const refused: MetaChannelSweepAnswer = {
     status: 403,
@@ -107,5 +117,16 @@ export async function runScheduledMetaChannelSweep(params: {
     limit: SCHEDULED_MEDIA_LIMIT,
     fetchImpl: params.fetchImpl,
   });
-  return { status: 200, body: { ok: true, provider, profiles, media } };
+  if (provider !== "instagram") {
+    return { status: 200, body: { ok: true, provider, profiles, media } };
+  }
+  const collage = await syncInstagramCollageMedia({
+    client: params.client,
+    channelId,
+    accountId,
+    graphVersion: params.graphVersion ?? metaGraphVersion(),
+    publicUrl: params.publicUrl ?? Deno.env.get("SUPABASE_URL") ?? "",
+    fetchImpl: params.fetchImpl,
+  });
+  return { status: 200, body: { ok: true, provider, profiles, media, collage } };
 }

@@ -2,7 +2,7 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes]
-archivos: [docs/architecture/website-editor-contract.md, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
 revisado: 2026-11-30
 ---
@@ -281,6 +281,48 @@ Lo que se muestra lo decide la base: la vitrina
 2026-11-30, sin publicar: espera el «publica» del dueño, y el inicio lo deja
 como en el lienzo `scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh`
 `[Repo 2026-11-30]`.
+
+**La Galería como collage de Instagram (2026-12-01).** El dueño pidió, en lugar
+del video del inicio, «una integración… un collage… conectado a Instagram», y
+aprobó el lienzo «Portada con Instagram» con dos correcciones: sin espacios
+entre las fotos y de borde a borde, sin márgenes. Es una capacidad de la
+«Galería», no un bloque nuevo (una app vieja que no conoce un tipo nuevo lo
+lee como portada y lo estropearía):
+
+- **«Diseño» › «Collage»** (`layout: collage`): las fotos cubren el bloque
+  entero, de distintas formas y algunas montadas, y el texto va encima como una
+  pieza más. Hay tres composiciones en `website_collage.dart`, el mismo código
+  para la tienda (`CollageSectionView`) y el lienzo Flutter
+  (`WebsiteCollageBlockContent`):
+  - **escritorio** (1.440 × 640, desde 1.200 px) y **teléfono** (390 × 930,
+    bajo 600): las del lienzo aprobado;
+  - **tableta** (768 × 900, de 600 a 1.199): hecha con las mismas piezas.
+  Cada composición se escala con el ancho del bloque (la letra también) entre
+  sus límites, y pasado el límite sólo se ensancha. La más nueva toma el lugar
+  alto, donde una historia se ve entera; los lugares siguen el mismo orden de
+  formas en los tres anchos (dos altos, tres anchos, el angosto), para que una
+  foto caiga en el mismo tipo de lugar y su encuadre sirva en todos.
+- **«Fotos» › «Lo último de Instagram»** (`source: instagram`): las
+  historias y publicaciones que el barrido de Meta copia cada 15 minutos
+  (`instagram_media_v1`, [mapa](mapa-del-sistema.md)). «Las de este bloque»
+  usa las imágenes de la galería, cada una con su «Enlace».
+- **Texto, botón y nota** (`subtitle`, `buttonText`, `buttonLink`, `note`):
+  el botón vacío abre el Instagram de la tienda (`instagram` de la
+  configuración). Encima va el logo de la tienda en un círculo con el acento
+  del tema (no en el teléfono), y detrás, curvas de nivel suaves.
+- **«De borde a borde (sin márgenes)»** (`fullBleed`) y **«Fotos de
+  Instagram»** (`instagramItems`), en el panel de la galería con Collage
+  (`gallery_controls.dart`): cada foto, de la más nueva a la más antigua, con
+  su lugar («Lugar 1», «No cabe», «Oculta»), «Mostrar», «Encuadre» (el punto
+  focal) y «Enlace». Una historia lleva al perfil y una publicación a sí misma,
+  salvo que se le dé otro enlace.
+
+El inicio lo tiene en el lugar del video (oculto, no borrado) por
+`scripts/website/campaigns/apply_inicio_instagram_2026_12.sh` (con `rollback`),
+con las 13 historias archivadas del lienzo subidas una vez (la API no entrega
+las vencidas). Comprobado en la tienda nueva con los datos reales a 360, 390,
+600, 768, 1.024, 1.199, 1.200, 1.440 y 1.920 px: todo cubierto y el texto
+siempre dentro de su pieza `[Repo 2026-12-01]`.
 
 **Lo que se revirtió el mismo día `[Dueño 2026-10-24]`.** También se habían
 publicado la portada «Partida», la franja de promesas, las categorías

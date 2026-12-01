@@ -1,0 +1,77 @@
+{
+  "eyebrow": "Instagram · @vina.bike",
+  "title": "Desde el taller",
+  "subtitle": "Lo último de nuestras historias y publicaciones: trabajos del día, horarios y novedades.",
+  "buttonText": "Síguenos en Instagram",
+  "buttonLink": "",
+  "note": "Se actualiza solo con cada historia y publicación.",
+  "layout": "collage",
+  "source": "instagram",
+  "fullBleed": true,
+  "showAddress": false,
+  "tone": "band",
+  "images": [],
+  "instagramItems": {
+    "18344131651272239": {
+      "hidden": true
+    },
+    "18133946284529425": {
+      "hidden": true
+    },
+    "archive-2026-08-11-estamos-abiertos": {
+      "hidden": true
+    },
+    "archive-2026-08-07-ya-abiertos": {
+      "hidden": true
+    },
+    "archive-2026-08-05-taller": {
+      "hidden": true
+    },
+    "archive-2026-11-29-regalos": {
+      "link": "/productos/categoria/bicicletas-para-ninos"
+    },
+    "archive-2026-11-29-lo-vasquez": {
+      "link": "/guias/en-bici-a-lo-vasquez"
+    },
+    "archive-2026-08-06-solcito": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.08
+    },
+    "archive-2026-07-31-shifters": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.57
+    },
+    "archive-2026-08-08-disco": {
+      "focalPointX": 0.48,
+      "focalPointY": 0.5
+    },
+    "archive-2026-08-13-limpieza-de-maza": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.25
+    },
+    "archive-2026-08-13-rayos": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.37
+    },
+    "18092903222154642": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.51
+    },
+    "archive-2026-07-31-mecanico": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.94
+    },
+    "archive-2026-07-31-lluvia": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.68
+    },
+    "archive-2026-08-21-otro-dia-de-trabajo": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.64
+    },
+    "17856187716675164": {
+      "focalPointX": 0.5,
+      "focalPointY": 0.62
+    }
+  }
+}

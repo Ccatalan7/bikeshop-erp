@@ -26,6 +26,16 @@ insert into public.meta_channels (
   'instagram', 'ig-sweep-account', 'Instagram Sweep', true
 );
 
+-- The site collage reads this account on its own schedule
+-- (website_instagram_media.sql); here it has just been read, so only names
+-- and files decide what is due.
+insert into public.meta_instagram_media_checks (channel_id, tenant_id, checked_at)
+values (
+  'c0a75eeb-0001-4000-8000-000000000001',
+  'c0a75eeb-0000-4000-8000-000000000001',
+  now() + interval '1 day'
+);
+
 create temporary table sweep_queue as
 select 0::bigint as last_id;
 

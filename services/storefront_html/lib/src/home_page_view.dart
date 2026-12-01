@@ -19,6 +19,7 @@ Component homePageDocument(HomePageModel model) {
     prices: model.prices,
     thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
     draft: model.draft,
+    tenantId: model.page.tenantId,
   );
   final drawn = windowPageBlocks(model.blocks, render, draft: model.draft);
   return sitePage(

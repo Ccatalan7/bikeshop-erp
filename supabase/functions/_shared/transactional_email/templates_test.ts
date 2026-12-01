@@ -317,6 +317,10 @@ Deno.test("the payment email says the total was paid", () => {
   assert(rendered.text.includes("Total pagado"), "paid total label is missing");
   assert(rendered.text.includes("Despacho a domicilio"), "delivery line is missing");
   assert(!rendered.text.includes("Total a pagar"), "a paid order still reads unpaid");
+  // It is the purchase confirmation: a Mercado Pago customer hears nothing
+  // before it (20261201120000).
+  assert(rendered.text.includes("Gracias por tu compra"), "it does not confirm the purchase");
+  assert(rendered.text.includes("Pata de cabra"), "the products are missing");
 });
 
 Deno.test("a pickup order says pickup costs nothing", () => {

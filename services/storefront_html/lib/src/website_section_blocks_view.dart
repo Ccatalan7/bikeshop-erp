@@ -3,6 +3,7 @@ import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
+import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_section_content.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -13,6 +14,7 @@ import 'css_values.dart';
 import 'material_icons.dart';
 import 'storefront_fonts.dart';
 import 'website_blocks_view.dart';
+import 'website_collage_view.dart';
 
 /// The section blocks as Flutter's shared contents draw them since the
 /// sections design (2026-10-07): bands of the page on the theme's light, gray
@@ -633,6 +635,9 @@ class GallerySectionView extends StatelessComponent {
   @override
   Component build(BuildContext _) {
     final data = composed.data;
+    if (websiteGalleryIsCollage(data)) {
+      return CollageSectionView(composed, context);
+    }
     final tone = WebsiteSectionTone.of(WebsiteBlockType.gallery, data);
     // An item without a photo yet: a tinted place in the editor's draft, as
     // the Flutter canvas shows it; left out of a visitor's page.
@@ -1465,6 +1470,7 @@ ${_plansStackRules(head)}
 .gl-cell figcaption,.gl-addr{display:none}
 }
 
+${collageCss()}
 /* Team: the ruled header, then each member with the portrait. */
 .tm-grid{display:grid;grid-template-columns:repeat(var(--cd),minmax(0,1fr));column-gap:28px}
 .tm-m{display:flex;gap:20px;align-items:flex-start;padding:32px 0;min-width:0}

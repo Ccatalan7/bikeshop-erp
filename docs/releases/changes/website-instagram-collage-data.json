@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-instagram-collage-data",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_inicio_instagram_2026_12.sh",
+      "sha256": "18dfcffc7fddcb7ba1d885faca088fccb6ecbd56133e564d90ef6ccbdf9f2652"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_instagram_2026_12.plan.json",
+      "sha256": "d7a18f08aba8ca5913f6f1a0e103770974f14dbabef66b0ff85f5c5324cb0f30"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_instagram_2026_12.md",
+      "sha256": "2ea4da76c03701d2c566d07b8cd298a8d35490338c3b1a64b71c8926886c22c7"
+    },
+    {
+      "path": "supabase/migrations/20261201052300_website_instagram_media.sql",
+      "sha256": "6b1cad56b54367ef300b2ed40e4f8faa19cfa734befc926e4e442c5c2ce70114"
+    },
+    {
+      "path": "supabase/migrations/verify_website_instagram_media.sql",
+      "sha256": "0d9da9923b0a8354b8fc595b1ddbd7cc8b97d87c46a4c120f82e9a48f34b9e9c"
+    },
+    {
+      "path": "supabase/functions/_shared/meta_instagram_media.ts",
+      "sha256": "4bc6374cddbcf5b368694ba46bcf58fa065e2956a7845b61ee8bf9f64993df10"
+    },
+    {
+      "path": "supabase/functions/_shared/meta_channel_sweep.ts",
+      "sha256": "0f47366f0ac37708d2ec481bb96eafb9fc975f35981615dbf3de7db260047495"
+    }
+  ]
+}

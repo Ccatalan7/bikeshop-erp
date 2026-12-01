@@ -1,8 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { buildMercadoPagoPaymentEvidence } from "../_shared/mercadopago_payment_evidence.ts";
 import { mercadoPagoOrderPaidAmount } from "../_shared/mercadopago_paid_amount.ts";
-import { recordMercadoPagoPaymentVoucherIfAvailable } from "../_shared/mercadopago_payment_voucher.ts";
+import { applyMercadoPagoPayment } from "../_shared/mercadopago_payment_application.ts";
 import { paymentOrderIdentity } from "../_shared/mercadopago_preference.ts";
 import { verifyMercadoPagoWebhookSignature } from "../_shared/mercadopago_webhook_signature.ts";
 import {
@@ -426,47 +425,20 @@ async function processPayment(
     status = payment.status;
   }
 
-  const amount = mercadoPagoOrderPaidAmount(payment);
-  const currency = String(payment.currency_id ?? "");
-  if (!Number.isFinite(amount)) throw new Error("Payment amount is invalid");
-
-  console.log("💳 [PROCESS_PAYMENT] Step 2: Recording provider observation durably...");
-  const { data: eventResult, error: eventError } = await supabase.rpc(
-    "record_mercadopago_payment_observation",
+  // Steps 2-4 (observation, sale effects, voucher) are shared with the
+  // settlement of an unpaid order: a payment found by asking Mercado Pago is
+  // handled exactly like an announced one.
+  console.log("💳 [PROCESS_PAYMENT] Step 2: Recording and processing the payment (status %s)...", status);
+  const { eventResult, processingResult, paymentVoucher } = await applyMercadoPagoPayment(
+    supabase,
     {
-      p_order_id: orderId,
-      p_tenant_id: order.tenant_id,
-      p_payment_id: paymentId.toString(),
-      p_provider_status: status,
-      p_amount: amount,
-      p_currency: currency,
-      p_paid_at: payment.date_approved ?? null,
-      p_provider_payload: buildMercadoPagoPaymentEvidence(payment),
+      payment,
+      paymentId: paymentId.toString(),
+      orderId,
+      tenantId: order.tenant_id,
     },
   );
-
-  if (eventError) {
-    console.error("💳 [PROCESS_PAYMENT] Step 2: ❌ Observation error:", eventError);
-    throw new Error(`Failed to record payment observation: ${eventError.message}`);
-  }
-
-  const paymentEventId = eventResult?.event_id;
-  if (paymentEventId == null) {
-    throw new Error("Payment observation returned no durable event identifier");
-  }
-
   console.log("💳 [PROCESS_PAYMENT] Step 2: ✅ Durable observation:", eventResult);
-  console.log("💳 [PROCESS_PAYMENT] Step 3: Processing sale effects independently...");
-
-  const { data: processingResult, error: processingError } = await supabase.rpc(
-    "process_mercadopago_payment_observation",
-    { p_payment_event_id: paymentEventId },
-  );
-
-  if (processingError) {
-    console.error("💳 [PROCESS_PAYMENT] Step 3: ❌ Processing RPC error:", processingError);
-    throw new Error(`Failed to process durable payment observation: ${processingError.message}`);
-  }
 
   if (processingResult?.processing_state === "action_required") {
     console.warn(
@@ -477,14 +449,6 @@ async function processPayment(
     console.log("💳 [PROCESS_PAYMENT] Step 3: ✅ Sale processing complete");
   }
 
-  const paymentVoucher = await recordMercadoPagoPaymentVoucherIfAvailable({
-    supabase,
-    payment,
-    tenantId: order.tenant_id,
-    orderId,
-    eventResult,
-    processingResult,
-  });
   console.log(
     "💳 [PROCESS_PAYMENT] Step 4: Payment voucher producer:",
     paymentVoucher,

@@ -10,12 +10,12 @@
     "web"
   ],
   "module": "website",
-  "title": "Pestañas en la vitrina de productos y en servicios",
-  "summary": "El bloque de productos del sitio puede mostrar varias listas en pestañas, en una fila que se desliza y avanza sola, con «Lo más visto» y tarjetas renovadas. En servicios, otra categoría puede ir en su propia pestaña al lado de los planes.",
+  "title": "Vitrina con pestañas y collage de Instagram",
+  "summary": "El bloque de productos puede mostrar varias listas en pestañas, en una fila que avanza sola. En servicios, otra categoría puede ir en su pestaña. La Galería puede ser un collage con lo último de Instagram, de borde a borde.",
   "items": [
-    "«Lo más visto» ordena por visitas desde Chile, clics, carro, ventas y novedad; lo que se vende con plazo de despacho ya no desaparece de los bloques.",
-    "En el panel del bloque: «Varias listas en pestañas», «Mezclar en cada visita», «Avanzar solo» y «De borde a borde».",
-    "En Servicios, «Más pestañas de planes» pone otra categoría, como los packs de una fecha, en su pestaña junto a los planes y fuera de la lista."
+    "«Varias listas en pestañas», «Mezclar en cada visita», «Avanzar solo» y «De borde a borde» en el bloque de productos; «Lo más visto» sale de las visitas.",
+    "En Servicios, «Más pestañas de planes» pone otra categoría, como los packs de una fecha, en su pestaña junto a los planes.",
+    "La Galería tiene el diseño «Collage» con «Lo último de Instagram»: se pone al día sola, y cada foto se oculta, se encuadra o lleva un enlace."
   ],
   "evidence": [
     {
@@ -31,6 +31,14 @@
       "sha256": "0363534140ad1a87b79a879d626de50882ebd6127f10473cc75552ec574021cf"
     },
     {
+      "path": "lib/modules/website/widgets/editor_panel/edit_block_tab.dart",
+      "sha256": "02e763d997c2d8eef75d9f5d57231bd5d0600210b0d82fdff6e2accc884621bf"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/gallery_controls.dart",
+      "sha256": "9d8a703093be3cf53f3fa28307466ba01ae19e2010b371144db548c643518197"
+    },
+    {
       "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
       "sha256": "3acc48df1c69f21c2b2f69d804cca87e20d3e66732ba8a148c2caf7319f4c424"
     },
@@ -44,7 +52,15 @@
     },
     {
       "path": "lib/modules/website/widgets/website_block_renderer.dart",
-      "sha256": "3a524506e75b5a50df158a7ddc6315f0b1fac1bd58326301d4dd9cac5bcb8167"
+      "sha256": "87b7dc8b3e4b02d75a497d9845d64dc12dabec7536e02141a354c1cc7971aa6a"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_collage_block_content.dart",
+      "sha256": "46e5f7f159bbfab6002bc75bc88f831bf34ba016a2a39bee2475d3fe4b378f1c"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "a93999adf6654a85c2c17635bc3275d6ad41bfc498bc639ee0bb6d0764599a19"
     },
     {
       "path": "lib/public_store/pages/product_catalog_page.dart",
@@ -60,7 +76,7 @@
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
-      "sha256": "dcd0e3a0d360d8dc157f168494feeebe21794296f7ca733a14433725d607d7bd"
+      "sha256": "656b7f885ea8811285ad1ba72a1844e1efbe712ab9d7f8bbd32e42f31e5f815d"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_catalog_presentation.dart",
@@ -69,6 +85,10 @@
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart",
       "sha256": "4e92ef2181fb5ad83535fbde5ca893dac1dd89dbdae31ed78e8552435f3bbf3c"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_collage.dart",
+      "sha256": "7508417c84b34bc1b2f133a0789640a07fd536c6d14b2e349f64ddb2aeb3415a"
     },
     {
       "path": "packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart",
@@ -96,11 +116,15 @@
     },
     {
       "path": "services/storefront_html/lib/src/editor_page_view.dart",
-      "sha256": "926d1bbc0c3285e479051639157b19de6a466f2aa85a89c9dffe6e4411e613ee"
+      "sha256": "b5910cd27fc74328ef6db5d543da12c9799b91105119683d3650e1214f452e32"
     },
     {
       "path": "services/storefront_html/lib/src/home_page_model.dart",
       "sha256": "38f6beaea4cf8661a3497df4ac46cd6d63672f0f172ee747aaa95df8e332d701"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_view.dart",
+      "sha256": "1489b6f77c15da61889b2ff4c0b72db6496c9e22896222cc18dff0856236bc7d"
     },
     {
       "path": "services/storefront_html/lib/src/material_icons.dart",
@@ -115,12 +139,24 @@
       "sha256": "8cced02dcaa45ee8d750a4e54a1fad0d34a1ced65540602d39656125bdd59400"
     },
     {
+      "path": "services/storefront_html/lib/src/website_blocks_view.dart",
+      "sha256": "1c84686889706251d8007f8a745b17c9938172e5efcbeb3a5352716984de0f4f"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_collage_view.dart",
+      "sha256": "c7675d884c0e648c0eff1019d9f5df6dcaa3dbae055e8b891b73451e3314de6d"
+    },
+    {
       "path": "services/storefront_html/lib/src/website_page_css.dart",
       "sha256": "82d17804c78d18382f465fe495e1936f7115bf92dc2c7843b7247df3e7aab529"
     },
     {
       "path": "services/storefront_html/lib/src/website_products_view.dart",
       "sha256": "872ee6d566334591e1ec1dbcb8384edb54bd00a5f43239203a719715ac175cd3"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_section_blocks_view.dart",
+      "sha256": "b7bf87dd8b61b31948abdd93c8618031aa363eeecee790a8a91ce270ca11cf6d"
     }
   ]
 }

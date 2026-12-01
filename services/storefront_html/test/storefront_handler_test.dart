@@ -12895,4 +12895,133 @@ void main() {
       expect(hidden, isNot(contains('speculationrules')));
     },
   );
+
+  // The home's collage (2026-12-01): the shop's Instagram photos cover the
+  // gallery edge to edge, newest first, with the text piece on them.
+  group('collage', () {
+    String photo(String id) =>
+        'https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/'
+        'vinabike-assets/website/instagram/5443b130-cc28-45af-a420-cd500b288890/$id.jpg';
+    final now = DateTime.now().toUtc();
+    final items = [
+      for (var index = 0; index < 14; index++)
+        {
+          'id': 'ig-$index',
+          'kind': index.isEven ? 'story' : 'post',
+          'type': 'IMAGE',
+          'image': photo('ig-$index'),
+          'permalink': index.isEven ? null : 'https://www.instagram.com/p/ig-$index/',
+          'taken_at': now.subtract(Duration(days: index * 3)).toIso8601String(),
+          'origin': 'api',
+        },
+    ];
+    Map<String, dynamic> collageShell() {
+      final shell = _shell();
+      return {
+        ...shell,
+        'settings': {
+          ...(shell['settings'] as Map<String, dynamic>),
+          'instagram': 'https://www.instagram.com/vina.bike',
+          'instagram_media_v1': jsonEncode({'version': 1, 'items': items}),
+        },
+      };
+    }
+
+    Map<String, dynamic> home(Map<String, dynamic> data) => {
+      'id': 'home',
+      'slug': 'inicio',
+      'is_published': true,
+      'website_blocks': [
+        {
+          'id': 'gl-collage',
+          'block_type': 'gallery',
+          'order_index': 0,
+          'is_visible': true,
+          'block_data': data,
+        },
+      ],
+    };
+
+    const collage = {
+      'eyebrow': 'Instagram · @vina.bike',
+      'title': 'Desde el taller',
+      'subtitle': 'Lo último de nuestras historias y publicaciones.',
+      'buttonText': 'Síguenos en Instagram',
+      'note': 'Se actualiza solo con cada historia y publicación.',
+      'layout': 'collage',
+      'source': 'instagram',
+      'fullBleed': true,
+      'instagramItems': {
+        'ig-0': {'link': '/productos', 'focalPointY': 0.68},
+        'ig-2': {'hidden': true},
+      },
+    };
+
+    test('the newest photos cover the block, each in its three places', () async {
+      final html = await (await _get(
+        _FakeReads(homeRow: home(collage), shell: collageShell()),
+        '/',
+      )).readAsString();
+      expect(html, contains('<section class="cl" aria-labelledby="cl-gl-collage">'));
+      // Twelve places on a desktop: the newest twelve that are not hidden.
+      final tiles = RegExp(r'<li class="cl-t[^"]*"').allMatches(html).length;
+      expect(tiles, 12);
+      expect(html, isNot(contains(photo('ig-2'))));
+      expect(html, contains(photo('ig-12')));
+      expect(html, isNot(contains(photo('ig-13'))));
+      // The newest takes the tall place in each composition.
+      expect(
+        html,
+        contains(
+          '<li class="cl-t" style="--pl:0%;--pt:53.763%;--pw:47.692%;--ph:35.484%;--pz:2;'
+          '--tl:63.802%;--tt:0%;--tw:36.198%;--th:54.889%;--tz:5;'
+          '--dl:38.889%;--dt:0%;--dw:20.833%;--dh:83.281%;--dz:10">',
+        ),
+      );
+      // Its own link, framing and the date in its chip.
+      expect(html, contains('<a aria-label="Historia de hoy. Abre el enlace" href="/productos">'));
+      expect(html, contains('style="object-position:50% 68%"'));
+      expect(html, contains('<span class="cl-when cl-on">Hoy</span>'));
+      // A story leads to the profile, a post to itself, in a new tab.
+      expect(html, contains('aria-label="Publicación de hace 3 días. Abre Instagram"'));
+      expect(html, contains('href="https://www.instagram.com/p/ig-1/"'));
+      expect(html, contains('target="_blank" rel="noopener"'));
+      // The seventh is not on a phone, the tenth not on a tablet either.
+      expect(html, contains('<li class="cl-t cl-np" style="--tl:'));
+      expect(html, contains('<li class="cl-t cl-np cl-nt" style="--dl:'));
+      // The text piece, the button to the profile and the badge.
+      expect(html, contains('<h2 class="cl-title" id="cl-gl-collage">Desde el taller</h2>'));
+      expect(html, contains('class="cl-btn"'));
+      expect(html, contains('href="https://www.instagram.com/vina.bike"'));
+      expect(html, contains('Síguenos en Instagram'));
+      expect(html, contains('<span class="cl-av" aria-hidden="true">'));
+      expect(html, contains('<svg class="cl-cn" viewBox="0 0 440 400"'));
+      // The stylesheet picks the composition by the block's own width.
+      expect(html, contains('@container (min-width:600px){'));
+      expect(html, contains('@container (min-width:1200px){'));
+    });
+
+    test('a collage of the block\'s own photos keeps their order', () async {
+      final html = await (await _get(
+        _FakeReads(
+          homeRow: home({
+            'title': 'El taller',
+            'layout': 'collage',
+            'images': [
+              {'imageUrl': photo('a'), 'altText': 'El taller'},
+              {'imageUrl': ''},
+              {'imageUrl': photo('c'), 'link': '/servicios'},
+            ],
+          }),
+          shell: collageShell(),
+        ),
+        '/',
+      )).readAsString();
+      expect(RegExp(r'<li class="cl-t').allMatches(html).length, 2);
+      expect(html, contains('alt="El taller"'));
+      expect(html, contains('href="/servicios"'));
+      // No Instagram glyph nor chips: the photos are the block's.
+      expect(html, isNot(contains('<span class="cl-when')));
+    });
+  });
 }

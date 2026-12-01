@@ -10,6 +10,7 @@ import '../providers/website_edit_mode_provider.dart';
 import '../services/website_service.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_google_reviews.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -49,6 +50,7 @@ import 'website_contact_block_content.dart';
 import 'website_cta_block_content.dart';
 import 'website_faq_block_content.dart';
 import 'website_features_block_content.dart';
+import 'website_collage_block_content.dart';
 import 'website_gallery_block_content.dart';
 import 'website_hero_block_content.dart';
 import 'website_partners_strip_content.dart';
@@ -360,6 +362,18 @@ class WebsiteBlockRenderer {
             ),
           );
         case WebsiteBlockType.gallery:
+          // A collage covers the whole block with the photos (the shop's
+          // Instagram or the block's own), as the storefront draws it.
+          if (websiteGalleryIsCollage(data)) {
+            return WebsiteCollageBlockContent(
+              data: data,
+              primaryColor: primaryColor,
+              accentColor: accentColor,
+              setting: _settingReader(context),
+              headingFont: headingFont,
+              bodyFont: bodyFont,
+            );
+          }
           return WebsiteGalleryBlockContent(
             data: data,
             primaryColor: primaryColor,

@@ -95,6 +95,18 @@ select set_config(
 
 select set_config('app.public_order_rpc_in_progress', 'true', true);
 
+-- A transfer order: a Mercado Pago order says nothing before it is paid
+-- (20261201120000). Its line is a service, so no stock is held for it.
+insert into public.products (
+  id, tenant_id, name, sku, price, cost, tax_rate, product_type, is_service,
+  track_stock, inventory_qty, stock_quantity, is_active
+) values (
+  '9e140000-0000-4000-8000-000000000012',
+  '9e140000-0000-4000-8000-000000000001',
+  'Producto de prueba', 'EMAIL-TEST-001', 24990, 0, 19, 'service', true,
+  false, 0, 0, true
+);
+
 insert into public.online_orders (
   id,
   tenant_id,
@@ -118,7 +130,7 @@ insert into public.online_orders (
   24990,
   'pending',
   'pending',
-  'mercadopago',
+  'transfer',
   'pickup',
   'NOTA INTERNA QUE NUNCA DEBE SALIR'
 );
@@ -129,6 +141,7 @@ insert into public.online_order_items (
   id,
   tenant_id,
   order_id,
+  product_id,
   product_name,
   product_sku,
   quantity,
@@ -138,6 +151,7 @@ insert into public.online_order_items (
   '9e140000-0000-4000-8000-000000000011',
   '9e140000-0000-4000-8000-000000000001',
   '9e140000-0000-4000-8000-000000000010',
+  '9e140000-0000-4000-8000-000000000012',
   'Producto de prueba',
   'EMAIL-TEST-001',
   1,

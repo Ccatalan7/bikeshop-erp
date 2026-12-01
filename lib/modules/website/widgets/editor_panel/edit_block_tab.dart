@@ -684,6 +684,9 @@ class _EditBlockTabState extends State<_EditBlockTab> {
       case 'products':
         return _ProductsBlockControls(
             data: data, blockId: blockId, provider: editProvider);
+      case 'gallery':
+        return _GalleryBlockControls(
+            data: data, blockId: blockId, provider: editProvider);
       case 'about':
       case 'categoryGrid':
       case 'partnersBanner':

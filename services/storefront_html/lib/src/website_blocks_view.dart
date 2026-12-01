@@ -43,6 +43,7 @@ class BlockRenderContext {
     this.prices = const {},
     this.thumbnails = const {},
     this.draft = false,
+    this.tenantId,
   });
 
   final StorefrontShell shell;
@@ -68,6 +69,11 @@ class BlockRenderContext {
   /// The editor's draft ([PageContext.draft]): its texts say which field
   /// they draw ([editText]).
   final bool draft;
+
+  /// The shop the page belongs to, when the page knows it: a block that
+  /// shows the shop's own logo falls back to the bundled one by it
+  /// (`storefrontFirstLogoSource`).
+  final String? tenantId;
 
   /// For the editor's draft, which field of the block an element draws, so
   /// the operator edits it where it is, as the Flutter canvas's

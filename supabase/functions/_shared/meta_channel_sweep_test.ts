@@ -180,6 +180,8 @@ Deno.test("a redeemed ticket names the contacts and fetches the files of its acc
       provider: "instagram",
       profiles: { claimed: 2, resolved: 1, errors: ["graph_100_2018218"] },
       media: { claimed: 1, attached: 1, errors: [] },
+      // This fake database keeps no collage for the account: nothing is read.
+      collage: { read: false, added: 0, removed: 0, stored: null, errors: ["state_unavailable"] },
     },
   });
   // The ticket is redeemed before anything is claimed, and the claims are the
