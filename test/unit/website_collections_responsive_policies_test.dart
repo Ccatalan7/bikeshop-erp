@@ -76,13 +76,26 @@ void main() {
           'eyebrow',
           'title',
           'layout',
+          // El collage (2026-12-01): de dónde salen las fotos, su texto, su
+          // botón y el enlace de cada foto propia.
+          'source',
+          'subtitle',
+          'buttonText',
+          'buttonLink',
+          'note',
           'images',
           'images.imageUrl',
           'images.caption',
+          'images.link',
           'showAddress',
           'tone',
         },
         reason: 'el schema declara sólo lo que el editor expone',
+      );
+      expect(
+        rendererSource,
+        contains('websiteGalleryIsCollage(data)'),
+        reason: 'sin este consumer, «Collage» y sus campos serían decorativos',
       );
 
       // `layout` cambia la proporción del tile en los tres viewports.
@@ -132,8 +145,14 @@ void main() {
       for (final path in const <String>[
         'eyebrow',
         'title',
+        'source',
+        'subtitle',
+        'buttonText',
+        'buttonLink',
+        'note',
         'images',
         'images.caption',
+        'images.link',
         'showAddress',
         'tone',
       ]) {

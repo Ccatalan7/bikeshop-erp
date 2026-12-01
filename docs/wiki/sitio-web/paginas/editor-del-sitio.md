@@ -324,6 +324,8 @@ las vencidas). Comprobado en la tienda nueva con los datos reales a 360, 390,
 600, 768, 1.024, 1.199, 1.200, 1.440 y 1.920 px: todo cubierto y el texto
 siempre dentro de su pieza `[Repo 2026-12-01]`.
 
+**Un campo nuevo en una colección se anota en su matriz (2026-12-01).** `test/unit/website_collections_responsive_policies_test.dart` fija la lista exacta de campos de Galería, Testimonios, Google Reviews, Equipo y FAQ, con la política de cada uno y el consumidor que lo lee. Los seis campos del collage la rompieron. Las pruebas de `test/widgets/website_*` pasaban; se vio recién en la suite completa del clon de publicación, con el push ya hecho, y costó un commit más antes de la versión. Al tocar el schema de un bloque se corren también `test/unit/website_*`.
+
 **Lo que se revirtió el mismo día `[Dueño 2026-10-24]`.** También se habían
 publicado la portada «Partida», la franja de promesas, las categorías
 redondeadas, las reseñas limpias, Servicios, el encabezado de categoría y la

@@ -584,6 +584,8 @@ correrlo. Sin eso valida la versión anterior y dice «verified» igual; el
 2026-10-02 un ítem de 186 letras pasó así y se commiteó, y el error recién
 apareció al volver a validar después del commit.
 
+**La base va con el SHA completo (2026-12-01).** `collectReviewedReleaseChanges` exige 40 letras hexadecimales. Con el corto (`--from-commit 88badaa19`) sale «An exact release baseline is required», que parece decir que falta la base. Se pasa `--from-commit "$(git rev-parse <corto>)"`.
+
 **Siempre con `--from-commit <base>`.** Sin él, `--check-index` revisa la
 forma y las huellas de los registros del índice, pero no el rango: no ve un
 archivo cambiado que ningún registro cubre ni el tope de tres novedades por
