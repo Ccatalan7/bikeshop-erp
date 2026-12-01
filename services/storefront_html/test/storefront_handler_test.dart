@@ -20,6 +20,8 @@ import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 import 'package:vinabike_public_core/shared/utils/auth_input_validation.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
+import 'package:vinabike_storefront_html/src/website_collage_view.dart'
+    show collageCss;
 import 'package:vinabike_storefront_html/storefront_html.dart';
 
 const _tenant = '5443b130-cc28-45af-a420-cd500b288890';
@@ -12910,7 +12912,9 @@ void main() {
           'kind': index.isEven ? 'story' : 'post',
           'type': 'IMAGE',
           'image': photo('ig-$index'),
-          'permalink': index.isEven ? null : 'https://www.instagram.com/p/ig-$index/',
+          'permalink': index.isEven
+              ? null
+              : 'https://www.instagram.com/p/ig-$index/',
           'taken_at': now.subtract(Duration(days: index * 3)).toIso8601String(),
           'origin': 'api',
         },
@@ -12962,9 +12966,12 @@ void main() {
         _FakeReads(homeRow: home(collage), shell: collageShell()),
         '/',
       )).readAsString();
-      expect(html, contains('<section class="cl" aria-labelledby="cl-gl-collage">'));
+      expect(
+        html,
+        contains('<section class="clg" aria-labelledby="clg-gl-collage">'),
+      );
       // Twelve places on a desktop: the newest twelve that are not hidden.
-      final tiles = RegExp(r'<li class="cl-t[^"]*"').allMatches(html).length;
+      final tiles = RegExp(r'<li class="clg-t[^"]*"').allMatches(html).length;
       expect(tiles, 12);
       expect(html, isNot(contains(photo('ig-2'))));
       expect(html, contains(photo('ig-12')));
@@ -12973,32 +12980,75 @@ void main() {
       expect(
         html,
         contains(
-          '<li class="cl-t" style="--pl:0%;--pt:53.763%;--pw:47.692%;--ph:35.484%;--pz:2;'
-          '--tl:63.802%;--tt:0%;--tw:36.198%;--th:54.889%;--tz:5;'
-          '--dl:38.889%;--dt:0%;--dw:20.833%;--dh:83.281%;--dz:10">',
+          '<li class="clg-t" style="--clg-pl:0%;--clg-pt:53.763%;--clg-pw:47.692%;--clg-ph:35.484%;--clg-pz:2;'
+          '--clg-tl:63.802%;--clg-tt:0%;--clg-tw:36.198%;--clg-th:54.889%;--clg-tz:5;'
+          '--clg-dl:38.889%;--clg-dt:0%;--clg-dw:20.833%;--clg-dh:83.281%;--clg-dz:10">',
         ),
       );
       // Its own link, framing and the date in its chip.
-      expect(html, contains('<a aria-label="Historia de hoy. Abre el enlace" href="/productos">'));
+      expect(
+        html,
+        contains(
+          '<a aria-label="Historia de hoy. Abre el enlace" href="/productos">',
+        ),
+      );
       expect(html, contains('style="object-position:50% 68%"'));
-      expect(html, contains('<span class="cl-when cl-on">Hoy</span>'));
+      expect(html, contains('<span class="clg-when clg-on">Hoy</span>'));
       // A story leads to the profile, a post to itself, in a new tab.
-      expect(html, contains('aria-label="Publicación de hace 3 días. Abre Instagram"'));
+      expect(
+        html,
+        contains('aria-label="Publicación de hace 3 días. Abre Instagram"'),
+      );
       expect(html, contains('href="https://www.instagram.com/p/ig-1/"'));
       expect(html, contains('target="_blank" rel="noopener"'));
       // The seventh is not on a phone, the tenth not on a tablet either.
-      expect(html, contains('<li class="cl-t cl-np" style="--tl:'));
-      expect(html, contains('<li class="cl-t cl-np cl-nt" style="--dl:'));
+      expect(html, contains('<li class="clg-t clg-np" style="--clg-tl:'));
+      expect(
+        html,
+        contains('<li class="clg-t clg-np clg-nt" style="--clg-dl:'),
+      );
       // The text piece, the button to the profile and the badge.
-      expect(html, contains('<h2 class="cl-title" id="cl-gl-collage">Desde el taller</h2>'));
-      expect(html, contains('class="cl-btn"'));
+      expect(
+        html,
+        contains(
+          '<h2 class="clg-title" id="clg-gl-collage">Desde el taller</h2>',
+        ),
+      );
+      expect(html, contains('class="clg-btn"'));
       expect(html, contains('href="https://www.instagram.com/vina.bike"'));
       expect(html, contains('Síguenos en Instagram'));
-      expect(html, contains('<span class="cl-av" aria-hidden="true">'));
-      expect(html, contains('<svg class="cl-cn" viewBox="0 0 440 400"'));
+      expect(html, contains('<span class="clg-av" aria-hidden="true">'));
+      expect(html, contains('<svg class="clg-cn" viewBox="0 0 440 400"'));
       // The stylesheet picks the composition by the block's own width.
       expect(html, contains('@container (min-width:600px){'));
       expect(html, contains('@container (min-width:1200px){'));
+    });
+
+    // The collage shares the home's stylesheet with the carousel's canvas
+    // layers (`.cl`, `.cl-btn`…). Its first version (2026-12-01) was named
+    // `.cl` too: every layer of the seven slides took its
+    // `position:relative` and fell under the slide's first image, out of
+    // sight, until the owner saw the slides empty. Its classes are its own.
+    test('the collage styles only its own classes, none of another block', () {
+      Set<String> classes(String css) => {
+        for (final match in RegExp(
+          r'\.(-?[_a-zA-Z][\w-]*)',
+        ).allMatches(css.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')))
+          match[1]!,
+      };
+      final collage = collageCss();
+      final own = classes(collage);
+      expect(own, contains('clg'));
+      expect(
+        own.where((name) => name != 'clg' && !name.startsWith('clg-')),
+        isEmpty,
+      );
+      final home = homePageCss(WebsiteThemeRoles.resolve((_) => ''));
+      expect(home, contains(collage));
+      expect(
+        classes(home.replaceFirst(collage, '')).intersection(own),
+        isEmpty,
+      );
     });
 
     test('a collage of the block\'s own photos keeps their order', () async {
@@ -13017,11 +13067,11 @@ void main() {
         ),
         '/',
       )).readAsString();
-      expect(RegExp(r'<li class="cl-t').allMatches(html).length, 2);
+      expect(RegExp(r'<li class="clg-t').allMatches(html).length, 2);
       expect(html, contains('alt="El taller"'));
       expect(html, contains('href="/servicios"'));
       // No Instagram glyph nor chips: the photos are the block's.
-      expect(html, isNot(contains('<span class="cl-when')));
+      expect(html, isNot(contains('<span class="clg-when')));
     });
   });
 }

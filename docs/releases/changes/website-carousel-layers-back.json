@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "website-carousel-layers-back",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "module": "website",
+  "title": "Las diapositivas de la portada se ven enteras otra vez",
+  "summary": "Desde la publicación del collage de Instagram, las diapositivas de la portada de vinabike.cl mostraban sólo su fondo: textos, botones y fotos de producto quedaban fuera de vista. Ahora el collage tiene sus propios estilos y las siete se ven completas.",
+  "items": [
+    "Las siete diapositivas de la portada de vinabike.cl vuelven a mostrar su título, textos, botones y fotos de producto, en el computador y en el teléfono."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/website_collage_view.dart",
+      "sha256": "d446c016d3d9a716034230128f2d40f91fcbc8c77221e53dcee511e62cd05bb7"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "51088447aac7c4e52905a2c7c081e0204e774aa9ad4ddb1e7be97a019e4aa5d6"
+    }
+  ]
+}

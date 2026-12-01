@@ -48,7 +48,7 @@ class CollageSectionView extends StatelessComponent {
       buttonLink.isNotEmpty ? buttonLink : profile,
     );
     final handle = _instagramHandle(profile);
-    final titleId = 'cl-${composed.block.id}';
+    final titleId = 'clg-${composed.block.id}';
     final logo = storefrontFirstLogoSource(
       configuredUrl: context.shell.setting('logo_url'),
       tenantId: context.tenantId,
@@ -60,13 +60,13 @@ class CollageSectionView extends StatelessComponent {
     ];
 
     return section(
-      classes: 'cl',
+      classes: 'clg',
       attributes: {if (title.isNotEmpty) 'aria-labelledby': titleId},
       [
-        div(classes: 'cl-in', [
+        div(classes: 'clg-in', [
           if (tiles.isNotEmpty)
             ul(
-              classes: 'cl-ph',
+              classes: 'clg-ph',
               attributes: {
                 'aria-label': instagram && handle.isNotEmpty
                     ? 'Lo último de @$handle'
@@ -74,17 +74,17 @@ class CollageSectionView extends StatelessComponent {
               },
               tiles,
             ),
-          div(classes: 'cl-tx', [
+          div(classes: 'clg-tx', [
             RawText(_contours),
             if (eyebrow.isNotEmpty)
               p(
-                classes: 'cl-eye',
+                classes: 'clg-eye',
                 attributes: context.editText(const ['eyebrow']),
                 [if (instagram) RawText(_instagramGlyph), .text(eyebrow)],
               ),
             if (title.isNotEmpty)
               h2(
-                classes: 'cl-title',
+                classes: 'clg-title',
                 attributes: {
                   'id': titleId,
                   ...context.editText(const ['title']),
@@ -102,14 +102,14 @@ class CollageSectionView extends StatelessComponent {
               ),
             if (lede.isNotEmpty)
               p(
-                classes: 'cl-lede',
+                classes: 'clg-lede',
                 attributes: context.editText(const ['subtitle']),
                 [.text(lede)],
               ),
             if (buttonText.isNotEmpty && buttonHref != null)
-              div(classes: 'cl-act', [
+              div(classes: 'clg-act', [
                 a(
-                  classes: 'cl-btn',
+                  classes: 'clg-btn',
                   href: buttonHref,
                   attributes: {
                     ...context.editText(const ['buttonText']),
@@ -123,19 +123,23 @@ class CollageSectionView extends StatelessComponent {
               ]),
             if (note.isNotEmpty)
               p(
-                classes: 'cl-note',
+                classes: 'clg-note',
                 attributes: context.editText(const ['note']),
                 [.text(note)],
               ),
           ]),
           if (logo.isNotEmpty)
-            span(classes: 'cl-av', attributes: {'aria-hidden': 'true'}, [
-              img(
-                src: logo.startsWith('http') ? logo : '/$logo',
-                alt: '',
-                attributes: {'loading': 'lazy', 'decoding': 'async'},
-              ),
-            ]),
+            span(
+              classes: 'clg-av',
+              attributes: {'aria-hidden': 'true'},
+              [
+                img(
+                  src: logo.startsWith('http') ? logo : '/$logo',
+                  alt: '',
+                  attributes: {'loading': 'lazy', 'decoding': 'async'},
+                ),
+              ],
+            ),
         ]),
       ],
     );
@@ -153,19 +157,22 @@ class CollageSectionView extends StatelessComponent {
       final slot = composition.slots[index];
       final band = _bandPrefix(composition.band);
       places
-        ..add('--${band}l:${_pct(slot.rect.left, composition.designWidth)}')
-        ..add('--${band}t:${_pct(slot.rect.top, composition.designHeight)}')
-        ..add('--${band}w:${_pct(slot.rect.width, composition.designWidth)}')
-        ..add('--${band}h:${_pct(slot.rect.height, composition.designHeight)}')
-        ..add('--${band}z:${slot.paint + 1}');
+        ..add('--clg-${band}l:${_pct(slot.rect.left, composition.designWidth)}')
+        ..add('--clg-${band}t:${_pct(slot.rect.top, composition.designHeight)}')
+        ..add(
+          '--clg-${band}w:${_pct(slot.rect.width, composition.designWidth)}',
+        )
+        ..add(
+          '--clg-${band}h:${_pct(slot.rect.height, composition.designHeight)}',
+        )
+        ..add('--clg-${band}z:${slot.paint + 1}');
     }
     final classes = [
-      'cl-t',
-      if (index >= WebsiteCollageComposition.phone.slots.length) 'cl-np',
-      if (index >= WebsiteCollageComposition.tablet.slots.length) 'cl-nt',
+      'clg-t',
+      if (index >= WebsiteCollageComposition.phone.slots.length) 'clg-np',
+      if (index >= WebsiteCollageComposition.tablet.slots.length) 'clg-nt',
     ].join(' ');
-    final focal =
-        '${_num(photo.focalX * 100)}% ${_num(photo.focalY * 100)}%';
+    final focal = '${_num(photo.focalX * 100)}% ${_num(photo.focalY * 100)}%';
     final takenAt = photo.takenAt;
     final when = takenAt == null ? '' : websiteCollageWhen(takenAt, now);
     final recent = takenAt != null && now.difference(takenAt).inDays < 7;
@@ -186,26 +193,30 @@ class CollageSectionView extends StatelessComponent {
           },
         ),
       if (when.isNotEmpty)
-        span(classes: recent ? 'cl-when cl-on' : 'cl-when', [.text(when)]),
+        span(classes: recent ? 'clg-when clg-on' : 'clg-when', [.text(when)]),
     ];
     final link = photo.link;
     final href = link.isEmpty ? null : context.publicHref(link);
-    return li(classes: classes, attributes: {'style': places.join(';')}, [
-      if (href != null)
-        a(
-          href: href,
-          attributes: {
-            'aria-label': _label(photo, when, link),
-            if (link.startsWith('https://')) ...{
-              'target': '_blank',
-              'rel': 'noopener',
+    return li(
+      classes: classes,
+      attributes: {'style': places.join(';')},
+      [
+        if (href != null)
+          a(
+            href: href,
+            attributes: {
+              'aria-label': _label(photo, when, link),
+              if (link.startsWith('https://')) ...{
+                'target': '_blank',
+                'rel': 'noopener',
+              },
             },
-          },
-          picture,
-        )
-      else
-        span(classes: 'cl-f', picture),
-    ]);
+            picture,
+          )
+        else
+          span(classes: 'clg-f', picture),
+      ],
+    );
   }
 }
 
@@ -227,10 +238,14 @@ String _label(WebsiteCollagePhoto photo, String when, String link) {
       : 'Publicación';
   final whenText = when.isEmpty
       ? ''
-      : when.startsWith('Hoy') || when.startsWith('Ayer') || when.startsWith('Hace')
+      : when.startsWith('Hoy') ||
+            when.startsWith('Ayer') ||
+            when.startsWith('Hace')
       ? ' de ${when[0].toLowerCase()}${when.substring(1)}'
       : ' del $when';
-  final where = link.contains('instagram.com') ? 'Abre Instagram' : 'Abre el enlace';
+  final where = link.contains('instagram.com')
+      ? 'Abre Instagram'
+      : 'Abre el enlace';
   return '$what$whenText. $where';
 }
 
@@ -252,7 +267,11 @@ String _pct(double value, double total) => '${_num(value / total * 100)}%';
 
 /// A design length of [composition] at the block's width: it follows the
 /// width inside the composition's scales, never under [min].
-String _scaled(WebsiteCollageComposition composition, double px, {double? min}) {
+String _scaled(
+  WebsiteCollageComposition composition,
+  double px, {
+  double? min,
+}) {
   final low = px * composition.minScale;
   final high = px * composition.maxScale;
   final fluid = px / composition.designWidth * 100;
@@ -265,22 +284,22 @@ String _bandRules(WebsiteCollageComposition c) {
   final band = _bandPrefix(c.band);
   final badge = c.badgeCenter;
   return [
-    '.cl-in{height:${_scaled(c, c.designHeight)}}',
-    '.cl-t{left:var(--${band}l);top:var(--${band}t);width:var(--${band}w);'
-        'height:var(--${band}h);z-index:var(--${band}z)}',
-    '.cl-tx{left:${_pct(text.left, c.designWidth)};top:${_pct(text.top, c.designHeight)};'
+    '.clg-in{height:${_scaled(c, c.designHeight)}}',
+    '.clg-t{left:var(--clg-${band}l);top:var(--clg-${band}t);width:var(--clg-${band}w);'
+        'height:var(--clg-${band}h);z-index:var(--clg-${band}z)}',
+    '.clg-tx{left:${_pct(text.left, c.designWidth)};top:${_pct(text.top, c.designHeight)};'
         'width:${_pct(text.width, c.designWidth)};height:${_pct(text.height, c.designHeight)};'
         'padding:${_scaled(c, c.textPadding)};gap:${_scaled(c, c.textGap)}}',
-    '.cl-eye{font-size:${_scaled(c, c.eyebrowSize, min: WebsiteCollageComposition.minEyebrowSize)}}',
-    '.cl-title{font-size:${_scaled(c, c.titleSize)}}',
-    '.cl-lede{font-size:${_scaled(c, c.ledeSize, min: WebsiteCollageComposition.minLedeSize)}}',
-    '.cl-note{font-size:${_scaled(c, c.noteSize, min: WebsiteCollageComposition.minNoteSize)}}',
-    '.cl-btn{min-height:${_scaled(c, c.buttonHeight, min: WebsiteCollageComposition.minButtonHeight)};'
+    '.clg-eye{font-size:${_scaled(c, c.eyebrowSize, min: WebsiteCollageComposition.minEyebrowSize)}}',
+    '.clg-title{font-size:${_scaled(c, c.titleSize)}}',
+    '.clg-lede{font-size:${_scaled(c, c.ledeSize, min: WebsiteCollageComposition.minLedeSize)}}',
+    '.clg-note{font-size:${_scaled(c, c.noteSize, min: WebsiteCollageComposition.minNoteSize)}}',
+    '.clg-btn{min-height:${_scaled(c, c.buttonHeight, min: WebsiteCollageComposition.minButtonHeight)};'
         'padding:0 ${_scaled(c, 22)};font-size:${_scaled(c, 16, min: 15)}}',
     if (badge == null)
-      '.cl-av{display:none}'
+      '.clg-av{display:none}'
     else
-      '.cl-av{display:grid;left:${_pct(badge.x - c.badgeSize / 2, c.designWidth)};'
+      '.clg-av{display:grid;left:${_pct(badge.x - c.badgeSize / 2, c.designWidth)};'
           'top:${_pct(badge.y - c.badgeSize / 2, c.designHeight)};'
           'width:${_scaled(c, c.badgeSize)};height:${_scaled(c, c.badgeSize)}}',
   ].join('\n');
@@ -289,46 +308,47 @@ String _bandRules(WebsiteCollageComposition c) {
 /// The collage's stylesheet: the colors come from the theme's primary and
 /// accent, the sizes from the three compositions, picked by the block's own
 /// width (the phone below 600, the tablet below 1200, the desktop from it).
-String collageCss() => '''
+String collageCss() =>
+    '''
 /* Collage: photos edge to edge, the text piece and the badge on them. */
-.cl{container-type:inline-size;position:relative;overflow:hidden;--cl-ground:color-mix(in srgb,var(--primary) 58%,#000);--cl-tile:color-mix(in srgb,var(--primary) 72%,#000);--cl-mist:color-mix(in srgb,var(--primary) 9%,#fff);--cl-ink:color-mix(in srgb,var(--primary) 58%,#000);--cl-kick:color-mix(in srgb,var(--primary) 78%,#fff);--cl-lede:color-mix(in srgb,var(--cl-ink) 80%,var(--cl-mist));--cl-meta:color-mix(in srgb,var(--cl-ink) 64%,var(--cl-mist));background:var(--cl-ground)}
-.cl-in{position:relative}
-.cl-ph{list-style:none;margin:0;padding:0}
-.cl-t{position:absolute;overflow:hidden;background:var(--cl-tile)}
-.cl-t.cl-np{display:none}
-.cl-t>a,.cl-t>.cl-f{position:relative;display:block;width:100%;height:100%}
-.cl-t img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
-.cl-t a:hover img{transform:scale(1.05)}
-.cl-t a:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
-.cl-when{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(14,35,55,.78);font:600 11px/1 var(--body);letter-spacing:.11em;text-transform:uppercase;color:#fff;opacity:0;transition:opacity .2s}
-.cl-when.cl-on,.cl-t a:hover .cl-when,.cl-t a:focus-visible .cl-when{opacity:1}
-.cl-when.cl-on::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
-.cl-tx{position:absolute;z-index:20;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center;background:var(--cl-mist);color:var(--cl-ink)}
-.cl-cn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--cl-ink)}
-.cl-tx>:not(.cl-cn){position:relative;margin:0}
-.cl-eye{display:flex;align-items:center;gap:.7em;font-family:var(--body);font-weight:600;line-height:1;letter-spacing:.14em;text-transform:uppercase;color:var(--cl-kick)}
-.cl-eye svg{width:1.4em;height:1.4em;flex:none}
-.cl-title{font-family:var(--head);font-weight:600;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:var(--cl-ink);text-wrap:balance}
-.cl-lede{font-family:var(--body);font-weight:400;line-height:1.5;color:var(--cl-lede)}
-.cl-act{margin-top:.25em}
-.cl-btn{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;border-radius:10px;background:var(--cl-ink);color:#fff;font-family:var(--body);font-weight:700;line-height:1.1;text-decoration:none}
-.cl-btn:hover{background:var(--primary);color:#fff}
-.cl-btn svg{width:18px;height:18px;flex:none}
-.cl-note{font-family:var(--body);font-weight:500;line-height:1.4;color:var(--cl-meta)}
-.cl-av{position:absolute;z-index:21;place-items:center;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--cl-mist),0 0 0 6px var(--accent),0 10px 28px rgba(15,34,54,.3)}
-.cl-av img{display:block;width:76%;height:auto}
-@media (prefers-reduced-motion:reduce){.cl-t img,.cl-when{transition:none}.cl-t a:hover img{transform:none}}
+.clg{container-type:inline-size;position:relative;overflow:hidden;--clg-ground:color-mix(in srgb,var(--primary) 58%,#000);--clg-tile:color-mix(in srgb,var(--primary) 72%,#000);--clg-mist:color-mix(in srgb,var(--primary) 9%,#fff);--clg-ink:color-mix(in srgb,var(--primary) 58%,#000);--clg-kick:color-mix(in srgb,var(--primary) 78%,#fff);--clg-lede:color-mix(in srgb,var(--clg-ink) 80%,var(--clg-mist));--clg-meta:color-mix(in srgb,var(--clg-ink) 64%,var(--clg-mist));background:var(--clg-ground)}
+.clg-in{position:relative}
+.clg-ph{list-style:none;margin:0;padding:0}
+.clg-t{position:absolute;overflow:hidden;background:var(--clg-tile)}
+.clg-t.clg-np{display:none}
+.clg-t>a,.clg-t>.clg-f{position:relative;display:block;width:100%;height:100%}
+.clg-t img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.clg-t a:hover img{transform:scale(1.05)}
+.clg-t a:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.clg-when{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(14,35,55,.78);font:600 11px/1 var(--body);letter-spacing:.11em;text-transform:uppercase;color:#fff;opacity:0;transition:opacity .2s}
+.clg-when.clg-on,.clg-t a:hover .clg-when,.clg-t a:focus-visible .clg-when{opacity:1}
+.clg-when.clg-on::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.clg-tx{position:absolute;z-index:20;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center;background:var(--clg-mist);color:var(--clg-ink)}
+.clg-cn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--clg-ink)}
+.clg-tx>:not(.clg-cn){position:relative;margin:0}
+.clg-eye{display:flex;align-items:center;gap:.7em;font-family:var(--body);font-weight:600;line-height:1;letter-spacing:.14em;text-transform:uppercase;color:var(--clg-kick)}
+.clg-eye svg{width:1.4em;height:1.4em;flex:none}
+.clg-title{font-family:var(--head);font-weight:600;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:var(--clg-ink);text-wrap:balance}
+.clg-lede{font-family:var(--body);font-weight:400;line-height:1.5;color:var(--clg-lede)}
+.clg-act{margin-top:.25em}
+.clg-btn{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;border-radius:10px;background:var(--clg-ink);color:#fff;font-family:var(--body);font-weight:700;line-height:1.1;text-decoration:none}
+.clg-btn:hover{background:var(--primary);color:#fff}
+.clg-btn svg{width:18px;height:18px;flex:none}
+.clg-note{font-family:var(--body);font-weight:500;line-height:1.4;color:var(--clg-meta)}
+.clg-av{position:absolute;z-index:21;place-items:center;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--clg-mist),0 0 0 6px var(--accent),0 10px 28px rgba(15,34,54,.3)}
+.clg-av img{display:block;width:76%;height:auto}
+@media (prefers-reduced-motion:reduce){.clg-t img,.clg-when{transition:none}.clg-t a:hover img{transform:none}}
 ${_bandRules(WebsiteCollageComposition.phone)}
 @container (min-width:${_num(WebsiteCollageComposition.tabletFrom)}px){
 ${_bandRules(WebsiteCollageComposition.tablet)}
-.cl-t.cl-np{display:block}
-.cl-t.cl-nt{display:none}
-.cl-btn{display:inline-flex}
-.cl-act{align-self:flex-start}
+.clg-t.clg-np{display:block}
+.clg-t.clg-nt{display:none}
+.clg-btn{display:inline-flex}
+.clg-act{align-self:flex-start}
 }
 @container (min-width:${_num(WebsiteCollageComposition.desktopFrom)}px){
 ${_bandRules(WebsiteCollageComposition.desktop)}
-.cl-t.cl-nt{display:block}
+.clg-t.clg-nt{display:block}
 }
 ''';
 
@@ -338,7 +358,9 @@ ${_bandRules(WebsiteCollageComposition.desktop)}
 final String _contours = () {
   final piece = WebsiteCollageComposition.desktop.text;
   final paths = StringBuffer();
-  for (final ring in websiteCollageContours(WebsiteCollageComposition.desktop)) {
+  for (final ring in websiteCollageContours(
+    WebsiteCollageComposition.desktop,
+  )) {
     final runs = <List<({double x, double y})>>[];
     var run = <({double x, double y})>[];
     for (final point in [...ring.points, ring.points.first]) {
@@ -367,7 +389,7 @@ final String _contours = () {
       'stroke-width="${ring.index ? '1.6' : '1.1'}"/>',
     );
   }
-  return '<svg class="cl-cn" viewBox="0 0 ${_num(piece.width)} ${_num(piece.height)}" '
+  return '<svg class="clg-cn" viewBox="0 0 ${_num(piece.width)} ${_num(piece.height)}" '
       'preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
       '$paths</svg>';
 }();
