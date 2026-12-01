@@ -17,7 +17,8 @@ import 'dart:math' as math;
 /// [WebsiteCollageComposition.maxScale]; past them the pieces only widen or
 /// narrow, so the block always covers its width.
 ///
-/// The photos fill the composition's places in order: the newest photo takes
+/// The photos fill the composition's places in order: the first photo (the
+/// newest real one; graphics go after, [websiteCollageInstagramOrder]) takes
 /// [WebsiteCollageComposition.slots] first (the tall places, where a story
 /// shows whole), the next one the second, and so on. A composition with
 /// fewer places shows fewer photos.
@@ -182,14 +183,21 @@ class WebsiteCollageComposition {
     ],
   );
 
-  /// The canvas's phone (390 × 930).
+  /// The phone (390 × 680, 2026-12-01). The canvas's 390 × 930, seen live
+  /// on the owner's phone, was «muy alto… alargado… no se ve simétrico»: a
+  /// screen and a half, a 90 px strip beside the text, the two stories of
+  /// different sizes and the seams below them out of line by 20 px. Now it
+  /// is mirrored and fits a screen: the two newest whole (9:16) as
+  /// bookends, two pieces between them, the text the whole width (so its
+  /// title holds one line) and two equal halves under it. The pieces tile
+  /// the block exactly; none overlaps another.
   static const phone = WebsiteCollageComposition._(
     band: WebsiteCollageBand.phone,
     designWidth: 390,
-    designHeight: 930,
+    designHeight: 680,
     minScale: 0.82,
     maxScale: 1.2,
-    text: WebsiteCollageRect(0, 110, 300, 390),
+    text: WebsiteCollageRect(0, 256, 390, 296),
     textPadding: 24,
     textGap: 14,
     eyebrowSize: 12,
@@ -197,18 +205,25 @@ class WebsiteCollageComposition {
     ledeSize: 15,
     noteSize: 13,
     buttonHeight: 48,
-    // As the tablet's: two tall, three wide, then the narrow one.
+    // In the desktop's order of shapes, so a photo's framing holds: the two
+    // tall, then the wide (the halves; the squat piece between the stories
+    // takes the third wide), then the narrow one (the taller piece there).
     slots: [
-      WebsiteCollageSlot(WebsiteCollageRect(0, 500, 186, 330), 1),
-      WebsiteCollageSlot(WebsiteCollageRect(186, 500, 204, 350), 3),
-      WebsiteCollageSlot(WebsiteCollageRect(0, 0, 390, 110), 0),
-      WebsiteCollageSlot(WebsiteCollageRect(200, 850, 190, 80), 5),
-      WebsiteCollageSlot(WebsiteCollageRect(0, 830, 200, 100), 2),
-      WebsiteCollageSlot(WebsiteCollageRect(300, 110, 90, 410), 4),
+      WebsiteCollageSlot(WebsiteCollageRect(0, 0, 144, 256), 0),
+      WebsiteCollageSlot(WebsiteCollageRect(246, 0, 144, 256), 1),
+      WebsiteCollageSlot(WebsiteCollageRect(0, 552, 195, 128), 2),
+      WebsiteCollageSlot(WebsiteCollageRect(195, 552, 195, 128), 3),
+      WebsiteCollageSlot(WebsiteCollageRect(144, 144, 102, 112), 4),
+      WebsiteCollageSlot(WebsiteCollageRect(144, 0, 102, 144), 5),
     ],
   );
 
   static const all = [phone, tablet, desktop];
+
+  /// The first places (the tall ones in every composition) always say when
+  /// their photo was taken: a story shows whole there, words and all, and
+  /// an old «¡Hoy hasta las 18:30!» must read as August's, not today's.
+  static const datedPlaces = 2;
 
   /// The most photos any composition shows.
   static int get maxPhotos =>
@@ -308,20 +323,39 @@ class WebsiteInstagramMediaItem {
 const websiteInstagramMediaSettingKey = 'instagram_media_v1';
 
 /// What the block says about one Instagram photo (`instagramItems.<id>`):
-/// hidden, its framing, and where it leads. Written by the inspector's
-/// «Fotos de Instagram» control.
+/// hidden, a graphic, its framing, and where it leads. Written by the
+/// inspector's «Fotos de Instagram» control.
 class WebsiteInstagramItemOverride {
   const WebsiteInstagramItemOverride({
     this.hidden = false,
+    this.graphic = false,
     this.focalX,
     this.focalY,
     this.link = '',
   });
 
   final bool hidden;
+
+  /// A piece made in a design tool (a promotion, an announcement), not a
+  /// photo: it goes after the real ones ([websiteCollagePhotos]).
+  final bool graphic;
   final double? focalX;
   final double? focalY;
   final String link;
+
+  WebsiteInstagramItemOverride copyWith({
+    bool? hidden,
+    bool? graphic,
+    double? focalX,
+    double? focalY,
+    String? link,
+  }) => WebsiteInstagramItemOverride(
+    hidden: hidden ?? this.hidden,
+    graphic: graphic ?? this.graphic,
+    focalX: focalX ?? this.focalX,
+    focalY: focalY ?? this.focalY,
+    link: link ?? this.link,
+  );
 
   static Map<String, WebsiteInstagramItemOverride> fromData(
     Map<String, dynamic> data,
@@ -341,6 +375,7 @@ class WebsiteInstagramItemOverride {
 
       overrides['$key'] = WebsiteInstagramItemOverride(
         hidden: value['hidden'] == true,
+        graphic: value['graphic'] == true,
         focalX: unit(value['focalPointX']),
         focalY: unit(value['focalPointY']),
         link: websiteCollageSafeLink((value['link'] ?? '').toString()),
@@ -373,8 +408,26 @@ String websiteCollageSafeLink(String raw) {
   return link;
 }
 
-/// The photos a collage shows, newest first: the shop's Instagram (minus
-/// what the editor hid) or the block's own photos.
+/// The shop's Instagram photos in the order a collage places them: the real
+/// photos first, newest first, then the graphics («Gráfica»), newest first.
+/// The owner, 2026-12-01, with the two promotions just made for Instagram
+/// in the collage's two tall places: «dale prioridad a que se vean fotos
+/// reales… del taller… gente trabajando… esas historias… artificiales…
+/// está bien que salgan, pero no… en la primera capa». Hidden ones stay in
+/// the list (the panel shows them), in their place.
+List<WebsiteInstagramMediaItem> websiteCollageInstagramOrder(
+  List<WebsiteInstagramMediaItem> items,
+  Map<String, WebsiteInstagramItemOverride> overrides,
+) => [
+  for (final item in items)
+    if (overrides[item.id]?.graphic != true) item,
+  for (final item in items)
+    if (overrides[item.id]?.graphic == true) item,
+];
+
+/// The photos a collage shows, in their places' order: the shop's
+/// Instagram (minus what the editor hid, real photos before graphics,
+/// [websiteCollageInstagramOrder]) or the block's own photos.
 List<WebsiteCollagePhoto> websiteCollagePhotos({
   required Map<String, dynamic> data,
   required String Function(String key) setting,
@@ -384,8 +437,11 @@ List<WebsiteCollagePhoto> websiteCollagePhotos({
     final overrides = WebsiteInstagramItemOverride.fromData(data);
     final profile = websiteCollageSafeLink(setting('instagram'));
     return [
-      for (final item in WebsiteInstagramMediaItem.fromSetting(
-        setting(websiteInstagramMediaSettingKey),
+      for (final item in websiteCollageInstagramOrder(
+        WebsiteInstagramMediaItem.fromSetting(
+          setting(websiteInstagramMediaSettingKey),
+        ),
+        overrides,
       ))
         if (overrides[item.id]?.hidden != true)
           WebsiteCollagePhoto(
@@ -436,15 +492,27 @@ String websiteCollageWhen(DateTime takenAt, DateTime now) {
   // difference never moves a story across more than an hour).
   final local = takenAt.toUtc().subtract(const Duration(hours: 3));
   final today = now.toUtc().subtract(const Duration(hours: 3));
-  final days = DateTime.utc(today.year, today.month, today.day)
-      .difference(DateTime.utc(local.year, local.month, local.day))
-      .inDays;
+  final days = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(local.year, local.month, local.day)).inDays;
   if (days <= 0) return 'Hoy';
   if (days == 1) return 'Ayer';
   if (days < 7) return 'Hace $days días';
   const months = [
-    'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-    'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
   ];
   final label = '${local.day} ${months[local.month - 1]}';
   return local.year == today.year ? label : '$label ${local.year}';
@@ -454,15 +522,14 @@ String websiteCollageWhen(DateTime takenAt, DateTime now) {
 /// nivel»): wobbly concentric rings around a point below the piece, in the
 /// piece's design pixels. Each ring is a closed list of points; every fourth
 /// is an index line (drawn a little stronger).
-List<({List<({double x, double y})> points, bool index})> websiteCollageContours(
-  WebsiteCollageComposition composition,
-) {
+List<({List<({double x, double y})> points, bool index})>
+websiteCollageContours(WebsiteCollageComposition composition) {
   final text = composition.text;
   // The canvas's rings, moved from the block's coordinates to the piece's.
   final (cx, cy, sx, count, r0, step) = switch (composition.band) {
     WebsiteCollageBand.desktop => (130.0, 610.0, 1.5, 14, 56.0, 44.0),
     WebsiteCollageBand.tablet => (110.0, 600.0, 1.4, 14, 56.0, 44.0),
-    WebsiteCollageBand.phone => (40.0, 1120.0, 1.25, 16, 50.0, 40.0),
+    WebsiteCollageBand.phone => (40.0, 600.0, 1.25, 16, 50.0, 40.0),
   };
   const samples = 96;
   final rings = <({List<({double x, double y})> points, bool index})>[];

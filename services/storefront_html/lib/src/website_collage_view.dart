@@ -169,6 +169,7 @@ class CollageSectionView extends StatelessComponent {
     }
     final classes = [
       'clg-t',
+      if (index < WebsiteCollageComposition.datedPlaces) 'clg-lead',
       if (index >= WebsiteCollageComposition.phone.slots.length) 'clg-np',
       if (index >= WebsiteCollageComposition.tablet.slots.length) 'clg-nt',
     ].join(' ');
@@ -321,7 +322,7 @@ String collageCss() =>
 .clg-t a:hover img{transform:scale(1.05)}
 .clg-t a:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .clg-when{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:rgba(14,35,55,.78);font:600 11px/1 var(--body);letter-spacing:.11em;text-transform:uppercase;color:#fff;opacity:0;transition:opacity .2s}
-.clg-when.clg-on,.clg-t a:hover .clg-when,.clg-t a:focus-visible .clg-when{opacity:1}
+.clg-when.clg-on,.clg-lead .clg-when,.clg-t a:hover .clg-when,.clg-t a:focus-visible .clg-when{opacity:1}
 .clg-when.clg-on::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .clg-tx{position:absolute;z-index:20;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center;background:var(--clg-mist);color:var(--clg-ink)}
 .clg-cn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--clg-ink)}

@@ -130,6 +130,7 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
     };
     final entry = <String, Object?>{
       if (next.hidden) 'hidden': true,
+      if (next.graphic) 'graphic': true,
       if (next.focalX != null) 'focalPointX': next.focalX,
       if (next.focalY != null) 'focalPointY': next.focalY,
       if (next.link.isNotEmpty) 'link': next.link,
@@ -147,8 +148,12 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
     final writeFullBleed = _binding('fullBleed');
     final writeItems = _binding(websiteInstagramItemsKey);
     final instagram = websiteGalleryUsesInstagram(widget.data);
-    final items = instagram ? _items(context) : const <WebsiteInstagramMediaItem>[];
     final overrides = WebsiteInstagramItemOverride.fromData(widget.data);
+    // In the collage's order (real photos before graphics), so each row's
+    // «Lugar» is where the photo is.
+    final items = instagram
+        ? websiteCollageInstagramOrder(_items(context), overrides)
+        : const <WebsiteInstagramMediaItem>[];
     final known = {for (final item in items) item.id};
     final places = WebsiteCollageComposition.desktop.slots.length;
     var visible = 0;
@@ -176,9 +181,10 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
           ),
           const SizedBox(height: 6),
           Text(
-            'La más nueva va primero y ocupa el lugar grande; el collage '
-            'muestra hasta $places en el computador. Oculta la que no quede '
-            'bien, mueve su encuadre o dale un enlace.',
+            'Las fotos reales van primero: la más nueva ocupa el lugar '
+            'grande. Las marcadas como gráfica (una promoción, un aviso) van '
+            'después. El collage muestra hasta $places en el computador. '
+            'Oculta la que no quede bien, mueve su encuadre o dale un enlace.',
             style: const TextStyle(color: Colors.white60, fontSize: 12),
           ),
           const SizedBox(height: 10),
@@ -198,8 +204,8 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
                 place: (overrides[item.id]?.hidden ?? false)
                     ? null
                     : ++visible <= places
-                    ? visible
-                    : 0,
+                        ? visible
+                        : 0,
                 onChanged: (next) => writeItems(<String, Object?>{
                   websiteInstagramItemsKey: _nextItems(item.id, next, known),
                 }),
@@ -264,29 +270,21 @@ class _InstagramItemRowState extends State<_InstagramItemRow> {
   void _commitLink() {
     final link = websiteCollageSafeLink(_link.text);
     if (link == widget.choice.link) return;
-    widget.onChanged(
-      WebsiteInstagramItemOverride(
-        hidden: widget.choice.hidden,
-        focalX: widget.choice.focalX,
-        focalY: widget.choice.focalY,
-        link: link,
-      ),
-    );
+    widget.onChanged(widget.choice.copyWith(link: link));
   }
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
     final choice = widget.choice;
-    final kind = item.kind == WebsiteInstagramKind.story
-        ? 'Historia'
-        : 'Publicación';
+    final kind =
+        item.kind == WebsiteInstagramKind.story ? 'Historia' : 'Publicación';
     final when = websiteCollageWhen(item.takenAt, DateTime.now());
     final where = widget.place == null
         ? 'Oculta'
         : widget.place == 0
-        ? 'No cabe'
-        : 'Lugar ${widget.place}';
+            ? 'No cabe'
+            : 'Lugar ${widget.place}';
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
@@ -319,39 +317,35 @@ class _InstagramItemRowState extends State<_InstagramItemRow> {
         subtitle: Text(
           [
             where,
+            if (choice.graphic) 'gráfica',
             if (choice.link.isNotEmpty) 'con enlace',
           ].join(' · '),
           style: const TextStyle(color: Colors.white54, fontSize: 12),
         ),
         trailing: Switch(
           value: !choice.hidden,
-          onChanged: (show) => widget.onChanged(
-            WebsiteInstagramItemOverride(
-              hidden: !show,
-              focalX: choice.focalX,
-              focalY: choice.focalY,
-              link: choice.link,
-            ),
-          ),
+          onChanged: (show) => widget.onChanged(choice.copyWith(hidden: !show)),
           activeThumbColor: Colors.white,
           activeTrackColor: websiteEditorAccent(context),
           inactiveThumbColor: Colors.grey.shade400,
           inactiveTrackColor: Colors.grey.shade700,
         ),
         children: [
+          _EditorToggle(
+            key: ValueKey<String>('gallery-instagram-graphic-${item.id}'),
+            label: 'Es una gráfica: va después de las fotos reales',
+            value: choice.graphic,
+            onChanged: (graphic) =>
+                widget.onChanged(choice.copyWith(graphic: graphic)),
+          ),
+          const SizedBox(height: 10),
           FocalPointPicker(
             imageUrl: item.image,
             focalX: choice.focalX ?? 0.5,
             focalY: choice.focalY ?? 0.5,
             label: 'Encuadre',
-            onChanged: (x, y) => widget.onChanged(
-              WebsiteInstagramItemOverride(
-                hidden: choice.hidden,
-                focalX: x,
-                focalY: y,
-                link: choice.link,
-              ),
-            ),
+            onChanged: (x, y) =>
+                widget.onChanged(choice.copyWith(focalX: x, focalY: y)),
           ),
           const SizedBox(height: 10),
           TextField(

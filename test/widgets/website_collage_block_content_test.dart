@@ -15,25 +15,26 @@ const _pixel =
 final _now = DateTime.utc(2026, 12, 1, 15);
 
 String _media(int count) => jsonEncode({
-  'version': 1,
-  'items': [
-    for (var index = 0; index < count; index++)
-      {
-        'id': 'ig-$index',
-        'kind': index.isEven ? 'story' : 'post',
-        'type': 'IMAGE',
-        'image': 'https://example.invalid/ig-$index.jpg',
-        'taken_at': _now.subtract(Duration(days: index * 2)).toIso8601String(),
-        'origin': 'api',
-      },
-  ],
-});
+      'version': 1,
+      'items': [
+        for (var index = 0; index < count; index++)
+          {
+            'id': 'ig-$index',
+            'kind': index.isEven ? 'story' : 'post',
+            'type': 'IMAGE',
+            'image': 'https://example.invalid/ig-$index.jpg',
+            'taken_at':
+                _now.subtract(Duration(days: index * 2)).toIso8601String(),
+            'origin': 'api',
+          },
+      ],
+    });
 
 String Function(String) _settings(int count) => (key) => switch (key) {
-  'instagram_media_v1' => _media(count),
-  'instagram' => 'https://www.instagram.com/vina.bike',
-  _ => '',
-};
+      'instagram_media_v1' => _media(count),
+      'instagram' => 'https://www.instagram.com/vina.bike',
+      _ => '',
+    };
 
 const _data = {
   'eyebrow': 'Instagram · @vina.bike',
@@ -113,11 +114,20 @@ void main() {
     await _pump(tester, 390);
     expect(
       tester.getSize(find.byKey(WebsiteCollageBlockContent.rootKey)),
-      const Size(390, 930),
+      const Size(390, 680),
     );
+    // The two newest real photos as bookends, whole; the text under them.
     expect(
       tester.getRect(find.byKey(WebsiteCollageBlockContent.tileKey(0))),
-      const Rect.fromLTWH(0, 500, 186, 330),
+      const Rect.fromLTWH(0, 0, 144, 256),
+    );
+    expect(
+      tester.getRect(find.byKey(WebsiteCollageBlockContent.tileKey(1))),
+      const Rect.fromLTWH(246, 0, 144, 256),
+    );
+    expect(
+      tester.getRect(find.byKey(WebsiteCollageBlockContent.textKey)),
+      const Rect.fromLTWH(0, 256, 390, 296),
     );
     expect(find.byKey(WebsiteCollageBlockContent.tileKey(5)), findsOneWidget);
     expect(find.byKey(WebsiteCollageBlockContent.tileKey(6)), findsNothing);

@@ -4,7 +4,7 @@ resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos plan
 fuentes: [repositorio, referentes]
 archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-11-30
+revisado: 2026-12-01
 ---
 
 # El editor del sitio
@@ -294,14 +294,36 @@ lee como portada y lo estropearía):
   pieza más. Hay tres composiciones en `website_collage.dart`, el mismo código
   para la tienda (`CollageSectionView`) y el lienzo Flutter
   (`WebsiteCollageBlockContent`):
-  - **escritorio** (1.440 × 640, desde 1.200 px) y **teléfono** (390 × 930,
-    bajo 600): las del lienzo aprobado;
-  - **tableta** (768 × 900, de 600 a 1.199): hecha con las mismas piezas.
+  - **escritorio** (1.440 × 640, desde 1.200 px): la del lienzo aprobado;
+  - **tableta** (768 × 900, de 600 a 1.199): hecha con las mismas piezas;
+  - **teléfono** (390 × 680, bajo 600): rehecha el mismo día. La del lienzo
+    (390 × 930) se vio en vivo en su teléfono «muy alto… alargado… no se ve
+    simétrico»: pantalla y media, una franja de 90 px junto al texto y las dos
+    historias de distinto tamaño, con bordes a 20 px uno del otro. Ahora es
+    espejo y cabe en una pantalla: las dos primeras fotos enteras (9:16) a
+    los lados, dos piezas al medio, el texto a lo ancho (el título en una
+    línea) y dos mitades iguales abajo, sin piezas montadas. La prueba del
+    núcleo exige espejo, sin montarse y alto menor a 1,8 veces el ancho.
   Cada composición se escala con el ancho del bloque (la letra también) entre
-  sus límites, y pasado el límite sólo se ensancha. La más nueva toma el lugar
-  alto, donde una historia se ve entera; los lugares siguen el mismo orden de
-  formas en los tres anchos (dos altos, tres anchos, el angosto), para que una
-  foto caiga en el mismo tipo de lugar y su encuadre sirva en todos.
+  sus límites, y pasado el límite sólo se ensancha. La primera foto toma el
+  lugar alto, donde una historia se ve entera; los lugares siguen el mismo
+  orden de formas en los tres anchos (dos altos, los anchos, el angosto), para
+  que una foto caiga en el mismo tipo de lugar y su encuadre sirva en todos.
+  Las dos fotos de los lugares altos siempre dicen su fecha («21 ago»): ahí
+  una historia se ve entera, con sus letras, y un «¡Hoy hasta las 18:30!» de
+  agosto no puede leerse como el horario de hoy.
+- **Primero las fotos reales `[Dueño 2026-12-01]`.** «dale prioridad a que se
+  vean fotos reales… del taller… gente trabajando… bicicletas reales… esas
+  historias… artificiales… está bien que salgan, pero no… en la primera
+  capa». El collage ordena las fotos reales primero, la más nueva adelante, y
+  después las marcadas «Gráfica» (una promoción o un aviso hechos en un
+  programa de diseño), también de la más nueva a la más antigua
+  (`websiteCollageInstagramOrder`). Una gráfica sólo aparece si sobra lugar.
+  Las cuatro de hoy (Navidad y Lo Vásquez de noviembre, los avisos de la maza
+  Novatec y de las potencias Wake) se marcaron con
+  `apply_inicio_instagram_reales_2026_12.sh`. Una pieza que diseñamos para
+  Instagram se marca «Gráfica» cuando entra al collage: el sistema no la
+  distingue sola de una foto.
 - **«Fotos» › «Lo último de Instagram»** (`source: instagram`): las
   historias y publicaciones que el barrido de Meta copia cada 15 minutos
   (`instagram_media_v1`, [mapa](mapa-del-sistema.md)). «Las de este bloque»
@@ -312,10 +334,11 @@ lee como portada y lo estropearía):
   del tema (no en el teléfono), y detrás, curvas de nivel suaves.
 - **«De borde a borde (sin márgenes)»** (`fullBleed`) y **«Fotos de
   Instagram»** (`instagramItems`), en el panel de la galería con Collage
-  (`gallery_controls.dart`): cada foto, de la más nueva a la más antigua, con
-  su lugar («Lugar 1», «No cabe», «Oculta»), «Mostrar», «Encuadre» (el punto
-  focal) y «Enlace». Una historia lleva al perfil y una publicación a sí misma,
-  salvo que se le dé otro enlace.
+  (`gallery_controls.dart`): cada foto en el orden del collage, con su lugar
+  («Lugar 1», «No cabe», «Oculta»), «Mostrar», «Es una gráfica: va después de
+  las fotos reales» (`graphic`), «Encuadre» (el punto focal) y «Enlace». Una
+  historia lleva al perfil y una publicación a sí misma, salvo que se le dé
+  otro enlace.
 
 El inicio lo tiene en el lugar del video (oculto, no borrado) por
 `scripts/website/campaigns/apply_inicio_instagram_2026_12.sh` (con `rollback`),
@@ -323,6 +346,19 @@ con las 13 historias archivadas del lienzo subidas una vez (la API no entrega
 las vencidas). Comprobado en la tienda nueva con los datos reales a 360, 390,
 600, 768, 1.024, 1.199, 1.200, 1.440 y 1.920 px: todo cubierto y el texto
 siempre dentro de su pieza `[Repo 2026-12-01]`.
+
+**Cada bloque nombra sus estilos con un prefijo propio (2026-12-01).** La
+portada carga juntas las hojas de estilo de todos sus bloques
+(`homePageCss`). El collage nació con `.cl` y `.cl-btn`, los mismos nombres
+de las capas del carrusel y del lienzo (`website_page_css.dart`): cada capa de
+las siete diapositivas tomó su `position:relative` y quedó apilada bajo la
+primera imagen. En vivo se veía sólo el fondo, de las 08:30 a las 14:44, hasta
+que el dueño lo vio («they are missing a lot of shit»). Las pruebas pasaban:
+miraban el HTML del collage, no la portada entera. Ahora el collage usa
+`.clg-*`, y una prueba de la tienda («the collage styles only its own
+classes») exige que ninguna clase suya la defina otro bloque de la portada. Un
+bloque nuevo se nombra con un prefijo que no exista (`grep` en
+`services/storefront_html/lib`) y suma su comprobación igual.
 
 **Un campo nuevo en una colección se anota en su matriz (2026-12-01).** `test/unit/website_collections_responsive_policies_test.dart` fija la lista exacta de campos de Galería, Testimonios, Google Reviews, Equipo y FAQ, con la política de cada uno y el consumidor que lo lee. Los seis campos del collage la rompieron. Las pruebas de `test/widgets/website_*` pasaban; se vio recién en la suite completa del clon de publicación, con el push ya hecho, y costó un commit más antes de la versión. Al tocar el schema de un bloque se corren también `test/unit/website_*`.
 

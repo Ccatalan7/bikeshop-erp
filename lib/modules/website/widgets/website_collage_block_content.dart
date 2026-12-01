@@ -99,6 +99,7 @@ class WebsiteCollageBlockContent extends StatelessWidget {
                       child: _CollageTile(
                         key: tileKey(index),
                         photo: shown[index],
+                        dated: index < WebsiteCollageComposition.datedPlaces,
                         palette: palette,
                         accentColor: accentColor,
                         bodyFont: bodyFont,
@@ -171,11 +172,15 @@ class _CollageTile extends StatelessWidget {
     required this.palette,
     required this.accentColor,
     required this.now,
+    this.dated = false,
     this.bodyFont,
     this.imageProviderBuilder,
   });
 
   final WebsiteCollagePhoto photo;
+
+  /// It always says when ([WebsiteCollageComposition.datedPlaces]).
+  final bool dated;
   final _CollagePalette palette;
   final Color accentColor;
   final DateTime now;
@@ -204,7 +209,7 @@ class _CollageTile extends StatelessWidget {
               semanticLabel: photo.altText.isEmpty ? null : photo.altText,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
-          if (recent)
+          if (takenAt != null && (recent || dated))
             Positioned(
               left: 10,
               bottom: 10,
@@ -221,15 +226,17 @@ class _CollageTile extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: accentColor,
-                          shape: BoxShape.circle,
+                      if (recent) ...[
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: accentColor,
+                            shape: BoxShape.circle,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 7),
+                        const SizedBox(width: 7),
+                      ],
                       Text(
                         websiteCollageWhen(takenAt, now).toUpperCase(),
                         style: TextStyle(

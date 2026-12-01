@@ -12980,7 +12980,7 @@ void main() {
       expect(
         html,
         contains(
-          '<li class="clg-t" style="--clg-pl:0%;--clg-pt:53.763%;--clg-pw:47.692%;--clg-ph:35.484%;--clg-pz:2;'
+          '<li class="clg-t clg-lead" style="--clg-pl:0%;--clg-pt:0%;--clg-pw:36.923%;--clg-ph:37.647%;--clg-pz:1;'
           '--clg-tl:63.802%;--clg-tt:0%;--clg-tw:36.198%;--clg-th:54.889%;--clg-tz:5;'
           '--clg-dl:38.889%;--clg-dt:0%;--clg-dw:20.833%;--clg-dh:83.281%;--clg-dz:10">',
         ),

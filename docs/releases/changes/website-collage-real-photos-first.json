@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "website-collage-real-photos-first",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Collage: primero las fotos reales, y en el teléfono cabe en una pantalla",
+  "summary": "En el collage de Instagram del inicio, las fotos reales del taller ocupan los primeros lugares y las gráficas van después. En el teléfono cabe en una pantalla y es simétrico, y las dos fotos grandes muestran su fecha.",
+  "items": [
+    "En «Fotos de Instagram», una foto se marca como gráfica (una promoción, un aviso) y va después de las fotos reales.",
+    "En el teléfono el collage mide 680 de alto en vez de 930: dos fotos enteras a los lados, dos al medio, el texto y dos abajo."
+  ],
+  "evidence": [
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_collage.dart",
+      "sha256": "f437b40d4a9849ba0bfd0fb98f4ce972b08456e310980fce678609ce710f52f7"
+    },
+    {
+      "path": "packages/vinabike_public_core/test/website_collage_test.dart",
+      "sha256": "29ea896a47721c204345ef382bbbf8891c76c7340e235731155278bb5006ba0b"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/gallery_controls.dart",
+      "sha256": "741b52ffe38a8b7d8bcd24ffe400d4f20da17f0a965b1c44741128eab17fc885"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_collage_block_content.dart",
+      "sha256": "560267150934ecb1a68af6b62f56ca33f9c853eadc91da680f1b15e5795db275"
+    },
+    {
+      "path": "test/widgets/website_collage_block_content_test.dart",
+      "sha256": "fa05994c18fbede772307835ba448eabbb4e586bb5142eb48e2cec948764d4fb"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_collage_view.dart",
+      "sha256": "563c68cea387f2c6b8f16a688ccf9de118a1bf5998575cf265bf40abf31f8ef3"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "8f5ca03507f1d7332c4c5af1cb60935a8d47ce091da6f1b2da57fd8f2b153545"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh",
+      "sha256": "bd2f1578f1b1d59d391f0c3768065595accec5c1df12463b7ab7a53937c665e1"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_instagram_2026_12.md",
+      "sha256": "c8cb0b3d6d526314365507a8d2f131dd6b0fb8206b0799389e8f15929ceb9a0e"
+    }
+  ]
+}
