@@ -370,6 +370,18 @@ classes») exige que ninguna clase suya la defina otro bloque de la portada. Un
 bloque nuevo se nombra con un prefijo que no exista (`grep` en
 `services/storefront_html/lib`) y suma su comprobación igual.
 
+**Y aísla sus capas (2026-12-01, la tarde).** Las piezas del collage se apilan
+con `z-index` de 1 a 21 y el encabezado fijo (`.top`) tiene 10. Sin un
+contexto de apilamiento propio, al bajar por la portada en el computador la
+bici azul, la fachada del local, la maza roja, el texto y el logo quedaban
+encima del encabezado. El dueño lo vio con una captura: «whats fucking wrong
+with this?». `container-type` no aísla en Chrome. Ahora `.clg` lleva
+`isolation:isolate`, y la prueba «the collage keeps its layers under the sticky
+header» lo exige. Venía desde la primera publicación (00138); las capturas
+que tomé no lo mostraban porque nunca dejé el collage bajo el encabezado. Se
+comprueba bajando hasta que el bloque pase por debajo del encabezado, con
+`elementFromPoint` sobre el encabezado.
+
 **Un guion de campaña limpia su carpeta: sin `exec` al final (2026-12-01).**
 Los guiones de `scripts/website/campaigns/` leen producción en una carpeta de
 `.tmp` que borra su `trap … EXIT`, y terminan validando de nuevo. Con

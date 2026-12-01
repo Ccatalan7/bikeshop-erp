@@ -314,8 +314,10 @@ String _bandRules(WebsiteCollageComposition c) {
 /// width (the phone below 600, the tablet below 1200, the desktop from it).
 String collageCss() =>
     '''
-/* Collage: photos edge to edge, the text piece and the badge on them. */
-.clg{container-type:inline-size;position:relative;overflow:hidden;--clg-ground:color-mix(in srgb,var(--primary) 58%,#000);--clg-tile:color-mix(in srgb,var(--primary) 72%,#000);--clg-mist:color-mix(in srgb,var(--primary) 9%,#fff);--clg-ink:color-mix(in srgb,var(--primary) 58%,#000);--clg-kick:color-mix(in srgb,var(--primary) 78%,#fff);--clg-lede:color-mix(in srgb,var(--clg-ink) 80%,var(--clg-mist));--clg-meta:color-mix(in srgb,var(--clg-ink) 64%,var(--clg-mist));background:var(--clg-ground)}
+/* Collage: photos edge to edge, the text piece and the badge on them. Its
+   own stacking context: the pieces' z-index (up to 21) never climbs over
+   the sticky header (.top, z-index 10). */
+.clg{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;--clg-ground:color-mix(in srgb,var(--primary) 58%,#000);--clg-tile:color-mix(in srgb,var(--primary) 72%,#000);--clg-mist:color-mix(in srgb,var(--primary) 9%,#fff);--clg-ink:color-mix(in srgb,var(--primary) 58%,#000);--clg-kick:color-mix(in srgb,var(--primary) 78%,#fff);--clg-lede:color-mix(in srgb,var(--clg-ink) 80%,var(--clg-mist));--clg-meta:color-mix(in srgb,var(--clg-ink) 64%,var(--clg-mist));background:var(--clg-ground)}
 .clg-in{position:relative}
 .clg-ph{list-style:none;margin:0;padding:0}
 .clg-t{position:absolute;overflow:hidden;background:var(--clg-tile)}

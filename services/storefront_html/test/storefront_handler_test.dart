@@ -13053,6 +13053,28 @@ void main() {
       );
     });
 
+    // The pieces are stacked with z-index 1–21 and the sticky header is 10:
+    // without its own stacking context, scrolling the home on a desktop
+    // put the blue bike and the shop's front over the header (2026-12-01,
+    // the owner: «whats fucking wrong with this?»).
+    test('the collage keeps its layers under the sticky header', () {
+      expect(
+        collageCss(),
+        contains(
+          '.clg{container-type:inline-size;position:relative;isolation:isolate;',
+        ),
+      );
+      expect(
+        storefrontCss(
+          primary: '#123f68',
+          accent: '#ff6f00',
+          headingFont: 'Oswald',
+          bodyFont: 'Barlow',
+        ),
+        contains('.top{position:sticky;top:0;z-index:10;'),
+      );
+    });
+
     test('a collage of the block\'s own photos keeps their order', () async {
       final html = await (await _get(
         _FakeReads(

@@ -39,11 +39,11 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_collage_view.dart",
-      "sha256": "f3abba90dc38ff018226c3fdcc1b10bd5d72a527a0c3b1381fe439e5410e2383"
+      "sha256": "05cc7dc2e198ba3a44fa7ab4aaa29e8f4d30f37f3d12932d543e3ba7dcea3e7b"
     },
     {
       "path": "services/storefront_html/test/storefront_handler_test.dart",
-      "sha256": "7582803205cf76e8c1de93e17cd6bbc4079226b0273057e8d7d46cfe8bc0108a"
+      "sha256": "02100e68897bae14042528f7857a766b9c01e024dfb4be9efe88f42316cd6ceb"
     },
     {
       "path": "scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh",
