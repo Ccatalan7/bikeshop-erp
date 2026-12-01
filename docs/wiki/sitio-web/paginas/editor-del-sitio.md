@@ -370,6 +370,14 @@ classes») exige que ninguna clase suya la defina otro bloque de la portada. Un
 bloque nuevo se nombra con un prefijo que no exista (`grep` en
 `services/storefront_html/lib`) y suma su comprobación igual.
 
+**Un guion de campaña limpia su carpeta: sin `exec` al final (2026-12-01).**
+Los guiones de `scripts/website/campaigns/` leen producción en una carpeta de
+`.tmp` que borra su `trap … EXIT`, y terminan validando de nuevo. Con
+`exec "$0" validate` el proceso se reemplaza y el `trap` no corre: cada `apply`
+dejaba su carpeta con el extracto de producción y el SQL. Había 11 el
+2026-12-01, de seis guiones copiados del mismo molde. Ahora terminan con
+`"$0" validate`. Un guion nuevo se copia de uno de esos, no del molde viejo.
+
 **Un campo nuevo en una colección se anota en su matriz (2026-12-01).** `test/unit/website_collections_responsive_policies_test.dart` fija la lista exacta de campos de Galería, Testimonios, Google Reviews, Equipo y FAQ, con la política de cada uno y el consumidor que lo lee. Los seis campos del collage la rompieron. Las pruebas de `test/widgets/website_*` pasaban; se vio recién en la suite completa del clon de publicación, con el push ya hecho, y costó un commit más antes de la versión. Al tocar el schema de un bloque se corren también `test/unit/website_*`.
 
 **Lo que se revirtió el mismo día `[Dueño 2026-10-24]`.** También se habían

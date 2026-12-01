@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-campaign-scripts-clean-tmp",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_inicio_instagram_2026_12.sh",
+      "sha256": "13899105b9be9c1aaf02732c3d07d09e050e2fe7a8812bec346078a2a092129a"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh",
+      "sha256": "593584723266a976674b3329a44819e64a2c9d17ce92557cc3b1e9d214c78b57"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh",
+      "sha256": "0e485b53e65e451261bd4d76deb4c8799843cb3eb44d6cbbfb280c7b88fbe282"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_servicios_pestana_packs_2026_11.sh",
+      "sha256": "b797db1070014d47d8bc2695e3cfef800f493714febf24048e69cd234a10e66b"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh",
+      "sha256": "73d3693c25ac279ea875a2e2471df4653493ad1614446de9356107e487fe3f85"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_packs_lo_vasquez_2026_11.sh",
+      "sha256": "fdcdf238c31d93e0594320803156517687d4840cf185633fbdf04ea1185a26b5"
+    }
+  ]
+}

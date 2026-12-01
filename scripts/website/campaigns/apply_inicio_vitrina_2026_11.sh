@@ -203,4 +203,5 @@ SQL
 VINABIKE_DB_WRITE_CONFIRM=production \
   "$ROOT/scripts/db/query.sh" production --file "$sql_file" --write --format table
 printf 'Escrito. Así quedó:\n'
-exec "$0" validate
+# Not `exec`: it would skip the EXIT trap and leave the work folder in .tmp.
+"$0" validate
