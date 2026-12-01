@@ -322,9 +322,12 @@ lee como portada y lo estropearía):
   publicaciones del perfil (fotos y reels, con su portada), después las
   historias y al final las marcadas «Gráfica» (una promoción o un aviso
   hechos en un programa de diseño), cada grupo de la más nueva a la más
-  antigua (`websiteCollageInstagramOrder`). Con las 11 publicaciones reales de
-  hoy, el teléfono y el escritorio muestran casi sólo reels; una historia o
-  una gráfica aparece si sobra lugar.
+  antigua (`websiteCollageInstagramOrder`). Delante de todas van las marcadas
+  «Destacada» (`featured`): la primera toma el lugar principal, el grande del
+  centro en el escritorio y el alto de la izquierda en el teléfono («pon la de
+  la bici azul al centro»). Con las 11 publicaciones reales de hoy, el
+  teléfono y el escritorio muestran casi sólo reels; una historia o una
+  gráfica aparece si sobra lugar.
   Las cuatro de hoy (Navidad y Lo Vásquez de noviembre, los avisos de la maza
   Novatec y de las potencias Wake) se marcaron con
   `apply_inicio_instagram_reales_2026_12.sh`. Una pieza que diseñamos para
@@ -341,8 +344,9 @@ lee como portada y lo estropearía):
 - **«De borde a borde (sin márgenes)»** (`fullBleed`) y **«Fotos de
   Instagram»** (`instagramItems`), en el panel de la galería con Collage
   (`gallery_controls.dart`): cada foto en el orden del collage, con su lugar
-  («Lugar 1», «No cabe», «Oculta»), «Mostrar», «Es una gráfica: va después de
-  las fotos reales» (`graphic`), «Encuadre» (el punto focal) y «Enlace». Una
+  («Lugar 1», «No cabe», «Oculta»), «Mostrar», «Destacada: va al lugar
+  principal» (`featured`), «Es una gráfica: va después de las fotos reales»
+  (`graphic`), «Encuadre» (el punto focal) y «Enlace». Una
   historia lleva al perfil y una publicación a sí misma, salvo que se le dé
   otro enlace.
 

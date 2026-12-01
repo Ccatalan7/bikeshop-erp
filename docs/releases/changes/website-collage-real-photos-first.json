@@ -13,21 +13,21 @@
   "title": "Collage: primero tus publicaciones y reels; en el teléfono, una pantalla",
   "summary": "En el collage de Instagram del inicio, las publicaciones y reels del perfil ocupan los primeros lugares, después van las historias y al final las gráficas. En el teléfono cabe en una pantalla y es simétrico.",
   "items": [
-    "En «Fotos de Instagram», una foto se marca como gráfica (una promoción, un aviso) y va después de las publicaciones y las historias.",
+    "En «Fotos de Instagram», una foto se marca destacada (va al lugar principal) o gráfica (va después de las publicaciones y las historias).",
     "En el teléfono el collage mide 680 de alto en vez de 930: dos fotos enteras a los lados, dos al medio, el texto y dos abajo."
   ],
   "evidence": [
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_collage.dart",
-      "sha256": "ee9cd81f208cc7daee25a0bd6c6968f4f5da5cec041481f61b7780456546d740"
+      "sha256": "cce816679ad824f29b5c55246fec648833fc6101a81817099c56030f1f75726e"
     },
     {
       "path": "packages/vinabike_public_core/test/website_collage_test.dart",
-      "sha256": "111c8781d03f5397a441bfeff640d2a6dc981ccf29c8f945aa0b77dae7df1792"
+      "sha256": "cbdc399e541722c9d53322ca8e8cdc3472d2597f00634efe422764917e58c4c3"
     },
     {
       "path": "lib/modules/website/widgets/editor_panel/gallery_controls.dart",
-      "sha256": "9b6d96b70bf27b09cd0baf39ab65eef91086a700f41374a0c9fa0d0c331fa9f4"
+      "sha256": "b7c8cf3a417de2a7230260104edc24b19884c7b8e694f45c67e54b1c1b711d7c"
     },
     {
       "path": "lib/modules/website/widgets/website_collage_block_content.dart",
@@ -47,11 +47,11 @@
     },
     {
       "path": "scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh",
-      "sha256": "ba36ddeb0d35e369a4779d258e12f5d7ffc313559f03a4e2416bcf17a3ca58ed"
+      "sha256": "c2f58d16fa94c3e91f8e3448e9a1fbfaec911b500014d97e0d17637b2b7afd5e"
     },
     {
       "path": "scripts/website/campaigns/inicio_instagram_2026_12.md",
-      "sha256": "261cd2d39741c7ef9bc5ba8eb5f8ff857648dc5a7984e1246b9abff06553f1fe"
+      "sha256": "e18044f828558823937b43385c8df0f1218f78d5ebd2163952a71dfe7909ad78"
     }
   ]
 }

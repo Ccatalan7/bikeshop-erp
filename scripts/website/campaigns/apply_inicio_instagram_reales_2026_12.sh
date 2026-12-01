@@ -5,13 +5,16 @@
 # taller… gente trabajando… esas historias… artificiales… está bien que
 # salgan, pero no… en la primera capa». See inicio_instagram_2026_12.md.
 #
-# Editor-native: what the switch «Es una gráfica» of each row of «Fotos de
-# Instagram» writes. The four pieces made in a design tool are marked
+# Editor-native: what the switches of each row of «Fotos de Instagram»
+# write. The four pieces made in a design tool are marked «Es una gráfica»
 # (`instagramItems.<id>.graphic`): the collage puts the publications of the
-# profile first, then the stories, and these four last.
+# profile first, then the stories, and these four last. The blue bike reel is
+# marked «Destacada» (`featured`): «pon la de la bici azul al centro». Two
+# reels that move to a wide strip get their framing there («Encuadre»): the
+# table outside the shop with the faces in, the rider with his helmet.
 #
 #   validate  reads production and says what is marked
-#   apply     marks the four, keeping each one's framing, link and visibility
+#   apply     marks them, keeping each one's framing, link and visibility
 #   rollback  takes the marks off
 #
 # The write takes the editor's own lock for the page (replace_page_blocks)
@@ -75,6 +78,10 @@ GRAPHICS = [
     '17856187716675164',
     '18092903222154642',
 ]
+# The blue Pantani road bike reel of 2024-06-19.
+FEATURED = ['17920732100923833']
+# The table outside the shop (2025-01-01) and the rider (2024-12-16).
+FRAMES = {'18043824740002477': 0.37, '17889598536148720': 0.12}
 
 csv.field_size_limit(10 ** 9)
 rows = list(csv.reader(open(f'{work}/live.csv', encoding='utf8')))
@@ -83,17 +90,32 @@ if len(rows) != 2 or rows[0] != ['items']:
 items = json.loads(rows[1][0])
 report = ['Gráficas:'] + [
     f"  {'sí' if items.get(i, {}).get('graphic') is True else 'no'}  {i}" for i in GRAPHICS
+] + ['Destacadas:'] + [
+    f"  {'sí' if items.get(i, {}).get('featured') is True else 'no'}  {i}" for i in FEATURED
+] + ['Encuadres:'] + [
+    f"  {i} focalPointY={items.get(i, {}).get('focalPointY')}" for i in FRAMES
 ]
 open(f'{work}/report.txt', 'w', encoding='utf8').write('\n'.join(report) + '\n')
 if mode == 'validate':
     sys.exit(0)
 nxt = {key: dict(value) for key, value in items.items()}
-for i in GRAPHICS:
-    entry = nxt.get(i, {})
+for key, ids in (('graphic', GRAPHICS), ('featured', FEATURED)):
+    for i in ids:
+        entry = nxt.get(i, {})
+        if mode == 'apply':
+            entry = {**entry, key: True}
+        else:
+            entry = {k: v for k, v in entry.items() if k != key}
+        if entry:
+            nxt[i] = entry
+        else:
+            nxt.pop(i, None)
+for i, focal_y in FRAMES.items():
+    entry = dict(nxt.get(i, {}))
     if mode == 'apply':
-        entry = {**entry, 'graphic': True}
+        entry['focalPointY'] = focal_y
     else:
-        entry = {k: v for k, v in entry.items() if k != 'graphic'}
+        entry.pop('focalPointY', None)
     if entry:
         nxt[i] = entry
     else:

@@ -330,6 +330,7 @@ const websiteInstagramMediaSettingKey = 'instagram_media_v1';
 class WebsiteInstagramItemOverride {
   const WebsiteInstagramItemOverride({
     this.hidden = false,
+    this.featured = false,
     this.graphic = false,
     this.focalX,
     this.focalY,
@@ -337,6 +338,10 @@ class WebsiteInstagramItemOverride {
   });
 
   final bool hidden;
+
+  /// Chosen for the main place (the large one at the desktop's center): it
+  /// goes before every other photo ([websiteCollageInstagramOrder]).
+  final bool featured;
 
   /// A piece made in a design tool (a promotion, an announcement), not a
   /// photo: it goes after the real ones ([websiteCollagePhotos]).
@@ -347,12 +352,14 @@ class WebsiteInstagramItemOverride {
 
   WebsiteInstagramItemOverride copyWith({
     bool? hidden,
+    bool? featured,
     bool? graphic,
     double? focalX,
     double? focalY,
     String? link,
   }) => WebsiteInstagramItemOverride(
     hidden: hidden ?? this.hidden,
+    featured: featured ?? this.featured,
     graphic: graphic ?? this.graphic,
     focalX: focalX ?? this.focalX,
     focalY: focalY ?? this.focalY,
@@ -377,6 +384,7 @@ class WebsiteInstagramItemOverride {
 
       overrides['$key'] = WebsiteInstagramItemOverride(
         hidden: value['hidden'] == true,
+        featured: value['featured'] == true,
         graphic: value['graphic'] == true,
         focalX: unit(value['focalPointX']),
         focalY: unit(value['focalPointY']),
@@ -419,19 +427,26 @@ String websiteCollageSafeLink(String raw) {
 /// artificiales… está bien que salgan, pero no… en la primera capa…
 /// siempre darle prioridad a lo más real, a las publicaciones», and then,
 /// with his profile's reels: «Cant you use those images of the reels? Like
-/// that blue bicycle». Hidden ones stay in the list (the panel shows them),
-/// in their place.
+/// that blue bicycle». Before all of them go the ones marked «Destacada»
+/// («pon la de la bici azul al centro»). Hidden ones stay in the list (the
+/// panel shows them), in their place.
 List<WebsiteInstagramMediaItem> websiteCollageInstagramOrder(
   List<WebsiteInstagramMediaItem> items,
   Map<String, WebsiteInstagramItemOverride> overrides,
 ) {
+  bool featured(WebsiteInstagramMediaItem item) =>
+      overrides[item.id]?.featured == true;
   bool graphic(WebsiteInstagramMediaItem item) =>
-      overrides[item.id]?.graphic == true;
+      !featured(item) && overrides[item.id]?.graphic == true;
+  bool plain(WebsiteInstagramMediaItem item) =>
+      !featured(item) && !graphic(item);
   return [
     for (final item in items)
-      if (!graphic(item) && item.kind == WebsiteInstagramKind.post) item,
+      if (featured(item)) item,
     for (final item in items)
-      if (!graphic(item) && item.kind == WebsiteInstagramKind.story) item,
+      if (plain(item) && item.kind == WebsiteInstagramKind.post) item,
+    for (final item in items)
+      if (plain(item) && item.kind == WebsiteInstagramKind.story) item,
     for (final item in items)
       if (graphic(item)) item,
   ];

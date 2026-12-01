@@ -130,6 +130,7 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
     };
     final entry = <String, Object?>{
       if (next.hidden) 'hidden': true,
+      if (next.featured) 'featured': true,
       if (next.graphic) 'graphic': true,
       if (next.focalX != null) 'focalPointX': next.focalX,
       if (next.focalY != null) 'focalPointY': next.focalY,
@@ -181,10 +182,11 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Primero van las publicaciones del perfil (fotos y reels), '
-            'después las historias, cada grupo de la más nueva a la más '
-            'antigua; las marcadas como gráfica (una promoción, un aviso) van '
-            'al final. El collage muestra hasta $places en el computador. '
+            'Primero van las destacadas, después las publicaciones del '
+            'perfil (fotos y reels) y las historias, cada grupo de la más '
+            'nueva a la más antigua; las marcadas como gráfica (una '
+            'promoción, un aviso) van al final. El collage muestra hasta '
+            '$places en el computador. '
             'Oculta la que no quede bien, mueve su encuadre o dale un enlace.',
             style: const TextStyle(color: Colors.white60, fontSize: 12),
           ),
@@ -318,6 +320,7 @@ class _InstagramItemRowState extends State<_InstagramItemRow> {
         subtitle: Text(
           [
             where,
+            if (choice.featured) 'destacada',
             if (choice.graphic) 'gráfica',
             if (choice.link.isNotEmpty) 'con enlace',
           ].join(' · '),
@@ -332,6 +335,14 @@ class _InstagramItemRowState extends State<_InstagramItemRow> {
           inactiveTrackColor: Colors.grey.shade700,
         ),
         children: [
+          _EditorToggle(
+            key: ValueKey<String>('gallery-instagram-featured-${item.id}'),
+            label: 'Destacada: va al lugar principal',
+            value: choice.featured,
+            onChanged: (featured) =>
+                widget.onChanged(choice.copyWith(featured: featured)),
+          ),
+          const SizedBox(height: 6),
           _EditorToggle(
             key: ValueKey<String>('gallery-instagram-graphic-${item.id}'),
             label: 'Es una gráfica: va después de las fotos reales',

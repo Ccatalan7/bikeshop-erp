@@ -199,6 +199,37 @@ void main() {
       expect(overrides['story-new']!.copyWith(hidden: true).graphic, isTrue);
     });
 
+    // «pon la de la bici azul al centro» (the owner, 2026-12-01).
+    test('a featured photo takes the main place, before the others', () {
+      final photos = websiteCollagePhotos(
+        data: const {
+          'layout': 'collage',
+          'source': 'instagram',
+          'instagramItems': {
+            'story-mid': {'featured': true},
+          },
+        },
+        setting: reader,
+      );
+      expect(photos.map((photo) => photo.id), [
+        'story-mid',
+        'old-post',
+        'story-new',
+      ]);
+      // Featured wins over a graphic mark.
+      final both = websiteCollagePhotos(
+        data: const {
+          'layout': 'collage',
+          'source': 'instagram',
+          'instagramItems': {
+            'story-new': {'featured': true, 'graphic': true},
+          },
+        },
+        setting: reader,
+      );
+      expect(both.first.id, 'story-new');
+    });
+
     test('the editor hides one, frames it and links it', () {
       final photos = websiteCollagePhotos(
         data: const {

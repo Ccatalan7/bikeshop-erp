@@ -78,10 +78,13 @@ la más antigua. `apply_inicio_instagram_reales_2026_12.sh` marca «Gráfica»
 (`graphic`), como el interruptor de cada fila de «Fotos de Instagram», las dos
 historias del 29-nov y los avisos de junio de la maza Novatec y de las
 potencias Wake. Sin la marca, esos dos avisos son publicaciones y saldrían
-primero.
+primero. También marca «Destacada» (`featured`) el reel de la bici azul
+Pantani («pon la de la bici azul al centro»): va al lugar principal. Y da su
+encuadre a dos reels que caen en una franja ancha: la mesa afuera del local
+(`focalPointY` 0,37, se ven las caras) y el rider (0,12, se ve el casco).
 
-Las marcas las ignora el servidor anterior: el guion puede correrse antes o
-después de publicarlo.
+Las marcas las ignora el servidor anterior, y esos dos reels no tienen lugar
+en el collage anterior: el guion puede correrse antes o después de publicarlo.
 
 ```bash
 scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh validate
