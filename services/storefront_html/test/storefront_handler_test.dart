@@ -12974,13 +12974,15 @@ void main() {
       final tiles = RegExp(r'<li class="clg-t[^"]*"').allMatches(html).length;
       expect(tiles, 12);
       expect(html, isNot(contains(photo('ig-2'))));
-      expect(html, contains(photo('ig-12')));
-      expect(html, isNot(contains(photo('ig-13'))));
-      // The newest takes the tall place in each composition.
+      // The publications first (ig-1…ig-13), then the stories: ig-12, the
+      // oldest story, has no place.
+      expect(html, contains(photo('ig-13')));
+      expect(html, isNot(contains(photo('ig-12'))));
+      // The newest publication takes the tall place in each composition.
       expect(
         html,
         contains(
-          '<li class="clg-t clg-lead" style="--clg-pl:0%;--clg-pt:0%;--clg-pw:36.923%;--clg-ph:37.647%;--clg-pz:1;'
+          '<li class="clg-t" style="--clg-pl:0%;--clg-pt:0%;--clg-pw:36.923%;--clg-ph:37.647%;--clg-pz:1;'
           '--clg-tl:63.802%;--clg-tt:0%;--clg-tw:36.198%;--clg-th:54.889%;--clg-tz:5;'
           '--clg-dl:38.889%;--clg-dt:0%;--clg-dw:20.833%;--clg-dh:83.281%;--clg-dz:10">',
         ),

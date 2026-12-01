@@ -67,24 +67,21 @@ Con el collage en vivo, el dueño vio en su teléfono las dos promociones hechas
 para Instagram (Navidad y Lo Vásquez) en los dos lugares altos: «dale
 prioridad a que se vean fotos reales… del taller… gente trabajando…
 bicicletas reales… esas historias… artificiales… está bien que salgan, pero
-no… en la primera capa».
+no… en la primera capa… siempre darle prioridad a lo más real, a las
+publicaciones». Y después, mirando su perfil: «Cant you use those images of
+the reels? Like that blue bicycle».
 
-`apply_inicio_instagram_reales_2026_12.sh` hace lo que harían las filas de
-«Fotos de Instagram»:
+El collage ordena ahora las publicaciones del perfil (fotos y reels: la bici
+azul, la mesa afuera del local, el rider, las herramientas) primero, después
+las historias y al final las marcadas «Gráfica», cada grupo de la más nueva a
+la más antigua. `apply_inicio_instagram_reales_2026_12.sh` marca «Gráfica»
+(`graphic`), como el interruptor de cada fila de «Fotos de Instagram», las dos
+historias del 29-nov y los avisos de junio de la maza Novatec y de las
+potencias Wake. Sin la marca, esos dos avisos son publicaciones y saldrían
+primero.
 
-- marca «Gráfica» (`graphic`) las dos historias del 29-nov y los avisos de
-  junio de la maza Novatec y de las potencias Wake: el collage las pone
-  después de las fotos reales;
-- da su encuadre a dos fotos que cambiaron de forma de lugar: el mecánico en
-  el soporte (`focalPointY` 0,94 → 0,56, se le ve el cuerpo y no los pies) y
-  los cambios (`focalPointX` 0,5 → 0, su letrero desde el comienzo en la
-  franja angosta).
-
-**Orden, que importa:** los encuadres los lee también el servidor anterior,
-así que el guion se corre cuando el servidor nuevo ya está publicado. Con el
-servidor anterior, el mecánico con 0,56 mostraba el «¡Hoy hasta las 18:30!»
-en su lugar de entonces. Las marcas «Gráfica» las ignora el servidor
-anterior.
+Las marcas las ignora el servidor anterior: el guion puede correrse antes o
+después de publicarlo.
 
 ```bash
 scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh validate
@@ -94,4 +91,4 @@ scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh rollback
 
 Una app anterior (1.0.68 o antes) no tiene el interruptor «Gráfica»: si alguien
 cambia en ella el encuadre, el enlace o «Mostrar» de una de esas cuatro, esa
-foto pierde la marca y vuelve a su lugar por fecha.
+foto pierde la marca.

@@ -70,11 +70,11 @@ class WebsiteCollageBlockContent extends StatelessWidget {
           final xf = width / composition.designWidth;
           final yf = height / composition.designHeight;
           Rect place(WebsiteCollageRect rect) => Rect.fromLTWH(
-            rect.left * xf,
-            rect.top * yf,
-            rect.width * xf,
-            rect.height * yf,
-          );
+                rect.left * xf,
+                rect.top * yf,
+                rect.width * xf,
+                rect.height * yf,
+              );
 
           final shown = photos.take(composition.slots.length).toList();
           final order = [
@@ -99,7 +99,8 @@ class WebsiteCollageBlockContent extends StatelessWidget {
                       child: _CollageTile(
                         key: tileKey(index),
                         photo: shown[index],
-                        dated: index < WebsiteCollageComposition.datedPlaces,
+                        dated: index < WebsiteCollageComposition.datedPlaces &&
+                            shown[index].kind == WebsiteInstagramKind.story,
                         palette: palette,
                         accentColor: accentColor,
                         bodyFont: bodyFont,
@@ -149,11 +150,11 @@ class WebsiteCollageBlockContent extends StatelessWidget {
 /// them (`collageCss`).
 class _CollagePalette {
   _CollagePalette(Color primary)
-    : ground = Color.lerp(primary, Colors.black, 0.42)!,
-      tile = Color.lerp(primary, Colors.black, 0.28)!,
-      mist = Color.lerp(Colors.white, primary, 0.09)!,
-      ink = Color.lerp(primary, Colors.black, 0.42)!,
-      kicker = Color.lerp(primary, Colors.white, 0.22)!;
+      : ground = Color.lerp(primary, Colors.black, 0.42)!,
+        tile = Color.lerp(primary, Colors.black, 0.28)!,
+        mist = Color.lerp(Colors.white, primary, 0.09)!,
+        ink = Color.lerp(primary, Colors.black, 0.42)!,
+        kicker = Color.lerp(primary, Colors.white, 0.22)!;
 
   final Color ground;
   final Color tile;
@@ -195,7 +196,7 @@ class _CollageTile extends StatelessWidget {
     final provider = photo.imageUrl.isEmpty
         ? null
         : imageProviderBuilder?.call(photo.imageUrl) ??
-              NetworkImage(photo.imageUrl);
+            NetworkImage(photo.imageUrl);
     return ColoredBox(
       color: palette.tile,
       child: Stack(
@@ -279,7 +280,8 @@ class _CollageText extends StatelessWidget {
   final String? headingFont;
   final String? bodyFont;
 
-  double _size(double design, {double min = 0}) => math.max(min, design * scale);
+  double _size(double design, {double min = 0}) =>
+      math.max(min, design * scale);
 
   @override
   Widget build(BuildContext context) {
@@ -517,8 +519,10 @@ class _CollageBadge extends StatelessWidget {
           child: logo.isEmpty
               ? const SizedBox.shrink()
               : logo.startsWith('http')
-              ? Image.network(logo, errorBuilder: (_, __, ___) => const SizedBox())
-              : Image.asset(logo, errorBuilder: (_, __, ___) => const SizedBox()),
+                  ? Image.network(logo,
+                      errorBuilder: (_, __, ___) => const SizedBox())
+                  : Image.asset(logo,
+                      errorBuilder: (_, __, ___) => const SizedBox()),
         ),
       ),
     );

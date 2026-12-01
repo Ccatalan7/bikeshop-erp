@@ -18,7 +18,8 @@ import 'dart:math' as math;
 /// narrow, so the block always covers its width.
 ///
 /// The photos fill the composition's places in order: the first photo (the
-/// newest real one; graphics go after, [websiteCollageInstagramOrder]) takes
+/// newest publication; stories and graphics go after,
+/// [websiteCollageInstagramOrder]) takes
 /// [WebsiteCollageComposition.slots] first (the tall places, where a story
 /// shows whole), the next one the second, and so on. A composition with
 /// fewer places shows fewer photos.
@@ -220,9 +221,10 @@ class WebsiteCollageComposition {
 
   static const all = [phone, tablet, desktop];
 
-  /// The first places (the tall ones in every composition) always say when
-  /// their photo was taken: a story shows whole there, words and all, and
-  /// an old «¡Hoy hasta las 18:30!» must read as August's, not today's.
+  /// A story in the first places (the tall ones in every composition)
+  /// always says when it was taken: it shows whole there, words and all, and
+  /// an old «¡Hoy hasta las 18:30!» must read as August's, not today's. A
+  /// publication says it only when it is of this week, as everywhere.
   static const datedPlaces = 2;
 
   /// The most photos any composition shows.
@@ -408,25 +410,35 @@ String websiteCollageSafeLink(String raw) {
   return link;
 }
 
-/// The shop's Instagram photos in the order a collage places them: the real
-/// photos first, newest first, then the graphics («Gráfica»), newest first.
-/// The owner, 2026-12-01, with the two promotions just made for Instagram
-/// in the collage's two tall places: «dale prioridad a que se vean fotos
-/// reales… del taller… gente trabajando… esas historias… artificiales…
-/// está bien que salgan, pero no… en la primera capa». Hidden ones stay in
-/// the list (the panel shows them), in their place.
+/// The shop's Instagram photos in the order a collage places them: the
+/// publications of the profile (its photos and reels) first, then the
+/// stories, then the graphics («Gráfica»); each group newest first. The
+/// owner, 2026-12-01, with the two promotions just made for Instagram in the
+/// collage's two tall places: «dale prioridad a que se vean fotos reales…
+/// del taller… gente trabajando… bicicletas reales… esas historias…
+/// artificiales… está bien que salgan, pero no… en la primera capa…
+/// siempre darle prioridad a lo más real, a las publicaciones», and then,
+/// with his profile's reels: «Cant you use those images of the reels? Like
+/// that blue bicycle». Hidden ones stay in the list (the panel shows them),
+/// in their place.
 List<WebsiteInstagramMediaItem> websiteCollageInstagramOrder(
   List<WebsiteInstagramMediaItem> items,
   Map<String, WebsiteInstagramItemOverride> overrides,
-) => [
-  for (final item in items)
-    if (overrides[item.id]?.graphic != true) item,
-  for (final item in items)
-    if (overrides[item.id]?.graphic == true) item,
-];
+) {
+  bool graphic(WebsiteInstagramMediaItem item) =>
+      overrides[item.id]?.graphic == true;
+  return [
+    for (final item in items)
+      if (!graphic(item) && item.kind == WebsiteInstagramKind.post) item,
+    for (final item in items)
+      if (!graphic(item) && item.kind == WebsiteInstagramKind.story) item,
+    for (final item in items)
+      if (graphic(item)) item,
+  ];
+}
 
 /// The photos a collage shows, in their places' order: the shop's
-/// Instagram (minus what the editor hid, real photos before graphics,
+/// Instagram (minus what the editor hid: publications, stories, graphics,
 /// [websiteCollageInstagramOrder]) or the block's own photos.
 List<WebsiteCollagePhoto> websiteCollagePhotos({
   required Map<String, dynamic> data,

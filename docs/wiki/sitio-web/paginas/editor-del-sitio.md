@@ -309,16 +309,22 @@ lee como portada y lo estropearía):
   lugar alto, donde una historia se ve entera; los lugares siguen el mismo
   orden de formas en los tres anchos (dos altos, los anchos, el angosto), para
   que una foto caiga en el mismo tipo de lugar y su encuadre sirva en todos.
-  Las dos fotos de los lugares altos siempre dicen su fecha («21 ago»): ahí
-  una historia se ve entera, con sus letras, y un «¡Hoy hasta las 18:30!» de
-  agosto no puede leerse como el horario de hoy.
-- **Primero las fotos reales `[Dueño 2026-12-01]`.** «dale prioridad a que se
-  vean fotos reales… del taller… gente trabajando… bicicletas reales… esas
-  historias… artificiales… está bien que salgan, pero no… en la primera
-  capa». El collage ordena las fotos reales primero, la más nueva adelante, y
-  después las marcadas «Gráfica» (una promoción o un aviso hechos en un
-  programa de diseño), también de la más nueva a la más antigua
-  (`websiteCollageInstagramOrder`). Una gráfica sólo aparece si sobra lugar.
+  Una historia en los lugares altos siempre dice su fecha («21 ago»): ahí se
+  ve entera, con sus letras, y un «¡Hoy hasta las 18:30!» de agosto no puede
+  leerse como el horario de hoy. Una publicación la dice sólo si es de esta
+  semana, como en el resto del collage.
+- **Primero lo real: las publicaciones `[Dueño 2026-12-01]`.** «dale
+  prioridad a que se vean fotos reales… del taller… gente trabajando…
+  bicicletas reales… esas historias… artificiales… está bien que salgan, pero
+  no… en la primera capa… siempre darle prioridad a lo más real, a las
+  publicaciones», y después, mirando su perfil: «Cant you use those images of
+  the reels? Like that blue bicycle». El collage ordena primero las
+  publicaciones del perfil (fotos y reels, con su portada), después las
+  historias y al final las marcadas «Gráfica» (una promoción o un aviso
+  hechos en un programa de diseño), cada grupo de la más nueva a la más
+  antigua (`websiteCollageInstagramOrder`). Con las 11 publicaciones reales de
+  hoy, el teléfono y el escritorio muestran casi sólo reels; una historia o
+  una gráfica aparece si sobra lugar.
   Las cuatro de hoy (Navidad y Lo Vásquez de noviembre, los avisos de la maza
   Novatec y de las potencias Wake) se marcaron con
   `apply_inicio_instagram_reales_2026_12.sh`. Una pieza que diseñamos para

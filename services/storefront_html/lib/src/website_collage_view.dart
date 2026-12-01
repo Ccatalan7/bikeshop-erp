@@ -169,7 +169,10 @@ class CollageSectionView extends StatelessComponent {
     }
     final classes = [
       'clg-t',
-      if (index < WebsiteCollageComposition.datedPlaces) 'clg-lead',
+      if (index < WebsiteCollageComposition.datedPlaces &&
+          photo.kind == WebsiteInstagramKind.story &&
+          photo.takenAt != null)
+        'clg-lead',
       if (index >= WebsiteCollageComposition.phone.slots.length) 'clg-np',
       if (index >= WebsiteCollageComposition.tablet.slots.length) 'clg-nt',
     ].join(' ');

@@ -149,8 +149,8 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
     final writeItems = _binding(websiteInstagramItemsKey);
     final instagram = websiteGalleryUsesInstagram(widget.data);
     final overrides = WebsiteInstagramItemOverride.fromData(widget.data);
-    // In the collage's order (real photos before graphics), so each row's
-    // «Lugar» is where the photo is.
+    // In the collage's order (publications, stories, graphics), so each
+    // row's «Lugar» is where the photo is.
     final items = instagram
         ? websiteCollageInstagramOrder(_items(context), overrides)
         : const <WebsiteInstagramMediaItem>[];
@@ -181,9 +181,10 @@ class _GalleryCollageControlsState extends State<_GalleryCollageControls> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Las fotos reales van primero: la más nueva ocupa el lugar '
-            'grande. Las marcadas como gráfica (una promoción, un aviso) van '
-            'después. El collage muestra hasta $places en el computador. '
+            'Primero van las publicaciones del perfil (fotos y reels), '
+            'después las historias, cada grupo de la más nueva a la más '
+            'antigua; las marcadas como gráfica (una promoción, un aviso) van '
+            'al final. El collage muestra hasta $places en el computador. '
             'Oculta la que no quede bien, mueve su encuadre o dale un enlace.',
             style: const TextStyle(color: Colors.white60, fontSize: 12),
           ),

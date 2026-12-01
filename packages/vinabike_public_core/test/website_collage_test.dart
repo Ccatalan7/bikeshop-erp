@@ -152,19 +152,21 @@ void main() {
       _ => '',
     };
 
-    test('Instagram gives them newest first, linked to Instagram', () {
+    // The owner, 2026-12-01: «siempre darle prioridad a lo más real, a las
+    // publicaciones… Cant you use those images of the reels?».
+    test('the publications go first, then the stories, newest first', () {
       final photos = websiteCollagePhotos(
         data: const {'layout': 'collage', 'source': 'instagram'},
         setting: reader,
       );
       expect(photos.map((photo) => photo.id), [
+        'old-post',
         'story-new',
         'story-mid',
-        'old-post',
       ]);
+      expect(photos.first.link, 'https://www.instagram.com/p/old-post/');
       // A story has no public link of its own: the profile.
-      expect(photos.first.link, 'https://www.instagram.com/vina.bike');
-      expect(photos.last.link, 'https://www.instagram.com/p/old-post/');
+      expect(photos.last.link, 'https://www.instagram.com/vina.bike');
     });
 
     test('the real photos go first; a graphic, after them', () {
@@ -181,10 +183,10 @@ void main() {
         },
         setting: reader,
       );
-      // The newest is a promotion: the two real photos take the first places.
+      // The newest is a promotion: it goes after the real photos.
       expect(photos.map((photo) => photo.id), [
-        'story-mid',
         'old-post',
+        'story-mid',
         'story-new',
       ]);
       expect(photos.last.link, '/guias/en-bici-a-lo-vasquez');
@@ -214,11 +216,11 @@ void main() {
         },
         setting: reader,
       );
-      expect(photos.map((photo) => photo.id), ['story-new', 'old-post']);
-      expect(photos.first.focalY, 0.9);
-      expect(photos.first.link, '/productos/categoria/bicicletas-para-ninos');
+      expect(photos.map((photo) => photo.id), ['old-post', 'story-new']);
+      expect(photos.last.focalY, 0.9);
+      expect(photos.last.link, '/productos/categoria/bicicletas-para-ninos');
       // A link that is not a page or https leads where Instagram does.
-      expect(photos.last.link, 'https://www.instagram.com/p/old-post/');
+      expect(photos.first.link, 'https://www.instagram.com/p/old-post/');
     });
 
     test('a setting that is not the sweep’s gives none', () {

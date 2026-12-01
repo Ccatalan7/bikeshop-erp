@@ -5,17 +5,14 @@
 # taller… gente trabajando… esas historias… artificiales… está bien que
 # salgan, pero no… en la primera capa». See inicio_instagram_2026_12.md.
 #
-# Editor-native: what the rows of «Fotos de Instagram» write.
-#   - The four pieces made in a design tool are marked «Gráfica»
-#     (`instagramItems.<id>.graphic`): the collage puts them after the real
-#     photos.
-#   - Two real photos that moved to another kind of place get their framing
-#     there («Encuadre»): the mechanic at the stand, not his feet, in a wide
-#     strip; the shifter story from its words' start in the narrow strip.
+# Editor-native: what the switch «Es una gráfica» of each row of «Fotos de
+# Instagram» writes. The four pieces made in a design tool are marked
+# (`instagramItems.<id>.graphic`): the collage puts the publications of the
+# profile first, then the stories, and these four last.
 #
-#   validate  reads production and says what is marked and framed
-#   apply     marks the four and frames the two, keeping everything else
-#   rollback  takes the marks off and puts back the two framings
+#   validate  reads production and says what is marked
+#   apply     marks the four, keeping each one's framing, link and visibility
+#   rollback  takes the marks off
 #
 # The write takes the editor's own lock for the page (replace_page_blocks)
 # and checks, inside its transaction, that the photos' settings are as read.
@@ -78,11 +75,6 @@ GRAPHICS = [
     '17856187716675164',
     '18092903222154642',
 ]
-# key: (before, after)
-FRAMES = {
-    'archive-2026-07-31-mecanico': {'focalPointY': (0.94, 0.56)},
-    'archive-2026-07-31-shifters': {'focalPointX': (0.5, 0.0)},
-}
 
 csv.field_size_limit(10 ** 9)
 rows = list(csv.reader(open(f'{work}/live.csv', encoding='utf8')))
@@ -91,9 +83,6 @@ if len(rows) != 2 or rows[0] != ['items']:
 items = json.loads(rows[1][0])
 report = ['Gráficas:'] + [
     f"  {'sí' if items.get(i, {}).get('graphic') is True else 'no'}  {i}" for i in GRAPHICS
-] + ['Encuadres:'] + [
-    f"  {i} {key}={items.get(i, {}).get(key)}"
-    for i, frame in FRAMES.items() for key in frame
 ]
 open(f'{work}/report.txt', 'w', encoding='utf8').write('\n'.join(report) + '\n')
 if mode == 'validate':
@@ -109,11 +98,6 @@ for i in GRAPHICS:
         nxt[i] = entry
     else:
         nxt.pop(i, None)
-for i, frame in FRAMES.items():
-    entry = dict(nxt.get(i, {}))
-    for key, (before, after) in frame.items():
-        entry[key] = after if mode == 'apply' else before
-    nxt[i] = entry
 if nxt == items:
     sys.exit(3)
 json.dump(items, open(f'{work}/old.json', 'w', encoding='utf8'), ensure_ascii=False)

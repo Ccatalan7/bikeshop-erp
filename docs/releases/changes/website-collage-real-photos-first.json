@@ -10,28 +10,28 @@
     "web"
   ],
   "module": "website",
-  "title": "Collage: primero las fotos reales, y en el teléfono cabe en una pantalla",
-  "summary": "En el collage de Instagram del inicio, las fotos reales del taller ocupan los primeros lugares y las gráficas van después. En el teléfono cabe en una pantalla y es simétrico, y las dos fotos grandes muestran su fecha.",
+  "title": "Collage: primero tus publicaciones y reels; en el teléfono, una pantalla",
+  "summary": "En el collage de Instagram del inicio, las publicaciones y reels del perfil ocupan los primeros lugares, después van las historias y al final las gráficas. En el teléfono cabe en una pantalla y es simétrico.",
   "items": [
-    "En «Fotos de Instagram», una foto se marca como gráfica (una promoción, un aviso) y va después de las fotos reales.",
+    "En «Fotos de Instagram», una foto se marca como gráfica (una promoción, un aviso) y va después de las publicaciones y las historias.",
     "En el teléfono el collage mide 680 de alto en vez de 930: dos fotos enteras a los lados, dos al medio, el texto y dos abajo."
   ],
   "evidence": [
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_collage.dart",
-      "sha256": "f437b40d4a9849ba0bfd0fb98f4ce972b08456e310980fce678609ce710f52f7"
+      "sha256": "ee9cd81f208cc7daee25a0bd6c6968f4f5da5cec041481f61b7780456546d740"
     },
     {
       "path": "packages/vinabike_public_core/test/website_collage_test.dart",
-      "sha256": "29ea896a47721c204345ef382bbbf8891c76c7340e235731155278bb5006ba0b"
+      "sha256": "111c8781d03f5397a441bfeff640d2a6dc981ccf29c8f945aa0b77dae7df1792"
     },
     {
       "path": "lib/modules/website/widgets/editor_panel/gallery_controls.dart",
-      "sha256": "741b52ffe38a8b7d8bcd24ffe400d4f20da17f0a965b1c44741128eab17fc885"
+      "sha256": "9b6d96b70bf27b09cd0baf39ab65eef91086a700f41374a0c9fa0d0c331fa9f4"
     },
     {
       "path": "lib/modules/website/widgets/website_collage_block_content.dart",
-      "sha256": "560267150934ecb1a68af6b62f56ca33f9c853eadc91da680f1b15e5795db275"
+      "sha256": "77a2047d88dccefeb0c532c1e3752d771ba59c5cefc094bed0bf43b29bacac70"
     },
     {
       "path": "test/widgets/website_collage_block_content_test.dart",
@@ -39,19 +39,19 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_collage_view.dart",
-      "sha256": "563c68cea387f2c6b8f16a688ccf9de118a1bf5998575cf265bf40abf31f8ef3"
+      "sha256": "f3abba90dc38ff018226c3fdcc1b10bd5d72a527a0c3b1381fe439e5410e2383"
     },
     {
       "path": "services/storefront_html/test/storefront_handler_test.dart",
-      "sha256": "8f5ca03507f1d7332c4c5af1cb60935a8d47ce091da6f1b2da57fd8f2b153545"
+      "sha256": "7582803205cf76e8c1de93e17cd6bbc4079226b0273057e8d7d46cfe8bc0108a"
     },
     {
       "path": "scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh",
-      "sha256": "bd2f1578f1b1d59d391f0c3768065595accec5c1df12463b7ab7a53937c665e1"
+      "sha256": "ba36ddeb0d35e369a4779d258e12f5d7ffc313559f03a4e2416bcf17a3ca58ed"
     },
     {
       "path": "scripts/website/campaigns/inicio_instagram_2026_12.md",
-      "sha256": "c8cb0b3d6d526314365507a8d2f131dd6b0fb8206b0799389e8f15929ceb9a0e"
+      "sha256": "261cd2d39741c7ef9bc5ba8eb5f8ff857648dc5a7984e1246b9abff06553f1fe"
     }
   ]
 }

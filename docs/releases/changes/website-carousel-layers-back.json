@@ -15,11 +15,11 @@
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/website_collage_view.dart",
-      "sha256": "563c68cea387f2c6b8f16a688ccf9de118a1bf5998575cf265bf40abf31f8ef3"
+      "sha256": "f3abba90dc38ff018226c3fdcc1b10bd5d72a527a0c3b1381fe439e5410e2383"
     },
     {
       "path": "services/storefront_html/test/storefront_handler_test.dart",
-      "sha256": "8f5ca03507f1d7332c4c5af1cb60935a8d47ce091da6f1b2da57fd8f2b153545"
+      "sha256": "7582803205cf76e8c1de93e17cd6bbc4079226b0273057e8d7d46cfe8bc0108a"
     }
   ]
 }
