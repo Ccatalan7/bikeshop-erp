@@ -1540,6 +1540,9 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       // espacios y algunas montadas, con el texto encima
       // (`website_collage.dart`). Lo pidió el dueño para el inicio en lugar
       // del video, con las fotos de Instagram.
+      // «Cinta» (2026-12-02): el texto a la izquierda y las fotos pasando a
+      // su lado, cada una del alto del bloque y con su fecha adentro
+      // (`website_ribbon.dart`). El dueño la eligió en lugar del collage.
       WebsiteBlockFieldSchema(
         key: 'layout',
         label: 'Diseño',
@@ -1549,6 +1552,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
           WebsiteBlockFieldOption(value: 'masonry', label: 'Mosaico'),
           WebsiteBlockFieldOption(value: 'grid', label: 'Cuadrícula'),
           WebsiteBlockFieldOption(value: 'collage', label: 'Collage'),
+          WebsiteBlockFieldOption(value: 'ribbon', label: 'Cinta'),
         ],
         responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
         propertyFamily: WebsiteResponsivePropertyFamily.geometry,
@@ -1576,14 +1580,15 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         label: 'Texto',
         type: WebsiteBlockFieldType.textarea,
         textRole: WebsiteTextRole.paragraph,
-        helpText: 'Bajo el título del collage. Vacío, no se muestra.',
+        helpText:
+            'Bajo el título del collage o la cinta. Vacío, no se muestra.',
       ),
       WebsiteBlockFieldSchema(
         key: 'buttonText',
         label: 'Texto del botón',
         type: WebsiteBlockFieldType.text,
         textRole: WebsiteTextRole.buttonLabel,
-        helpText: 'Del collage. Vacío, sin botón.',
+        helpText: 'Del collage o la cinta. Vacío, sin botón.',
       ),
       WebsiteBlockFieldSchema(
         key: 'buttonLink',
@@ -1599,7 +1604,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         label: 'Nota bajo el botón',
         type: WebsiteBlockFieldType.text,
         textRole: WebsiteTextRole.caption,
-        helpText: 'Del collage. Vacío, no se muestra.',
+        helpText: 'Del collage o la cinta. Vacío, no se muestra.',
       ),
       WebsiteBlockFieldSchema(
         key: 'images',
@@ -1640,7 +1645,8 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             label: 'Enlace',
             type: WebsiteBlockFieldType.link,
             defaultValue: '',
-            helpText: 'En el collage, adónde lleva la foto. Vacío, a ninguna parte.',
+            helpText:
+                'En el collage, adónde lleva la foto. Vacío, a ninguna parte.',
           ),
         ],
       ),

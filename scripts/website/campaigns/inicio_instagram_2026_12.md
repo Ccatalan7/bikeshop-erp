@@ -95,3 +95,32 @@ scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh rollback
 Una app anterior (1.0.68 o antes) no tiene el interruptor «Gráfica»: si alguien
 cambia en ella el encuadre, el enlace o «Mostrar» de una de esas cuatro, esa
 foto pierde la marca.
+
+## La cinta en lugar del collage (2026-12-02)
+
+Del lienzo «Portada con Instagram» el dueño eligió la opción 1: «Entrar ahora
+la opción 1 del banner de Instagram en la página web. Ya no lo vas a hacer
+con el collage». Pidió dos cambios: «que los posts de Instagram cubran la
+altura completa del bloque» y que la fecha que iba bajo cada foto quedara
+«dentro del mismo card». Al ver el teléfono, con el título, el texto y el
+botón encima de las fotos: «compacta mucho más la parte azul… puedes poner
+simplemente instagram · vina.bike (y un botón tipo icono minimalista para
+seguirnos)», y después «Instagram en blanco y bold».
+
+Es la misma «Galería» con «Diseño» › «Cinta» (`layout: ribbon`). Las fotos,
+sus marcas («Destacada», «Gráfica», encuadre, enlace) y los textos siguen
+iguales: la cinta los lee como el collage. `apply_inicio_instagram_cinta_2026_12.sh`
+escribe lo mismo que ese selector, con el candado del editor, y sólo si el
+bloque sigue en «collage». El servidor anterior no conoce `ribbon`, así que el
+guion va **después** de publicar la tienda.
+
+```bash
+scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh validate
+scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh apply
+scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh rollback
+```
+
+Una app anterior a la que trae «Cinta» muestra el bloque en el lienzo como un
+mosaico de las fotos propias del bloque (ninguna) y no ofrece «Cinta» en el
+selector. Si alguien guarda el inicio desde ella, el diseño no cambia.
+

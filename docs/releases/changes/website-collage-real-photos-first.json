@@ -10,11 +10,10 @@
     "web"
   ],
   "module": "website",
-  "title": "Collage: primero tus publicaciones y reels; en el teléfono, una pantalla",
-  "summary": "En el collage de Instagram del inicio, las publicaciones y reels del perfil ocupan los primeros lugares, después van las historias y al final las gráficas. En el teléfono cabe en una pantalla y es simétrico.",
+  "title": "Instagram del inicio: tus publicaciones primero",
+  "summary": "En el bloque de Instagram del inicio, las publicaciones y reels del perfil van primero, después las historias y al final las gráficas.",
   "items": [
-    "En «Fotos de Instagram», una foto se marca destacada (va al lugar principal) o gráfica (va después de las publicaciones y las historias).",
-    "En el teléfono el collage mide 680 de alto en vez de 930: dos fotos enteras a los lados, dos al medio, el texto y dos abajo."
+    "En «Fotos de Instagram», una foto se marca destacada (va al lugar principal) o gráfica (va después de las publicaciones y las historias)."
   ],
   "evidence": [
     {
@@ -27,7 +26,7 @@
     },
     {
       "path": "lib/modules/website/widgets/editor_panel/gallery_controls.dart",
-      "sha256": "b7c8cf3a417de2a7230260104edc24b19884c7b8e694f45c67e54b1c1b711d7c"
+      "sha256": "b5d52cff41067c4a1d2a98a19292e42ffc0786fef414fa7f81bcd6392639dbab"
     },
     {
       "path": "lib/modules/website/widgets/website_collage_block_content.dart",
@@ -39,11 +38,11 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_collage_view.dart",
-      "sha256": "05cc7dc2e198ba3a44fa7ab4aaa29e8f4d30f37f3d12932d543e3ba7dcea3e7b"
+      "sha256": "d8dd728bedfc7927e25fec1ff5d34cc873bff49fb3bb6d9097b57dcc528cf45a"
     },
     {
       "path": "services/storefront_html/test/storefront_handler_test.dart",
-      "sha256": "02100e68897bae14042528f7857a766b9c01e024dfb4be9efe88f42316cd6ceb"
+      "sha256": "a8b5e210da24eb8a61ca7ada0986e2d9ce099b55cb9efc90d114723cd08c92c4"
     },
     {
       "path": "scripts/website/campaigns/apply_inicio_instagram_reales_2026_12.sh",
@@ -51,7 +50,7 @@
     },
     {
       "path": "scripts/website/campaigns/inicio_instagram_2026_12.md",
-      "sha256": "e18044f828558823937b43385c8df0f1218f78d5ebd2163952a71dfe7909ad78"
+      "sha256": "5f5ca3cc8b4eeccd2e13b0f7abfa70609f62696e5ed71653da4052013cb07342"
     }
   ]
 }

@@ -1,6 +1,7 @@
 part of '../website_editor_panel.dart';
 
-/// The gallery's panel: its schema fields and, for a collage (2026-12-01),
+/// The gallery's panel: its schema fields and, for a collage (2026-12-01)
+/// or a ribbon (2026-12-02),
 /// the two controls the schema cannot express: «De borde a borde» (the
 /// page's own margins, `fullBleed`, as the products and canvas blocks) and
 /// «Fotos de Instagram» (`instagramItems`: hide a photo, move its framing,
@@ -28,7 +29,7 @@ class _GalleryBlockControls extends StatelessWidget {
           blockType: WebsiteBlockType.gallery,
           rawBlockType: 'gallery',
         ),
-        if (websiteGalleryIsCollage(data)) ...[
+        if (websiteGalleryIsInstagramWall(data)) ...[
           const SizedBox(height: 18),
           _GalleryCollageControls(
             key: ValueKey<String>('gallery-collage-controls-$blockId'),

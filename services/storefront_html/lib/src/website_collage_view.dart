@@ -47,7 +47,7 @@ class CollageSectionView extends StatelessComponent {
     final buttonHref = context.publicHref(
       buttonLink.isNotEmpty ? buttonLink : profile,
     );
-    final handle = _instagramHandle(profile);
+    final handle = collageInstagramHandle(profile);
     final titleId = 'clg-${composed.block.id}';
     final logo = storefrontFirstLogoSource(
       configuredUrl: context.shell.setting('logo_url'),
@@ -75,12 +75,12 @@ class CollageSectionView extends StatelessComponent {
               tiles,
             ),
           div(classes: 'clg-tx', [
-            RawText(_contours),
+            RawText(collageContoursSvg),
             if (eyebrow.isNotEmpty)
               p(
                 classes: 'clg-eye',
                 attributes: context.editText(const ['eyebrow']),
-                [if (instagram) RawText(_instagramGlyph), .text(eyebrow)],
+                [if (instagram) RawText(collageInstagramGlyph), .text(eyebrow)],
               ),
             if (title.isNotEmpty)
               h2(
@@ -118,7 +118,7 @@ class CollageSectionView extends StatelessComponent {
                       'rel': 'noopener',
                     },
                   },
-                  [.text(buttonText), RawText(_arrow)],
+                  [.text(buttonText), RawText(collageArrowSvg)],
                 ),
               ]),
             if (note.isNotEmpty)
@@ -176,7 +176,8 @@ class CollageSectionView extends StatelessComponent {
       if (index >= WebsiteCollageComposition.phone.slots.length) 'clg-np',
       if (index >= WebsiteCollageComposition.tablet.slots.length) 'clg-nt',
     ].join(' ');
-    final focal = '${_num(photo.focalX * 100)}% ${_num(photo.focalY * 100)}%';
+    final focal =
+        '${collageNum(photo.focalX * 100)}% ${collageNum(photo.focalY * 100)}%';
     final takenAt = photo.takenAt;
     final when = takenAt == null ? '' : websiteCollageWhen(takenAt, now);
     final recent = takenAt != null && now.difference(takenAt).inDays < 7;
@@ -209,7 +210,7 @@ class CollageSectionView extends StatelessComponent {
           a(
             href: href,
             attributes: {
-              'aria-label': _label(photo, when, link),
+              'aria-label': collagePhotoLabel(photo, when, link),
               if (link.startsWith('https://')) ...{
                 'target': '_blank',
                 'rel': 'noopener',
@@ -232,7 +233,7 @@ String _bandPrefix(WebsiteCollageBand band) => switch (band) {
 
 /// What a photo's link says to a screen reader: what it is, when, and where
 /// it leads.
-String _label(WebsiteCollagePhoto photo, String when, String link) {
+String collagePhotoLabel(WebsiteCollagePhoto photo, String when, String link) {
   final what = photo.altText.isNotEmpty
       ? photo.altText
       : photo.takenAt == null
@@ -253,13 +254,13 @@ String _label(WebsiteCollagePhoto photo, String when, String link) {
   return '$what$whenText. $where';
 }
 
-String _instagramHandle(String profile) {
+String collageInstagramHandle(String profile) {
   final uri = Uri.tryParse(profile);
   if (uri == null || !uri.host.endsWith('instagram.com')) return '';
   return uri.pathSegments.where((part) => part.isNotEmpty).firstOrNull ?? '';
 }
 
-String _num(double value) {
+String collageNum(double value) {
   if (value == value.roundToDouble()) return value.round().toString();
   return value
       .toStringAsFixed(3)
@@ -267,7 +268,8 @@ String _num(double value) {
       .replaceFirst(RegExp(r'\.$'), '');
 }
 
-String _pct(double value, double total) => '${_num(value / total * 100)}%';
+String _pct(double value, double total) =>
+    '${collageNum(value / total * 100)}%';
 
 /// A design length of [composition] at the block's width: it follows the
 /// width inside the composition's scales, never under [min].
@@ -279,8 +281,9 @@ String _scaled(
   final low = px * composition.minScale;
   final high = px * composition.maxScale;
   final fluid = px / composition.designWidth * 100;
-  final clamp = 'clamp(${_num(low)}px,${_num(fluid)}cqw,${_num(high)}px)';
-  return min == null || min <= low ? clamp : 'max(${_num(min)}px,$clamp)';
+  final clamp =
+      'clamp(${collageNum(low)}px,${collageNum(fluid)}cqw,${collageNum(high)}px)';
+  return min == null || min <= low ? clamp : 'max(${collageNum(min)}px,$clamp)';
 }
 
 String _bandRules(WebsiteCollageComposition c) {
@@ -345,14 +348,14 @@ String collageCss() =>
 .clg-av img{display:block;width:76%;height:auto}
 @media (prefers-reduced-motion:reduce){.clg-t img,.clg-when{transition:none}.clg-t a:hover img{transform:none}}
 ${_bandRules(WebsiteCollageComposition.phone)}
-@container (min-width:${_num(WebsiteCollageComposition.tabletFrom)}px){
+@container (min-width:${collageNum(WebsiteCollageComposition.tabletFrom)}px){
 ${_bandRules(WebsiteCollageComposition.tablet)}
 .clg-t.clg-np{display:block}
 .clg-t.clg-nt{display:none}
 .clg-btn{display:inline-flex}
 .clg-act{align-self:flex-start}
 }
-@container (min-width:${_num(WebsiteCollageComposition.desktopFrom)}px){
+@container (min-width:${collageNum(WebsiteCollageComposition.desktopFrom)}px){
 ${_bandRules(WebsiteCollageComposition.desktop)}
 .clg-t.clg-nt{display:block}
 }
@@ -361,7 +364,7 @@ ${_bandRules(WebsiteCollageComposition.desktop)}
 /// The contour lines behind the text piece, drawn once in the desktop
 /// piece's design pixels and sliced to whichever piece holds them: only the
 /// runs of each ring that cross the piece, in whole pixels.
-final String _contours = () {
+final String collageContoursSvg = () {
   final piece = WebsiteCollageComposition.desktop.text;
   final paths = StringBuffer();
   for (final ring in websiteCollageContours(
@@ -395,19 +398,19 @@ final String _contours = () {
       'stroke-width="${ring.index ? '1.6' : '1.1'}"/>',
     );
   }
-  return '<svg class="clg-cn" viewBox="0 0 ${_num(piece.width)} ${_num(piece.height)}" '
+  return '<svg class="clg-cn" viewBox="0 0 ${collageNum(piece.width)} ${collageNum(piece.height)}" '
       'preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
       '$paths</svg>';
 }();
 
-const _instagramGlyph =
+const collageInstagramGlyph =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
     'stroke-width="1.8" aria-hidden="true" focusable="false">'
     '<rect x="3" y="3" width="18" height="18" rx="5"/>'
     '<circle cx="12" cy="12" r="4.2"/>'
     '<circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg>';
 
-const _arrow =
+const collageArrowSvg =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
     'focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';

@@ -2,7 +2,7 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes]
-archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
 revisado: 2026-12-01
 ---
@@ -356,6 +356,34 @@ con las 13 historias archivadas del lienzo subidas una vez (la API no entrega
 las vencidas). Comprobado en la tienda nueva con los datos reales a 360, 390,
 600, 768, 1.024, 1.199, 1.200, 1.440 y 1.920 px: todo cubierto y el texto
 siempre dentro de su pieza `[Repo 2026-12-01]`.
+
+**La Galería como cinta (2026-12-02).** El dueño eligió del lienzo la opción
+1 en lugar del collage, con dos cambios: las fotos «cubran la altura completa
+del bloque» y la fecha «dentro del mismo card».
+- **«Diseño» › «Cinta»** (`layout: ribbon`): el texto a la izquierda y las
+  fotos pasando lento a su lado, cada una del alto del bloque (9:16: 620 de
+  alto en el escritorio, 520 en la tableta), con su fecha abajo a la izquierda
+  y el punto del acento si es de esta semana. Las historias llevan además la
+  barrita de historia arriba. Las medidas están en `website_ribbon.dart`,
+  compartidas por la tienda (`RibbonSectionView`, `ribbonCss`) y el lienzo
+  Flutter (`WebsiteRibbonBlockContent`). En una pantalla más ancha que
+  1.440, el texto se alinea con el contenido centrado de 1.200.
+- **En el teléfono es una sola línea**, el eyebrow en blanco y bold con dos
+  botones redondos de ícono (seguir y pausar), y debajo la cinta hasta el
+  borde del bloque (68 + 391 de alto). El dueño, con el título, el texto y el
+  botón encima de las fotos: «compacta mucho más la parte azul… puedes poner
+  simplemente instagram · vina.bike (y un botón tipo icono minimalista para
+  seguirnos)». El título queda para los lectores de pantalla.
+- **Se mueve con CSS** sobre dos copias de la lista. La copia está oculta al
+  lector y al teclado, y la animación avanza exactamente una lista
+  (`--rb-n` fotos por su ancho y su separación), así que la vuelta no salta.
+  Se detiene al apuntarla, al entrar en ella con el teclado y con «Pausar»,
+  que aparece sólo cuando su guion corre. Quien pide menos movimiento la ve
+  quieta y la recorre con el dedo. Con menos de 6 fotos no se mueve.
+- **Las fotos y su orden son los del collage** (`websiteCollagePhotos`), y
+  también «Fotos de Instagram» en el panel (`websiteGalleryIsInstagramWall`).
+- El lienzo del editor la dibuja quieta desde su primera foto, y se puede
+  arrastrar. La que se mueve es la página del visitante.
 
 **Cada bloque nombra sus estilos con un prefijo propio (2026-12-01).** La
 portada carga juntas las hojas de estilo de todos sus bloques

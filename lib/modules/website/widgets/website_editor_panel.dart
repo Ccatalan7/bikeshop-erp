@@ -35,6 +35,7 @@ import '../models/website_catalog_presentation.dart';
 import '../models/website_catalog_price_status.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
+import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price_list.dart';
 import '../models/website_product_canvas.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';

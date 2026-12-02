@@ -11,6 +11,7 @@ import '../services/website_service.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
+import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 import 'package:vinabike_public_core/modules/website/models/website_google_reviews.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -51,6 +52,7 @@ import 'website_cta_block_content.dart';
 import 'website_faq_block_content.dart';
 import 'website_features_block_content.dart';
 import 'website_collage_block_content.dart';
+import 'website_ribbon_block_content.dart';
 import 'website_gallery_block_content.dart';
 import 'website_hero_block_content.dart';
 import 'website_partners_strip_content.dart';
@@ -364,6 +366,18 @@ class WebsiteBlockRenderer {
         case WebsiteBlockType.gallery:
           // A collage covers the whole block with the photos (the shop's
           // Instagram or the block's own), as the storefront draws it.
+          // A ribbon (2026-12-02): the text and the photos passing beside
+          // it, each as tall as the block.
+          if (websiteGalleryIsRibbon(data)) {
+            return WebsiteRibbonBlockContent(
+              data: data,
+              primaryColor: primaryColor,
+              accentColor: accentColor,
+              setting: _settingReader(context),
+              headingFont: headingFont,
+              bodyFont: bodyFont,
+            );
+          }
           if (websiteGalleryIsCollage(data)) {
             return WebsiteCollageBlockContent(
               data: data,
@@ -3417,9 +3431,8 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
     return lists[_tabIndex.clamp(0, lists.length - 1)];
   }
 
-  String get _productSource => _contract.hasTabs
-      ? _activeList.productSource
-      : _contract.productSource;
+  String get _productSource =>
+      _contract.hasTabs ? _activeList.productSource : _contract.productSource;
   bool get _usesParentFeaturedProducts =>
       _productSource == 'featured' && widget.featuredProducts != null;
 

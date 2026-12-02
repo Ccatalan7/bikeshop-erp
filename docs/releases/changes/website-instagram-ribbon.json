@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "website-instagram-ribbon",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Inicio: la cinta de Instagram en lugar del collage",
+  "summary": "El bloque de Instagram del inicio pasa a ser una cinta: el texto a la izquierda y las fotos pasando a su lado, cada una del alto del bloque y con su fecha adentro. En el teléfono es una línea con dos botones de ícono y las fotos debajo.",
+  "items": [
+    "En el editor, la Galería tiene el diseño «Cinta», con las fotos, marcas y textos del collage; se detiene al apuntarla o con «Pausar»."
+  ],
+  "evidence": [
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart",
+      "sha256": "c09edd9b92035d6fdacfbe9f6f113e0e5073f3a092a161bf79a54c92ba3e98fd"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
+      "sha256": "fd7edc8748e07e4c948fc4d155190ac7fb2362af64dea889161034814d05e88f"
+    },
+    {
+      "path": "packages/vinabike_public_core/test/website_ribbon_test.dart",
+      "sha256": "110296ef69934ed1fb8ae22947f6f2a292fc771b614b9f4a8b14385e15c75ae6"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_ribbon_block_content.dart",
+      "sha256": "6fb7ac0697b45c247ac7f95360fc9a25ecbe0e4b8d35661cdfe5de2dd0be1095"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "0e0152f8496835c3de3d0bcf5b867205a0f2b9edc1e98c587c85ad194c1a9785"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/gallery_controls.dart",
+      "sha256": "b5d52cff41067c4a1d2a98a19292e42ffc0786fef414fa7f81bcd6392639dbab"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "e7d4d4c5abfaad42b17fca1a5414bdf88142b917126d825319887c38d6dd31ca"
+    },
+    {
+      "path": "test/widgets/website_ribbon_block_content_test.dart",
+      "sha256": "ce2340cebc5685c65d37b7baddd74949dbb18cd276465996e300ac4a4bd86350"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_ribbon_view.dart",
+      "sha256": "2925b3df1c4c58dbb18889018d6628bdf732ab1a6dde8a730f86eea1b13546f7"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_collage_view.dart",
+      "sha256": "d8dd728bedfc7927e25fec1ff5d34cc873bff49fb3bb6d9097b57dcc528cf45a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_section_blocks_view.dart",
+      "sha256": "19fa57d5294f90440a825e1a01d9c9286fb7b8b449aee943927aa194ca359b21"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "a8b5e210da24eb8a61ca7ada0986e2d9ce099b55cb9efc90d114723cd08c92c4"
+    },
+    {
+      "path": "scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh",
+      "sha256": "2fcc3b79c8a48903ff1bcf06c1727ab34678cdd36288e825302a9a4e98b55425"
+    },
+    {
+      "path": "scripts/website/campaigns/inicio_instagram_2026_12.md",
+      "sha256": "5f5ca3cc8b4eeccd2e13b0f7abfa70609f62696e5ed71653da4052013cb07342"
+    }
+  ]
+}

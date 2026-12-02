@@ -22,6 +22,8 @@ import 'package:vinabike_public_core/shared/utils/auth_input_validation.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
 import 'package:vinabike_storefront_html/src/website_collage_view.dart'
     show collageCss;
+import 'package:vinabike_storefront_html/src/website_ribbon_view.dart'
+    show ribbonCss;
 import 'package:vinabike_storefront_html/storefront_html.dart';
 
 const _tenant = '5443b130-cc28-45af-a420-cd500b288890';
@@ -13096,6 +13098,209 @@ void main() {
       expect(html, contains('href="/servicios"'));
       // No Instagram glyph nor chips: the photos are the block's.
       expect(html, isNot(contains('<span class="clg-when')));
+    });
+  });
+
+  // The home's ribbon (2026-12-02), «Cinta»: the owner chose it over the
+  // collage, the photos as tall as the block and the date inside each one;
+  // on the phone, one line («Instagram · @vina.bike») and two icon buttons.
+  group('ribbon', () {
+    String photo(String id) =>
+        'https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/'
+        'vinabike-assets/website/instagram/5443b130-cc28-45af-a420-cd500b288890/$id.jpg';
+    final now = DateTime.now().toUtc();
+    List<Map<String, dynamic>> items(int count) => [
+      for (var index = 0; index < count; index++)
+        {
+          'id': 'ig-$index',
+          'kind': index.isEven ? 'story' : 'post',
+          'type': 'IMAGE',
+          'image': photo('ig-$index'),
+          'permalink': index.isEven
+              ? null
+              : 'https://www.instagram.com/p/ig-$index/',
+          'taken_at': now.subtract(Duration(days: index * 3)).toIso8601String(),
+          'origin': 'api',
+        },
+    ];
+    Map<String, dynamic> shell(int count) {
+      final base = _shell();
+      return {
+        ...base,
+        'settings': {
+          ...(base['settings'] as Map<String, dynamic>),
+          'instagram': 'https://www.instagram.com/vina.bike',
+          'instagram_media_v1': jsonEncode({
+            'version': 1,
+            'items': items(count),
+          }),
+        },
+      };
+    }
+
+    Map<String, dynamic> home(Map<String, dynamic> data) => {
+      'id': 'home',
+      'slug': 'inicio',
+      'is_published': true,
+      'website_blocks': [
+        {
+          'id': 'gl-ribbon',
+          'block_type': 'gallery',
+          'order_index': 0,
+          'is_visible': true,
+          'block_data': data,
+        },
+      ],
+    };
+
+    const ribbon = {
+      'eyebrow': 'Instagram · @vina.bike',
+      'title': 'Desde el taller',
+      'subtitle': 'Lo último de nuestras historias y publicaciones.',
+      'buttonText': 'Síguenos en Instagram',
+      'note': 'Se actualiza solo con cada historia y publicación.',
+      'layout': 'ribbon',
+      'source': 'instagram',
+      'fullBleed': true,
+      'instagramItems': {
+        'ig-0': {'link': '/productos', 'focalPointY': 0.68},
+        'ig-2': {'hidden': true},
+      },
+    };
+
+    test('every photo passes twice, the copy hidden, its date inside', () async {
+      final html = await (await _get(
+        _FakeReads(homeRow: home(ribbon), shell: shell(14)),
+        '/',
+      )).readAsString();
+      expect(
+        html,
+        contains(
+          '<section class="rb rb-move" aria-labelledby="rb-gl-ribbon" style="--rb-n:13">',
+        ),
+      );
+      // Thirteen photos (the hidden one out), then their copy for the loop,
+      // out of the screen reader and the keyboard.
+      expect(RegExp(r'<li class="rb-c">').allMatches(html).length, 13);
+      expect(
+        RegExp(
+          r'<li class="rb-c rb-copy" aria-hidden="true">',
+        ).allMatches(html).length,
+        13,
+      );
+      expect(html, isNot(contains(photo('ig-2'))));
+      expect(RegExp(r'tabindex="-1"').allMatches(html).length, 13);
+      // The publications first: the ribbon starts with the newest one.
+      final first = html.indexOf('<li class="rb-c">');
+      expect(
+        html.indexOf(photo('ig-1'), first),
+        lessThan(html.indexOf(photo('ig-0'), first)),
+      );
+      // The date inside the photo, the story's bar, its link and framing.
+      expect(html, contains('<span class="rb-when rb-on">Hoy</span></a>'));
+      expect(html, contains('<span class="rb-seg" aria-hidden="true"></span>'));
+      expect(
+        html,
+        contains(
+          '<a aria-label="Historia de hoy. Abre el enlace" href="/productos">',
+        ),
+      );
+      expect(html, contains('style="object-position:50% 68%"'));
+      // The text, the button and, for the phone, the round one; «Pausar»
+      // waits for its script.
+      expect(
+        html,
+        contains('<h2 class="rb-title" id="rb-gl-ribbon">Desde el taller</h2>'),
+      );
+      expect(html, contains('class="rb-btn"'));
+      expect(html, contains('class="rb-follow"'));
+      expect(html, contains('aria-label="Síguenos en Instagram"'));
+      expect(
+        html,
+        contains(
+          '<button class="rb-pause" type="button" hidden aria-pressed="false" aria-label="Pausar las fotos">',
+        ),
+      );
+      expect(html, contains('b.hidden=false'));
+    });
+
+    test('a few photos stay still: no copy, no pause', () async {
+      final html = await (await _get(
+        _FakeReads(
+          homeRow: home({...ribbon, 'instagramItems': {}}),
+          shell: shell(4),
+        ),
+        '/',
+      )).readAsString();
+      expect(
+        html,
+        contains('<section class="rb" aria-labelledby="rb-gl-ribbon"'),
+      );
+      expect(RegExp(r'<li class="rb-c">').allMatches(html).length, 4);
+      expect(html, isNot(contains('rb-copy" aria-hidden')));
+      expect(html, isNot(contains('<button class="rb-pause"')));
+      expect(html, isNot(contains('b.hidden=false')));
+    });
+
+    test('it moves by one list; the phone is one line over the photos', () {
+      final css = ribbonCss();
+      expect(
+        css,
+        contains(
+          '@keyframes rb-move{to{transform:translateX(calc(var(--rb-n) * (var(--rb-h) * 9 / 16 + var(--rb-g)) * -1))}}',
+        ),
+      );
+      final phone = RegExp(
+        r'@container \(max-width:599\.98px\)\{(.*?)\n\}',
+        dotAll: true,
+      ).firstMatch(css)![1]!;
+      expect(phone, contains('.rb-lede,.rb-note,.rb-btn,.rb-cn{display:none}'));
+      expect(phone, contains('.rb-follow{display:grid}'));
+      expect(phone, contains('clip:rect(0 0 0 0)'));
+      expect(phone, contains('--rb-h:391px'));
+      expect(phone, contains('color:#fff'));
+      // Beside the text, the photos are as tall as the block.
+      expect(css, contains('.rb-in{height:620px;'));
+      expect(css, contains('--rb-h:620px'));
+      expect(css, contains('.rb-in{height:520px;'));
+      // Pointing, being in it or «Pausar» stops it; less motion, still.
+      expect(
+        css,
+        contains(
+          '.rb-paused .rb-strip,.rb-rail:hover .rb-strip,.rb-rail:focus-within .rb-strip{animation-play-state:paused}',
+        ),
+      );
+      expect(
+        css,
+        contains(
+          '@media (prefers-reduced-motion:reduce){.rb-move .rb-strip{animation:none}',
+        ),
+      );
+    });
+
+    test('the ribbon styles only its own classes, under the sticky header', () {
+      Set<String> classes(String css) => {
+        for (final match in RegExp(
+          r'\.(-?[_a-zA-Z][\w-]*)',
+        ).allMatches(css.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')))
+          match[1]!,
+      };
+      final ribbon = ribbonCss();
+      final own = classes(ribbon);
+      expect(own, contains('rb'));
+      expect(
+        own.where((name) => name != 'rb' && !name.startsWith('rb-')),
+        isEmpty,
+      );
+      final home = homePageCss(WebsiteThemeRoles.resolve((_) => ''));
+      expect(home, contains(ribbon));
+      expect(classes(home.replaceFirst(ribbon, '')).intersection(own), isEmpty);
+      expect(
+        ribbon,
+        contains(
+          '.rb{container-type:inline-size;position:relative;isolation:isolate;',
+        ),
+      );
     });
   });
 }
