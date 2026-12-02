@@ -1080,6 +1080,32 @@ reenvía el mensaje de Google, sólo su estado, y la app lo recibe como
   distingue. `isTransient` excluye el 402; reintentarlo tres veces sólo hace
   esperar.
 
+### Claude: los créditos de la API del plan del dueño (2026-12-02)
+
+La revisión de chats (`supabase/functions/chat-review`) no pasa por Gemini: usa
+`ANTHROPIC_API_KEY`, una clave del espacio de trabajo «ERP Viñabike» en la
+Consola de Claude (platform.claude.com). Ese espacio tiene un tope de US$60 al
+mes y gasta los créditos mensuales de API que trae el plan del dueño, que
+antes se perdían casi enteros. La clave la crea y la guarda el dueño.
+
+- **Dónde se ve una falla:** `chat_reviews.error_code`. `sin_saldo` es la API
+  respondiendo 400 por saldo o 402. `clave_invalida` es 401, `limite` es 429,
+  `proveedor_caido` es 5xx. Con una falla, la conversación espera media hora y
+  se reintenta. Que no haya saldo es plata y es del dueño, igual que con
+  Gemini.
+- **Dónde se confirma:** la Consola de Claude, en ese espacio de trabajo: uso,
+  límites y facturación.
+- **Opus 5.5 y Sonnet 5.5 responden 400 a `tool_choice` forzado** (`any` o
+  `tool`). Para sacar datos con forma fija se usa salida estructurada:
+  `output_config.format` con un `json_schema`, como hace `chat-review`.
+  El proveedor Anthropic del asistente (`_shared/ai_agent/providers/anthropic.ts`)
+  fuerza la herramienta cuando la petición trae `requiredToolName`. Su lista
+  de modelos permitidos sigue en `claude-sonnet-5` y `claude-opus-5`, así que
+  pasarle un modelo 5.5 al asistente exige cambiar antes ese camino.
+- **El SDK oficial va fijado:** `npm:@anthropic-ai/sdk@1.16.0`. `deno check`
+  sólo lo resuelve con `--node-modules-dir=none`, porque el `deno.json` de la
+  raíz deja los paquetes npm en manos de `node_modules`.
+
 ## Agent-Driven App Verification (macOS, iOS Simulator, Design)
 
 The fast verification loop is the **native macOS debug session**, not the

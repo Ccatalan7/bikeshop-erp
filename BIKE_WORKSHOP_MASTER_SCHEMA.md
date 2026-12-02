@@ -4506,6 +4506,56 @@ de nombres compuestos.
   por los dos). La tienda apaga o enciende cada canal en Taller › Avisos y
   garantía; apagar un canal omite lo que estaba por salir.
 
+## Claude revisa los chats del taller, en sombra (2026-12-02)
+
+El dueño: «los trabajadores… a veces no están ni ahí con ponerlo en la tabla,
+son flojos, se les olvida». El «dale» escrito, el plazo prometido y el
+adicional con precio quedan sólo en el WhatsApp. Claude lee cada conversación
+que se calmó y propone lo que falta registrar, con la cita y el mensaje que lo
+prueban. **En sombra todavía no cambia nada del ERP.** Aplicar llega con su
+deshacer y con el diseño de dónde se ve.
+
+- **Flujo (20261202230000).** La agenda `vinabike_chat_reviews` corre cada
+  5 minutos. Con el interruptor encendido, `dispatch_chat_reviews()` toma, de
+  9 a 21 h de Chile, las conversaciones de WhatsApp ligadas a un cliente con
+  mensajes nuevos del cliente y 10 minutos de calma.
+
+  Por cada una deja un boleto de un solo uso: `chat_reviews` guarda sólo el
+  hash y hasta qué mensaje lee. La función `chat-review` lo canjea con
+  `redeem_chat_review` y recibe el contexto:
+  - los últimos 60 mensajes;
+  - los trabajos del cliente abiertos o cerrados en 14 días, con sus líneas,
+    total, plazo y estado del presupuesto;
+  - sus tareas abiertas;
+  - lo ya propuesto.
+
+  Claude Opus 5.5 contesta con salida estructurada.
+  `finish_chat_review` descarta toda acción cuya prueba no sea un mensaje
+  leído de esa conversación o cuyo trabajo no sea de ese cliente.
+- **Tres acciones:** `quote_approval` (aprobación escrita de un presupuesto
+  en ESPERANDO_APROBACION), `deadline` (plazo prometido por el taller o
+  acordado) y `task` (adicional con precio, promesa, pregunta sin responder o
+  aprobación dudosa). Quedan en `chat_review_actions` como `proposed`.
+- **Interruptores.** `chat_review_runtime.enabled` es el general y nace
+  apagado. `company_settings.chat_review_mode = shadow` es el de cada taller.
+  Forzar una revisión a mano (`dispatch_chat_reviews(array[...], true)`) se
+  salta los dos y el horario, nunca el boleto.
+- **Si Claude no responde**, la revisión queda `failed` con su código en
+  `chat_reviews.error_code` (`sin_saldo`, `clave_invalida`, `limite`,
+  `proveedor_caido`…). Esa conversación espera media hora antes de
+  reintentarse.
+- **Primera corrida, 10 chats reales del 30-11 al 02-12:** US$0,42 (unos
+  US$0,04 y 10 segundos por chat) y 9 propuestas, ninguna descartada.
+  Encontró un caliper y un disco con precio acordados por chat que no estaban
+  en el trabajo, más el plazo «mañana temprano» que el taller había prometido.
+- **Regla de dominio que sólo se vio con datos reales.** En 3 de esos 10
+  chats el cliente aprobó por escrito un trabajo que ya estaba en COMENZAR o
+  FINALIZADO, con `quotation_status = 'pending'` y
+  `approved_by_customer = false`. El mecánico empieza sin registrar el sí.
+  Por eso la aprobación que aplique Claude no puede exigir
+  ESPERANDO_APROBACION: también tiene que registrar el sí de un trabajo que
+  ya avanzó, sin moverle el estado.
+
 ## El correo de un trabajo vive en su panel de chat (2026-11-06)
 
 Correo que trabaja (`lib/modules/mail/work/`, base `20261106200000`…

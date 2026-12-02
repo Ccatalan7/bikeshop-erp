@@ -2634,3 +2634,24 @@ interruptores que los agentes leen (`workshop_notice_documents_enabled`,
 
 Se listan sólo las claves (`select key`). El valor se lee filtrando por una
 clave nombrada que no sea credencial.
+
+## Un secreto de Edge Function se mira por su nombre, en JSON (2026-12-02)
+
+`scripts/supabase_cli.sh secrets list --project-ref …` no imprime la tabla del
+CLI. Imprime una sola línea JSON, `{"secrets":[{"name":…,"value":…}]}`, donde
+`value` es el SHA-256 del valor, no el valor.
+
+Lo leí como tabla (`awk -F'|'`, saltando dos líneas). Dos veces dio «no existe
+`ANTHROPIC_API_KEY`», y la segunda el dueño ya la había guardado. La tercera
+vez imprimí la línea entera con los hashes de todos los secretos.
+
+Se pregunta por el nombre:
+`scripts/supabase_cli.sh secrets list --project-ref xzdvtzdqjeyqxnkqprtf | jq -r '.secrets[].name' | grep -x NOMBRE`.
+
+## En la forma de producción, `net.http_request_queue.body` es `jsonb` (2026-12-02)
+
+Una prueba que revisa lo que una agenda mandó por `pg_net` lee
+`request.body::jsonb`. `convert_from(request.body, 'utf8')` es de la versión
+en que `body` era `bytea`, y en la copia de la forma de producción falla con
+«function convert_from(jsonb, unknown) does not exist» y aborta todo el pgTAP
+desde esa línea.
