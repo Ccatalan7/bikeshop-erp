@@ -366,8 +366,15 @@ class WhatsAppService {
   /// `company_settings.workshop_quote_review_step` lo enciende.
   static const String workshopQuotePdfV3TemplateName =
       'taller_presupuesto_pdf_v3';
+
+  /// La v3 con el texto que dice dónde está el PDF (dueño, 2026-12-02:
+  /// WhatsApp muestra el archivo arriba sin ícono y «no queda claro dónde
+  /// apretar»). La base la prefiere a la v3 apenas Meta la aprueba.
+  static const String workshopQuotePdfV4TemplateName =
+      'taller_presupuesto_pdf_v4';
   static const List<String> workshopNoticeTemplateNames = [
     workshopReceivedV3TemplateName,
+    workshopQuotePdfV4TemplateName,
     workshopQuotePdfV3TemplateName,
     workshopQuotePdfV2TemplateName,
     workshopReadyV4TemplateName,

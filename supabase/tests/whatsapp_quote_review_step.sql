@@ -4,7 +4,7 @@
 -- open, and only «Sí, apruebo» approves. All data is synthetic, rolled
 -- back, and dispatch to Meta is disabled in this transaction.
 begin;
-select plan(22);
+select plan(25);
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
@@ -107,6 +107,44 @@ select is((select o.request->>'caption'
             where n.id = '9f032600-0000-4000-8000-000000000701'),
   'Hola Camila, te dejamos el presupuesto para tu Trek Marlin 7: $68.000, con el detalle de cada trabajo en el PDF. Revísalo con calma: si quieres cambiar algo o tienes alguna duda, cuéntanos por aquí y lo conversamos.',
   'the chat keeps the approved text, with the bike and the total');
+
+-- 2b. The v4 says where the PDF is (owner, 2026-12-02); it wins once Meta
+-- approves it, and until then the v3 goes, as above.
+insert into public.mechanic_jobs(id, tenant_id, customer_id, bike_id, job_number, job_type,
+  quotation_status, quotation_valid_until, status, created_by)
+values ('9f032600-0000-4000-8000-000000000216', '9f032600-0000-4000-8000-000000000001',
+  '9f032600-0000-4000-8000-000000000111', '9f032600-0000-4000-8000-000000000141',
+  'REVIEW-QUOTE-2', 'quotation', 'pending', now() + interval '7 days', 'ESPERANDO_APROBACION',
+  '9f032600-0000-4000-8000-000000000091');
+insert into public.mechanic_job_items(id, tenant_id, job_id, product_name, item_type, quantity,
+  unit_price, total_price)
+values ('9f032600-0000-4000-8000-000000000294', '9f032600-0000-4000-8000-000000000001',
+  '9f032600-0000-4000-8000-000000000216', 'Regulación de cambios', 'service', 1, 4000, 4000);
+insert into public.whatsapp_template_reviews(tenant_id, template_name, template_language, status,
+  category, checked_at)
+values ('9f032600-0000-4000-8000-000000000001', 'taller_presupuesto_pdf_v4', 'es_CL', 'APPROVED',
+  'UTILITY', now());
+insert into public.workshop_customer_notices(id, tenant_id, job_id, customer_id, kind, channel,
+  source_id, source_at, actor_id, recipient, state, available_at, expires_at)
+values ('9f032600-0000-4000-8000-000000000703', '9f032600-0000-4000-8000-000000000001',
+  '9f032600-0000-4000-8000-000000000216', '9f032600-0000-4000-8000-000000000111',
+  'quote_ready', 'whatsapp', '9f032600-0000-4000-8000-000000000704', now(),
+  '9f032600-0000-4000-8000-000000000091', '56900000003', 'pending', now(), now() + interval '1 day');
+select is(public.workshop_notice_dispatch_whatsapp_internal(
+    '9f032600-0000-4000-8000-000000000703', now(), true),
+  'sent', 'the second quote notice goes out');
+select is((select concat_ws('|', o.request->>'templateName', o.request->>'actionType')
+             from public.whatsapp_outbox o
+             join public.workshop_customer_notices n on n.message_id = o.message_id
+            where n.id = '9f032600-0000-4000-8000-000000000703'),
+  'taller_presupuesto_pdf_v4|review_quote',
+  'once Meta approves the v4 it goes instead of the v3, with the same buttons');
+select is((select o.request->>'caption'
+             from public.whatsapp_outbox o
+             join public.workshop_customer_notices n on n.message_id = o.message_id
+            where n.id = '9f032600-0000-4000-8000-000000000703'),
+  'Hola Camila, en la parte de arriba de este mensaje te dejamos el presupuesto para tu Trek Marlin 7: $4.000. Al tocar el PDF verás el detalle de cada trabajo. Revísalo con calma: si quieres cambiar algo o tienes alguna duda, cuéntanos por aquí y lo conversamos.',
+  'the v4 text says where the PDF is');
 
 -- 3. The v3 card the notice left, and the customer's taps.
 insert into public.messages(id, conversation_id, sender_id, tenant_id, content, type, metadata,

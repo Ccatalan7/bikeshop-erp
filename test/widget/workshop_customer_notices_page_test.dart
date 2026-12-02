@@ -223,10 +223,10 @@ void main() {
     await tester
         .tap(find.byKey(const Key('workshop-notices-create-templates')));
     await tester.pumpAndSettle();
-    // La v3 del presupuesto (en dos toques, 2026-12-02) también se crea desde
-    // aquí, aunque la preferida siga siendo la v2.
+    // El presupuesto en dos toques (2026-12-02), en su v4, también se crea
+    // desde aquí, aunque la preferida siga siendo la v2.
     expect(service.created, [
-      'taller_presupuesto_pdf_v3',
+      'taller_presupuesto_pdf_v4',
       'taller_lista_v4',
       'taller_entregada_v2',
     ]);

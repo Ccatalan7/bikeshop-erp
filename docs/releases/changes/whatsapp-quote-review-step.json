@@ -21,11 +21,11 @@
     },
     {
       "path": "lib/shared/services/whatsapp_service.dart",
-      "sha256": "707e28ae4c0eaa2e9db5d9e1c7386c1ab4b15e84666b78baf8990cd11eb685c4"
+      "sha256": "6602b3d3aec53de9765bdb8d7f87e1045e6197f480af692b08dde6709c21d4ae"
     },
     {
       "path": "lib/modules/bikeshop/services/workshop_customer_notice_service.dart",
-      "sha256": "069e8a8c801fcbbb7019727f590eeaabe2de7655eb2f1ec865b2eac2a39776fc"
+      "sha256": "5d638d0c75a738104646949b69b8cd5fe05e11eaef1f8390f1516a7583c45f0f"
     }
   ]
 }

@@ -245,3 +245,35 @@ Deno.test("the two-tap quote asks for the summary and the database writes its ap
     "the database sends the v3 with review_quote",
   );
 });
+
+const quotePointsToPdf = await Deno.readTextFile(
+  new URL("../../migrations/20261202220000_whatsapp_quote_pdf_v4_points_to_the_pdf.sql", import.meta.url),
+);
+
+// WhatsApp muestra el archivo arriba sin ícono (dueño, 2026-12-02: «no queda
+// claro dónde apretar»). La v4 es la v3 con un texto que dice dónde está.
+Deno.test("the quote v4 says where the PDF is and keeps the two-tap buttons", () => {
+  const v3 = defaultWhatsAppTemplates.find((item) => item.name === "taller_presupuesto_pdf_v3")!;
+  const v4 = defaultWhatsAppTemplates.find((item) => item.name === "taller_presupuesto_pdf_v4");
+  assert(v4, "taller_presupuesto_pdf_v4 is in the catalog");
+  assert(
+    v4.body.startsWith("Hola {{1}}, en la parte de arriba de este mensaje te dejamos el presupuesto") &&
+      v4.body.includes("Al tocar el PDF"),
+    "the text points to the PDF above the message",
+  );
+  assert(
+    JSON.stringify(v4.buttons) === JSON.stringify(v3.buttons) &&
+      JSON.stringify(v4.header) === JSON.stringify(v3.header) &&
+      JSON.stringify(v4.examples) === JSON.stringify(v3.examples) &&
+      v4.footer === v3.footer && v4.category === "UTILITY" && v4.language === "es_CL",
+    "everything else is the v3",
+  );
+  const asFormat = v4.body.replace(/\{\{\d+\}\}/g, "%s");
+  assert(quotePointsToPdf.includes(`'${asFormat}'`), `the migration writes «${asFormat}»`);
+  assert(
+    quotePointsToPdf.includes(
+      "when v_template in ('taller_presupuesto_pdf_v3', 'taller_presupuesto_pdf_v4')",
+    ),
+    "the database sends the v4 with review_quote too",
+  );
+});

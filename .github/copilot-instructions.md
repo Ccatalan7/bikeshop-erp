@@ -5502,6 +5502,8 @@ Where it is on:
 - It needs Meta's approval of the v3 as UTILITY. Without both, the v2 goes out as before, and cards already sent keep their behavior.
 - On 2026-12-02 only the owner's number was on.
 
+**The text says where the PDF is (20261202220000, `taller_presupuesto_pdf_v4`).** WhatsApp shows the attached PDF above the message as a plain strip with no icon. The owner: «no queda claro dónde apretar… quizás ese fue el problema que también tuvieron algunos clientes, que pensaron que no se había adjuntado». The same day a customer had written «No me llegó el PDF» and, a minute later, «Ahora sí», then approved with one tap. The v4 opens with «en la parte de arriba de este mensaje te dejamos el presupuesto…» and «Al tocar el PDF verás el detalle». The base prefers it as soon as Meta approves it; until then the v3 goes out. The PDF is still the place the customer has to find, so a notice with a file keeps saying where the file is.
+
 What is not done yet: the PDF still does not say which wheel or what each service includes, and the ERP's chat action «Enviar presupuesto» still sends its own card without the PDF.
 
 Pitfalls:
