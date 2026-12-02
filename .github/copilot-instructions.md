@@ -1719,6 +1719,22 @@ Therefore:
   `flutter clean`, by editor cache clearing, or by any repo-level target, so it
   is invisible to every other cleanup path in this document.
 
+#### Medido el 2026-12-02 (22 GB libres de 460)
+
+**Corrige lo del 2026-11-30:** Gradle 8.14 sí se usa. Es de otros proyectos
+del dueño en `~/Dev` (`stocksAPP` y `lifeVault` piden `gradle-8.14-all`). Dos
+días después de moverla ya estaba de vuelta (3,0 GB más la distribución), con
+cambios de ese mismo día. El emulador Android también cambió ese día
+(`userdata-qemu.img.qcow2`, 1 GB). No se mueven: los ocupa otro trabajo, y
+moverlos sólo obliga a bajar todo de nuevo. Antes de declarar ajena una caché,
+se busca quién la pide en `~/Dev/*/android/gradle/wrapper/` y se mira su
+fecha (`stat`).
+
+Del repo no había nada grande. `.dart_tool/flutter_build` pesaba 28 KB, la
+caché de pruebas 62 MB y la Papelera 64 MB (el dueño la había vaciado). Lo
+grande sigue siendo del dueño: los simuladores iOS (8,1 GB) y los worktrees de
+`.claude/worktrees` (6,4 GB).
+
 #### Medido el 2026-11-30 (16 GB libres de 460)
 
 La Papelera ya tenía 10 GB sin vaciar de rondas anteriores. Moverle más no

@@ -1103,6 +1103,17 @@ salió entero por `deploy_migration.sh`. Una escritura no se adelanta por el
 conector por esta causa: se espera y se reintenta el wrapper. Y en zsh de este
 Mac no existe `timeout`; un `timeout 60 query.sh …` no corre nada y no imprime
 nada, que se lee igual que el cuelgue.
+Se repitió el 2026-12-02: `psql` decía «Operation timed out» en las tres IP del
+pooler, en 5432 y en 6543, aunque HTTPS y SSH salían bien. Para descartar
+en un minuto un bloqueo de la IP o una caída de Supabase:
+`nc -z -G 5 aws-1-sa-east-1.pooler.supabase.com 5432` no conecta,
+`scripts/supabase_cli.sh network-bans get --project-ref <ref> --experimental`
+devuelve la lista vacía y `status.supabase.com` dice que todo opera normal. Eso
+es la red del Mac. Esa vez la causa fue el lugar: el dueño estaba en un café y
+esa red no deja pasar los puertos de Postgres («es el mismo error de siempre,
+que no estoy en la casa»). Lo arregla cambiar de red: con internet compartido
+desde su celular conectó al primer intento. Esperar no sirve. Se le dice apenas aparece el
+timeout, antes de investigar a Supabase. No se levanta un bloqueo que no existe.
 
 ## Credentials
 

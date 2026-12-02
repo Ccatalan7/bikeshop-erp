@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "mail",
+  "id": "mail-compose-field-keys",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/mail/widgets/compose_email_dialog.dart",
+      "sha256": "7af466c3c5a59a1727ea2708d8ec52ae9db03a5a651f3a247fe02af359e0ce41"
+    }
+  ]
+}

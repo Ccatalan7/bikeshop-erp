@@ -558,6 +558,29 @@ candidato (`find --label "<nombre>"`) y se toca el `find --label "Seleccionar
 producto"` de esa misma fila; o se escribe en el buscador del picker hasta que
 quede un solo botón.
 
+### Mandar un correo del negocio a un cliente (2026-12-02)
+
+El conector Gmail de la sesión abre el correo personal del dueño. El del negocio
+sale desde la app. `query.sh` no entrega el correo del cliente porque lo frena
+la guardia de datos personales: se lee en la ficha del pedido o del cliente,
+dentro de la app.
+
+```bash
+# «Correo» en la barra lateral no tiene identidad: se toca con un punto del shot actual.
+scripts/dev/app_control.sh tap --label "Redactar"
+scripts/dev/app_control.sh enter-text --key mail-compose-to --text "<correo>"
+scripts/dev/app_control.sh enter-text --key mail-compose-subject --text "<asunto>"
+scripts/dev/app_control.sh enter-text --key mail-compose-body --text "$(cat cuerpo.txt)"
+scripts/dev/app_control.sh read | grep -n "Desde\|Enviar · "   # Desde: contacto@vinabike.cl
+# Sólo después de mostrarle el texto al dueño y con su «envíalo»:
+scripts/dev/app_control.sh tap --label "Enviar"
+scripts/dev/app_control.sh read | grep "Correo enviado"
+```
+
+`enter-text` reemplaza el valor entero del campo y acepta saltos de línea y
+tildes. `type` escribe con el teclado del sistema y trae la app al frente,
+encima de lo que el dueño esté usando.
+
 ### Cambiarle el estado a un trabajo de prueba (2026-11-05)
 
 La tabla de Trabajos esconde los trabajos de prueba en todos sus filtros,

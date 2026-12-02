@@ -550,6 +550,7 @@ class _ComposeEmailDialogState extends State<ComposeEmailDialog> {
                           ),
                           Expanded(
                             child: TextFormField(
+                              key: const ValueKey('mail-compose-subject'),
                               controller: _subjectController,
                               decoration: const InputDecoration(
                                 isDense: true,
@@ -570,6 +571,7 @@ class _ComposeEmailDialogState extends State<ComposeEmailDialog> {
 
                       // Body
                       TextFormField(
+                        key: const ValueKey('mail-compose-body'),
                         controller: _bodyController,
                         decoration: const InputDecoration(
                           hintText: 'Escribe tu mensaje...',
