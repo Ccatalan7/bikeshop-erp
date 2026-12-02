@@ -13659,7 +13659,13 @@ class _ChatWindowState extends State<ChatWindow> {
         : Theme.of(context).colorScheme.surfaceContainerLow!;
 
     switch (actionType) {
+      // El presupuesto en dos toques (2026-12-02): la plantilla v3
+      // (`review_quote`) y el resumen que la confirma (`confirm_quote`) son
+      // el mismo presupuesto; el resumen se nombra a sí mismo mientras
+      // espera.
       case 'approve_quote':
+      case 'review_quote':
+      case 'confirm_quote':
         icon = Icons.description;
         if (status == 'accepted') {
           title = 'Presupuesto Aprobado';
@@ -13668,7 +13674,9 @@ class _ChatWindowState extends State<ChatWindow> {
           title = 'Presupuesto Rechazado';
           accentColor = VinabikeThemeRoles.of(context).danger.accent;
         } else {
-          title = 'Presupuesto Enviado';
+          title = actionType == 'confirm_quote'
+              ? 'Resumen para aprobar'
+              : 'Presupuesto Enviado';
           accentColor = VinabikeThemeRoles.of(context).warning.accent;
         }
         // Use darker shade for icon to ensure visibility on light green

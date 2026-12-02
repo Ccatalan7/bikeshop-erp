@@ -4459,6 +4459,29 @@ de nombres compuestos.
   aprobadas por Meta y con un trabajo que puede llevarlas: un presupuesto en
   cotización pendiente y vigente, con líneas y total, o una entrega con su
   comprobante; si no, sale la `_v2`.
+- **El presupuesto se aprueba en dos toques (2026-12-02, 20261202200000).**
+  Un toque aprobaba sin querer («aprietan el mensaje para ver el presupuesto
+  y sin querer marcan aprobado»). El dueño aprobó el lienzo «Presupuesto por
+  WhatsApp».
+
+  `taller_presupuesto_pdf_v3` lleva el PDF, la bici y el total, con «Revisar y
+  aprobar» y «Tengo una consulta».
+
+  «Revisar y aprobar» (`review_quote`) no toca la cotización. Manda un
+  resumen: una línea por línea del trabajo, con la rueda (de
+  `service_configuration_data.which_wheel` en un servicio) o el lado (de
+  `location_key` en un repuesto), la medida de la rueda y el precio. Termina
+  con el total y la fecha si el trabajo tiene plazo. Las notas del mecánico
+  no salen.
+
+  El resumen trae «Sí, apruebo», «Todavía no» y «Tengo una consulta»:
+  - Sólo «Sí, apruebo» aprueba, y marca aprobada también la tarjeta de la
+    plantilla.
+  - «Todavía no» contesta y deja el resumen abierto para aprobar después.
+
+  Sale donde `company_settings.workshop_quote_review_step` lo enciende: `on`,
+  o la lista de números de prueba. Además, Meta tiene que haber aprobado la
+  v3. Si no, sale la `_v2` como antes.
 - **Un aviso sale sólo con una plantilla de servicio (2026-11-07,
   20261107140000).** Meta dejó `taller_lista_v2` como MARKETING al crearla,
   aunque se pidió UTILITY: la categoría la pone Meta al revisar el texto y

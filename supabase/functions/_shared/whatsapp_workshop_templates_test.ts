@@ -206,3 +206,42 @@ Deno.test("the human-voice notices name the bike and the database writes their a
   const delivered = defaultWhatsAppTemplates.find((item) => item.name === "taller_entregada_pdf_v2")!;
   assert(delivered.header?.format === "DOCUMENT", "the receipt keeps its PDF");
 });
+
+const quoteReview = await Deno.readTextFile(
+  new URL("../../migrations/20261202200000_whatsapp_quote_review_step.sql", import.meta.url),
+);
+
+// El presupuesto en dos toques (dueño, 2026-12-02, lienzo «Presupuesto por
+// WhatsApp»): «Revisar y aprobar» sólo pide el resumen; aprueba «Sí, apruebo».
+// La base escribe en la bandeja el mismo cuerpo que Meta aprueba.
+Deno.test("the two-tap quote asks for the summary and the database writes its approved body", () => {
+  const quote = defaultWhatsAppTemplates.find((item) => item.name === "taller_presupuesto_pdf_v3");
+  assert(quote, "taller_presupuesto_pdf_v3 is in the catalog");
+  assert(quote.category === "UTILITY" && quote.language === "es_CL", "utility in es_CL");
+  assert(
+    quote.examples[1] === "Trek Marlin 7" && quote.examples[2] === "$59.990",
+    "{{2}} is the bike and {{3}} the total",
+  );
+  assert(quote.footer === workshopNoticeFooter, "the workshop footer");
+  assert(
+    quote.header?.format === "DOCUMENT" && quote.header.serverDocument === "workshop_notice",
+    "the quote keeps its PDF",
+  );
+  const [review, question] = quote.buttons ?? [];
+  assert(
+    quote.buttons?.length === 2 && review?.type === "QUICK_REPLY" &&
+      review.text === "Revisar y aprobar" && review.action === "review_quote",
+    "«Revisar y aprobar» asks for the summary instead of approving",
+  );
+  assert(
+    question?.type === "QUICK_REPLY" && question.text === "Tengo una consulta" &&
+      question.action === undefined,
+    "«Tengo una consulta» only answers",
+  );
+  const asFormat = quote.body.replace(/\{\{\d+\}\}/g, "%s");
+  assert(quoteReview.includes(`'${asFormat}'`), `the migration writes «${asFormat}»`);
+  assert(
+    quoteReview.includes("then 'review_quote' else 'approve_quote' end"),
+    "the database sends the v3 with review_quote",
+  );
+});

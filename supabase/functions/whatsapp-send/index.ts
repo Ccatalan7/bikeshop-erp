@@ -639,6 +639,25 @@ function actionNames(actionType: string) {
       negativeTitle: "Rechazar",
     };
   }
+  // El presupuesto en dos toques (2026-12-02): la plantilla v3 sólo pide el
+  // resumen (`review_quote`); el resumen es la tarjeta que aprueba
+  // (`approve_quote`) o deja para después (`defer_quote`). Ninguna rechaza.
+  if (actionType === "review_quote") {
+    return {
+      positiveAction: "review_quote",
+      negativeAction: "defer_quote",
+      positiveTitle: "Revisar y aprobar",
+      negativeTitle: "Todavía no",
+    };
+  }
+  if (actionType === "confirm_quote") {
+    return {
+      positiveAction: "approve_quote",
+      negativeAction: "defer_quote",
+      positiveTitle: "Sí, apruebo",
+      negativeTitle: "Todavía no",
+    };
+  }
   if (actionType === "confirm_delivery") {
     return {
       positiveAction: "confirm_delivery",
@@ -686,6 +705,23 @@ function buildActionInteractivePayload(
     positiveTitle,
     negativeTitle,
   } = actionNames(actionType);
+
+  // El resumen del presupuesto: «Sí, apruebo» arriba, después «Todavía no» y
+  // «Tengo una consulta» (`respuesta:1`, la misma que en la plantilla, que
+  // contesta `whatsapp_card_question_reply_v1`).
+  if (actionType === "confirm_quote") {
+    return {
+      type: "button",
+      body: { text: request.text ?? request.caption ?? "" },
+      action: {
+        buttons: [
+          { type: "reply", reply: { id: actionId(positiveAction), title: positiveTitle } },
+          { type: "reply", reply: { id: actionId(negativeAction), title: negativeTitle } },
+          { type: "reply", reply: { id: "respuesta:1", title: "Tengo una consulta" } },
+        ],
+      },
+    };
+  }
 
   return {
     type: "button",
@@ -1255,7 +1291,9 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
       return jsonResponse({ error: "Job, customer and conversation do not match" }, 403);
     }
     if (
-      requestBody.actionType === "approve_quote" &&
+      ["approve_quote", "review_quote", "confirm_quote"].includes(
+        String(requestBody.actionType ?? ""),
+      ) &&
       (String(job.quotation_status ?? "pending").toLowerCase() !== "pending" ||
         (job.quotation_valid_until &&
           new Date(String(job.quotation_valid_until)).getTime() < Date.now()))

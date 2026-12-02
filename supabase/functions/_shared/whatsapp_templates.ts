@@ -42,7 +42,8 @@ export type TemplateButtonDefinition =
     /// La acción del trabajo que dispara al tocarla: whatsapp-send le pone
     /// la clave de un solo uso de la tarjeta (`job:<id>:<acción>:<revisión>`)
     /// y `apply_whatsapp_job_action` la aplica. Sin acción, sólo responde.
-    action?: "approve_quote";
+    /// `review_quote` no aprueba: pide el resumen para confirmar.
+    action?: "approve_quote" | "review_quote";
   };
 
 export interface TemplateDefinition {
@@ -192,6 +193,15 @@ export const workshopQuotePdfV2TemplateName = "taller_presupuesto_pdf_v2";
 export const workshopReadyV4TemplateName = "taller_lista_v4";
 export const workshopDeliveredPdfV2TemplateName = "taller_entregada_pdf_v2";
 export const reviewRequestV3TemplateName = "resena_google_v3";
+
+/// El presupuesto que se aprueba en dos toques (dueño, 2026-12-02, lienzo
+/// «Presupuesto por WhatsApp»: «algunos aprietan el mensaje para ver el
+/// presupuesto y sin querer marcan aprobado… eso puede generar mucha
+/// desconfianza»). «Revisar y aprobar» no aprueba: manda el resumen con
+/// «Sí, apruebo», «Todavía no» y «Tengo una consulta», y sólo «Sí, apruebo»
+/// aprueba. Sale cuando `company_settings.workshop_quote_review_step` la
+/// enciende para el número del cliente (o para todos con `on`).
+export const workshopQuotePdfV3TemplateName = "taller_presupuesto_pdf_v3";
 
 /// El pie de todos los avisos con botón.
 export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
@@ -587,6 +597,36 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
     footer: workshopNoticeFooter,
     buttons: [
       { type: "QUICK_REPLY", text: "Aprobar presupuesto", action: "approve_quote" },
+      { type: "QUICK_REPLY", text: "Tengo una consulta" },
+    ],
+    allowCategoryChange: false,
+    header: {
+      format: "DOCUMENT",
+      acceptedContentTypes: ["application/pdf"],
+      sampleFilename: "presupuesto_PG-00671.pdf",
+      sampleLines: [
+        "Vinabike - Taller de bicicletas",
+        "Presupuesto PG-00671",
+        "Cambio de cassette 11-46: $39.990",
+        "Cadena 10 velocidades: $20.000",
+        "Total: $59.990",
+      ],
+      serverDocument: "workshop_notice",
+    },
+  },
+  {
+    // El texto del lienzo aprobado (2026-12-02): la bici, el total y el PDF
+    // con el detalle. «Revisar y aprobar» lleva la clave `review_quote`, que
+    // manda el resumen para confirmar; «Tengo una consulta», como en la v2.
+    name: workshopQuotePdfV3TemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, te dejamos el presupuesto para tu {{2}}: {{3}}, con el detalle de cada trabajo en el PDF. Revísalo con calma: si quieres cambiar algo o tienes alguna duda, cuéntanos por aquí y lo conversamos.",
+    examples: ["Camila", "Trek Marlin 7", "$59.990"],
+    footer: workshopNoticeFooter,
+    buttons: [
+      { type: "QUICK_REPLY", text: "Revisar y aprobar", action: "review_quote" },
       { type: "QUICK_REPLY", text: "Tengo una consulta" },
     ],
     allowCategoryChange: false,

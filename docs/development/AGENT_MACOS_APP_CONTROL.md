@@ -409,6 +409,26 @@ armazón, `showDialog`, `TargetPlatformVariant.only(TargetPlatform.macOS)` y
 `kind: PointerDeviceKind.mouse`) y se mira quién gana con
 `debugPrintGestureArenaDiagnostics = true`. Costó media ronda.
 
+### El VM service no evalúa código: lo del dueño va por un control (2026-12-02)
+
+Para crear en Meta la plantilla `taller_presupuesto_pdf_v3` con la sesión del
+dueño probé `evaluate` del VM service con
+`WhatsAppService().createTemplateInMeta(…)`. Respondió 113 «No compilation
+service available; cannot evaluate from source»: la sesión de
+`native_session.sh` no compila expresiones. Lo que necesita la sesión del dueño
+se hace por un control de la app. Si el control no existe, se agrega en la app
+y se recarga (`native_session.sh reload`).
+
+En este caso bastó sumar la v3 a `ownTemplateNames` del aviso «Presupuesto
+listo». Con eso, «Avisos y garantía» mostró «Crear plantillas en Meta», y un
+`tap --key workshop-notices-create-templates` la mandó a revisión.
+
+Esa página le vuelve a preguntar a Meta sólo al construirse, y tocar su ítem
+del menú no la reconstruye. Para refrescar `whatsapp_template_reviews` se abre
+otra página del mismo menú y se vuelve.
+
+Costo: una vuelta.
+
 ### `type` y `key` se caen solos; `enter-text` no (2026-08-21)
 
 `type` y `key` son los **únicos** subcomandos que salen por AppleScript

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "messaging",
+  "id": "whatsapp-quote-review-step",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "5957aa0563d7dff7bf5b7d052fff7f73a74f852900fa2e6161843dd1020ad0cd"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "707e28ae4c0eaa2e9db5d9e1c7386c1ab4b15e84666b78baf8990cd11eb685c4"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_customer_notice_service.dart",
+      "sha256": "069e8a8c801fcbbb7019727f590eeaabe2de7655eb2f1ec865b2eac2a39776fc"
+    }
+  ]
+}

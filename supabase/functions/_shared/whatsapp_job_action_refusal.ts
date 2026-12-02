@@ -45,6 +45,10 @@ const REASONS: ReadonlyArray<readonly [string, string]> = [
   ["La cotización venció", "El presupuesto estaba vencido."],
   ["El trabajo no es una cotización", "El trabajo ya no es un presupuesto."],
   [
+    "No se pudo preparar el resumen",
+    "No salió el resumen para aprobar: falta el nombre del cliente o de quien atiende el trabajo.",
+  ],
+  [
     "aún no está terminado para confirmar entrega",
     "El trabajo todavía no estaba terminado.",
   ],
@@ -78,6 +82,8 @@ const BUTTON_LABELS: Readonly<Record<string, string>> = {
   reject_quote: "Rechazar presupuesto",
   reject_budget: "Rechazar presupuesto",
   reject_estimate: "Rechazar presupuesto",
+  review_quote: "Revisar y aprobar",
+  defer_quote: "Todavía no",
   confirm_delivery: "Confirmar entrega",
   cancel_delivery: "Cancelar entrega",
 };

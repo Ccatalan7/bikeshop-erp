@@ -228,6 +228,16 @@ quedado sin despachar con el push ya hecho. La lista se restaura después de
 que `publish_macos_update.sh` y `publish_android_workflow.mjs` terminen, y
 mientras corren no se edita ningún archivo del checkout.
 
+**Trabajar mientras corren los publicadores (2026-12-02).** El de Mac tarda
+unos 40 minutos y al final hace `git add -A`, commit y push
+(`publish_macos_update.sh`): lo que esté a medias en la carpeta sale con él.
+Con la 1.0.69 en vuelo, el presupuesto en dos toques se escribió, se probó y
+se desplegó desde `git worktree add --detach ../bikeshop-erp-<tema> HEAD`
+(`flutter pub get --offline` una vez, con el SDK de `.fvm` de la carpeta
+principal). Terminados los publicadores, los archivos se copiaron a la carpeta
+principal, que seguía en el mismo `HEAD`, y la copia se quitó con
+`git worktree remove`. Ni la publicación ni el trabajo esperaron al otro.
+
 **Con otra sesión a medias en la misma carpeta (2026-11-21).** Otra sesión
 tenía 12 archivos sin commit, entre ellos código de la tienda y del núcleo. La
 base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:

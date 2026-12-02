@@ -5481,6 +5481,33 @@ Any new writer of message metadata keeps the two apart. The regression test is `
 
 **WhatsApp turns a quick-reply button off after the first tap (seen 2026-11-08).** On the owner's Android phone, «Aprobar presupuesto» went grey after one tap while «Tengo una consulta» stayed active. A customer therefore cannot repeat a tap the ERP lost or refused; the next step needs a new card. A new quote card needs a new job or a new quote notice, because `workshop_customer_notices_once` allows one notice of each kind per job and `quote_ready` goes out only while the job is in `ESPERANDO_APROBACION`. In the PG-00672 test, a refused tap therefore ended the test. I had told the owner to tap again on the same card, which was wrong.
 
+**The quote is approved in two taps (20261202200000, owner, 2026-12-02).**
+
+Why:
+- With the v2, «Aprobar presupuesto» approved at the first tap. «algunos aprietan el mensaje para ver el presupuesto y sin querer marcan aprobado… eso puede generar mucha desconfianza».
+- Many customers then wrote that they needed to review it first.
+- The owner kept approval in the chat, «pero mejor diseñado», and approved the Claude Design canvas «Presupuesto por WhatsApp» (`AKxpKrjghPj9fvpUuqEsWo`): «ok me parece bien».
+
+How it works:
+- `taller_presupuesto_pdf_v3` carries the PDF, the bike and the total, with «Revisar y aprobar» and «Tengo una consulta».
+- «Revisar y aprobar» is the `review_quote` action. It never touches the job. It queues the summary as an interactive `confirm_quote` card, child of the template card through `parent_card_message_id`.
+- The summary has one line per job line. It shows the wheel side from `service_configuration_data.which_wheel` on a service, the side from `location_key` on a part, plus the wheel size and the price. It ends with the total and «¿Confirmas que apruebas el presupuesto?». Mechanic notes never go out.
+- The summary has three buttons:
+  - «Sí, apruebo» (`approve_quote`) is the only tap that approves. It also marks the template card approved and answers with the total and the bike.
+  - «Todavía no» (`defer_quote`) answers and leaves the summary open.
+  - «Tengo una consulta» is `respuesta:1`, the same as on the template.
+
+Where it is on:
+- `company_settings.workshop_quote_review_step` decides it. `on` turns it on for everyone; otherwise it holds the test numbers, separated by commas.
+- It needs Meta's approval of the v3 as UTILITY. Without both, the v2 goes out as before, and cards already sent keep their behavior.
+- On 2026-12-02 only the owner's number was on.
+
+What is not done yet: the PDF still does not say which wheel or what each service includes, and the ERP's chat action «Enviar presupuesto» still sends its own card without the PDF.
+
+Pitfalls:
+- An empty summary (no customer name, or no one running the job) is a refusal the workshop sees, not a silent tap.
+- Lines saved in one statement share `created_at` and come out in id order. Real jobs are saved line by line.
+
 **Files outside the 24 h window go only in the document template (2026-09-29).** Meta refuses any file to someone who has not written in 24 h, and the only way around it is a template whose header carries the file. `documento_adjunto_v1` (es_CL, Utility) is that template: header DOCUMENT —Meta accepts only PDF there—, body «Hola {{1}}, te enviamos el documento adjunto desde Viñabike. Si tienes dudas, responde este mensaje.». Creating it requires an `example.header_handle`, which is not a URL: the template manager uploads a sample PDF it builds itself through Meta's Resumable Upload API (`POST /{app-id}/uploads` with Bearer, then `POST /{session}` with `Authorization: OAuth` and `file_offset: 0`, which returns `h`). The catalog, not the caller, decides that a template carries a file; `whatsapp-send` validates the reserved PDF, uploads it and builds the header, and `sync_bodies` skips header templates. In `ChatWindow`, when the window is closed and every pending file is a PDF, the send shows the exact text, the live Meta state and «Crear en Meta» if it does not exist yet; only `APPROVED` enables sending, each PDF is its own message and the composer text stays put because the template text is fixed. Any other file still waits for the greeting. The same state and «Crear en Meta» live at the foot of the «Mensajes WhatsApp» panel. An agent cannot submit a template to Meta by itself: `deploy_defaults` accepts an owner/admin/manager session or a `service_role` JWT, the function recognizes a server call only by decoding that JWT, the local secret key (`sb_secret_…`) is not one, and the legacy JWT must not be reused — so an owner action on Meta needs an in-app control, not a script. An IMAGE-header variant for photos would follow the same path and has not been created.
 
 Inventory products now have a live WhatsApp catalog sync in the product form's `Tienda Online` tab. The fields live on `products`: `is_whatsapp_catalog`, `whatsapp_catalog_title`, `whatsapp_catalog_description`, and `whatsapp_catalog_price`. Empty WhatsApp title/description/price values intentionally fall back to website/product data. Saving a product that is enabled for WhatsApp calls the authenticated `whatsapp-catalog-sync` Edge Function, which securely uses the server-side Meta token to create/update the product in the connected catalog. Saving after switching the toggle off removes the matching Meta product. The form must not claim a fully successful save when Meta rejects the sync: keep the form open and report that the ERP product was saved but WhatsApp sync failed. Never expose the Meta token to Flutter.

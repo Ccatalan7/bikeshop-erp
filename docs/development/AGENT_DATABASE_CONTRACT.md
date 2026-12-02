@@ -2623,3 +2623,14 @@ es `jsonb`. La de nóminas (`payroll_voucher_push_alert.sql`) sí corre en
 local, con `pg_net` de verdad, y el error salió en su primera corrida. El
 prefijo se compara con `left(to_jsonb(q) ->> 'body', 2) = '\x'`. Las dos
 pruebas lo usan desde ese día. Costo: una corrida.
+
+## `company_settings` guarda secretos: se lee la clave, no la tabla (2026-12-02)
+
+Para ver qué interruptores tenía el taller listé `key` y `value` de
+`company_settings`. La salida trajo `document_relay_token` entero. La tabla no
+está en `scripts/db/sensitive_tables.txt` porque también guarda los
+interruptores que los agentes leen (`workshop_notice_documents_enabled`,
+`workshop_quote_review_step`), así que la guardia no la frena.
+
+Se listan sólo las claves (`select key`). El valor se lee filtrando por una
+clave nombrada que no sea credencial.

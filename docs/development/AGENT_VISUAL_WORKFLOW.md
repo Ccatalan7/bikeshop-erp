@@ -653,6 +653,21 @@ avisos con las plantillas nuevas en 32 minutos:
   PG-00673 se armó así a las 19:52. Su tarjeta siguió `pending` después de que
   Meta la entregó, y el toque del dueño la aprobó a las 20:04, unos 10 segundos
   después de tocarlo.
+- **El presupuesto en dos toques se prueba con el número en la lista**
+  (2026-12-02). El número va en `company_settings.workshop_quote_review_step`.
+  La v3 tiene que estar `APPROVED` en `whatsapp_template_reviews` **antes** de
+  pasar el trabajo a «Esperando Aprobación». Si no, sale la v2 y ese trabajo
+  ya gastó su único aviso de presupuesto.
+
+  PG-00736 se armó por SQL, como trabajo de «Test» con una Trek 3500 nueva y
+  las líneas de un presupuesto real:
+  - Insertarlo directo no deja recibo de alta, así que no manda «Bici
+    recibida».
+  - Las líneas no llevan producto del catálogo, así que aprobarlo no reserva
+    stock.
+  - Las líneas de un mismo `insert` comparten `created_at` y salen en el orden
+    de su id. El orden del resumen se arregló corriendo `created_at` un segundo
+    por línea.
 
 **Cuándo sale cada aviso.**
 - Cada uno espera antes de salir (`workshop_notice_enqueue_internal`): recibido

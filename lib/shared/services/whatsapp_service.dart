@@ -360,8 +360,15 @@ class WhatsAppService {
   static const String workshopReadyV4TemplateName = 'taller_lista_v4';
   static const String workshopDeliveredPdfV2TemplateName =
       'taller_entregada_pdf_v2';
+
+  /// El presupuesto en dos toques (2026-12-02): «Revisar y aprobar» manda el
+  /// resumen y sólo «Sí, apruebo» aprueba. Sale donde
+  /// `company_settings.workshop_quote_review_step` lo enciende.
+  static const String workshopQuotePdfV3TemplateName =
+      'taller_presupuesto_pdf_v3';
   static const List<String> workshopNoticeTemplateNames = [
     workshopReceivedV3TemplateName,
+    workshopQuotePdfV3TemplateName,
     workshopQuotePdfV2TemplateName,
     workshopReadyV4TemplateName,
     workshopDeliveredPdfV2TemplateName,
@@ -398,13 +405,12 @@ class WhatsAppService {
   /// si no, su primer nombre, que es lo que se usa cuando nadie eligió.
   /// Antes el cliente iba con una regla de nombres compuestos que el servidor
   /// aplicaba otra vez: la vista previa decía «José Luis» y llegaba «José».
-  static String templateGreeting(String name, {required bool chosen}) =>
-      chosen
-          ? normalizeContactGreeting(name)
-          : contactGreetingName(
-              fullName: name,
-              style: ContactGreetingStyle.firstName,
-            );
+  static String templateGreeting(String name, {required bool chosen}) => chosen
+      ? normalizeContactGreeting(name)
+      : contactGreetingName(
+          fullName: name,
+          style: ContactGreetingStyle.firstName,
+        );
   static const List<WhatsAppTemplateOption> customerTemplateOptions = [
     WhatsAppTemplateOption(
       purpose: WhatsAppTemplatePurpose.firstContact,

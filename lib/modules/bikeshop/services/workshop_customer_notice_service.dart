@@ -30,8 +30,12 @@ enum WorkshopNoticeKind {
       WhatsAppService.workshopQuoteReadyV1TemplateName,
       'seguimiento_presupuesto_bicicleta',
     ],
+    // La v3, el presupuesto en dos toques (2026-12-02), también se crea
+    // desde aquí; sale sólo donde `workshop_quote_review_step` la enciende,
+    // así que la preferida sigue siendo la v2.
     ownTemplateNames: [
       WhatsAppService.workshopQuotePdfV2TemplateName,
+      WhatsAppService.workshopQuotePdfV3TemplateName,
       WhatsAppService.workshopQuoteReadyTemplateName,
     ],
   ),
