@@ -4481,7 +4481,85 @@ de nombres compuestos.
 
   Sale donde `company_settings.workshop_quote_review_step` lo enciende: `on`,
   o la lista de números de prueba. Además, Meta tiene que haber aprobado la
-  v3. Si no, sale la `_v2` como antes.
+  v3. Si no, sale la `_v2` como antes. **Encendido para todos el 2026-12-03**
+  (`on`), con la v4 aprobada: hasta ese día sólo lo recibía el número de
+  prueba del dueño, y los clientes seguían con la `_v2` de un toque.
+- **Un solo camino para enviar el presupuesto (2026-12-03, 20261203180000).**
+  Un mecánico avisó que «varios clientes dicen que tienen problemas al abrir
+  los presupuestos» y que había dos formas de mandarlos. El dueño: «tiene que
+  quedar unificado… no puede ser que una u otra forma sean distintas».
+
+  Eran distintas de verdad. El cambio a «Esperando aprobación» mandaba, cinco
+  minutos después, el aviso con el PDF. El chat tenía «Solicitudes al cliente
+  › Aprobación de presupuesto», que mandaba una tarjeta con «Por favor revisa
+  y responde el presupuesto de PG-…» y los botones «Rechazar» y «Aprobar»:
+  **sin PDF, sin líneas y sin total**. En las tres semanas anteriores salieron
+  16 avisos con PDF y 13 de esas tarjetas. 5 fallaron con 131047 (una tarjeta
+  no es una plantilla: necesita que el cliente haya escrito en 24 horas). En 4
+  de las 8 que llegaron el cliente escribió que no podía leerlo o que no le
+  aparecía ningún archivo, y dos aprobaron sin haber visto nada. El mecánico
+  la mandaba encima del aviso porque en el chat no se ve nada durante los
+  cinco minutos de espera.
+
+  Desde ese día hay **una orden**, `send_job_quote_v1(p_job_id,
+  p_conversation_id)`, para todo envío que pide una persona:
+  - Deja el aviso `quote_ready` de WhatsApp del trabajo y lo despacha en la
+    misma transacción con `workshop_notice_dispatch_whatsapp_internal`: la
+    misma plantilla, el mismo PDF y los mismos botones que el cambio de
+    estado. No existe otro armado del mensaje.
+  - Sigue habiendo una fila por trabajo y canal
+    (`workshop_customer_notices_once`). Si el aviso automático esperaba sus
+    cinco minutos, sale ése; si ya salió, la fila se vuelve a armar y sale de
+    nuevo con el presupuesto como está ahora, y la tarjeta anterior queda
+    reemplazada («superseded by a newer card»). El reenvío lleva su propia
+    clave (`workshop-notice:<id>:<intento>`). No reenvía antes de 2 minutos
+    del anterior (`sent_just_now`): tres toques seguidos son un mensaje.
+  - La fila guarda quién lo pidió (`requested_by`, `requested_at`). Con ese
+    dato el despacho no exige «Esperando aprobación» ni el horario de 9 a 21;
+    sí que el presupuesto siga pendiente y vigente. El aviso del cambio de
+    estado conserva sus reglas.
+  - Va al número del chat desde donde se pide, que tiene que ser del cliente
+    del trabajo (`conversation_mismatch`); sin chat, al celular de la ficha.
+  - No mira la preferencia de avisos del cliente: ésa apaga los avisos
+    automáticos, y esto lo pide una persona en la conversación.
+  - Contesta como la cola de WhatsApp cuando acepta un mensaje. Si no puede
+    salir, `ok: false` con el motivo en palabras del taller
+    (`job_quote_send_refusal_internal`): sin líneas, suma $0, ya aprobado,
+    rechazado, vencido, sin celular, chat de otro cliente.
+
+  En la app, la acción del chat se llama «Enviar presupuesto» y llama esa
+  orden (`ChatWindow._sendJobQuote` → `WhatsAppService.sendJobQuote`).
+  **La tarjeta sin PDF está retirada también en el servidor**: whatsapp-send
+  no la arma, y una versión anterior de la app que todavía la pide recibe
+  este mismo envío (`_shared/whatsapp_quote_send.ts`). El arreglo no espera a
+  que nadie actualice.
+
+  La plantilla «Presupuesto / aprobación» del selector de mensajes de
+  WhatsApp (`seguimiento_presupuesto_bicicleta`) pasó a llamarse «Recordar
+  presupuesto enviado»: no lleva el presupuesto, y con el nombre anterior se
+  mandó como si lo fuera («No me ha llegado el presupuesto»).
+- **Cada línea dice su rueda o su lado donde el cliente la lee (2026-12-03,
+  20261203180000).** Un cliente preguntó si le cobraban dos veces el mismo
+  servicio: eran dos enrayados, uno por rueda, y el PDF sólo decía nombre,
+  cantidad y precio. `job_line_side_internal` decide qué se dice, y lo usan
+  el PDF del presupuesto, el comprobante de entrega y el resumen de «Revisar
+  y aprobar»:
+  - La rueda de un servicio que la pregunta (`which_wheel` del asistente):
+    siempre. «Rueda delantera», «Rueda trasera», «Ambas ruedas».
+  - El lado de un repuesto (`location_key`): siempre. Sólo se le ofrecen los
+    lados en que de verdad puede ir.
+  - El lado del chip de un servicio sin esa pregunta: **sólo cuando el
+    presupuesto repite la línea**. El chip se ofrece en todo servicio, y en
+    los 90 días anteriores 4 de 31 líneas así eran un servicio de toda la
+    bici marcado «delantero» («Mantención Full», «Armado de bicicleta»). Dos
+    «Regulación de frenos» sí salen «Delantero» y «Trasero».
+
+  `job_line_customer_detail_internal` le suma la medida y los rayos («Rueda
+  trasera · 26" · 32H»). El detalle viaja como `detail` en cada línea, sólo
+  cuando existe; un comprobante emitido antes no lo tiene y se lee como
+  antes. El PDF del presupuesto nombra además el botón del mensaje con que
+  viaja (`approve_button`, de la plantilla del aviso): decía «Aprobar
+  presupuesto» bajo un mensaje cuyo botón es «Revisar y aprobar».
 - **Un aviso sale sólo con una plantilla de servicio (2026-11-07,
   20261107140000).** Meta dejó `taller_lista_v2` como MARKETING al crearla,
   aunque se pidió UTILITY: la categoría la pone Meta al revisar el texto y

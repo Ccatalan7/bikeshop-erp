@@ -556,6 +556,9 @@ class _ChatWindowState extends State<ChatWindow> {
   int _reviewingTemplateGeneration = 0;
   String? _activeComposerMenuName;
   bool _showAutomaticMessagesPanel = false;
+
+  /// «Enviar presupuesto» en viaje: un segundo toque no pide otro envío.
+  bool _sendingJobQuote = false;
   bool _showChatInfoPanel = false;
   String? _activeThreadRootMessageId;
   bool _alsoSendThreadReplyToChannel = false;
@@ -8455,20 +8458,21 @@ class _ChatWindowState extends State<ChatWindow> {
                             'Disponibles según el contexto ERP vinculado',
                           ),
                           const SizedBox(height: 8),
+                          // El mismo aviso que sale solo al poner
+                          // «Esperando aprobación»: el PDF con cada línea y
+                          // los botones para aprobar. Hasta el 2026-12-03 esta
+                          // acción mandaba una tarjeta sin PDF ni detalle.
                           if (smartActions.canRequestQuoteApproval)
                             _buildCommandActionTile(
-                              icon: Icons.assignment_turned_in_outlined,
+                              icon: Icons.request_quote_outlined,
                               color: const Color(0xFFD97706),
-                              title: 'Aprobación de presupuesto',
+                              title: 'Enviar presupuesto',
                               subtitle:
-                                  'Solicita aprobar o rechazar el presupuesto activo',
-                              badge: 'INTERACTIVO',
+                                  'El PDF con el detalle y los botones para aprobar',
+                              badge: 'PDF',
                               onTap: () {
                                 _removeComposerMenuOverlay(notify: true);
-                                _sendActionRequest(
-                                  parentContext,
-                                  'approve_quote',
-                                );
+                                unawaited(_sendJobQuote(parentContext));
                               },
                             ),
                           if (smartActions.canRequestPayment)
@@ -9093,8 +9097,65 @@ class _ChatWindowState extends State<ChatWindow> {
   }
 
   /// Send an action request message to the customer
+  /// «Enviar presupuesto»: el presupuesto del trabajo de este chat, igual a
+  /// como sale solo al poner «Esperando aprobación» (`send_job_quote_v1`).
+  /// La base decide si puede salir y contesta el motivo cuando no; no depende
+  /// del estado del trabajo ni de la ventana de 24 horas.
+  Future<void> _sendJobQuote(BuildContext context) async {
+    final smartActions = _smartActionCapabilities;
+    if (!smartActions.isEligibleCustomerConversation ||
+        !_isWhatsAppConversation ||
+        !smartActions.canRequestQuoteApproval) {
+      _showErrorSnackBar(
+        context,
+        smartActions.explanation ??
+            'El presupuesto se envía desde el WhatsApp del cliente del trabajo.',
+      );
+      return;
+    }
+    final jobId = _effectiveContextType == 'job' ? _effectiveContextId : null;
+    if (jobId == null) {
+      _showErrorSnackBar(
+        context,
+        'Este chat no está ligado a un trabajo con presupuesto.',
+      );
+      return;
+    }
+    // Un segundo toque mientras el primero viaja no pide otro envío.
+    if (_sendingJobQuote) return;
+    _sendingJobQuote = true;
+    try {
+      final result = await WhatsAppService().sendJobQuote(
+        jobId: jobId,
+        conversationId: widget.conversation.id,
+      );
+      if (!context.mounted) return;
+      if (result.sent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.sentMessage),
+            backgroundColor: VinabikeThemeRoles.of(context).success.accent,
+          ),
+        );
+      } else {
+        _showErrorSnackBar(
+          context,
+          result.message ?? JobQuoteSendResult.fallbackMessage,
+        );
+      }
+    } finally {
+      _sendingJobQuote = false;
+    }
+  }
+
+  /// Una solicitud de pago o una confirmación de entrega: una tarjeta con dos
+  /// botones. El presupuesto no va por aquí ([_sendJobQuote]).
   Future<void> _sendActionRequest(
       BuildContext context, String actionType) async {
+    if (actionType == 'approve_quote') {
+      await _sendJobQuote(context);
+      return;
+    }
     final smartActions = _smartActionCapabilities;
     if (!smartActions.isEligibleCustomerConversation) {
       _showErrorSnackBar(
@@ -9169,23 +9230,6 @@ class _ChatWindowState extends State<ChatWindow> {
 
     if (!context.mounted) return;
 
-    if (actionType == 'approve_quote' && jobId == null) {
-      _showErrorSnackBar(
-        context,
-        'La aprobación requiere un presupuesto de taller asociado, no una factura.',
-      );
-      return;
-    }
-
-    if (actionType == 'approve_quote' &&
-        (job == null || !job.isQuotationWorkflow)) {
-      _showErrorSnackBar(
-        context,
-        'El trabajo asociado no tiene un presupuesto pendiente de decisión.',
-      );
-      return;
-    }
-
     if (actionType == 'confirm_delivery' && jobId == null) {
       _showErrorSnackBar(
         context,
@@ -9205,12 +9249,6 @@ class _ChatWindowState extends State<ChatWindow> {
     // Build message content
     String content;
     switch (actionType) {
-      case 'approve_quote':
-        content =
-            'Por favor revisa y responde el ${job!.proposalDocumentLabelLower} de ${job.jobNumber}.';
-        actionTargetId = jobId;
-        actionKind = 'job';
-        break;
       case 'pay_now':
         content = amount != null
             ? 'Tienes un saldo pendiente de \$${amount.toStringAsFixed(0)}. Por favor procede con el pago.'
@@ -9261,12 +9299,8 @@ class _ChatWindowState extends State<ChatWindow> {
       _showWhatsAppResultSnackbar(
         context: context,
         deliveryMethod: receipt.deliveryMethod,
-        successMessage: actionType == 'approve_quote'
-            ? 'Presupuesto enviado por WhatsApp Cloud API'
-            : 'Solicitud enviada por WhatsApp Cloud API',
-        fallbackMessage: actionType == 'approve_quote'
-            ? 'WhatsApp abierto con el presupuesto prellenado'
-            : 'WhatsApp abierto con la solicitud prellenada',
+        successMessage: 'Solicitud enviada por WhatsApp Cloud API',
+        fallbackMessage: 'WhatsApp abierto con la solicitud prellenada',
       );
     } catch (e) {
       if (context.mounted) {

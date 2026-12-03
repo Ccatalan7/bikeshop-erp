@@ -27,6 +27,7 @@ class DeliveryWarrantyPdfLine {
   const DeliveryWarrantyPdfLine({
     required this.kind,
     required this.name,
+    this.detail,
     required this.quantity,
     this.jobBikeId,
   });
@@ -34,6 +35,13 @@ class DeliveryWarrantyPdfLine {
   /// `service`, `part` or `other`.
   final String kind;
   final String name;
+
+  /// Which wheel or side, as on the quote: «Rueda trasera · 26" · 32H». Null
+  /// on a receipt issued before 2026-12-03 or on a line that says nothing.
+  final String? detail;
+
+  /// «Enrayado + centrado · Rueda trasera · 26" · 32H».
+  String get label => detail == null ? name : '$name · $detail';
   final double quantity;
   final String? jobBikeId;
 
@@ -193,6 +201,7 @@ class DeliveryWarrantyPdfInput {
             DeliveryWarrantyPdfLine(
               kind: _text(line['kind']) ?? 'other',
               name: name,
+              detail: _text(line['detail']),
               quantity: (line['quantity'] as num?)?.toDouble() ?? 1,
               jobBikeId: _text(line['job_bike_id']),
             ),
@@ -796,7 +805,7 @@ List<pw.Widget> _work(DeliveryWarrantyPdfInput document) {
       widgets.add(_sectionTitle('Trabajo realizado'));
       widgets.add(pw.SizedBox(height: 6));
       for (final line in done) {
-        widgets.add(_bulletRow(line.name, trailing: line.quantityLabel));
+        widgets.add(_bulletRow(line.label, trailing: line.quantityLabel));
       }
       if (performed != null) widgets.add(_bulletRow(performed));
     }
@@ -807,7 +816,7 @@ List<pw.Widget> _work(DeliveryWarrantyPdfInput document) {
       widgets.add(_sectionTitle('Repuestos instalados'));
       widgets.add(pw.SizedBox(height: 6));
       for (final line in parts) {
-        widgets.add(_bulletRow(line.name, trailing: line.quantityLabel));
+        widgets.add(_bulletRow(line.label, trailing: line.quantityLabel));
       }
     }
   }

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "messaging-one-way-to-send-the-quote",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "El presupuesto se envía de una sola forma",
+  "summary": "En el chat, «Enviar presupuesto» manda lo mismo que sale solo al poner «Esperando aprobación»: el PDF con el detalle y los botones para aprobar. Ya no existe la tarjeta sin PDF, y cada línea del PDF dice su rueda o su lado.",
+  "items": [
+    "«Enviar presupuesto» en el chat del cliente manda el PDF con el detalle y los botones para aprobar, también si el cliente lleva más de un día sin escribir.",
+    "Si el presupuesto cambió, se envía de nuevo desde el mismo botón. Cuando no puede salir, el chat dice por qué: sin líneas, ya aprobado, vencido o sin celular.",
+    "El PDF del presupuesto y el comprobante de entrega dicen la rueda o el lado de cada trabajo: dos enrayados ya no parecen una línea cobrada dos veces."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "73b68468d78082d03c3a3cb98677f73ca32a5cd93dc55c4e37ad159d7089df81"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "60e02a8e630b6b1a69101c9857e71796064ed40a458f473da74c9f13919259d4"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_send_receipt.dart",
+      "sha256": "c75beceb23af24f2172f54e877a9e18dbba7d2a66a581dee3a3bbfec5dedc854"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart",
+      "sha256": "089b0f9e581dd857dcdb72334537be07ac09290ec504297b2b3d50a0b2cfd5ea"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart",
+      "sha256": "740d52aa3cebabe90681265988c7efcafd46d17c581612dd01502245f943eace"
+    }
+  ]
+}

@@ -1170,6 +1170,43 @@ El contrato completo de esta revisión está en
 `BIKE_WORKSHOP_MASTER_SCHEMA.md`, «Claude en los chats: actúa solo y conoce el
 ERP».
 
+### Lo que recibe el cliente se arregla contando todos los caminos que lo mandan (2026-12-03)
+
+El 2026-12-02 se rehízo el presupuesto por WhatsApp (dos toques, texto que
+dice dónde está el PDF) sobre el aviso que sale solo al poner «Esperando
+aprobación», y se dio por arreglado. El chat tenía **otro camino** para lo
+mismo, «Aprobación de presupuesto», que mandaba una tarjeta con dos botones y
+sin PDF, líneas ni total. Nadie lo miró. Al día siguiente un mecánico reclamó
+que los clientes no podían abrir los presupuestos, y el dueño creía que ya
+estaba resuelto. En las tres semanas anteriores habían salido 16 avisos con
+PDF y 13 de esas tarjetas; en 4 de las 8 que llegaron el cliente escribió que
+no podía leerlo, y dos aprobaron sin ver nada. Costó una ronda entera más.
+
+Antes de tocar cómo le llega algo a un cliente (un presupuesto, un aviso, un
+cobro, un documento):
+
+1. **Se cuentan los caminos en producción, no en el código.** Los mensajes
+   salientes de las últimas semanas, agrupados por tipo, plantilla y origen
+   (`messages.type`, `metadata.template_name`, `metadata.source`,
+   `metadata.action_type`). Un camino que el código casi no nombra puede ser
+   la mitad de los envíos.
+2. **Se lee lo que contestó el cliente** a cada camino. «No puedo leerlo»,
+   «no me aparece ningún archivo» y un «aprobar» seguido de «rechazar» son la
+   medida; el estado `delivered` no dice nada de eso.
+3. **Queda un solo dueño.** Los demás caminos lo llaman; ninguno arma su
+   propio mensaje. Aquí, `send_job_quote_v1` despacha el mismo aviso que el
+   cambio de estado.
+4. **El camino viejo se retira también en el servidor.** Las apps instaladas
+   se actualizan cuando quieren: si sólo se cambia el botón, la versión
+   anterior sigue mandando lo de antes. La función que lo recibía lo convierte
+   en el camino nuevo o lo rechaza.
+5. **Por qué la gente usaba el otro camino es parte del arreglo.** El aviso
+   automático espera cinco minutos y en el chat no se ve nada mientras tanto:
+   por eso mandaban la tarjeta encima. El envío a pedido sale al tiro.
+6. **Lo que se le reporta al dueño dice a quién le llega.** «Construido» y
+   «encendido sólo para tu número» no es lo mismo que «los clientes ya lo
+   reciben»; ayer se reportó lo primero y él entendió lo segundo.
+
 ## Agent-Driven App Verification (macOS, iOS Simulator, Design)
 
 The fast verification loop is the **native macOS debug session**, not the

@@ -238,6 +238,32 @@ void main() {
         'Cubre la mano de obra de este servicio.');
   });
 
+  test('a line says its wheel or side, as on the quote', () {
+    // The receipt froze its lines without the wheel until 2026-12-03: an
+    // older one reads as before.
+    final document = DeliveryWarrantyPdfInput.fromProjection(
+      _projection(
+        lines: [
+          {
+            'kind': 'service',
+            'name': 'Enrayado + centrado',
+            'detail': 'Rueda trasera · 26" · 32H',
+            'quantity': 1,
+          },
+          {'kind': 'part', 'name': 'Disco de freno 160 mm', 'detail': 'Delantero'},
+          {'kind': 'service', 'name': 'Regulación de cambios', 'quantity': 1},
+        ],
+      ),
+    )!;
+    expect([
+      for (final line in document.lines) line.label
+    ], [
+      'Enrayado + centrado · Rueda trasera · 26" · 32H',
+      'Disco de freno 160 mm · Delantero',
+      'Regulación de cambios',
+    ]);
+  });
+
   test('a shop without service warranty says so', () {
     final document =
         DeliveryWarrantyPdfInput.fromProjection(_projection(serviceDays: 0))!;

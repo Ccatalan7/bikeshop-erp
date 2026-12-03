@@ -22,6 +22,11 @@ import {
   durableWhatsAppSendReceipt,
   whatsappProviderFailureHttpStatus,
 } from "../_shared/whatsapp_send_receipts.ts";
+import {
+  isLegacyQuoteCard,
+  legacyQuoteCardAnswer,
+  legacyQuoteCardArguments,
+} from "../_shared/whatsapp_quote_send.ts";
 import { normalizeWhatsAppTemplateGreeting } from "../_shared/whatsapp_template_greeting.ts";
 import {
   templateMediaHeader,
@@ -1057,6 +1062,33 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
   }
 
   logTiming("tenant_resolved");
+
+  // La tarjeta «Aprobación de presupuesto» sin PDF está retirada
+  // (`whatsapp_quote_send.ts`). Quien todavía la pide —una versión anterior
+  // de la app— recibe el envío único del presupuesto: la misma plantilla, el
+  // mismo PDF y los mismos botones que el aviso de «Esperando aprobación»,
+  // firmado por quien lo pidió. Por la cola no llega nunca; si llegara, no
+  // se arma.
+  if (isLegacyQuoteCard(requestBody)) {
+    const quoteArguments = legacyQuoteCardArguments(requestBody);
+    if (outbox || !quoteArguments) {
+      return jsonResponse({
+        error: "La tarjeta de presupuesto sin documento ya no se envía.",
+        code: "quote_card_retired",
+        retry_safe: false,
+      }, 409);
+    }
+    const { data: quoteResult, error: quoteError } = await callerClient.rpc(
+      "send_job_quote_v1",
+      quoteArguments,
+    );
+    if (quoteError) {
+      console.error("❌ [WHATSAPP-SEND] Quote send failed", quoteError);
+    }
+    logTiming("quote_send_resolved");
+    const answer = legacyQuoteCardAnswer(quoteResult, quoteError);
+    return jsonResponse(answer.body, answer.status);
+  }
   // Housekeeping of yesterday's abandoned reservations has nothing to do
   // with this message: it ran serially on every send (a lookup plus up to 25
   // updates and object removals) before the send was even authorised. It now

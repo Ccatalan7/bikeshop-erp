@@ -129,3 +129,85 @@ bool isUnsafeWhatsAppManualFallback(Object? data) {
       data['outcome_unknown'] == true ||
       data['retry_safe'] == false;
 }
+
+/// What `send_job_quote_v1` answered: the workshop quote went out to the
+/// customer by WhatsApp, or the reason it could not, in the workshop's words.
+///
+/// It is the one way to send a quote on a person's request (2026-12-03). The
+/// chat's old «Aprobación de presupuesto» sent a card with two buttons and no
+/// PDF, lines or total; customers approved blind or wrote that they could not
+/// read it. This send is the notice of «Esperando aprobación» itself: same
+/// template, PDF and buttons.
+class JobQuoteSendResult {
+  const JobQuoteSendResult._({
+    required this.sent,
+    required this.resent,
+    required this.outcomeUnknown,
+    this.reason,
+    this.message,
+    this.messageId,
+  });
+
+  /// The answer could not be read: the send may or may not have happened.
+  /// The database never sends the same quote twice within two minutes, so
+  /// looking at the chat and trying again is safe.
+  const JobQuoteSendResult.unknown()
+      : this._(
+          sent: false,
+          resent: false,
+          outcomeUnknown: true,
+          reason: 'outcome_unknown',
+          message: unknownMessage,
+        );
+
+  /// The database rejected the caller, or the request never got an answer
+  /// that says the quote went out.
+  const JobQuoteSendResult.refused(String message, {String? reason})
+      : this._(
+          sent: false,
+          resent: false,
+          outcomeUnknown: false,
+          reason: reason,
+          message: message,
+        );
+
+  factory JobQuoteSendResult.fromResponse(Object? data) {
+    if (data is! Map) return const JobQuoteSendResult.unknown();
+    final messageId = data['message_id']?.toString().trim() ?? '';
+    if (data['ok'] == true && data['accepted'] == true && messageId.isNotEmpty) {
+      return JobQuoteSendResult._(
+        sent: true,
+        resent: data['resent'] == true,
+        outcomeUnknown: false,
+        messageId: messageId,
+      );
+    }
+    final message = data['message']?.toString().trim() ?? '';
+    return JobQuoteSendResult.refused(
+      message.isEmpty ? fallbackMessage : message,
+      reason: data['reason']?.toString(),
+    );
+  }
+
+  static const fallbackMessage = 'No se pudo enviar el presupuesto.';
+  static const unknownMessage =
+      'No pudimos confirmar el envío. Mira el chat antes de enviarlo de nuevo.';
+
+  final bool sent;
+
+  /// The customer already had this job's quote: this is a newer one.
+  final bool resent;
+  final bool outcomeUnknown;
+
+  /// The database's code: `no_lines`, `quote_approved`, `sent_just_now`…
+  final String? reason;
+
+  /// Why it did not go out, to show as it comes. Null when it went out.
+  final String? message;
+  final String? messageId;
+
+  /// What the chat says when it went out.
+  String get sentMessage => resent
+      ? 'Presupuesto enviado de nuevo, con el PDF como está ahora'
+      : 'Presupuesto enviado por WhatsApp, con el PDF y los botones para aprobar';
+}

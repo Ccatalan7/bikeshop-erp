@@ -100,4 +100,70 @@ void main() {
     expect(tokenFailure.errorRequiresServerFix, isTrue);
     expect(windowFailure.errorRequiresCustomerReply, isTrue);
   });
+
+  group('the one way to send a workshop quote', () {
+    test('an accepted send is read like any queued message', () {
+      final result = JobQuoteSendResult.fromResponse({
+        'ok': true,
+        'accepted': true,
+        'queued': true,
+        'retry_safe': false,
+        'external_status': 'queued',
+        'message_id': 'database-message',
+        'template_name': 'taller_presupuesto_pdf_v4',
+        'resent': false,
+      });
+      expect(result.sent, isTrue);
+      expect(result.resent, isFalse);
+      expect(result.outcomeUnknown, isFalse);
+      expect(result.messageId, 'database-message');
+      expect(result.message, isNull);
+      expect(result.sentMessage,
+          'Presupuesto enviado por WhatsApp, con el PDF y los botones para aprobar');
+    });
+
+    test('a newer quote for the same job says it went again', () {
+      final result = JobQuoteSendResult.fromResponse({
+        'ok': true,
+        'accepted': true,
+        'message_id': 'database-message-2',
+        'resent': true,
+      });
+      expect(result.sent, isTrue);
+      expect(result.resent, isTrue);
+      expect(result.sentMessage,
+          'Presupuesto enviado de nuevo, con el PDF como está ahora');
+    });
+
+    test('a refusal shows the database reason as it comes', () {
+      final result = JobQuoteSendResult.fromResponse({
+        'ok': false,
+        'accepted': false,
+        'retry_safe': false,
+        'reason': 'no_lines',
+        'message': 'El presupuesto todavía no tiene trabajos ni repuestos.',
+      });
+      expect(result.sent, isFalse);
+      expect(result.outcomeUnknown, isFalse);
+      expect(result.reason, 'no_lines');
+      expect(result.message,
+          'El presupuesto todavía no tiene trabajos ni repuestos.');
+    });
+
+    test('an accepted answer without its message is not a send', () {
+      final result =
+          JobQuoteSendResult.fromResponse({'ok': true, 'accepted': true});
+      expect(result.sent, isFalse);
+      expect(result.message, JobQuoteSendResult.fallbackMessage);
+    });
+
+    test('an unreadable answer is unknown, never a send nor a refusal', () {
+      for (final data in <Object?>[null, 'ok', 12, const <Object?>[]]) {
+        final result = JobQuoteSendResult.fromResponse(data);
+        expect(result.sent, isFalse);
+        expect(result.outcomeUnknown, isTrue);
+        expect(result.message, JobQuoteSendResult.unknownMessage);
+      }
+    });
+  });
 }

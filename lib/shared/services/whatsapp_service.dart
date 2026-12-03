@@ -464,8 +464,12 @@ class WhatsAppService {
     WhatsAppTemplateOption(
       purpose: WhatsAppTemplatePurpose.quoteFollowUp,
       key: 'quote_follow_up',
-      label: 'Presupuesto / aprobación',
-      description: 'Pide respuesta sobre presupuesto, aprobación o pendiente.',
+      // No lleva el presupuesto: sólo pide la respuesta de uno ya enviado.
+      // Con el nombre anterior («Presupuesto / aprobación») se mandó como si
+      // fuera el presupuesto y el cliente contestó que no le había llegado
+      // (2026-11-30). El presupuesto sale con «Enviar presupuesto».
+      label: 'Recordar presupuesto enviado',
+      description: 'Pide respuesta sobre un presupuesto que ya se le envió.',
       defaultTemplateName: 'seguimiento_presupuesto_bicicleta',
       defaultLanguage: firstContactTemplateLanguage,
       templateNameSettingKey: 'whatsapp_quote_follow_up_template_name',
@@ -1944,6 +1948,41 @@ Viña Bike
     };
   }
 
+  /// Sends the workshop quote of [jobId] to its customer: the notice of
+  /// «Esperando aprobación» itself — the approved template, the PDF with each
+  /// line and the buttons to approve — now, whatever the job's status or the
+  /// customer's last 24 hours (`send_job_quote_v1`, 20261203180000).
+  ///
+  /// [conversationId] is the chat it is asked from: the quote goes to that
+  /// chat's number, which must be the job's customer. Without it, to the
+  /// mobile on the customer's file. It is the only way the app sends a quote.
+  Future<JobQuoteSendResult> sendJobQuote({
+    required String jobId,
+    String? conversationId,
+  }) async {
+    try {
+      final data = await _client.rpc(
+        'send_job_quote_v1',
+        params: {'p_job_id': jobId, 'p_conversation_id': conversationId},
+      );
+      return JobQuoteSendResult.fromResponse(data);
+    } on PostgrestException catch (error) {
+      // A rejection is atomic: nothing went out.
+      debugPrint('❌ [WhatsAppService] quote_send_rejected code=${error.code}');
+      return JobQuoteSendResult.refused(
+        error.code == '42501'
+            ? 'Tu usuario no puede enviar mensajes por WhatsApp.'
+            : JobQuoteSendResult.fallbackMessage,
+        reason: error.code,
+      );
+    } catch (error) {
+      debugPrint('❌ [WhatsAppService] quote_send_unconfirmed $error');
+      return const JobQuoteSendResult.unknown();
+    }
+  }
+
+  /// A payment request or a delivery confirmation: a card with two buttons.
+  /// A quote never goes this way: see [sendJobQuote].
   Future<WhatsAppSendReceipt> sendInteractiveAction({
     BuildContext? context,
     required String customerPhone,

@@ -13,6 +13,7 @@ class JobQuotePdfLine {
   const JobQuotePdfLine({
     required this.kind,
     required this.name,
+    this.detail,
     required this.quantity,
     required this.unitPrice,
     required this.total,
@@ -21,6 +22,12 @@ class JobQuotePdfLine {
   /// `service`, `part` or `other`.
   final String kind;
   final String name;
+
+  /// Which wheel or side the line is for, as the mechanic marked it: «Rueda
+  /// trasera · 26" · 32H», «Delantero». Two wheel builds on one quote are two
+  /// lines with the same name and price; without this the customer reads one
+  /// charged twice (2026-12-03). Null when the line says nothing.
+  final String? detail;
   final double quantity;
   final double unitPrice;
   final double total;
@@ -65,6 +72,7 @@ class JobQuotePdfInput {
     required this.subtotal,
     required this.discount,
     required this.total,
+    this.approveButton,
   });
 
   /// Null when [value] is not a quote to draw (no number or no lines).
@@ -89,6 +97,7 @@ class JobQuotePdfInput {
           JobQuotePdfLine(
             kind: _text(line['kind']) ?? 'other',
             name: name,
+            detail: _text(line['detail']),
             quantity: _amount(line['quantity'], fallback: 1),
             unitPrice: _amount(line['unit_price']),
             total: _amount(line['total']),
@@ -114,6 +123,7 @@ class JobQuotePdfInput {
       subtotal: _amount(value['subtotal']),
       discount: _amount(value['discount']),
       total: _amount(value['total']),
+      approveButton: _text(value['approve_button']),
     );
   }
 
@@ -143,6 +153,11 @@ class JobQuotePdfInput {
   final double discount;
   final double total;
 
+  /// The button of the WhatsApp message this PDF travels with («Revisar y
+  /// aprobar», «Aprobar presupuesto»): the database knows which template it
+  /// sent (`workshop_notice_document_v1`). Null when it does not say.
+  final String? approveButton;
+
   /// What the customer sees in the chat: «Presupuesto PG-00671.pdf».
   String get fileName =>
       'Presupuesto ${jobNumber.replaceAll(RegExp(r'[^0-9A-Za-z-]'), '_')}.pdf';
@@ -156,11 +171,18 @@ class JobQuotePdfInput {
         : value[0].toUpperCase() + value.substring(1);
   }
 
-  /// How to approve it, in the words of the WhatsApp message it travels with.
-  static const howToApprove =
-      'Toca «Aprobar presupuesto» en el mensaje de WhatsApp o respóndenos por '
-      'ahí. Empezamos apenas lo apruebes; si algo cambia al trabajar, te '
-      'consultamos antes.';
+  /// How to approve it, naming the button of the message it travels with.
+  /// A PDF that said «Aprobar presupuesto» under a message whose button says
+  /// «Revisar y aprobar» sent the customer looking for a button that is not
+  /// there.
+  String get howToApprove {
+    final button = approveButton;
+    final how = button == null
+        ? 'Apruébalo desde el mensaje de WhatsApp o respóndenos por ahí.'
+        : 'Toca «$button» en el mensaje de WhatsApp o respóndenos por ahí.';
+    return '$how Empezamos apenas lo apruebes; si algo cambia al trabajar, te '
+        'consultamos antes.';
+  }
 
   /// «¿Dudas? Escríbenos a … o al …», with what the store publishes.
   String? get contactLine {
@@ -526,20 +548,42 @@ pw.Widget _lineCell(JobQuotePdfLine line) {
           ),
         ),
         pw.SizedBox(height: 5),
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-          decoration: pw.BoxDecoration(
-            color: surface,
-            borderRadius: pw.BorderRadius.circular(2),
-          ),
-          child: pw.Text(
-            line.kindLabel,
-            style: pw.TextStyle(
-              color: ink,
-              fontSize: 7.5,
-              fontWeight: pw.FontWeight.bold,
+        // The kind, and next to it the wheel or the side when the line has
+        // one: what tells two lines with the same name apart.
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 2.5,
+              ),
+              decoration: pw.BoxDecoration(
+                color: surface,
+                borderRadius: pw.BorderRadius.circular(2),
+              ),
+              child: pw.Text(
+                line.kindLabel,
+                style: pw.TextStyle(
+                  color: ink,
+                  fontSize: 7.5,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
             ),
-          ),
+            if (line.detail case final detail?) ...[
+              pw.SizedBox(width: 7),
+              pw.Expanded(
+                child: pw.Text(
+                  detail,
+                  style: const pw.TextStyle(
+                    color: storeDocumentInk,
+                    fontSize: 8.5,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     ),
@@ -666,7 +710,7 @@ pw.Widget _nextStep(JobQuotePdfInput quote) {
       ),
       pw.SizedBox(height: 5),
       pw.Text(
-        JobQuotePdfInput.howToApprove,
+        quote.howToApprove,
         style: const pw.TextStyle(
           color: storeDocumentInk,
           fontSize: 10,
