@@ -4528,7 +4528,9 @@ de nombres compuestos.
     rechazado, vencido, sin celular, chat de otro cliente.
 
   En la app, la acción del chat se llama «Enviar presupuesto» y llama esa
-  orden (`ChatWindow._sendJobQuote` → `WhatsAppService.sendJobQuote`).
+  orden (`ChatWindow._sendJobQuote` → `WhatsAppService.sendJobQuote`). Dice
+  de qué trabajo es («El de PG-00123…»): el chat de un cliente toma el
+  trabajo de su contexto, y un cliente puede tener dos abiertos.
   **La tarjeta sin PDF está retirada también en el servidor**: whatsapp-send
   no la arma, y una versión anterior de la app que todavía la pide recibe
   este mismo envío (`_shared/whatsapp_quote_send.ts`). El arreglo no espera a

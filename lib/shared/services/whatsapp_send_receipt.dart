@@ -207,7 +207,15 @@ class JobQuoteSendResult {
   final String? messageId;
 
   /// What the chat says when it went out.
-  String get sentMessage => resent
-      ? 'Presupuesto enviado de nuevo, con el PDF como está ahora'
-      : 'Presupuesto enviado por WhatsApp, con el PDF y los botones para aprobar';
+  String get sentMessage => sentMessageFor(null);
+
+  /// The same, naming the job when the chat knows it: a customer with two
+  /// open jobs has one chat, and the sender must see which quote went out.
+  String sentMessageFor(String? jobNumber) {
+    final number = jobNumber?.trim() ?? '';
+    final quote = number.isEmpty ? 'Presupuesto' : 'Presupuesto de $number';
+    return resent
+        ? '$quote enviado de nuevo, con el PDF como está ahora'
+        : '$quote enviado por WhatsApp, con el PDF y los botones para aprobar';
+  }
 }

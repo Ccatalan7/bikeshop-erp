@@ -8380,10 +8380,12 @@ class _ChatWindowState extends State<ChatWindow> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // La franja es oscura en los dos temas: con el
+                        // color del tema, el título no se leía en claro.
                         Text(
                           headerTitle,
                           style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: Colors.white,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -8401,10 +8403,10 @@ class _ChatWindowState extends State<ChatWindow> {
                     IconButton(
                       tooltip: 'Volver',
                       visualDensity: VisualDensity.compact,
-                      icon: Icon(
+                      icon: const Icon(
                         Icons.arrow_back,
                         size: 18,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        color: Colors.white,
                       ),
                       onPressed: () {
                         setState(() => _showAutomaticMessagesPanel = false);
@@ -8467,8 +8469,11 @@ class _ChatWindowState extends State<ChatWindow> {
                               icon: Icons.request_quote_outlined,
                               color: const Color(0xFFD97706),
                               title: 'Enviar presupuesto',
-                              subtitle:
-                                  'El PDF con el detalle y los botones para aprobar',
+                              // Un cliente con dos trabajos abiertos tiene un
+                              // solo chat: se dice de cuál es.
+                              subtitle: _contextJobNumber == null
+                                  ? 'El PDF con el detalle y los botones para aprobar'
+                                  : 'El de $_contextJobNumber: PDF con el detalle y botones para aprobar',
                               badge: 'PDF',
                               onTap: () {
                                 _removeComposerMenuOverlay(notify: true);
@@ -9097,6 +9102,16 @@ class _ChatWindowState extends State<ChatWindow> {
   }
 
   /// Send an action request message to the customer
+  /// «PG-00123»: el trabajo al que apunta este chat, cuando se conoce su
+  /// número. El chat de un cliente toma el trabajo de su contexto.
+  String? get _contextJobNumber {
+    final hint = widget.conversation.contextHint;
+    if (_effectiveContextType != 'job' || hint?.jobId == null) return null;
+    if (hint!.jobId != _effectiveContextId) return null;
+    final number = hint.jobNumber?.trim() ?? '';
+    return number.isEmpty ? null : number;
+  }
+
   /// «Enviar presupuesto»: el presupuesto del trabajo de este chat, igual a
   /// como sale solo al poner «Esperando aprobación» (`send_job_quote_v1`).
   /// La base decide si puede salir y contesta el motivo cuando no; no depende
@@ -9133,7 +9148,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (result.sent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.sentMessage),
+            content: Text(result.sentMessageFor(_contextJobNumber)),
             backgroundColor: VinabikeThemeRoles.of(context).success.accent,
           ),
         );

@@ -20,7 +20,7 @@
   "evidence": [
     {
       "path": "lib/modules/messaging/widgets/chat_window.dart",
-      "sha256": "73b68468d78082d03c3a3cb98677f73ca32a5cd93dc55c4e37ad159d7089df81"
+      "sha256": "342df688b1d42018137b9292754354a29ceeaf6aa518f89bef4490418ccecb54"
     },
     {
       "path": "lib/shared/services/whatsapp_service.dart",
@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/shared/services/whatsapp_send_receipt.dart",
-      "sha256": "c75beceb23af24f2172f54e877a9e18dbba7d2a66a581dee3a3bbfec5dedc854"
+      "sha256": "bf99cb85106090e474c2b60bcb084ce2ade371de1f2eef1a665712f713169c2e"
     },
     {
       "path": "packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart",

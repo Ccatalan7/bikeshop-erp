@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:vinabike_erp/modules/messaging/models/conversation.dart';
+import 'package:vinabike_erp/modules/messaging/models/conversation_context_hint.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/messaging/widgets/chat_window.dart';
 import 'package:vinabike_erp/modules/settings/services/appearance_service.dart';
@@ -44,6 +45,7 @@ void main() {
     required String channel,
     String? contextType,
     String? contextId,
+    ConversationContextHint? contextHint,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1100, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -70,6 +72,7 @@ void main() {
                 participantIds: const [],
                 contextType: contextType,
                 contextId: contextId,
+                contextHint: contextHint,
               ),
             ),
           ),
@@ -108,6 +111,33 @@ void main() {
       expect(find.textContaining('aprobar o rechazar'), findsNothing);
       // The other requests of a job chat are still there.
       expect(find.text('Confirmación de entrega'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the chat of a customer says which job the quote is of',
+    (tester) async {
+      // A customer's chat is not tied to one job: it takes the one its
+      // context points to, and a customer may have two open.
+      await pumpChat(
+        tester,
+        channel: 'whatsapp',
+        contextHint: const ConversationContextHint(
+          customerId: 'customer-1',
+          jobId: '9f032a00-0000-4000-8000-000000000211',
+          jobNumber: 'PG-00123',
+        ),
+      );
+      await openActionCenter(tester);
+
+      expect(find.text('Enviar presupuesto'), findsOneWidget);
+      expect(
+        find.text(
+          'El de PG-00123: PDF con el detalle y botones para aprobar',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );

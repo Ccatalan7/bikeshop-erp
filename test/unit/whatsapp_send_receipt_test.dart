@@ -133,6 +133,10 @@ void main() {
       expect(result.resent, isTrue);
       expect(result.sentMessage,
           'Presupuesto enviado de nuevo, con el PDF como está ahora');
+      // The chat of a customer with two open jobs says which quote went.
+      expect(result.sentMessageFor(' PG-00123 '),
+          'Presupuesto de PG-00123 enviado de nuevo, con el PDF como está ahora');
+      expect(result.sentMessageFor('  '), result.sentMessage);
     });
 
     test('a refusal shows the database reason as it comes', () {
