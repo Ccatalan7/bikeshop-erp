@@ -2,7 +2,8 @@
 -- * the three tables and the runtime row exist;
 -- * the schedule runs every 5 minutes;
 -- * only the service role redeems and finishes, and nobody dispatches by API;
--- * staff cannot read the proposals yet (the ERP screens come later).
+-- * the tables stay closed to staff: the ERP reads them through the
+--   `chat_review_*_v1` functions of 20261203010000.
 
 select 1 / (case when
   to_regclass('public.chat_review_runtime') is not null
@@ -24,8 +25,11 @@ select 1 / (case when
   and not has_function_privilege('authenticated', 'public.redeem_chat_review(uuid,text)', 'EXECUTE')
   and not has_function_privilege('anon',
     'public.finish_chat_review(uuid,jsonb,jsonb,text,numeric,text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'public.dispatch_chat_reviews(uuid[],boolean)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'public.dispatch_chat_reviews(uuid[],boolean)', 'EXECUTE')
+  -- Desde 20261203010000 la agenda tiene un tercer argumento.
+  and not has_function_privilege('authenticated',
+    'public.dispatch_chat_reviews(uuid[],boolean,boolean)', 'EXECUTE')
+  and not has_function_privilege('service_role',
+    'public.dispatch_chat_reviews(uuid[],boolean,boolean)', 'EXECUTE')
   and not has_table_privilege('authenticated', 'public.chat_review_actions', 'SELECT')
   and not has_table_privilege('authenticated', 'public.chat_reviews', 'SELECT')
 then 1 else 0 end) as permisos_cerrados;

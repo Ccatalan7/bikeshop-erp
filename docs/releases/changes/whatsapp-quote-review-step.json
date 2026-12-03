@@ -17,7 +17,7 @@
   "evidence": [
     {
       "path": "lib/modules/messaging/widgets/chat_window.dart",
-      "sha256": "5957aa0563d7dff7bf5b7d052fff7f73a74f852900fa2e6161843dd1020ad0cd"
+      "sha256": "3476f20833325c1cfd0070e0a7b4279bd60de8849e812a8101e8fc2ee7b0fdd4"
     },
     {
       "path": "lib/shared/services/whatsapp_service.dart",

@@ -1,10 +1,14 @@
 import { assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import {
   CHAT_REVIEW_DEFAULT_MODEL,
+  CHAT_REVIEW_LOOKUP_ROUNDS,
+  type ChatReviewBlock,
   chatReviewCostUsd,
   chatReviewErrorCode,
   type ChatReviewMessage,
   chatReviewOutputSchema,
+  chatReviewSystemPrompt,
+  chatReviewTools,
   chatReviewUsage,
   parseChatReviewResult,
   parseChatReviewTicket,
@@ -12,35 +16,60 @@ import {
 } from "./chat_review.ts";
 
 const REVIEW_ID = "9f032600-0000-4000-8000-000000000001";
+const MESSAGE_ID = "9f032600-0000-4000-8000-0000000000aa";
 const TOKEN = "a".repeat(64);
 const TICKET = { reviewId: REVIEW_ID, token: TOKEN };
 
 type Call = { fn: string; args: Record<string, unknown> };
 
-function fakeRpc(redeemed: unknown) {
+/// Una base de mentira: canjea el boleto, responde las consultas con lo que
+/// se le pase y recibe el resultado.
+function fakeRpc(redeemed: unknown, lookups: Record<string, unknown> = {}) {
   const calls: Call[] = [];
   const rpc = (fn: string, args: Record<string, unknown>) => {
     calls.push({ fn, args });
     if (fn === "redeem_chat_review") return Promise.resolve({ data: redeemed, error: null });
-    return Promise.resolve({ data: { ok: true, saved: 1, dropped: 0 }, error: null });
+    if (fn === "chat_review_lookup") {
+      const tool = String(args.p_tool);
+      if (!(tool in lookups)) return Promise.resolve({ data: null, error: { message: "boom" } });
+      return Promise.resolve({ data: lookups[tool], error: null });
+    }
+    return Promise.resolve({
+      data: { ok: true, saved: 1, dropped: 0, applied: 1, already_done: 0 },
+      error: null,
+    });
   };
   return { calls, rpc };
 }
 
 const CONTEXT = { review_id: REVIEW_ID, mensajes: [], trabajos: [] };
+const USAGE = {
+  input_tokens: 5000,
+  output_tokens: 1000,
+  cache_read_input_tokens: 2000,
+  cache_creation_input_tokens: 0,
+  cache_creation_1h_input_tokens: 0,
+};
 
 function answer(text: string, stop_reason = "end_turn"): ChatReviewMessage {
-  return {
-    stop_reason,
-    content: [{ type: "text", text }],
-    usage: {
-      input_tokens: 5000,
-      output_tokens: 1000,
-      cache_read_input_tokens: 2000,
-      cache_creation_input_tokens: 0,
-    },
-  };
+  return { stop_reason, content: [{ type: "text", text }], usage: USAGE };
 }
+
+/// Una vuelta en que Claude razona y pide consultas al ERP.
+function asks(...tools: [string, Record<string, unknown>][]): ChatReviewMessage {
+  const content: ChatReviewBlock[] = [
+    { type: "thinking", thinking: "", signature: "firma" },
+    ...tools.map(([name, input], index) => ({
+      type: "tool_use",
+      id: `toolu_${index + 1}`,
+      name,
+      input,
+    })),
+  ];
+  return { stop_reason: "tool_use", content, usage: USAGE };
+}
+
+const DONE = '{"resumen":"Al día.","acciones":[]}';
 
 Deno.test("a ticket is a review uuid and 64 hex characters", () => {
   assertEquals(parseChatReviewTicket({ review_id: REVIEW_ID, token: TOKEN }), TICKET);
@@ -77,6 +106,14 @@ Deno.test("the cost uses the model's prices and is empty for an unknown model", 
   // 5000×4 + 1000×20 + 2000×0.2 + 1000×5 = 45 400 por millón.
   assertEquals(chatReviewCostUsd("claude-opus-5-5", usage), 0.0454);
   assertEquals(chatReviewCostUsd("some-other-model", usage), null);
+  // Lo escrito para durar una hora cuesta el doble de la entrada: de 5000
+  // escritos, 4000 a una hora → 1000×5 + 4000×8 = 37 000 por millón.
+  const hour = chatReviewUsage({
+    cache_creation_input_tokens: 5000,
+    cache_creation: { ephemeral_5m_input_tokens: 1000, ephemeral_1h_input_tokens: 4000 },
+  });
+  assertEquals(hour.cache_creation_1h_input_tokens, 4000);
+  assertEquals(chatReviewCostUsd("claude-opus-5-5", hour), 0.037);
   assertEquals(chatReviewUsage({ input_tokens: -3, output_tokens: "9" }).input_tokens, 0);
 });
 
@@ -98,6 +135,31 @@ Deno.test("every action field is required, so the schema stays strict", () => {
   assertEquals([...item.required].sort(), Object.keys(item.properties).sort());
   assertEquals(item.additionalProperties, false);
   assertEquals(chatReviewOutputSchema.additionalProperties, false);
+  // Las líneas de un adicional también: nombre, sku, cantidad y precio.
+  const line = item.properties.lineas.items;
+  assertEquals([...line.required].sort(), Object.keys(line.properties).sort());
+  assertEquals(line.additionalProperties, false);
+  // Cada acción dice qué muestra el ERP: sin ese dato no se propone.
+  assertEquals(item.required.includes("en_el_erp"), true);
+});
+
+Deno.test("every lookup is a closed, strict, read-only question the prompt explains", () => {
+  assertEquals(chatReviewTools.map((tool) => tool.name), [
+    "ver_adjunto",
+    "buscar_catalogo",
+    "ver_trabajo",
+    "ver_cliente",
+    "ver_mensajes_anteriores",
+  ]);
+  for (const tool of chatReviewTools) {
+    assertEquals(tool.strict, true);
+    assertEquals(tool.input_schema.additionalProperties, false);
+    assertEquals(
+      [...tool.input_schema.required].sort(),
+      Object.keys(tool.input_schema.properties).sort(),
+    );
+    assertEquals(chatReviewSystemPrompt.includes(`- ${tool.name}:`), true, tool.name);
+  }
 });
 
 Deno.test("an unredeemable ticket asks nothing of Claude and finishes nothing", async () => {
@@ -134,18 +196,254 @@ Deno.test("a review asks for the structured answer and hands it to the database"
     effort: "high",
   }, TICKET);
 
-  assertEquals(outcome, { state: "done", saved: 1, dropped: 0 });
+  assertEquals(outcome, {
+    state: "done",
+    saved: 1,
+    dropped: 0,
+    applied: 1,
+    alreadyDone: 0,
+    calls: 1,
+    lookups: 0,
+  });
   assertEquals(params.model, "claude-opus-5-5");
   assertEquals(params.tool_choice, undefined);
+  assertEquals(params.tools, chatReviewTools);
   assertEquals(params.output_config, {
     effort: "high",
     format: { type: "json_schema", schema: chatReviewOutputSchema },
   });
+  // Las instrucciones quedan en caché una hora; el contexto, cinco minutos.
+  assertEquals((params.system as Record<string, unknown>[])[0].cache_control, {
+    type: "ephemeral",
+    ttl: "1h",
+  });
+  const first = (params.messages as Record<string, unknown>[])[0].content as Record<
+    string,
+    unknown
+  >[];
+  assertEquals(first[0].cache_control, { type: "ephemeral" });
   const finish = calls.find((call) => call.fn === "finish_chat_review");
   assertEquals(finish?.args.p_review_id, REVIEW_ID);
   assertEquals(finish?.args.p_result, result);
   assertEquals(finish?.args.p_error_code, null);
   assertEquals(finish?.args.p_cost_usd, 0.0404);
+  assertEquals(finish?.args.p_usage, { ...USAGE, llamadas: 1, consultas: {} });
+});
+
+Deno.test("Claude looks things up in the ERP and answers with what it found", async () => {
+  const job = { numero: "TR-0101", cobro: { saldo: 0 } };
+  const catalog = { resultados: [{ nombre: "Caliper mecánico", sku: "C-1", precio: 10000 }] };
+  const { calls, rpc } = fakeRpc(CONTEXT, { ver_trabajo: job, buscar_catalogo: catalog });
+  const sent: Record<string, unknown>[] = [];
+  const first = asks(["ver_trabajo", { numero: "TR-0101" }], ["buscar_catalogo", {
+    texto: "caliper",
+  }]);
+  const outcome = await runChatReview({
+    rpc,
+    createMessage: (params) => {
+      // La conversación crece vuelta a vuelta: se guarda como iba en cada una.
+      sent.push({ ...params, messages: [...params.messages as unknown[]] });
+      return Promise.resolve(sent.length === 1 ? first : answer(DONE));
+    },
+    model: "claude-opus-5-5",
+    effort: "high",
+  }, TICKET);
+
+  assertEquals(outcome.state, "done");
+  assertEquals(outcome.calls, 2);
+  assertEquals(outcome.lookups, 2);
+  const lookups = calls.filter((call) => call.fn === "chat_review_lookup");
+  assertEquals(lookups.map((call) => call.args), [
+    { p_review_id: REVIEW_ID, p_tool: "ver_trabajo", p_args: { numero: "TR-0101" } },
+    { p_review_id: REVIEW_ID, p_tool: "buscar_catalogo", p_args: { texto: "caliper" } },
+  ]);
+  // La segunda vuelta lleva la respuesta entera (con su razonamiento) y un
+  // resultado por consulta, en el mismo orden.
+  const messages = sent[1].messages as Record<string, unknown>[];
+  assertEquals(messages.length, 3);
+  assertEquals((sent[0].messages as unknown[]).length, 1);
+  assertEquals(messages[1], { role: "assistant", content: first.content });
+  assertEquals(messages[2], {
+    role: "user",
+    content: [
+      { type: "tool_result", tool_use_id: "toolu_1", content: JSON.stringify(job) },
+      { type: "tool_result", tool_use_id: "toolu_2", content: JSON.stringify(catalog) },
+    ],
+  });
+  // El uso y el costo son la suma de las dos llamadas.
+  const finish = calls.find((call) => call.fn === "finish_chat_review");
+  assertEquals(finish?.args.p_cost_usd, 0.0808);
+  assertEquals(finish?.args.p_usage, {
+    input_tokens: 10000,
+    output_tokens: 2000,
+    cache_read_input_tokens: 4000,
+    cache_creation_input_tokens: 0,
+    cache_creation_1h_input_tokens: 0,
+    llamadas: 2,
+    consultas: { ver_trabajo: 1, buscar_catalogo: 1 },
+  });
+});
+
+Deno.test("an attachment of the chat is downloaded and shown, never from another bucket", async () => {
+  const pointer = {
+    bucket: "chat-attachments",
+    path: "t/c/receipt.jpg",
+    formato: "image/jpeg",
+    bytes: 3,
+    archivo: "imagen.jpg",
+    de: "cliente",
+    cuando: "2026-12-02 15:30",
+  };
+  const run = async (lookup: Record<string, unknown>, file: Uint8Array | null) => {
+    const { rpc } = fakeRpc(CONTEXT, { ver_adjunto: lookup });
+    const downloads: string[] = [];
+    let second: Record<string, unknown> = {};
+    let round = 0;
+    await runChatReview({
+      rpc,
+      createMessage: (params) => {
+        round += 1;
+        if (round === 1) return Promise.resolve(asks(["ver_adjunto", { mensaje_id: MESSAGE_ID }]));
+        second = { ...params, messages: [...params.messages as unknown[]] };
+        return Promise.resolve(answer(DONE));
+      },
+      downloadAttachment: (bucket, path) => {
+        downloads.push(`${bucket}/${path}`);
+        return Promise.resolve(file);
+      },
+      model: "claude-opus-5-5",
+      effort: "high",
+    }, TICKET);
+    const results = (second.messages as Record<string, unknown>[])[2].content as Record<
+      string,
+      unknown
+    >[];
+    return { downloads, result: results[0] };
+  };
+
+  const image = await run(pointer, new Uint8Array([1, 2, 3]));
+  assertEquals(image.downloads, ["chat-attachments/t/c/receipt.jpg"]);
+  const blocks = image.result.content as Record<string, unknown>[];
+  assertEquals(blocks[1], {
+    type: "image",
+    source: { type: "base64", media_type: "image/jpeg", data: "AQID" },
+  });
+  assertEquals(String(blocks[0].text).includes("lo mandó el cliente"), true);
+
+  const pdf = await run(
+    { ...pointer, formato: "application/pdf", archivo: "presupuesto.pdf" },
+    new Uint8Array([1, 2, 3]),
+  );
+  assertEquals((pdf.result.content as Record<string, unknown>[])[1], {
+    type: "document",
+    source: { type: "base64", media_type: "application/pdf", data: "AQID" },
+  });
+
+  // Un audio, un archivo enorme, otro bucket o una descarga vacía no se abren.
+  const refused: [Record<string, unknown>, Uint8Array | null][] = [
+    [{ ...pointer, formato: "audio/ogg" }, new Uint8Array([1])],
+    [{ ...pointer, bytes: 9_000_000 }, new Uint8Array([1])],
+    [{ ...pointer, bucket: "product-images" }, new Uint8Array([1])],
+    [pointer, null],
+    [{ error: "Ese mensaje no tiene un adjunto guardado." }, new Uint8Array([1])],
+  ];
+  for (const [lookup, file] of refused) {
+    const outcome = await run(lookup, file);
+    assertEquals(outcome.result.is_error, true);
+    assertEquals(typeof outcome.result.content, "string");
+  }
+  assertEquals((await run({ ...pointer, bucket: "product-images" }, null)).downloads, []);
+});
+
+Deno.test("a lookup that fails or does not exist comes back as an error, and the review goes on", async () => {
+  const { calls, rpc } = fakeRpc(CONTEXT);
+  let second: Record<string, unknown> = {};
+  let round = 0;
+  const outcome = await runChatReview({
+    rpc,
+    createMessage: (params) => {
+      round += 1;
+      if (round === 1) {
+        return Promise.resolve(asks(["ver_cliente", {}], ["borrar_trabajo", { numero: "1" }]));
+      }
+      second = { ...params, messages: [...params.messages as unknown[]] };
+      return Promise.resolve(answer(DONE));
+    },
+    model: "claude-opus-5-5",
+    effort: "high",
+  }, TICKET);
+  assertEquals(outcome.state, "done");
+  // Lo que no es una consulta conocida nunca llega a la base.
+  assertEquals(
+    calls.filter((call) => call.fn === "chat_review_lookup").map((call) => call.args.p_tool),
+    ["ver_cliente"],
+  );
+  assertEquals((second.messages as Record<string, unknown>[])[2].content, [
+    {
+      type: "tool_result",
+      tool_use_id: "toolu_1",
+      content: "No se pudo consultar el ERP.",
+      is_error: true,
+    },
+    {
+      type: "tool_result",
+      tool_use_id: "toolu_2",
+      content: "Esa consulta no existe.",
+      is_error: true,
+    },
+  ]);
+});
+
+Deno.test("lookups stop after their rounds, and asking again after that fails the review", async () => {
+  const { calls, rpc } = fakeRpc(CONTEXT, { ver_cliente: { nombre: "Camila" } });
+  const sent: Record<string, unknown>[][] = [];
+  const outcome = await runChatReview({
+    rpc,
+    createMessage: (params) => {
+      sent.push([...params.messages as Record<string, unknown>[]]);
+      return Promise.resolve(asks(["ver_cliente", {}]));
+    },
+    model: "claude-opus-5-5",
+    effort: "high",
+  }, TICKET);
+  assertEquals(outcome.state, "failed");
+  assertEquals(outcome.code, "demasiadas_consultas");
+  assertEquals(outcome.calls, CHAT_REVIEW_LOOKUP_ROUNDS + 2);
+  assertEquals(
+    calls.filter((call) => call.fn === "chat_review_lookup").length,
+    CHAT_REVIEW_LOOKUP_ROUNDS,
+  );
+  // La vuelta que ya no puede consultar recibe el aviso de responder.
+  const last = sent[sent.length - 1];
+  assertEquals(last[last.length - 1].content, [{
+    type: "tool_result",
+    tool_use_id: "toolu_1",
+    content: "No quedan consultas en esta revisión: responde ahora con lo que tienes.",
+    is_error: true,
+  }]);
+  assertEquals(
+    calls.find((call) => call.fn === "finish_chat_review")?.args.p_error_code,
+    "demasiadas_consultas",
+  );
+});
+
+Deno.test("past its time budget a review stops looking things up", async () => {
+  const { calls, rpc } = fakeRpc(CONTEXT, { ver_cliente: { nombre: "Camila" } });
+  let clock = 0;
+  let round = 0;
+  const outcome = await runChatReview({
+    rpc,
+    createMessage: () => {
+      round += 1;
+      clock += 200_000;
+      return Promise.resolve(round === 1 ? asks(["ver_cliente", {}]) : answer(DONE));
+    },
+    model: "claude-opus-5-5",
+    effort: "high",
+    now: () => clock,
+  }, TICKET);
+  assertEquals(outcome.state, "done");
+  assertEquals(calls.filter((call) => call.fn === "chat_review_lookup").length, 0);
 });
 
 Deno.test("no balance is filed as a failed review, not swallowed", async () => {
@@ -157,21 +455,28 @@ Deno.test("no balance is filed as a failed review, not swallowed", async () => {
     model: "claude-opus-5-5",
     effort: "high",
   }, TICKET);
-  assertEquals(outcome, { state: "failed", code: "sin_saldo" });
+  assertEquals(outcome, { state: "failed", code: "sin_saldo", calls: 0, lookups: 0 });
   const finish = calls.find((call) => call.fn === "finish_chat_review");
   assertEquals(finish?.args.p_error_code, "sin_saldo");
   assertEquals(finish?.args.p_result, {});
 });
 
 Deno.test("a missing key, a refusal, a cut answer and bad JSON each fail with their code", async () => {
+  const cut: ChatReviewMessage = {
+    stop_reason: "max_tokens",
+    content: [{ type: "tool_use", id: "toolu_1", name: "ver_cliente", input: {} }],
+    usage: USAGE,
+  };
   const cases: [ChatReviewMessage | null, string][] = [
     [null, "sin_configuracion"],
     [answer("", "refusal"), "rechazo"],
     [answer('{"resumen":"a"', "max_tokens"), "respuesta_cortada"],
+    // Una consulta cortada a medias no se corre.
+    [cut, "respuesta_cortada"],
     [answer("no es json"), "respuesta_invalida"],
   ];
   for (const [message, code] of cases) {
-    const { calls, rpc } = fakeRpc(CONTEXT);
+    const { calls, rpc } = fakeRpc(CONTEXT, { ver_cliente: {} });
     const outcome = await runChatReview({
       rpc,
       createMessage: message ? () => Promise.resolve(message) : null,
@@ -179,6 +484,7 @@ Deno.test("a missing key, a refusal, a cut answer and bad JSON each fail with th
       effort: "high",
     }, TICKET);
     assertEquals(outcome.code, code);
+    assertEquals(calls.filter((call) => call.fn === "chat_review_lookup").length, 0);
     assertEquals(
       calls.find((call) => call.fn === "finish_chat_review")?.args.p_error_code,
       code,

@@ -4506,6 +4506,166 @@ de nombres compuestos.
   por los dos). La tienda apaga o enciende cada canal en Taller › Avisos y
   garantía; apagar un canal omite lo que estaba por salir.
 
+## Claude en los chats: actúa solo y conoce el ERP (2026-12-03)
+
+El dueño, sobre la sombra: «dale, constrúyelo y déjalo actuando solo». Y al
+verla ofrecer «marcar pagado» un trabajo que llevaba siete horas pagado:
+«¿cómo propones un sistema de ayuda con un agente que no tiene acceso a data?
+es ridículo». Esta sección manda sobre la de la sombra, que queda abajo como
+historia de cómo empezó. Producción quedó en `act` y encendida ese día.
+
+**La regla que ordena todo:** Claude no registra lo que se dijo en el chat,
+registra **lo que el chat acordó y el ERP todavía no muestra**. Primero
+entiende qué se acordó, después mira qué dice el ERP sobre eso, y sólo si
+falta, lo deja. Cada acción lleva `payload.erp`: el dato del ERP que demuestra
+que sigue pendiente, y la app lo muestra como «En el ERP: …».
+
+### Cómo refleja el taller un sí (regla de dominio, medida en producción)
+
+- Con el sí del cliente, el equipo **mueve el trabajo al estado de partida**
+  (COMENZAR). El presupuesto sigue `quotation_status = 'pending'` durante el
+  trabajo y se aprueba, convierte y factura en un solo paso al final. Un
+  trabajo en COMENZAR o más allá ya tiene su sí reflejado, aunque
+  `approved_by_customer` siga en falso.
+- Los pagos viven en la factura del trabajo (`mechanic_jobs.invoice_id` →
+  `sales_invoices`, `sales_payments` con `deleted_at`). Un trabajo sin factura
+  todavía no puede recibir un pago: un comprobante que llega antes queda como
+  tarea.
+- El ERP avisa solo por WhatsApp al recibir, con el presupuesto, cuando la
+  bici está lista y al entregar. «Avisarle cuando esté lista» no es una tarea.
+- El 96 % de las líneas de los trabajos son productos o servicios del
+  catálogo: un adicional acordado por chat casi siempre existe ahí.
+
+### Modos y qué registra solo (20261203010000)
+
+`company_settings.chat_review_mode`: `act` (registra solo lo claro), `shadow`
+(sólo propone) u `off`. Lo cambia `chat_review_set_mode_v1` desde la pantalla;
+`chat_review_runtime.enabled` sigue siendo el interruptor general. En `act`:
+
+- **El sí escrito a un presupuesto**, sólo con seguridad `alta` y con el
+  trabajo en un estado de espera (`chat_review_waiting_statuses`, hoy
+  ESPERANDO_APROBACION y CONTACTAR). Pasa al estado de partida
+  (`chat_review_approved_status`, hoy COMENZAR) por
+  `transition_mechanic_job_status` y deja en la historia las palabras del
+  cliente. No cierra el presupuesto, que congelaría las líneas hasta
+  facturar, ni le escribe al cliente. Un trabajo que no ha partido pero está
+  fuera de la lista de espera (DIAGNOSTICO, PENDIENTE) queda «Por revisar» y
+  se mueve cuando una persona aplica.
+- **La entrega acordada**, con `alta` o `media`, en un trabajo abierto y con
+  una fecha que no pasó.
+- **Las tareas**, con `alta` o `media`, en la bandeja del equipo y sin
+  responsable. `payload.tarea_tipo` dice de qué es: `adicional` (con
+  `lineas`, cada una con su `sku` si Claude la encontró en el catálogo),
+  `pago` (con `monto`) u `otra`. Un adicional o un pago sobre un trabajo ya
+  cerrado no entra solo.
+
+Lo demás queda `proposed`. **Cada acción aplicada se deshace**
+(`chat_review_actions.before` guarda lo que había): el trabajo vuelve al
+estado en que esperaba si nadie lo movió después, la entrega vuelve a la
+anterior si nadie la cambió y la tarea se cancela si no se completó.
+
+### El adicional con precio nunca entra solo al trabajo
+
+Queda como tarea con sus líneas, y el mecánico las agrega desde el formulario
+del trabajo con «Agregar al trabajo», por el guardado de siempre:
+
+- la línea con `sku` queda como ese producto o servicio del catálogo, con la
+  cantidad y el precio acordados en el chat; la que no, como línea libre, y
+  el aviso dice cuántas faltan por cambiar;
+- al guardar, `chat_review_action_command_v1(…, 'lines_added')` deja la tarea
+  hecha;
+- si el cliente ya aprobó el presupuesto con el botón, las líneas están
+  cerradas: el botón es «Reabrir y agregar» (`reopen_for_lines`, por
+  `transition_mechanic_job_quotation` con la cita como motivo) y, al guardar,
+  el presupuesto vuelve a quedar aprobado.
+
+### Lo que Claude sabe al empezar (20261203030000)
+
+`redeem_chat_review` entrega, junto a los últimos 60 mensajes (cada uno con
+quién lo escribió: el cliente, una persona del equipo por su nombre o «el
+ERP, automático»):
+
+- **`trabajos`**: la ficha de cada trabajo del cliente abierto o cerrado en
+  21 días (hasta 6), de `chat_review_job_card_internal`. Es lo que vería
+  quien abre el trabajo: estado y desde cuándo, bici, mecánico, pedido,
+  diagnóstico, plazo, líneas con la hora en que entraron, **cobro** (factura,
+  total, pagado, saldo y cada pago con hora y medio), historia del
+  presupuesto y de los estados con quién y cuándo, avisos automáticos que
+  salieron, garantía y repuestos por conseguir.
+- **`taller`**: estado de partida, estados de espera, todos los estados y los
+  avisos automáticos.
+- **`cliente`**: desde cuándo, cuántos trabajos, cuánto debe, pedidos web y
+  cotizaciones a pedido.
+- **`tareas`**: las abiertas y las cerradas en 14 días, con quién las dejó.
+- **`propuestas_previas`**, con `por_que_no` cuando se descartaron.
+
+### Lo que puede consultar mientras revisa
+
+`chat_review_lookup(p_review_id, p_tool, p_args)`: sólo lectura, sólo
+`service_role`, sólo con esa revisión en curso (`running`, con el arriendo
+vigente) y sólo del taller de esa revisión, que sale de la revisión y no de
+un argumento.
+
+| Consulta | Devuelve |
+|---|---|
+| `ver_trabajo {numero}` | La ficha de cualquier trabajo del taller, con su cliente y si es el del chat |
+| `ver_cliente {}` | Bicis, trabajos con su cobro, compras en tienda, pedidos web y cotizaciones |
+| `buscar_catalogo {texto}` | Hasta 8 productos o servicios con precio y stock |
+| `ver_adjunto {mensaje_id}` | Una foto o un PDF de **esa** conversación (comprobantes de transferencia) |
+| `ver_mensajes_anteriores {antes_de_n}` | Mensajes más viejos que los 60 del contexto |
+
+La función `chat-review` corre un ciclo de herramientas de hasta 5 rondas y
+110 segundos, con hasta 3 adjuntos de 4 MB del bucket `chat-attachments`, y
+termina con salida estructurada. Si se le acaban las rondas, la revisión
+falla con `demasiadas_consultas` y se reintenta.
+
+### La base vuelve a comprobar («la regla va en la base»)
+
+Aunque Claude se equivoque, `chat_review_settle_action_internal` mira el ERP
+antes de guardar, antes de aplicar y cada vez que alguien abre la pantalla o
+las notas. Lo que ya está hecho queda `skipped` con su motivo en
+`result.skip_reason`:
+
+| Motivo | Cuándo |
+|---|---|
+| `already_started` | El sí de un trabajo que ya partió y no está en espera |
+| `already_approved` | El sí ya estaba registrado y no hay nada que mover |
+| `job_closed` / `job_gone` | Trabajo cancelado, cerrado o borrado |
+| `same_deadline` / `expired` | La entrega ya es ésa, o la fecha ya pasó |
+| `already_paid` | La factura quedó sin saldo, o hay un pago de ese monto desde 12 h antes del mensaje |
+| `already_added` | Cada línea propuesta ya está en el trabajo con el mismo precio, agregada desde una hora antes del mensaje |
+
+Una tarea que Claude ya dejó (un pago, un adicional) **se cierra sola** cuando
+el ERP muestra que alguien lo hizo (`result.closed_reason`); la agenda lo
+revisa cada 5 minutos (`chat_review_settle_internal`). La pantalla la muestra
+como «Pago registrado» o con las líneas agregadas.
+
+### Dónde se ve
+
+Registro completo en `docs/architecture/canonical-ui-surfaces.md` («Claude en
+los chats»). En corto: Taller › «Claude en los chats» (`/taller/claude`), una
+nota bajo el mensaje que prueba cada cosa en el chat, y en el formulario del
+trabajo la nota de la entrega, la del sí y el bloque de líneas del adicional.
+El aviso de la campana abre el trabajo cuando todo lo que trae es de uno solo
+(20261203040000); si no, la lista.
+
+### Bordes que ya costaron algo
+
+- **La primera lectura parte en las últimas dos semanas (20261203050000).**
+  Una conversación que Claude nunca leyó se despachaba desde su primer
+  mensaje. En `act` eso habría convertido en tareas cosas de hace meses al
+  enlazar un chat antiguo a un cliente. Lo anterior viaja como contexto;
+  releer desde el principio es a mano (`p_restart`), chat por chat.
+- **Medido con los chats del 2026-12-02:** la sombra dejó 13 propuestas y 6
+  sobraban (un pago registrado, tres sí de trabajos ya partidos, un «avisar
+  cuando esté lista» y un trabajo de prueba). Con la ficha, las consultas y
+  la comprobación de la base, los mismos chats dejan 4 y ninguna sobra.
+- **Costo:** entre US$0,04 y US$0,09 por revisión; con unas 7 al día son
+  US$10 a US$13 al mes, contra el tope de US$60 del espacio de trabajo.
+- **Lo que no hace:** no le escribe al cliente, no registra pagos, no agrega
+  líneas ni cierra presupuestos. Un adicional acordado sobre un trabajo ya
+  entregado queda para una persona.
+
 ## Claude revisa los chats del taller, en sombra (2026-12-02)
 
 El dueño: «los trabajadores… a veces no están ni ahí con ponerlo en la tabla,
@@ -4555,6 +4715,13 @@ deshacer y con el diseño de dónde se ve.
   Por eso la aprobación que aplique Claude no puede exigir
   ESPERANDO_APROBACION: también tiene que registrar el sí de un trabajo que
   ya avanzó, sin moverle el estado.
+
+  **Corregido el 2026-12-03.** Esa conclusión leyó mal lo que vio: que el
+  trabajo esté en COMENZAR **es** el sí registrado, porque así lo refleja el
+  taller. Proponer «registrar el sí» de un trabajo que ya partió fue ruido en
+  3 de las 13 propuestas de la sombra. Desde 20261203030000 ese caso se omite
+  (`already_started`) y el sí sólo mueve un trabajo que sigue esperando. Ver
+  la sección de arriba.
 
 ## El correo de un trabajo vive en su panel de chat (2026-11-06)
 

@@ -42,16 +42,19 @@ import '../services/bike_product_compatibility_service.dart';
 import '../services/bikeshop_service.dart';
 import '../services/mechanic_job_form_persistence_policy.dart';
 import '../services/bike_technical_fact_patch.dart';
+import '../services/job_deadline_label.dart';
 import '../services/job_form_lines.dart';
 import '../services/part_bike_fact_change.dart';
 import '../services/job_line_save.dart';
 import '../services/workshop_command_notices.dart';
 import '../services/job_attachments.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
+import '../services/chat_review_service.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_command_outbox.dart';
 import '../services/delivery_document_policy.dart';
+import '../widgets/chat_review_note.dart';
 import '../widgets/customer_account_qr_dialog.dart';
 import '../widgets/delivery_document_dialog.dart';
 import '../services/bearing_symptom_findings.dart';
@@ -1655,6 +1658,15 @@ class MechanicJobFormPage extends StatefulWidget {
   final String?
       initialJobType; // Pre-select type: 'service'|'warranty'|'quotation'|'item_service'
   final String? initialTab; // 'general'|'diagnosis'|'products'
+
+  /// La acción de Claude (una tarea con las líneas de un adicional acordado
+  /// por chat) cuyas líneas se dejan listas en «Productos y Servicios» al
+  /// abrir, para que el mecánico las confirme y guarde.
+  final String? chatReviewActionId;
+
+  /// Costura de pruebas para las notas de Claude; en la app es el servicio
+  /// real.
+  final ChatReviewService? chatReviewService;
   final bool isEmbedded;
   final bool isInlineWorkspace;
   final VoidCallback? onSaved;
@@ -1672,6 +1684,8 @@ class MechanicJobFormPage extends StatefulWidget {
     this.initialBikeId,
     this.initialJobType,
     this.initialTab,
+    this.chatReviewActionId,
+    this.chatReviewService,
     this.isEmbedded = false,
     this.isInlineWorkspace = false,
     this.onSaved,
@@ -2042,6 +2056,17 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       'products' => _JobWorkbenchTab.products,
       _ => _JobWorkbenchTab.general,
     };
+    final jobId = widget.jobId;
+    if (jobId != null) {
+      _requestedChatReviewLinesActionId = widget.chatReviewActionId;
+      _chatReviewService = widget.chatReviewService ?? ChatReviewService();
+      _chatReviewNotes = ChatReviewNotesController(
+        service: _chatReviewService,
+        jobId: jobId,
+      )
+        ..addListener(_onChatReviewNotesChanged)
+        ..start();
+    }
     // Prevent a blank/partial form from flashing before the async edit load starts.
     // This avoids the "form opens fast, then shows loader again" flicker.
     _isLoading = true;
@@ -2266,6 +2291,9 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       RouteExitGuard.unregister(exitGuardScope, this);
     }
     _unbindWorkspaceCloseGuard();
+    _chatReviewNotes
+      ?..removeListener(_onChatReviewNotesChanged)
+      ..dispose();
     // Adjuntos subidos que ningún guardado se llevó: nadie más los reclama.
     // Los que van en un guardado pendiente se quedan con él en la bandeja, y
     // los que algún trabajo ya muestra nunca se borran.
@@ -2303,6 +2331,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
     if (widget.jobId == null || _existingJobLoadError == null) {
       _captureInlineDraftBaseline();
     }
+    _maybeStageRequestedChatReviewLines();
   }
 
   Future<void> _loadInitialData() async {
@@ -5998,6 +6027,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
             .addAll(await bikeshopService.syncBikeMemoryFromJob(jobId));
       }
 
+      // Las líneas de un adicional que Claude dejó listas quedaron guardadas
+      // con este guardado: su tarea queda hecha.
+      await _confirmStagedChatReviewLines();
+
       // Guardado: aunque la persona ya haya salido de la ficha, su borrador
       // no tiene nada más que ofrecer.
       unawaited(FormDraftScope.forget(_jobDraftKey));
@@ -7201,6 +7234,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     entityTitle:
                         'Trabajo #${_existingJob?.jobNumber ?? widget.jobId!.substring(0, 6)}',
                     deferLoadingUntilExpanded: true,
+                    onAddChatReviewLines: _requestChatReviewLines,
+                    onChatReviewChanged: _onChatReviewChangedFromChat,
                   ),
                 ],
               ],
@@ -7724,12 +7759,29 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final contentLocked = effectiveTab == _JobWorkbenchTab.products
         ? false
         : _isFinalQuotationReadOnly;
+    final chatReviewLineTasks = effectiveTab == _JobWorkbenchTab.products
+        ? _buildChatReviewLineTasks(theme)
+        : null;
+    // Con el contenido en sólo lectura, las notas de Claude van arriba y
+    // siguen vivas: su «Deshacer» no puede quedar bajo el candado.
+    final lockedChatReviewNotes =
+        contentLocked && effectiveTab == _JobWorkbenchTab.general
+            ? [
+                ..._buildChatReviewFormNotes(ChatReviewKind.deadline),
+                ..._buildChatReviewFormNotes(ChatReviewKind.quoteApproval),
+              ]
+            : const <Widget>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildWorkbenchTabs(theme),
         const SizedBox(height: 20),
+        if (chatReviewLineTasks != null) chatReviewLineTasks,
+        if (lockedChatReviewNotes.isNotEmpty) ...[
+          ...lockedChatReviewNotes,
+          const SizedBox(height: 16),
+        ],
         _lockFormContent(content, locked: contentLocked),
       ],
     );
@@ -7836,6 +7888,404 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
         ),
       ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Claude en los chats (20261203010000): lo que Claude registró o propone
+  // para este trabajo desde su conversación de WhatsApp.
+  // ---------------------------------------------------------------------
+
+  ChatReviewService? _chatReviewService;
+  ChatReviewNotesController? _chatReviewNotes;
+
+  /// La acción cuyas líneas pidió dejar listas la ruta (`?claude=<id>`).
+  String? _requestedChatReviewLinesActionId;
+
+  /// Las líneas que este formulario dejó listas, por acción: al guardar, su
+  /// tarea queda hecha.
+  final Map<String, List<String>> _stagedChatReviewLines = {};
+
+  /// Las acciones cuyas líneas se están buscando en el catálogo: un segundo
+  /// toque mientras tanto no las deja dos veces.
+  final Set<String> _stagingChatReviewLines = {};
+  bool _reopeningForChatReviewLines = false;
+
+  void _onChatReviewNotesChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _maybeStageRequestedChatReviewLines();
+  }
+
+  /// Las líneas pedidas por la ruta se dejan listas una vez, cuando ya están
+  /// el trabajo y las notas. Sobre un presupuesto aprobado no se agregan
+  /// solas: la nota de la pestaña ofrece reabrirlo.
+  void _maybeStageRequestedChatReviewLines() {
+    final actionId = _requestedChatReviewLinesActionId;
+    final notes = _chatReviewNotes;
+    if (actionId == null ||
+        notes == null ||
+        _isLoading ||
+        _existingJob == null) {
+      return;
+    }
+    ChatReviewItem? item;
+    for (final candidate in notes.items) {
+      if (candidate.id == actionId) item = candidate;
+    }
+    if (item == null) return;
+    _requestedChatReviewLinesActionId = null;
+    if (_isCommercialSnapshotLocked) {
+      _selectWorkbenchTab(_JobWorkbenchTab.products);
+      return;
+    }
+    unawaited(_stageChatReviewLines(item));
+  }
+
+  /// «Agregar al trabajo»: deja las líneas del adicional en la pestaña. La
+  /// que Claude encontró en el catálogo queda como ese producto o servicio,
+  /// con la cantidad y el precio acordados en el chat; la que no, como línea
+  /// libre para que el mecánico la cambie por el producto. Nada se guarda
+  /// solo: el mecánico revisa y guarda como siempre.
+  Future<void> _stageChatReviewLines(ChatReviewItem item) async {
+    if (_stagedChatReviewLines.containsKey(item.id) ||
+        _stagingChatReviewLines.contains(item.id)) {
+      _selectWorkbenchTab(_JobWorkbenchTab.products);
+      return;
+    }
+    if (!item.canAddLines || item.jobId != widget.jobId) return;
+    if (_isCommercialSnapshotLocked) {
+      _selectWorkbenchTab(_JobWorkbenchTab.products);
+      return;
+    }
+    _stagingChatReviewLines.add(item.id);
+    final parts = <JobPartItem>[];
+    try {
+      final inventory = Provider.of<InventoryService>(context, listen: false);
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      for (final (index, line) in item.lines.indexed) {
+        Product? product;
+        final sku = line.sku;
+        if (sku != null) {
+          try {
+            product = await inventory.getProductBySku(sku);
+          } catch (_) {
+            product = null;
+          }
+          if (product != null && !product.isActive) product = null;
+        }
+        if (!mounted) return;
+        if (product == null) {
+          parts.add(JobPartItem(
+            id: '$stamp$index',
+            product: null,
+            name: line.name,
+            isCatalogProduct: false,
+            isServiceItem: false,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            notes: null,
+          ));
+          continue;
+        }
+        final wizardProfile = await _loadServiceWizardProfileForProduct(
+          product,
+          isServiceItem: product.isService,
+        );
+        if (!mounted) return;
+        parts.add(JobPartItem(
+          id: '$stamp$index',
+          product: product,
+          name: product.name,
+          isCatalogProduct: true,
+          isServiceItem: product.isService,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          location: _defaultServiceLocationForProfile(
+            wizardProfile,
+            bikeProfile: _bikeProfileForCurrentTab(),
+          ),
+          notes: null,
+          wizardProfile: wizardProfile,
+        ));
+      }
+    } finally {
+      _stagingChatReviewLines.remove(item.id);
+    }
+    if (!mounted || parts.isEmpty) return;
+    setState(() {
+      _currentPartItems.addAll(parts);
+      _stagedChatReviewLines[item.id] = [for (final part in parts) part.id];
+    });
+    final fromCatalog = [
+      for (final part in parts)
+        if (part.product != null) part.product!,
+    ];
+    if (fromCatalog.isNotEmpty) {
+      unawaited(_loadPartChangeContext(products: fromCatalog));
+    }
+    _selectWorkbenchTab(_JobWorkbenchTab.products);
+    final free = parts.length - fromCatalog.length;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          [
+            parts.length == 1
+                ? 'Quedó lista 1 línea del chat.'
+                : 'Quedaron listas ${parts.length} líneas del chat.',
+            if (fromCatalog.isNotEmpty && free > 0)
+              free == 1
+                  ? 'Una no está en el catálogo: elige su producto.'
+                  : '$free no están en el catálogo: elige su producto.',
+            parts.length == 1 ? 'Revísala y guarda.' : 'Revísalas y guarda.',
+          ].join(' '),
+        ),
+      ),
+    );
+  }
+
+  /// El presupuesto está aprobado y sus líneas, cerradas: se reabre con el
+  /// motivo (el adicional acordado por chat), se vuelve a leer el trabajo y
+  /// se dejan las líneas listas. Al guardarlas vuelve a quedar aprobado.
+  Future<void> _reopenForChatReviewLines(ChatReviewItem item) async {
+    final service = _chatReviewService;
+    if (service == null || _reopeningForChatReviewLines || _isLoading) return;
+    if (_inlineDraftHasUnsavedChanges) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Guarda o descarta primero lo que cambiaste en este trabajo.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => _reopeningForChatReviewLines = true);
+    try {
+      final updated =
+          await service.command(item.id, ChatReviewCommand.reopenForLines);
+      if (!mounted) return;
+      await _reloadAfterChatReview();
+      if (!mounted) return;
+      unawaited(_chatReviewNotes?.refresh());
+      await _stageChatReviewLines(updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ChatReviewService.describeError(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _reopeningForChatReviewLines = false);
+    }
+  }
+
+  /// El guardado se llevó las líneas que se habían dejado listas: su tarea
+  /// queda hecha (y un presupuesto reabierto para eso, aprobado otra vez).
+  /// Si el aviso falla, las líneas igual quedaron guardadas: la tarea sigue
+  /// abierta en la bandeja y se cierra a mano.
+  Future<void> _confirmStagedChatReviewLines() async {
+    final service = _chatReviewService;
+    if (service == null || _stagedChatReviewLines.isEmpty) return;
+    final present = <String>{
+      for (final item in _partItems) item.id,
+      for (final tab in _bikeTabs)
+        for (final item in tab.partItems) item.id,
+    };
+    final entries = Map<String, List<String>>.of(_stagedChatReviewLines);
+    for (final entry in entries.entries) {
+      // Si el mecánico quitó todas las líneas listas y puso otras a mano, el
+      // adicional igual quedó en el trabajo con este guardado.
+      try {
+        await service.command(entry.key, ChatReviewCommand.linesAdded);
+        _stagedChatReviewLines.remove(entry.key);
+      } catch (error) {
+        debugPrint('[ChatReview] líneas guardadas sin aviso '
+            '(${entry.value.where(present.contains).length} a la vista): '
+            '$error');
+      }
+    }
+  }
+
+  Future<void> _runChatReviewCommand(
+    ChatReviewItem item,
+    ChatReviewCommand command,
+  ) async {
+    final notes = _chatReviewNotes;
+    if (notes == null) return;
+    final outcome = await notes.run(item, command);
+    if (!mounted) return;
+    final updated = outcome.item;
+    if (updated != null) _applyChatReviewOutcome(updated);
+    if (outcome.error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(outcome.error!)));
+    } else if (updated != null && command == ChatReviewCommand.undo) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(updated.undoMessage)));
+    }
+  }
+
+  /// Una acción de Claude cambió el trabajo en la base (la entrega, o su
+  /// estado). Un formulario sin cambios propios se vuelve a leer, por el
+  /// mismo camino de la carga. Uno con cambios sin guardar no se recarga: la
+  /// entrega nueva se toma como lo guardado, para no pisarla, y sólo se
+  /// muestra si la persona no había editado la suya.
+  void _applyChatReviewOutcome(ChatReviewItem updated) {
+    if (updated.jobId != widget.jobId) return;
+    // La entrega cambia el trabajo, y el sí puede haberlo movido de estado.
+    final changesJob = updated.kind != ChatReviewKind.task;
+    if (changesJob && !_inlineDraftHasUnsavedChanges) {
+      unawaited(_reloadAfterChatReview());
+    } else if (updated.kind == ChatReviewKind.deadline &&
+        _headerBaseline.containsKey('deadline')) {
+      final seen = DateTime.tryParse('${_headerBaseline['deadline'] ?? ''}');
+      final untouched = seen == null
+          ? _selectedDeadline == null
+          : _selectedDeadline?.isAtSameMomentAs(seen) ?? false;
+      final next = updated.jobDeadline;
+      setState(() {
+        _headerBaseline['deadline'] = next?.toUtc().toIso8601String();
+        if (untouched) _selectedDeadline = next;
+      });
+    }
+    unawaited(_chatReviewNotes?.refresh());
+  }
+
+  /// Vuelve a leer el trabajo y deja el formulario como recién cargado.
+  Future<void> _reloadAfterChatReview() async {
+    if (!mounted || _isLoading || widget.jobId == null) return;
+    setState(() => _isLoading = true);
+    await _loadExistingJob();
+    _completeSuccessfulInitialLoad(_initialLoadGeneration);
+  }
+
+  /// Una nota de Claude cambió desde el chat del trabajo.
+  void _onChatReviewChangedFromChat(ChatReviewItem updated) {
+    _applyChatReviewOutcome(updated);
+  }
+
+  /// «Agregar al trabajo» desde el chat del trabajo o desde su nota.
+  void _requestChatReviewLines(ChatReviewItem item) {
+    if (item.jobId != widget.jobId) return;
+    if (_isFinalQuotationReadOnly && item.needsReopenForLines) {
+      _selectWorkbenchTab(_JobWorkbenchTab.products);
+      return;
+    }
+    unawaited(_stageChatReviewLines(item));
+  }
+
+  List<Widget> _buildChatReviewFormNotes(ChatReviewKind kind) {
+    final notes = _chatReviewNotes;
+    if (notes == null) return const [];
+    return [
+      for (final item in notes.ofKind(kind))
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: ChatReviewNote(
+            key: ValueKey<String>('job-chat-review-note-${item.id}'),
+            item: item,
+            style: ChatReviewNoteStyle.form,
+            busy: notes.isBusy(item.id),
+            onApply: () => _runChatReviewCommand(item, ChatReviewCommand.apply),
+            onDismiss: () =>
+                _runChatReviewCommand(item, ChatReviewCommand.dismiss),
+            onUndo: () => _runChatReviewCommand(item, ChatReviewCommand.undo),
+          ),
+        ),
+    ];
+  }
+
+  /// Los adicionales acordados por chat que todavía no están en el trabajo,
+  /// arriba de «Productos y Servicios»: qué líneas son y el botón para
+  /// dejarlas listas (o, sobre un presupuesto aprobado, para reabrirlo).
+  Widget? _buildChatReviewLineTasks(ThemeData theme) {
+    final notes = _chatReviewNotes;
+    if (notes == null) return null;
+    final roles = VinabikeThemeRoles.of(context);
+    final pending = [
+      for (final item in notes.ofKind(ChatReviewKind.task))
+        if (item.canAddLines) item,
+    ];
+    if (pending.isEmpty) return null;
+    final paymentLocked = _isPaymentProtectedCommercialSnapshotLocked;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in pending)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: roles.warning.accent, width: 3),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 0, 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Adicional acordado por chat',
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        for (final line in item.lines)
+                          '${line.quantity == line.quantity.roundToDouble() ? line.quantity.round() : line.quantity} × '
+                              '${line.name}${line.sku == null ? '' : ' (${line.sku})'}'
+                              ' · ${chatReviewMoney(line.unitPrice)}',
+                      ].join('   '),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '«${item.quote}» · lo dejó Claude como tarea'
+                      '${paymentLocked ? '. La factura de este trabajo ya tiene pagos: el adicional se agrega desde la factura.' : _stagedChatReviewLines.containsKey(item.id) ? '. Ya está en las líneas: guarda para confirmarlo.' : _isFinalQuotationReadOnly && item.needsReopenForLines ? '. El presupuesto está aprobado: para agregarlo se reabre y, al guardar, queda aprobado otra vez con lo que el cliente aceptó por chat.' : '.'}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                    if (!paymentLocked &&
+                        !_stagedChatReviewLines.containsKey(item.id)) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (_isFinalQuotationReadOnly &&
+                              item.needsReopenForLines)
+                            VbButton(
+                              label: 'Reabrir y agregar',
+                              busy: _reopeningForChatReviewLines,
+                              onPressed: () =>
+                                  unawaited(_reopenForChatReviewLines(item)),
+                            )
+                          else if (!_isCommercialSnapshotLocked)
+                            VbButton(
+                              label: 'Agregar al trabajo',
+                              onPressed: () => _stageChatReviewLines(item),
+                            ),
+                          VbButton(
+                            label: 'Deshacer',
+                            variant: VbButtonVariant.text,
+                            busy: notes.isBusy(item.id),
+                            onPressed: () => _runChatReviewCommand(
+                                item, ChatReviewCommand.undo),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -17055,7 +17505,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     onTap: () async {
                       final date = await showDatePicker(
                         context: context,
-                        initialDate: _selectedDeadline ??
+                        initialDate: _selectedDeadline?.toLocal() ??
                             DateTime.now().add(const Duration(days: 7)),
                         firstDate: DateTime.now(),
                         lastDate: DateTime.now().add(const Duration(days: 365)),
@@ -17071,10 +17521,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                         prefixIcon: Icon(Icons.event_available_outlined),
                       ),
                       child: Text(
-                        _selectedDeadline == null
-                            ? 'Sin fecha'
-                            : DateFormat('dd/MM/yyyy')
-                                .format(_selectedDeadline!),
+                        jobDeadlineLabel(_selectedDeadline) ?? 'Sin fecha',
                       ),
                     ),
                   ),
@@ -17123,6 +17570,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             );
           },
         ),
+        if (!_isFinalQuotationReadOnly)
+          ..._buildChatReviewFormNotes(ChatReviewKind.deadline),
       ],
     );
   }
@@ -18398,6 +18847,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             ),
           ],
         ),
+        if (!_isFinalQuotationReadOnly)
+          ..._buildChatReviewFormNotes(ChatReviewKind.quoteApproval),
       ],
     );
   }

@@ -103,6 +103,12 @@ scripts/dev/native_session.sh status
 scripts/dev/native_session.sh stop
 ```
 
+`errors` y `log` tapan las claves antes de imprimir (2026-12-03). Una
+excepción del websocket de realtime trae su URL entera, con
+`apikey=<clave de la app>`, y `errors` la dejaba tal cual en el transcript del
+agente. Quien lea el log por otro camino (`tail` directo del archivo) hace lo
+mismo: nunca se imprime una línea con `apikey=` o un `eyJ…`.
+
 La sesión canónica usa por defecto el mismo gateway moderno del release. El
 owner acepta sólo los defines cerrados; no acepta un fragmento arbitrario de
 shell. La clave pública se resuelve en el proceso que lanza la sesión, primero

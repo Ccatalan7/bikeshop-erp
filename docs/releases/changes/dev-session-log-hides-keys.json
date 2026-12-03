@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "dev-session-log-hides-keys",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/native_session.sh",
+      "sha256": "15e9fa9263a476ae26e05dbc29435f3ddef53d5a9ec9522b54e084fa2daac27a"
+    }
+  ]
+}

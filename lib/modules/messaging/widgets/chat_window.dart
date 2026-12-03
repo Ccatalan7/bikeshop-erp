@@ -17,6 +17,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
+import '../../bikeshop/services/chat_review_service.dart';
+import '../../bikeshop/widgets/chat_review_note.dart';
 import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
@@ -199,6 +201,19 @@ class ChatWindow extends StatefulWidget {
   final Future<WhatsAppTemplateReviewStatus> Function()?
       whatsAppDocumentTemplateCreator;
 
+  /// Las notas de Claude bajo los mensajes de un chat de WhatsApp de cliente
+  /// (lo que registró o propone desde esa conversación). Sin servicio se usa
+  /// el real; las pruebas pasan uno propio.
+  final ChatReviewService? chatReviewService;
+
+  /// Quien aloja el chat dentro del formulario de un trabajo agrega ahí mismo
+  /// las líneas de un adicional, en vez de abrir el trabajo otra vez.
+  final ValueChanged<ChatReviewItem>? onAddChatReviewLines;
+
+  /// Una nota de Claude cambió (se aplicó, se descartó, se deshizo): el
+  /// formulario que aloja el chat se pone al día.
+  final ValueChanged<ChatReviewItem>? onChatReviewChanged;
+
   const ChatWindow({
     super.key,
     required this.conversation,
@@ -214,6 +229,9 @@ class ChatWindow extends StatefulWidget {
     this.whatsAppTemplatePreviewLoader,
     this.whatsAppDocumentTemplateLoader,
     this.whatsAppDocumentTemplateCreator,
+    this.chatReviewService,
+    this.onAddChatReviewLines,
+    this.onChatReviewChanged,
   });
 
   @override
@@ -1173,6 +1191,7 @@ class _ChatWindowState extends State<ChatWindow> {
       _captureOpeningUnreadCount();
       _loadMessages();
       _applyPendingDraft();
+      _syncChatReviewNotes();
     } else if (oldWidget.initialThreadRootMessageId !=
         widget.initialThreadRootMessageId) {
       _activeThreadRootMessageId =
@@ -1196,10 +1215,96 @@ class _ChatWindowState extends State<ChatWindow> {
     _applyPendingDraft();
     _syncServiceWindowTicker();
     _messageController.addListener(_onTextChanged);
+    _syncChatReviewNotes();
+  }
+
+  ChatReviewNotesController? _chatReviewNotes;
+
+  /// Claude sólo lee los chats de WhatsApp con clientes: en los demás no hay
+  /// notas que buscar.
+  void _syncChatReviewNotes() {
+    _chatReviewNotes
+      ?..removeListener(_onChatReviewNotesChanged)
+      ..dispose();
+    _chatReviewNotes = null;
+    final conversation = widget.conversation;
+    if (!conversation.isWhatsApp || conversation.isSupplierConversation) {
+      return;
+    }
+    _chatReviewNotes = ChatReviewNotesController(
+      service: widget.chatReviewService,
+      conversationId: conversation.id,
+    )
+      ..addListener(_onChatReviewNotesChanged)
+      ..start();
+  }
+
+  void _onChatReviewNotesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _runChatReviewCommand(
+    ChatReviewItem item,
+    ChatReviewCommand command,
+  ) async {
+    final notes = _chatReviewNotes;
+    if (notes == null) return;
+    final outcome = await notes.run(item, command);
+    if (!mounted) return;
+    final updated = outcome.item;
+    if (updated != null) widget.onChatReviewChanged?.call(updated);
+    if (outcome.error != null) {
+      _showErrorSnackBar(context, outcome.error!);
+    } else if (updated != null && command == ChatReviewCommand.undo) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(updated.undoMessage)));
+    }
+  }
+
+  /// Las líneas de un adicional se confirman en el formulario del trabajo,
+  /// por su guardado de siempre.
+  void _addChatReviewLines(ChatReviewItem item) {
+    final hostHandler = widget.onAddChatReviewLines;
+    if (hostHandler != null) {
+      hostHandler(item);
+      return;
+    }
+    final jobId = item.jobId;
+    if (jobId == null) return;
+    context.read<WorkspaceManager>().openRouteInWorkspace(
+          Uri(
+            path: '/taller/pegas/$jobId',
+            queryParameters: {'tab': 'products', 'claude': item.id},
+          ).toString(),
+        );
+  }
+
+  List<Widget> _buildChatReviewNotes(Message message) {
+    final notes = _chatReviewNotes;
+    if (notes == null) return const [];
+    return [
+      for (final item in notes.forMessage(message.id))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: ChatReviewNote(
+            key: ValueKey<String>('chat-review-note-${item.id}'),
+            item: item,
+            busy: notes.isBusy(item.id),
+            onApply: () => _runChatReviewCommand(item, ChatReviewCommand.apply),
+            onDismiss: () =>
+                _runChatReviewCommand(item, ChatReviewCommand.dismiss),
+            onUndo: () => _runChatReviewCommand(item, ChatReviewCommand.undo),
+            onAddLines: () => _addChatReviewLines(item),
+          ),
+        ),
+    ];
   }
 
   @override
   void dispose() {
+    _chatReviewNotes
+      ?..removeListener(_onChatReviewNotesChanged)
+      ..dispose();
     _composerFocusTimer?.cancel();
     _saveComposerDraft(widget.conversation.id);
     _saveAttachmentDraft(widget.conversation.id);
@@ -4310,6 +4415,7 @@ class _ChatWindowState extends State<ChatWindow> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildMessageBubble(context, message, channelMessages),
+        ..._buildChatReviewNotes(message),
         if (canOpenThread || replyCount > 0)
           Padding(
             padding: const EdgeInsets.only(left: 38, bottom: 4),

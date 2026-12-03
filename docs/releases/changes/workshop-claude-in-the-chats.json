@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "workshop-claude-in-the-chats",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Claude registra lo acordado por WhatsApp",
+  "summary": "Claude lee los chats de WhatsApp de los clientes, los compara con lo que el ERP ya tiene y deja lo que falta: el sí a un presupuesto, la entrega prometida y los adicionales con precio. Cada cosa trae el mensaje que la prueba y se puede deshacer.",
+  "items": [
+    "Taller › Claude en los chats muestra lo que registró y lo que dejó por revisar, con lo que comprobó en el ERP, y deja elegir si actúa solo, propone o se apaga.",
+    "En el chat y en el trabajo, una nota dice qué registró Claude. «Agregar al trabajo» deja el adicional en las líneas, como producto del catálogo si existe.",
+    "La entrega comprometida de un trabajo muestra la hora correcta cuando se acordó con hora."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/chat_review_page.dart",
+      "sha256": "b3fa1f883f4a9a685bb67035b32777ca1d91dce119a4f1f70bbe923132017210"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "2fedb4aca88b1bec4a9289949b5c0872d7b92376384d5df6f29ca793c9d79467"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_note.dart",
+      "sha256": "9fd23a27e7713d3c1d912d0f7b541382f211737ab7551bb96face1237c736178"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_deadline_label.dart",
+      "sha256": "36a74e7e562ffcbaa0dba8e50db6eb047c590e07665306bc52e5f87ee96aa757"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "83c1fb46cd857bc34d94e67aad8e909ef40f735926e35f1a7ed425ec65b8558c"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "3476f20833325c1cfd0070e0a7b4279bd60de8849e812a8101e8fc2ee7b0fdd4"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/entity_chat_sidebar.dart",
+      "sha256": "721819574c7fd5572070407e585b2e762389f3b65813bb9827be77b456a15399"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "b003531687f25b9b4b73468eef31e57053f87c88cd6f80996b0f0ef6da6e7d2e"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "edff6f5fdd3189a8889c41438c6bae7c98cb6ad3867bec74b62218044cd7f3f3"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "3ef009b0b529550599a27e331e4724407a6d0a97963793c36eba8fd8e091ceba"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "b2aeba0c381444b38094876fc29a8a46c004214abfc5711b0ea22ff108dbcb83"
+    }
+  ]
+}

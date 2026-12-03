@@ -1,0 +1,800 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../shared/services/tenant_service.dart';
+
+/// Cómo trabaja Claude en los chats de WhatsApp de un taller
+/// (`company_settings.chat_review_mode`, 20261203010000).
+enum ChatReviewMode {
+  /// Registra solo lo que quedó claro; lo dudoso lo deja «Por revisar».
+  act('act', 'Actúa solo'),
+
+  /// Sólo propone: una persona aplica o descarta.
+  shadow('shadow', 'Sólo propone'),
+
+  /// No lee los chats.
+  off('off', 'Apagado');
+
+  const ChatReviewMode(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static ChatReviewMode fromCode(Object? code) => values.firstWhere(
+        (mode) => mode.code == code,
+        orElse: () => ChatReviewMode.off,
+      );
+}
+
+enum ChatReviewKind {
+  quoteApproval('quote_approval'),
+  deadline('deadline'),
+  task('task');
+
+  const ChatReviewKind(this.code);
+
+  final String code;
+
+  static ChatReviewKind? fromCode(Object? code) {
+    for (final kind in values) {
+      if (kind.code == code) return kind;
+    }
+    return null;
+  }
+}
+
+enum ChatReviewState {
+  proposed('proposed'),
+  applied('applied'),
+  skipped('skipped'),
+  undone('undone'),
+  failed('failed');
+
+  const ChatReviewState(this.code);
+
+  final String code;
+
+  static ChatReviewState fromCode(Object? code) => values.firstWhere(
+        (state) => state.code == code,
+        orElse: () => ChatReviewState.proposed,
+      );
+}
+
+/// Lo que una persona hace con una acción de Claude
+/// (`chat_review_action_command_v1`).
+enum ChatReviewCommand {
+  apply('apply'),
+  dismiss('dismiss'),
+  undo('undo'),
+
+  /// El adicional va a un presupuesto que el cliente ya aprobó con el botón:
+  /// se reabre, con el motivo, para poder agregarle las líneas.
+  reopenForLines('reopen_for_lines'),
+
+  /// El mecánico guardó en el trabajo las líneas del adicional.
+  linesAdded('lines_added');
+
+  const ChatReviewCommand(this.code);
+
+  final String code;
+}
+
+/// Una línea de un adicional acordado por chat («caliper $10.000»).
+class ChatReviewLine {
+  const ChatReviewLine({
+    required this.name,
+    required this.quantity,
+    required this.unitPrice,
+    this.sku,
+  });
+
+  final String name;
+  final double quantity;
+  final double unitPrice;
+
+  /// El código del producto o servicio del catálogo, si Claude lo encontró
+  /// al buscar: «Agregar al trabajo» deja ese producto y no una línea libre.
+  final String? sku;
+
+  static ChatReviewLine? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final name = raw['nombre']?.toString().trim() ?? '';
+    final quantity = _number(raw['cantidad']);
+    final price = _number(raw['precio']);
+    if (name.isEmpty || quantity == null || quantity <= 0 || price == null) {
+      return null;
+    }
+    final sku = raw['sku']?.toString().trim() ?? '';
+    return ChatReviewLine(
+      name: name,
+      quantity: quantity,
+      unitPrice: price,
+      sku: sku.isEmpty ? null : sku,
+    );
+  }
+}
+
+/// Una acción de Claude sobre un chat: el sí escrito a un presupuesto, la
+/// entrega acordada o una tarea, con el mensaje que la prueba.
+class ChatReviewItem {
+  const ChatReviewItem({
+    required this.id,
+    required this.kind,
+    required this.state,
+    required this.confidence,
+    required this.quote,
+    required this.reason,
+    required this.createdAt,
+    this.conversationId,
+    this.appliedAt,
+    this.appliedAuto = false,
+    this.appliedByName,
+    this.applyError,
+    this.proposedDeadline,
+    this.appliedDeadline,
+    this.taskTitle,
+    this.taskDetail,
+    this.taskType,
+    this.erpCheck,
+    this.closedReason,
+    this.lines = const [],
+    this.linesAdded = false,
+    this.approvedTotal,
+    this.movedToName,
+    this.byButton = false,
+    this.skipReason,
+    this.undoNote,
+    this.jobId,
+    this.jobNumber,
+    this.jobStatus,
+    this.jobTotal,
+    this.jobDeadline,
+    this.jobQuotationStatus,
+    this.bikeLabel,
+    this.customerName,
+    this.evidenceMessageId,
+    this.evidenceAt,
+    this.evidenceFromCustomer = true,
+    this.taskId,
+    this.taskStatus,
+  });
+
+  final String id;
+  final ChatReviewKind kind;
+  final ChatReviewState state;
+
+  /// «alta», «media» o «baja».
+  final String confidence;
+
+  /// El texto del mensaje que justifica la acción, tal cual.
+  final String quote;
+
+  /// Por qué Claude la propuso, o qué falta cuadrar.
+  final String reason;
+  final DateTime createdAt;
+  final String? conversationId;
+  final DateTime? appliedAt;
+
+  /// La aplicó Claude por su cuenta, no una persona.
+  final bool appliedAuto;
+  final String? appliedByName;
+  final String? applyError;
+
+  /// La entrega propuesta, en hora de Chile tal como quedó acordada.
+  final DateTime? proposedDeadline;
+
+  /// La entrega que quedó puesta al aplicar.
+  final DateTime? appliedDeadline;
+  final String? taskTitle;
+  final String? taskDetail;
+
+  /// De qué clase es la tarea: «adicional», «pago» u «otra».
+  final String? taskType;
+
+  /// Lo que Claude comprobó en el ERP antes de proponerla: el dato que
+  /// muestra que todavía falta.
+  final String? erpCheck;
+
+  /// Por qué el ERP dio por hecha una tarea que Claude había creado: el pago
+  /// quedó registrado («already_paid») o las líneas ya están en el trabajo
+  /// («already_added»).
+  final String? closedReason;
+  final List<ChatReviewLine> lines;
+
+  /// El mecánico ya guardó las líneas del adicional en el trabajo.
+  final bool linesAdded;
+
+  /// El total del presupuesto al momento de registrar el sí.
+  final double? approvedTotal;
+
+  /// El estado al que pasó el trabajo al registrar el sí («COMENZAR»), si
+  /// estaba esperando la aprobación.
+  final String? movedToName;
+
+  /// El cliente ya había aprobado con el botón de WhatsApp: lo que hizo
+  /// Claude fue sacar el trabajo de la espera.
+  final bool byButton;
+  final String? skipReason;
+  final String? undoNote;
+  final String? jobId;
+  final String? jobNumber;
+  final String? jobStatus;
+  final double? jobTotal;
+  final DateTime? jobDeadline;
+  final String? jobQuotationStatus;
+  final String? bikeLabel;
+  final String? customerName;
+  final String? evidenceMessageId;
+  final DateTime? evidenceAt;
+  final bool evidenceFromCustomer;
+  final String? taskId;
+  final String? taskStatus;
+
+  static ChatReviewItem? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final map = Map<String, dynamic>.from(raw);
+    final id = map['id']?.toString() ?? '';
+    final kind = ChatReviewKind.fromCode(map['kind']);
+    final createdAt = _instant(map['created_at']);
+    if (id.isEmpty || kind == null || createdAt == null) return null;
+    final payload = _map(map['payload']);
+    final result = _map(map['result']);
+    final job = _map(map['job']);
+    final customer = _map(map['customer']);
+    final evidence = _map(map['evidence']);
+    final task = _map(map['task']);
+    return ChatReviewItem(
+      id: id,
+      kind: kind,
+      state: ChatReviewState.fromCode(map['state']),
+      confidence: map['confidence']?.toString() ?? 'media',
+      quote: map['quote']?.toString().trim() ?? '',
+      reason: map['reason']?.toString().trim() ?? '',
+      createdAt: createdAt,
+      conversationId: _text(map['conversation_id']),
+      appliedAt: _instant(map['applied_at']),
+      appliedAuto: map['applied_auto'] == true,
+      appliedByName: _text(map['applied_by_name']),
+      applyError: _text(map['apply_error']),
+      proposedDeadline: _wallTime(payload['plazo']),
+      appliedDeadline: _instant(result['deadline']),
+      taskTitle: _text(payload['tarea_titulo']),
+      taskDetail: _text(payload['tarea_detalle']),
+      taskType: _text(payload['tarea_tipo']),
+      erpCheck: _text(payload['erp']),
+      closedReason: _text(result['closed_reason']),
+      lines: [
+        for (final line in (payload['lineas'] as List? ?? const []))
+          if (ChatReviewLine.fromMap(line) case final parsed?) parsed,
+      ],
+      linesAdded: _text(result['lines_added_at']) != null,
+      approvedTotal: _number(result['total']),
+      movedToName: _text(result['moved_to_name']) ?? _text(result['moved_to']),
+      byButton: result['by_button'] == true,
+      skipReason: _text(result['skip_reason']),
+      undoNote: _text(result['undo_note']),
+      jobId: _text(job['id']),
+      jobNumber: _text(job['number']),
+      jobStatus: _text(job['status']),
+      jobTotal: _number(job['total']),
+      jobDeadline: _instant(job['deadline']),
+      jobQuotationStatus: _text(job['quotation_status']),
+      bikeLabel: _text(job['bike']),
+      customerName: _text(customer['name']),
+      evidenceMessageId: _text(evidence['message_id']),
+      evidenceAt: _instant(evidence['at']),
+      evidenceFromCustomer: evidence['from'] != 'taller',
+      taskId: _text(task['id']) ?? _text(result['task_id']),
+      taskStatus: _text(task['status']),
+    );
+  }
+
+  /// Espera a que una persona decida: lo propuso Claude y no cumplía las
+  /// reglas para aplicarse solo, o falló al aplicarse.
+  bool get needsReview =>
+      state == ChatReviewState.proposed || state == ChatReviewState.failed;
+
+  bool get isApplied => state == ChatReviewState.applied;
+
+  /// Deshecho o descartado por una persona.
+  bool get wasReverted =>
+      state == ChatReviewState.undone ||
+      (state == ChatReviewState.skipped && skipReason == null);
+
+  /// No hubo nada que hacer: el ERP ya lo mostraba hecho (el trabajo ya
+  /// partió, el pago ya está, el trabajo ya tenía esa entrega). No se muestra.
+  bool get isNoOp => state == ChatReviewState.skipped && skipReason != null;
+
+  /// Lo que se le dice a quien quiso aplicar algo que el ERP ya tenía.
+  String get noOpMessage => switch (skipReason) {
+        'already_paid' => 'El pago ya está registrado en el trabajo.',
+        'already_added' => 'Esas líneas ya están en el trabajo.',
+        'already_started' => 'El trabajo ya está en marcha: no falta nada.',
+        'already_approved' => 'El sí ya estaba registrado.',
+        'same_deadline' => 'El trabajo ya tiene esa entrega.',
+        'job_closed' => 'El trabajo ya está cerrado.',
+        'expired' => 'Esa fecha ya pasó.',
+        'job_gone' => 'El trabajo ya no existe.',
+        _ => 'Ya estaba hecho.',
+      };
+
+  /// Cuándo pasó en el chat lo que la justifica.
+  DateTime get happenedAt => evidenceAt ?? createdAt;
+
+  /// Cuándo lo registró o lo propuso Claude. La lista se ordena y se agrupa
+  /// por ese día: lo de hoy queda arriba aunque el mensaje sea de hace una
+  /// semana (un reclamo que nadie retomó).
+  DateTime get noticedAt => createdAt;
+
+  /// La hora del mensaje, y su fecha cuando Claude lo registró otro día.
+  String get messageMoment {
+    final said = happenedAt;
+    final noticed = noticedAt;
+    final sameDay = said.year == noticed.year &&
+        said.month == noticed.month &&
+        said.day == noticed.day;
+    return sameDay
+        ? chatReviewClock(said)
+        : 'mensaje del ${chatReviewStamp(said)}';
+  }
+
+  /// La entrega que muestra la acción: la puesta, o la propuesta.
+  DateTime? get deadline => appliedDeadline ?? proposedDeadline;
+
+  /// El total que aprobó o aprobaría el cliente.
+  double? get quoteTotal => approvedTotal ?? jobTotal;
+
+  String? get customerFirstName {
+    final name = customerName?.trim() ?? '';
+    if (name.isEmpty) return null;
+    return name.split(RegExp(r'\s+')).first;
+  }
+
+  bool get taskIsOpen =>
+      taskStatus == null ||
+      taskStatus == 'pending' ||
+      taskStatus == 'in_progress' ||
+      taskStatus == 'blocked';
+
+  /// El presupuesto del trabajo está aprobado y sus líneas, cerradas: para
+  /// agregar el adicional hay que reabrirlo.
+  bool get needsReopenForLines => jobQuotationStatus == 'approved';
+
+  /// Un adicional con precio que el mecánico todavía no agrega al trabajo.
+  bool get canAddLines =>
+      kind == ChatReviewKind.task &&
+      isApplied &&
+      lines.isNotEmpty &&
+      !linesAdded &&
+      jobId != null &&
+      taskIsOpen;
+
+  /// Una tarea ya completada no se deshace: no hay nada que devolver.
+  bool get canUndo =>
+      isApplied && !(kind == ChatReviewKind.task && taskStatus == 'completed');
+
+  /// Lo que es, sin el estado: «el sí al presupuesto · $140.000».
+  String get subject => switch (kind) {
+        ChatReviewKind.quoteApproval => quoteTotal == null
+            ? 'el sí al presupuesto'
+            : 'el sí al presupuesto · ${chatReviewMoney(quoteTotal!)}',
+        ChatReviewKind.deadline => deadline == null
+            ? 'la entrega'
+            : 'la entrega: ${chatReviewWhen(deadline!)}',
+        ChatReviewKind.task => 'la tarea: ${taskTitle ?? 'sin título'}',
+      };
+
+  /// El título en la lista de «Claude en los chats».
+  String get headline {
+    if (needsReview) {
+      return switch (kind) {
+        ChatReviewKind.quoteApproval => quoteTotal == null
+            ? '¿Registrar el sí al presupuesto?'
+            : '¿Registrar el sí al presupuesto por ${chatReviewMoney(quoteTotal!)}?',
+        ChatReviewKind.deadline => deadline == null
+            ? '¿Poner la entrega?'
+            : '¿Poner la entrega: ${chatReviewWhen(deadline!, long: true)}?',
+        ChatReviewKind.task => '¿Crear la tarea: ${taskTitle ?? 'sin título'}?',
+      };
+    }
+    return switch (kind) {
+      ChatReviewKind.quoteApproval => byButton && movedToName != null
+          ? 'Pasó el trabajo a $movedToName: el cliente aprobó con el botón'
+          : quoteTotal == null
+              ? 'Registró el sí al presupuesto'
+              : 'Registró el sí al presupuesto · ${chatReviewMoney(quoteTotal!)}',
+      ChatReviewKind.deadline => deadline == null
+          ? 'Puso la entrega'
+          : 'Puso la entrega: ${chatReviewWhen(deadline!, long: true)}',
+      ChatReviewKind.task => 'Tarea: ${taskTitle ?? 'sin título'}',
+    };
+  }
+
+  /// La nota corta bajo el mensaje del chat, después de «Claude».
+  String get noteText {
+    if (needsReview) {
+      return switch (kind) {
+        ChatReviewKind.quoteApproval => 'propone registrar $subject',
+        ChatReviewKind.deadline => 'propone $subject',
+        ChatReviewKind.task => 'propone $subject',
+      };
+    }
+    return switch (kind) {
+      ChatReviewKind.quoteApproval => byButton && movedToName != null
+          ? 'pasó el trabajo a $movedToName: el cliente aprobó con el botón'
+          : movedToName == null
+              ? 'registró $subject'
+              : 'registró $subject y pasó el trabajo a $movedToName',
+      ChatReviewKind.deadline => 'puso $subject',
+      ChatReviewKind.task => 'dejó $subject',
+    };
+  }
+
+  /// En qué quedó, en una o dos palabras.
+  String get stateLabel => switch (state) {
+        ChatReviewState.applied => switch (kind) {
+            ChatReviewKind.task => linesAdded
+                ? 'Agregado al trabajo'
+                : closedReason == 'already_paid'
+                    ? 'Pago registrado'
+                    : taskStatus == 'completed'
+                        ? 'Tarea hecha'
+                        : 'Tarea creada',
+            _ => 'Registrado',
+          },
+        ChatReviewState.proposed => 'Por revisar',
+        ChatReviewState.failed => 'No se pudo aplicar',
+        ChatReviewState.undone => 'Deshecho',
+        ChatReviewState.skipped => 'Descartado',
+      };
+
+  /// Trabajo, cliente, bici y hora del mensaje: «PG-00123 · Camila · 16:16».
+  String get metaLine => [
+        if (jobNumber != null) jobNumber!,
+        if (customerName != null) customerName!,
+        if (bikeLabel != null) bikeLabel!,
+        messageMoment,
+        if (kind == ChatReviewKind.quoteApproval &&
+            isApplied &&
+            !byButton &&
+            movedToName != null)
+          'el trabajo pasó a $movedToName',
+      ].join(' · ');
+
+  /// Lo que se le dice a quien deshizo, según cómo quedó.
+  String get undoMessage => switch (undoNote) {
+        'entrega_cambiada_despues' =>
+          'La entrega ya se había cambiado a mano: quedó como está.',
+        'estado_cambiado_despues' =>
+          'El trabajo ya había cambiado de estado: quedó donde está.',
+        _ => 'Deshecho.',
+      };
+}
+
+/// Claude dejó de revisar: por qué y desde cuándo.
+class ChatReviewFailure {
+  const ChatReviewFailure({required this.code, required this.since});
+
+  final String code;
+  final DateTime since;
+
+  /// Lo arregla una persona en la Consola de Claude o en Supabase.
+  bool get needsPerson => const {
+        'sin_saldo',
+        'clave_invalida',
+        'sin_permiso',
+        'sin_configuracion',
+        'modelo_no_disponible',
+      }.contains(code);
+
+  String get cause => switch (code) {
+        'sin_saldo' => 'la cuenta de Claude se quedó sin saldo',
+        'clave_invalida' => 'la clave de Claude dejó de servir',
+        'sin_permiso' => 'la clave de Claude no tiene permiso',
+        'sin_configuracion' => 'falta la clave de Claude',
+        'modelo_no_disponible' => 'el modelo de Claude ya no está disponible',
+        'limite' => 'Claude está respondiendo con límite de uso',
+        'timeout' => 'Claude no alcanzó a responder',
+        _ => 'el servicio de Claude no está respondiendo',
+      };
+
+  String get detail => switch (code) {
+        'sin_saldo' =>
+          'Los chats siguen guardados. Cuando vuelva el saldo, Claude revisa lo que quedó pendiente. Hasta entonces, el sí escrito y las entregas hay que anotarlos a mano.',
+        'clave_invalida' ||
+        'sin_configuracion' =>
+          'Hay que crear una clave en la Consola de Claude y guardarla en Supabase como ANTHROPIC_API_KEY. Los chats siguen guardados y se revisan apenas vuelva.',
+        'sin_permiso' ||
+        'modelo_no_disponible' =>
+          'Hay que revisar la clave y el modelo en la Consola de Claude. Los chats siguen guardados y se revisan apenas vuelva.',
+        _ =>
+          'Reintenta solo cada media hora. Los chats siguen guardados; mientras tanto, el sí escrito y las entregas hay que anotarlos a mano.',
+      };
+
+  /// Dónde se arregla, si lo arregla una persona.
+  String? get consoleUrl => switch (code) {
+        'sin_saldo' => 'https://platform.claude.com/settings/billing',
+        'clave_invalida' ||
+        'sin_configuracion' ||
+        'sin_permiso' =>
+          'https://platform.claude.com/settings/keys',
+        'modelo_no_disponible' => 'https://platform.claude.com/',
+        _ => null,
+      };
+}
+
+class ChatReviewOverview {
+  const ChatReviewOverview({
+    required this.mode,
+    required this.canEdit,
+    required this.enabled,
+    required this.monthCostUsd,
+    required this.monthCapUsd,
+    required this.items,
+    this.lastReviewAt,
+    this.failure,
+  });
+
+  final ChatReviewMode mode;
+
+  /// Quien mira puede cambiar el modo (administración).
+  final bool canEdit;
+
+  /// El interruptor general del servidor.
+  final bool enabled;
+  final double monthCostUsd;
+  final double monthCapUsd;
+  final DateTime? lastReviewAt;
+  final ChatReviewFailure? failure;
+  final List<ChatReviewItem> items;
+
+  factory ChatReviewOverview.fromMap(Map<String, dynamic> map) {
+    final failure = _map(map['failure']);
+    final failureSince = _instant(failure['since']);
+    final failureCode = _text(failure['code']);
+    return ChatReviewOverview(
+      mode: ChatReviewMode.fromCode(map['mode']),
+      canEdit: map['can_edit'] == true,
+      enabled: map['enabled'] == true,
+      monthCostUsd: _number(map['month_cost_usd']) ?? 0,
+      monthCapUsd: _number(map['month_cap_usd']) ?? 60,
+      lastReviewAt: _instant(map['last_review_at']),
+      failure: failureCode == null || failureSince == null
+          ? null
+          : ChatReviewFailure(code: failureCode, since: failureSince),
+      items: [
+        for (final raw in (map['items'] as List? ?? const []))
+          if (ChatReviewItem.fromMap(raw) case final item?)
+            if (!item.isNoOp) item,
+      ],
+    );
+  }
+
+  ChatReviewOverview withItem(ChatReviewItem updated) => ChatReviewOverview(
+        mode: mode,
+        canEdit: canEdit,
+        enabled: enabled,
+        monthCostUsd: monthCostUsd,
+        monthCapUsd: monthCapUsd,
+        lastReviewAt: lastReviewAt,
+        failure: failure,
+        items: [
+          for (final item in items)
+            if (item.id == updated.id) updated else item,
+        ],
+      );
+}
+
+/// Taller › Claude en los chats: lo que Claude registró o propone desde las
+/// conversaciones de WhatsApp, el modo en que trabaja y sus tres comandos
+/// (aplicar, descartar, deshacer). Todo pasa por las funciones
+/// `chat_review_*_v1`: las tablas están cerradas.
+class ChatReviewService {
+  ChatReviewService({
+    SupabaseClient? client,
+    Future<String?> Function()? tenantId,
+  })  : _client = client,
+        _tenantId = tenantId;
+
+  final SupabaseClient? _client;
+  final Future<String?> Function()? _tenantId;
+
+  SupabaseClient get _supabase => _client ?? Supabase.instance.client;
+
+  Future<ChatReviewOverview> load() async {
+    final tenantId = await _requireTenantId();
+    final data = await _supabase.rpc(
+      'chat_review_overview_v1',
+      params: {'p_tenant_id': tenantId},
+    );
+    return ChatReviewOverview.fromMap(_map(data));
+  }
+
+  Future<ChatReviewOverview> setMode(ChatReviewMode mode) async {
+    final tenantId = await _requireTenantId();
+    final data = await _supabase.rpc(
+      'chat_review_set_mode_v1',
+      params: {'p_tenant_id': tenantId, 'p_mode': mode.code},
+    );
+    return ChatReviewOverview.fromMap(_map(data));
+  }
+
+  /// Lo que Claude registró o propone en una conversación o en un trabajo,
+  /// del más antiguo al más nuevo.
+  Future<List<ChatReviewItem>> notes({
+    String? conversationId,
+    String? jobId,
+  }) async {
+    assert(conversationId != null || jobId != null);
+    final tenantId = await _requireTenantId();
+    final data = await _supabase.rpc(
+      'chat_review_notes_v1',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_conversation_id': conversationId,
+        'p_job_id': jobId,
+      },
+    );
+    return [
+      for (final raw in (_map(data)['items'] as List? ?? const []))
+        if (ChatReviewItem.fromMap(raw) case final item?)
+          if (!item.isNoOp) item,
+    ];
+  }
+
+  /// Aplica, descarta o deshace, y devuelve la acción como quedó.
+  Future<ChatReviewItem> command(
+    String actionId,
+    ChatReviewCommand command,
+  ) async {
+    final tenantId = await _requireTenantId();
+    final data = await _supabase.rpc(
+      'chat_review_action_command_v1',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_action_id': actionId,
+        'p_command': command.code,
+      },
+    );
+    final item = ChatReviewItem.fromMap(_map(data)['item']);
+    if (item == null) {
+      throw StateError('La acción volvió sin datos. Vuelve a intentarlo.');
+    }
+    return item;
+  }
+
+  /// El error de la base dicho al equipo.
+  static String describeError(Object error) {
+    if (error is PostgrestException) {
+      if (error.code == '42501') {
+        return 'Tu cuenta no puede hacer esto: pídeselo a administración.';
+      }
+      // Lo que no deja hacer el taller viene dicho desde la base («La tarea
+      // ya está completada…», «La cotización venció…»).
+      if (error.code == 'P0001' || error.code == '23514') {
+        final message = error.message.trim();
+        if (message.isNotEmpty && !message.contains('_')) return message;
+      }
+    }
+    if (error is StateError) return error.message;
+    return 'No se pudo. Vuelve a intentarlo.';
+  }
+
+  Future<String> _requireTenantId() async {
+    final tenantId = await (_tenantId?.call() ?? TenantService().getTenantId());
+    if (tenantId == null || tenantId.isEmpty) {
+      throw StateError('No hay una tienda activa en la sesión.');
+    }
+    return tenantId;
+  }
+}
+
+const _weekdays = [
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábado',
+  'domingo',
+];
+const _weekdaysShort = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const _months = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+String _two(int value) => value.toString().padLeft(2, '0');
+
+/// `$140.000`: pesos sin decimales, con punto de miles.
+String chatReviewMoney(num amount) {
+  final rounded = amount.round();
+  final digits = rounded.abs().toString();
+  final grouped = StringBuffer();
+  for (var index = 0; index < digits.length; index++) {
+    if (index > 0 && (digits.length - index) % 3 == 0) grouped.write('.');
+    grouped.write(digits[index]);
+  }
+  return '${rounded < 0 ? '−' : ''}\$$grouped';
+}
+
+/// `16:16`.
+String chatReviewClock(DateTime at) => '${_two(at.hour)}:${_two(at.minute)}';
+
+/// `sáb 05-12, 11:00`, o `sábado 05-12, 11:00` con [long].
+String chatReviewWhen(DateTime at, {bool long = false}) {
+  final day = (long ? _weekdays : _weekdaysShort)[at.weekday - 1];
+  return '$day ${_two(at.day)}-${_two(at.month)}, ${chatReviewClock(at)}';
+}
+
+/// `02-12 16:16`.
+String chatReviewStamp(DateTime at) =>
+    '${_two(at.day)}-${_two(at.month)} ${chatReviewClock(at)}';
+
+/// El encabezado de un día en la lista: `HOY, MIÉRCOLES 2 DE DICIEMBRE`.
+String chatReviewDayHeading(DateTime day, {required DateTime today}) {
+  final date = DateTime(day.year, day.month, day.day);
+  final reference = DateTime(today.year, today.month, today.day);
+  final difference = reference.difference(date).inDays;
+  final label = '${_weekdays[date.weekday - 1]} ${date.day} de '
+      '${_months[date.month - 1]}'
+      '${date.year == reference.year ? '' : ' de ${date.year}'}';
+  final prefix = switch (difference) {
+    0 => 'hoy, ',
+    1 => 'ayer, ',
+    _ => '',
+  };
+  return '$prefix$label'.toUpperCase();
+}
+
+/// `US$0,42`; un monto entero va sin decimales (`US$60`).
+String chatReviewUsd(double amount) {
+  final whole = amount == amount.roundToDouble();
+  return 'US\$${amount.toStringAsFixed(whole ? 0 : 2).replaceAll('.', ',')}';
+}
+
+Map<String, dynamic> _map(Object? raw) =>
+    raw is Map ? Map<String, dynamic>.from(raw) : const {};
+
+String? _text(Object? raw) {
+  final text = raw?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
+double? _number(Object? raw) {
+  if (raw is num) return raw.toDouble();
+  if (raw is String) return double.tryParse(raw);
+  return null;
+}
+
+/// Un instante de la base, en la hora del equipo.
+DateTime? _instant(Object? raw) {
+  final text = _text(raw);
+  if (text == null) return null;
+  return DateTime.tryParse(text)?.toLocal();
+}
+
+/// `2026-12-05 11:00` tal como quedó acordado, sin mover la hora.
+DateTime? _wallTime(Object? raw) {
+  final text = _text(raw);
+  if (text == null) return null;
+  final match =
+      RegExp(r'^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$').firstMatch(text);
+  if (match == null) return null;
+  return DateTime(
+    int.parse(match.group(1)!),
+    int.parse(match.group(2)!),
+    int.parse(match.group(3)!),
+    int.parse(match.group(4)!),
+    int.parse(match.group(5)!),
+  );
+}

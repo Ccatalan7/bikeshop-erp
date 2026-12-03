@@ -377,6 +377,18 @@ fixture that a page compares with today is written relative to today
 (`now.subtract(…)`); a fixed date stays only where the page prints the date
 itself («9 dic 2025»).
 
+### Una fecha con hora que viene de la base está en UTC (2026-12-03)
+
+`DateTime.tryParse` de un `timestamptz` devuelve UTC. El formulario del
+trabajo formateaba «Entrega comprometida» sin `.toLocal()` y mostró 13:00
+para una entrega acordada a las 10:00. Llevaba así desde siempre sin que
+nadie lo notara, porque el campo sólo mostraba el día: una fecha elegida en
+el calendario es medianoche de Chile, que en UTC sigue siendo el mismo día.
+Apareció el día en que una entrega trajo hora. Una fecha de la base se
+muestra por un dueño que la pasa a local (`jobDeadlineLabel`, con su prueba),
+y el `initialDate` de un selector también: al mostrar la hora, un `DateTime`
+sin `.toLocal()` es un defecto aunque hoy se vea bien.
+
 ### HTTP mock responses: declare UTF-8 before testing byte limits
 
 **2026-08-11 — one focused AI transport run exposed this trap.**
@@ -1105,6 +1117,58 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
 - **El SDK oficial va fijado:** `npm:@anthropic-ai/sdk@1.16.0`. `deno check`
   sólo lo resuelve con `--node-modules-dir=none`, porque el `deno.json` de la
   raíz deja los paquetes npm en manos de `node_modules`.
+- **Herramientas y salida estructurada van juntas en Opus 5.5 (probado en
+  vivo, 2026-12-03).** La misma petición lleva `tools` (las cinco consultas,
+  `strict: true`) y `output_config.format`: Claude consulta las veces que
+  necesita y la última respuesta sale con el esquema. Es lo que reemplaza a
+  forzar la herramienta. El ciclo es manual (`runChatReview`): cada vuelta
+  devuelve el `content` **entero** del turno anterior, pensamiento incluido,
+  y un `tool_result` puede llevar una imagen o un PDF además de texto; así
+  lee un comprobante de transferencia.
+- **Caché de una hora para lo que no cambia en el día.** Las instrucciones y
+  las herramientas van con `cache_control {type: "ephemeral", ttl: "1h"}` y el
+  contexto de cada conversación con el de 5 minutos, que va después: el de
+  más duración tiene que ir primero. Las revisiones llegan con 5 minutos o
+  más entre tandas, así que el de 5 minutos solo se vencía antes de la
+  siguiente. La escritura de una hora cuesta el doble del input (US$8 por
+  millón en Opus 5.5) y viene aparte, en
+  `usage.cache_creation.ephemeral_1h_input_tokens`: un costo que no la separa
+  queda subestimado.
+
+### Un agente que propone necesita el registro que abriría una persona (2026-12-03)
+
+La revisión de chats salió leyendo el chat y, de cada trabajo, cuatro campos:
+estado, presupuesto, líneas y entrega. De sus 13 propuestas del primer día
+**6 sobraban**: un pago registrado siete horas antes, tres «sí» de trabajos
+que ya habían partido, un «avisar cuando esté lista» que el ERP manda solo y
+un trabajo de prueba. El dueño lo vio en el primer vistazo: «¿cómo propones un
+sistema de ayuda con un agente que no tiene acceso a data? es ridículo».
+Costó una ronda entera rehacer el contexto, el prompt, la validación y las
+pruebas. Con los mismos chats, la versión con datos deja 4 propuestas y
+ninguna sobra.
+
+Antes de construir un agente que propone o hace algo sobre un registro:
+
+1. **Se le entrega lo que vería quien abre ese registro**: cobro con cada
+   pago, historia con quién y cuándo, avisos automáticos. Un resumen de
+   cuatro campos produce propuestas que el sistema ya resolvió.
+2. **Tiene consultas de sólo lectura** para lo que no cabe en el contexto,
+   atadas a su tarea en curso y a su taller, nunca a un argumento.
+3. **Cada acción trae la prueba de que falta**: qué dato del sistema muestra
+   que sigue pendiente. Sin eso, describe el chat en vez de comparar.
+4. **La base lo comprueba igual** antes de guardar y antes de aplicar. El
+   modelo se equivoca; la regla no depende de que no lo haga.
+5. **Se evalúa contra lo que ya pasó**: los casos reales de ayer, contando
+   cuántas propuestas sobran, antes de mostrárselo al dueño. Una sola
+   propuesta redundante le quita la confianza a todas las demás.
+6. **Cómo se trabaja de verdad se lee de los datos, no del esquema.** Aquí el
+   sí del cliente se refleja moviendo el trabajo a COMENZAR, y mientras se
+   trabaja el presupuesto sigue `pending` y `approved_by_customer` en falso.
+   El primer diseño leyó ese falso como «falta registrar el sí».
+
+El contrato completo de esta revisión está en
+`BIKE_WORKSHOP_MASTER_SCHEMA.md`, «Claude en los chats: actúa solo y conoce el
+ERP».
 
 ## Agent-Driven App Verification (macOS, iOS Simulator, Design)
 

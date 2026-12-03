@@ -2655,3 +2655,28 @@ Una prueba que revisa lo que una agenda mandó por `pg_net` lee
 en que `body` era `bytea`, y en la copia de la forma de producción falla con
 «function convert_from(jsonb, unknown) does not exist» y aborta todo el pgTAP
 desde esa línea.
+
+## Cinco trampas de fixtures y de limpieza del taller y sus chats (2026-12-03)
+
+Salieron armando las pruebas de la revisión de chats y limpiando un trabajo de
+prueba en producción. Cada una costó una corrida.
+
+- **`erp_actor_display_name(p_user_id, p_tenant_id)`, en ese orden.** Los dos
+  son `uuid`: con el orden cambiado no falla, devuelve `null`, y una lectura
+  suelta concluye «la historia no guarda quién fue». Antes de afirmar que
+  falta un nombre, mirar la firma en `pg_proc`.
+- **`messages.type` tiene `CHECK`.** Un audio de WhatsApp llega como
+  `type = 'file'` con `metadata.content_type = 'audio/ogg'`, y un sticker como
+  imagen con `raw_payload.message.type = 'sticker'`. Una fixture con
+  `type = 'audio'` porque «así se llama» no inserta.
+- **`messages.message_sequence` es una secuencia global**, no 1, 2, 3 por
+  conversación. Una prueba no la fija a mano: inserta y lee de vuelta la que
+  la base asignó.
+- **Crear un trabajo ya deja una fila en
+  `mechanic_job_status_transitions`.** Una prueba que cuenta transiciones
+  parte de la que dejó el alta, no de cero.
+- **Una tarea con historia no se borra** (`smart_task_events_task_id_fkey`).
+  Un script de limpieza que termina con `delete from smart_tasks` aborta
+  **entero**, también lo que sí tenía que quedar: aquí devolvió la
+  cancelación del trabajo de prueba y hubo que repetirla. Una tarea de prueba
+  se completa o se cancela; borrarla no es parte de limpiar.

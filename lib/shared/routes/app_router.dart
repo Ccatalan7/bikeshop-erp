@@ -47,6 +47,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         BrandListPage,
         BrandPage,
         CategoryFormPage,
+        ChatReviewPage,
         ClientLogbookPage,
         CompanySettingsPage,
         CustomerBikeDirectoryPage,
@@ -1800,6 +1801,14 @@ class AppRouter {
           ),
         ),
         GoRoute(
+          path: '/taller/claude',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.ChatReviewPage(),
+          ),
+        ),
+        GoRoute(
           path: '/taller/pegas/nueva',
           onExit: guardJobFormExit,
           pageBuilder: (context, state) {
@@ -1826,6 +1835,7 @@ class AppRouter {
               () => erp.MechanicJobFormPage(
                 jobId: jobId,
                 initialTab: state.uri.queryParameters['tab'],
+                chatReviewActionId: state.uri.queryParameters['claude'],
                 exitGuardScope: jobFormExitKey(state),
               ),
             );

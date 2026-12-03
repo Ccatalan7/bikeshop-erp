@@ -1,6 +1,9 @@
-// Claude revisa una conversación de WhatsApp y propone lo que quedó acordado
-// en el chat. La empieza la base con un boleto de un solo uso, y nadie más:
-// ver `runChatReview` en ../_shared/chat_review.ts.
+// Claude revisa una conversación de WhatsApp y deja lo que quedó acordado en
+// el chat y el ERP todavía no refleja. La empieza la base con un boleto de un
+// solo uso, y nadie más; mientras revisa consulta el ERP en sólo lectura
+// (otro trabajo, el cliente, el catálogo, un adjunto del chat), y qué se
+// aplica solo lo decide la base al recibir el resultado: ver `runChatReview`
+// en ../_shared/chat_review.ts.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
@@ -63,6 +66,11 @@ serve(async (request) => {
           params as unknown as Parameters<typeof anthropic.messages.create>[0],
         ) as unknown as Promise<ChatReviewMessage>
       : null,
+    downloadAttachment: async (bucket, path) => {
+      const { data, error } = await client.storage.from(bucket).download(path);
+      if (error || !data) return null;
+      return new Uint8Array(await data.arrayBuffer());
+    },
     model: MODEL,
     effort: EFFORT,
   }, ticket).then((outcome) => {

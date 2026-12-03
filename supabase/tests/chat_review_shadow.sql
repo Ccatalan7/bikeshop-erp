@@ -11,6 +11,10 @@ select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
 delete from net.http_request_queue;
+-- The disposable copy has production's structure and none of its rows.
+insert into public.chat_review_runtime (singleton, endpoint)
+values (true, 'https://example.invalid/functions/v1/chat-review')
+on conflict (singleton) do update set enabled = false;
 insert into public.tenants(id, shop_name) values
   ('9f032700-0000-4000-8000-000000000001', 'Chat Review Test');
 insert into auth.users(id, aud, role, email, encrypted_password,
@@ -191,7 +195,7 @@ select is(public.finish_chat_review(
         'tarea_detalle', '')
     )),
   '{"input_tokens":5000,"output_tokens":900}'::jsonb, 'claude-opus-5-5', 0.0380),
-  '{"ok": true, "saved": 3, "state": "done", "dropped": 3}'::jsonb,
+  '{"ok": true, "saved": 3, "state": "done", "applied": 0, "dropped": 3, "already_done": 0}'::jsonb,
   'an action for another customer''s job, with evidence from another chat or with an unreadable date is dropped');
 select is((select array_agg(kind || ':' || confidence order by kind)::text
              from public.chat_review_actions

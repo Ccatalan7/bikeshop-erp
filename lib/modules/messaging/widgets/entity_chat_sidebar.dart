@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../bikeshop/services/chat_review_service.dart' show ChatReviewItem;
 import '../services/messaging_service.dart';
 import '../models/conversation.dart';
 import '../utils/conversation_channel_presentation.dart';
@@ -23,12 +24,20 @@ class EntityChatSidebar extends StatefulWidget {
   final String entityTitle; // For display, e.g., "Trabajo #123"
   final bool deferLoadingUntilExpanded;
 
+  /// El formulario del trabajo agrega ahí mismo las líneas de un adicional
+  /// que Claude dejó como tarea, y se pone al día cuando una nota de Claude
+  /// cambia desde el chat. Ver [ChatWindow.onAddChatReviewLines].
+  final ValueChanged<ChatReviewItem>? onAddChatReviewLines;
+  final ValueChanged<ChatReviewItem>? onChatReviewChanged;
+
   const EntityChatSidebar({
     super.key,
     required this.entityType,
     required this.entityId,
     required this.entityTitle,
     this.deferLoadingUntilExpanded = false,
+    this.onAddChatReviewLines,
+    this.onChatReviewChanged,
   });
 
   @override
@@ -842,6 +851,8 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
         Expanded(
           child: ChatWindow(
             conversation: activeConv,
+            onAddChatReviewLines: widget.onAddChatReviewLines,
+            onChatReviewChanged: widget.onChatReviewChanged,
             headerActions: [
               if (_conversations.length > 1)
                 IconButton(

@@ -141,6 +141,11 @@ const List<MenuSubItem> _workshopMenuItems = [
     title: 'Avisos y garantía',
     route: '/taller/avisos',
   ),
+  MenuSubItem(
+    icon: Icons.auto_awesome_outlined,
+    title: 'Claude en los chats',
+    route: '/taller/claude',
+  ),
 ];
 
 const String _workshopSectionKey = 'workshop';
@@ -348,6 +353,7 @@ String _getTitleFromRoute(String route) {
     '/taller/estados': 'Estados personalizados',
     '/taller/sujetos': 'Catálogo de elementos',
     '/taller/avisos': 'Avisos y garantía',
+    '/taller/claude': 'Claude en los chats',
     '/taller/wheel-builder': 'Wheel Builder',
     '/taller/wheel-hubs': 'Hubs',
     '/taller/wheel-rims': 'Rims',

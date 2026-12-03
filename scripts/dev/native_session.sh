@@ -140,6 +140,10 @@ verify_bundle_id_separation() {
 # `grep -c` prints the count but exits 1 when it is zero, so the old
 # `grep -ac … || echo 0` emitted TWO lines ("0\n0") and every numeric test
 # died with "integer expression expected". Let grep print, ignore its status.
+hide_keys() { # filtro: tapa claves y tokens antes de imprimir el log
+  sed -E 's/(apikey=)[^&[:space:]"]+/\1<oculta>/g; s/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/<jwt oculto>/g'
+}
+
 marker_count() { # marker_count <pattern>
   local n
   n="$(grep -ac "$1" "$LOG" 2>/dev/null || true)"
@@ -284,10 +288,14 @@ PY
     fi
     ;;
 
-  log)   tail -n "${2:-40}" "$LOG" ;;
+  # 2026-12-03 · una excepción del websocket de realtime trae su URL entera,
+  # con `apikey=<clave de la app>`, y `errors` la imprimía tal cual en el
+  # transcript del agente. Es la clave pública del cliente, pero la regla es no
+  # imprimir ninguna: se tapa aquí, en el único lugar que muestra el log.
+  log)   tail -n "${2:-40}" "$LOG" | hide_keys ;;
   errors)
     grep -aiE "Compiler message|^lib/.*(Error|error:)|EXCEPTION|Unhandled|overflowed" \
-      "$LOG" 2>/dev/null | tail -n "${2:-20}"
+      "$LOG" 2>/dev/null | hide_keys | tail -n "${2:-20}"
     ;;
 
   stop)
