@@ -86,10 +86,16 @@ class PageCopies {
   /// [store] is false for a request whose own address must not shape the
   /// page others get (an ad's click id): it may be handed the kept page, but
   /// the one built for it is not kept.
+  ///
+  /// [shared] is false for a build that may be made to wait or be turned
+  /// away (a program's, [MachineTurns]): nobody else waits for it, though
+  /// the page it builds is kept like any other and it waits for one already
+  /// under way.
   Future<Response> answer(
     String key, {
     required Future<Response> Function() build,
     bool store = true,
+    bool shared = true,
   }) async {
     final watch = Stopwatch()..start();
     final stamp = await _currentStamp();
@@ -125,7 +131,7 @@ class PageCopies {
           : built.response(_now(), watch.elapsedMilliseconds);
     }
     final done = Completer<_Copy?>();
-    _building[key] = done.future;
+    if (shared) _building[key] = done.future;
     try {
       final response = await build();
       if (!_keepable(response)) {
@@ -147,7 +153,7 @@ class PageCopies {
       if (!done.isCompleted) done.complete(null);
       rethrow;
     } finally {
-      _building.remove(key);
+      if (shared) _building.remove(key);
     }
   }
 

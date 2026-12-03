@@ -47,6 +47,12 @@ cp "$REPO/services/storefront_html/Dockerfile" "$STAGE/Dockerfile"
 # at zero, Cloud Run bills only while it answers, inside its monthly free
 # allowance, at the price of a cold start for the first visit after a quiet
 # spell. Change it only with the owner's explicit decision.
+#
+# max-instances 2: each instance sends the database its own four reads at
+# once and builds its own crawler's page, so more instances are more work
+# for a database that has no more room; when it slowed down on 2026-12-03,
+# Cloud Run answered by starting more of them. Two serve 160 visits at once,
+# far above the store's busiest hour.
 gcloud run deploy "$SERVICE" \
   --project "$PROJECT" \
   --region "$REGION" \
@@ -57,7 +63,7 @@ gcloud run deploy "$SERVICE" \
   --memory 512Mi \
   --concurrency 80 \
   --min-instances 0 \
-  --max-instances 4 \
+  --max-instances 2 \
   --cpu-boost \
   --set-env-vars "SUPABASE_PUBLISHABLE_KEY=$KEY,STOREFRONT_SOURCE=$SOURCE,STOREFRONT_SEARCH_ORIGIN=$SEARCH_ORIGIN" \
   --labels "app=vinabike,part=storefront-html" \

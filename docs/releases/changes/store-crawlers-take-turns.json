@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-crawlers-take-turns",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "title": "La tienda aguanta a los rastreadores",
+  "summary": "Un rastreador que pedía todas las fichas seguidas saturaba la base: la tienda respondía «intenta de nuevo» a los clientes y el taller se ponía lento. Ahora sus páginas se arman de a una y, si la base se atrasa, se le pide volver más tarde; a las personas se las sigue atendiendo.",
+  "items": [
+    "La tienda sigue atendiendo a los clientes cuando un rastreador la recorre entera: a los programas los atiende de a uno y les pide volver si la base se atrasa."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/machine_turns.dart",
+      "sha256": "5a9e11533d1b1938783456e132187ea64f5795fe8e0c72704cd55d9b190f0672"
+    },
+    {
+      "path": "services/storefront_html/lib/src/database_gate.dart",
+      "sha256": "c422336d176300dce25d480a61d55d92f346b3809a7f50a70e4925f9827b4d94"
+    },
+    {
+      "path": "services/storefront_html/lib/src/page_copies.dart",
+      "sha256": "ae33ea9f534dc7440fef48a0c0e056f1f7599a0636de893ce09b996f2de568d7"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "d238ecfc348045f68f0404ebcd58df9460de6a63e5ef9267368ef0200c6f6ddd"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "166783e612fc8598d3e2d5cc7075ae74973a2f872fffdbe3967219eae8585dad"
+    },
+    {
+      "path": "services/storefront_html/lib/storefront_html.dart",
+      "sha256": "b8a5acdf1183539580d2f5110c908e7a49a151f517357cc31665ff99c2de289c"
+    },
+    {
+      "path": "services/storefront_html/bin/server.dart",
+      "sha256": "d2d6f4ac75cd8adb57716174f4d7ab6fc95aa356ddb4ba774f306c6f6cb76f15"
+    },
+    {
+      "path": "services/storefront_html/deploy_cloud_run.sh",
+      "sha256": "891818f76caefffe1e4ccbf530f1854cf6add7931b28fb68ffdd9781e5ac7402"
+    }
+  ]
+}

@@ -2,9 +2,9 @@
 titulo: Rendimiento y carga
 resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra contenido antes de Flutter, el borde, las imágenes y cómo se mide contra las Core Web Vitals
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
-archivos: [services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
+archivos: [services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-11-28
+revisado: 2026-12-03
 ---
 
 # Rendimiento y carga
@@ -285,6 +285,24 @@ siguiente con el puntero sobre el enlace:
   confirmada hace menos de 5 minutos sale igual, en vez de «intenta de
   nuevo»; a los 30 minutos toda página se arma otra vez aunque la huella no
   se haya movido. Hasta 40 MB, y sale primero la menos pedida.
+- **Un programa espera su turno, y con la base atrasada se le pide volver
+  (2026-12-03).** El servidor distingue a una persona de un programa por el
+  nombre con que se presenta (`isMachineAgent`: sin nombre, un nombre que no
+  es de navegador, uno que apunta a su propia página o dice `compatible;`, o
+  una palabra de rastreador) y arma las páginas de los programas **de a
+  una**, dejando a la base tranquila después de cada una tanto como tardó
+  (`MachineTurns`). El que no alcanza turno en 3 s recibe 429 con
+  `retry-after: 10`. Una página que el servidor ya guarda se le entrega a
+  cualquiera sin turno. Además el servidor escucha a la base
+  (`DatabaseStrain`): tres lecturas que no contestó en 20 s —una sentencia
+  cortada a su límite (`57014`), el pool sin conexiones (`PGRST003`), un 502,
+  503 o 504, un tiempo agotado, o sin turno en la `DatabaseGate`— y la da por
+  atrasada. Mientras descansa (30 s desde la última falla; el doble cada vez
+  que recae, hasta 5 min) los programas reciben 503 con `retry-after` **sin
+  leer nada**, y las lecturas de las personas pasan de a dos en vez de a
+  cuatro. Una persona nunca espera en el turno de los programas, tampoco
+  cuando pide la misma página que uno de ellos tiene en cola. Cloud Run corre
+  dos instancias como mucho: cada una manda sus propias lecturas `[Repo]`.
 - **La página siguiente se adelanta (2026-11-28).** Cada página lleva un
   bloque `speculationrules` (`prefetch`, `moderate`): Chrome, Edge y los
   navegadores de Android hechos sobre ellos piden la página de un enlace
@@ -379,6 +397,41 @@ igual que CI, antes de subir.
 
 ## Trampas
 
+- **Una lectura que la base corta le cuesta más que una que contesta
+  (2026-12-03).** Una ficha son ~200 ms de base; cortada a los 3 s de `anon`
+  son 3 s, quince veces más, y encima el rastreador la pide de nuevo. Un
+  servidor que sigue mandando lecturas a una base atrasada la mantiene
+  atrasada: ese día un rastreador (`crwl/0.1`, dos fichas por segundo, de
+  17:57 a 19:33) pidió 4.133 veces las 1.391 fichas, 3.004 de las 4.608
+  respuestas de la tienda fueron 503 —a clientes, a Google y a Meta— y el
+  taller quedó esperando detrás. El mismo recorrido el 27 de noviembre a las
+  04:26 tomó doce minutos, con 0,3 s por ficha y tres errores: la `DatabaseGate`
+  de cuatro lecturas alcanza de noche y no encima del día del taller. Lo que
+  faltaba no era un límite más bajo sino **soltar cuando la base dice que no
+  puede** `[Prod 2026-12-03]`.
+- **Quién es el visitante no está en el registro de Cloud Run
+  (2026-12-03).** Hosting reenvía a Cloud Run, y `httpRequest.remoteIp` es
+  el proxy de Google: Googlebot, Meta, Bing y el rastreador de ese día salían
+  todos de las mismas redes. Por agente (`httpRequest.userAgent`) sí se
+  distingue. Un escáner que se presenta como Chrome de Android (1.007
+  pedidos en 3 minutos a las 16:15, probando `/.env` y `/.aws`) pasa por
+  persona: lo frena la base atrasada (lecturas de a dos), no su nombre. Un
+  límite por visitante necesita su dirección, y no se sabe todavía en qué
+  encabezado llega `[Prod 2026-12-03]`.
+- **Un 429 no lo reintenta la comprobación de la publicación.**
+  `check_storefront_html_routes.mjs` sólo reintenta desde 500, así que su
+  agente (`vinabike-publication-check`) cuenta como propio y no entra al
+  turno de los programas. Un guion nuevo que recorra la tienda se presenta
+  con ese nombre o reintenta el 429 respetando `retry-after`.
+- **La ficha gasta más en planificar que en leer (2026-12-03).** De sus
+  ~200 ms de base, la lectura del catálogo
+  (`get_public_products_without_inventory_reservations`, 36 kB de SQL) se
+  planifica en cada llamada —21 ms de plan contra 18 de ejecución por ids— y
+  la ficha la llama cuatro veces; el resto es ordenar los relacionados contra
+  todo el catálogo ofrecido (~80 ms). Marcar `materialized` las CTE que
+  parecían repetirse no cambió nada (133 → 135 ms): `explain` reparte el
+  tiempo de una CTE entre quienes la leen. Sin tocar esa noche; el detalle
+  está en `AGENT_DATABASE_CONTRACT.md` `[Prod 2026-12-03]`.
 - **La huella se lee antes de armar la página, nunca después (2026-11-28).**
   La copia se guarda con la huella que la base tenía antes de sus lecturas:
   un cambio que cae a mitad la encuentra vieja y la rehace. Al revés
@@ -515,6 +568,14 @@ igual que CI, antes de subir.
   `private.public_storefront_watched_tables_v1` (`20261128083000`), con su
   pgTAP `supabase/tests/public_storefront_change_stamp.sql` y su comprobación
   `supabase/manual_checks/verify_public_storefront_change_stamp.sql`.
+- Turno de los programas y base atrasada: `isMachineAgent`, `DatabaseStrain`
+  y `MachineTurns` en `services/storefront_html/lib/src/machine_turns.dart`;
+  `SupabasePublicReads` avisa cada lectura sin respuesta (`_saysNoRoom`),
+  `DatabaseGate` baja a dos con la base atrasada, `PageCopies.answer` no
+  comparte la página de un programa (`shared`) y `storefrontHandler` responde
+  el 429 o el 503 (`_slowDown`). Las instancias, en `deploy_cloud_run.sh`.
+  Cómo se diagnostica la máquina de la base: `just db-machine` y
+  `just db-logs` (`docs/development/AGENT_DATABASE_CONTRACT.md`).
 - Página siguiente: `nextPageSpeculationRules` en
   `services/storefront_html/lib/src/site_layout.dart`.
 - Armazón con huella: `SupabasePublicReads._shell` en

@@ -2680,3 +2680,114 @@ prueba en producción. Cada una costó una corrida.
   **entero**, también lo que sí tenía que quedar: aquí devolvió la
   cancelación del trabajo de prueba y hubo que repetirla. Una tarea de prueba
   se completa o se cancela; borrarla no es parte de limpiar.
+
+## El aviso «Disk IO Budget» de Supabase es memoria, no disco (2026-12-03)
+
+Supabase escribe «Your project is depleting its Disk IO Budget» y el dueño lee
+«nos quedamos sin disco». No es espacio (ese día el disco de datos iba en 0,7
+de 8 GB) y casi nunca son los datos. Diagnosticarlo la primera vez costó una
+hora; con lo de abajo son tres comandos.
+
+**Qué es.** Los tamaños de cómputo chicos pueden pasar su ritmo base de disco
+sólo por ratos; ese margen es el presupuesto, y al gastarlo la máquina queda en
+el ritmo base (Micro: 500 operaciones y 11 MB por segundo, leído en la
+documentación de Supabase el 2026-12-03) y todo se pone lento.
+
+**Por qué no son los datos.** La máquina tiene dos discos: el del sistema,
+donde vive el swap, y el de datos (`/data`). Con 904 MB de memoria y unos
+800 MB ocupados en reposo, cuando varias consultas pesadas corren juntas el
+sistema manda memoria al disco y la trae de vuelta: esa es la actividad que
+cuenta el presupuesto. Postgres no la ve: `pg_stat_database` decía 99,999 %
+de lecturas desde memoria y 277 MB leídos en cinco días, mientras el disco
+del sistema llevaba 603 GB leídos.
+
+```bash
+just db-machine            # memoria, swap y los dos discos desde que partió
+just db-machine --watch 5  # más el ritmo de cada uno de los cinco minutos siguientes
+```
+
+El 2026-12-03 respondió: swap 493 de 1.024 MB en reposo; disco del sistema
+603,6 GB leídos y 219,1 escritos; disco de datos 13,5 y 76,7; 152 GB traídos
+desde swap. El 98 % de lo leído era memoria. Los contadores se refrescan una
+vez por minuto: muestrear más seguido repite el mismo valor.
+
+**Cuándo empezó.** Las tareas de pg_cron de cada minuto tardan ~0,04 s; cuando
+la máquina se ahoga tardan segundos o no parten («job startup timeout»). Por
+hora, sin leer `command` (lleva secretos):
+
+```sql
+select to_char(date_trunc('hour', start_time at time zone 'America/Santiago'), 'DD HH24') as hora,
+       count(*) as corridas,
+       count(*) filter (where status <> 'succeeded') as fallidas,
+       round((percentile_cont(0.5) within group (
+         order by extract(epoch from end_time - start_time)))::numeric, 2) as p50_s
+  from cron.job_run_details
+ where start_time > now() - interval '44 hours'
+ group by 1, date_trunc('hour', start_time at time zone 'America/Santiago')
+ order by date_trunc('hour', start_time at time zone 'America/Santiago');
+```
+
+Ese día: sano hasta las 16:00 (p50 0,04 s, cero fallas), 183 de 502 fallidas
+entre las 18:00 y las 19:00 con p50 de 6,96 s.
+
+**Quién fue.** `just db-logs` lee los registros alojados (puerta de entrada,
+Postgres, PostgREST, funciones); el conector de Supabase no siempre está en
+la sesión. Dos consultas bastaron:
+
+```bash
+just db-logs --since 6h --sql "SELECT toStartOfHour(timestamp) AS h, source, count() AS n FROM logs GROUP BY h, source ORDER BY h, source"
+just db-logs --since 3h --sql "SELECT substring(event_message, 1, 100) AS msg, count() AS n FROM logs WHERE source = 'postgrest_logs' GROUP BY msg ORDER BY n DESC LIMIT 20"
+```
+
+PostgREST escribió 4.973 líneas en una hora (150 es lo normal): 3.359
+«canceling statement due to statement timeout», casi todas de
+`get_public_product_page_v2` pedido por la tienda. La puerta de entrada sólo
+ve al servidor de la tienda; quién le pedía a la tienda está en el registro
+de Cloud Run, por agente:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="storefront-html" AND logName:"run.googleapis.com%2Frequests" AND timestamp>="2026-12-03T20:40:00Z" AND timestamp<="2026-12-03T22:45:00Z"' \
+  --project project-vinabike --limit 40000 \
+  --format='csv[no-heading,separator="\t"](timestamp,httpRequest.status,httpRequest.latency,httpRequest.requestUrl,httpRequest.userAgent)'
+```
+
+Un rastreador (`crwl/0.1`) pidió las 1.391 fichas a dos por segundo en horario
+de taller. La base se atrasó, cada lectura se cortó a los 3 s de `anon`, el
+rastreador repitió cada ficha hasta ocho veces y el servidor siguió mandando:
+4.133 pedidos en 96 minutos, 3.004 de 4.608 respuestas de la tienda en 503 y
+262 corridas de pg_cron sin partir. El mismo recorrido el 27 de noviembre, de
+madrugada, tomó doce minutos con tres errores: la ficha costaba lo mismo
+(~200 ms de base); lo que cambió fue que cayó encima del día del taller.
+
+**Lo que quedó hecho.** El servidor de la tienda deja de mandarle trabajo a
+una base que no puede (`DatabaseStrain` y `MachineTurns`,
+`services/storefront_html/lib/src/machine_turns.dart`): ver
+[rendimiento](../wiki/sitio-web/paginas/rendimiento.md).
+
+**Lo que no se arregla con código.** La máquina es Micro (1 GB). Small (2 GB,
+el doble de ritmo base de disco) cuesta ~US$15 al mes contra ~US$10, y es
+decisión del dueño, pendiente desde el 2026-10-29.
+
+**Lo que sigue caro.** Una ficha le cuesta a la base ~200 ms, y más de la
+mitad es planificar: `get_public_products_without_inventory_reservations`
+(36 kB de SQL) se planifica en cada llamada (21 ms de plan contra 18 de
+ejecución, por ids) y la ficha la llama cuatro veces: el producto, los
+relacionados dos veces y cada «va con». Postgres 17 no guarda el plan de una
+función SQL entre llamadas. Medido con `explain (analyze)` sobre el cuerpo de
+cada función; no se cambió esa noche.
+
+**Trampas de las herramientas.**
+- El punto de registros es ClickHouse desde la migración de Supabase
+  (`logs.all` responde 410): una tabla `logs`, la columna `source`, campos
+  anidados como `log_attributes['request.path']` (texto: se convierten con
+  `toInt32OrZero(toString(...))`), `SELECT *` rechazado y ventana de 24 horas
+  como mucho. El script lo dice en su encabezado.
+- En el registro de Cloud Run, `httpRequest.remoteIp` es el proxy de Google
+  (Hosting reenvía a Cloud Run), no el visitante: Googlebot, Meta y el
+  rastreador salían todos de las mismas redes. No sirve para identificar ni
+  limitar por dirección.
+- La sesión del panel de Supabase en Chrome puede estar vencida: el
+  diagnóstico no depende de él.
+- Con la base ahogada, cada consulta de diagnóstico es carga: primero las
+  vistas de estadísticas (`pg_stat_io`, `pg_stat_activity`, `cron`) y los
+  registros, que no pasan por la base; nunca un recorrido de la tienda.

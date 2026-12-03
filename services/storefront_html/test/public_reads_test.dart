@@ -957,4 +957,147 @@ void main() {
       );
     });
   });
+
+  // A read the database cancels at its limit, or has no room for, is what
+  // tells this server to send it less (`DatabaseStrain`, 2026-12-03). A
+  // refusal about the request itself says nothing of the database's room.
+  group('what the database had no room for is told to the strain', () {
+    Future<SupabasePublicReads> readsAnswering(
+      int status,
+      Map<String, Object?> error, {
+      required DatabaseStrain strain,
+      DatabaseGate? gate,
+      Duration takes = Duration.zero,
+    }) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        final name = request.uri.pathSegments.last;
+        await utf8.decodeStream(request);
+        if (takes > Duration.zero) await Future<void>.delayed(takes);
+        final failing = name == 'get_public_product_page_v2';
+        request.response
+          ..statusCode = failing ? status : 200
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode(
+              failing
+                  ? error
+                  : name.endsWith('_shell_if_changed_v1')
+                  ? {
+                      'stamp': 'a',
+                      'shell': {'settings': {}, 'navigation': []},
+                    }
+                  : {},
+            ),
+          );
+        await request.response.close();
+      });
+      addTearDown(() => server.close(force: true));
+      return SupabasePublicReads(
+        StorefrontConfig(
+          supabaseUrl: 'http://127.0.0.1:${server.port}',
+          publishableKey: 'test',
+        ),
+        strain: strain,
+        gate: gate,
+      );
+    }
+
+    Future<void> askThreeProducts(SupabasePublicReads reads) async {
+      for (final sku in ['a', 'b', 'c']) {
+        await expectLater(
+          reads.productPage(sku: sku),
+          throwsA(isA<PublicReadException>()),
+        );
+      }
+    }
+
+    test('a statement cancelled at its time limit', () async {
+      final strain = DatabaseStrain(onStrained: (_, _) {});
+      final reads = await readsAnswering(500, {
+        'code': '57014',
+        'details': null,
+        'hint': null,
+        'message': 'canceling statement due to statement timeout',
+      }, strain: strain);
+      await askThreeProducts(reads);
+      expect(strain.strained, isTrue);
+    });
+
+    test('a gateway that gave up, or no connection free in the pool', () async {
+      for (final (status, error) in [
+        (
+          504,
+          {'code': 'PGRST003', 'message': 'Timed out acquiring connection'},
+        ),
+        (503, {'message': 'Service Unavailable'}),
+        (502, {'message': 'Bad Gateway'}),
+      ]) {
+        final strain = DatabaseStrain(onStrained: (_, _) {});
+        final reads = await readsAnswering(status, error, strain: strain);
+        await askThreeProducts(reads);
+        expect(strain.strained, isTrue, reason: '$status');
+      }
+    });
+
+    test('not a refusal, nor a function that fails on its own', () async {
+      for (final (status, error) in [
+        (400, {'code': 'P0001', 'message': 'no'}),
+        (404, {'code': 'PGRST202', 'message': 'no such function'}),
+        (500, {'code': 'XX000', 'message': 'internal error'}),
+      ]) {
+        final strain = DatabaseStrain(onStrained: (_, _) {});
+        final reads = await readsAnswering(status, error, strain: strain);
+        await askThreeProducts(reads);
+        expect(strain.strained, isFalse, reason: '$status');
+      }
+    });
+
+    test('no turn at the gate in time, and from then the gate lets fewer '
+        'through', () async {
+      final strain = DatabaseStrain(onStrained: (_, _) {});
+      final reads = await readsAnswering(
+        200,
+        const {},
+        strain: strain,
+        gate: DatabaseGate(limit: 1, maxWait: const Duration(milliseconds: 20)),
+        takes: const Duration(milliseconds: 150),
+      );
+      // Two pages at once are six reads for one place.
+      await Future.wait([
+        for (final sku in ['a', 'b'])
+          reads.productPage(sku: sku).then<void>((_) {}, onError: (_) {}),
+      ]);
+      expect(strain.strained, isTrue);
+    });
+
+    test('a read without a strain to tell works as before', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        await utf8.decodeStream(request);
+        request.response
+          ..statusCode = 500
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode({'code': '57014'}));
+        await request.response.close();
+      });
+      addTearDown(() => server.close(force: true));
+      final reads = SupabasePublicReads(
+        StorefrontConfig(
+          supabaseUrl: 'http://127.0.0.1:${server.port}',
+          publishableKey: 'test',
+        ),
+      );
+      await expectLater(
+        reads.productPage(sku: 'a'),
+        throwsA(
+          isA<PublicReadException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            500,
+          ),
+        ),
+      );
+    });
+  });
 }

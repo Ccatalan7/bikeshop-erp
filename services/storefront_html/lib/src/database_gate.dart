@@ -12,13 +12,31 @@ import 'dart:collection';
 /// same reads stay fast, so every page arrives, only the last ones a little
 /// later.
 class DatabaseGate {
-  DatabaseGate({this.limit = 4, this.maxWait = const Duration(seconds: 10)})
-    : assert(limit > 0);
+  DatabaseGate({
+    this.limit = 4,
+    this.maxWait = const Duration(seconds: 10),
+    this.strainedLimit = 2,
+    bool Function()? strained,
+  }) : assert(limit > 0),
+       assert(strainedLimit > 0),
+       _strained = strained;
 
   /// Reads at the database at once. Four leaves a single visitor's page
   /// unhindered: its widest moment is the facets read still running while
   /// the listing's three completions go out.
   final int limit;
+
+  /// Reads at once while the database is strained ([DatabaseStrain]): a
+  /// read it cancels at its limit costs it far more than one it answers,
+  /// so sending it fewer is what lets it recover (2026-12-03).
+  final int strainedLimit;
+  final bool Function()? _strained;
+
+  int get _limitNow {
+    final strained = _strained;
+    if (strained == null || !strained()) return limit;
+    return strainedLimit < limit ? strainedLimit : limit;
+  }
 
   /// A read that has waited this long gives up rather than holding its
   /// visitor longer: past it the server is overloaded, and an honest «try
@@ -33,7 +51,7 @@ class DatabaseGate {
 
   /// Runs [read] when a place is free, keeping it until [read] completes.
   Future<T> run<T>(Future<T> Function() read) async {
-    if (_running < limit) {
+    if (_running < _limitNow) {
       _running++;
     } else {
       final turn = Completer<void>();
@@ -53,9 +71,12 @@ class DatabaseGate {
     }
   }
 
-  /// The next in line takes the place over; with nobody waiting it is free.
+  /// The next in line takes the place over; with nobody waiting, or with
+  /// more reads still out than a strained database is sent, it is free.
+  /// Whoever keeps waiting is handed a later place: one is only passed over
+  /// while other reads are still out, and each of them ends here.
   void _release() {
-    if (_waiting.isNotEmpty) {
+    if (_waiting.isNotEmpty && _running <= _limitNow) {
       _waiting.removeFirst().complete();
     } else {
       _running--;

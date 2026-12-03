@@ -203,6 +203,51 @@ void main() {
     },
   );
 
+  // A program's page waits its turn and may be turned away (`MachineTurns`,
+  // 2026-12-03): a person asking for the same page must not wait behind it.
+  test('nobody waits for a build that is not shared, but its page is kept and '
+      'it waits for one under way', () async {
+    final waiting = _Builder()..hold = Completer<void>();
+    final programs = copies.answer('/', build: waiting.call, shared: false);
+    await Future<void>.delayed(Duration.zero);
+    expect(waiting.built, 1);
+
+    // A person asks meanwhile: built at once, on its own.
+    expect(await body('/'), 'página 1');
+    expect(build.built, 1);
+
+    waiting.hold!.complete();
+    expect(await (await programs).readAsString(), 'página 1');
+    // Whichever finished last is the one kept; nothing is built again.
+    await body('/');
+    expect(build.built, 1);
+    expect(waiting.built, 1);
+
+    // The other way round: a page a person is building is waited for.
+    stamp.value = 'b';
+    clock.pass(const Duration(seconds: 2));
+    build.hold = Completer<void>();
+    final persons = copies.answer('/', build: build.call);
+    await Future<void>.delayed(Duration.zero);
+    final later = _Builder();
+    final program = copies.answer('/', build: later.call, shared: false);
+    await Future<void>.delayed(Duration.zero);
+    build.hold!.complete();
+    expect(await (await persons).readAsString(), 'página 2');
+    expect(await (await program).readAsString(), 'página 2');
+    expect(later.built, 0);
+  });
+
+  test('a build that is not shared and fails leaves nothing behind', () async {
+    final failing = _Builder()..failure = StateError('vuelve luego');
+    await expectLater(
+      copies.answer('/', build: failing.call, shared: false),
+      throwsStateError,
+    );
+    expect(await body('/'), 'página 1');
+    expect(await body('/'), 'página 1');
+  });
+
   test('without the database\'s answer a page confirmed lately still goes '
       'out', () async {
     await body('/');

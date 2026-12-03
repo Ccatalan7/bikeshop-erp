@@ -21,6 +21,7 @@ import 'order_page_view.dart';
 import 'quote_page_model.dart';
 import 'quote_page_view.dart';
 import 'order_summary_pdf_route.dart';
+import 'machine_turns.dart';
 import 'page_copies.dart';
 import 'quote_offer_pdf_route.dart';
 import 'claim_page_view.dart';
@@ -107,6 +108,13 @@ Handler storefrontHandler({
   /// has changed. Without it every page is built per visit. Never the
   /// editor's draft nor the hidden copy.
   PageCopies? copies,
+
+  /// The turns of the pages built for programs ([MachineTurns]): a crawler's
+  /// page is built one at a time and not at all while the database is
+  /// strained; it is told to come back instead. A person's page never waits
+  /// here, and a kept page is handed to anyone. Without it every page is
+  /// built as it is asked.
+  MachineTurns? machines,
 }) {
   final fonts = orderSummaryFonts ?? OrderSummaryFonts.forConfig(config);
   return (Request request) async {
@@ -302,10 +310,23 @@ Handler storefrontHandler({
     };
     final keeps = draft || hidden || request.method != 'GET' ? null : copies;
     final kept = keeps == null ? null : _keptPage(segments, path, request);
+    // A program's page takes its turn; the draft is the operator's own.
+    final turns = !draft && isMachineAgent(request.headers['user-agent'])
+        ? machines
+        : null;
+    Future<Response> build() => turns == null ? page() : turns.run(page);
     try {
       return keeps == null || kept == null
-          ? await page()
-          : await keeps.answer(kept.key, store: kept.store, build: page);
+          ? await build()
+          : await keeps.answer(
+              kept.key,
+              store: kept.store,
+              build: build,
+              // Nobody waits for a page that is itself waiting its turn.
+              shared: turns == null,
+            );
+    } on SlowDown catch (wait) {
+      return _slowDown(wait);
     } on PublicReadException catch (error) {
       stderr.writeln('read failed for $path: $error');
       return _readFailed(allowOrigin: searchOrigin);
@@ -1660,6 +1681,23 @@ Response _readFailed({String? allowOrigin}) => Response(
       'access-control-allow-origin': allowOrigin,
       'vary': 'origin',
     },
+  },
+);
+
+/// «Come back later» to a program ([MachineTurns]): the lane for programs
+/// is full (429) or the database is resting (503). `retry-after` is what a
+/// crawler reads; search engines slow down on either and keep the page.
+Response _slowDown(SlowDown wait) => Response(
+  wait.status,
+  body: utf8.encode(
+    '<!DOCTYPE html><html lang="es-CL"><meta charset="utf-8">'
+    '<meta name="robots" content="noindex"><title>Vuelve en un momento</title>'
+    '<p>La tienda está atendiendo otras visitas. Vuelve a pedir esta página '
+    'en ${wait.retryAfter.inSeconds} segundos.</p>',
+  ),
+  headers: {
+    ..._pageHeaders(noindex: true),
+    'retry-after': '${wait.retryAfter.inSeconds}',
   },
 );
 

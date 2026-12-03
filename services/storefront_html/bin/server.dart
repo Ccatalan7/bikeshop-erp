@@ -18,7 +18,10 @@ Future<void> main() async {
   // The portal's dates in the store's time zone: Cloud Run runs in UTC.
   usePortalTimeZone();
   final config = StorefrontConfig.fromEnvironment(Platform.environment);
-  final reads = SupabasePublicReads(config);
+  // What the database's own answers say about its room: with it strained,
+  // this server sends it fewer reads and tells crawlers to come back.
+  final strain = DatabaseStrain();
+  final reads = SupabasePublicReads(config, strain: strain);
   final handler = const Pipeline()
       .addMiddleware(logRequests())
       .addMiddleware(storefrontSourceHeader(config.source))
@@ -30,6 +33,9 @@ Future<void> main() async {
           // A public page is built once and answered from memory until the
           // database says something it shows changed.
           copies: PageCopies(stamp: reads.changeStamp),
+          // A crawler's pages are built one at a time, never on top of a
+          // strained database.
+          machines: MachineTurns(strain: strain),
         ),
       );
   final port = int.parse(Platform.environment['PORT'] ?? '8080');

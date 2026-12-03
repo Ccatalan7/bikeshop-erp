@@ -851,6 +851,7 @@ Future<Response> _get(
   FlutterShell? flutterShell,
   Object? body,
   PageCopies? copies,
+  MachineTurns? machines,
 }) => Future.value(
   storefrontHandler(
     config: config,
@@ -858,6 +859,7 @@ Future<Response> _get(
     flutterShell: flutterShell,
     orderSummaryFonts: _repositoryFonts,
     copies: copies,
+    machines: machines,
   )(
     Request(
       method,
@@ -867,6 +869,19 @@ Future<Response> _get(
     ),
   ),
 );
+
+/// A product page whose read does not come back until [hold] is completed.
+class _HeldReads extends _FakeReads {
+  _HeldReads({super.page});
+
+  final hold = Completer<void>();
+
+  @override
+  Future<ProductPageReads> productPage({String? sku, String? productId}) async {
+    await hold.future;
+    return super.productPage(sku: sku, productId: productId);
+  }
+}
 
 /// The faces Flutter bundles, from the repository.
 final _repositoryFonts = OrderSummaryFonts(
@@ -13301,6 +13316,171 @@ void main() {
           '.rb{container-type:inline-size;position:relative;isolation:isolate;',
         ),
       );
+    });
+  });
+
+  // On 2026-12-03 a crawler asked for every product page at two a second
+  // on top of the shop's day; the database slowed down and the server kept
+  // sending it reads, each one cancelled at its limit: 4,133 requests in 96
+  // minutes and two thirds of the store's answers a 503. A program's page
+  // now takes its turn (`MachineTurns`) and is not built at all while the
+  // database is strained (`DatabaseStrain`).
+  group('a program takes its turn', () {
+    const crawler = {
+      'user-agent': 'crwl/0.1 (+https://example.org/crwl)',
+    };
+    const person = {
+      'user-agent':
+          'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like '
+          'Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    };
+
+    DatabaseStrain strained() {
+      final strain = DatabaseStrain(onStrained: (_, _) {});
+      for (var i = 0; i < 3; i++) {
+        strain.failed();
+      }
+      return strain;
+    }
+
+    test('with the database strained a crawler is told when to come back '
+        'and nothing is read', () async {
+      final reads = _FakeReads(page: _page(), products: [_product()]);
+      final turns = MachineTurns(strain: strained());
+      for (final path in [_canonical(), '/productos', '/', '/no-existe']) {
+        final response = await _get(
+          reads,
+          path,
+          headers: crawler,
+          machines: turns,
+        );
+        expect(response.statusCode, 503, reason: path);
+        expect(response.headers['retry-after'], '30');
+        expect(response.headers['x-robots-tag'], 'noindex');
+        expect(response.headers['cache-control'], 'private, no-cache');
+        expect(await response.readAsString(), contains('Vuelve a pedir'));
+      }
+      expect(reads.requested, isEmpty);
+      expect(reads.catalogRequests, isEmpty);
+      expect(reads.shellReads, 0);
+    });
+
+    test('a person\'s page is built all the same', () async {
+      final reads = _FakeReads(page: _page());
+      final response = await _get(
+        reads,
+        _canonical(),
+        headers: person,
+        machines: MachineTurns(strain: strained()),
+      );
+      expect(response.statusCode, 200);
+      expect(reads.requested, hasLength(1));
+    });
+
+    test('a page this server keeps is handed to a crawler even then', () async {
+      final copies = PageCopies(
+        stamp: () async => 'a',
+        askEvery: Duration.zero,
+      );
+      final strain = DatabaseStrain(onStrained: (_, _) {});
+      final turns = MachineTurns(strain: strain, restShare: 0);
+      final built = await _get(
+        _FakeReads(page: _page()),
+        _canonical(),
+        headers: person,
+        copies: copies,
+        machines: turns,
+      );
+      expect(built.statusCode, 200);
+      for (var i = 0; i < 3; i++) {
+        strain.failed();
+      }
+
+      final reads = _FakeReads(page: _page());
+      final kept = await _get(
+        reads,
+        _canonical(),
+        headers: crawler,
+        copies: copies,
+        machines: turns,
+      );
+      expect(kept.statusCode, 200);
+      expect(kept.headers['server-timing'], startsWith('kept;dur='));
+      expect(reads.requested, isEmpty);
+      // One it does not keep is not built for it.
+      final other = await _get(
+        reads,
+        '/productos',
+        headers: crawler,
+        copies: copies,
+        machines: turns,
+      );
+      expect(other.statusCode, 503);
+    });
+
+    test('a crawler\'s pages are built one at a time: the one that cannot '
+        'wait is told to come back, a person is not held', () async {
+      final turns = MachineTurns(
+        restShare: 0,
+        maxWait: const Duration(milliseconds: 30),
+      );
+      final held = _HeldReads(page: _page());
+      final first = _get(held, _canonical(), headers: crawler, machines: turns);
+      await pumpEventQueue();
+      expect(turns.taken, isTrue);
+
+      final reads = _FakeReads(page: _page(), products: [_product()]);
+      final second = await _get(
+        reads,
+        '/productos',
+        headers: crawler,
+        machines: turns,
+      );
+      expect(second.statusCode, 429);
+      expect(second.headers['retry-after'], '10');
+      expect(second.headers['x-robots-tag'], 'noindex');
+      expect(reads.catalogRequests, isEmpty);
+
+      final human = await _get(
+        reads,
+        _canonical(),
+        headers: person,
+        machines: turns,
+      );
+      expect(human.statusCode, 200);
+
+      held.hold.complete();
+      expect((await first).statusCode, 200);
+      await pumpEventQueue();
+      expect(turns.taken, isFalse);
+      // The lane is free again: the crawler's next page is built.
+      final third = await _get(
+        reads,
+        '/productos',
+        headers: crawler,
+        machines: turns,
+      );
+      expect(third.statusCode, 200);
+    });
+
+    test('a crawler\'s page that fails gives its turn back', () async {
+      final turns = MachineTurns(restShare: 0);
+      final failed = await _get(
+        _FakeReads(fail: true),
+        _canonical(),
+        headers: crawler,
+        machines: turns,
+      );
+      expect(failed.statusCode, 503);
+      expect(failed.headers['retry-after'], '5');
+      expect(turns.taken, isFalse);
+    });
+
+    test('without turns every page is built as it is asked', () async {
+      final reads = _FakeReads(page: _page());
+      final response = await _get(reads, _canonical(), headers: crawler);
+      expect(response.statusCode, 200);
+      expect(reads.requested, hasLength(1));
     });
   });
 }

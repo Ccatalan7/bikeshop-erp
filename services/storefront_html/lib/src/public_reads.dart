@@ -13,6 +13,7 @@ import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 
 import 'block_product_picks.dart';
 import 'database_gate.dart';
+import 'machine_turns.dart';
 import 'storefront_config.dart';
 
 /// What every page reads first: the shell (`get_public_storefront_shell_v1`)
@@ -546,8 +547,10 @@ class SupabasePublicReads implements PublicReads {
     this.config, {
     HttpClient? client,
     DatabaseGate? gate,
+    DatabaseStrain? strain,
     this.shellCheckEvery = const Duration(seconds: 15),
-  }) : _client =
+  }) : _strain = strain,
+       _client =
            client ??
            (HttpClient()
              ..connectionTimeout = const Duration(seconds: 5)
@@ -558,7 +561,11 @@ class SupabasePublicReads implements PublicReads {
              // (the change stamp took 348 ms on one and ~30 ms on a kept one,
              // 2026-11-28), and at 10 s a quiet store paid it on every visit.
              ..idleTimeout = const Duration(seconds: 30)),
-       _gate = gate ?? DatabaseGate();
+       _gate =
+           gate ??
+           DatabaseGate(
+             strained: strain == null ? null : () => strain.strained,
+           );
 
   final StorefrontConfig config;
   final HttpClient _client;
@@ -570,6 +577,11 @@ class SupabasePublicReads implements PublicReads {
   /// Every round trip to the database, the visitor's own included, takes
   /// its turn here.
   final DatabaseGate _gate;
+
+  /// Told of every read the database did not answer for lack of room
+  /// ([_saysNoRoom], a timeout, no turn at the gate): what tells this
+  /// server to send it less ([DatabaseStrain]).
+  final DatabaseStrain? _strain;
 
   static const _timeout = Duration(seconds: 15);
 
@@ -2306,12 +2318,26 @@ class SupabasePublicReads implements PublicReads {
           .transform(utf8.decoder)
           .join()
           .timeout(_timeout);
+      if (_saysNoRoom(response.statusCode, text)) _strain?.failed();
       return (response, text);
     } on TimeoutException {
       request.abort();
+      _strain?.failed();
       rethrow;
     }
   }
+
+  /// Whether Supabase's answer is the database having no room: a statement
+  /// cancelled at its time limit (`57014`, which PostgREST answers as a
+  /// 500), no connection free in its pool (`PGRST003`) or its gateway
+  /// giving up. Any other failure says something about the request, and
+  /// asking less often would not change it.
+  static bool _saysNoRoom(int status, String text) =>
+      status == 502 ||
+      status == 503 ||
+      status == 504 ||
+      (status == 500 &&
+          (text.contains('"57014"') || text.contains('PGRST003')));
 
   /// [send] when the database has a place for it; a read that waited too
   /// long fails like any other, so its page answers «try again».
@@ -2319,6 +2345,7 @@ class SupabasePublicReads implements PublicReads {
     try {
       return await _gate.run(send);
     } on DatabaseBusy {
+      _strain?.failed();
       throw PublicReadException('database busy', busy: true);
     }
   }

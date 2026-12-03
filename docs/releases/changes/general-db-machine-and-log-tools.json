@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "general-db-machine-and-log-tools",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/machine_pressure.sh",
+      "sha256": "e4ef2c56248ff363355ea2120f66a4df0ec288960f6b4730ef39e9caa218fd28"
+    },
+    {
+      "path": "scripts/db/hosted_logs.sh",
+      "sha256": "4b9b1e01c1f220016ce0f44131b4f4e159140c76f3e43e9ef02990cd8765c597"
+    }
+  ]
+}

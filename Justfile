@@ -84,6 +84,19 @@ db-cpu environment="production":
     #!/usr/bin/env bash
     exec bash scripts/db/query.sh "{{environment}}" --file supabase/manual_checks/diagnostics/cpu_pressure_profile.sql
 
+# Memory, swap and the two disks of the production database's machine
+# (Supabase's «Disk IO Budget» warning). `just db-machine --watch 5` adds
+# the rate of each of the next five minutes.
+db-machine *args:
+    #!/usr/bin/env bash
+    exec bash scripts/db/machine_pressure.sh {{args}}
+
+# One SELECT over the hosted logs (gateway, Postgres, PostgREST, functions):
+# `just db-logs --since 3h --file query.sql`. ClickHouse SQL; see the script.
+db-logs *args:
+    #!/usr/bin/env bash
+    exec bash scripts/db/hosted_logs.sh {{args}}
+
 preview-erp *args:
     #!/usr/bin/env bash
     exec bash scripts/dev/web_preview.sh {{args}} --erp
