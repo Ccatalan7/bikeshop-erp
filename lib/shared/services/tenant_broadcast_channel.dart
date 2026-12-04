@@ -63,12 +63,29 @@ class _TopicEntry {
   /// reconexión y el socket quedaba muerto hasta cerrar la app. En el Mac del
   /// dueño fueron 3 201 reintentos fallidos seguidos y los mensajes nuevos
   /// sólo aparecían en el teléfono.
-  void dispatch(Map<String, dynamic> payload) {
+  void dispatch(Map<String, dynamic> message) {
+    final sent = broadcastPayloadOf(message);
+    if (sent == null) {
+      // Sólo las claves: lo que llega puede traer datos de la tienda.
+      debugPrint(
+        '⚠️ [TenantBroadcast] ${topic.split(':').first}: llegó un mensaje '
+        'sin lo que mandó la base (claves ${message.keys.toList()..sort()})',
+      );
+      return;
+    }
+    if (kDebugMode) {
+      // Tema, tabla y operación: nunca ids ni contenido.
+      debugPrint(
+        '🔔 [TenantBroadcast] ${topic.split(':').first}: '
+        '${sent['table'] ?? 'aviso'} ${sent['operation'] ?? ''} '
+        '→ ${listeners.length} oyentes',
+      );
+    }
     Timer.run(() {
       for (final listener in List.of(listeners)) {
         if (listener.isCancelled) continue;
         try {
-          listener.onEvent(payload);
+          listener.onEvent(sent);
         } catch (error) {
           debugPrint('⚠️ [TenantBroadcast] $topic listener failed: $error');
         }
@@ -121,8 +138,10 @@ class TenantBroadcastHub {
   /// A topic that stays degraded this long is joined again from scratch.
   static const Duration _degradedRejoinAfter = Duration(seconds: 45);
 
-  /// Joins [topic] (once per topic) and delivers every `changed` payload to
-  /// [onEvent]. [onStatus] receives join success, transient degradation
+  /// Joins [topic] (once per topic) and delivers to [onEvent] what the
+  /// database sent with every `changed` message: the object the trigger built,
+  /// not the message Realtime wraps it in (see [broadcastPayloadOf]).
+  /// [onStatus] receives join success, transient degradation
   /// (channel error or timeout — the SDK and this hub retry on their own) and
   /// closure; a listener added after the join receives the last known status
   /// too. A `subscribed` that follows any other status means the topic came
@@ -257,6 +276,47 @@ class TenantBroadcastHub {
 
   @visibleForTesting
   int get openTopics => _entries.length;
+}
+
+/// What the database sent, taken out of the message Realtime delivers it in.
+/// Null when the message carries none.
+///
+/// **Por qué (2026-12-04).** El SDK no le entrega a `onBroadcast` lo que mandó
+/// la base, sino el mensaje completo del canal:
+/// `{type: 'broadcast', event: 'changed', payload: {...}, meta: {...}}`. Lo de
+/// la base viene adentro, en `payload`. Desde su primera versión (2026-09-20)
+/// el hub pasaba ese mensaje tal cual, y todos sus oyentes buscaban `table`,
+/// `operation` o `record` un nivel más arriba de donde estaban: ninguno
+/// calzaba nunca. El aviso de una notificación y el de un mensaje nuevo en el
+/// escritorio no se procesaban al llegar (quedaban para la lectura de cada
+/// cinco minutos o para la recarga de la bandeja), y cada «entregado» o
+/// «leído» de WhatsApp recargaba la bandeja entera en vez de leer sólo ese
+/// mensaje. Nadie lo vio porque las pruebas le pasaban a cada oyente el
+/// contenido ya sacado del mensaje. Se saca aquí, una vez, para todos; la
+/// prueba `tenant_broadcast_hub_test.dart` manda el mensaje como lo manda el
+/// servidor.
+@visibleForTesting
+Map<String, dynamic>? broadcastPayloadOf(Map<String, dynamic> message) {
+  final sent = message['payload'];
+  return sent is Map ? Map<String, dynamic>.from(sent) : null;
+}
+
+/// Whether a degraded Broadcast join was the server refusing it (no
+/// membership, a policy that is not there) rather than the network or the
+/// socket going away. Only a refusal warrants a `postgres_changes` fallback:
+/// a dropped socket takes both paths down, and removing and creating channels
+/// while the SDK walks them is what left a socket dead for hours (see
+/// `RealtimeHealth`).
+bool isRefusedBroadcastJoin(Object? error) {
+  if (error == null) return false;
+  if (error is RealtimeCloseEvent) return false;
+  final text = error.toString().toLowerCase();
+  if (text.contains('realtimecloseevent')) return false;
+  return text.contains('unauthorized') ||
+      text.contains('permission') ||
+      text.contains('not allowed') ||
+      text.contains('forbidden') ||
+      text.contains('private channel');
 }
 
 /// Topic names are derived on the database side from committed rows; the

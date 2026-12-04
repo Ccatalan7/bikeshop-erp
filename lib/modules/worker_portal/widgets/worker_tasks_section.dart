@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/widgets/vb_overlay_surfaces.dart';
 import '../../tasks/models/smart_task_service_note.dart';
 import '../../tasks/widgets/service_note_thread.dart';
@@ -40,7 +41,8 @@ class _WorkerTasksSectionState extends State<WorkerTasksSection> {
   /// Lo que se acaba de marcar, por `tarea|servicio`, mientras el servidor
   /// confirma y la lista se recarga: la casilla responde al toque.
   final Map<String, bool> _optimisticDone = {};
-  RealtimeChannel? _channel;
+  TenantTableChangeSubscription? _channel;
+  bool _disposed = false;
   Timer? _fallbackTimer;
 
   @override
@@ -48,7 +50,7 @@ class _WorkerTasksSectionState extends State<WorkerTasksSection> {
     super.initState();
     _future = _service.fetchMyTasks();
     if (widget.enableRealtime) {
-      _setupRealtime();
+      unawaited(_setupRealtime());
       // Respaldo por si el canal se cae en silencio: la bandeja del taller
       // usa el mismo colchón de 60 s.
       _fallbackTimer = Timer.periodic(
@@ -58,31 +60,33 @@ class _WorkerTasksSectionState extends State<WorkerTasksSection> {
     }
   }
 
-  /// Una tarea asignada por la manager aparece en vivo: canal sobre las filas
-  /// propias (la RLS del asignado limita la entrega a lo suyo).
-  void _setupRealtime() {
+  /// Una tarea asignada por la manager aparece en vivo. El portal entra sin
+  /// perfil de tienda, así que escucha su propio tema: la base le avisa ahí
+  /// qué tarea suya cambió (`tenant_table_changes.dart`) y aquí se vuelve a
+  /// leer la lista con la sesión del trabajador.
+  Future<void> _setupRealtime() async {
     final uid = Supabase.instance.client.auth.currentUser?.id;
     if (uid == null) return;
-    _channel = Supabase.instance.client
-        .channel('worker-tasks-$uid')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'smart_tasks',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'assigned_to',
-            value: uid,
-          ),
-          callback: (_) {
-            if (mounted) _reload();
-          },
-        )
-        .subscribe();
+    final subscription = await TenantTableChanges.instance.listenForUser(
+      client: Supabase.instance.client,
+      userId: uid,
+      table: 'smart_tasks',
+      userColumn: 'assigned_to',
+      readRows: false,
+      onChange: (_) {
+        if (mounted) _reload();
+      },
+    );
+    if (_disposed) {
+      await subscription.unsubscribe();
+      return;
+    }
+    _channel = subscription;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _fallbackTimer?.cancel();
     final channel = _channel;
     _channel = null;

@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../models/stock_movement.dart';
 
 const String stockMovementsDefaultStoreTimezone = 'America/Santiago';
@@ -222,8 +223,8 @@ class StockMovementsService extends ChangeNotifier {
   StockMovementsViewMode _viewMode = StockMovementsViewMode.recent;
 
   // Realtime channels
-  RealtimeChannel? _movementsChannel;
-  RealtimeChannel? _adjustmentsChannel;
+  TenantTableChangeSubscription? _movementsChannel;
+  TenantTableChangeSubscription? _adjustmentsChannel;
   String? _storeLocationTenantId;
   tz.Location? _storeLocation;
 
@@ -285,46 +286,42 @@ class StockMovementsService extends ChangeNotifier {
           '🔔 [StockMovementsService] Setting up realtime for tenant: $tenantId');
 
       // Subscribe to stock_movements table changes
-      _movementsChannel = _supabase
-          .channel('stock_movements_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'stock_movements',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              if (_disposed) return;
-              debugPrint(
-                  '🔔 [StockMovementsService] Stock movement changed: ${payload.eventType}');
-              _reloadCurrentView();
-            },
-          )
-          .subscribe();
+      final movements = await TenantTableChanges.instance.listen(
+        client: _supabase,
+        tenantId: tenantId,
+        table: 'stock_movements',
+        readRows: false,
+        onChange: (payload) {
+          if (_disposed) return;
+          debugPrint(
+              '🔔 [StockMovementsService] Stock movement changed: ${payload.eventType}');
+          _reloadCurrentView();
+        },
+      );
+      if (_disposed) {
+        await movements.unsubscribe();
+        return;
+      }
+      _movementsChannel = movements;
 
       // Subscribe to stock_adjustments table changes
-      _adjustmentsChannel = _supabase
-          .channel('stock_adjustments_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'stock_adjustments',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              if (_disposed) return;
-              debugPrint(
-                  '🔔 [StockMovementsService] Stock adjustment changed: ${payload.eventType}');
-              _reloadCurrentView();
-            },
-          )
-          .subscribe();
+      final adjustments = await TenantTableChanges.instance.listen(
+        client: _supabase,
+        tenantId: tenantId,
+        table: 'stock_adjustments',
+        readRows: false,
+        onChange: (payload) {
+          if (_disposed) return;
+          debugPrint(
+              '🔔 [StockMovementsService] Stock adjustment changed: ${payload.eventType}');
+          _reloadCurrentView();
+        },
+      );
+      if (_disposed) {
+        await adjustments.unsubscribe();
+        return;
+      }
+      _adjustmentsChannel = adjustments;
 
       debugPrint('✅ [StockMovementsService] Realtime subscriptions active');
     } catch (e) {

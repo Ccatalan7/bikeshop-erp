@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../models/conversation.dart';
 import '../models/conversation_context_hint.dart';
 import '../models/message.dart';
@@ -1750,24 +1753,128 @@ class MessagingService {
     };
   }
 
-  /// Get messages stream for a specific conversation
-  Stream<List<Message>> getMessagesStream(String conversationId) {
+  /// Get messages stream for a specific conversation.
+  ///
+  /// With [staffTenantId] (the ERP) nothing subscribes to `postgres_changes`:
+  /// the recent window is read through PostgREST and read again each time the
+  /// tenant's messaging topic says a message of this conversation changed
+  /// (migration `20260916010000`). Dos equipos con un chat abierto mantenían
+  /// viva la revisión de cambios de la base toda la noche (2026-12-04). A
+  /// store customer has no tenant profile and keeps the RLS-scoped stream.
+  Stream<List<Message>> getMessagesStream(
+    String conversationId, {
+    String? staffTenantId,
+  }) {
+    List<Message> timeline(List<Map<String, dynamic>> data) {
+      final messages = data
+          .map((json) => Message.fromJson(json, currentUserId: currentUserId))
+          .where((message) => !isUnsupportedWhatsAppCompanionMessage(message))
+          .toList()
+        ..sort(compareMessageTimelineOrder);
+      return messages;
+    }
+
+    if (staffTenantId != null && staffTenantId.isNotEmpty) {
+      return signalDrivenStream<List<Message>>(
+        read: () async {
+          final rows = await _client
+              .from('messages')
+              .select()
+              .eq('conversation_id', conversationId)
+              .order('message_sequence', ascending: false)
+              .limit(recentMessageStreamLimit);
+          return timeline([
+            for (final row in rows) Map<String, dynamic>.from(row),
+          ]);
+        },
+        listen: (onSignal) async {
+          final listener = await TenantBroadcastHub.instance.listen(
+            client: _client,
+            topic: messagingTopic(staffTenantId),
+            onEvent: (payload) {
+              if (payload['table'] != 'messages') return;
+              if (_text(payload['conversation_id']) != conversationId) return;
+              onSignal();
+            },
+          );
+          return listener.cancel;
+        },
+      );
+    }
+
     return _client
         .from('messages')
         .stream(primaryKey: ['id'])
         .eq('conversation_id', conversationId)
         .order('message_sequence', ascending: false)
         .limit(recentMessageStreamLimit)
-        .map((data) {
-          final messages = data
-              .map((json) =>
-                  Message.fromJson(json, currentUserId: currentUserId))
-              .where(
-                  (message) => !isUnsupportedWhatsAppCompanionMessage(message))
-              .toList()
-            ..sort(compareMessageTimelineOrder);
-          return messages;
-        });
+        .map(timeline);
+  }
+
+  /// A stream of what [read] returns: once when it is listened to, and again
+  /// after every signal [listen] reports. A read that is still in flight
+  /// when a signal arrives is followed by one more, never by a pile of them.
+  ///
+  /// The first read does not wait for the topic to be joined, and a second
+  /// one follows the join: what changed in between is not lost.
+  @visibleForTesting
+  static Stream<T> signalDrivenStream<T>({
+    required Future<T> Function() read,
+    required Future<Future<void> Function()> Function(VoidCallback onSignal)
+        listen,
+  }) {
+    late final StreamController<T> controller;
+    Future<void> Function()? cancel;
+    var closed = false;
+    var reading = false;
+    var again = false;
+
+    Future<void> pump() async {
+      if (closed) return;
+      if (reading) {
+        again = true;
+        return;
+      }
+      reading = true;
+      try {
+        do {
+          again = false;
+          final value = await read();
+          if (closed) return;
+          controller.add(value);
+        } while (again && !closed);
+      } catch (error, stackTrace) {
+        if (!closed) controller.addError(error, stackTrace);
+      } finally {
+        reading = false;
+      }
+    }
+
+    controller = StreamController<T>(
+      onListen: () {
+        unawaited(pump());
+        unawaited(() async {
+          try {
+            final joined = await listen(() => unawaited(pump()));
+            if (closed) {
+              await joined();
+              return;
+            }
+            cancel = joined;
+            unawaited(pump());
+          } catch (error, stackTrace) {
+            if (!closed) controller.addError(error, stackTrace);
+          }
+        }());
+      },
+      onCancel: () async {
+        closed = true;
+        final joined = cancel;
+        cancel = null;
+        if (joined != null) await joined();
+      },
+    );
+    return controller.stream;
   }
 
   /// Reacciones de una conversación, agrupadas por mensaje.
@@ -1790,9 +1897,32 @@ class MessagingService {
   }
 
   /// Realtime de reacciones de una conversación.
+  ///
+  /// Con [staffTenantId] (el ERP) la base avisa qué reacción cambió por el
+  /// tema privado de la tienda (`tenant_table_changes.dart`) y se vuelven a
+  /// leer las de esta conversación; el cliente de la tienda, sin perfil de
+  /// tienda, conserva el stream con RLS.
   Stream<Map<String, List<MessageReaction>>> getReactionsStream(
-    String conversationId,
-  ) {
+    String conversationId, {
+    String? staffTenantId,
+  }) {
+    if (staffTenantId != null && staffTenantId.isNotEmpty) {
+      return signalDrivenStream<Map<String, List<MessageReaction>>>(
+        read: () => getReactionsForConversation(conversationId),
+        listen: (onSignal) async {
+          final subscription = await TenantTableChanges.instance.listen(
+            client: _client,
+            tenantId: staffTenantId,
+            table: 'message_reactions',
+            where: {'conversation_id': conversationId},
+            readRows: false,
+            onChange: (_) => onSignal(),
+          );
+          return subscription.unsubscribe;
+        },
+      );
+    }
+
     return _client
         .from('message_reactions')
         .stream(primaryKey: ['id'])

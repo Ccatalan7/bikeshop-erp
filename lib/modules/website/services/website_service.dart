@@ -23,6 +23,7 @@ import '../models/website_page_models.dart';
 import '../../../shared/models/product.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/web_data_bridge.dart';
 
 part 'website_service_support.dart';
@@ -244,7 +245,8 @@ class WebsiteService extends ChangeNotifier {
   _WebsiteScopedLoad<bool>? _navigationLoad;
 
   // Realtime subscriptions
-  RealtimeChannel? _ordersChannel;
+  TenantTableChangeSubscription? _ordersChannel;
+  int _ordersRealtimeSerial = 0;
 
   // ============================================================
   // PAGE SNAPSHOTS - instant paint, followed by mandatory origin revalidation
@@ -4976,32 +4978,27 @@ class WebsiteService extends ChangeNotifier {
         return;
       }
 
-      // Unsubscribe from existing channel if any
-      await _ordersChannel?.unsubscribe();
+      // Unsubscribe from existing channel if any. Joining is asynchronous:
+      // only the latest setup keeps what it joined.
+      final serial = ++_ordersRealtimeSerial;
+      final previous = _ordersChannel;
+      _ordersChannel = null;
+      await previous?.unsubscribe();
       if (!_ownsTenantScope(lease)) return;
 
-      final channel = _supabase
-          .channel(
-            'online_orders_changes_${lease.tenantId}_${lease.generation}',
-          )
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'online_orders',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: lease.tenantId,
-            ),
-            callback: (payload) {
-              if (!_ownsTenantScope(lease)) return;
-              debugPrint(
-                  '🔔 [WebsiteService] Online order changed: ${payload.eventType}');
-              unawaited(loadOrders()); // Reload orders list
-            },
-          )
-          .subscribe();
-      if (!_ownsTenantScope(lease)) {
+      final channel = await TenantTableChanges.instance.listen(
+        client: _supabase,
+        tenantId: lease.tenantId,
+        table: 'online_orders',
+        readRows: false,
+        onChange: (payload) {
+          if (!_ownsTenantScope(lease)) return;
+          debugPrint(
+              '🔔 [WebsiteService] Online order changed: ${payload.eventType}');
+          unawaited(loadOrders()); // Reload orders list
+        },
+      );
+      if (serial != _ordersRealtimeSerial || !_ownsTenantScope(lease)) {
         await channel.unsubscribe();
         return;
       }

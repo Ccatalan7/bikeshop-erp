@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../models/crm_models.dart';
 import 'client_data_draft.dart';
@@ -11,7 +12,8 @@ class CustomerService extends ChangeNotifier {
   final DatabaseService _db;
   final TenantService _tenantService;
 
-  RealtimeChannel? _customersChannel;
+  TenantTableChangeSubscription? _customersChannel;
+  bool _isDisposed = false;
 
   // ============================================================
   // CACHING - Avoid refetching on every page navigation
@@ -770,63 +772,73 @@ class CustomerService extends ChangeNotifier {
       }
 
       await _customersChannel?.unsubscribe();
+      _customersChannel = null;
 
-      _customersChannel = Supabase.instance.client
-          .channel('customers_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'customers',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              debugPrint(
-                  '🔔 [CustomerService] Customer changed: ${payload.eventType}');
+      // La base avisa qué cliente cambió por el tema privado de la tienda y
+      // la fila se vuelve a leer con la sesión de quien mira
+      // (`tenant_table_changes.dart`): lo que viaja es el id, no el cliente.
+      final subscription = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'customers',
+        onChange: (payload) {
+          if (_isDisposed) return;
+          debugPrint(
+              '🔔 [CustomerService] Customer changed: ${payload.eventType}');
 
-              if (payload.newRecord.isNotEmpty) {
-                final updatedCustomer = Customer.fromJson(payload.newRecord);
+          if (payload.newRecord.isNotEmpty) {
+            final updatedCustomer = Customer.fromJson(payload.newRecord);
 
-                if (_cachedCustomers != null) {
-                  final index = _cachedCustomers!
-                      .indexWhere((c) => c.id == updatedCustomer.id);
-                  if (index == -1) {
-                    _cachedCustomers!.add(updatedCustomer);
-                    _cachedCustomers!.sort((a, b) =>
-                        a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-                  } else {
-                    _cachedCustomers![index] = updatedCustomer;
-                  }
-                }
-
-                if (_cachedListCustomers != null) {
-                  final index = _cachedListCustomers!
-                      .indexWhere((c) => c.id == updatedCustomer.id);
-                  if (index == -1) {
-                    _cachedListCustomers!.add(updatedCustomer);
-                    _cachedListCustomers!.sort((a, b) =>
-                        a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-                  } else {
-                    _cachedListCustomers![index] = updatedCustomer;
-                  }
-                }
-                notifyListeners();
-              } else if (payload.eventType == PostgresChangeEvent.delete &&
-                  payload.oldRecord.isNotEmpty) {
-                final id = payload.oldRecord['id']?.toString();
-                if (id != null && _cachedCustomers != null) {
-                  _cachedCustomers!.removeWhere((c) => c.id == id);
-                }
-                if (id != null && _cachedListCustomers != null) {
-                  _cachedListCustomers!.removeWhere((c) => c.id == id);
-                }
-                notifyListeners();
+            if (_cachedCustomers != null) {
+              final index = _cachedCustomers!
+                  .indexWhere((c) => c.id == updatedCustomer.id);
+              if (index == -1) {
+                _cachedCustomers!.add(updatedCustomer);
+                _cachedCustomers!.sort((a, b) =>
+                    a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+              } else {
+                _cachedCustomers![index] = updatedCustomer;
               }
-            },
-          )
-          .subscribe();
+            }
+
+            if (_cachedListCustomers != null) {
+              final index = _cachedListCustomers!
+                  .indexWhere((c) => c.id == updatedCustomer.id);
+              if (index == -1) {
+                _cachedListCustomers!.add(updatedCustomer);
+                _cachedListCustomers!.sort((a, b) =>
+                    a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+              } else {
+                _cachedListCustomers![index] = updatedCustomer;
+              }
+            }
+            notifyListeners();
+          } else if (payload.eventType == PostgresChangeEvent.delete &&
+              payload.oldRecord.isNotEmpty) {
+            final id = payload.oldRecord['id']?.toString();
+            if (id != null && _cachedCustomers != null) {
+              _cachedCustomers!.removeWhere((c) => c.id == id);
+            }
+            if (id != null && _cachedListCustomers != null) {
+              _cachedListCustomers!.removeWhere((c) => c.id == id);
+            }
+            notifyListeners();
+          }
+        },
+        // Muchos clientes de una vez (una carga, una junta) o el tema que
+        // vuelve después de un corte: lo guardado deja de valer y quien
+        // escucha lo pide de nuevo.
+        onReload: () {
+          if (_isDisposed) return;
+          invalidateCustomersCache();
+          notifyListeners();
+        },
+      );
+      if (_isDisposed) {
+        await subscription.unsubscribe();
+        return;
+      }
+      _customersChannel = subscription;
 
       if (!kReleaseMode) {
         debugPrint('✅ [CustomerService] Realtime subscription active');
@@ -840,6 +852,7 @@ class CustomerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _customersChannel?.unsubscribe();
     super.dispose();
   }

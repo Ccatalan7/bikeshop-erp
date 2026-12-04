@@ -11,6 +11,7 @@ import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../accounting/services/accounting_service.dart';
 import '../../accounting/services/financial_projection_refresh_coordinator.dart';
 import '../models/legacy_supplier_adapter.dart';
@@ -361,9 +362,10 @@ class PurchaseService extends ChangeNotifier {
   List<Map<String, dynamic>>? _pendingLineItems;
 
   // Realtime channels
-  RealtimeChannel? _purchaseInvoicesChannel;
-  RealtimeChannel? _purchasePaymentsChannel;
-  RealtimeChannel? _purchaseReceivingChannel;
+  TenantTableChangeSubscription? _purchaseInvoicesChannel;
+  TenantTableChangeSubscription? _purchasePaymentsChannel;
+  List<TenantTableChangeSubscription> _purchaseReceivingChannels = const [];
+  bool _realtimeSetupInFlight = false;
 
   /// Tenant the live channels are bound to. Every list load used to tear the
   /// three channels down and rebuild them; two loads in flight left one set
@@ -1065,6 +1067,33 @@ class PurchaseService extends ChangeNotifier {
         _listInvoiceCache.where((invoice) => invoice.id != id).toList();
   }
 
+  void _releasePurchaseRealtime() {
+    final invoices = _purchaseInvoicesChannel;
+    final payments = _purchasePaymentsChannel;
+    final receiving = _purchaseReceivingChannels;
+    _purchaseInvoicesChannel = null;
+    _purchasePaymentsChannel = null;
+    _purchaseReceivingChannels = const [];
+    if (invoices != null) unawaited(invoices.unsubscribe());
+    if (payments != null) unawaited(payments.unsubscribe());
+    for (final channel in receiving) {
+      unawaited(channel.unsubscribe());
+    }
+  }
+
+  /// A statement changed more invoices than a message names, or the topic
+  /// came back after a gap: both caches are read again.
+  Future<void> _reloadInvoicesAfterBulkChange() async {
+    final hadFullCache = _invoicesCacheTime != null || _invoiceCache.isNotEmpty;
+    try {
+      if (hadFullCache) await getPurchaseInvoices(forceRefresh: true);
+    } catch (e) {
+      debugPrint('PurchaseService: no se pudo releer las facturas: $e');
+    }
+    await _refreshListInvoicesQuietly();
+    if (!_disposed) notifyListeners();
+  }
+
   /// One changed row refreshes one row. Reloading the whole
   /// `purchase_invoices` table — items included — after every status click
   /// was most of what made a simple transition feel heavy. The list read
@@ -1754,49 +1783,50 @@ class PurchaseService extends ChangeNotifier {
         return;
       }
 
-      if (_realtimeTenantId == tenantId && _purchaseInvoicesChannel != null) {
+      // Unirse es asíncrono: una segunda llamada mientras la primera sigue
+      // en camino dejaría dos escuchas por tabla.
+      if (_realtimeTenantId == tenantId &&
+          (_purchaseInvoicesChannel != null || _realtimeSetupInFlight)) {
         return;
       }
       _realtimeTenantId = tenantId;
+      _realtimeSetupInFlight = true;
 
       await _purchaseInvoicesChannel?.unsubscribe();
       await _purchasePaymentsChannel?.unsubscribe();
-      await _purchaseReceivingChannel?.unsubscribe();
+      for (final channel in _purchaseReceivingChannels) {
+        await channel.unsubscribe();
+      }
+      _purchaseReceivingChannels = const [];
 
-      _purchaseInvoicesChannel = _supabase
-          .channel('purchase_invoices_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'purchase_invoices',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: _handleInvoiceRealtimeChange,
-          )
-          .subscribe();
+      // La base avisa qué fila cambió por el tema privado de la tienda
+      // (`tenant_table_changes.dart`). El manejador de facturas relee la
+      // suya por id; sólo necesita saber cuál fue.
+      _purchaseInvoicesChannel = await TenantTableChanges.instance.listen(
+        client: _supabase,
+        tenantId: tenantId,
+        table: 'purchase_invoices',
+        readRows: false,
+        onChange: _handleInvoiceRealtimeChange,
+        onReload: () {
+          if (_disposed) return;
+          unawaited(_reloadInvoicesAfterBulkChange());
+        },
+      );
 
-      _purchasePaymentsChannel = _supabase
-          .channel('purchase_payments_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'purchase_payments',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              if (!kReleaseMode) {
-                debugPrint('🔔 [PurchaseService] Purchase payment changed');
-              }
-              getPurchasePayments(forceRefresh: true);
-            },
-          )
-          .subscribe();
+      _purchasePaymentsChannel = await TenantTableChanges.instance.listen(
+        client: _supabase,
+        tenantId: tenantId,
+        table: 'purchase_payments',
+        readRows: false,
+        onChange: (payload) {
+          if (_disposed) return;
+          if (!kReleaseMode) {
+            debugPrint('🔔 [PurchaseService] Purchase payment changed');
+          }
+          getPurchasePayments(forceRefresh: true);
+        },
+      );
 
       void refreshReceiptReadModel(PostgresChangePayload payload) {
         if (!kReleaseMode) {
@@ -1805,45 +1835,29 @@ class PurchaseService extends ChangeNotifier {
             '${payload.table} ${payload.eventType}',
           );
         }
+        if (_disposed) return;
         getPurchaseInvoicesForList(forceRefresh: true);
       }
 
-      _purchaseReceivingChannel = _supabase
-          .channel('purchase_receiving_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'purchase_receipts',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: refreshReceiptReadModel,
-          )
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'purchase_receipt_resolution_allocations',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: refreshReceiptReadModel,
-          )
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'purchase_credit_notes',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: refreshReceiptReadModel,
-          )
-          .subscribe();
+      _purchaseReceivingChannels = [
+        for (final table in const [
+          'purchase_receipts',
+          'purchase_receipt_resolution_allocations',
+          'purchase_credit_notes',
+        ])
+          await TenantTableChanges.instance.listen(
+            client: _supabase,
+            tenantId: tenantId,
+            table: table,
+            readRows: false,
+            onChange: refreshReceiptReadModel,
+          ),
+      ];
+
+      if (_disposed) {
+        _releasePurchaseRealtime();
+        return;
+      }
 
       if (!kReleaseMode) {
         debugPrint('✅ [PurchaseService] Realtime subscriptions active');
@@ -1852,6 +1866,8 @@ class PurchaseService extends ChangeNotifier {
       if (!kReleaseMode) {
         debugPrint('❌ [PurchaseService] Failed to setup realtime: $e');
       }
+    } finally {
+      _realtimeSetupInFlight = false;
     }
   }
 
@@ -1861,9 +1877,7 @@ class PurchaseService extends ChangeNotifier {
     _supplierRelationshipService.supplierCommandRevision.removeListener(
       _handleSupplierCommandCommitted,
     );
-    _purchaseInvoicesChannel?.unsubscribe();
-    _purchasePaymentsChannel?.unsubscribe();
-    _purchaseReceivingChannel?.unsubscribe();
+    _releasePurchaseRealtime();
     _realtimeTenantId = null;
     super.dispose();
   }

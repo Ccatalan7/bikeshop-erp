@@ -9,6 +9,7 @@ import 'gmail_provider.dart';
 import 'zoho_provider.dart';
 import '../services/email_cache_service.dart';
 import '../../../shared/services/mail_notification_gate.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 
 /// Singleton manager for multiple email providers with unified inbox view.
 /// Persists across navigation to avoid refetching emails.
@@ -83,7 +84,7 @@ class MailAccountManager extends ChangeNotifier {
       StreamController<Email>.broadcast();
 
   // Push notification subscription
-  RealtimeChannel? _pushChannel;
+  TenantTableChangeSubscription? _pushChannel;
   bool _isPushEnabled = false;
   Future<void>? _initializingFuture;
   String? _initializingUserId;
@@ -1746,7 +1747,7 @@ class MailAccountManager extends ChangeNotifier {
   Future<void> reset() => prepareSession(null);
 
   Future<void> _resetInternal({required String? nextUserId}) async {
-    RealtimeChannel? pushChannel;
+    TenantTableChangeSubscription? pushChannel;
     await MailSessionTransition.run(
       nextUserId: nextUserId,
       invalidateSession: () {
@@ -1866,62 +1867,65 @@ class MailAccountManager extends ChangeNotifier {
       if (previousChannel != null) await previousChannel.unsubscribe();
       if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
 
-      late final RealtimeChannel channel;
-      channel = supabase
-          .channel('email-push-$userId')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.update,
-            schema: 'public',
-            table: 'email_push_subscriptions',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'user_id',
-              value: userId,
-            ),
-            callback: (payload) {
+      // La base avisa por el tema propio de esta persona que su fila cambió
+      // (`tenant_table_changes.dart`) y la fila se vuelve a leer con su
+      // sesión: de ahí sale la marca de correo nuevo.
+      late final TenantTableChangeSubscription channel;
+      channel = await TenantTableChanges.instance.listenForUser(
+        client: supabase,
+        userId: userId,
+        table: 'email_push_subscriptions',
+        userColumn: 'user_id',
+        event: PostgresChangeEvent.update,
+        // Lo que pasó mientras el tema no estaba no se repite: se mira la
+        // bandeja.
+        onReload: () {
+          if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+          refreshInbox(background: true);
+        },
+        onChange: (payload) {
+          if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+          debugPrint('📧 [MailManager] 🔔 Push notification received!');
+          debugPrint('📧 [MailManager] Payload: ${payload.newRecord}');
+
+          // Check if this is a new mail notification
+          final newMailNotification =
+              payload.newRecord['new_mail_notification'] as bool? ?? false;
+
+          if (newMailNotification) {
+            if (!_isPushEnabled) {
+              _isPushEnabled = true;
+              debugPrint(
+                '📧 [MailManager] ✅ End-to-end push delivery verified',
+              );
+              _startPolling(
+                epoch: epoch,
+                expectedUserId: expectedUserId,
+              );
+            }
+
+            // Reset flag asynchronously (fire and forget)
+            supabase
+                .from('email_push_subscriptions')
+                .update({'new_mail_notification': false})
+                .eq('user_id', userId)
+                .eq('provider', payload.newRecord['provider'])
+                .eq('tenant_id', payload.newRecord['tenant_id'])
+                .then((_) {});
+
+            // Debounce refresh to handle bursts (wait 2s before fetching)
+            if (_refreshDebounceTimer?.isActive ?? false) {
+              _refreshDebounceTimer!.cancel();
+            }
+            _refreshDebounceTimer = Timer(const Duration(seconds: 2), () {
               if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
-              debugPrint('📧 [MailManager] 🔔 Push notification received!');
-              debugPrint('📧 [MailManager] Payload: ${payload.newRecord}');
-
-              // Check if this is a new mail notification
-              final newMailNotification =
-                  payload.newRecord['new_mail_notification'] as bool? ?? false;
-
-              if (newMailNotification) {
-                if (!_isPushEnabled) {
-                  _isPushEnabled = true;
-                  debugPrint(
-                    '📧 [MailManager] ✅ End-to-end push delivery verified',
-                  );
-                  _startPolling(
-                    epoch: epoch,
-                    expectedUserId: expectedUserId,
-                  );
-                }
-
-                // Reset flag asynchronously (fire and forget)
-                supabase
-                    .from('email_push_subscriptions')
-                    .update({'new_mail_notification': false})
-                    .eq('user_id', userId)
-                    .eq('provider', payload.newRecord['provider'])
-                    .eq('tenant_id', payload.newRecord['tenant_id'])
-                    .then((_) {});
-
-                // Debounce refresh to handle bursts (wait 2s before fetching)
-                if (_refreshDebounceTimer?.isActive ?? false) {
-                  _refreshDebounceTimer!.cancel();
-                }
-                _refreshDebounceTimer = Timer(const Duration(seconds: 2), () {
-                  if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
-                  debugPrint(
-                      '📧 [MailManager] Debounce complete. Refreshing inbox...');
-                  refreshInbox(background: true);
-                });
-              }
-            },
-          )
-          .subscribe();
+              debugPrint(
+                  '📧 [MailManager] Debounce complete. Refreshing inbox...');
+              refreshInbox(background: true);
+            });
+          }
+        },
+      );
 
       if (!_isCurrentLifecycle(epoch, expectedUserId)) {
         await channel.unsubscribe();

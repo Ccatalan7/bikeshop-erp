@@ -1582,6 +1582,9 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     notificationService.recordNotification(record);
     final type = record['type']?.toString();
     final id = record['id']?.toString() ?? '';
+    if (kDebugMode) {
+      debugPrint('🔔 [WorkspaceShell] aviso del ERP al llegar: $type');
+    }
     if (type == 'online_order_created') {
       notificationService.recordOnlineOrderAlert(id, notification: record);
     } else if (type == 'online_order_cancelled') {

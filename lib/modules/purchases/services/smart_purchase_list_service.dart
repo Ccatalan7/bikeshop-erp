@@ -5,6 +5,7 @@ import '../../../shared/models/product.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../models/smart_purchase_list_item.dart';
 
 /// Result of scanning for low stock products
@@ -35,8 +36,16 @@ class SmartPurchaseListService extends ChangeNotifier {
   String? _error;
 
   // Real-time subscriptions
-  RealtimeChannel? _purchaseListChannel;
-  RealtimeChannel? _productsChannel;
+  TenantTableChangeSubscription? _purchaseListChannel;
+  TenantTableChangeSubscription? _productsChannel;
+
+  /// Each setup replaces the previous one; a setup that finishes after a
+  /// newer one started releases what it joined.
+  int _realtimeGeneration = 0;
+
+  /// The status the list last asked for, to read the same view again when a
+  /// statement changed more rows than a message names.
+  String _lastStatusFilter = 'pending';
 
   // Debounce timer for bulk operations
   Timer? _debounceTimer;
@@ -111,7 +120,7 @@ class SmartPurchaseListService extends ChangeNotifier {
 
       // 2. Set up real-time listeners for incremental updates
       final listenerStartTime = DateTime.now();
-      _setupRealtimeListeners(tenantId);
+      await _setupRealtimeListeners(tenantId);
       final listenerDuration =
           DateTime.now().difference(listenerStartTime).inMilliseconds;
       debugPrint(
@@ -186,58 +195,60 @@ class SmartPurchaseListService extends ChangeNotifier {
   }
 
   /// Set up Supabase Realtime listeners for automatic updates
-  void _setupRealtimeListeners(String tenantId) {
+  ///
+  /// La base avisa qué fila cambió por el tema privado de la tienda
+  /// (`tenant_table_changes.dart`); la fila de la lista se vuelve a leer con
+  /// la sesión de quien mira, y del producto sólo hace falta saber cuál fue.
+  Future<void> _setupRealtimeListeners(String tenantId) async {
+    final generation = ++_realtimeGeneration;
     // Unsubscribe from previous channels if any
-    _purchaseListChannel?.unsubscribe();
-    _productsChannel?.unsubscribe();
+    _releaseRealtimeListeners();
 
     debugPrint('🔌 Setting up Realtime listeners for tenant: $tenantId');
 
+    void reloadCurrentView() {
+      if (generation != _realtimeGeneration) return;
+      unawaited(loadItems(statusFilter: _lastStatusFilter));
+    }
+
     // Listen to smart_purchase_list changes
-    _purchaseListChannel = _client
-        .channel('smart_purchase_list_changes')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'smart_purchase_list',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'tenant_id',
-            value: tenantId,
-          ),
-          callback: (payload) => _handlePurchaseListChange(payload),
-        )
-        .subscribe((status, error) {
-      if (status == RealtimeSubscribeStatus.subscribed) {
-        debugPrint('✅ Subscribed to smart_purchase_list changes');
-      } else if (status == RealtimeSubscribeStatus.channelError) {
-        debugPrint('❌ Failed to subscribe to smart_purchase_list: $error');
-      }
-    });
+    final purchaseList = await TenantTableChanges.instance.listen(
+      client: _client,
+      tenantId: tenantId,
+      table: 'smart_purchase_list',
+      onChange: _handlePurchaseListChange,
+      onReload: reloadCurrentView,
+    );
 
     // Listen to products table changes (for stock updates)
-    _productsChannel = _client
-        .channel('products_stock_changes')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.update,
-          schema: 'public',
-          table: 'products',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'tenant_id',
-            value: tenantId,
-          ),
-          callback: (payload) => _handleProductStockChange(payload),
-        )
-        .subscribe((status, error) {
-      if (status == RealtimeSubscribeStatus.subscribed) {
-        debugPrint('✅ Subscribed to products stock changes');
-      } else if (status == RealtimeSubscribeStatus.channelError) {
-        debugPrint('❌ Failed to subscribe to products: $error');
-      }
-    });
+    final products = await TenantTableChanges.instance.listen(
+      client: _client,
+      tenantId: tenantId,
+      table: 'products',
+      event: PostgresChangeEvent.update,
+      readRows: false,
+      onChange: _handleProductStockChange,
+      onReload: reloadCurrentView,
+    );
+
+    if (generation != _realtimeGeneration) {
+      unawaited(purchaseList.unsubscribe());
+      unawaited(products.unsubscribe());
+      return;
+    }
+    _purchaseListChannel = purchaseList;
+    _productsChannel = products;
 
     debugPrint('🔔 Real-time listeners setup complete');
+  }
+
+  void _releaseRealtimeListeners() {
+    final purchaseList = _purchaseListChannel;
+    final products = _productsChannel;
+    _purchaseListChannel = null;
+    _productsChannel = null;
+    if (purchaseList != null) unawaited(purchaseList.unsubscribe());
+    if (products != null) unawaited(products.unsubscribe());
   }
 
   /// Handle real-time changes to smart_purchase_list table
@@ -433,6 +444,7 @@ class SmartPurchaseListService extends ChangeNotifier {
 
     // If status filter changed, fetch new data from database
     if (statusFilter != null && statusFilter != 'all') {
+      _lastStatusFilter = statusFilter;
       debugPrint('📥 Loading items for status: $statusFilter');
       _isLoading = true;
       notifyListeners();
@@ -595,10 +607,8 @@ class SmartPurchaseListService extends ChangeNotifier {
     _isInitialized = false;
     _items.clear();
     _productCache.clear();
-    _purchaseListChannel?.unsubscribe();
-    _productsChannel?.unsubscribe();
-    _purchaseListChannel = null;
-    _productsChannel = null;
+    _realtimeGeneration++;
+    _releaseRealtimeListeners();
     _lastFullSync = null;
     notifyListeners();
   }
@@ -997,8 +1007,8 @@ class SmartPurchaseListService extends ChangeNotifier {
 
       // UNSUBSCRIBE from realtime to prevent event flood
       debugPrint('📴 Unsubscribing from realtime channels...');
-      await _purchaseListChannel?.unsubscribe();
-      await _productsChannel?.unsubscribe();
+      _realtimeGeneration++;
+      _releaseRealtimeListeners();
 
       final tenantId = await _tenantService.getTenantId();
       if (tenantId == null) throw Exception('No tenant ID');
@@ -1046,7 +1056,7 @@ class SmartPurchaseListService extends ChangeNotifier {
 
       // RESUBSCRIBE to realtime
       debugPrint('📡 Resubscribing to realtime channels...');
-      _setupRealtimeListeners(tenantId);
+      await _setupRealtimeListeners(tenantId);
 
       notifyListeners();
       debugPrint('✅ Bulk operation complete - realtime restored');
@@ -1054,7 +1064,7 @@ class SmartPurchaseListService extends ChangeNotifier {
       // Always try to restore realtime on error
       final tenantId = await _tenantService.getTenantId();
       if (tenantId != null) {
-        _setupRealtimeListeners(tenantId);
+        await _setupRealtimeListeners(tenantId);
       }
       _error = 'Error bulk updating items: $e';
       debugPrint('❌ $_error');

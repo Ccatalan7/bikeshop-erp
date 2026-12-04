@@ -36,17 +36,7 @@ enum ChatInboxTransport { postgresChanges, tenantBroadcast }
 /// membership) rather than the network or the socket going away. Only a
 /// refusal warrants the postgres_changes fallback.
 @visibleForTesting
-bool isRefusedRealtimeJoin(Object? error) {
-  if (error == null) return false;
-  if (error is RealtimeCloseEvent) return false;
-  final text = error.toString().toLowerCase();
-  if (text.contains('realtimecloseevent')) return false;
-  return text.contains('unauthorized') ||
-      text.contains('permission') ||
-      text.contains('not allowed') ||
-      text.contains('forbidden') ||
-      text.contains('private channel');
-}
+bool isRefusedRealtimeJoin(Object? error) => isRefusedBroadcastJoin(error);
 
 class ConversationDraft {
   final String body;
@@ -208,6 +198,10 @@ class ChatProvider extends ChangeNotifier {
   DateTime? _safetyRefreshedAt;
   DateTime? _topicRejoinResyncAt;
   bool _messagingTopicLive = false;
+
+  /// The server refused this session's join of the messaging topic: the open
+  /// conversation falls back to the RLS-scoped stream with the inbox.
+  bool _messagingBroadcastRefused = false;
   int _messagesRetryAttempt = 0;
   int _sessionEpoch = 0;
   int _sessionResolutionEpoch = 0;
@@ -556,6 +550,7 @@ class ChatProvider extends ChangeNotifier {
     _safetyRefreshedAt = null;
     _topicRejoinResyncAt = null;
     _messagingTopicLive = false;
+    _messagingBroadcastRefused = false;
     unawaited(_messagesSubscription?.cancel() ?? Future<void>.value());
     unawaited(_reactionsSubscription?.cancel() ?? Future<void>.value());
     unawaited(_notificationSubscription?.cancel() ?? Future<void>.value());
@@ -907,6 +902,7 @@ class ChatProvider extends ChangeNotifier {
           // A refused join (no tenant membership, revoked policy) must not
           // leave the inbox blind: fall back to the RLS-scoped subscription.
           fellBack = true;
+          _messagingBroadcastRefused = true;
           debugPrint(
             '💬 [ChatProvider] messaging broadcast degraded ($error); '
             'falling back to postgres_changes',
@@ -915,6 +911,9 @@ class ChatProvider extends ChangeNotifier {
           _inboxBroadcastListener = null;
           if (current != null) unawaited(current.cancel());
           _initPostgresChangesListener(epoch);
+          // The open conversation was listening to the same refused topic.
+          final activeId = _activeConversationId;
+          if (activeId != null) retryConversationMessages(activeId);
         }
       },
     );
@@ -2562,11 +2561,23 @@ class ChatProvider extends ChangeNotifier {
     return merged;
   }
 
+  /// The tenant whose Broadcast topics feed the open conversation, or null
+  /// when this session reads it through the RLS-scoped stream: a store
+  /// customer, or staff whose join the server refused.
+  String? get _staffStreamTenantId {
+    if (inboxTransport != ChatInboxTransport.tenantBroadcast) return null;
+    if (_messagingBroadcastRefused) return null;
+    final tenantId = _sessionTenantId;
+    return tenantId == null || tenantId.isEmpty ? null : tenantId;
+  }
+
   void _subscribeToActiveReactions(String conversationId, int operationEpoch) {
     _reactionsSubscription?.cancel();
     _reactionsByMessageId =
         _reactionsByConversation[conversationId] ?? const {};
-    _reactionsSubscription = _service.getReactionsStream(conversationId).listen(
+    _reactionsSubscription = _service
+        .getReactionsStream(conversationId, staffTenantId: _staffStreamTenantId)
+        .listen(
       (snapshot) {
         // Un evento tardío de una conversación que ya se cerró no debe pintar
         // reacciones sobre la que está abierta.
@@ -2594,7 +2605,9 @@ class ChatProvider extends ChangeNotifier {
     _messagesSubscription?.cancel();
 
     try {
-      _messagesSubscription = _service.getMessagesStream(conversationId).listen(
+      _messagesSubscription = _service
+          .getMessagesStream(conversationId, staffTenantId: _staffStreamTenantId)
+          .listen(
         (messages) {
           if (!_isCurrentSession(operationEpoch) ||
               _activeConversationId != conversationId) {

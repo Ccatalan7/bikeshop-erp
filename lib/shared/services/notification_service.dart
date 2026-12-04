@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/notification_digest.dart';
+import '../utils/coalesced_read.dart';
 import 'chat_notification_gate.dart';
 import 'erp_employee_directory_service.dart';
 import 'erp_notification_gate.dart';
@@ -1019,7 +1020,21 @@ class NotificationService {
     unreadNotificationsCount.value = unread;
   }
 
-  Future<void> _refreshTodayUnreadCount(String tenantId) async {
+  /// Counts today's unread notifications, one read at a time: a burst of
+  /// notification signals (someone marks fifty as read and every open ERP
+  /// hears fifty) is one more read, not one per signal.
+  Future<void> _refreshTodayUnreadCount(String tenantId) {
+    _todayUnreadCountTenantId = tenantId;
+    return _todayUnreadCountRead.request();
+  }
+
+  String? _todayUnreadCountTenantId;
+  late final CoalescedRead _todayUnreadCountRead = CoalescedRead(() async {
+    final tenantId = _todayUnreadCountTenantId;
+    if (tenantId != null) await _readTodayUnreadCount(tenantId);
+  });
+
+  Future<void> _readTodayUnreadCount(String tenantId) async {
     final generation = _notificationScopeGeneration;
     final requestEpoch = ++_todayUnreadCountRequestEpoch;
     final window = NotificationDigestWindow.resolve(
@@ -1819,6 +1834,11 @@ class NotificationService {
       return;
     }
 
+    // Buscar la tienda espera: otra llamada pudo empezar mientras tanto. Al
+    // arrancar llegan dos seguidas, las dos pasaban la revisión de arriba y
+    // cada una unía su oyente al tema; el primero quedaba puesto para siempre
+    // (2026-12-04, tres oyentes en un tema que tiene dos dueños).
+    if (_desktopMessagesSetupInFlight) return;
     _desktopMessagesSetupInFlight = true;
     try {
       _desktopMessagesRetryTimer?.cancel();
@@ -1942,6 +1962,10 @@ class NotificationService {
 
     // Notify in-app listeners (Desktop)
     _messageStreamController.add(incomingMessage);
+    if (kDebugMode) {
+      // Sin nombres ni contenido: sólo que el aviso salió.
+      debugPrint('🔔 [DesktopMessage] mensaje entrante: aviso entregado');
+    }
 
     if (!hasForegroundPresentationOwner &&
         notificationsEnabledFor(NotificationCategory.message) &&

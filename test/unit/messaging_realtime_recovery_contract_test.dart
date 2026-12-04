@@ -88,4 +88,30 @@ void main() {
     );
     expect(status, isNot(contains('_scheduleDesktopMessageRealtimeReconnect')));
   });
+
+  test('dos arranques seguidos del aviso de escritorio unen un solo oyente',
+      () {
+    // Buscar la tienda espera; quien llega mientras tanto debe encontrar la
+    // marca puesta antes de unirse, o quedan dos oyentes y uno sin dueño.
+    final setup = notifications.substring(
+      notifications.indexOf('Future<void> _setupDesktopMessageRealtime('),
+      notifications.indexOf('Future<void> _presentIncomingDesktopMessage('),
+    );
+    final tenantLookup = setup.indexOf('await tenantService.getTenantId()');
+    final guardAfterLookup = setup.indexOf(
+      'if (_desktopMessagesSetupInFlight) return;',
+      tenantLookup,
+    );
+    final claim = setup.indexOf('_desktopMessagesSetupInFlight = true;');
+    final join = setup.indexOf('TenantBroadcastHub.instance.listen(');
+    expect(tenantLookup, isNot(-1));
+    expect(guardAfterLookup, greaterThan(tenantLookup));
+    expect(claim, greaterThan(guardAfterLookup));
+    expect(
+      setup.substring(guardAfterLookup, claim),
+      isNot(contains('await ')),
+      reason: 'entre revisar la marca y ponerla no puede haber una espera',
+    );
+    expect(join, greaterThan(claim));
+  });
 }

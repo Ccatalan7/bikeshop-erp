@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/models/product.dart' show PurchaseTreatment;
 import '../../../shared/models/tax_treatment.dart';
 import '../../accounting/services/financial_projection_refresh_coordinator.dart';
@@ -71,8 +72,10 @@ class SalesService extends ChangeNotifier {
   final TenantService _tenantService;
   final FinancialProjectionRefreshCoordinator _financialProjectionRefresh;
 
-  RealtimeChannel? _invoiceChannel;
-  RealtimeChannel? _paymentChannel;
+  TenantTableChangeSubscription? _invoiceChannel;
+  TenantTableChangeSubscription? _paymentChannel;
+  bool _isDisposed = false;
+  bool _realtimeSetupInFlight = false;
 
   /// Tenant the live channels are bound to. Every invoice or payment load
   /// used to tear both channels down and rebuild them; loads in flight left
@@ -1222,54 +1225,66 @@ class SalesService extends ChangeNotifier {
       if (tenantId == null) {
         return;
       }
-      if (_realtimeTenantId == tenantId && _invoiceChannel != null) {
+      // Unirse es asíncrono: una segunda llamada mientras la primera sigue
+      // en camino dejaría dos escuchas por tabla.
+      if (_realtimeTenantId == tenantId &&
+          (_invoiceChannel != null || _realtimeSetupInFlight)) {
         return;
       }
       _realtimeTenantId = tenantId;
+      _realtimeSetupInFlight = true;
 
       final client = Supabase.instance.client;
 
       // Unsubscribe existing channels first
       await _invoiceChannel?.unsubscribe();
       await _paymentChannel?.unsubscribe();
+      _invoiceChannel = null;
+      _paymentChannel = null;
 
-      _invoiceChannel = client
-          .channel('sales_invoices_stream')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: _invoicesCollection,
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: _handleInvoiceChange,
-          )
-          .subscribe();
-
-      _paymentChannel = client
-          .channel('sales_payments_stream')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: _paymentsCollection,
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: _handlePaymentChange,
-          )
-          .subscribe();
+      // La base avisa qué fila cambió por el tema privado de la tienda
+      // (`tenant_table_changes.dart`). Los dos manejadores releen la suya
+      // por id, así que sólo necesitan saber cuál fue.
+      final invoices = await TenantTableChanges.instance.listen(
+        client: client,
+        tenantId: tenantId,
+        table: _invoicesCollection,
+        readRows: false,
+        onChange: _handleInvoiceChange,
+        onReload: () {
+          if (_isDisposed) return;
+          unawaited(loadInvoices(forceRefresh: true));
+        },
+      );
+      final payments = await TenantTableChanges.instance.listen(
+        client: client,
+        tenantId: tenantId,
+        table: _paymentsCollection,
+        readRows: false,
+        onChange: _handlePaymentChange,
+        onReload: () {
+          if (_isDisposed) return;
+          unawaited(_refreshPaymentsQuietly());
+        },
+      );
+      if (_isDisposed || _realtimeTenantId != tenantId) {
+        unawaited(invoices.unsubscribe());
+        unawaited(payments.unsubscribe());
+        return;
+      }
+      _invoiceChannel = invoices;
+      _paymentChannel = payments;
 
       if (!kReleaseMode) {}
     } catch (e) {
       if (!kReleaseMode) {}
+    } finally {
+      _realtimeSetupInFlight = false;
     }
   }
 
   void _handleInvoiceChange(PostgresChangePayload payload) {
+    if (_isDisposed) return;
     try {
       switch (payload.eventType) {
         case PostgresChangeEvent.insert:
@@ -1318,6 +1333,7 @@ class SalesService extends ChangeNotifier {
   }
 
   void _handlePaymentChange(PostgresChangePayload payload) {
+    if (_isDisposed) return;
     try {
       switch (payload.eventType) {
         case PostgresChangeEvent.insert:
@@ -1346,6 +1362,7 @@ class SalesService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _realtimeNotifyDebounce?.cancel();
     _invoiceChannel?.unsubscribe();
     _paymentChannel?.unsubscribe();

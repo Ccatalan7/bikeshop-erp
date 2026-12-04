@@ -169,10 +169,15 @@ void main() {
       expect(handler, contains('await getPurchaseInvoice(id, refresh: true);'));
       expect(
           handler, isNot(contains('getPurchaseInvoices(forceRefresh: true)')));
+      // Joining the topic is asynchronous since 2026-12-04
+      // (`tenant_table_changes.dart`): a second load while the first join is
+      // still in flight must not bind the tables twice.
       expect(
         service,
         contains(
-            'if (_realtimeTenantId == tenantId && _purchaseInvoicesChannel != null) {'),
+          'if (_realtimeTenantId == tenantId &&\n'
+          '          (_purchaseInvoicesChannel != null || _realtimeSetupInFlight)) {',
+        ),
         reason:
             'Channels are bound once per tenant, not rebuilt on every load.',
       );
@@ -228,7 +233,9 @@ void main() {
       expect(
         sales,
         contains(
-            'if (_realtimeTenantId == tenantId && _invoiceChannel != null) {'),
+          'if (_realtimeTenantId == tenantId &&\n'
+          '          (_invoiceChannel != null || _realtimeSetupInFlight)) {',
+        ),
       );
       final form = File('lib/modules/sales/pages/invoice_form_page.dart')
           .readAsStringSync();

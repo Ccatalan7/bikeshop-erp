@@ -7,6 +7,7 @@ import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../models/bikeshop_models.dart';
 import 'bike_technical_fact_patch.dart';
 import 'job_attachments.dart';
@@ -78,9 +79,14 @@ class BikeshopService extends ChangeNotifier {
     'job_general_item_sync',
   ];
 
-  RealtimeChannel? _mechanicJobsChannel;
-  RealtimeChannel? _jobBikesChannel;
-  RealtimeChannel? _salesInvoicesChannel; // For invoice status updates
+  TenantTableChangeSubscription? _mechanicJobsChannel;
+  TenantTableChangeSubscription? _jobBikesChannel;
+  TenantTableChangeSubscription?
+      _salesInvoicesChannel; // For invoice status updates
+
+  /// Joining a topic is asynchronous: every detach takes the next number and
+  /// a setup that finishes after it releases what it joined.
+  int _realtimeSetupSerial = 0;
   Timer? _notifyDebounceTimer;
 
   // ============================================================
@@ -5206,6 +5212,7 @@ class BikeshopService extends ChangeNotifier {
     _mechanicJobsChannel = null;
     _jobBikesChannel = null;
     _salesInvoicesChannel = null;
+    _realtimeSetupSerial++;
     _notifyDebounceTimer?.cancel();
     _invoiceNotifyDebounceTimer?.cancel();
 
@@ -5226,25 +5233,23 @@ class BikeshopService extends ChangeNotifier {
     try {
       if (!_cacheScope.owns(lease)) return;
       final tenantId = lease.scope.tenantId;
+      final serial = _realtimeSetupSerial;
 
-      late final RealtimeChannel channel;
-      channel = Supabase.instance.client
-          .channel('mechanic_jobs_changes-$tenantId-${lease.generation}')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'mechanic_jobs',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) =>
-                _handleMechanicJobChange(channel, lease, payload),
-          )
-          .subscribe();
+      // La base avisa qué trabajo cambió por el tema privado de la tienda
+      // (`tenant_table_changes.dart`); el manejador lo vuelve a leer entero
+      // por id, así que sólo necesita saber cuál fue.
+      late final TenantTableChangeSubscription channel;
+      channel = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'mechanic_jobs',
+        readRows: false,
+        onChange: (payload) =>
+            _handleMechanicJobChange(channel, lease, payload),
+        onReload: () => _reloadJobsAfterBulkChange(channel, lease),
+      );
 
-      if (!_cacheScope.owns(lease)) {
+      if (serial != _realtimeSetupSerial || !_cacheScope.owns(lease)) {
         await channel.unsubscribe();
         return;
       }
@@ -5267,25 +5272,20 @@ class BikeshopService extends ChangeNotifier {
     try {
       if (!_cacheScope.owns(lease)) return;
       final tenantId = lease.scope.tenantId;
+      final serial = _realtimeSetupSerial;
 
-      late final RealtimeChannel channel;
-      channel = Supabase.instance.client
-          .channel('mechanic_job_bikes_changes-$tenantId-${lease.generation}')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'mechanic_job_bikes',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) =>
-                _handleMechanicJobBikeChange(channel, lease, payload),
-          )
-          .subscribe();
+      late final TenantTableChangeSubscription channel;
+      channel = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'mechanic_job_bikes',
+        readRows: false,
+        onChange: (payload) =>
+            _handleMechanicJobBikeChange(channel, lease, payload),
+        onReload: () => _reloadJobsAfterBulkChange(channel, lease),
+      );
 
-      if (!_cacheScope.owns(lease)) {
+      if (serial != _realtimeSetupSerial || !_cacheScope.owns(lease)) {
         await channel.unsubscribe();
         return;
       }
@@ -5301,8 +5301,26 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
+  /// A statement changed more rows than a message names, or the topic came
+  /// back after a gap: what is cached stops being trusted and whoever shows
+  /// it asks again.
+  void _reloadJobsAfterBulkChange(
+    TenantTableChangeSubscription channel,
+    AuthorityCacheLease lease,
+  ) {
+    if (!_cacheScope.owns(lease)) return;
+    if (!identical(channel, _mechanicJobsChannel) &&
+        !identical(channel, _jobBikesChannel)) {
+      return;
+    }
+    invalidateJobsCache();
+    invalidateJobBikesCache();
+    if (!mounted) return;
+    notifyListeners();
+  }
+
   void _handleMechanicJobBikeChange(
-    RealtimeChannel channel,
+    TenantTableChangeSubscription channel,
     AuthorityCacheLease lease,
     PostgresChangePayload payload,
   ) {
@@ -5382,7 +5400,7 @@ class BikeshopService extends ChangeNotifier {
   /// Handle realtime change for mechanic_jobs with SURGICAL UPDATE
   /// Fetches the complete record with joins to ensure all data is available
   void _handleMechanicJobChange(
-    RealtimeChannel channel,
+    TenantTableChangeSubscription channel,
     AuthorityCacheLease lease,
     PostgresChangePayload payload,
   ) {
@@ -5525,26 +5543,21 @@ class BikeshopService extends ChangeNotifier {
     try {
       if (!_cacheScope.owns(lease)) return;
       final tenantId = lease.scope.tenantId;
+      final serial = _realtimeSetupSerial;
 
-      late final RealtimeChannel channel;
-      channel = Supabase.instance.client
-          .channel('sales_invoices_for_pegas-$tenantId-${lease.generation}')
-          .onPostgresChanges(
-            event: PostgresChangeEvent
-                .update, // Only care about updates (status changes)
-            schema: 'public',
-            table: 'sales_invoices',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) =>
-                _handleSalesInvoiceChange(channel, lease, payload),
-          )
-          .subscribe();
+      late final TenantTableChangeSubscription channel;
+      channel = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'sales_invoices',
+        // Only care about updates (status changes)
+        event: PostgresChangeEvent.update,
+        readRows: false,
+        onChange: (payload) =>
+            _handleSalesInvoiceChange(channel, lease, payload),
+      );
 
-      if (!_cacheScope.owns(lease)) {
+      if (serial != _realtimeSetupSerial || !_cacheScope.owns(lease)) {
         await channel.unsubscribe();
         return;
       }
@@ -5563,7 +5576,7 @@ class BikeshopService extends ChangeNotifier {
   }
 
   void _handleSalesInvoiceChange(
-    RealtimeChannel channel,
+    TenantTableChangeSubscription channel,
     AuthorityCacheLease lease,
     PostgresChangePayload payload,
   ) {

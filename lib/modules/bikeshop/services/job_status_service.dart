@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../models/bikeshop_models.dart';
 
 /// Service for managing custom job statuses (Notion-style)
@@ -15,7 +16,8 @@ class JobStatusService extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
-  RealtimeChannel? _statusesChannel;
+  TenantTableChangeSubscription? _statusesChannel;
+  bool _isDisposed = false;
 
   JobStatusService(this._db) {
     _setupRealtimeSubscription();
@@ -64,25 +66,24 @@ class JobStatusService extends ChangeNotifier {
       final tenantId = await _tenantService.getTenantId();
       if (tenantId == null) return;
 
-      _statusesChannel =
-          Supabase.instance.client.channel('job_statuses_$tenantId');
-
-      _statusesChannel!
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'job_statuses',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              debugPrint('📊 Job statuses changed: ${payload.eventType}');
-              loadStatuses();
-            },
-          )
-          .subscribe();
+      // La base avisa qué cambió por el tema privado de la tienda
+      // (`tenant_table_changes.dart`); aquí sólo se vuelve a leer la lista.
+      final subscription = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'job_statuses',
+        readRows: false,
+        onChange: (payload) {
+          if (_isDisposed) return;
+          debugPrint('📊 Job statuses changed: ${payload.eventType}');
+          loadStatuses();
+        },
+      );
+      if (_isDisposed) {
+        await subscription.unsubscribe();
+        return;
+      }
+      _statusesChannel = subscription;
     } catch (e) {
       debugPrint('⚠️ Failed to setup job statuses realtime: $e');
     }
@@ -335,6 +336,7 @@ class JobStatusService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _statusesChannel?.unsubscribe();
     super.dispose();
   }

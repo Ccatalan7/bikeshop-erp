@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "messaging-desktop-alerts-arrive",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Los mensajes nuevos avisan en el computador",
+  "summary": "En Mac y Windows, cuando un cliente escribía sólo se actualizaba la lista de chats y el aviso no salía. Ahora sale apenas llega el mensaje. Además, un entregado o leído de WhatsApp actualiza ese mensaje sin volver a cargar toda la bandeja.",
+  "items": [
+    "En Mac y Windows, el mensaje nuevo de un cliente o proveedor muestra su aviso apenas llega, según tus ajustes de notificaciones.",
+    "Cuando WhatsApp marca un mensaje como entregado o leído, se actualiza sólo ese mensaje y la bandeja no se vuelve a cargar entera."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/tenant_broadcast_channel.dart",
+      "sha256": "c001a3ed46181918eeb8ad6fa42d58323ed8aa166ca5fcdf74faaa0aec68294d"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "dbe9b927dd7f14eac6d4c645b83e28ad643b1c9875b504ccee2b7d4f42b4e8a4"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "22ba8aabe867a2c32501fe6e2d11705276c27c4aaaa579aac8cb2db2a5495037"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "55736e758c53692b0f10591d1c2ea69eb35a163b83c28bab4946373c13babaff"
+    }
+  ]
+}

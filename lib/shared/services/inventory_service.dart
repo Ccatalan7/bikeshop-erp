@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +7,7 @@ import '../models/product.dart';
 import '../models/supplier_product_identity.dart';
 import 'database_service.dart';
 import 'tenant_service.dart';
+import 'tenant_table_changes.dart';
 
 class InventoryService extends ChangeNotifier {
   final DatabaseService? _db;
@@ -19,7 +22,8 @@ class InventoryService extends ChangeNotifier {
   bool _hasMorePreviewPages = true;
   Future<void>? _loadProductsFuture;
 
-  RealtimeChannel? _stockMovementsChannel;
+  TenantTableChangeSubscription? _stockMovementsChannel;
+  bool _isDisposed = false;
 
   InventoryService({DatabaseService? db}) : _db = db {
     // Don't await - fire and forget to avoid blocking constructor
@@ -28,9 +32,19 @@ class InventoryService extends ChangeNotifier {
 
   @override
   void notifyListeners() {
+    if (_isDisposed) return;
     debugPrint(
         '🔔 [InventoryService] notifyListeners() — ${_products.length} products, isLoading=$_isLoading');
     super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    final channel = _stockMovementsChannel;
+    _stockMovementsChannel = null;
+    if (channel != null) unawaited(channel.unsubscribe());
+    super.dispose();
   }
 
   List<Product> get products => List.unmodifiable(_products);
@@ -1409,47 +1423,57 @@ extension _InventoryServiceRealtime on InventoryService {
       }
 
       await _stockMovementsChannel?.unsubscribe();
+      _stockMovementsChannel = null;
 
-      _stockMovementsChannel = Supabase.instance.client
-          .channel('inventory_changes')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'products',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              debugPrint(
-                  '🔔 [InventoryService] Product changed: ${payload.eventType}');
-              // Any component balance change can alter a parent set's derived
-              // availability. Force the next read to re-evaluate it.
-              _setAvailabilityCache.clear();
+      // La base avisa qué producto cambió por el tema privado de la tienda
+      // y la fila se vuelve a leer con la sesión de quien mira
+      // (`tenant_table_changes.dart`). Un borrado trae además el set al que
+      // pertenecía, que antes no llegaba.
+      final subscription = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'products',
+        onChange: (payload) {
+          if (_isDisposed) return;
+          debugPrint(
+              '🔔 [InventoryService] Product changed: ${payload.eventType}');
+          // Any component balance change can alter a parent set's derived
+          // availability. Force the next read to re-evaluate it.
+          _setAvailabilityCache.clear();
 
-              if (payload.newRecord.isNotEmpty) {
-                final updatedProduct = _productFromMap(payload.newRecord);
-                _upsertLocalProduct(updatedProduct);
-                notifyListeners();
-                _refreshSetAvailabilityInBackground(
-                  updatedProduct.isSet
-                      ? updatedProduct.id
-                      : updatedProduct.parentSetId,
-                );
-              } else if (payload.eventType == PostgresChangeEvent.delete) {
-                final id = payload.oldRecord['id']?.toString();
-                final parentSetId =
-                    payload.oldRecord['parent_set_id']?.toString();
-                if (id != null) {
-                  _products.removeWhere((p) => p.id == id);
-                  notifyListeners();
-                }
-                _refreshSetAvailabilityInBackground(parentSetId);
-              }
-            },
-          )
-          .subscribe();
+          if (payload.newRecord.isNotEmpty) {
+            final updatedProduct = _productFromMap(payload.newRecord);
+            _upsertLocalProduct(updatedProduct);
+            notifyListeners();
+            _refreshSetAvailabilityInBackground(
+              updatedProduct.isSet
+                  ? updatedProduct.id
+                  : updatedProduct.parentSetId,
+            );
+          } else if (payload.eventType == PostgresChangeEvent.delete) {
+            final id = payload.oldRecord['id']?.toString();
+            final parentSetId = payload.oldRecord['parent_set_id']?.toString();
+            if (id != null) {
+              _products.removeWhere((p) => p.id == id);
+              notifyListeners();
+            }
+            _refreshSetAvailabilityInBackground(parentSetId);
+          }
+        },
+        // Muchos productos de una vez (una carga de precios, un inventario)
+        // o el tema que vuelve después de un corte: se lee la lista entera,
+        // si es que este servicio ya la tenía.
+        onReload: () {
+          if (_isDisposed) return;
+          _setAvailabilityCache.clear();
+          if (_hasLoaded) unawaited(getProducts(forceRefresh: true));
+        },
+      );
+      if (_isDisposed) {
+        await subscription.unsubscribe();
+        return;
+      }
+      _stockMovementsChannel = subscription;
 
       debugPrint('✅ [InventoryService] Realtime subscription active');
     } catch (e) {

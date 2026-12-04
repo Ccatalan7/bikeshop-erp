@@ -3453,12 +3453,42 @@ hora.
 
 ## Rápido en la base y lento en la app: sesiones nuevas (2026-12-04)
 
-**Medido, sin corregir todavía: el ajuste es del proveedor y espera la palabra
-del dueño.**
+**Aplicado el 2026-12-04 a las 16:02 con el sí del dueño: `pool=5 idle=60`.
+Arregló una parte y desmintió la otra.**
 
-Una lectura que dentro de la base toma 0,1 ms le tarda 374 ms a la app. Ningún
-plan lo muestra, porque el tiempo no está en la consulta. Se ve comparando dos
-relojes de la misma lectura:
+Lo que cambió, medido diez minutos después (801 pedidos, ningún error; el
+reinicio costó un solo 503, tres segundos después del cambio, en un sondeo de
+la tienda):
+
+- La app quedó con cinco sesiones en la base, las mismas de hace diez
+  minutos, en vez de veinte que se renovaban doce veces por minuto.
+- Lo que pide un servidor que está al lado de la base bajó: el sello de la
+  tienda de 32 a 18 ms y la ficha de producto de 159 a 87 ms (mediana en la
+  puerta de entrada). Eso es lo que costaba la sesión nueva.
+
+Lo que **no** cambió: las lecturas que hace el ERP desde los equipos del
+taller. `user_profiles` 196 → 212 ms, `email_accounts` 216 → 192,
+`erp_notifications` 205 → 192, `messages` 193 → 188. Con las sesiones ya
+tibias siguen en unos 190 ms, así que ese tiempo no era la sesión nueva.
+
+**El error de lectura, para no repetirlo.** La tabla de abajo compara dos
+relojes de la misma lectura, y de ahí salió «0,1 ms en la base, 374 ms en la
+app: es la sesión en frío». La comparación mezclaba dos cosas:
+
+- El reloj de la puerta de entrada (`response.origin_time`) cuenta desde el
+  punto donde entró el pedido hasta que el origen responde. Un pedido del
+  taller entra por Chile y el origen está en São Paulo; uno de la tienda o de
+  una función entra al lado. Dos rutas no se comparan sin saber quién las
+  pide.
+- `mail_mailboxes` (22 ms) parecía la prueba de la sesión tibia. Es rápida
+  porque la pide la sincronización de correo, que corre junto a la base.
+
+Dónde se van los 190 ms del ERP **no está medido**: el viaje entre la entrada
+en Chile y el origen (si se abre una conexión por pedido son varias idas y
+vueltas), o el armado del plan de una consulta con políticas, que
+`pg_stat_statements` no cuenta. Se mide desde un equipo del taller, con el
+desglose de `curl` (conexión, TLS, primer byte) en dos pedidos seguidos por
+la misma conexión, antes de proponer nada.
 
 | Lectura | Dentro de la base (`pg_stat_statements`) | En la puerta de entrada (`just db-logs`) |
 | --- | --- | --- |
@@ -3468,9 +3498,6 @@ relojes de la misma lectura:
 | `employees` | 10,8 ms | 170 ms |
 | `mechanic_job_supply_attention_v1` | 10,7 ms | 261 ms |
 | `mail_mailboxes` | 0,4 ms | 22 ms |
-
-La última es la pista: va siempre detrás de `email_accounts`, por la misma
-sesión, y tarda lo que tarda una lectura cuando la sesión ya está tibia.
 
 **La causa.** El programa que atiende a la app (PostgREST, el «Data API»)
 guarda un grupo de conexiones a la base. Está en automático, que en esta
@@ -3485,6 +3512,10 @@ llamada a `get_public_product_page_v2` deja 8,6 MB en la sesión que la corrió
 defecto de las tareas de cada minuto —abrir una sesión para hacer poco—, y
 ésas eran siete por minuto.
 
+Esto sí quedó comprobado al aplicar el ajuste: con cinco conexiones no se
+abren sesiones nuevas y lo que se pide desde al lado de la base tarda la
+mitad.
+
 **Cómo se mira.**
 
 ```bash
@@ -3497,23 +3528,22 @@ queda en 20 mientras `mas_vieja_s` casi nunca pasa de un par de minutos. El
 registro de Postgres no anota las conexiones nuevas (`log_connections`
 apagado), así que la cuenta sale de muestrear `pg_stat_activity`.
 
-**El arreglo propuesto.** Menos conexiones, usadas más seguido, se mantienen
-tibias: `pool=5 idle=60` (la API de Supabase no deja pasar de 60 segundos de
-ociosa). Con 0,6 pedidos por segundo a cada una de cinco le toca cada 8
-segundos. Lo que hay que mirar después, contra los números de arriba: la
-espera en la puerta de entrada de `user_profiles` y `email_accounts`, las
-sesiones nuevas por minuto, y los 5xx y los pedidos sobre 3 segundos por hora
-(hoy cero y cero): con cinco conexiones una ráfaga hace fila, y un pedido que
-espera más de 10 segundos una conexión recibe un 504.
+**El arreglo.** Menos conexiones, usadas más seguido, se mantienen tibias:
+`pool=5 idle=60` (la API de Supabase no deja pasar de 60 segundos de ociosa).
+Con 0,6 pedidos por segundo a cada una de cinco le toca cada 8 segundos. Lo
+que hay que seguir mirando, contra los números de arriba: la espera en la
+puerta de entrada de `user_profiles` y `email_accounts`, las sesiones nuevas
+por minuto, y los 5xx y los pedidos sobre 3 segundos por hora (ese día cero y
+cero): con cinco conexiones una ráfaga hace fila, y un pedido que espera más
+de 10 segundos una conexión recibe un 504. Si aparece uno, el número sube
+(`pool=8`) antes de volver a automático.
 
 ```bash
 VINABIKE_DB_WRITE_CONFIRM=production scripts/db/data_api_pool.sh --set pool=5 idle=60
 ```
 
 El programa se reinicia para tomar el cambio (pueden fallar pedidos unos
-segundos): se hace con el taller tranquilo. El camino de `--set` no se ha
-ejercitado contra la API; la lectura sí. `auto` devuelve un número al valor
-del proveedor.
+segundos; ese día fue uno). `auto` devuelve un número al valor del proveedor.
 
 **Lo que no está medido.** Cuánta de la memoria de la máquina se debe a esto.
 La máquina no entrega la memoria por proceso: de los 904 MB, a las 11:30 había

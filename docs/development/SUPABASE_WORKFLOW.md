@@ -627,6 +627,86 @@ un build con este cambio; la web del ERP lo toma en el siguiente deploy.
 
 **Después.** «pendiente de deploy»
 
+**Medido el 2026-12-04, con el bloque 2a ya en los equipos:** 30
+suscripciones sobre 12 tablas desde tres equipos, y `realtime.list_changes`
+igual que antes: 96 llamadas por minuto, 11 ms cada una, el 35,5 % del tiempo
+de la base en una noche sin escrituras. Se cumplió lo que decía el párrafo de
+arriba: sacar una parte de las suscripciones no baja el ritmo.
+
+### Bloque 2b — Realtime: cada tabla avisa sus cambios (2026-12-04)
+
+Migración `20261204090000_table_changes_broadcast` con su read-back, pgTAP
+`supabase/tests/table_changes_broadcast.sql`, el cliente
+`lib/shared/services/tenant_table_changes.dart` y el contrato
+`test/unit/table_changes_broadcast_contract_test.dart`. La causa medida y la
+parte de la base están en `AGENT_DATABASE_CONTRACT.md` («Realtime: lo que
+cuesta es preguntar, no los cambios»); aquí va el lado de la app.
+
+**Lo que cambia en la app.** Todo lo que el inventario de arriba marcaba «2b»,
+y además el portal del trabajador, dejó `onPostgresChanges`:
+
+| Quién escucha | Tema | Tablas |
+| --- | --- | --- |
+| Los servicios del ERP (taller, ventas, compras, inventario, clientes, tareas, sitio web) | `table-changes:<tenant>` | las veinte de la migración, menos `email_push_subscriptions` |
+| Correo (`mail_account_manager.dart`) y portal del trabajador (`worker_tasks_section.dart`) | `my-table-changes:<user>` | `email_push_subscriptions`, `smart_tasks` |
+| La conversación abierta del personal (`getMessagesStream` y `getReactionsStream` con `staffTenantId`) | `messaging:<tenant>` y `table-changes:<tenant>` | `messages`, `message_reactions` |
+
+Queda en `postgres_changes`, y la prueba de contrato cuenta cada sitio:
+
+- El cliente de la tienda: su bandeja (tres suscripciones), el estado de su
+  conversación (una) y los dos `.stream()` de su conversación abierta. No
+  tiene `user_profiles`, así que no puede unirse a ningún tema de la tienda.
+- El respaldo de `TenantTableChanges`: una suscripción por tabla, sólo si el
+  servidor **rechaza** la entrada al tema (`isRefusedBroadcastJoin`). Un corte
+  del socket no cambia de transporte; es la regla del 2026-10-08.
+
+**Cómo se usa.** `TenantTableChanges.instance.listen(...)` recibe la tabla, el
+filtro (`where`), y `onChange` con el mismo `PostgresChangePayload` que
+entregaba el SDK, así que el manejador de cada servicio no cambió. El aviso
+trae sólo ids y columnas de ruta:
+
+- `readRows: true` vuelve a leer las filas por PostgREST con la sesión de
+  quien mira antes de entregarlas; una fila que su RLS no deja ver no llega.
+- `readRows: false` entrega el id y las columnas de ruta; es para los
+  manejadores que sólo recargan su lista.
+- `onReload` se llama cuando el aviso dice cuántas filas y no cuáles (más de
+  50 en una sentencia) y cuando el tema vuelve de un corte **y algo de ese
+  oyente cambió mientras tanto**. Broadcast no repite lo que mandó mientras
+  nadie escuchaba, así que al volver se le pregunta a la base qué mandó
+  (`table_changes_since_v1`, migración `20261204110000`): nada de esa tabla,
+  no se lee nada. Los detalles y los casos en que no se puede saber están en
+  `docs/architecture/async-data-loading-contract.md` («Una lista en vivo
+  escucha el aviso de la base»).
+- Las entregas de una suscripción van de a una y en orden: un borrado no
+  adelanta a la lectura de una fila anterior.
+
+**Una tabla nueva en vivo** se agrega a la lista de la migración de los avisos
+(una migración nueva que cree sus tres disparadores con
+`broadcast_table_changes()`) y se escucha con `TenantTableChanges`. Un
+`onPostgresChanges` o un `.stream()` nuevo hace fallar el contrato: basta uno
+vivo para que el sondeo vuelva entero.
+
+**Lo que falta.** El sondeo sólo se detiene cuando `realtime.subscription`
+queda sin filas del ERP, o sea, cuando **todos** los equipos tienen la versión
+de la app que lleva este cambio (su registro es
+`docs/releases/changes/erp-live-lists-follow-database-notices.json`). Recién
+entonces una migración aparte saca de `supabase_realtime` las tablas que ya no
+escucha nadie; `messages`, `message_reactions`, `conversations` y
+`conversation_participants` se quedan por el chat del cliente de la tienda.
+Mientras un cliente de la tienda tenga el chat abierto, el sondeo existe: es
+el costo que queda y depende de darle al cliente un tema propio.
+
+**Probado antes de publicar** en la sesión de debug contra producción: la
+cuenta de prueba pasó de 12 suscripciones `postgres_changes` a cero, con el
+taller, ventas, compras, inventario, clientes, pedidos web y una conversación
+abiertos, y cada servicio se unió una sola vez a su tema. Unirse no bastaba:
+la primera versión no leía ningún aviso, porque el hub entregaba el mensaje
+de Realtime entero y lo de la base viene adentro (la causa y la prueba que lo
+cubre están en el contrato de cargas asíncronas). Se comprueba con un aviso
+real: la base manda uno (se ve en `realtime.messages`) y el registro de la
+app dice `🔔 [TenantBroadcast] <tema>: <tabla> <operación> → N oyentes` y
+`🔔 [TableChanges] <tabla>: llegó un aviso`.
+
 ## Authorized production writes
 
 Production writes must already be in task scope and satisfy the policy

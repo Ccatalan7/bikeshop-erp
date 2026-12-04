@@ -20,8 +20,9 @@
 #
 # A change is a setting of the provider, not a migration: it needs the
 # owner's word, and the Data API restarts to take it (requests can fail for a
-# few seconds: do it with the shop quiet). Read the state before and after
-# with `supabase/manual_checks/diagnostics/data_api_connections.sql`.
+# few seconds; on 2026-12-04, `pool=5 idle=60` cost one 503). Read the state
+# before and after with
+# `supabase/manual_checks/diagnostics/data_api_connections.sql`.
 #
 # Limits of the Management API: idle 0–60 s, lifetime 0–3600 s.
 #
@@ -46,7 +47,7 @@ while [[ $# -gt 0 ]]; do
       done
       ;;
     -h | --help)
-      sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) die "Unknown argument: $1" ;;

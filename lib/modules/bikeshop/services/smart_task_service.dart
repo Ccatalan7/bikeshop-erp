@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../models/bikeshop_models.dart';
 
 /// Smart Task Service - Three-way sync system for tasks, items, and invoices
@@ -17,7 +18,7 @@ class SmartTaskService extends ChangeNotifier {
   final DatabaseService _db;
   final TenantService _tenantService = TenantService();
 
-  RealtimeChannel? _tasksChannel;
+  TenantTableChangeSubscription? _tasksChannel;
   Timer? _notifyDebounceTimer;
   bool _isDisposed = false;
 
@@ -48,25 +49,23 @@ class SmartTaskService extends ChangeNotifier {
       final tenantId = await _tenantService.getTenantId();
       if (tenantId == null) return;
 
-      _tasksChannel = Supabase.instance.client
-          .channel('smart_tasks_channel')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'mechanic_job_tasks',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) {
-              if (kDebugMode) {
-                print('🔔 [SmartTaskService] Realtime: ${payload.eventType}');
-              }
-              _debouncedNotify();
-            },
-          )
-          .subscribe();
+      final subscription = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: tenantId,
+        table: 'mechanic_job_tasks',
+        readRows: false,
+        onChange: (payload) {
+          if (kDebugMode) {
+            print('🔔 [SmartTaskService] Realtime: ${payload.eventType}');
+          }
+          _debouncedNotify();
+        },
+      );
+      if (_isDisposed) {
+        await subscription.unsubscribe();
+        return;
+      }
+      _tasksChannel = subscription;
 
       if (kDebugMode) {
         print('✅ [SmartTaskService] Realtime subscription active');

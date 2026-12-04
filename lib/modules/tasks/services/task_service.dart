@@ -14,7 +14,9 @@ import 'package:vinabike_erp/modules/tasks/models/task_assignment_principal.dart
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_upload_cleanup_journal.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
+import 'package:vinabike_erp/shared/services/tenant_broadcast_channel.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+import 'package:vinabike_erp/shared/services/tenant_table_changes.dart';
 
 /// Otra tarea activa ya cubre alguno de los servicios pedidos: la UI ofrece
 /// colaborar o traspasar, nunca decide sola.
@@ -60,13 +62,17 @@ class TaskService extends ChangeNotifier {
   late final AuthorityScopedLoad<_TaskTrayLoad> _tasksLoad =
       AuthorityScopedLoad<_TaskTrayLoad>(_cacheScope);
   String? _realtimeTenantId;
-  RealtimeChannel? _tasksChannel;
-  int _realtimeChannelSerial = 0;
+  TenantTableChangeSubscription? _tasksChannel;
   StreamSubscription<AuthState>? _authSubscription;
   Timer? _fallbackRefreshTimer;
   Timer? _realtimeRetryTimer;
   int _realtimeRetryAttempt = 0;
   bool _realtimeSubscribed = false;
+
+  /// Joining the topic is asynchronous: every setup takes the next number
+  /// and only the latest one keeps what it joined.
+  int _realtimeSetupSerial = 0;
+  String? _realtimeSetupTenantId;
   DateTime? _tasksReadAt;
 
   /// Realtime trae cada cambio de una tarea; leer la bandeja entera es la red
@@ -645,7 +651,12 @@ class TaskService extends ChangeNotifier {
     if (!force && _tasksChannel != null && _realtimeTenantId == tenantId) {
       return;
     }
+    // A second call while the first join is still in flight would leave two
+    // listeners on the same table.
+    if (!force && _realtimeSetupTenantId == tenantId) return;
 
+    final serial = ++_realtimeSetupSerial;
+    _realtimeSetupTenantId = tenantId;
     try {
       _realtimeRetryTimer?.cancel();
       _realtimeRetryTimer = null;
@@ -655,45 +666,54 @@ class TaskService extends ChangeNotifier {
         unawaited(oldChannel.unsubscribe());
       }
 
-      late final RealtimeChannel channel;
-      channel = _supabase
-          .channel(
-            'smart-tasks-$tenantId-${lease.generation}-${++_realtimeChannelSerial}',
-          )
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'smart_tasks',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'tenant_id',
-              value: tenantId,
-            ),
-            callback: (payload) =>
-                _handleTaskRealtimeChange(channel, lease, payload),
-          )
-          .subscribe((status, error) {
-        _handleTasksRealtimeStatus(channel, lease, status, error);
-      });
+      // La base avisa qué tarea cambió por el tema privado de la tienda y
+      // la fila se vuelve a leer con la sesión de quien mira
+      // (`tenant_table_changes.dart`): una tarea privada de otra persona no
+      // se entrega, igual que antes.
+      late final TenantTableChangeSubscription channel;
+      channel = await TenantTableChanges.instance.listen(
+        client: _supabase,
+        tenantId: tenantId,
+        table: 'smart_tasks',
+        onChange: (payload) =>
+            _handleTaskRealtimeChange(channel, lease, payload),
+        onReload: () {
+          if (_isDisposed ||
+              !_cacheScope.owns(lease) ||
+              !identical(channel, _tasksChannel)) {
+            return;
+          }
+          unawaited(fetchTasks());
+        },
+        onStatus: (status, error) =>
+            _handleTasksRealtimeStatus(channel, lease, status, error),
+      );
 
-      if (!_cacheScope.owns(lease) || _isDisposed) {
+      if (serial != _realtimeSetupSerial ||
+          !_cacheScope.owns(lease) ||
+          _isDisposed) {
         await channel.unsubscribe();
         return;
       }
       _tasksChannel = channel;
       _realtimeTenantId = tenantId;
+      // The safety read needs the tenant this setup just bound; callers that
+      // do not wait for the join would have found none.
+      _startFallbackRefresh();
     } catch (e) {
       if (kDebugMode) {
         debugPrint('❌ [TaskService] Realtime setup failed: $e');
       }
       _scheduleRealtimeReconnect('setup failed');
+    } finally {
+      if (serial == _realtimeSetupSerial) _realtimeSetupTenantId = null;
     }
   }
 
   void _handleTasksRealtimeStatus(
-    RealtimeChannel channel,
+    TenantTableChangeSubscription channel,
     AuthorityCacheLease lease,
-    RealtimeSubscribeStatus status,
+    TenantBroadcastStatus status,
     Object? error,
   ) {
     if (!identical(channel, _tasksChannel) ||
@@ -703,7 +723,7 @@ class TaskService extends ChangeNotifier {
     }
 
     switch (status) {
-      case RealtimeSubscribeStatus.subscribed:
+      case TenantBroadcastStatus.subscribed:
         _realtimeSubscribed = true;
         _realtimeRetryAttempt = 0;
         _realtimeRetryTimer?.cancel();
@@ -715,32 +735,26 @@ class TaskService extends ChangeNotifier {
         // What changed while the channel was away is not replayed.
         _refreshTasksWhenDue(_tasksRejoinReadEvery);
         break;
-      case RealtimeSubscribeStatus.channelError:
+      // El tema lo vuelve a unir el hub (`tenant_broadcast_channel.dart`);
+      // aquí sólo se anota que no hay avisos en vivo, para que la lectura de
+      // respaldo pase a su ritmo de degradado.
+      case TenantBroadcastStatus.degraded:
         _realtimeSubscribed = false;
         if (kDebugMode) {
           debugPrint('❌ [TaskService] Realtime channel error: $error');
         }
-        _scheduleRealtimeReconnect('channel error');
         break;
-      case RealtimeSubscribeStatus.closed:
+      case TenantBroadcastStatus.closed:
         _realtimeSubscribed = false;
         if (kDebugMode) {
           debugPrint('⚠️ [TaskService] Realtime channel closed');
         }
-        _scheduleRealtimeReconnect('channel closed');
-        break;
-      case RealtimeSubscribeStatus.timedOut:
-        _realtimeSubscribed = false;
-        if (kDebugMode) {
-          debugPrint('⚠️ [TaskService] Realtime subscription timed out');
-        }
-        _scheduleRealtimeReconnect('subscribe timeout');
         break;
     }
   }
 
   void _handleTaskRealtimeChange(
-    RealtimeChannel channel,
+    TenantTableChangeSubscription channel,
     AuthorityCacheLease lease,
     PostgresChangePayload payload,
   ) {
@@ -877,7 +891,9 @@ class TaskService extends ChangeNotifier {
     });
   }
 
-  RealtimeChannel? _detachTasksRealtime({bool cancelRetry = true}) {
+  TenantTableChangeSubscription? _detachTasksRealtime({
+    bool cancelRetry = true,
+  }) {
     if (cancelRetry) {
       _realtimeRetryTimer?.cancel();
       _realtimeRetryTimer = null;

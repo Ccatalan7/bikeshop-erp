@@ -751,6 +751,113 @@ esperando y falla— y simula el embebido rechazado;
 `purchase_receiving_ui_surfaces_test.dart` fija que la lectura parte con el
 clic y que la vista no toma la data de otra factura.
 
+### Una lista en vivo escucha el aviso de la base, no `postgres_changes` (2026-12-04)
+
+Basta **una** suscripción a `postgres_changes` para que Realtime le pregunte
+a la base qué cambió 96 veces por minuto, haya o no cambios: con tres equipos
+abiertos de noche era el 35 % del tiempo de la base. Desde la migración
+`20261204090000` cada tabla que el ERP muestra en vivo avisa ella misma, y la
+app escucha con `TenantTableChanges`
+(`lib/shared/services/tenant_table_changes.dart`). El inventario y lo que
+queda en el camino antiguo están en `docs/development/SUPABASE_WORKFLOW.md`
+(«Bloque 2b»). Lo que el cambio enseñó del lado de la app:
+
+- **Unirse ahora es asíncrono, y eso abre una carrera que antes no existía.**
+  `client.channel(...).subscribe()` devolvía el canal en el mismo turno;
+  `await TenantTableChanges.instance.listen(...)` no. Un servicio que llamaba
+  a su `_setupRealtime` desde dos caminos (la primera carga y la reanudación)
+  se unía dos veces: `smart_tasks` quedó con cuatro oyentes en la sesión de
+  debug. Cada servicio lleva una guardia propia —un número de serie que
+  invalida la instalación anterior, o una bandera «instalando» que se suelta
+  en `finally`— y revisa después de cada `await` si sigue vigente; si no,
+  suelta la suscripción recién creada.
+- **El aviso trae ids, no filas.** Unirse al tema prueba que se es de la
+  tienda, no que se puede ver cada fila. Un manejador que muestra datos pide
+  `readRows: true` y recibe lo que la RLS de quien mira deja leer; uno que
+  sólo recarga su lista pide `readRows: false`.
+- **Un tema que vuelve no repite lo perdido, y tampoco se lee todo de
+  nuevo.** Los sockets se cortan más de lo que parece: una app oculta pierde
+  el suyo cada hora, cuando vence su token (cierre 1002), y el 2026-10-31
+  hubo uno que se cortaba cada 51 segundos. La primera versión de este cambio
+  releía cada lista en cada vuelta: veinte tablas por veinte lecturas en cada
+  corte, un gasto nuevo justo cuando la red anda mal. Ahora, al volver, el
+  oyente le pregunta a la base qué mandó desde el último momento en que se
+  sabe que estaba escuchando (`table_changes_since_v1`, migración
+  `20261204110000`; Realtime guarda tres días lo que la base le pidió
+  mandar) y `onReload` se llama sólo si algo de **su** tabla y de **sus**
+  filas cambió. Los oyentes que se cortaron juntos comparten una sola
+  pregunta. Si la base no puede decirlo (más de 500 avisos, más de un día, o
+  todavía no hay un momento desde el cual contar) se relee, pero no más de
+  una vez cada cinco minutos por oyente; si la pregunta falla, no se relee:
+  el hueco queda abierto y se vuelve a preguntar con el próximo aviso o la
+  próxima vuelta. `onReload` también se llama cuando una sentencia cambió
+  más de 50 filas (el aviso dice cuántas, no cuáles). No se agrega un
+  temporizador por si acaso.
+- **Lo que mandó la base viene dentro de un sobre, y el hub lo saca.** El SDK
+  le entrega a `onBroadcast` el mensaje completo del canal —`{type, event,
+  payload, meta}`—, no lo que construyó el disparador. `TenantBroadcastHub`
+  pasaba ese mensaje tal cual desde su primera versión (2026-09-20) y sus
+  tres oyentes de entonces buscaban `table`, `operation` o `record` un nivel
+  más arriba: ninguno calzó nunca. Durante dos meses y medio el aviso de una
+  notificación y el de un mensaje nuevo en el escritorio no se procesaron al
+  llegar, y cada «entregado» de WhatsApp recargó la bandeja entera en vez de
+  leer ese mensaje. Los veinte oyentes nuevos de este cambio heredaron lo
+  mismo y habrían salido publicados sordos: se unían bien al tema y no leían
+  nada. **Por qué nadie lo vio:** cada oyente tenía pruebas en verde que le
+  pasaban el contenido ya sacado del sobre; ninguna prueba cruzaba el borde
+  entre el SDK y la app. Lo destapó mirar en la app de debug un aviso real y
+  ver que no pasaba nada. Desde el 2026-12-04 el hub entrega lo que mandó la
+  base (`broadcastPayloadOf`) y `test/unit/tenant_broadcast_hub_test.dart`
+  manda el aviso por un socket falso, con la forma exacta del servidor,
+  hasta el oyente real de la bandeja, del chat abierto y de una lista. La
+  regla que queda: **un oyente de Realtime no está probado hasta que una
+  prueba le hace llegar el mensaje por donde llega en producción**, y un
+  cambio de transporte se comprueba en la app de debug con un aviso de
+  verdad. El registro de la sesión lo dice en dos líneas, sólo en debug y
+  sin ids ni contenido: `🔔 [TenantBroadcast] <tema>: <tabla> <operación> →
+  N oyentes` cuando el hub lo entrega y `🔔 [TableChanges] <tabla>: llegó un
+  aviso` cuando una lista lo toma; para el chat y las notificaciones,
+  `🔔 [DesktopMessage] mensaje entrante: aviso entregado` y
+  `🔔 [WorkspaceShell] aviso del ERP al llegar: <tipo>`. Lo que la base mandó
+  se lee de `realtime.messages` (tema, tabla, operación y hora) para saber
+  qué debía llegar.
+- **El respaldo es para un rechazo, no para un corte.** Sólo un join
+  rechazado de entrada vuelve a `postgres_changes`; un `channelError` de red
+  lo resuelve el hub volviendo a unir el tema (regla del 2026-10-08).
+- **Quien no tiene perfil de tienda escucha su propio tema.** El portal del
+  trabajador y el aviso de correo nuevo usan `listenForUser`, que une a
+  `my-table-changes:<user_id>`.
+
+**Lo que el arreglo del sobre enciende (2026-12-04), y qué mirar después de
+publicarlo.** Tres caminos que estaban escritos desde septiembre corren ahora
+por primera vez con avisos reales:
+
+- La notificación del ERP se registra y se presenta al llegar
+  (`_handleErpNotificationRecord`), no en la lectura de cada cinco minutos.
+  La cuenta de «sin leer de hoy» se lee una vez por ráfaga
+  (`CoalescedRead`): marcar cincuenta como leídas manda cincuenta avisos a
+  cada equipo y antes habría sido una lectura por aviso.
+- En Mac y Windows el mensaje nuevo de un cliente levanta su aviso
+  (`_presentIncomingDesktopMessage`); no hay push en el escritorio, así que
+  hasta ahora sólo cambiaba la lista.
+- Un «entregado» o «leído» lee ese mensaje y no la bandeja entera.
+
+Queda un borde sin cerrar: en el teléfono, un evento que además tiene push
+propio (el pedido web) puede avisar dos veces si llega en los segundos en que
+la app ya pasó a segundo plano y Android todavía no la congela: el push lo
+muestra el sistema y el aviso en vivo crea el suyo. Antes era casi imposible
+(dependía de que la lectura de cada cinco minutos cayera en ese rato). Se
+cierra dándole a los dos el mismo identificador de notificación, en la
+función del push y en la app; no se hizo en esta ronda.
+
+La regresión es `test/unit/table_changes_broadcast_contract_test.dart`: cuenta
+los `onPostgresChanges` y los `.stream()` que quedan, y exige que cada tabla
+que la app escucha esté en la lista de la migración y al revés.
+`tenant_table_changes_test.dart` cubre el orden de entrega, la relectura con
+RLS, la vuelta de un corte (qué se pregunta, cuándo se relee y cuándo no) y
+el respaldo. `tenant_broadcast_hub_test.dart` cubre el camino entero desde el
+socket.
+
 ## 9. Regresiones mínimas por consumidor
 
 1. Respuesta A empieza, B empieza, A termina última: sólo B publica.

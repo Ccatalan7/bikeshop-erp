@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "id": "erp-live-lists-follow-database-notices",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Las listas en vivo ya no cargan la base de datos",
+  "summary": "Con el ERP abierto en cualquier equipo, la base de datos revisaba casi cien veces por minuto si algo había cambiado, aunque nadie estuviera trabajando. Ahora la base avisa una sola vez cuando algo cambia, y las listas se actualizan solas igual que antes.",
+  "items": [
+    "Trabajos, ventas, compras, inventario, clientes, tareas, pedidos web y correo se siguen actualizando solos, sin que la base revise a cada rato si algo cambió.",
+    "Los avisos del ERP, como un trabajo nuevo, un pago recibido o un pedido web, aparecen apenas ocurren; antes podían tardar hasta cinco minutos.",
+    "El alivio completo llega cuando todos los equipos tengan esta versión: mientras quede uno abierto con la anterior, la base sigue revisando."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/tenant_table_changes.dart",
+      "sha256": "e404774c9d620eba1ddf7a86491fff97b4ecfcb32388fe0aae4bff8c02742b53"
+    },
+    {
+      "path": "lib/shared/services/tenant_broadcast_channel.dart",
+      "sha256": "c001a3ed46181918eeb8ad6fa42d58323ed8aa166ca5fcdf74faaa0aec68294d"
+    },
+    {
+      "path": "lib/shared/services/inventory_service.dart",
+      "sha256": "98d1ff2fd9f859f9433543e3a226d750e3512fe34017f9dbd2d6e5ff4988cde8"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "c67934852935a9d4fc82ae74cc213d40a8dac65fef8ebdf47a8f8475486882c8"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_status_service.dart",
+      "sha256": "58ff4ee127660b08cad302809af12e9ed05a2cf56b5da046e959665582cb195d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/smart_task_service.dart",
+      "sha256": "183ee3bb088099f7fdc4e216450694afbc45c9066927b9f3f7cef6b9238fc022"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_service.dart",
+      "sha256": "abb96229aa1d354d1f7bd50af65391146761de1741001a75a92ae72cd8e1bbd0"
+    },
+    {
+      "path": "lib/modules/inventory/services/stock_movements_service.dart",
+      "sha256": "bffe04c69f3ad1c2d7d00822321ed311742e17f5d9de9d2fd5b1b7e06e6df9d0"
+    },
+    {
+      "path": "lib/modules/mail/providers/mail_account_manager.dart",
+      "sha256": "87d5ce6dea2200efdb3c586927028aa9107a42854605681973fefff1e2fee4b5"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "55736e758c53692b0f10591d1c2ea69eb35a163b83c28bab4946373c13babaff"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "22ba8aabe867a2c32501fe6e2d11705276c27c4aaaa579aac8cb2db2a5495037"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_service.dart",
+      "sha256": "26fc2d3ccee1846baf948c383af35da555e0dcfc129c9051dfe68fd1538aca2d"
+    },
+    {
+      "path": "lib/modules/purchases/services/smart_purchase_list_service.dart",
+      "sha256": "8e705aa8aa9de75bd07e8af5cc07e7f1542c9a6a825f3e68b4a5ade8935bc5d0"
+    },
+    {
+      "path": "lib/modules/sales/services/sales_service.dart",
+      "sha256": "5b0d5e7b18c4ffd551897a1febadd59cebf5db23977ebded44b277ad5dd45c5c"
+    },
+    {
+      "path": "lib/modules/tasks/services/task_service.dart",
+      "sha256": "bfb6e4963e0bf3a441e326ea7f46c6acb6564b69c264c0f4158a091be2a22edc"
+    },
+    {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "fb8f3a58e901a154d3aba7e1b425d8e7a4adb2ad9590312a926eaa2312965775"
+    },
+    {
+      "path": "lib/modules/worker_portal/widgets/worker_tasks_section.dart",
+      "sha256": "ed4e74d288dda6ba82888e170b91a51c63d7ca94f06a39082a39d297fac7500c"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "8925172dffd2a8c7e95dae0af16dea619de114d2cd3ded791618f316342f796c"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "dbe9b927dd7f14eac6d4c645b83e28ad643b1c9875b504ccee2b7d4f42b4e8a4"
+    },
+    {
+      "path": "lib/shared/utils/coalesced_read.dart",
+      "sha256": "622495319ee2bf0f0634912b1fe96fd256b26f6408aa5a7970b82449a858eba2"
+    }
+  ]
+}
