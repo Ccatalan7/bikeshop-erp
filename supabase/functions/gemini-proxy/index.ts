@@ -19,7 +19,6 @@ const allowedGenerateModels = new Set([
   "gemini-2.5-flash",
   "gemini-3.6-flash",
 ]);
-const allowedEmbeddingModels = new Set(["gemini-embedding-001"]);
 
 export function isAllowedGenerateModel(model: string): boolean {
   return allowedGenerateModels.has(model);
@@ -111,38 +110,6 @@ async function callClaude(body: Record<string, unknown>) {
     throw new ProxyError(502, "provider_invalid_response", "AI provider response is invalid");
   }
   return claudeResponseToGemini(message as Record<string, unknown>, { json: wantsJson(body) });
-}
-
-async function callGemini(path: string, payload: Record<string, unknown>) {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/${path}?key=${requireEnv("GEMINI_API_KEY")}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-  );
-  if (!response.ok) {
-    const providerFailure = await safeProviderFailure(response);
-    const status = response.status === 400 ? 400 : response.status === 429 ? 429 : 502;
-    throw new ProxyError(
-      status,
-      response.status === 400 ? "provider_rejected_request" : "provider_unavailable",
-      response.status === 400 ? "AI provider rejected the request" : "AI provider is unavailable",
-      providerFailure,
-    );
-  }
-  try {
-    const parsed = await response.json();
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-    return parsed as Record<string, unknown>;
-  } catch (_) {
-    throw new ProxyError(
-      502,
-      "provider_invalid_response",
-      "AI provider response is invalid",
-    );
-  }
 }
 
 export function normalizeGenerateResponse(data: Record<string, unknown>) {
@@ -263,27 +230,12 @@ export async function handler(request: Request): Promise<Response> {
       }
     }
     if (action === "embed-text") {
-      const model = (body.model ?? "").toString();
-      if (!allowedEmbeddingModels.has(model)) {
-        return errorResponse(400, "model_not_allowed", "Model not allowed");
-      }
-      const text = (body.text ?? "").toString().trim();
-      if (!text) return errorResponse(400, "invalid_request", "Invalid request");
-      const payload: Record<string, unknown> = { content: { parts: [{ text }] } };
-      const outputDimensionality = Number(body.outputDimensionality ?? 0);
-      if (Number.isFinite(outputDimensionality) && outputDimensionality > 0) {
-        payload.outputDimensionality = outputDimensionality;
-      }
-      const data = await callGemini(`models/${model}:embedContent`, payload);
-      const embedding = (data.embedding as Record<string, unknown> | undefined)?.values;
-      if (!Array.isArray(embedding)) {
-        return errorResponse(
-          502,
-          "provider_invalid_response",
-          "AI provider response is invalid",
-        );
-      }
-      return jsonResponse({ embedding });
+      // Retirado el 2026-12-04: las huellas de búsqueda por parecido salían de
+      // Gemini, que el dueño no quiere en ninguna parte, y sólo servían contra
+      // preguntas hechas con ese mismo modelo. Pesaban 15,7 MB de los 21,7 MB
+      // de la lista de productos. La app ya tolera que falle: guarda el
+      // producto sin huella y busca por palabras.
+      return errorResponse(410, "embeddings_retired", "Embeddings are no longer available");
     }
     return errorResponse(400, "invalid_action", "Invalid action");
   } catch (error) {
