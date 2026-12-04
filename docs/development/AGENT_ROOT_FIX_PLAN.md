@@ -215,8 +215,8 @@ no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
   encontraba nada (reclamo del dueño) → `20261204233000`: no se corrige lo
   que la búsqueda encuentra y dos palabras de la tienda escritas juntas se
   separan. En vivo «rock shox» 0 → 17; la batería de 161 búsquedas de
-  cliente, sin cambios. Mismo vicio en la caja, arreglado en el código (llega
-  con la próxima publicación de la tienda): lo que no encontraba nada se decía y se anotaba en
+  cliente, sin cambios. Mismo vicio en la caja, arreglado y publicado (Cloud Run
+  `storefront-html-00145-llx`): lo que no encontraba nada se decía y se anotaba en
   «Búsquedas» con la palabra corregida, que nunca coincidía con lo escrito, y
   esas búsquedas no llegaban nunca a la lista del dueño
   (`docs/wiki/sitio-web/paginas/catalogo-y-fichas.md`, «Lo que la búsqueda

@@ -1490,14 +1490,16 @@ cliente: ninguna de la batería cambió. En vivo: «rock shox» 0 → 17
 productos, «rock-shox» 0 → 17, «rock shox lyrik» 0 → 2; «royalbaby» da los 5
 Royal Baby `[Prod 2026-12-04]`. Prueba: `supabase/tests/catalog_search_typing.sql`
 (49 de 49 en la forma de producción). **La caja dice lo escrito cuando no
-encuentra nada** (`search_overlay_view.dart`, publicado con la tienda): una
+encuentra nada** (`search_overlay_view.dart`, en vivo desde Cloud Run
+`storefront-html-00145-llx` `[Prod 2026-12-04]`): una
 corrección que tampoco encuentra nada («fox float» → «fox flat») mostraba
 «No encontramos «fox flat»», preguntaba por WhatsApp por la palabra
 corregida y no anotaba la búsqueda en «Búsquedas»; ahora dice «No
 encontramos «fox float»», pregunta por eso y lo anota.
 
 **Las marcas de lo encontrado (2026-12-04, `20261204234000` en producción
-`[Prod 2026-12-04]`; la caja, con la tienda).** El dueño, con «weinmann» en
+`[Prod 2026-12-04]`; la caja, en Cloud Run `storefront-html-00145-llx`).** El
+dueño, con «weinmann» en
 la caja: «al lado sale categoría de llantas… eso está bien, pero quiero que
 también… encuentre la marca en sí… que uno pueda seleccionar la marca y te
 lleve a todos los productos de esa marca». Bosquejado primero en el lienzo

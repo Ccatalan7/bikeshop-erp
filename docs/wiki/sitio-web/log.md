@@ -4,6 +4,10 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-04 — corrección — [catálogo](paginas/catalogo-y-fichas.md#búsqueda): publicada la caja con «Marcas»
+  (Cloud Run `storefront-html-00145-llx`, «Sí, publica» del dueño). En vivo: «rock shox» → RockShox 17 y «weinmann» →
+  Weinmann 9 con su logo, escritorio y teléfono; con «Incluir agotados», «Llantas 18» y «Weinmann 18» llevan a las 18
+  `[Prod 2026-12-04]`.
 - 2026-12-04 — corrección — [catálogo](paginas/catalogo-y-fichas.md#búsqueda): «rock shox» se buscaba
   como «lock shoe» y no encontraba nada: la corrección juzgaba una palabra con una regla más estricta que la
   búsqueda. Ahora no corrige lo que la búsqueda encuentra y separa dos palabras de la tienda escritas juntas
