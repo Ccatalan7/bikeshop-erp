@@ -1,5 +1,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
+import {
+  claudeResponseToGemini,
+  geminiRequestToClaude,
+  UnsupportedGeminiRequest,
+  wantsJson,
+} from "./claude_translation.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -66,6 +73,54 @@ async function requireAuthenticatedUser(request: Request): Promise<void> {
   if (error || !data.user) {
     throw new ProxyError(401, "invalid_session", "Authentication required");
   }
+}
+
+/// Qué proveedor atiende `generate-content`. Con `anthropic` el pedido se
+/// traduce a Claude detrás del mismo contrato y lo que la traducción no cubre
+/// sigue por Gemini. Sin la variable es `gemini`: desplegar esto no cambia
+/// nada hasta que alguien la prenda (2026-12-04).
+export function generateProvider(
+  value: string | undefined = Deno.env.get("GEMINI_PROXY_PROVIDER"),
+): "gemini" | "anthropic" {
+  return value?.trim().toLowerCase() === "anthropic" ? "anthropic" : "gemini";
+}
+
+let anthropicClient: Anthropic | undefined;
+
+async function callClaude(body: Record<string, unknown>) {
+  // Lanza `UnsupportedGeminiRequest` antes de tocar la red.
+  const params = geminiRequestToClaude(body);
+  anthropicClient ??= new Anthropic({
+    apiKey: requireEnv("ANTHROPIC_API_KEY"),
+    maxRetries: 2,
+    timeout: 140_000,
+  });
+  let message: unknown;
+  try {
+    message = await anthropicClient.messages.create(
+      params as unknown as Parameters<typeof anthropicClient.messages.create>[0],
+    );
+  } catch (error) {
+    const upstream = error instanceof Anthropic.APIError && typeof error.status === "number"
+      ? error.status
+      : 0;
+    throw new ProxyError(
+      upstream === 400 ? 400 : upstream === 429 ? 429 : 502,
+      upstream === 400 ? "provider_rejected_request" : "provider_unavailable",
+      upstream === 400 ? "AI provider rejected the request" : "AI provider is unavailable",
+      // Sólo el estado: el mensaje del proveedor puede traer eco del pedido.
+      {
+        upstreamStatus: upstream || null,
+        upstreamStatusText: null,
+        upstreamCode: upstream || null,
+        providerFieldPaths: [],
+      },
+    );
+  }
+  if (!message || typeof message !== "object" || Array.isArray(message)) {
+    throw new ProxyError(502, "provider_invalid_response", "AI provider response is invalid");
+  }
+  return claudeResponseToGemini(message as Record<string, unknown>, { json: wantsJson(body) });
 }
 
 async function callGemini(path: string, payload: Record<string, unknown>) {
@@ -205,6 +260,14 @@ export async function handler(request: Request): Promise<Response> {
       }
       const contents = Array.isArray(body.contents) ? body.contents : [];
       if (!contents.length) return errorResponse(400, "invalid_request", "Invalid request");
+      if (generateProvider() === "anthropic") {
+        try {
+          return jsonResponse(normalizeGenerateResponse(await callClaude(body)));
+        } catch (error) {
+          // Lo que la traducción no cubre (herramientas, audio) sigue por Gemini.
+          if (!(error instanceof UnsupportedGeminiRequest)) throw error;
+        }
+      }
       const payload: Record<string, unknown> = { contents };
       if (typeof body.systemInstruction === "object" && body.systemInstruction !== null) {
         payload.systemInstruction = body.systemInstruction;

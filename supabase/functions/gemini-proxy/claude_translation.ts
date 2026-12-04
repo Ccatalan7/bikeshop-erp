@@ -42,7 +42,9 @@ const imageTypes = new Set([
 /// modelos el pensamiento va encendido y gasta del mismo tope.
 const thinkingHeadroomTokens = 4096;
 const defaultOutputTokens = 4096;
-const maxOutputTokens = 32000;
+// Tope total: sobre unos 21.000 el SDK exige transmitir la respuesta, y esta
+// función responde de una vez.
+const maxOutputTokens = 16000;
 
 export interface ClaudeMessagesRequest {
   model: string;
