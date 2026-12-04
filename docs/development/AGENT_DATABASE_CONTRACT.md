@@ -3204,6 +3204,91 @@ numeración de las cuatro de arriba.
     plan cuesta lo mismo y el planificador elige cualquier índice. Se llena
     (2.000 filas, `analyze`) antes de afirmar por dónde lee.
 
+**Las tareas de cada minuto: una conexión nueva paga por cada tabla que nombra
+(2026-12-04).** pg_cron abre una conexión nueva para cada corrida
+(`cron.use_background_workers = off`), y una conexión nueva no sabe nada: antes
+de leer una sola fila carga del catálogo cada tabla, índice, operador y
+función que la sentencia nombra. Ese es el costo de una tarea que «no hace
+nada», y se mide en bloques:
+
+| Tarea de cada minuto (605 corridas desde el reinicio) | ms | bloques |
+|---|---|---|
+| `catalog_search_documents_refresh_v1` | 75,7 | 2.220 |
+| `process_workshop_customer_notices_v1` | 59,6 | 1.994 |
+| `process_supplier_order_dispatches_v1` | 40,7 | 2.232 |
+| `invoke_transactional_email_worker` | 27,7 | 754 |
+| `recover_whatsapp_outbox_v1` | 23,0 | 930 |
+| `invoke_mercadopago_preference_worker` | 21,2 | 707 |
+| `invoke_storefront_publication_dispatcher` | 11,9 | 341 |
+| `dispatch_whatsapp_outbox_v1` | 6,6 | 236 |
+
+Unos 30 µs por bloque, casi 270 ms y 9.400 bloques por minuto entre las ocho,
+con todas las colas vacías. La vara, medida en la copia de la forma de
+producción con una sesión nueva por llamada (`docker exec … psql -c "explain
+(analyze, buffers) select public.<función>()"`): una función vacía, 12
+bloques; preguntarle a una tabla chica si tiene filas, 151; borrar de ella,
+172; planear un `with … delete … returning` con `array_agg(distinct …)`, 365.
+La copia da los mismos bloques que producción (`dispatch_whatsapp_outbox_v1`
+237 contra 236; `recover_whatsapp_outbox_v1` 919 contra 930), así que el costo
+en frío de una tarea se conoce **antes** de desplegarla.
+
+- **El buscador (`20261204080000`).** La tarea comparaba la huella de los
+  1.530 productos listados con sus 1.637 documentos para saber, casi siempre,
+  que nada cambió. Quien sabe que un documento quedó viejo es la escritura que
+  cambió lo que lee, así que ahora lo anota: `catalog_search_documents_pending`
+  recibe una fila cuando un producto listado se crea, entra a la tienda o
+  cambia su huella (`catalog_search_source_md5_v1` sigue siendo la única
+  definición de «lo que el documento lee»), y cuando un documento se borra, lo
+  borre quien lo borre (un dato de la ficha, el vocabulario, una plantilla, una
+  migración). La pasada de cada minuto pregunta primero si hay anotaciones
+  —plpgsql planea cada sentencia la primera vez que la corre, así que el resto
+  no cuesta nada en un minuto vacío— y rehace sólo esos. Medido en la copia:
+  de 1.114 bloques a 209 en frío; en producción, de 75,7 ms y 2.220 bloques
+  por pasada a 7,6 ms y 212. La comparación de todo quedó como **defensa**, una vez
+  cada noche (`catalog_search_documents_reconcile_v1`, 04:23 de Chile): cubre
+  lo escrito con los disparadores apagados y un cambio en cómo se arma el
+  documento. Antes el rehacer diario caía 24 h después de la última vez que se
+  olvidó todo, a la hora que fuera.
+- **Una lista de pendientes no lleva llave única.** Con una, quien anota
+  (`insert … on conflict do nothing`) espera a la tarea cuando ésta acaba de
+  tomar esa misma fila, y la tarea espera a quien anota cuando va a guardar el
+  documento que el otro acaba de borrar: cada uno tiene la fila que el otro
+  necesita. Sin llave, quien escribe sólo agrega y nunca espera; la tarea
+  agrupa las repetidas. Dos anotaciones del mismo producto son una
+  reconstrucción.
+- **Un disparador no decide en su `WHEN` con funciones internas.** El `WHEN` lo
+  evalúa quien escribe, no el dueño de la función: con
+  `catalog_search_source_md5_v1` cerrada al personal, guardar un producto
+  habría fallado por permisos. La comparación va dentro de la función del
+  disparador, que es `security definer`.
+- **Medir la tarea por `scripts/db/query.sh` engaña cinco veces.** Entra por
+  el pooler, cuyas conexiones al servidor ya tienen el catálogo cargado: las
+  dos sentencias de la tarea vieja dieron 16 ms ahí y 76 en la corrida real.
+  Tampoco sirve `pg_stat_statements` para ver adentro
+  (`pg_stat_statements.track = top`: las sentencias de una función no
+  aparecen). Lo que sí dice la verdad: las duraciones de
+  `cron.job_run_details` por percentil y los bloques en frío de la copia.
+- **Una compuerta por tarea no paga.** Preguntar a cada cola antes de
+  despertar a su programa cuesta lo mismo que despertarlo: cinco tablas son
+  unos 600 bloques, y `invoke_transactional_email_worker` gasta 754. Además
+  cada programa hace más de una cosa por llamada, y una compuerta escrita
+  mirando sólo la cola deja la otra sin correr: el de correos toma tres colas
+  (`claim_transactional_email_outbox_for_tenant`,
+  `claim_customer_quote_messages_v1`, `claim_workshop_customer_notices_v1`) y
+  cada media hora le pregunta a Meta por las plantillas; el de Mercado Pago
+  vence preferencias (el paso a `expired` ocurre dentro del `claim`) y cierra
+  los pedidos sin pagar. El 2026-12-04 a las 07:40 las cinco colas tenían cero
+  filas sin terminar y los dos programas se despertaban igual, 1.440 veces al
+  día cada uno; el de publicación de la tienda no tiene destino activo y
+  también se pregunta cada minuto.
+- **Lo que falta, y es de raíz:** las siete tareas restantes comparten el
+  defecto —cada una abre su conexión para preguntar a sus tablas si hay
+  trabajo—. El arreglo es el mismo del buscador, una vez para todas: una sola
+  lista a la que las escrituras agregan («esta cola tiene trabajo») y una sola
+  pasada que la lee y llama sólo a la que corresponde; cada tarea avisa si le
+  quedó algo sin terminar para seguir despierta. Toca correos, pagos y avisos
+  a clientes: va tarea por tarea, cada una con su prueba, no de una vez.
+
 **Trampas de las herramientas.**
 - El punto de registros es ClickHouse desde la migración de Supabase
   (`logs.all` responde 410): una tabla `logs`, la columna `source`, campos

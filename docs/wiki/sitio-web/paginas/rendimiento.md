@@ -591,8 +591,11 @@ igual que CI, antes de subir.
 - Armazón con huella: `SupabasePublicReads._shell` en
   `services/storefront_html/lib/src/public_reads.dart` y la función
   `get_public_storefront_shell_if_changed_v1` (`20261031010000`).
-- Buscador: `catalog_search_documents` y `catalog_search_documents_refresh_v1`
-  (cron `catalog_search_documents_refresh`); la caja
+- Buscador: `catalog_search_documents`, las anotaciones
+  `catalog_search_documents_pending`, `catalog_search_documents_refresh_v1`
+  (cron `catalog_search_documents_refresh`, cada minuto, sólo lo anotado) y
+  `catalog_search_documents_reconcile_v1` (cron
+  `catalog_search_documents_reconcile`, cada noche, todo); la caja
   `services/storefront_html/lib/src/search_overlay_view.dart` pregunta a
   `STOREFRONT_SEARCH_ORIGIN` (lo pone `services/storefront_html/deploy_cloud_run.sh`).
 - Fuentes de la tienda HTML: `scripts/fonts/subset_storefront_fonts.sh` corta

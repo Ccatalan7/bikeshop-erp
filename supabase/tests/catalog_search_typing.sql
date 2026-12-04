@@ -166,7 +166,9 @@ select is(pg_temp.found('neumatico 29 x 2.25'), array['NU-103'],
   'a complete measure still decides');
 
 -- As a customer types (20261028020000). The store's words first.
-select ok(public.catalog_search_documents_refresh_v1() > 0, 'the documents are built');
+-- The fixture was loaded with triggers off, so no write noted these products:
+-- building them is the comparison of everything (20261204080000).
+select ok(public.catalog_search_documents_reconcile_v1() > 0, 'the documents are built');
 select ok(
   (select count(*) from public.catalog_search_words
     where tenant_id = '7a9e0000-0000-4000-8000-000000000001' and word = 'pastillas') = 1,

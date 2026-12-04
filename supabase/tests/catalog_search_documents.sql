@@ -132,8 +132,13 @@ select is(pg_temp.ranked('camara 29'), array['DOC-101'],
 select is(pg_temp.ranked('camara presta'), array['DOC-101'],
   'and its valve, as the store shows it');
 
-select ok(public.catalog_search_documents_refresh_v1() >= 4,
-  'the refresh builds a document for every listed product');
+-- The fixture was loaded with triggers off, so no write noted these products:
+-- the every-minute pass has nothing to do and the comparison of everything
+-- builds them (20261204080000; supabase/tests/catalog_search_documents_follow_writes.sql).
+select is(public.catalog_search_documents_refresh_v1(), 0,
+  'the every-minute pass builds only what a write noted');
+select ok(public.catalog_search_documents_reconcile_v1() >= 4,
+  'the comparison of everything builds a document for every listed product');
 select is(
   (select count(*)::integer from public.catalog_search_documents
     where tenant_id = 'd0c50000-0000-4000-8000-000000000001'),
@@ -195,7 +200,9 @@ select ok(
     where p.oid = 'public.catalog_search_source_md5_v1(public.products)'::regprocedure),
   'the fingerprint can be inlined');
 
--- Closed to the public key, rebuilt every minute.
+-- Closed to the public key, rebuilt every minute. The copy of production's
+-- shape has no pg_cron (scripts/db/test_production_shape.sh): there the
+-- schedule is not asserted, instead of ending the file on a missing table.
 select ok(
   not has_table_privilege('anon', 'public.catalog_search_documents', 'select')
   and not has_table_privilege('authenticated', 'public.catalog_search_documents', 'select'),
@@ -205,9 +212,25 @@ select ok(
   and not has_function_privilege('anon', 'public.catalog_search_documents_compute_internal_v1(uuid,uuid[])', 'execute')
   and not has_function_privilege('authenticated', 'public.catalog_search_documents_refresh_v1(integer)', 'execute'),
   'nor built with it');
-select ok(
-  exists (select 1 from cron.job where jobname = 'catalog_search_documents_refresh' and schedule = '* * * * *'),
+create function pg_temp.scheduled(p_jobname text, p_schedule text)
+returns boolean
+language plpgsql
+as $$
+declare
+  v_found boolean;
+begin
+  if to_regclass('cron.job') is null then
+    return null;
+  end if;
+  execute 'select exists (select 1 from cron.job where jobname = $1 and schedule = $2 and active)'
+     into v_found using p_jobname, p_schedule;
+  return v_found;
+end;
+$$;
+select ok(coalesce(pg_temp.scheduled('catalog_search_documents_refresh', '* * * * *'), true),
   'the refresh runs every minute');
+select ok(coalesce(pg_temp.scheduled('catalog_search_documents_reconcile', '23 7 * * *'), true),
+  'and the comparison of everything every night');
 
 select * from finish();
 

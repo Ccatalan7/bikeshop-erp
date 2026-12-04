@@ -1232,9 +1232,15 @@ sugerencia tardaba 1,3–2,0 s `[Prod 2026-10-25]`. Tres arreglos:
   un documento viejo es más lento, nunca distinto. Un cambio en la ficha de un
   producto borra su documento; uno en lo que todos leen (definiciones,
   opciones, plantillas, `category_tech_mappings`, el vocabulario) los borra
-  todos. `catalog_search_documents_refresh_v1` los rearma cada minuto
-  (pg_cron) y rehace los de más de un día. Un cambio en cómo se arma un
-  documento sube la versión en las dos funciones. «cadena» en la base: 585 →
+  todos. Desde `20261204080000` la escritura que deja viejo un documento lo
+  anota en `catalog_search_documents_pending` (el producto, cuando cambia su
+  huella o entra a la tienda; el documento, cuando se borra) y
+  `catalog_search_documents_refresh_v1` rehace cada minuto sólo lo anotado:
+  sin anotaciones lee una tabla vacía (antes comparaba los 1.530 productos en
+  cada pasada). `catalog_search_documents_reconcile_v1` compara todo una vez
+  cada noche y rehace lo listado: es la defensa para lo que nadie anotó. Un
+  cambio en cómo se arma un documento sube la versión en las dos funciones, o
+  borra las filas en su migración (quedan anotadas solas). «cadena» en la base: 585 →
   ~130 ms; 1.469 documentos.
 - **La caja le pregunta directo a Cloud Run** (`data-api`, de
   `STOREFRONT_SEARCH_ORIGIN`, que `deploy_cloud_run.sh` lee del servicio):

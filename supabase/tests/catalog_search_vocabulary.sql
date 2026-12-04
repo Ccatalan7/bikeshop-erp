@@ -277,8 +277,10 @@ select is(
   0,
   'nothing built yet: the searches above computed every document'
 );
+-- The fixture was loaded with triggers off, so no write noted these products:
+-- building them is the comparison of everything (20261204080000).
 select ok(
-  public.catalog_search_documents_refresh_v1() > 0,
+  public.catalog_search_documents_reconcile_v1() > 0,
   'the refresh builds the documents'
 );
 select results_eq(
