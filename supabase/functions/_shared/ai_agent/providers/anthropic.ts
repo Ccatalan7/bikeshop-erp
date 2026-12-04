@@ -138,13 +138,17 @@ export function createAnthropicMessagesProvider(
       }
 
       if (!response.ok) {
-        await discardProviderBody(response);
         const retryable = response.status === 408 || response.status === 429 ||
           response.status >= 500;
+        // El cuerpo se lee una sola vez: primero el motivo tipado, después
+        // se descarta el resto.
+        const reason = retryable ? undefined : await anthropicRejectionReason(response);
+        await discardProviderBody(response);
         throw new ProviderError(
           retryable ? "provider_unavailable" : "provider_rejected",
           response.status,
           retryable,
+          reason,
         );
       }
 
@@ -168,7 +172,11 @@ function anthropicTools(tools: readonly AgentToolDefinition[]): JsonObject[] {
       name: tool.name,
       description: tool.description,
       input_schema: tool.parameters as unknown as JsonObject,
-      strict: true,
+      // Sin `strict: true`. La validación estricta de la API rechazó el
+      // catálogo real del asistente con un 400 en `tools.N.custom`
+      // (2026-12-04): sus esquemas cerrados usan más de lo que ese modo
+      // admite. Los argumentos ya pasan por las compuertas del servidor antes
+      // de ejecutar nada, así que el contrato no depende de ese modo.
     };
   });
 }
@@ -495,6 +503,38 @@ function isAnthropicContinuationState(
     }
     return valid;
   });
+}
+
+/// El motivo tipado de un rechazo de Anthropic, y nada más.
+///
+/// El 2026-12-04 las tres primeras consultas reales del asistente a Claude
+/// volvieron 400 y el ledger sólo decía `provider_rejected_400`: sin saldo y
+/// un campo inválido eran el mismo hecho. Se rescata el `error.type` (dominio
+/// cerrado) y, de un pedido inválido, sólo **qué campo** objetó la API o si
+/// fue el saldo. El texto libre se sigue descartando: puede llevar eco del
+/// prompt.
+async function anthropicRejectionReason(
+  response: Response,
+): Promise<string | undefined> {
+  try {
+    const raw = await response.text();
+    if (raw.length > 8192) return undefined;
+    const parsed = JSON.parse(raw) as {
+      error?: { type?: unknown; message?: unknown };
+    };
+    const type = parsed.error?.type;
+    if (typeof type !== "string" || !/^[a-z_]{1,40}$/.test(type)) {
+      return undefined;
+    }
+    const message = typeof parsed.error?.message === "string" ? parsed.error.message : "";
+    // En minúsculas: el ledger exige `^[a-z][a-z0-9_]{0,63}$` para el código.
+    if (/credit balance/i.test(message)) return "credit_balance_too_low";
+    const field = /^([A-Za-z0-9_.\[\]]{1,60}):/.exec(message)?.[1];
+    const reason = field ? field.replace(/[^A-Za-z]+/g, "_") : type;
+    return reason.toLowerCase().replace(/^_+|_+$/g, "").slice(0, 40) || undefined;
+  } catch (_) {
+    return undefined;
+  }
 }
 
 function assertServerModelConfiguration(

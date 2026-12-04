@@ -160,7 +160,14 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
     { type: "adaptive", display: "omitted" },
     "private thinking stays omitted while signatures remain available",
   );
-  assertEquals(payload.tools[0].strict, true, "Anthropic validates tool inputs strictly");
+  // The API's strict mode rejected the assistant's real tool catalogue with a
+  // 400 at `tools.N.custom` (2026-12-04); arguments are validated by the
+  // server gates instead.
+  assertEquals(
+    "strict" in payload.tools[0],
+    false,
+    "tools are not sent in the API's strict mode",
+  );
   assertEquals(
     payload.tools[0].input_schema.additionalProperties,
     false,
