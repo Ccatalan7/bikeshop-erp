@@ -3398,6 +3398,21 @@ hora.
   prueba de avisos pone ahí un `realtime.send` que guarda lo enviado
   (`supabase/tests/table_changes_broadcast.sql`); el de verdad agrega un `id`
   al mensaje, así que se comparan claves y no el mensaje entero.
+- **Lo que se mandó mientras nadie escuchaba se puede preguntar
+  (`20261204110000`).** Broadcast no repite, pero Realtime guarda tres días
+  lo que la base le pidió mandar en `realtime.messages` (por día, con el
+  índice `messages_replay_index` sobre tema y hora para los mensajes privados
+  de Broadcast). `table_changes_since_v1(p_since)` devuelve lo enviado desde
+  ese momento a los dos temas de quien pregunta —el de su tienda y el
+  propio, derivados de su sesión, nunca de un argumento—: tabla, operación e
+  ids, sin el sobre de Realtime. Mira dos minutos hacia atrás (un mensaje se
+  sella al escribirse y se ve al confirmar su transacción), dice
+  `complete = false` si pasan de 500 o si se pregunta por más de un día, y
+  con `p_since` nulo sólo dice la hora de la base. Existe porque los sockets
+  aquí se cortan (uno cada 51 segundos el 2026-10-31; cada hora en una app
+  en segundo plano, cuando vence su token) y releer veinte listas en cada
+  vuelta habría sido un gasto nuevo. `inserted_at` es `timestamp` sin zona
+  en UTC: se compara con `p_since at time zone 'UTC'`.
 
 **Trampas de las herramientas.**
 - El punto de registros es ClickHouse desde la migración de Supabase
