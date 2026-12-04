@@ -2,15 +2,21 @@
 # The database pool of the production project's Data API (PostgREST): how
 # many connections it may open and how long it keeps an idle one.
 #
-# Why this exists: on 2026-12-04 a read that takes 0.1 ms inside the database
-# (`user_profiles`) took 374 ms at the API gateway. The pool was left on
-# automatic, which on this compute is 20 connections, and an idle connection
-# is dropped after 30 seconds. With some 0.6 requests a second spread over 20
-# connections, each one waits longer than that for its next turn: in 75
-# seconds the database showed 42 different sessions of the API, 33 of them
-# used once. A new session reads the catalog again for whatever it runs, in a
-# schema with 441 tables, 1,845 functions and 769 policies. The cost is in the
-# pool's two numbers, not in any query, so no query plan shows it.
+# Why this exists: on 2026-12-04 the pool was on automatic, which on this
+# compute is 20 connections, and an idle connection is dropped after 30
+# seconds. With some 0.6 requests a second spread over 20 connections, each
+# one waits longer than that for its next turn: in 75 seconds the database
+# showed 42 different sessions of the API, 33 of them used once. A new session
+# reads the catalog again for whatever it runs, in a schema with 441 tables,
+# 1,845 functions and 769 policies. The cost is in the pool's two numbers, not
+# in any query, so no query plan shows it.
+#
+# What `pool=5 idle=60` fixed that day: the sessions stopped being renewed,
+# and what is asked from next to the database took half (the store's stamp 32
+# to 18 ms, the product page 159 to 87 ms). What it did not: a read of
+# `user_profiles` that took 0.1 ms inside the database still took 200 ms at
+# the gateway. That was the trip from where the request enters to the
+# database's region, not the pool: see scripts/db/log_queries/.
 #
 #   data_api_pool.sh
 #       reads the four settings
@@ -47,7 +53,7 @@ while [[ $# -gt 0 ]]; do
       done
       ;;
     -h | --help)
-      sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,39p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) die "Unknown argument: $1" ;;

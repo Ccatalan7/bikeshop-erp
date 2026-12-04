@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "general-db-latency-and-notice-tools",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/hosted_logs.sh",
+      "sha256": "a98cd36a3ad5d88497fe061e57417208eb1afa4934e00460577a88bc63d0fcc0"
+    },
+    {
+      "path": "scripts/db/data_api_pool.sh",
+      "sha256": "56555eb47f04d1353835ca3b5557de7a67255ea71e9f94ff0a830500d9a83b88"
+    },
+    {
+      "path": "scripts/db/log_queries/api_latency_by_entry.sql",
+      "sha256": "2494c394a3cddb03bdecf4a0fd1a2058d9179bd737f3379a141cb391fc848086"
+    },
+    {
+      "path": "scripts/db/log_queries/erp_requests_ranked.sql",
+      "sha256": "cff6b6b704c4120efca8fe654f528ed5c141e04ccf84049b12c7b4994cd175dc"
+    }
+  ]
+}

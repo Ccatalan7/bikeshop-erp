@@ -3466,9 +3466,9 @@ la tienda):
   tienda de 32 a 18 ms y la ficha de producto de 159 a 87 ms (mediana en la
   puerta de entrada). Eso es lo que costaba la sesión nueva.
 
-Lo que **no** cambió: las lecturas que hace el ERP desde los equipos del
-taller. `user_profiles` 196 → 212 ms, `email_accounts` 216 → 192,
-`erp_notifications` 205 → 192, `messages` 193 → 188. Con las sesiones ya
+Lo que **no** cambió: las lecturas que hace el ERP. `user_profiles`
+196 → 212 ms, `email_accounts` 216 → 192, `erp_notifications` 205 → 192,
+`messages` 193 → 188 (todos los equipos mezclados). Con las sesiones ya
 tibias siguen en unos 190 ms, así que ese tiempo no era la sesión nueva.
 
 **El error de lectura, para no repetirlo.** La tabla de abajo compara dos
@@ -3483,12 +3483,50 @@ app: es la sesión en frío». La comparación mezclaba dos cosas:
 - `mail_mailboxes` (22 ms) parecía la prueba de la sesión tibia. Es rápida
   porque la pide la sincronización de correo, que corre junto a la base.
 
-Dónde se van los 190 ms del ERP **no está medido**: el viaje entre la entrada
-en Chile y el origen (si se abre una conexión por pedido son varias idas y
-vueltas), o el armado del plan de una consulta con políticas, que
-`pg_stat_statements` no cuenta. Se mide desde un equipo del taller, con el
-desglose de `curl` (conexión, TLS, primer byte) en dos pedidos seguidos por
-la misma conexión, antes de proponer nada.
+**Dónde se iban los 190 ms: en el viaje (medido el mismo día, 16:30).** El
+mismo pedido, separado por la puerta de entrada de Cloudflare
+(`request.cf.colo`), tres horas:
+
+| Pedido | Al lado de la base (GRU) | Taller, Chile (SCL) | Un equipo lejos de la región |
+| --- | --- | --- | --- |
+| `messages` | 19 ms | 84 ms | 211 ms |
+| `mechanic_jobs` | — | 75 ms | 203 ms |
+| `erp_notifications` | — | 96 ms | 223 ms |
+| `user_profiles` | 21 ms | — | 346 ms (una función, ver abajo) |
+| `email_accounts` | 28 ms | — | 250 ms (una función) |
+
+La base y su API responden en unos 20 ms. Lo demás es la distancia entre
+donde entra el pedido y São Paulo: unos 60 ms desde Chile, unos 180 desde un
+equipo lejos de la región. Las cifras de arriba («`user_profiles` 196 → 212 ms») eran la
+mezcla de los tres, dominada por un equipo lejano; los dos equipos del taller
+pagan menos de la mitad. Un pedido suelto desde ese equipo lejano, por una
+conexión ya abierta, tardó 245–255 ms al primer byte con
+`x-envoy-upstream-service-time: 3`: tres milisegundos en el origen.
+
+Tres cosas que salen de ahí:
+
+- **São Paulo es la región más cercana a Chile.** No hay nada que mover; el
+  costo es **por viaje**, así que lo que se arregla es cuántos viajes hace
+  una pantalla o un guardado (ver «Un cambio, un aviso» y
+  `docs/architecture/async-data-loading-contract.md`).
+- **Una función corre cerca de quien la llama, no cerca de la base.** Las
+  Edge Functions que dispara un equipo lejano salen de la región de ese
+  equipo y pagan el viaje completo por **cada** lectura que hacen a la base:
+  ésas eran las de `user_profiles` y `email_accounts` a 250–350 ms. Una
+  función que hace varias lecturas seguidas las multiplica.
+- **Lo que mide un agente desde su equipo es la experiencia de ese equipo.**
+  Antes de decir que algo es lento «en la puerta de entrada» se separa por
+  entrada y se cuentan los equipos:
+
+```bash
+just db-logs --since 3h --file scripts/db/log_queries/api_latency_by_entry.sql
+just db-logs --since 6h --file scripts/db/log_queries/erp_requests_ranked.sql
+```
+
+El segundo dice qué pide la app y cuánto: ese día el 42 % eran lecturas del
+chat, el 23 % el tablero del taller releyéndose y el 12 % sondeo de fondo. El
+chat se mide de nuevo con la 1.0.72 instalada: hasta la 1.0.71 cada aviso
+recargaba la bandeja entera por el error del sobre.
 
 | Lectura | Dentro de la base (`pg_stat_statements`) | En la puerta de entrada (`just db-logs`) |
 | --- | --- | --- |
@@ -3556,10 +3594,127 @@ memoria que se piden de nuevo.
 horas, un tercio es trabajo de fondo que nadie pidió en ese momento —apps
 abiertas y tareas programadas preguntando solas—: `email_accounts` cada 23
 segundos, `user_profiles` cada 34, y cada minuto `mail_counts_v2`,
-`employees` y `get_checked_in_employees`. Falta separar cuánto es de la app
-y cuánto de la sincronización de correo. Y un cambio en un trabajo del
-taller hace que cada equipo abierto relea el tablero con un pedido por
-trabajo y por aspecto: 162 pedidos en cinco segundos a las 11:25 (50 a
+`employees` y `get_checked_in_employees`. Y un cambio en un trabajo del
+taller eran 162 pedidos en cinco segundos a las 11:25 (50 a
 `mechanic_job_supply_attention_v1`, 36 a `mechanic_job_service_warranty_view`,
 24 a `get_mechanic_job_time_metrics`). Esas ráfagas son las que abren las 20
 conexiones de una vez.
+
+Separado esa tarde:
+
+- **`email_accounts` y `user_profiles` las leen las funciones del correo.**
+  Cada ERP abierto con una cuenta de correo llama a `zoho-oauth` y
+  `gmail-oauth` cada minuto y medio (124 y 123 veces en tres horas desde un
+  solo equipo), y cada llamada lee esas dos tablas. Desde un equipo lejos de
+  la región la función corre lejos de la base y tarda 1,5 a 2 segundos.
+- **El tablero no pide «por trabajo y por aspecto».** Pide por lotes de 100
+  ids, pero relee de más: cada aviso relee su trabajo entero, y el equipo
+  que guarda bota la lista completa y la baja de nuevo. Está desarmado en
+  «Un cambio, un aviso».
+
+## Un cambio, un aviso: la fila que una transacción escribe varias veces (2026-12-04)
+
+**Medido la primera tarde con el ERP escuchando los avisos de la base.** Un
+guardado de un trabajo del taller (`save_mechanic_job_lines_v1`: un pedido,
+una transacción de 455 ms) mandó diez avisos en 213 ms: seis «cambió este
+trabajo» y cuatro «cambió esta bici del trabajo», de un trabajo y una bici.
+Un mensaje de WhatsApp mandó doce, diez de ellos «cambió esta conversación».
+En seis horas:
+
+| Tema | Tabla | Avisos | Filas distintas | Avisos por fila |
+| --- | --- | --- | --- | --- |
+| `messaging` | `conversations` | 336 | 9 | 37,3 |
+| `messaging` | `messages` | 183 | 68 | 2,7 |
+| `financial-projections` | asientos | 148 | 69 | 2,1 |
+| `table-changes` | `mechanic_jobs` | 99 | 9 | 11,0 |
+| `financial-projections` | cuentas | 55 | 5 | 11,0 |
+| `table-changes` | `sales_invoices` | 43 | 5 | 8,6 |
+
+Cada aviso es una sentencia que volvió a escribir la misma fila, y cada ERP
+abierto respondía a cada uno releyendo la fila con sus proyecciones (tres o
+cuatro pedidos): un equipo que sólo miraba leyó un mismo trabajo 42 veces en
+veinte segundos.
+
+**La causa.** Los avisos salen por sentencia (o por fila escrita), y un
+comando escribe la misma fila varias veces. Realtime entrega lo que mandó una
+transacción cuando confirma, todo junto, y quien escucha lee la fila como
+quedó: el segundo aviso igual no dice nada que el primero no haya dicho.
+
+**El arreglo (`20261204130000`).** Los que avisan preguntan antes a
+`notice_repeats_in_transaction_internal(clave, firma)`, que recuerda durante
+la transacción el **último** aviso mandado sobre cada fila y responde si éste
+es el mismo:
+
+- `update`, `update`, `update` de una fila → un aviso;
+- `insert`, `update` → los dos (hay quien escucha sólo los cambios);
+- `insert`, `delete`, `insert` del mismo id → los tres: se guarda el último
+  aviso, no un conjunto, así que una fila que vuelve se dice de nuevo.
+
+Cada uno arma su clave y su firma:
+
+| Quién avisa | Clave | Firma |
+| --- | --- | --- |
+| `broadcast_table_changes` (por sentencia) | tema, tabla y las filas que nombra (o `*` si son más de 50) | la operación |
+| `broadcast_messaging_change` | tema, tabla e id de la fila | el aviso entero: un «entregado» después de un «enviado» es otro aviso |
+| `broadcast_financial_projection_change` | tema, tabla e id de la fila | la operación |
+
+Las notificaciones del ERP llevan la fila misma y quedan como estaban.
+
+La memoria es un ajuste local de la transacción (`vinabike.notices_sent`):
+termina con ella, y un `savepoint` que se deshace deshace el aviso y su
+memoria juntos, así que lo recordado es exactamente lo que se va a entregar.
+Guarda 200 filas; una transacción que toca más avisa el resto cada vez, como
+antes. No puede romper una escritura: sólo hace operaciones de texto que no
+tienen caso de falla, y un argumento nulo responde «no es repetido».
+
+**Quien agregue un aviso nuevo** pregunta a la misma función antes de
+`realtime.send`. Lo exige `test/unit/table_changes_broadcast_contract_test.dart`
+para los tres de hoy y lo comprueba el read-back
+(`supabase/manual_checks/verification/20261204130000_…`).
+
+**Cómo se mira.**
+
+```bash
+bash scripts/db/query.sh production --file supabase/manual_checks/diagnostics/notices_per_row.sql
+```
+
+**Trampas que costaron una respuesta equivocada cada una.**
+
+- **`xmin` no es la transacción.** `realtime.send` inserta dentro de su
+  propio bloque de excepción, así que cada mensaje de `realtime.messages`
+  lleva el id de una subtransacción distinta. Contar `xmin` distintos dio
+  «un aviso por transacción» para todas las tablas, que era falso.
+- **`inserted_at` es `clock_timestamp()`**, no el inicio de la transacción:
+  los mensajes de una misma transacción difieren en milisegundos. Lo que los
+  delata es la separación: milisegundos entre ellos, decenas entre dos
+  pedidos.
+- **Un pgTAP es una sola transacción.** Dos escrituras iguales sobre la misma
+  fila en la misma prueba ahora dan un aviso. Lo que el fin de la transacción
+  vacía solo se vacía a mano entre secciones:
+  `select set_config('vinabike.notices_sent', '', true);`.
+- **La copia de la forma de producción no trae `realtime`.** Las dos pruebas
+  que leen `realtime.messages` (`realtime_broadcast_notifications`,
+  `financial_projection_realtime`) se corrieron ahí con una tabla y un
+  `realtime.send` de la misma forma que los de verdad, aplicados con
+  `--apply` antes de la migración: mismos resultados antes y después.
+
+**Lo que esto no arregla, y sigue.**
+
+- Menos avisos no es una sola lectura: el aviso del trabajo y el de su
+  factura siguen siendo dos, y la app lee una vez por aviso. Juntar las
+  lecturas de una misma fila es el cambio siguiente de la app.
+- El equipo que **guarda** relee el tablero entero: los 664 trabajos, las
+  575 bicis y las 614 bicis de trabajos (2,3 MB de JSON) para enterarse de lo
+  que le pasó a uno; sólo 20 trabajos estaban activos ese día.
+  `_afterJobLineWrite` bota las tres listas. Es el arreglo siguiente.
+- Un guardado rehace la memoria de la bici desde la app con unos 20 pedidos
+  seguidos (`_clearDerivedBikeMemoryForJob` y lo que sigue): 2 a 3 segundos
+  desde el taller, y sin transacción. Va a un solo comando del servidor.
+- Un comando escribe la misma fila seis veces (cada una con sus
+  disparadores). Aquí se deja de avisar seis veces; escribirla una es un
+  cambio del comando.
+- Las proyecciones financieras avisan por fila: un asiento de 30 líneas son
+  30 avisos. Quien escucha sólo usa el tipo; pasarlo a un aviso por
+  sentencia es el siguiente paso de ese emisor.
+- El chat se mide de nuevo cuando los equipos tengan la 1.0.72: hasta la
+  1.0.71 cada aviso recargaba la bandeja entera por el error del sobre.

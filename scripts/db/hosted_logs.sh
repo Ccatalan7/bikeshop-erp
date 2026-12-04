@@ -39,6 +39,10 @@
 # log (`gcloud logging read`, by `httpRequest.userAgent`), and there the
 # address is Google's proxy, not the visitor's.
 #
+# Saved queries live in scripts/db/log_queries/: the same request by where
+# it entered the network (a reading of «the API is slow» that was distance,
+# 2026-12-04) and what the ERP asks for, most frequent first.
+#
 # The CLI's token is read from the Keychain (or SUPABASE_ACCESS_TOKEN) into
 # a variable and handed to curl on stdin: never printed, never in the
 # process arguments. Rows may carry addresses and paths: read them, do not
@@ -79,7 +83,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h | --help)
-      sed -n '2,45p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,49p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) die "Unknown argument: $1" ;;

@@ -15,8 +15,8 @@ void main() {
   final migration = File(
     'supabase/migrations/20261204090000_table_changes_broadcast.sql',
   ).readAsStringSync();
-  final adapter = File('lib/shared/services/tenant_table_changes.dart')
-      .readAsStringSync();
+  final adapter =
+      File('lib/shared/services/tenant_table_changes.dart').readAsStringSync();
 
   final sources = <String, String>{
     for (final entity in Directory('lib').listSync(recursive: true))
@@ -81,8 +81,7 @@ void main() {
       }
     }
     // Las que se escuchan por nombre en una constante o una lista.
-    final sales =
-        sources['lib/modules/sales/services/sales_service.dart']!;
+    final sales = sources['lib/modules/sales/services/sales_service.dart']!;
     expect(sales, contains("_invoicesCollection = 'sales_invoices'"));
     expect(sales, contains("_paymentsCollection = 'sales_payments'"));
     expect(sales, contains('table: _invoicesCollection'));
@@ -130,7 +129,8 @@ void main() {
     );
 
     expect(adapter, contains('TenantBroadcastHub.instance.listen('));
-    expect(adapter, contains(".from(table).select(columns).inFilter('id', ids)"));
+    expect(
+        adapter, contains(".from(table).select(columns).inFilter('id', ids)"));
     // De a uno y en orden: un borrado no adelanta a una lectura.
     expect(adapter, contains('_tail = _tail.then('));
     // El respaldo sólo ante un rechazo, nunca por un corte del socket.
@@ -188,8 +188,8 @@ void main() {
   });
 
   test('el portal del trabajador y el correo escuchan su propio tema', () {
-    final portal = sources[
-        'lib/modules/worker_portal/widgets/worker_tasks_section.dart']!;
+    final portal =
+        sources['lib/modules/worker_portal/widgets/worker_tasks_section.dart']!;
     expect(portal, contains('TenantTableChanges.instance.listenForUser('));
     expect(portal, contains("userColumn: 'assigned_to'"));
     final mail =
@@ -217,5 +217,74 @@ void main() {
     expect(service, contains('topic: messagingTopic(staffTenantId)'));
     expect(service, contains("table: 'message_reactions'"));
     expect(service, contains("where: {'conversation_id': conversationId}"));
+  });
+
+  test('quien avisa no repite el mismo aviso dentro de una transacción', () {
+    // 2026-12-04: un guardado de un trabajo del taller mandó diez avisos en
+    // 213 ms (seis del mismo trabajo, cuatro de la misma bici) y un mensaje de
+    // WhatsApp doce, y cada aviso hace que cada ERP abierto relea la fila.
+    // Realtime entrega lo de una transacción cuando confirma: el segundo aviso
+    // igual no dice nada. Quien mande avisos pregunta antes a la memoria de
+    // la transacción (migración `20261204130000`).
+    final definition = RegExp(
+      r'create or replace function public\.([a-z_0-9]+)\(',
+    );
+    final latestBody = <String, String>{};
+    final migrations = Directory('supabase/migrations')
+        .listSync()
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.sql'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final file in migrations) {
+      final text = file.readAsStringSync();
+      if (!text.contains('realtime.send(')) continue;
+      final matches = definition.allMatches(text).toList();
+      for (var i = 0; i < matches.length; i++) {
+        final end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+        latestBody[matches[i].group(1)!] =
+            text.substring(matches[i].start, end);
+      }
+    }
+
+    final senders = {
+      for (final entry in latestBody.entries)
+        if (entry.value.contains('perform realtime.send(')) entry.key,
+    };
+    expect(
+      senders,
+      {
+        'broadcast_table_changes',
+        'broadcast_messaging_change',
+        'broadcast_financial_projection_change',
+        // Lleva la fila entera de la notificación: cada escritura es otro
+        // aviso, y no pasa por la memoria.
+        'broadcast_erp_notification_change',
+      },
+      reason: 'Hay un emisor de avisos nuevo: tiene que preguntarle a '
+          'notice_repeats_in_transaction_internal antes de mandar, y sumarse '
+          'aquí y al read-back de 20261204130000.',
+    );
+
+    const memory = 'public.notice_repeats_in_transaction_internal(';
+    for (final sender in senders.difference(
+      {'broadcast_erp_notification_change'},
+    )) {
+      final body = latestBody[sender]!;
+      expect(body, contains(memory), reason: '$sender avisa sin preguntar');
+      expect(
+        body.indexOf(memory),
+        lessThan(body.indexOf('perform realtime.send(')),
+        reason: '$sender pregunta después de mandar',
+      );
+    }
+
+    final readBack = File(
+      'supabase/manual_checks/verification/'
+      '20261204130000_one_notice_per_change_per_transaction.sql',
+    ).readAsStringSync();
+    expect(readBack, contains('los_tres_que_avisan_preguntan_antes'));
+    expect(readBack, contains('la_memoria_recuerda_el_ultimo_aviso'));
+    expect(readBack, contains('los_disparadores_son_los_mismos'));
   });
 }
