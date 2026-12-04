@@ -2094,3 +2094,25 @@ portapapeles si tenía texto. Dos cosas que siguen valiendo:
   coordenada sacada del frame actual (o con `app_click` de Computer Use) y
   recién entonces se escribe.
 
+## La app de prueba se abre sola y pide sus propios permisos (2026-12-04)
+
+`native_session.sh start` ya no lanza `flutter run`: compila la app Debug
+(`flutter build macos --debug`), la abre con `open` y se conecta con
+`flutter attach --debug-url` dentro de la misma screen, con las mismas teclas
+`r`/`R`. La causa: macOS le pide los permisos de privacidad (micrófono,
+reconocimiento de voz) al **proceso responsable**, y una app hija de
+`flutter run` tiene como responsable al terminal que la lanzó, que no trae los
+textos de permiso de la app: al pedir el micrófono, macOS cerraba la app. Por
+eso la voz del asistente estaba apagada en Debug desde hacía meses. Abierta con
+`open`, su padre es `launchd` y pide sus propios permisos.
+
+- La compilación lleva `--dart-define=VINABIKE_OWN_PERMISSIONS=true`, que es lo
+  que enciende la voz en Debug (`ai_chat_bubble.dart`). Una app Debug lanzada
+  desde VS Code no la tiene y sigue con la voz apagada, a propósito.
+- La salida de la app (donde publica su VM service) queda en
+  `.tmp/native-session/app.out`; la del attach, en el log de siempre.
+- `stop` cierra el attach con `q` y, si la app sigue viva, le pide salir por su
+  bundle ID (no es descendiente de la screen).
+- La primera vez que se usa la voz, macOS pregunta por el micrófono y por el
+  reconocimiento de voz de «vinabike_erp»: eso lo contesta el dueño.
+

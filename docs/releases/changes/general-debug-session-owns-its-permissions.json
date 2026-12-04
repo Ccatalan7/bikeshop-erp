@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "general-debug-session-owns-its-permissions",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/native_session.sh",
+      "sha256": "99c6cb345328f0e6a1a53f48e086ef9adcc64e9376bd241ea7bef0c17b531d6b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "f899c0c59f9463391d15ff92b33d8058ce6d48887ce3a3cd79cd8bc09201c7a7"
+    }
+  ]
+}

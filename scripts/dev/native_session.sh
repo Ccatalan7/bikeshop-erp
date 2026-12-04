@@ -1,7 +1,7 @@
 #!/bin/bash
 # Owner of the canonical macOS debug session for agent-driven verification.
 #
-#   native_session.sh start     # launch `flutter run -d macos` inside screen
+#   native_session.sh start     # build, open the app on its own, `flutter attach` in screen
 #   native_session.sh status    # session + app + VM service state
 #   native_session.sh reload    # hot reload  (r)  ~2-5 s
 #   native_session.sh restart   # hot restart (R)  ~3-5 s
@@ -14,6 +14,12 @@
 #
 # Hard rules encoded here (they cost real time when broken):
 #   - Only ONE Flutter session may be alive. `start` refuses if one exists.
+#   - The app is opened with `open` (LaunchServices), not as a child of
+#     `flutter run`: macOS asks the RESPONSIBLE process for privacy
+#     permissions, and a child of a terminal has none of the app's usage
+#     texts, so asking for the microphone closed the app (2026-12-04). Opened
+#     on its own, the debug app asks for its own permissions; `flutter attach`
+#     then gives the same reload/restart keys.
 #   - `flutter run` must keep a TTY. Piping it to `tee` silently disables the
 #     single-key commands, so logging goes through screen's own logfile.
 #   - Keystrokes need an explicit window: `screen -S <s> -p 0 -X stuff`.
@@ -55,6 +61,9 @@ case "$AI_AGENT_GATEWAY_MODE" in
   '') echo "NATIVE_SESSION_AI_AGENT_GATEWAY_ENABLED no puede estar vacío" >&2; exit 64 ;;
   *) echo "NATIVE_SESSION_AI_AGENT_GATEWAY_ENABLED debe ser true o false" >&2; exit 64 ;;
 esac
+# The app is opened on its own (see the header), so it may ask macOS for the
+# microphone and speech recognition itself.
+FLUTTER_ROLLOUT_ARGS+=(--dart-define=VINABIKE_OWN_PERMISSIONS=true)
 
 # The public client key is process configuration, not repository state. Prefer
 # an explicit per-launch value, otherwise use the approved Keychain entry. A
@@ -182,15 +191,29 @@ case "${1:-}" in
     : > "$LOG"
     # screen 4.x (el de macOS) no acepta -Logfile: el destino se declara aquí.
     printf 'logfile %s\nlogfile flush 1\ndeflog on\n' "$LOG" > "$SCREENRC"
-    if [ "${#FLUTTER_ROLLOUT_ARGS[@]}" -gt 0 ]; then
-      screen -c "$SCREENRC" -dmS "$SESSION" "$FLUTTER" run -d macos -t "$TARGET" \
-        "${FLUTTER_ROLLOUT_ARGS[@]}"
-    else
-      # Bash 3.2 treats an empty-array expansion as an unbound variable under
-      # `set -u`, so keep the no-rollout launch path argument-free.
-      screen -c "$SCREENRC" -dmS "$SESSION" "$FLUTTER" run -d macos -t "$TARGET"
+    echo "compilando la app de prueba… (~1-2 min)"
+    if ! "$FLUTTER" build macos --debug -t "$TARGET" "${FLUTTER_ROLLOUT_ARGS[@]}" \
+        > "$RUN_DIR/build.log" 2>&1; then
+      echo "falló la compilación; revisa $RUN_DIR/build.log" >&2
+      exit 1
     fi
-    echo "compilando… (primer arranque ~1-2 min, luego los reload son de segundos)"
+    APP_OUT="$RUN_DIR/app.out"
+    : > "$APP_OUT"
+    open -n --stdout "$APP_OUT" --stderr "$APP_OUT" \
+      "$REPO_ROOT/build/macos/Build/Products/Debug/vinabike_erp.app"
+    debug_url=""
+    for _ in $(seq 1 120); do
+      debug_url="$(grep -aoE 'http://127\.0\.0\.1:[0-9]+/[A-Za-z0-9_=-]+/?' "$APP_OUT" | head -1)"
+      [ -n "$debug_url" ] && break
+      sleep 1
+    done
+    if [ -z "$debug_url" ]; then
+      echo "la app abrió pero no publicó su VM service; revisa $APP_OUT" >&2
+      exit 1
+    fi
+    screen -c "$SCREENRC" -dmS "$SESSION" "$FLUTTER" attach -d macos \
+      --debug-url "$debug_url" -t "$TARGET" "${FLUTTER_ROLLOUT_ARGS[@]}"
+    echo "conectando… (los reload son de segundos)"
     if wait_for "Flutter run key commands" 900; then
       echo "app arriba · pid $(app_pid) · VM $(vm_uri)"
     else
@@ -362,6 +385,17 @@ PY
     for p in $owned_tree; do kill -0 "$p" 2>/dev/null && leftovers="$leftovers $p"; done
     if [ -n "${leftovers// /}" ]; then
       echo "sesión '$SESSION' cerrada, PERO quedaron vivos:$leftovers" >&2
+      exit 1
+    fi
+    # 4 · La app se abre con `open` (ver el encabezado): no es descendiente de
+    #     screen. `q` de `flutter attach` la termina; si sigue viva, se le pide
+    #     salir por su bundle ID, como al cerrarla desde el Dock.
+    if [ -n "$(app_pid)" ]; then
+      osascript -e "tell application id \"$EXPECTED_DEBUG_BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+      for _ in $(seq 1 15); do [ -z "$(app_pid)" ] && break; sleep 1; done
+    fi
+    if [ -n "$(app_pid)" ]; then
+      echo "sesión '$SESSION' cerrada, PERO la app de prueba sigue abierta (pid $(app_pid))" >&2
       exit 1
     fi
     echo "sesión '$SESSION' cerrada, sin descendientes vivos"

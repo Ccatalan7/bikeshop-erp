@@ -27,6 +27,12 @@ import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
 import 'ai_assistant_compact_action_tile.dart';
 
+/// La app Debug se abrió con `open` y pide sus propios permisos de macOS
+/// (`--dart-define=VINABIKE_OWN_PERMISSIONS=true`, 2026-12-04).
+const bool _ownsItsPermissions = bool.fromEnvironment(
+  'VINABIKE_OWN_PERMISSIONS',
+);
+
 class AIAssistantButton extends StatelessWidget {
   final List<MechanicJob> jobs;
 
@@ -81,10 +87,18 @@ class _AIChatPanelState extends State<AIChatPanel> {
       return 'El dictado por voz no está soportado en Linux con este plugin.';
     }
 
+    // Una app Debug lanzada por `flutter run` (VS Code, un terminal) es hija
+    // de quien la lanzó, y macOS le pide los permisos a ese proceso: sin sus
+    // textos de permiso, cierra la app al pedir el micrófono. La sesión de
+    // prueba canónica la abre con `open` (scripts/dev/native_session.sh), así
+    // la app pide sus propios permisos, y la compila con esta marca.
     if (!kIsWeb &&
         defaultTargetPlatform == TargetPlatform.macOS &&
-        kDebugMode) {
-      return 'En macOS, pedir permisos de voz desde una sesión Debug lanzada por VS Code puede cerrar la app. Prueba esta función desde Xcode o en una build no-debug.';
+        kDebugMode &&
+        !_ownsItsPermissions) {
+      return 'En macOS, una sesión Debug lanzada por VS Code o un terminal '
+          'no puede pedir permisos de voz. Ábrela con '
+          'scripts/dev/native_session.sh start.';
     }
 
     return null;
