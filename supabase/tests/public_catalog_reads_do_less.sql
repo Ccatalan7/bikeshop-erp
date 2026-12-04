@@ -3,7 +3,7 @@
 -- as temporary functions, and every case compares row by row.
 begin;
 
-select plan(22);
+select plan(21);
 
 create function pg_temp.old_spec_values(p_tenant_id uuid)
 returns table(product_id uuid, spec_key text, spec_label text, data_type text, unit text, value_text text)
@@ -630,12 +630,14 @@ select is(
 
 -- Listing ---------------------------------------------------------------------
 
+-- The listing gained `is_set` and `is_service` for the availability step
+-- (20261204060000); the columns it had are compared by name.
 create function pg_temp.same_listing(p_args text)
 returns boolean language plpgsql as $$
 declare v_new text; v_old text;
 begin
-  execute format('select md5(coalesce(string_agg(q::text, %L order by q.rn), %L)) from (select row_number() over () as rn, x.* from public.get_public_products_without_inventory_reservations(%s) x) q', '|', '', p_args) into v_new;
-  execute format('select md5(coalesce(string_agg(q::text, %L order by q.rn), %L)) from (select row_number() over () as rn, x.* from pg_temp.old_listing(%s) x) q', '|', '', p_args) into v_old;
+  execute format('select md5(coalesce(string_agg((to_jsonb(q) - %L - %L)::text, %L order by q.rn), %L)) from (select row_number() over () as rn, x.* from public.get_public_products_without_inventory_reservations(%s) x) q', 'is_set', 'is_service', '|', '', p_args) into v_new;
+  execute format('select md5(coalesce(string_agg(to_jsonb(q)::text, %L order by q.rn), %L)) from (select row_number() over () as rn, x.* from pg_temp.old_listing(%s) x) q', '|', '', p_args) into v_old;
   return v_new = v_old;
 end $$;
 
@@ -655,8 +657,12 @@ select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', array['
   'a category, newest first, as before');
 select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, 'camara', null, false, 'name', 100, 0$$),
   'a search, as before');
-select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, 'Válvula 48', null, false, 'name', 100, 0$$),
-  'a search with accents and a number, as before');
+-- «Válvula 48» is not compared any more: the search has since learned the
+-- shop's shared words (catalog_search_terms, 20261024…) and answers it better
+-- than the body of 2026-10-07 kept above, wherever those words exist. This
+-- case only passed where they were missing (the production-shaped copy did
+-- not carry them until 2026-12-04). What the search answers today is held by
+-- catalog_read_without_search.sql and the catalog_search_* files.
 select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, 'mantencion', null, false, 'name', 100, 0$$),
   'a service search, as before');
 select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, 'kenda', 'product', false, 'name', 100, 0$$),
