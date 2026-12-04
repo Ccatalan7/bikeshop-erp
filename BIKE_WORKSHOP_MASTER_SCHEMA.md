@@ -4586,6 +4586,32 @@ de nombres compuestos.
   por los dos). La tienda apaga o enciende cada canal en Taller › Avisos y
   garantía; apagar un canal omite lo que estaba por salir.
 
+## La historia del trabajo no anota los «leído» de WhatsApp (2026-12-03)
+
+`mechanic_job_timeline` acepta trece tipos de evento (`created`,
+`status_changed`, `assigned`, `diagnosis_added`, `parts_added`, `labor_added`,
+`photo_added`, `note_added`, `approved`, `invoiced`, `paid`, `completed`,
+`delivered`) y `TimelineEventType` en la app conoce esos mismos trece: un tipo
+que no conoce lo muestra como «Creado».
+
+Desde marzo, `record_whatsapp_message_status` intentaba anotar además un
+`whatsapp_read` por cada mensaje leído en una conversación ligada a un
+trabajo. El tipo no existía, el insert fallaba y se llevaba el estado del
+mensaje: ningún «leído» de esas conversaciones llegó al chat, y Meta repetía
+cada aviso durante días (3.488 rebotes el 2026-12-03). `20261204013000` quita
+esa anotación: que el cliente leyó es el estado del mensaje y se ve en el
+chat del trabajo; la historia no lo repite.
+
+- Un tipo de evento nuevo entra por tres lados en la misma tarea: la regla de
+  la tabla, `TimelineEventType` con su texto en español, y quien lo escribe.
+  `supabase/tests/whatsapp_read_and_inbound_always_land.sql` falla si una
+  función escribe un tipo que la tabla no tiene.
+- `mark_whatsapp_job_quote_sent` y `mark_whatsapp_conversation_quote_sent`
+  escriben `whatsapp_quote_sent`, que tampoco existe: nunca terminaron bien,
+  nadie las llama desde julio y desde la 1.0.71 el envío del presupuesto es el
+  cambio de estado. Son para borrar (`docs/architecture/whatsapp-outbox.md`,
+  «Lo que Meta nos avisa siempre queda guardado»).
+
 ## Claude en los chats: actúa solo y conoce el ERP (2026-12-03)
 
 El dueño, sobre la sombra: «dale, constrúyelo y déjalo actuando solo». Y al

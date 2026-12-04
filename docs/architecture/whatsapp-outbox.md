@@ -286,3 +286,64 @@ mensaje (`queued`) aparece con su reloj en todos los dispositivos, a la derecha
 y firmado «Viñabike · Nombre». Esto no toca la regla del worker: un POST a Meta
 con resultado incierto sigue sin repetirse.
 
+
+## Lo que Meta nos avisa siempre queda guardado (2026-12-03)
+
+La entrada es el espejo de la salida. `whatsapp-webhook` le responde **500** a
+Meta cuando un estado o un mensaje no se pudo guardar, para que lo reintente;
+Meta reintenta, cada vez más espaciado, **hasta siete días**. Eso salva un
+aviso que llegó con la base caída, y convierte cualquier error fijo de
+`record_whatsapp_message_status` o de `ingest_whatsapp_inbound_message` en una
+tormenta: el mismo aviso rebotando cada pocos segundos, sin que nadie lo vea.
+
+El 2026-12-03 había dos, encontrados agrupando el registro de errores de
+Postgres (`docs/development/AGENT_DATABASE_CONTRACT.md`, «Los errores que se
+repiten»): 3.488 rebotes en el día y 876 por hora esa noche.
+
+1. **El «leído» de una conversación ligada a un trabajo.** La función anotaba
+   además un evento `whatsapp_read` en la historia del trabajo
+   (`mechanic_job_timeline`), y ese tipo nunca estuvo entre los trece que la
+   tabla acepta —los mismos que la app sabe mostrar—. El insert fallaba y se
+   llevaba el estado entero: desde marzo, ningún «leído» de esas
+   conversaciones llegó al chat. Pasó de 20 rebotes por hora a cientos cuando
+   el presupuesto empezó a salir para todos por WhatsApp desde su trabajo.
+2. **El mensaje entrante de un número que está en dos fichas de cliente.** La
+   función buscaba al cliente por teléfono y tomaba la ficha editada más
+   recién; si no era la del vínculo (`whatsapp_conversation_bindings`), la
+   regla «WhatsApp customer binding is immutable» rechazaba el mensaje. Un
+   contacto real, guardado dos veces con el apellido escrito distinto, llevaba
+   así desde septiembre: el taller le escribía y sus respuestas no entraban.
+
+Las reglas que quedan (`20261204013000`,
+`supabase/tests/whatsapp_read_and_inbound_always_land.sql`):
+
+- **Un aviso de Meta no puede fallar por una anotación secundaria.** El estado
+  del mensaje es el dato. Lo que se derive de él (historia, alertas, cuentas)
+  va después y por su cuenta, nunca dentro de la misma función que guarda el
+  aviso.
+- **Quién escribe lo dice el vínculo del contacto, no su teléfono.** El
+  teléfono sólo se usa para un contacto que todavía no tiene cliente. El
+  vínculo sigue sin dejar que un número pase de un cliente a otro: eso lo
+  decide una persona, no un mensaje.
+- **La historia del trabajo tiene trece tipos de evento** y la app instalada
+  muestra como «Creado» cualquier otro. Un tipo nuevo se agrega a la tabla,
+  al modelo de la app (`TimelineEventType`) y a su texto en español, en la
+  misma tarea. La prueba falla si una función nueva escribe un tipo que la
+  tabla no tiene.
+- **Lo que rebotó hace menos de siete días entra solo** con los reintentos de
+  Meta una vez arreglada la causa; lo anterior no se recupera. Por eso el
+  registro de errores se mira seguido y no cuando alguien reclama.
+
+**Código para borrar, no para arreglar.** `mark_whatsapp_job_quote_sent` y
+`mark_whatsapp_conversation_quote_sent` escriben `whatsapp_quote_sent`, que
+tampoco es un tipo de la tabla, así que nunca han terminado bien. La app dejó
+de pedir `markQuoteSent` el 2026-07-19 y desde la 1.0.71 enviar el presupuesto
+es el cambio de estado del trabajo: «arreglarlas» lo mandaría dos veces. Falta
+quitar el parámetro de `whatsapp-send` y borrar las dos funciones; borrar
+funciones necesita el sí del dueño.
+
+**Un caso que sigue abierto.** Si el cliente del vínculo queda inactivo,
+`ensure_whatsapp_conversation_binding` rechaza el mensaje («WhatsApp customer
+does not belong to tenant»). El 2026-12-03 no había ningún vínculo así (5
+clientes inactivos, ninguno con chat); antes de construir un «archivar
+cliente» hay que resolverlo.

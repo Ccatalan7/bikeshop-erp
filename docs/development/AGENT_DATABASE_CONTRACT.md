@@ -2832,26 +2832,82 @@ Lo que se encontró y se arregló esa noche, sin costo:
   tandas y la de las 21:49, ya con el cambio, 1,4 s (la corrida entera, de
   19,8 a 4,3 s).
 
-**Cómo se busca el desperdicio.** Dos listas, y las dos antes de reiniciar o
-de opinar sobre capacidad:
+**Cómo se busca el desperdicio.** Tres listas, y las tres antes de reiniciar
+o de opinar sobre capacidad:
+
+1. **El tiempo de base lo dice la base**: `extensions.pg_stat_statements` por
+   `total_exec_time` (sin el texto de las sentencias que nombren secretos). Una
+   sentencia con pocos usos y muchos segundos cada una (188 al día a 4,5 s) es
+   un defecto; una barata con miles de usos es un reloj que pregunta de más.
+2. **Los errores que se repiten**: el registro de Postgres agrupado por
+   mensaje (más abajo). Un error que vuelve cada pocos segundos es trabajo
+   botado y, casi siempre, un dato que no se está guardando.
+3. **El tiempo por llamada de la API** (`origin_time` del registro de la puerta
+   de entrada) sirve para ver qué pide quién y cada cuánto, **no** para medir
+   la base:
 
 ```bash
-# El tiempo total por llamada de la API en un día (no pasa por la base).
 just db-logs --from <ISO> --to <ISO> --sql "SELECT log_attributes['request.path'] AS path, count() AS calls, round(quantile(0.5)(toFloat64OrZero(toString(log_attributes['response.origin_time'])))) AS p50_ms, round(sum(toFloat64OrZero(toString(log_attributes['response.origin_time']))) / 1000) AS total_s FROM logs WHERE source = 'edge_logs' AND log_attributes['request.path'] LIKE '/rest/v1/%' GROUP BY path ORDER BY total_s DESC LIMIT 22"
 ```
 
-y `extensions.pg_stat_statements` por `total_exec_time` (sin el texto de las
-sentencias que nombren secretos). Una llamada con pocos usos y muchos
-segundos cada una (188 al día a 4,5 s) es un defecto; una barata con miles
-de usos es un reloj que pregunta de más. El día anterior al aviso, en orden:
-la ficha de la tienda (1.413 s), `mail_counts_v2` (1.000 s: el ERP pregunta
-los contadores del correo una vez por minuto a ~0,7 s), `email_accounts`
-(887 s), `user_profiles` (844 s), la lectura del proveedor (773 s, ya
-arreglada), `erp_notifications` (669 s) y `messages` (599 s). Y de fondo, la
-consulta con que Realtime lee los cambios (`realtime.list_changes`, ~19 ms
-unas cien veces por minuto mientras haya suscripciones a `postgres_changes`).
-`origin_time` incluye la puerta de entrada y PostgREST: ordena, no mide la
-base con exactitud.
+**`origin_time` no es tiempo de base (corregido el 2026-12-03, esa misma
+noche).** La primera lista de desperdicio de ese día se ordenó por
+`origin_time` y puso `email_accounts` (887 s al día) y `user_profiles`
+(844 s) entre lo más caro, con 300 a 560 ms por lectura de tablas de cinco
+filas. Medidas por dentro (`explain (analyze)` como `authenticated`, con
+`set local role` y `request.jwt.claims`): 0,05 ms. Tampoco aparecían en
+`pg_stat_statements`. `origin_time` cuenta desde el punto de Cloudflare por
+donde entró el pedido hasta São Paulo, y esas lecturas las hace una Edge
+Function que la app invoca y que corre lejos de la base: cada una paga el
+viaje (200 ms con la conexión abierta, 600 a 700 la primera). Las mismas
+tablas leídas por las tareas que dispara `pg_cron` —que corren al lado de la
+base— tardan 17 ms. Antes de «arreglar» una lectura lenta se mira quién la
+hace (`request.headers.user_agent` y `x_client_info`: `Dart` es la app,
+`Deno` una Edge Function) y cuánto tarda **dentro**. Casi se reescriben
+reglas de acceso que no gastaban nada.
+
+Lo que la base gastó de verdad en los 63 minutos que siguieron al reinicio
+(de noche, con uno o dos ERP abiertos), por `pg_stat_statements`:
+
+| Qué | Parte del tiempo de base | Cada llamada |
+|---|---|---|
+| Realtime leyendo los cambios (`postgres_changes`: 12 tablas suscritas por la app, 26 suscripciones en 14 servicios) | 39 % | 15 ms, 93 veces por minuto |
+| `mail_counts_v2`, los contadores del correo que cada ERP abierto pide una vez por minuto | 14 % | 0,5 s |
+| La ficha de producto de la tienda | 10 % | 0,25 s |
+| No leídos del chat (`conversation_unread_counts`) y la bandeja | 3 % + 3 % | 0,13 s y 0,10 s |
+| Cada tarea de `pg_cron` de cada minuto | 1 a 2 % cada una | 20 a 80 ms |
+
+Todo junto era el 6 % de un núcleo: **a esta base no le falta procesador, le
+falta memoria**, y por eso una consulta barata tarda cuando la máquina está
+paginando. `mail_counts_v2` gasta su medio segundo en calcular el estado de
+cada correo de los últimos 120 días, uno por uno
+(`mail_message_state_internal` relee la fila entera, con su texto, y busca su
+hilo): ~870 correos por llamada. No se cambió esa noche.
+
+**Los errores que se repiten: el registro de Postgres agrupado por mensaje
+(2026-12-03).** Buscando el desperdicio apareció lo que ninguna otra lista
+mostraba:
+
+```bash
+just db-logs --since 24h --sql "SELECT log_attributes['parsed.user_name'] AS usuario, substring(replaceRegexpAll(event_message, '[0-9]+', 'N'), 1, 95) AS msg, count() AS n, min(timestamp) AS primera, max(timestamp) AS ultima FROM logs WHERE source = 'postgres_logs' AND log_attributes['parsed.error_severity'] IN ('ERROR', 'FATAL', 'PANIC') GROUP BY usuario, msg ORDER BY n DESC LIMIT 30"
+```
+
+Los del usuario `postgres` son las consultas de los agentes; los de
+`authenticator` son la aplicación. Ese día había dos, y los dos eran avisos
+de WhatsApp que rebotaban con un 400: el webhook le contesta 500 a Meta
+cuando algo no se guardó, y **Meta lo reintenta durante siete días**, así que
+un error fijo se vuelve una tormenta (876 intentos por hora esa noche, 3.488
+en el día). Uno era el «leído» de toda conversación ligada a un trabajo, roto
+desde marzo; el otro, cada mensaje entrante de un contacto cuyo número estaba
+en dos fichas de cliente, que nunca había entrado al chat. Causas y arreglo
+en `docs/architecture/whatsapp-outbox.md`, «Lo que Meta nos avisa siempre
+queda guardado». Al minuto de desplegar `20261204013000`, cero fallas y los
+«leído» atrasados entrando solos con los reintentos.
+
+La lección de método: **después de un atasco, y en toda búsqueda de
+desperdicio, se agrupa el registro de errores**. Un 400 que se repite no
+aparece en `pg_stat_statements` (falla rápido), ni en los tiempos de la API
+(es barato), ni en la app (nadie mira un check azul que no llega).
 
 **El tamaño de la máquina** sigue siendo decisión del dueño y no se propone
 mientras quede algo de esa lista sin revisar: Small son 2 GB y el doble de
