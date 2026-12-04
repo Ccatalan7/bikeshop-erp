@@ -424,15 +424,24 @@ igual que CI, antes de subir.
   agente (`vinabike-publication-check`) cuenta como propio y no entra al
   turno de los programas. Un guion nuevo que recorra la tienda se presenta
   con ese nombre o reintenta el 429 respetando `retry-after`.
-- **La ficha gasta más en planificar que en leer (2026-12-03).** De sus
-  ~200 ms de base, la lectura del catálogo
-  (`get_public_products_without_inventory_reservations`, 36 kB de SQL) se
-  planifica en cada llamada —21 ms de plan contra 18 de ejecución por ids— y
-  la ficha la llama cuatro veces; el resto es ordenar los relacionados contra
-  todo el catálogo ofrecido (~80 ms). Marcar `materialized` las CTE que
-  parecían repetirse no cambió nada (133 → 135 ms): `explain` reparte el
-  tiempo de una CTE entre quienes la leen. Sin tocar esa noche; el detalle
-  está en `AGENT_DATABASE_CONTRACT.md` `[Prod 2026-12-03]`.
+- **Leer un producto pasaba por el buscador (arreglado el 2026-12-04).** La
+  ficha le costaba a la base 220 ms y 19.000 bloques por visita: la lectura
+  del catálogo (`get_public_products_without_inventory_reservations`) era una
+  sola sentencia de 37 kB que también buscaba, Postgres 17 la planificaba en
+  cada llamada (25 ms para traer un producto que se lee en menos de 1) y la
+  ficha la llama nueve veces; «relacionados» calculaba la medida de los 563
+  productos ofrecidos antes de saber cuáles eran candidatos, y «va con»
+  armaba todos los neumáticos y cámaras aunque la ficha fuera de una cadena.
+  Desde `20261204060000` y `20261204070000` el catálogo, el buscador,
+  «relacionados» y «va con» leen lo que necesitan: **62–105 ms por ficha**
+  (185 ms la primera de una conexión nueva), con las mismas respuestas
+  —comparadas fila por fila con el catálogo real antes y después— `[Prod
+  2026-12-04]`. Quedan ~40 ms de «relacionados» y 11–25 ms de validar la
+  ficha técnica en cada visita. Dos cosas del camino: marcar `materialized`
+  las CTE no cambia nada (`explain` reparte el tiempo de una CTE entre quienes
+  la leen), y **quitar** el guardado (`not materialized`) sí, cuando la CTE
+  calcula para todas las filas algo que usan pocas. Causas, método y trampas
+  en `AGENT_DATABASE_CONTRACT.md`, «La ficha de la tienda».
 - **La huella se lee antes de armar la página, nunca después (2026-11-28).**
   La copia se guarda con la huella que la base tenía antes de sus lecturas:
   un cambio que cae a mitad la encuentra vieja y la rehace. Al revés

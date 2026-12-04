@@ -28,6 +28,24 @@ aunque llegue directo `[Repo]` `[Prod 2026-10-10]`. El ERP no la vuelve a
 calcular: lee su resultado con `catalog_web_items_v1` y muestra el primer
 escalón que falla como motivo, en palabras.
 
+**Cómo está armada la lectura desde el 2026-12-04** (`20261204060000`) `[Repo]`
+`[Prod 2026-12-04]`. Cada cosa tiene una dueña y las demás la llaman:
+
+| Qué | Dueña |
+|---|---|
+| Qué se puede mostrar (la regla de arriba más los filtros del pedido: categorías, ids, SKU, tipo) | `catalog_public_eligible_products_internal_v1` |
+| Cómo se ve cada producto: nombre, precio y fotos del sitio cuando los tiene, costo en cero | `catalog_public_product_rows_internal_v1` |
+| Qué productos calzan con unas palabras y con qué puntaje | `catalog_public_search_hits_internal_v1` |
+| El listado: decide si hay búsqueda, ordena y pagina. Sin palabras no llama al buscador | `get_public_products_without_inventory_reservations` |
+| La lectura pública: el listado con su disponibilidad (reservas, packs) y la regla de stock del sitio | `get_public_products` |
+
+Las dos primeras son funciones SQL sin `SECURITY DEFINER`, `SET` ni `STRICT` a
+propósito: Postgres las integra en la consulta que las llama, como una vista
+con parámetros, y lee un producto por su llave o por el índice de su SKU
+(`idx_products_tenant_lower_sku`). Ponerles cualquiera de las tres cosas las
+vuelve una función que recorre la tabla en cada llamada. Una lectura nueva del
+catálogo las llama; no copia sus condiciones.
+
 La escalera, de arriba abajo; el primero que calza es el motivo:
 
 | Paso | Código | Para quién |
@@ -1080,8 +1098,10 @@ descripción y la ficha técnica van plegadas, con la descripción abierta
 **Entiende el taller desde el 2026-10-24** (`20261024030000`, en producción
 `[Prod 2026-10-24]`). La búsqueda que comparten el catálogo, sus facetas, el
 buscador del encabezado y la lista de Flutter
-(`get_public_products_without_inventory_reservations`) dejó de exigir que cada
-palabra esté escrita en el producto. El dueño, probando el buscador: «the
+(`catalog_public_search_hits_internal_v1` desde `20261204060000`; antes vivía
+dentro de `get_public_products_without_inventory_reservations`, que ahora sólo
+decide si hay búsqueda, ordena y pagina) dejó de exigir que cada palabra esté
+escrita en el producto. El dueño, probando el buscador: «the
 search should be WAY SMARTER in terms of tech specs intuition»; «camara fv» no
 encontraba nada y «29x2.25» tampoco.
 
@@ -1494,7 +1514,8 @@ WhatsApp» con «Hola, busqué «…» en la tienda y no lo encontré. ¿Lo tien
 
 - Política: `packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart`
   (compartida por tienda y editor) y las claves `product_visibility_*`.
-- Funciones: `get_public_products`, `get_public_products_faceted_v2`,
+- Funciones: `get_public_products` (y sus dueñas internas, en «Cuándo sale un
+  producto»), `get_public_products_faceted_v2`,
   `get_public_product_facets_v2`, `get_public_product_category_counts`,
   `search_public_products`, `get_public_featured_products`, y
   `get_public_search_category_counts_v1` (`20261029230000`): las categorías

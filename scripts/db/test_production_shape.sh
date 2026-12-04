@@ -43,7 +43,7 @@ while [[ "$#" -gt 0 ]]; do
       shift 2
       ;;
     -h | --help)
-      sed -n 2,24p "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)

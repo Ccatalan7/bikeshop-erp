@@ -2564,6 +2564,43 @@ diciembre es hábil». Se vuelve a pasar la migración que siembra con otro
 `--apply` antes de la nueva (`--apply …030000.sql --apply …040000.sql`); una
 migración idempotente lo soporta.
 
+## La copia de la forma se reutiliza, y trae las palabras compartidas (2026-12-04)
+
+Dos cosas que hacían que las pruebas del catálogo no se pudieran correr en
+ninguna parte: la base local no tiene las columnas de producción
+(`website_price_mode` falla en el primer `insert`), y la copia con la forma de
+producción no traía las 119 palabras compartidas del buscador
+(`catalog_search_terms`, que sus migraciones siembran), así que 35 pruebas de
+los archivos `catalog_search_*` respondían «{}» por una razón que producción
+no tiene. Y cada corrida eran ~9 minutos de `pg_dump` contra una base que se
+estaba quedando sin memoria.
+
+- `scripts/db/test_production_shape.sh --reuse` guarda la estructura
+  restaurada como plantilla en el contenedor local (`forma_prod_plantilla`) y
+  la clona en cada corrida: **7 segundos en vez de 9 minutos**, y ninguna
+  carga para producción. La plantilla recuerda la última migración que tenía
+  producción cuando se copió y se rehace sola cuando producción tiene otra,
+  así que nunca se prueba contra una forma más vieja. Sin `--reuse` copia de
+  nuevo cada vez, como antes.
+- `REFERENCE_SHARED_ROWS` copia, de una tabla que también guarda filas de cada
+  tienda, sólo las de ninguna (`tenant_id is null`). Hoy
+  `catalog_search_terms`. Una tabla entra ahí sólo si esas filas son un
+  catálogo fijo que siembran las migraciones.
+
+**Se corre primero sin el cambio.** Con la copia sembrada, de los 22 archivos
+que tocan el catálogo público quedaban tres en rojo antes de tocar nada, y
+ninguno por el cambio: `auth_tenant_provisioning_hardening.sql` (115, 116,
+127), `catalog_search_documents.sql` (no hay `cron.job` en la copia) y tres
+pruebas de `product_models_variants.sql` que esperaban los relacionados de
+antes de `20261121020000` y llevaban dos semanas rojas sin que nadie lo
+viera. **El CI no corre pgTAP** (`.github/workflows` no lo nombra): un pgTAP
+sólo falla cuando alguien lo corre. Esas tres se corrigieron el 2026-12-04.
+
+Una prueba que compara contra un texto guardado de otra fecha deja de valer
+cuando la lectura aprende algo: `public_catalog_reads_do_less.sql` comparaba
+la búsqueda «Válvula 48» con el cuerpo del 2026-10-07 y sólo pasaba donde
+faltaban las palabras compartidas.
+
 ## Dos rojos de la copia de la forma que no son tuyos: la factura confirmada (2026-11-30)
 
 En `test_production_shape.sh`, `save_mechanic_job_lines.sql` cae en la
@@ -3066,13 +3103,106 @@ just db-query production "select public.database_strain_reading_internal('2026-1
 mientras quede algo de esa lista sin revisar: Small son 2 GB y el doble de
 ritmo base de disco por ~US$15 al mes contra ~US$10.
 
-**Lo que sigue caro.** Una ficha le cuesta a la base ~200 ms, y más de la
-mitad es planificar: `get_public_products_without_inventory_reservations`
-(36 kB de SQL) se planifica en cada llamada (21 ms de plan contra 18 de
-ejecución, por ids) y la ficha la llama cuatro veces: el producto, los
-relacionados dos veces y cada «va con». Postgres 17 no guarda el plan de una
-función SQL entre llamadas. Medido con `explain (analyze)` sobre el cuerpo de
-cada función; no se cambió esa noche.
+**La ficha de la tienda: leer un producto pasaba por el buscador
+(2026-12-04, `20261204060000` y `20261204070000`).** La ficha le costaba a la
+base 220 ms de promedio y 19.000 bloques (932 fichas en una noche: el 14 % de
+todo su tiempo, lo más caro de la tienda). No era el tamaño del catálogo. Eran
+cuatro cosas mal armadas, y cada una se arregló en su dueña:
+
+- **Una sola sentencia hacía de catálogo y de buscador.** Toda lectura
+  pública —la ficha, los relacionados, «va con», las tallas de un modelo, el
+  carrito, los listados— pasaba por
+  `get_public_products_without_inventory_reservations`, 37 kB de SQL hechos
+  para buscar. Postgres 17 planifica una función SQL en cada llamada: traer UN
+  producto por su id costaba 25 ms de plan y 8 ms de preparar una búsqueda que
+  no ocurría; leerlo, menos de 1 ms. La ficha la llamaba nueve veces. Ahora
+  hay una dueña de «qué se puede mostrar»
+  (`catalog_public_eligible_products_internal_v1`), una de «cómo se ve cada
+  producto» (`catalog_public_product_rows_internal_v1`), el buscador sólo
+  responde cuáles y con qué puntaje
+  (`catalog_public_search_hits_internal_v1`), y el listado decide si hay
+  búsqueda: sin palabras no la llama.
+- **La lectura pública volvía a leer todos los productos.**
+  `get_public_products` unía cada fila con `products` para saber si era pack o
+  servicio, con un plan que recorría la tabla entera en cada llamada. Ahora
+  esos dos datos vienen en la fila del listado. Un producto por id: 2 pasadas
+  por la tabla → 0; 35 ms → 4,5 ms la primera vez en una conexión y 0,3 ms
+  después.
+- **«Relacionados» calculaba para todos lo que usa en pocos.** Tres lecturas
+  del nombre (medida, ancho de cadena, «de niño») para los 563 productos
+  ofrecidos, en cada ficha: 42 de sus 70 ms. El arreglo del 2026-11-21 había
+  bajado cuántos productos se miraban; la causa era que el primer paso de la
+  consulta se guardaba completo en memoria con todo calculado, y que cada
+  llamada a esas funciones costaba una consulta (trampas 7 y 8 de abajo).
+- **«Va con» armaba todos los neumáticos y cámaras antes de mirar el
+  producto**: 18 ms en la ficha de una cadena. Ahora parte de la ficha técnica
+  del producto, por su llave.
+
+Medido después, como `anon`: la ficha 310–347 ms → 62–105 ms en una conexión
+ya usada (185 ms la primera ficha de una conexión nueva, que antes eran 347);
+relacionados 70–95 → 40 ms; «va con» 18–20 → 0,4 ms (7 ms un neumático).
+Queda: relacionados todavía une cinco tablas para cada producto ofrecido
+(11 ms) y pide la ficha técnica de sus 18 candidatos (11 ms), y la ficha
+técnica del producto se valida entera en cada visita
+(`spec_validate_draft_internal_v1`, 11–25 ms).
+
+**Cómo se comprobó que nada cambió** (el método, para la próxima lectura que
+se parta):
+
+1. *En la copia*, un pgTAP que guarda los textos que estaban vivos como
+   funciones temporales y compara fila por fila y en orden cada caso
+   (`catalog_read_without_search.sql`: 68 listados y búsquedas × 2, 20
+   lecturas con stock × 4 reglas del sitio).
+2. *En producción, antes de desplegar, sólo leyendo*: la función viva contra
+   el texto nuevo escrito en línea, con las dueñas metidas a mano donde el
+   planificador las mete. 28 listados y 25 búsquedas reales, 0 filas
+   distintas. Así un dato raro del catálogo real (12 nombres repetidos, SKU
+   con espacios y minúsculas) aparece antes de publicar.
+3. *Huellas* de 29 lecturas públicas reales (17 fichas, listados con filtros,
+   vitrina, carrito) tomadas dos veces antes —para saber que son estables— y
+   una después.
+4. *Después de desplegar*, en una misma sentencia, el texto antiguo en línea
+   contra la función nueva: un mismo instante de la base, así una venta en el
+   medio no inventa una diferencia. 126 lecturas, 8.937 filas, 0 distintas; y
+   los 291 neumáticos y cámaras y 115 productos para relacionados.
+
+Un `--format json` envuelve la consulta como `to_jsonb(result)`: una columna
+propia llamada `result` devuelve esa columna y no la fila.
+
+**Seis trampas más de integrar funciones (2026-12-04, la ficha).** Siguen la
+numeración de las cuatro de arriba.
+
+5. Una función SQL que sí se integra **deja de integrarse según el
+   argumento**: si un parámetro se usa más de una vez y lo que se le pasa es
+   una subconsulta (o algo caro), el planificador la llama como función.
+   `catalog_product_web_block_v1(p, (select catalog_web_policy_v1(…)))` corrió
+   por fila, con la fila entera: 84 ms para 1.854 productos y, en frío, 358
+   bloques de TOAST leídos del disco (1 s). El ajuste se lee una vez a una
+   variable de plpgsql o a una columna de un CTE, y se pasa eso.
+6. Una función `immutable` cuyo cuerpo llama a una `stable` no se integra, y
+   `array_to_string` es `stable`. No avisa: se ve en
+   `explain (verbose)`, donde una función integrada no aparece por su nombre.
+7. Una función escalar con `FROM` tampoco se integra. Si necesita un mismo
+   resultado dos veces, plpgsql lo guarda en una variable: 17,6 → 6,4 µs por
+   llamada en la misma máquina, contra escribir dos copias de una expresión
+   regular.
+8. Un CTE que se guarda (`materialized`, o cualquiera que se lee dos veces)
+   **calcula toda su lista de columnas para todas sus filas**, también las
+   que después usan diez. Con `not materialized` cada expresión se calcula
+   donde se usa. Fue lo que escondía el costo de «relacionados».
+9. plpgsql guarda el plan de cada sentencia en la conexión; SQL no (hasta
+   Postgres 18). Pasar una lectura caliente a plpgsql es envolver su misma
+   sentencia en `return query`, con `#variable_conflict use_column` (las
+   columnas de `returns table` son variables ahí) y los tipos exactos: plpgsql
+   no convierte como lo hace una función SQL. La primera llamada de una
+   conexión paga los planes; PostgREST reutiliza las suyas.
+10. Una función SQL **de conjunto** sin `SET`, `STRICT` ni `SECURITY DEFINER`
+    se integra como una vista con parámetros: el planificador ve las tablas y
+    usa sus llaves. Así una regla tiene una sola dueña y dos lectores, sin
+    guardar nada. Se prueba mirando el plan (ningún «Function Scan»), y en una
+    tabla del tamaño de una real: con las 18 filas de un fixture cualquier
+    plan cuesta lo mismo y el planificador elige cualquier índice. Se llena
+    (2.000 filas, `analyze`) antes de afirmar por dónde lee.
 
 **Trampas de las herramientas.**
 - El punto de registros es ClickHouse desde la migración de Supabase

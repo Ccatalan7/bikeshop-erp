@@ -368,6 +368,14 @@ select is(
   'and products without the parameter');
 
 -- La ficha completa: sin el parámetro, la de siempre.
+--
+-- Los relacionados son, desde 20261121020000, lo que reemplaza al producto y
+-- lo que va con él (get_public_related_v2): nunca sus propias tallas, que
+-- están en el selector de la ficha, y uno por modelo. Estas tres pruebas
+-- esperaban la lista anterior (los primeros de la categoría, con sus tallas)
+-- y quedaron rojas ese día sin que nadie lo viera: el CI no corre pgTAP y la
+-- copia con la forma de producción no se corría sobre este archivo. Corregidas
+-- el 2026-12-04, al tocar esa lectura (20261204070000).
 select ok(
   not (public.get_public_product_page_v2('c1a00000-0000-4000-8000-000000000001', 'VAR-101') ? 'model'),
   'without p_group_models the page has no model key');
@@ -375,8 +383,8 @@ select is(
   (select array_agg(r ->> 'sku' order by r ->> 'sku')
      from jsonb_array_elements(public.get_public_product_page_v2(
        'c1a00000-0000-4000-8000-000000000001', 'VAR-101') -> 'related') r),
-  array['VAR-103', 'VAR-104', 'VAR-111', 'VAR-112', 'VAR-121'],
-  'without p_group_models the related products are what they were');
+  array['VAR-111', 'VAR-121'],
+  'without p_group_models the related are what replaces it or goes with it: none of its own sizes, one per model');
 select is(
   (select jsonb_array_length(public.get_public_product_page_v2(
      'c1a00000-0000-4000-8000-000000000001', 'VAR-101', null, true) -> 'model' -> 'variants')),
@@ -386,13 +394,13 @@ select is(
   (select array_agg(r ->> 'sku' order by r ->> 'sku')
      from jsonb_array_elements(public.get_public_product_page_v2(
        'c1a00000-0000-4000-8000-000000000001', 'VAR-101', null, true) -> 'related') r),
-  array['VAR-112', 'VAR-121'],
-  'with p_group_models the related skip the other sizes and keep one per model');
+  array['VAR-111', 'VAR-121'],
+  'with p_group_models the related are the same: no size of its own, one per model');
 select is(
   (select r -> 'model_summary' ->> 'variants'
      from jsonb_array_elements(public.get_public_product_page_v2(
        'c1a00000-0000-4000-8000-000000000001', 'VAR-101', null, true) -> 'related') r
-    where r ->> 'sku' = 'VAR-112'),
+    where r ->> 'sku' = 'VAR-111'),
   '2',
   'a related model carries its card summary');
 reset role;
