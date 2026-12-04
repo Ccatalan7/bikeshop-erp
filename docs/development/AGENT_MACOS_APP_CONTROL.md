@@ -2076,3 +2076,21 @@ Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
   inicio cayó en el campo de comentario del video que él estaba mirando.
 - **Al cerrar:** se borran del teléfono las imágenes copiadas y
   `scripts/dev/phone_touch.sh clean` saca la herramienta.
+
+## `app_control.sh type` pega el texto; no lo teclea (2026-12-04)
+
+`keystroke` de System Events perdía los espacios y las tildes en la app de
+Flutter: «¿Cuántos trabajos hay?» llegaba como «Cuantostrabajoshay?». Costó una
+prueba entera del asistente y un reclamo del dueño. Ahora `type` copia el texto
+con localización UTF-8 (sin ella `pbcopy` lo lee como MacRoman y las tildes
+llegan rotas), lo pega con ⌘V en el campo que tiene el foco y devuelve el
+portapapeles si tenía texto. Dos cosas que siguen valiendo:
+
+- El texto va al campo **con foco**. Antes de escribir se comprueba con
+  `app_control.sh read --filter "con foco"`; si el foco está en el buscador
+  global, el texto cae ahí.
+- Un campo sin `Key` ni etiqueta propia (el del asistente) no se alcanza con
+  `tap --label` ni con `enter-text --key`: se le da foco con un clic por
+  coordenada sacada del frame actual (o con `app_click` de Computer Use) y
+  recién entonces se escribe.
+

@@ -741,7 +741,18 @@ EOF
 
   type)
     focus
-    osascript -e "tell application \"System Events\" to keystroke \"$2\"" >/dev/null 2>&1
+    # El texto entra pegado, no tecla por tecla. `keystroke` de System Events
+    # perdía los espacios y las tildes en la app de Flutter: «¿Cuántos
+    # trabajos hay?» llegaba como «Cuantostrabajoshay?» (2026-12-04, costó una
+    # prueba entera y un reclamo del dueño). El portapapeles se devuelve como
+    # estaba si tenía texto.
+    # `pbcopy` sin localización UTF-8 lee los bytes como MacRoman y las
+    # tildes llegan rotas («¬øCu√°ntos»).
+    previous_clipboard="$(LC_ALL=en_US.UTF-8 pbpaste 2>/dev/null || true)"
+    printf '%s' "$2" | LC_ALL=en_US.UTF-8 pbcopy
+    osascript -e 'tell application "System Events" to keystroke "v" using command down' >/dev/null 2>&1
+    sleep 0.4
+    printf '%s' "$previous_clipboard" | LC_ALL=en_US.UTF-8 pbcopy
     ;;
 
   key)

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "general-app-control-types-whole-text",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/app_control.sh",
+      "sha256": "a812e9666563ffcc9461631a1b6351579dcdcad83fbcbf401456d23d3f06175a"
+    }
+  ]
+}
