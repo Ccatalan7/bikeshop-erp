@@ -175,8 +175,8 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
   );
   assertEquals(
     turn.usage,
-    { inputTokens: 15, outputTokens: 5, totalTokens: 20 },
-    "cache tokens count as input usage",
+    { inputTokens: 15, outputTokens: 5, totalTokens: 20, cachedInputTokens: 2 },
+    "cache tokens count as input usage, and the cache reads are reported",
   );
   assertEquals(turn.finishReason, "stop", "end_turn is normalized");
 });
@@ -214,7 +214,7 @@ Deno.test("Anthropic protocol-forces one named tool with adaptive thinking", asy
     disable_parallel_tool_use: true,
   }, "a required tool is never forced through tool_choice");
   assertEquals(
-    String(payloads[0].system).includes("`search_inventory`"),
+    JSON.stringify(payloads[0].system).includes("`search_inventory`"),
     true,
     "the system instruction names the server-owned required tool",
   );

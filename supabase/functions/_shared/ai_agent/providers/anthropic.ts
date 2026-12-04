@@ -99,15 +99,30 @@ export function createAnthropicMessagesProvider(
       const payload = {
         model,
         max_tokens: request.maxOutputTokens,
-        // Una herramienta exigida se pide por instrucción, no con
+        // Las instrucciones estables van en un bloque con caché: las
+        // herramientas se rinden antes que `system`, así que esa marca cachea
+        // las dos cosas juntas. Sin caché cada turno reenviaba unos 22.000
+        // tokens: la primera pregunta real costó US$0,16 en tres turnos
+        // (2026-12-04).
+        //
+        // Una herramienta exigida se pide por instrucción, en un bloque
+        // aparte y después de la marca para no romper el caché, y no con
         // `tool_choice: {type: "tool"}`: obligarla con el pensamiento
-        // encendido lo rechaza la API (400), y en los modelos 5.5 se rechaza
-        // siempre. Medido el 2026-12-04: las dos primeras consultas reales
-        // del asistente a Claude volvieron `provider_rejected_400`.
-        system: requiredToolName
-          ? `${request.systemInstruction}\n\nIn this turn you must call the tool ` +
-            `\`${requiredToolName}\` exactly once and no other tool. Do not answer in text.`
-          : request.systemInstruction,
+        // encendido lo rechaza la API (400), y los modelos 5.5 siempre.
+        system: [
+          {
+            type: "text",
+            text: request.systemInstruction,
+            cache_control: { type: "ephemeral" },
+          },
+          ...(requiredToolName
+            ? [{
+              type: "text",
+              text: `In this turn you must call the tool \`${requiredToolName}\` ` +
+                "exactly once and no other tool. Do not answer in text.",
+            }]
+            : []),
+        ],
         messages: anthropicMessages(
           request.messages,
           continuation.groups,
@@ -405,7 +420,14 @@ function parseAnthropicUsage(value: unknown): AgentUsage {
     safeTokenCount(usage.cache_creation_input_tokens) +
     safeTokenCount(usage.cache_read_input_tokens);
   const outputTokens = safeTokenCount(usage.output_tokens);
-  return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens: inputTokens + outputTokens,
+    // Lo que la API sirvió desde su caché de prompt: es lo que dice si la
+    // marca de caché de `system` está sirviendo.
+    cachedInputTokens: safeTokenCount(usage.cache_read_input_tokens),
+  };
 }
 
 function anthropicFinishReason(
