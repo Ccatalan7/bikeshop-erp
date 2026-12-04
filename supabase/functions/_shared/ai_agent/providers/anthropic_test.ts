@@ -200,11 +200,17 @@ Deno.test("Anthropic protocol-forces one named tool with adaptive thinking", asy
     new AbortController().signal,
   );
 
+  // Forcing a tool together with thinking is a 400 from the API (and always
+  // a 400 on the 5.5 models): the required tool travels as an instruction.
   assertEquals(payloads[0].tool_choice, {
-    type: "tool",
-    name: "search_inventory",
+    type: "auto",
     disable_parallel_tool_use: true,
-  }, "Anthropic receives an exact server-owned required tool");
+  }, "a required tool is never forced through tool_choice");
+  assertEquals(
+    String(payloads[0].system).includes("`search_inventory`"),
+    true,
+    "the system instruction names the server-owned required tool",
+  );
   assertEquals(
     payloads[0].thinking,
     { type: "adaptive", display: "omitted" },

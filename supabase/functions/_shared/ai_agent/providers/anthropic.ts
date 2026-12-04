@@ -99,7 +99,15 @@ export function createAnthropicMessagesProvider(
       const payload = {
         model,
         max_tokens: request.maxOutputTokens,
-        system: request.systemInstruction,
+        // Una herramienta exigida se pide por instrucción, no con
+        // `tool_choice: {type: "tool"}`: obligarla con el pensamiento
+        // encendido lo rechaza la API (400), y en los modelos 5.5 se rechaza
+        // siempre. Medido el 2026-12-04: las dos primeras consultas reales
+        // del asistente a Claude volvieron `provider_rejected_400`.
+        system: requiredToolName
+          ? `${request.systemInstruction}\n\nIn this turn you must call the tool ` +
+            `\`${requiredToolName}\` exactly once and no other tool. Do not answer in text.`
+          : request.systemInstruction,
         messages: anthropicMessages(
           request.messages,
           continuation.groups,
@@ -107,11 +115,7 @@ export function createAnthropicMessagesProvider(
         ),
         tools: tools.length > 0 ? tools : undefined,
         tool_choice: requiredToolName
-          ? {
-            type: "tool",
-            name: requiredToolName,
-            disable_parallel_tool_use: true,
-          }
+          ? { type: "auto", disable_parallel_tool_use: true }
           : undefined,
         thinking: { type: "adaptive", display: "omitted" },
         output_config: { effort: effortByRole[request.modelRole] },
