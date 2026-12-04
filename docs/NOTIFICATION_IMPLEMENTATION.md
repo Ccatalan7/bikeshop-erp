@@ -406,6 +406,60 @@ secreto de Vault en un `--write`, y la respuesta se lee en
 46 · 09 – 15 nov · Braulio, Rodrigo (efectivo) y Vicente. La hizo Vicente.»
 con 2 destinatarios. La misma llamada sin `dry_run` se ignoró por vieja.
 
+#### 1.8 La base avisa cuando se está ahogando (2026-12-03)
+
+El dueño, después de que un rastreador ahogó la base 96 minutos y él se
+enteró por el correo de Supabase a la hora y media: «no podemos seguir con
+este tipo de problemas».
+
+**La señal** son las propias tareas programadas de la base. En un día normal,
+de las ~84 corridas de cada diez minutos ninguna parte más de 3 segundos
+después de su minuto y ninguna falla; esa tarde fueron 76 de 84 («job startup
+timeout» o tarde). `database_strain_watch_v1` corre cada cinco minutos
+(`vinabike_database_strain_watch`, minutos 2, 7, 12…) y lee
+`cron.job_run_details`: la base está ahogada cuando en los últimos diez
+minutos al menos el 30 % de las corridas partió tarde o no partió, y en los
+últimos cinco sigue siendo al menos el 25 %
+(`database_strain_verdict_internal`). Las tareas de «cada N segundos» no
+cuentan: parten a cualquier segundo.
+
+**Qué hace.** Deja un aviso del ERP (`erp_notifications`, tipo
+`database_strain`, `warning`, sin ruta) para **cada administrador activo** de
+cada taller —con `recipient_user_id`, así no lo ve todo el taller— y pide el
+push: `push-notification` con `{type: 'DATABASE_STRAIN', table:
+'erp_notifications', record: {id, tenant_id}}`. La función relee el aviso
+(reglas en `database_strain_push.ts`), exige que sea de ese tipo y de hace
+menos de 30 minutos, y lo manda con sus mismas palabras al destinatario. Todos
+los avisos comparten la etiqueta `database-strain`: uno posterior reemplaza al
+anterior en el teléfono. A lo más un aviso por hora por persona, medido con
+`occurred_at`.
+
+- Con la app abierta, el push se ignora (su `kind` no está en
+  `StaffAlertPush.pushOnlyKindRoutes`) y se ve el aviso durable, que cualquier
+  versión instalada muestra con la campana genérica y abre el inicio.
+- Corre dentro de la base que vigila, a propósito: aquella tarde las tareas
+  partían tarde pero cuatro de cada cinco partían. No cubre una base caída del
+  todo.
+- No lleva texto de qué hacer: quien puede hacer algo es quien mantiene el
+  sistema, y el procedimiento está en
+  `docs/development/AGENT_DATABASE_CONTRACT.md`, «El aviso «Disk IO Budget»».
+
+**Cuándo habría sonado**, preguntándole a la regla que corre en producción
+(`select public.database_strain_reading_internal('<hora>')`; para una hora de
+hace más de 30 minutos recorre el historial entero, que guarda una semana): el
+2026-12-03 a las **18:02**, cinco minutos después de que empezó, y otra vez a
+las 19:02; el 2026-11-26 a las 15:37. Los tropiezos del 27 y del 30 de
+noviembre (19 y 17 corridas de 81) no llegan al umbral. Después de cada atasco
+se le pregunta lo mismo antes de tocar los números.
+
+Pruebas: `database_strain_push_test.ts` y
+`supabase/tests/database_strain_alert.sql` (el veredicto con los casos
+medidos, la lectura sobre corridas inventadas, y quién recibe el aviso y cada
+cuánto). El envío real al teléfono no se ensayó ese día —habría sido una
+falsa alarma a las 23:00—; `dry_run: true` arma el aviso de uno existente sin
+enviarlo, igual que en 1.7. Desplegado: `push-notification` v164 y las
+migraciones `20261204020000` y `20261204021000`.
+
 ---
 
 ## Problems Encountered & Solutions

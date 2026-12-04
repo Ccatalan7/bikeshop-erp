@@ -252,7 +252,8 @@ cuenta como pedido.
 | Leer con IA un dato que no puede salir mal (código, folio, RUT, monto) desde una foto o un PDF | `docs/architecture/ai-document-reading.md` |
 | Clima del resumen diario: fuentes, precisión medida en la costa, caché y contrato de la función | `docs/architecture/weather-briefing.md` |
 | La IA del ERP no responde: qué significa cada estado del proveedor y dónde se confirma | **este archivo**, «Cuando la IA del ERP no responde» |
-| La base o la tienda responden lento, o Supabase avisa por correo (Disk IO, memoria, CPU): qué mirar y en qué orden | `docs/development/AGENT_DATABASE_CONTRACT.md` «El aviso «Disk IO Budget» de Supabase es memoria, no disco» (`just db-machine`, `just db-logs`) |
+| La base o la tienda responden lento, Supabase avisa por correo (Disk IO, memoria, CPU) o suena el aviso «La base de datos está lenta»: qué mirar y en qué orden | `docs/development/AGENT_DATABASE_CONTRACT.md` «El aviso «Disk IO Budget» de Supabase es memoria, no disco» (`just db-machine`, `just db-logs`, y el registro de errores agrupado por mensaje) |
+| Un aviso de WhatsApp (estado o mensaje entrante) que rebota: Meta lo reintenta siete días | `docs/architecture/whatsapp-outbox.md` «Lo que Meta nos avisa siempre queda guardado» |
 
 **2026-09-06, alcance de fichas:** una categoría comercial puede mezclar clases
 de objeto. Auditar tanto productos con ficha como productos sin ella; un conteo

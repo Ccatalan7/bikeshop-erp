@@ -2909,6 +2909,17 @@ desperdicio, se agrupa el registro de errores**. Un 400 que se repite no
 aparece en `pg_stat_statements` (falla rápido), ni en los tiempos de la API
 (es barato), ni en la app (nadie mira un check azul que no llega).
 
+**El aviso propio (2026-12-03).** La base avisa al teléfono de los
+administradores cuando sus tareas programadas empiezan a partir tarde:
+`database_strain_watch_v1`, cada cinco minutos, y el push `DATABASE_STRAIN`
+(`docs/NOTIFICATION_IMPLEMENTATION.md` §1.8). Aquella tarde habría sonado a
+las 18:02; el correo de Supabase llegó a las 19:35. La misma regla sirve
+después para saber cuándo empezó y terminó un atasco:
+
+```bash
+just db-query production "select public.database_strain_reading_internal('2026-12-03 21:02:00+00')"
+```
+
 **El tamaño de la máquina** sigue siendo decisión del dueño y no se propone
 mientras quede algo de esa lista sin revisar: Small son 2 GB y el doble de
 ritmo base de disco por ~US$15 al mes contra ~US$10.

@@ -53,6 +53,12 @@ import type {
   PayrollVoucherPushLine,
   PayrollVoucherPushRow,
 } from "./payroll_voucher_push.ts";
+import {
+  buildDatabaseStrainPush,
+  DATABASE_STRAIN_ALERT_ROLES,
+  databaseStrainNoticeIsNews,
+} from "./database_strain_push.ts";
+import type { DatabaseStrainNoticeRow } from "./database_strain_push.ts";
 
 interface NotificationPayload {
   type: "INSERT";
@@ -122,6 +128,23 @@ interface SupplierOrderDispatchPayload {
   table: "supplier_order_dispatches";
   record: { id?: string; tenant_id?: string };
   schema: "public";
+}
+
+/**
+ * The database is not keeping up (20261204020000) and left a notice for an
+ * administrator: ring that phone.
+ */
+interface DatabaseStrainPayload {
+  type: "DATABASE_STRAIN";
+  table: "erp_notifications";
+  record: { id?: string; tenant_id?: string };
+  schema: "public";
+  /**
+   * Builds the alert of any strain notice, also an old one, and answers with
+   * it and its recipients without sending anything: how the path is checked
+   * in production without ringing a phone. The database never sets it.
+   */
+  dry_run?: boolean;
 }
 
 interface TenantMemberRow {
@@ -230,7 +253,8 @@ Deno.serve(async (req) => {
     | CustomerQuotePayload
     | MailSummaryPayload
     | PayrollVoucherPayload
-    | SupplierOrderDispatchPayload;
+    | SupplierOrderDispatchPayload
+    | DatabaseStrainPayload;
   try {
     payload = await req.json();
   } catch (_) {
@@ -261,6 +285,11 @@ Deno.serve(async (req) => {
     payload.table === "supplier_order_dispatches"
   ) {
     return await handleSupplierOrderDispatch(payload);
+  }
+  if (
+    payload.type === "DATABASE_STRAIN" && payload.table === "erp_notifications"
+  ) {
+    return await handleDatabaseStrain(payload);
   }
 
   if (payload.type !== "INSERT" || payload.table !== "messages") {
@@ -1118,6 +1147,78 @@ async function handleSupplierOrderDispatch(
 }
 
 /**
+ * The database left a notice that it is not keeping up: ring the
+ * administrator it was written for. The notice is read again here, so a
+ * request can only ring for a real one, of this kind and written just now.
+ */
+async function handleDatabaseStrain(payload: DatabaseStrainPayload) {
+  const noticeId = payload.record?.id;
+  if (!noticeId) {
+    return jsonResponse({ error: "Notice id is required" }, 400);
+  }
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data: rawNotice, error: noticeError } = await supabase
+    .from("erp_notifications")
+    .select("id, tenant_id, type, title, body, recipient_user_id, created_at")
+    .eq("id", noticeId)
+    .maybeSingle();
+  if (noticeError) {
+    console.error("Database strain notice lookup failed", noticeError);
+    return jsonResponse({ error: "Could not resolve notice" }, 500);
+  }
+  const notice = rawNotice as DatabaseStrainNoticeRow | null;
+  if (!notice?.tenant_id) {
+    return jsonResponse({ message: "Ignored unknown notice" });
+  }
+  if (
+    payload.record?.tenant_id != null &&
+    payload.record.tenant_id !== notice.tenant_id
+  ) {
+    return jsonResponse({ message: "Ignored tenant mismatch" });
+  }
+  const dryRun = payload.dry_run === true;
+  const wouldRing = databaseStrainNoticeIsNews(notice, new Date());
+  if (!wouldRing && !(dryRun && notice.type === "database_strain")) {
+    return jsonResponse({
+      message: "Ignored notice that is not news",
+      notice_id: notice.id,
+    });
+  }
+  const push = buildDatabaseStrainPush(notice);
+  if (push == null) {
+    return jsonResponse({
+      message: "Ignored notice without a title",
+      notice_id: notice.id,
+    });
+  }
+  if (dryRun) {
+    return jsonResponse({
+      message: "Database strain alert dry run",
+      notice_id: notice.id,
+      would_ring: wouldRing,
+      named_recipient: notice.recipient_user_id != null,
+      title: push.title,
+      body: push.body,
+      route: push.route,
+    });
+  }
+  return await deliverStaffAlert(supabase, notice.tenant_id, push, {
+    subject: "Database",
+    ids: { notice_id: notice.id },
+    ...(notice.recipient_user_id
+      ? { recipientIds: [notice.recipient_user_id] }
+      : { roles: DATABASE_STRAIN_ALERT_ROLES }),
+  });
+}
+
+/**
  * Rings every active staff member's devices with one alert (or only those of
  * [context.roles], or exactly [context.recipientIds] when the caller already
  * resolved them in the tenant). The same tag replaces an earlier alert of the
@@ -1128,7 +1229,13 @@ async function deliverStaffAlert(
   tenantId: string,
   push: OnlineOrderPush,
   context: {
-    subject: "Order" | "Quote" | "Mail summary" | "Payroll" | "Supplier order";
+    subject:
+      | "Order"
+      | "Quote"
+      | "Mail summary"
+      | "Payroll"
+      | "Supplier order"
+      | "Database";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];
