@@ -1,7 +1,7 @@
--- La base avisa cuando se está ahogando (20261204020000).
+-- La base avisa cuando se está ahogando (20261204020000, 20261204030000).
 -- Corridas, usuarios y taller inventados; todo se deshace al final.
 begin;
-select plan(22);
+select plan(25);
 
 -- ---------------------------------------------------------------------------
 -- 1. El veredicto, con los números medidos en producción
@@ -69,6 +69,29 @@ select is(
 select is(
   (public.database_strain_reading_internal((select t from strain_clock) + interval '2 hours')->>'strained')::boolean,
   false, 'two hours later there is nothing to read, and no strain');
+
+-- Una hora pasada se lee del historial entero, no de las últimas corridas
+-- (20261204030000): veinte corridas de un día de 2001, la mitad tarde. Su
+-- número es menor que el de las de arriba, como en la tabla real, donde el
+-- número crece con la hora.
+create temporary table strain_past as
+select timestamptz '2001-03-04 12:00:00+00' as t;
+insert into cron.job_run_details (runid, jobid, job_pid, database, username, command, status, return_message, start_time, end_time)
+select 9800000000 + m * 10 + n, 990001, 1, current_database(), current_user, 'select 1', 'succeeded', '1 row',
+       (select t from strain_past) - make_interval(mins => m)
+         + case when n = 1 then interval '0.2 seconds' else interval '5 seconds' end,
+       (select t from strain_past) - make_interval(mins => m) + interval '6 seconds'
+  from generate_series(1, 10) m, generate_series(1, 2) n;
+select is(
+  (public.database_strain_reading_internal((select t from strain_past))->>'runs')::integer,
+  20, 'a past hour is read from the whole history');
+select is(
+  (public.database_strain_reading_internal((select t from strain_past))->>'bad')::integer,
+  10, 'with the same count of late runs');
+select ok(
+  position('d.runid > v_from' in pg_get_functiondef('public.database_strain_reading_internal(timestamptz)'::regprocedure)) > 0
+  and position('or d.runid' in pg_get_functiondef('public.database_strain_reading_internal(timestamptz)'::regprocedure)) = 0,
+  'now and a past hour are two reads chosen beforehand: the live pass can use the key of the run history');
 
 -- ---------------------------------------------------------------------------
 -- 3. El aviso: uno por administrador activo, a lo más uno por hora

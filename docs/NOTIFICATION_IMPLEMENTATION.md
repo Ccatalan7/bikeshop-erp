@@ -458,7 +458,17 @@ medidos, la lectura sobre corridas inventadas, y quién recibe el aviso y cada
 cuánto). El envío real al teléfono no se ensayó ese día —habría sido una
 falsa alarma a las 23:00—; `dry_run: true` arma el aviso de uno existente sin
 enviarlo, igual que en 1.7. Desplegado: `push-notification` v164 y las
-migraciones `20261204020000` y `20261204021000`.
+migraciones `20261204020000`, `20261204021000` y `20261204030000`.
+
+**El que vigila no puede gastar lo que vigila (2026-12-04).** La versión
+`20261204021000` eligió entre «las últimas corridas» y «el historial entero»
+con un `or` dentro de la consulta, y eso no puede usar la llave de la tabla:
+cada pasada recorría `cron.job_run_details` completa (94.000 filas, 22 MB).
+En las 31 pasadas siguientes promedió 423 ms, con picos de 2 s cuando esos
+22 MB estaban en swap. `20261204030000` elige el camino antes de leer: en
+vivo, las últimas 2.000 corridas por su número (797 bloques, 2 ms); para una
+hora pasada, el historial entero. Su verificación mide lo que lee
+(`pg_stat_xact_all_tables` en la misma sentencia), no sólo cómo está escrita.
 
 ---
 

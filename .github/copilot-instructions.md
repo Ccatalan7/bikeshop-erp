@@ -254,6 +254,7 @@ cuenta como pedido.
 | La IA del ERP no responde: qué significa cada estado del proveedor y dónde se confirma | **este archivo**, «Cuando la IA del ERP no responde» |
 | La base o la tienda responden lento, Supabase avisa por correo (Disk IO, memoria, CPU) o suena el aviso «La base de datos está lenta»: qué mirar y en qué orden | `docs/development/AGENT_DATABASE_CONTRACT.md` «El aviso «Disk IO Budget» de Supabase es memoria, no disco» (`just db-machine`, `just db-logs`, y el registro de errores agrupado por mensaje) |
 | Un aviso de WhatsApp (estado o mensaje entrante) que rebota: Meta lo reintenta siete días | `docs/architecture/whatsapp-outbox.md` «Lo que Meta nos avisa siempre queda guardado» |
+| Algo lento o caro en la base: se arregla en su dueño, no con un caché, un límite o una máquina más grande encima («hay que arreglarlas desde la raíz», el dueño, 2026-12-04); la lista medida de qué gasta la base, y las trampas de una función que lee mucho | `docs/development/AGENT_DATABASE_CONTRACT.md` «Lo que la base gasta de verdad» y «Cuatro trampas de una función que lee mucho» |
 
 **2026-09-06, alcance de fichas:** una categoría comercial puede mezclar clases
 de objeto. Auditar tanto productos con ficha como productos sin ella; un conteo

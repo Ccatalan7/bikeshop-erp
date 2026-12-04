@@ -4846,6 +4846,16 @@ correos ligados a trabajos (los números de trabajo casi nunca vienen en un
 correo) y 1 a un cliente: lo que más se liga son proveedores (207), pedidos
 web (8), gastos (4) y compras (2).
 
+Desde `20261204040000` el número de «Correo» y sus listas miran sólo el
+correo que puede pedir algo: el tipo de un correo dice si puede tener un
+botón pendiente (`mail_can_ask_internal`), y el estado se calcula una vez y
+sólo para esos. Las promociones, avisos, pedidos y despachos —cinco de cada
+seis correos— no se calculan nunca. La regla de arriba no cambió: el estado
+sigue saliendo del registro cada vez. Un tipo nuevo de correo que pida algo
+se agrega en `mail_can_ask_internal` **y** en `mail_message_state_internal`,
+que decide con esa misma pregunta; el porqué y las cifras están en
+`docs/development/AGENT_DATABASE_CONTRACT.md`, «El número de «Correo»».
+
 ## Pedido de reseña de Google después de la entrega (2026-10-08)
 
 - Una entrega por cambio de estado (`mechanic_job_delivery_events`,

@@ -180,7 +180,7 @@ reset role;
 
 select ok(not has_function_privilege('anon', 'public.mail_morning_summary_v1()', 'EXECUTE'),
   'anonymous callers cannot read the summary');
-select ok(not has_function_privilege('authenticated', 'public.mail_in_view_internal(text, public.mail_messages, jsonb)', 'EXECUTE'),
+select ok(not has_function_privilege('authenticated', 'public.mail_in_view_internal(text, text, text, timestamptz, timestamptz, boolean, jsonb)', 'EXECUTE'),
   'the view rule is internal');
 
 -- Una respuesta del courier (no un acuse) es nuestro turno: responder.

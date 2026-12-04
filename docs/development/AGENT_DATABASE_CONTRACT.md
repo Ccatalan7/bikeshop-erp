@@ -2866,23 +2866,116 @@ hace (`request.headers.user_agent` y `x_client_info`: `Dart` es la app,
 `Deno` una Edge Function) y cuánto tarda **dentro**. Casi se reescriben
 reglas de acceso que no gastaban nada.
 
-Lo que la base gastó de verdad en los 63 minutos que siguieron al reinicio
-(de noche, con uno o dos ERP abiertos), por `pg_stat_statements`:
+Lo que la base gasta de verdad, por `pg_stat_statements` (2026-12-04: 3 h 51
+min de noche, con tres ERP abiertos y el taller cerrado; la primera lectura,
+de 63 minutos, daba el mismo orden):
 
-| Qué | Parte del tiempo de base | Cada llamada |
+| Qué | Parte del tiempo de base | Cada llamada | El defecto |
+|---|---|---|---|
+| Realtime leyendo los cambios (`postgres_changes`: 21 tablas, 26 suscripciones en 14 servicios de la app) | 35 % | 12 ms y 3.000 bloques, 96 veces por minuto, pase algo o no | La app escucha tablas enteras con el mecanismo que sondea el WAL. El reemplazo existe desde el 2026-09-16 (`TenantBroadcastListener` y `realtime.send`) y sólo lo usan mensajería, avisos y la proyección financiera. **Pendiente**: es cambio de la app |
+| `mail_counts_v2`, el número de «Correo» del menú: cada 3 minutos por ERP abierto, cada minuto con la pantalla del correo | 14 % | 0,46 s y 24.000 bloques | Calculaba el estado de cada correo tres veces, para todos, leyendo la fila entera. **Arreglado** ese día (abajo) |
+| No leídos del chat, la bandeja y sus últimos mensajes (`conversation_unread_counts`, `inbox_latest_messages_v1`, `inbox_conversations_v1`): cada ~2 minutos por ERP | 12 % | 138 + 111 + 17 ms | El permiso se decide conversación por conversación con funciones anidadas: 123 conversaciones a ~1 ms cada una, para contar casi siempre cero. **Pendiente**: es regla de acceso, va con su matriz de pruebas |
+| La ficha de producto de la tienda (`get_public_product_page_v2`) | 10 % | 0,23 s y 19.000 bloques | Cada visita recalcula la ficha y planifica cuatro veces 36 kB de SQL (abajo). **Pendiente** |
+| Las tareas de `pg_cron` de cada minuto | 8 % entre todas | 20 a 72 ms y 700 a 2.000 bloques | Varias recorren su tabla para concluir que no hay nada que hacer. **Pendiente** |
+| `database_strain_watch_v1`, el aviso propio | 2 % | 423 ms | Recorría su historial entero en cada pasada: error del día anterior. **Arreglado** (abajo) |
+
+Todo junto es el 6 % de un núcleo: **a esta base no le falta procesador, le
+falta memoria**, y cada una de esas lecturas es memoria que entra y sale.
+
+**Es un mismo vicio en seis partes: preguntar todo de nuevo cada minuto y
+recorrer todo para responder.** El dueño, 2026-12-04: «si identificáis ese
+tipo de cosas, no hagáis un workaround… no hagas un plan B para seguir
+haciendo que esa misma base mal implementada funcione de otra forma, como un
+parche nomás… hay que arreglarlas desde la raíz». Lo que se encuentre en esa
+lista se
+arregla en su dueño —la función, la tabla o el mecanismo que lo hace caro—;
+no se le pone encima un caché, un «cada más minutos», un límite ni una
+máquina más grande. Una defensa (el turno de los rastreadores, el aviso al
+teléfono) se reporta como defensa, aparte de los arreglos.
+
+**El número de «Correo» (`20261204040000`).** El medio segundo no estaba donde
+parecía. Medido por partes con `explain (analyze, buffers)`:
+
+- calcular el estado de los 744 correos de la ventana, una vez: ~120 ms;
+- pero el contador lo pedía en una subconsulta `lateral` y lo usaba en tres
+  cuentas, y Postgres mete esa subconsulta en cada uso: **tres cálculos por
+  correo**, 2.232 por llamada;
+- 627 de los 744 no pueden pedir nada (promociones, avisos, pedidos,
+  despachos) y eso lo dice su tipo, sin calcular;
+- la regla de las listas y el armado de cada fila recibían el correo entero,
+  y para pasar una fila Postgres trae también su texto y su índice de
+  búsqueda (la tabla pesa 16 MB; sin ellos, 1,4 MB);
+- cada correo de transferencia recorría los 1.151 pagos del taller buscando
+  su monto.
+
+Ahora el tipo del correo dice si puede pedir algo (`mail_can_ask_internal`, la
+misma pregunta con que decide `mail_message_state_internal`), el estado se
+calcula una vez y sólo cuando decide una lista
+(`mail_state_matters_internal`), las reglas reciben los campos que miran, el
+armado recibe el id, y el pago se busca por un índice. La regla del dueño no
+cambió: el estado nunca se guarda, se calcula del registro.
+Medido en producción antes y después, como una cuenta de personal:
+
+| Lectura | Antes | Después |
 |---|---|---|
-| Realtime leyendo los cambios (`postgres_changes`: 12 tablas suscritas por la app, 26 suscripciones en 14 servicios) | 39 % | 15 ms, 93 veces por minuto |
-| `mail_counts_v2`, los contadores del correo que cada ERP abierto pide una vez por minuto | 14 % | 0,5 s |
-| La ficha de producto de la tienda | 10 % | 0,25 s |
-| No leídos del chat (`conversation_unread_counts`) y la bandeja | 3 % + 3 % | 0,13 s y 0,10 s |
-| Cada tarea de `pg_cron` de cada minuto | 1 a 2 % cada una | 20 a 80 ms |
+| `mail_counts_v2` (el número del menú) | 461 ms y 24.000 bloques | 47 a 53 ms y 1.830 bloques |
+| `mail_inbox_v2('today')` (la lista, 41 correos) | calculaba 400 estados y traía 400 correos enteros | 114 ms y 3.084 bloques |
+| `mail_morning_summary_v1` | el estado de los 45 días completos | 49 ms y 1.195 bloques |
 
-Todo junto era el 6 % de un núcleo: **a esta base no le falta procesador, le
-falta memoria**, y por eso una consulta barata tarda cuando la máquina está
-paginando. `mail_counts_v2` gasta su medio segundo en calcular el estado de
-cada correo de los últimos 120 días, uno por uno
-(`mail_message_state_internal` relee la fila entera, con su texto, y busca su
-hilo): ~870 correos por llamada. No se cambió esa noche.
+Y las respuestas son las mismas: el contador, el de cada casilla, nueve
+listas (hoy, esperando, archivados, bandeja, por espacio y buscando), 60
+detalles, los correos de 26 registros, el resumen de la mañana y el estado de
+los 927 correos, guardados antes y comparados después, sin una diferencia
+(la bandeja cambia sólo el orden entre correos de la misma hora, que ahora
+desempata por id). Las doce pruebas del correo —245 comprobaciones— pasan
+sobre la forma de producción; la nueva
+(`supabase/tests/mail_reads_only_what_can_ask.sql`) arma el «camino largo»
+—el estado de todos y la regla como estaba escrita— y exige el mismo
+resultado, y cuenta las lecturas por la llave: una o dos por correo que puede
+pedir algo, ninguna por los demás.
+
+Lo que queda del contador son los correos de transferencia: 20 en la ventana,
+1,6 ms cada uno, dos tercios del total. Es comparar el nombre de quien
+transfirió con el del cliente de cada pago del mismo monto
+(`mail_names_match_internal`), y Postgres 17 planifica de nuevo una función
+SQL con `from` cada vez que otra consulta la llama. No se tocó: 50 ms cada
+tres minutos no es lo que le pesa a esta base.
+
+**Cuatro trampas de una función que lee mucho (2026-12-04).**
+
+1. Una subconsulta `lateral` con una función `stable` no se calcula una vez
+   por fila: el planificador la mete en cada lugar donde se usa su columna.
+   Tres usos son tres llamadas. Se fija con un CTE `materialized`.
+2. Pasarle una fila entera a una función (`f(m)`, `m as msg`, `select * into`)
+   trae todas sus columnas, también las guardadas aparte (TOAST). A una regla
+   se le pasan los campos que mira; a quien arma una respuesta, el id.
+3. Una función SQL con `set search_path` (o `security definer`) no se
+   incrusta en la consulta que la llama: ~10 µs por llamada. Una regla que
+   corre por fila y sólo usa operadores del sistema va sin `set`, nadie de
+   afuera la puede ejecutar y quien la llama fija su propio `search_path`.
+4. Un `or` entre «lo último, por la llave» y «todo» no puede usar la llave:
+   recorre la tabla. Fue el error del aviso propio (`20261204021000`): 3.158
+   bloques por pasada, 423 ms de promedio y hasta 2 s cuando esos 22 MB
+   estaban en swap; con el piso elegido antes de leer (`20261204030000`), 797
+   bloques y 2 ms.
+
+**Cuánto lee una función se prueba con los contadores de la transacción**,
+que no piden privilegios: `pg_stat_get_xact_numscans('<índice>'::regclass)`
+antes y después dice cuántas veces se fue por esa llave, y
+`pg_stat_xact_all_tables` da `seq_tup_read` e `idx_tup_fetch`.
+`track_functions` pide superusuario y aquí no lo hay. En un archivo de
+verificación va todo en **una** sentencia (CTE `materialized` encadenados:
+antes, llamada, después, para que el orden sea ése); un bloque
+`do $$ begin … end $$` lo rechaza el lector de sólo lectura («cannot manage
+transactions») **después** de que la migración ya se aplicó, y el despliegue
+queda sin sello hasta corregir el archivo y repetir el mismo comando.
+
+**Antes de cambiar una lectura, se guarda lo que responde.** Para el correo se
+guardaron el contador, cada lista, 60 detalles y el estado de los 927 correos
+como una cuenta de personal (`set_config('request.jwt.claims', …, true)` en un
+CTE `materialized`, en la misma sentencia de sólo lectura), y se compararon
+con los de después. Con `--format json` el archivo va envuelto en un `select`:
+tiene que ser una sola sentencia, sin `;` final.
 
 **Los errores que se repiten: el registro de Postgres agrupado por mensaje
 (2026-12-03).** Buscando el desperdicio apareció lo que ninguna otra lista
