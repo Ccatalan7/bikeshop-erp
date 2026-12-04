@@ -254,7 +254,14 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   que después lleva el push.
 - `git push origin main` no toca la carpeta. Antes se mira
   `git log origin/main..HEAD` y el sello en producción de las migraciones de
-  los commits ajenos que salen con el propio.
+  los commits ajenos que salen con el propio, y si alguno cambia
+  `services/storefront_html` o el núcleo, que Cloud Run ya sirva esa fuente:
+  el «Storefront push» compara la fuente de Cloud Run con el commit. El
+  2026-12-04 el push de otra sesión (`f99a20d0c`) se llevó el buscador con
+  «Marcas» (`70235b77a`), que esperaba la palabra del dueño y Cloud Run; llegó
+  el «Sí, publica» y Cloud Run se desplegó mientras el build corría sus
+  pruebas. Un commit de la tienda que espera al dueño no se deja en el `main`
+  de la carpeta compartida sin decirlo en su mensaje.
 - Mac y Android no se preparan en esa carpeta. `prepare_erp_update.sh` hace
   `git add -A`, y `.git/info/exclude` sólo esconde lo que no tiene
   seguimiento. Con `git update-index --assume-unchanged`, la otra sesión
