@@ -25,6 +25,10 @@
     {
       "path": "scripts/db/test_production_shape.sh",
       "sha256": "77e0d483a3295f68e9c0a50dc33072321f1b5ef6f93e232acb106497b791e979"
+    },
+    {
+      "path": "scripts/db/data_api_pool.sh",
+      "sha256": "0217ee990c622638723179bb219da0d5d7423a0a8182f20cd87c5b2183e34aed"
     }
   ]
 }

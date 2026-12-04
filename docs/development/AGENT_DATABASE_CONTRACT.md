@@ -3450,3 +3450,86 @@ hora.
 - Con la base ahogada, cada consulta de diagnóstico es carga: primero las
   vistas de estadísticas (`pg_stat_io`, `pg_stat_activity`, `cron`) y los
   registros, que no pasan por la base; nunca un recorrido de la tienda.
+
+## Rápido en la base y lento en la app: sesiones nuevas (2026-12-04)
+
+**Medido, sin corregir todavía: el ajuste es del proveedor y espera la palabra
+del dueño.**
+
+Una lectura que dentro de la base toma 0,1 ms le tarda 374 ms a la app. Ningún
+plan lo muestra, porque el tiempo no está en la consulta. Se ve comparando dos
+relojes de la misma lectura:
+
+| Lectura | Dentro de la base (`pg_stat_statements`) | En la puerta de entrada (`just db-logs`) |
+| --- | --- | --- |
+| `user_profiles` | 0,1 ms | 374 ms |
+| `email_accounts` | 0,2 ms | 261 ms |
+| `erp_notifications` | 2,3 ms | 226 ms |
+| `employees` | 10,8 ms | 170 ms |
+| `mechanic_job_supply_attention_v1` | 10,7 ms | 261 ms |
+| `mail_mailboxes` | 0,4 ms | 22 ms |
+
+La última es la pista: va siempre detrás de `email_accounts`, por la misma
+sesión, y tarda lo que tarda una lectura cuando la sesión ya está tibia.
+
+**La causa.** El programa que atiende a la app (PostgREST, el «Data API»)
+guarda un grupo de conexiones a la base. Está en automático, que en esta
+máquina son 20, y una conexión ociosa se bota a los 30 segundos. Con unos 0,6
+pedidos por segundo repartidos entre 20, a cada una le toca su turno más tarde
+que eso: en 338 segundos pasaron 90 sesiones distintas, **12 nuevas por
+minuto**, y de las que alcanzaron a cerrarse el 57 % sirvió para un solo
+pedido. Una sesión nueva vuelve a leer del catálogo todo lo que nombra lo que
+corre, en un esquema de 441 tablas, 1.845 funciones y 769 políticas; una sola
+llamada a `get_public_product_page_v2` deja 8,6 MB en la sesión que la corrió
+(de 2,1 a 12,2 MB, medido con `pg_backend_memory_contexts`). Es el mismo
+defecto de las tareas de cada minuto —abrir una sesión para hacer poco—, y
+ésas eran siete por minuto.
+
+**Cómo se mira.**
+
+```bash
+just db-api-pool               # los cuatro números del grupo de conexiones
+bash scripts/db/query.sh production --file supabase/manual_checks/diagnostics/data_api_connections.sql
+```
+
+El segundo se corre varias veces con segundos de diferencia: `abiertas` se
+queda en 20 mientras `mas_vieja_s` casi nunca pasa de un par de minutos. El
+registro de Postgres no anota las conexiones nuevas (`log_connections`
+apagado), así que la cuenta sale de muestrear `pg_stat_activity`.
+
+**El arreglo propuesto.** Menos conexiones, usadas más seguido, se mantienen
+tibias: `pool=5 idle=60` (la API de Supabase no deja pasar de 60 segundos de
+ociosa). Con 0,6 pedidos por segundo a cada una de cinco le toca cada 8
+segundos. Lo que hay que mirar después, contra los números de arriba: la
+espera en la puerta de entrada de `user_profiles` y `email_accounts`, las
+sesiones nuevas por minuto, y los 5xx y los pedidos sobre 3 segundos por hora
+(hoy cero y cero): con cinco conexiones una ráfaga hace fila, y un pedido que
+espera más de 10 segundos una conexión recibe un 504.
+
+```bash
+VINABIKE_DB_WRITE_CONFIRM=production scripts/db/data_api_pool.sh --set pool=5 idle=60
+```
+
+El programa se reinicia para tomar el cambio (pueden fallar pedidos unos
+segundos): se hace con el taller tranquilo. El camino de `--set` no se ha
+ejercitado contra la API; la lectura sí. `auto` devuelve un número al valor
+del proveedor.
+
+**Lo que no está medido.** Cuánta de la memoria de la máquina se debe a esto.
+La máquina no entrega la memoria por proceso: de los 904 MB, a las 11:30 había
+370 MB de memoria privada en uso y unos 350 más en swap, con 38 sesiones de
+Postgres abiertas (21 de PostgREST, 7 de Realtime). No se afirma que el grupo
+de conexiones sea la causa del swap; sí que cada sesión nueva es trabajo y
+memoria que se piden de nuevo.
+
+**La otra mitad está en quién pregunta.** De unos 6.900 pedidos en tres
+horas, un tercio es trabajo de fondo que nadie pidió en ese momento —apps
+abiertas y tareas programadas preguntando solas—: `email_accounts` cada 23
+segundos, `user_profiles` cada 34, y cada minuto `mail_counts_v2`,
+`employees` y `get_checked_in_employees`. Falta separar cuánto es de la app
+y cuánto de la sincronización de correo. Y un cambio en un trabajo del
+taller hace que cada equipo abierto relea el tablero con un pedido por
+trabajo y por aspecto: 162 pedidos en cinco segundos a las 11:25 (50 a
+`mechanic_job_supply_attention_v1`, 36 a `mechanic_job_service_warranty_view`,
+24 a `get_mechanic_job_time_metrics`). Esas ráfagas son las que abren las 20
+conexiones de una vez.

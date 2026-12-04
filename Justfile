@@ -97,6 +97,13 @@ db-logs *args:
     #!/usr/bin/env bash
     exec bash scripts/db/hosted_logs.sh {{args}}
 
+# The Data API's pool of database connections: how many it may open and how
+# long an idle one is kept. `just db-api-pool` reads; a change is a setting
+# of the provider and needs the owner's word (see the script).
+db-api-pool *args:
+    #!/usr/bin/env bash
+    exec bash scripts/db/data_api_pool.sh {{args}}
+
 preview-erp *args:
     #!/usr/bin/env bash
     exec bash scripts/dev/web_preview.sh {{args}} --erp
