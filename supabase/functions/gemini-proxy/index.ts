@@ -75,16 +75,6 @@ async function requireAuthenticatedUser(request: Request): Promise<void> {
   }
 }
 
-/// Qué proveedor atiende `generate-content`. Con `anthropic` el pedido se
-/// traduce a Claude detrás del mismo contrato y lo que la traducción no cubre
-/// sigue por Gemini. Sin la variable es `gemini`: desplegar esto no cambia
-/// nada hasta que alguien la prenda (2026-12-04).
-export function generateProvider(
-  value: string | undefined = Deno.env.get("GEMINI_PROXY_PROVIDER"),
-): "gemini" | "anthropic" {
-  return value?.trim().toLowerCase() === "anthropic" ? "anthropic" : "gemini";
-}
-
 let anthropicClient: Anthropic | undefined;
 
 async function callClaude(body: Record<string, unknown>) {
@@ -260,24 +250,17 @@ export async function handler(request: Request): Promise<Response> {
       }
       const contents = Array.isArray(body.contents) ? body.contents : [];
       if (!contents.length) return errorResponse(400, "invalid_request", "Invalid request");
-      if (generateProvider() === "anthropic") {
-        try {
-          return jsonResponse(normalizeGenerateResponse(await callClaude(body)));
-        } catch (error) {
-          // Lo que la traducción no cubre (herramientas, audio) sigue por Gemini.
-          if (!(error instanceof UnsupportedGeminiRequest)) throw error;
+      // Desde el 2026-12-04 todo `generate-content` lo atiende Claude: el
+      // dueño pidió dejar Gemini en ninguna parte. Lo que la traducción no
+      // cubre se rechaza; no hay vuelta a Gemini.
+      try {
+        return jsonResponse(normalizeGenerateResponse(await callClaude(body)));
+      } catch (error) {
+        if (error instanceof UnsupportedGeminiRequest) {
+          return errorResponse(400, "unsupported_request", "Request not supported");
         }
+        throw error;
       }
-      const payload: Record<string, unknown> = { contents };
-      if (typeof body.systemInstruction === "object" && body.systemInstruction !== null) {
-        payload.systemInstruction = body.systemInstruction;
-      }
-      if (Array.isArray(body.tools) && body.tools.length) payload.tools = body.tools;
-      if (typeof body.generationConfig === "object" && body.generationConfig !== null) {
-        payload.generationConfig = body.generationConfig;
-      }
-      const data = await callGemini(`models/${model}:generateContent`, payload);
-      return jsonResponse(normalizeGenerateResponse(data));
     }
     if (action === "embed-text") {
       const model = (body.model ?? "").toString();

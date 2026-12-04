@@ -1,9 +1,4 @@
-import {
-  generateProvider,
-  isAllowedGenerateModel,
-  normalizeGenerateResponse,
-  safeProviderFailure,
-} from "./index.ts";
+import { isAllowedGenerateModel, normalizeGenerateResponse, safeProviderFailure } from "./index.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -67,11 +62,4 @@ Deno.test("provider schema error keeps code and pointer but drops messages", asy
     "safe field pointer is retained",
   );
   assert(!encoded.includes(secret), "provider message and description are redacted");
-});
-
-Deno.test("Claude atiende sólo cuando la variable lo pide; si no, Gemini", () => {
-  assert(generateProvider(undefined) === "gemini", "sin variable no cambia nada");
-  assert(generateProvider("") === "gemini", "vacía tampoco");
-  assert(generateProvider("openai") === "gemini", "un valor desconocido no enruta");
-  assert(generateProvider(" Anthropic ") === "anthropic", "anthropic prende la traducción");
 });
