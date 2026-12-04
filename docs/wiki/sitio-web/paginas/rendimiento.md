@@ -593,7 +593,7 @@ igual que CI, antes de subir.
   `get_public_storefront_shell_if_changed_v1` (`20261031010000`).
 - Buscador: `catalog_search_documents`, las anotaciones
   `catalog_search_documents_pending`, `catalog_search_documents_refresh_v1`
-  (cron `catalog_search_documents_refresh`, cada minuto, sólo lo anotado) y
+  (la llama la pasada única `vinabike_due_work` cuando hay anotaciones) y
   `catalog_search_documents_reconcile_v1` (cron
   `catalog_search_documents_reconcile`, cada noche, todo); la caja
   `services/storefront_html/lib/src/search_overlay_view.dart` pregunta a

@@ -847,8 +847,10 @@ pagado `[Repo]`.
   `supabase/tests/supplier_order_morning_send.sql`; read-backs
   `supabase/manual_checks/verify_supplier_order_morning_send.sql` y
   `verify_supplier_order_send_time_commands.sql`): la pasada
-  `process_supplier_order_dispatches_v1` (`vinabike_supplier_order_dispatch`,
-  cada minuto), los feriados (`chile_public_holidays_refresh_internal`,
+  `process_supplier_order_dispatches_v1` (desde `20261204100000` la llama la
+  pasada única `run_due_work_v1` a la hora de envío de cada pedido abierto y
+  cuando WhatsApp responde por uno enviado; antes, una tarea propia cada
+  minuto), los feriados (`chile_public_holidays_refresh_internal`,
   `vinabike_chile_public_holidays`), `supplier_order_dispatches`,
   `supplier_order_document_tokens`, `purchase_order_document_projection_internal`
   y `supplier_open_order_schedule_v1`; el PDF en el núcleo

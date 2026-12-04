@@ -86,8 +86,9 @@ de publicaciones en Postgres (revisiones, coalescencia, reclamos con candado) y
 la función `dispatch-storefront-publication`, que llama al workflow por la API de
 GitHub. **No está activo**: la migración
 `20260728230000_add_storefront_publication_contract` se aplicó el 2026-10-14 con
-el despacho apagado (`dispatch_enabled = false`; el cron
-`vinabike_storefront_publication_dispatcher` sólo lee una fila y vuelve) y falta
+el despacho apagado (`dispatch_enabled = false`; desde `20261204100000` nadie
+pregunta mientras siga apagado, y encenderlo despierta a la pasada única
+`run_due_work_v1`, que vuelve a llamarlo cada minuto) y falta
 una **GitHub App** (APP_ID, INSTALLATION_ID y llave privada) que tiene que crear
 el dueño. Mientras tanto, el build diario y el de cada push cubren `[Prod]`
 `[Repo]`. Esos builds no le informan al registro (`is_publication=false` en el

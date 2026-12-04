@@ -29,11 +29,14 @@ select 1 / case
        = timestamptz '2026-11-23 09:30 America/Santiago'
   then 1 else 0 end as send_hour_rule;
 
--- Las pasadas: la del envío cada minuto y la de los feriados cada hora.
+-- Las pasadas: la de los feriados cada hora y la del envío, que desde
+-- 20261204100000 no tiene tarea propia: la llama la pasada única de cada
+-- minuto a la hora de envío de cada pedido abierto.
 select 1 / case
   when (select count(*) from cron.job
-         where jobname = 'vinabike_supplier_order_dispatch'
+         where jobname = 'vinabike_due_work'
            and schedule = '* * * * *' and active) = 1
+   and 'supplier_orders' = any (public.work_workers_internal())
    and (select count(*) from cron.job
          where jobname = 'vinabike_chile_public_holidays'
            and schedule = '17 * * * *' and active) = 1

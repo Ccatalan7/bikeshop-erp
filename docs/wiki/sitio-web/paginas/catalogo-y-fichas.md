@@ -1235,9 +1235,11 @@ sugerencia tardaba 1,3–2,0 s `[Prod 2026-10-25]`. Tres arreglos:
   todos. Desde `20261204080000` la escritura que deja viejo un documento lo
   anota en `catalog_search_documents_pending` (el producto, cuando cambia su
   huella o entra a la tienda; el documento, cuando se borra) y
-  `catalog_search_documents_refresh_v1` rehace cada minuto sólo lo anotado:
-  sin anotaciones lee una tabla vacía (antes comparaba los 1.530 productos en
-  cada pasada). `catalog_search_documents_reconcile_v1` compara todo una vez
+  `catalog_search_documents_refresh_v1` rehace dentro del minuto sólo lo
+  anotado (antes comparaba los 1.530 productos en cada pasada). Desde
+  `20261204100000` no tiene tarea propia: cada anotación despierta a la
+  pasada única (`run_due_work_v1`), que la llama; sin anotaciones nadie la
+  llama. `catalog_search_documents_reconcile_v1` compara todo una vez
   cada noche y rehace lo listado: es la defensa para lo que nadie anotó. Un
   cambio en cómo se arma un documento sube la versión en las dos funciones, o
   borra las filas en su migración (quedan anotadas solas). «cadena» en la base: 585 →

@@ -269,7 +269,9 @@ where singleton;
 select
   '11c_storefront_publication_dispatcher' as section,
   to_regclass('public.storefront_publication_targets') is not null as targets_table_exists,
-  exists (select 1 from cron.job where jobname = 'vinabike_storefront_publication_dispatcher') as cron_job_installed;
+  -- Since 20261204100000 the dispatcher has no job of its own: the pass of
+  -- every minute calls it while a target is switched on.
+  exists (select 1 from cron.job where jobname = 'vinabike_due_work') as cron_job_installed;
 
 -- §12 pg_cron: installed jobs and the last 24 hours of runs.
 select

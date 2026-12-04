@@ -17,7 +17,7 @@ select is(public.database_strain_verdict_internal(84, 30, 42, 2), false,
 select is(public.database_strain_verdict_internal(84, 26, 42, 11), true,
   'a third late and still going rings');
 select is(public.database_strain_verdict_internal(10, 10, 5, 5), false,
-  'with fewer than twenty runs it has no opinion');
+  'with fewer than fifteen runs it has no opinion');
 select is(public.database_strain_verdict_internal(null, null, null, null), false,
   'no numbers is not strain');
 

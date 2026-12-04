@@ -3281,13 +3281,71 @@ en frío de una tarea se conoce **antes** de desplegarla.
   filas sin terminar y los dos programas se despertaban igual, 1.440 veces al
   día cada uno; el de publicación de la tienda no tiene destino activo y
   también se pregunta cada minuto.
-- **Lo que falta, y es de raíz:** las siete tareas restantes comparten el
-  defecto —cada una abre su conexión para preguntar a sus tablas si hay
-  trabajo—. El arreglo es el mismo del buscador, una vez para todas: una sola
-  lista a la que las escrituras agregan («esta cola tiene trabajo») y una sola
-  pasada que la lee y llama sólo a la que corresponde; cada tarea avisa si le
-  quedó algo sin terminar para seguir despierta. Toca correos, pagos y avisos
-  a clientes: va tarea por tarea, cada una con su prueba, no de una vez.
+- **Las otras siete, de una vez (`20261204100000`).** Compartían el defecto:
+  cada una abría su conexión para preguntarle a sus tablas si había trabajo.
+  Quien lo sabe es la escritura que lo crea, o un reloj que una pasada
+  anterior ya leyó (un arriendo que vence, un reintento, el horario de
+  atención, la hora de envío de un proveedor). Ahora lo dicen:
+  `work_wakeups` recibe una fila «este trabajador tiene algo que mirar, a
+  esta hora», y **una sola tarea por minuto** (`run_due_work_v1`, cron
+  `vinabike_due_work`) lee esa lista. Un minuto sin nada vencido lee la
+  lista y nada más: 215 bloques y una conexión, contra 7.400 y siete.
+  - **Las pasadas no cambiaron; cambió cuándo corren.** Mientras a un
+    trabajador le quede algo sin terminar se le llama cada minuto, como
+    antes; cuando no, nadie pregunta. Después de cada llamada se le pregunta
+    cuándo necesita mirar otra vez (`<trabajador>_next_due_internal`, que
+    repite las condiciones de su pasada o de su `claim`) y eso también va a
+    la lista. Quien cambie una condición de una pasada cambia su reloj.
+  - **Los siete trabajadores** son las ramas de `work_run_internal`: el
+    buscador, la cola de WhatsApp (recuperar y despachar), los avisos del
+    taller, los pedidos a proveedor, y quienes llaman a los programas de
+    correos, Mercado Pago y publicación de la tienda. El de correos se llama
+    además cada media hora, porque le pregunta a Meta por las plantillas; el
+    de publicación, cada minuto mientras su destino esté encendido (hoy
+    apagado: nadie pregunta).
+  - **Quién avisa** está en una sola lista dentro de la migración: 44
+    disparadores en 25 tablas, por fila y después de la escritura, con una
+    condición sobre columnas de la fila. Por fila a propósito: una sentencia
+    que no cambia ninguna fila no dice nada, así que una pasada que no
+    encuentra qué actualizar no se despierta sola (un disparador por
+    sentencia se dispara igual con cero filas y la dejaba corriendo cada
+    minuto). La condición no llama funciones: la evalúa quien escribe.
+  - **Un trabajador que falla no frena a los otros.** Cada uno corre en su
+    bloque: lo suyo se deshace, el error queda en `work_runs` y se le vuelve
+    a llamar al minuto siguiente. Los dos que actúan como una persona
+    (`supplier_orders`, `workshop_notices`: ponen los claims de la sesión)
+    van al final, para que nadie corra con lo que dejan.
+  - **La defensa, y es defensa:** cada cinco minutos `work_heartbeat_v1`
+    despierta a los siete diga lo que diga la lista. Si esa llamada encuentra
+    trabajo vencido que nadie había anunciado, la corrida queda en
+    `work_runs` con `unannounced = true`: es un aviso que falta en la lista de
+    disparadores y se arregla ahí, no es el mecanismo funcionando. Esa pasada
+    cuesta lo que costaban las siete juntas, una vez cada cinco minutos; se
+    espacia cuando pasen días sin ningún `unannounced`.
+  - **Una cola nueva no trae una tarea de cada minuto.** Se suma como
+    trabajador: su rama en `work_run_internal`, su reloj, sus avisos, y su
+    nombre en `work_workers_internal`. El read-back exige que
+    `vinabike_due_work` sea la única tarea con horario `* * * * *`.
+  - **Para mirar cómo va:** `select worker, ran_at, sources, outcome, error,
+    next_due_at, unannounced from public.work_runs order by id desc` (guarda
+    14 días; una defensa que no encuentra nada no escribe) y
+    `public.work_wakeups` (quién espera y hasta cuándo).
+  - **La alarma de «base lenta» juzga con menos corridas.** Contaba los
+    arranques de las tareas de los últimos diez minutos y pedía veinte para
+    opinar: con siete tareas por minuto eran ochenta, ahora son unas
+    veinticuatro y hubo ventanas de diecisiete. Pide quince. Repasada sobre
+    la semana guardada (2.114 ventanas, sólo con las tareas que quedan)
+    suena en las mismas 19 que antes.
+  - **Trampas que costaron.** Un `where` con varias condiciones no promete
+    el orden: `jsonb_typeof(v) = 'number' and (v #>> '{}')::numeric > 0`
+    puede convertir primero y fallar con un `true`; va en un `case`. Probar
+    un disparador con filas sembradas sin llaves foráneas: `set local
+    session_replication_role = replica` duerme todos los disparadores y
+    `alter table … enable always trigger <el propio>` despierta sólo el que
+    se prueba (`supabase/tests/work_wakeups.sql`). Una columna `NOT NULL`
+    con `default clock_timestamp()` hace que «todavía sin terminar» no
+    exista: `mechanic_job_creations.completed_at` nace puesta, y el aviso
+    mira `job_id`.
 
 **Realtime: lo que cuesta es preguntar, no los cambios (2026-12-04).**
 `realtime.list_changes` era el 35,5 % del tiempo de la base desde el reinicio:

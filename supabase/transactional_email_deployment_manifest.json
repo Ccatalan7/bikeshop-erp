@@ -57,7 +57,7 @@
   ],
   "worker": {
     "endpoint": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/functions/v1/send-transactional-order-email",
-    "cronJobName": "vinabike_transactional_email_worker",
+    "cronJobName": "vinabike_due_work",
     "schedule": "* * * * *",
     "tenantScoped": true,
     "requiredRequestFields": [

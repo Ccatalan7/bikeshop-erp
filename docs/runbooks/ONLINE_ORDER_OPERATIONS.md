@@ -293,7 +293,9 @@ línea que no se completó no es una compra (`20261201120000`):
 - **ERP:** no nace «Nueva venta online» para un pedido de Mercado Pago sin
   pagar; el pago trae «Venta online pagada» (y el aviso al teléfono, como
   antes).
-- **Cierre automático:** `mercadopago-expire-preferences` (cada minuto) toma
+- **Cierre automático:** `mercadopago-expire-preferences` (desde
+  `20261204100000` la llama la pasada única cuando un enlace vence, un cierre
+  cumple su plazo o un pedido cambia; antes, cada minuto) toma
   hasta cinco pedidos de Mercado Pago sin pagar con más de 40 minutos, sin
   enlace en creación ni enlace vencido hace menos de 10 minutos, sin reserva
   activa y sin cotización (`claim_mercadopago_order_settlements_v1`). Por cada
@@ -424,7 +426,11 @@ identidad revisada es **Ventas Viñabike <ventas@vinabike.cl>**, con
 
 La migración `20260718230000_prepare_transactional_email_delivery.sql` instala
 el cron `vinabike_transactional_email_worker`, pero el runtime queda
-**deshabilitado y en `dry_run`**. La invocación usa `pg_cron` + `pg_net` y lee
+**deshabilitado y en `dry_run`**. Desde `20261204100000` ese cron no existe:
+al worker lo llama la pasada única (`vinabike_due_work`,
+`invoke_transactional_email_worker` sin cambios) cuando hay un correo que
+tomar o un reintento que cumplió su hora, y cada media hora por las
+plantillas de WhatsApp; con las tres colas vacías nadie lo despierta. La invocación usa `pg_cron` + `pg_net` y lee
 `transactional_email_worker_secret` desde Supabase Vault; el valor debe ser el
 mismo que el Edge secret `TRANSACTIONAL_EMAIL_WORKER_SECRET`, pero nunca se
 guarda en SQL, documentación o Flutter. Cada invocación lleva un `tenant_id`

@@ -4381,12 +4381,19 @@ de nombres compuestos.
   WhatsApp es el canal de todo cliente con celular y el correo el de quien
   tiene cuenta; `no_email` es lo normal y no pide nada al taller. Un flujo
   nuevo no debe exigir correo en el mesón.
-- **Sin disparador en las tablas del taller.** La tarea
-  `vinabike_workshop_customer_notices` (cada minuto) corre
-  `process_workshop_customer_notices_v1`: mira lo pasado en las últimas 12
+- **Las tablas del taller no escriben avisos: sólo dicen que pasó algo.**
+  `process_workshop_customer_notices_v1` mira lo pasado en las últimas 12
   horas y nunca antes de `company_settings.workshop_notices_started_at` (la
   hora en que la tienda los encendió: publicar o encender no avisa trabajos
-  viejos). La tabla de avisos y las preferencias quedan fuera del respaldo:
+  viejos). Hasta el 2026-12-04 la corría una tarea propia cada minuto, hubiera
+  o no algo que mirar. Desde `20261204100000` la llama la pasada única
+  (`run_due_work_v1`) cuando una escritura lo anuncia en `work_wakeups`: una
+  creación con su trabajo, un cambio de estado, una entrega, un trabajo que
+  pasa a ser bici o componente recibido, un aviso que queda esperando o un
+  interruptor de canal. Esos disparadores sólo agregan una fila a esa lista;
+  no leen ni escriben nada del taller y no pueden rechazar el guardado. Un
+  aviso que espera el horario (09:00–21:00) se mira cuando el horario abre,
+  no cada minuto de la noche (`workshop_notices_next_due_internal`). La tabla de avisos y las preferencias quedan fuera del respaldo:
   restaurar reinserta los cambios de estado con su hora original y no debe
   repetir lo ya avisado.
 - **Cada aviso espera y se vuelve a mirar el trabajo al salir**

@@ -200,7 +200,8 @@ select ok(
     where p.oid = 'public.catalog_search_source_md5_v1(public.products)'::regprocedure),
   'the fingerprint can be inlined');
 
--- Closed to the public key, rebuilt every minute. The copy of production's
+-- Closed to the public key, rebuilt within the minute a product is noted
+-- (the pass of every minute, 20261204100000). The copy of production's
 -- shape has no pg_cron (scripts/db/test_production_shape.sh): there the
 -- schedule is not asserted, instead of ending the file on a missing table.
 select ok(
@@ -227,8 +228,8 @@ begin
   return v_found;
 end;
 $$;
-select ok(coalesce(pg_temp.scheduled('catalog_search_documents_refresh', '* * * * *'), true),
-  'the refresh runs every minute');
+select ok(coalesce(pg_temp.scheduled('vinabike_due_work', '* * * * *'), true),
+  'the refresh runs with the pass of every minute, when a product was noted');
 select ok(coalesce(pg_temp.scheduled('catalog_search_documents_reconcile', '23 7 * * *'), true),
   'and the comparison of everything every night');
 

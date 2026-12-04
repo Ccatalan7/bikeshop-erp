@@ -21,6 +21,10 @@
     {
       "path": "scripts/db/hosted_logs.sh",
       "sha256": "4b9b1e01c1f220016ce0f44131b4f4e159140c76f3e43e9ef02990cd8765c597"
+    },
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "77e0d483a3295f68e9c0a50dc33072321f1b5ef6f93e232acb106497b791e979"
     }
   ]
 }
