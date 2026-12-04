@@ -2874,7 +2874,7 @@ de 63 minutos, daba el mismo orden):
 |---|---|---|---|
 | Realtime leyendo los cambios (`postgres_changes`: 21 tablas, 26 suscripciones en 14 servicios de la app) | 35 % | 12 ms y 3.000 bloques, 96 veces por minuto, pase algo o no | La app escucha tablas enteras con el mecanismo que sondea el WAL. El reemplazo existe desde el 2026-09-16 (`TenantBroadcastListener` y `realtime.send`) y sólo lo usan mensajería, avisos y la proyección financiera. **Pendiente**: es cambio de la app |
 | `mail_counts_v2`, el número de «Correo» del menú: cada 3 minutos por ERP abierto, cada minuto con la pantalla del correo | 14 % | 0,46 s y 24.000 bloques | Calculaba el estado de cada correo tres veces, para todos, leyendo la fila entera. **Arreglado** ese día (abajo) |
-| No leídos del chat, la bandeja y sus últimos mensajes (`conversation_unread_counts`, `inbox_latest_messages_v1`, `inbox_conversations_v1`): cada ~2 minutos por ERP | 12 % | 138 + 111 + 17 ms | El permiso se decide conversación por conversación con funciones anidadas: 123 conversaciones a ~1 ms cada una, para contar casi siempre cero. **Pendiente**: es regla de acceso, va con su matriz de pruebas |
+| No leídos del chat, la bandeja y sus últimos mensajes (`conversation_unread_counts`, `inbox_latest_messages_v1`, `inbox_conversations_v1`): cada ~2 minutos por ERP | 12 % | 138 + 111 + 17 ms | El permiso se decidía conversación por conversación después de haberlo decidido por taller, y contar recorría mensajes de toda la tabla. **Arreglado** ese día (abajo) |
 | La ficha de producto de la tienda (`get_public_product_page_v2`) | 10 % | 0,23 s y 19.000 bloques | Cada visita recalcula la ficha y planifica cuatro veces 36 kB de SQL (abajo). **Pendiente** |
 | Las tareas de `pg_cron` de cada minuto | 8 % entre todas | 20 a 72 ms y 700 a 2.000 bloques | Varias recorren su tabla para concluir que no hay nada que hacer. **Pendiente** |
 | `database_strain_watch_v1`, el aviso propio | 2 % | 423 ms | Recorría su historial entero en cada pasada: error del día anterior. **Arreglado** (abajo) |
@@ -2941,6 +2941,53 @@ transfirió con el del cliente de cada pago del mismo monto
 SQL con `from` cada vez que otra consulta la llama. No se tocó: 50 ms cada
 tres minutos no es lo que le pesa a esta base.
 
+**La bandeja del chat (`20261204050000`).** Mismo método: el cuerpo de cada
+lectura bajo `explain (analyze, buffers)`, como una cuenta de personal y con
+las 123 conversaciones del taller.
+
+- De los 134 ms de los no leídos, 92 eran preguntar el permiso: la función
+  ya calcula una vez los talleres donde la cuenta es personal
+  (`staff_tenants`), y después llamaba a `messaging_can_access_conversation`
+  o a `messaging_can_read_conversation_messages` por cada conversación, que
+  vuelven a buscar el taller, el perfil y la conversación (~0,5 ms cada una,
+  200 lecturas de `tenants` por llamada). En los últimos mensajes, 59 de 70.
+- Los otros 41 ms eran contar: «después de la marca por número, **o** por
+  fecha si no hay número» no puede entrar por el índice de cada conversación,
+  y por cada una leía los ~900 mensajes posteriores de todas.
+- Los tres últimos mensajes se sacaban ordenando la conversación entera.
+
+Para el personal y una conversación de atención de su taller, esas funciones
+exigen exactamente lo que `staff_tenants` ya comprobó, así que no se les
+pregunta; a todos los demás (un chat interno, un cliente en su conversación)
+se les sigue preguntando con las mismas funciones. Los no leídos se cuentan
+por la marca que la conversación tiene, cada una con su índice, y los últimos
+mensajes tienen un índice en el orden en que se piden. Las reglas de acceso y
+las políticas no se tocaron.
+
+| Lectura | Antes | Después |
+|---|---|---|
+| No leídos (`inbox_unread_counts_v1`) | 134 ms y 3.000 bloques | 6 ms y 432 bloques |
+| Últimos mensajes de las 123 conversaciones | 70 a 111 ms y 3.600 bloques | 6 ms y 792 bloques |
+
+Una regla de acceso se cambia con la prueba puesta del lado de quien podría
+ver de más: se guardó, para cada una de las 17 cuentas que existen (personal,
+personal apagado, clientes del portal) y una que no existe, una huella de lo
+que responden los no leídos y los últimos mensajes de **todas** las
+conversaciones —también las que esa cuenta no puede ver—, antes y después:
+18 de 18 idénticas. La prueba nueva
+(`supabase/tests/inbox_reads_decide_staff_access_once.sql`) guarda las dos
+funciones como estaban y exige la misma respuesta para personal, personal
+apagado, otro taller, un taller apagado, un cliente participante, un cliente
+que sólo creó la conversación, un cliente metido en la conversación de un
+proveedor y una sesión sin cuenta. `messaging_access_hardening` (115) y
+`messaging_atomic_commands` (124) pasan sobre la forma de producción.
+
+Cuántas veces se pregunta un permiso se cuenta por las lecturas de una tabla
+que sólo tocan las funciones de acceso (`tenants`: 205 antes, 5 después). Las
+búsquedas por la llave de `conversations` no sirven: dependen de cómo el
+planificador una las tablas, y esa prueba falló una de cada cuatro corridas
+hasta cambiarla.
+
 **Cuatro trampas de una función que lee mucho (2026-12-04).**
 
 1. Una subconsulta `lateral` con una función `stable` no se calcula una vez
@@ -2957,7 +3004,9 @@ tres minutos no es lo que le pesa a esta base.
    recorre la tabla. Fue el error del aviso propio (`20261204021000`): 3.158
    bloques por pasada, 423 ms de promedio y hasta 2 s cuando esos 22 MB
    estaban en swap; con el piso elegido antes de leer (`20261204030000`), 797
-   bloques y 2 ms.
+   bloques y 2 ms. Y fue lo que hacía lento contar los no leídos del
+   chat: «por número o por fecha» se parte en dos lecturas, cada una con su
+   índice.
 
 **Cuánto lee una función se prueba con los contadores de la transacción**,
 que no piden privilegios: `pg_stat_get_xact_numscans('<índice>'::regclass)`

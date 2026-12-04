@@ -237,6 +237,16 @@ eran nuestras.
   `messaging_access_hardening`, 114/114). Medido: vista 3 622 → 230 ms; último
   mensaje 2 086 → 189–370 ms; recarga por realtime ~2 s. pgTAP 278/278 en las
   cuatro suites de mensajería.
+  **2026-12-04, del permiso por conversación al permiso por taller**
+  (`20261204050000`): esas dos lecturas seguían siendo el 12 % del trabajo de
+  la base, porque después de calcular una vez los talleres del personal
+  volvían a preguntar el permiso de cada conversación (~0,5 ms cada una) y
+  contaban los no leídos recorriendo mensajes de toda la tabla. Al personal
+  ya no se le pregunta por conversación lo que se decidió por taller; a un
+  cliente o a un chat interno, sí, con las mismas funciones. No leídos: de
+  134 a 6 ms; últimos mensajes: de 70–111 a 6 ms; las 18 cuentas reciben lo
+  mismo que antes. Cifras y método en
+  `docs/development/AGENT_DATABASE_CONTRACT.md`, «La bandeja del chat».
 - **Lo que queda.** Al abrir el módulo, `contextHints` tarda ~4 s
   (`conversation_contexts` + jobs + facturas, secuenciales por conversación) y
   la lectura base de `conversations` 1,3 s; ninguna corre en las recargas por
