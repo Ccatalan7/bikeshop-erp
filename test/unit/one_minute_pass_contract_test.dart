@@ -125,6 +125,34 @@ void main() {
     }
   });
 
+  test('la defensa no ocupa el lugar del reloj', () {
+    // 2026-12-04, 11:04: un aviso de la defensa escrito mientras corría la
+    // pasada hizo que no se anotara el reloj del trabajador, y la llamada
+    // siguiente quedó como «trabajo que nadie anunció». Quien vuelva a
+    // definir la pasada tiene que partir de esta versión.
+    final latest = Directory('supabase/migrations')
+        .listSync()
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.sql'))
+        .where((file) => file
+            .readAsStringSync()
+            .contains('create or replace function public.run_due_work_v1()'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    expect(latest, isNotEmpty);
+    final definition = latest.last.readAsStringSync();
+    final start = definition
+        .indexOf('create or replace function public.run_due_work_v1()');
+    final body = definition.substring(start, definition.indexOf(r'$$;', start));
+    final rearm = body.indexOf("'rearm'\n       where not exists (");
+    expect(rearm, isNot(-1), reason: 'la pasada ya no anota su reloj así');
+    expect(
+      body.substring(rearm, body.indexOf('end if;', rearm)),
+      contains("and wakeup.source <> 'heartbeat'"),
+      reason: 'un aviso de la defensa no vuelve innecesario el del reloj',
+    );
+  });
+
   test('la defensa está nombrada y deja dicho lo que encuentra', () {
     expect(migration, contains("'vinabike_due_work_heartbeat'"));
     expect(migration, contains('unannounced'));

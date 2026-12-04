@@ -262,6 +262,60 @@ select is((select count(*)::integer from public.catalog_search_documents_pending
   'the work is done all the same');
 
 -- ---------------------------------------------------------------------------
+-- The defense does not stand in for the clock (20261204120000).
+--
+-- On 2026-12-04 at 11:03 the defense wrote its wakeups while the pass of that
+-- minute was running the workshop notices. The pass saw one of them, did not
+-- set the clock of the worker, and the call of 11:04 was recorded as work
+-- nobody had announced.
+-- ---------------------------------------------------------------------------
+delete from public.work_runs;
+delete from public.work_wakeups;
+
+insert into public.messages (id, conversation_id, tenant_id) values
+  ('b0d70000-0000-4000-8000-0000000000b4', 'b0d70000-0000-4000-8000-0000000000c1', 'b0d70000-0000-4000-8000-000000000001');
+-- A message in flight whose lease runs out in two minutes.
+insert into public.whatsapp_outbox (message_id, tenant_id, actor_id, client_message_id, request, request_hash,
+  state, attempts, available_at, lease_until) values
+  ('b0d70000-0000-4000-8000-0000000000b4', 'b0d70000-0000-4000-8000-000000000001',
+   'b0d70000-0000-4000-8000-0000000000d1', 'pasada-defensa', '{}', 'h4',
+   'dispatched', 3, clock_timestamp() - interval '5 minutes', clock_timestamp() + interval '2 minutes');
+-- The wakeup of the defense, written too late for this pass to take it and
+-- in time to be there when the pass sets the clock.
+insert into public.work_wakeups (worker, due_at, source)
+values ('whatsapp_outbox', clock_timestamp() + interval '30 seconds', 'heartbeat');
+
+select is(public.run_due_work_v1(), 1, 'the message that entered calls the outbox');
+select is(
+  (select string_agg(source || '@' || (due_at = (select lease_until from public.whatsapp_outbox
+                                                  where client_message_id = 'pasada-defensa'))::text,
+                     ',' order by source)
+     from public.work_wakeups where worker = 'whatsapp_outbox'),
+  'heartbeat@false,rearm@true',
+  'the clock is set at the end of the lease although a wakeup of the defense is waiting');
+
+-- Two minutes later: the lease ran out and both wakeups are due.
+alter table public.whatsapp_outbox disable trigger work_wake_update;
+update public.whatsapp_outbox set lease_until = clock_timestamp() - interval '1 second'
+ where client_message_id = 'pasada-defensa';
+alter table public.whatsapp_outbox enable always trigger work_wake_update;
+update public.work_wakeups set due_at = clock_timestamp() - interval '1 second'
+ where worker = 'whatsapp_outbox';
+
+select is(public.run_due_work_v1(), 1, 'the outbox is called once for the two');
+select is((select state from public.whatsapp_outbox where client_message_id = 'pasada-defensa'),
+  'failed', 'and does the work the clock was set for');
+select is(
+  (select string_agg(array_to_string(sources, '+') || ':' || unannounced::text, ',' order by id)
+     from public.work_runs where worker = 'whatsapp_outbox'),
+  'write:false,heartbeat+rearm:false',
+  'the call carries the clock and the defense, and is not recorded as work nobody announced');
+
+delete from public.whatsapp_outbox where client_message_id = 'pasada-defensa';
+delete from public.messages where id = 'b0d70000-0000-4000-8000-0000000000b4';
+delete from public.work_wakeups;
+
+-- ---------------------------------------------------------------------------
 -- A worker that fails does not hold the others.
 -- ---------------------------------------------------------------------------
 delete from public.work_runs;

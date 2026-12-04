@@ -3322,6 +3322,27 @@ en frío de una tarea se conoce **antes** de desplegarla.
     disparadores y se arregla ahí, no es el mecanismo funcionando. Esa pasada
     cuesta lo que costaban las siete juntas, una vez cada cinco minutos; se
     espacia cuando pasen días sin ningún `unannounced`.
+  - **La defensa no reemplaza al reloj (`20261204120000`).** La primera
+    mañana apareció un `unannounced` que no lo era. Después de cada llamada
+    la pasada anota el reloj del trabajador, salvo que ya haya un aviso
+    anterior en la lista; «un aviso anterior» contaba también los de la
+    defensa. A las 11:03 la defensa escribió los suyos mientras la pasada de
+    ese minuto corría los avisos del taller: la pasada vio uno, no anotó el
+    reloj (11:03:25), y la llamada de las 11:04 llegó sólo con la defensa,
+    encontró el aviso vencido, lo mandó y quedó registrada como «trabajo que
+    nadie anunció». El mensaje salió en el mismo minuto en que habría salido;
+    lo que se dañó fue el registro que dice si falta un aviso, y se habría
+    repetido cada vez que coincidieran. Ahora un aviso de la defensa nunca
+    vuelve innecesario el del reloj: cuando coinciden, la llamada lleva los
+    dos y se registra como lo que es. La fila de `workshop_notices` del
+    2026-12-04 11:04 con `sources = {heartbeat}` es ese caso y se dejó como
+    quedó escrita. La regla que deja: **una defensa nunca ocupa el lugar del
+    mecanismo que vigila**, o deja de poder decir si el mecanismo falla.
+  - **Medido la primera mañana (10:17–11:17, taller abierto):** 60 corridas,
+    ninguna fallida; la mitad de los minutos cuesta 11 ms y el promedio es de
+    46 ms porque las llamadas con trabajo de verdad (un mensaje que sale, un
+    aviso del taller) cuestan entre 60 y 400 ms. Antes eran unos 195 ms
+    todos los minutos, hubiera o no trabajo.
   - **Una cola nueva no trae una tarea de cada minuto.** Se suma como
     trabajador: su rama en `work_run_internal`, su reloj, sus avisos, y su
     nombre en `work_workers_internal`. El read-back exige que
