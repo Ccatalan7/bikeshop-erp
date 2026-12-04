@@ -662,10 +662,10 @@ Deno.test("client abort waits for durable cleanup before handler completion", as
 Deno.test("production wiring isolates caller data and assistant_runtime ledger transports", async () => {
   const requests: Array<{ path: string; headers: Headers }> = [];
   const env: Record<string, string> = {
-    AI_AGENT_FAST_PROVIDER: "gemini",
-    AI_AGENT_DEEP_PROVIDER: "gemini",
-    AI_AGENT_VISION_PROVIDER: "gemini",
-    GEMINI_API_KEY: "provider-key",
+    AI_AGENT_FAST_PROVIDER: "anthropic",
+    AI_AGENT_DEEP_PROVIDER: "anthropic",
+    AI_AGENT_VISION_PROVIDER: "anthropic",
+    ANTHROPIC_API_KEY: "provider-key",
     SUPABASE_URL: "https://project.supabase.co",
     SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({
       default: "sb_publishable_hosted_test",
@@ -674,13 +674,12 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
     AI_AGENT_RUNTIME_ATTESTATION_KEY_HEX: "11".repeat(32),
     AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
     AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
-    AI_AGENT_GEMINI_SEARCH_MICROUSD_PER_QUERY: "14000",
     AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
-      "gemini-3.6-flash": {
+      "claude-sonnet-5": {
         inputMicrousdPerMillionTokens: 1,
         outputMicrousdPerMillionTokens: 2,
       },
-      "gemini-3.1-pro-preview": {
+      "claude-opus-5": {
         inputMicrousdPerMillionTokens: 3,
         outputMicrousdPerMillionTokens: 4,
       },
@@ -829,25 +828,24 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
   );
 });
 
-Deno.test("production public research stays on forced Gemini even if a Browser Use key exists", () => {
+Deno.test("production never offers public research after Gemini was retired", () => {
   const env: Record<string, string> = {
-    AI_AGENT_FAST_PROVIDER: "gemini",
-    AI_AGENT_DEEP_PROVIDER: "gemini",
-    AI_AGENT_VISION_PROVIDER: "gemini",
-    GEMINI_API_KEY: "provider-key",
+    AI_AGENT_FAST_PROVIDER: "anthropic",
+    AI_AGENT_DEEP_PROVIDER: "anthropic",
+    AI_AGENT_VISION_PROVIDER: "anthropic",
+    ANTHROPIC_API_KEY: "provider-key",
     SUPABASE_URL: "https://project.supabase.co",
     SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_hosted_test" }),
     AI_AGENT_RUNTIME_ATTESTATION_KID: "runtime-test",
     AI_AGENT_RUNTIME_ATTESTATION_KEY_HEX: "11".repeat(32),
     AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
     AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
-    AI_AGENT_GEMINI_SEARCH_MICROUSD_PER_QUERY: "14000",
     AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
-      "gemini-3.6-flash": {
+      "claude-sonnet-5": {
         inputMicrousdPerMillionTokens: 1,
         outputMicrousdPerMillionTokens: 2,
       },
-      "gemini-3.1-pro-preview": {
+      "claude-opus-5": {
         inputMicrousdPerMillionTokens: 3,
         outputMicrousdPerMillionTokens: 4,
       },
@@ -864,30 +862,34 @@ Deno.test("production public research stays on forced Gemini even if a Browser U
       capabilities: ["ai.read.operational"],
       authorityFingerprint,
     }).some((tool) => tool.name === "research_public_web"),
-    true,
-    "configured Gemini activates forced public research",
-  );
-  delete env.GEMINI_API_KEY;
-  env.AI_AGENT_FAST_PROVIDER = "openai";
-  env.AI_AGENT_DEEP_PROVIDER = "openai";
-  env.AI_AGENT_VISION_PROVIDER = "openai";
-  env.OPENAI_API_KEY = "provider-key";
-  env.AI_AGENT_MODEL_PRICING_JSON = JSON.stringify({
-    "gpt-5.6-sol": { inputMicrousdPerMillionTokens: 1, outputMicrousdPerMillionTokens: 2 },
-  });
-  const disabled = createProductionOptions((name) => env[name], fetch);
-  assertEquals(
-    disabled.toolRegistry?.advertisedFor({
-      userId,
-      tenantId,
-      role: "admin",
-      permissions: {},
-      capabilities: ["ai.read.operational"],
-      authorityFingerprint,
-    }).some((tool) => tool.name === "research_public_web"),
     false,
-    "a Browser key alone cannot activate an unattested remote browser",
+    "no key, Browser Use included, activates public research",
   );
+});
+
+Deno.test("an unset provider route defaults to Claude and a Gemini route is refused", () => {
+  const env: Record<string, string> = {
+    ANTHROPIC_API_KEY: "provider-key",
+    SUPABASE_URL: "https://project.supabase.co",
+    SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_hosted_test" }),
+    AI_AGENT_RUNTIME_ATTESTATION_KID: "runtime-test",
+    AI_AGENT_RUNTIME_ATTESTATION_KEY_HEX: "11".repeat(32),
+    AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
+    AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
+    AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
+      "claude-sonnet-5": { inputMicrousdPerMillionTokens: 1, outputMicrousdPerMillionTokens: 2 },
+      "claude-opus-5": { inputMicrousdPerMillionTokens: 3, outputMicrousdPerMillionTokens: 4 },
+    }),
+  };
+  createProductionOptions((name) => env[name], fetch);
+  env.AI_AGENT_DEEP_PROVIDER = "gemini";
+  let refused = false;
+  try {
+    createProductionOptions((name) => env[name], fetch);
+  } catch (_) {
+    refused = true;
+  }
+  assert(refused, "a route to Gemini is refused at startup");
 });
 
 Deno.test("production provider effort remains a closed server-owned route", async () => {
@@ -1013,10 +1015,10 @@ Deno.test("gateway timeout cannot outlive its 110 second durable lease", () => {
   let rejected = false;
   try {
     const env: Record<string, string> = {
-      AI_AGENT_FAST_PROVIDER: "gemini",
-      AI_AGENT_DEEP_PROVIDER: "gemini",
-      AI_AGENT_VISION_PROVIDER: "gemini",
-      GEMINI_API_KEY: "provider-key",
+      AI_AGENT_FAST_PROVIDER: "anthropic",
+      AI_AGENT_DEEP_PROVIDER: "anthropic",
+      AI_AGENT_VISION_PROVIDER: "anthropic",
+      ANTHROPIC_API_KEY: "provider-key",
       SUPABASE_URL: "https://project.supabase.co",
       SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({
         default: "sb_publishable_hosted_test",
@@ -1026,11 +1028,11 @@ Deno.test("gateway timeout cannot outlive its 110 second durable lease", () => {
       AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
       AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
       AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
-        "gemini-3.6-flash": {
+        "claude-sonnet-5": {
           inputMicrousdPerMillionTokens: 1,
           outputMicrousdPerMillionTokens: 2,
         },
-        "gemini-3.1-pro-preview": {
+        "claude-opus-5": {
           inputMicrousdPerMillionTokens: 3,
           outputMicrousdPerMillionTokens: 4,
         },
@@ -1044,43 +1046,12 @@ Deno.test("gateway timeout cannot outlive its 110 second durable lease", () => {
   assert(rejected, "timeout above the 90 second pilot ceiling fails at startup");
 });
 
-Deno.test("Gemini research timeout cannot exceed the 70 second egress ceiling", () => {
-  const env: Record<string, string> = {
-    AI_AGENT_FAST_PROVIDER: "gemini",
-    AI_AGENT_DEEP_PROVIDER: "gemini",
-    AI_AGENT_VISION_PROVIDER: "gemini",
-    GEMINI_API_KEY: "provider-key",
-    SUPABASE_URL: "https://project.supabase.co",
-    SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_hosted_test" }),
-    AI_AGENT_RUNTIME_ATTESTATION_KID: "runtime-test",
-    AI_AGENT_RUNTIME_ATTESTATION_KEY_HEX: "11".repeat(32),
-    AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
-    AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
-    AI_AGENT_GEMINI_SEARCH_MICROUSD_PER_QUERY: "14000",
-    AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
-      "gemini-3.6-flash": { inputMicrousdPerMillionTokens: 1, outputMicrousdPerMillionTokens: 2 },
-      "gemini-3.1-pro-preview": {
-        inputMicrousdPerMillionTokens: 3,
-        outputMicrousdPerMillionTokens: 4,
-      },
-    }),
-    AI_AGENT_GEMINI_RESEARCH_TIMEOUT_MS: "70001",
-  };
-  let rejected = false;
-  try {
-    createProductionOptions((name) => env[name], fetch);
-  } catch (_) {
-    rejected = true;
-  }
-  assert(rejected, "public research cannot consume the entire gateway deadline");
-});
-
 Deno.test("production output budget accepts 8192 and rejects 8193 at startup", () => {
   const env: Record<string, string> = {
-    AI_AGENT_FAST_PROVIDER: "gemini",
-    AI_AGENT_DEEP_PROVIDER: "gemini",
-    AI_AGENT_VISION_PROVIDER: "gemini",
-    GEMINI_API_KEY: "provider-key",
+    AI_AGENT_FAST_PROVIDER: "anthropic",
+    AI_AGENT_DEEP_PROVIDER: "anthropic",
+    AI_AGENT_VISION_PROVIDER: "anthropic",
+    ANTHROPIC_API_KEY: "provider-key",
     SUPABASE_URL: "https://project.supabase.co",
     SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({
       default: "sb_publishable_hosted_test",
@@ -1089,13 +1060,12 @@ Deno.test("production output budget accepts 8192 and rejects 8193 at startup", (
     AI_AGENT_RUNTIME_ATTESTATION_KEY_HEX: "11".repeat(32),
     AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
     AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
-    AI_AGENT_GEMINI_SEARCH_MICROUSD_PER_QUERY: "14000",
     AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
-      "gemini-3.6-flash": {
+      "claude-sonnet-5": {
         inputMicrousdPerMillionTokens: 1,
         outputMicrousdPerMillionTokens: 2,
       },
-      "gemini-3.1-pro-preview": {
+      "claude-opus-5": {
         inputMicrousdPerMillionTokens: 3,
         outputMicrousdPerMillionTokens: 4,
       },

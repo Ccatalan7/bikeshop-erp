@@ -10,7 +10,6 @@ import {
   createDefaultAgentToolRegistry,
   ToolRegistryError,
 } from "../_shared/ai_agent/tool_registry.ts";
-import { createGeminiAgentProvider } from "../_shared/ai_agent/providers/gemini.ts";
 import {
   AgentApprovalActionError,
   type AgentApprovalActionExecutor,
@@ -35,7 +34,6 @@ import {
   createSupabaseUserDataClient,
 } from "../_shared/ai_agent/supabase_user_data.ts";
 import { AgentPricingCatalog } from "../_shared/ai_agent/pricing.ts";
-import { createGeminiGoogleSearchPublicResearchClient } from "../_shared/ai_agent/public_research.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://project-vinabike.web.app",
@@ -239,25 +237,6 @@ export function createProductionOptions(
     Object.values(providerRoutes).map((route) => route.provider),
   );
   const providers = [];
-  if (selectedProviders.has("gemini")) {
-    const allowedModels = csvValues(getEnv("AI_AGENT_GEMINI_MODEL_ALLOWLIST"));
-    providers.push(createGeminiAgentProvider({
-      apiKey: requiredEnv(getEnv, "GEMINI_API_KEY"),
-      fetchImpl,
-      allowedModels: allowedModels.length ? allowedModels : undefined,
-      modelByRole: {
-        fast: getEnv("AI_AGENT_GEMINI_FAST_MODEL")?.trim() ||
-          "gemini-3.6-flash",
-        // El rol profundo dejó de apuntar a un *preview*: el 2026-08-21
-        // `gemini-3.1-pro-preview` rechazaba por cuota 12 de cada 12 llamadas.
-        // `gemini-3.7-flash` se dio de baja el 2026-10-09: su sucesor es 3.8.
-        deep: getEnv("AI_AGENT_GEMINI_DEEP_MODEL")?.trim() ||
-          "gemini-3.8-flash",
-        vision: getEnv("AI_AGENT_GEMINI_VISION_MODEL")?.trim() ||
-          "gemini-3.6-flash",
-      },
-    }));
-  }
   if (selectedProviders.has("openai")) {
     const allowedModels = csvValues(getEnv("AI_AGENT_OPENAI_MODEL_ALLOWLIST"));
     providers.push(createOpenAIResponsesProvider({
@@ -337,37 +316,13 @@ export function createProductionOptions(
   }
   const maxOutputTokens = optionalInteger(getEnv("AI_AGENT_MAX_OUTPUT_TOKENS"));
   if (maxOutputTokens !== undefined) boundedOutputTokens(maxOutputTokens);
-  const geminiResearchApiKey = getEnv("GEMINI_API_KEY")?.trim();
   const pricingCatalog = AgentPricingCatalog.parse(
     requiredEnv(getEnv, "AI_AGENT_MODEL_PRICING_JSON"),
   );
-  // Public research uses the provider-native, forced Google Search contract.
-  // Browser Use remains implemented but deliberately dormant: its current API
-  // cannot prove a provider-side read-only action policy or attest every
-  // visited URL, so merely adding a key must never silently widen authority.
-  const publicResearch = geminiResearchApiKey
-    ? createGeminiGoogleSearchPublicResearchClient({
-      apiKey: geminiResearchApiKey,
-      fetchImpl,
-      model: getEnv("AI_AGENT_GEMINI_RESEARCH_MODEL")?.trim() ||
-        "gemini-3.6-flash",
-      timeoutMs: optionalInteger(getEnv("AI_AGENT_GEMINI_RESEARCH_TIMEOUT_MS")),
-      pricingCatalog,
-      searchMicrousdPerQuery: requiredInteger(
-        getEnv,
-        "AI_AGENT_GEMINI_SEARCH_MICROUSD_PER_QUERY",
-      ),
-      // Search establishes publisher evidence. URL Context then reads only the
-      // validated direct publisher URLs to fill unresolved subfacts; any
-      // enrichment failure preserves the proven Search result as partial.
-      enrichWithUrlContext: true,
-      // Technical facts are finally re-read from the exact selected publisher
-      // pages. Only deterministic page text can authorize field-level quotes;
-      // Gemini's grounded prose remains useful context but not a specification.
-      enrichWithPublisherContent: true,
-      resolvePublisherDns: (hostname, recordType) => Deno.resolveDns(hostname, recordType),
-    })
-    : undefined;
+  // La búsqueda pública en internet corría sobre Gemini con Google Search:
+  // se retiró con Gemini el 2026-12-04 (65 usos, todos del 12 al 22 de
+  // agosto). Si vuelve a hacer falta, se construye sobre la búsqueda web de
+  // Claude; mientras tanto la herramienta no se ofrece.
   return {
     providerRouter: new AgentProviderRouter({
       providers,
@@ -393,17 +348,13 @@ export function createProductionOptions(
       return {
         authoritySource: createSupabaseAuthorityDataSource(client),
         runStore: createSupabaseAgentRunStore(client, runtimeClient),
-        toolExecutor: createSupabaseAgentToolExecutor(client, {
-          publicResearch,
-        }),
+        toolExecutor: createSupabaseAgentToolExecutor(client),
         approvalActionExecutor: createSupabaseAgentApprovalActionExecutor(
           client,
         ),
       };
     },
-    toolRegistry: createDefaultAgentToolRegistry({
-      publicResearch: Boolean(publicResearch),
-    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
     allowedOrigins: [
       ...DEFAULT_ALLOWED_ORIGINS,
       ...csvValues(getEnv("AI_AGENT_CORS_ALLOWED_ORIGINS")),
@@ -656,10 +607,10 @@ function normalizeOrigin(value: string): string {
 }
 
 function configuredProvider(value: string | undefined): AgentProviderId {
-  const provider = value?.trim().toLowerCase() || "gemini";
-  if (
-    provider !== "gemini" && provider !== "openai" && provider !== "anthropic"
-  ) {
+  // Claude por defecto desde el 2026-12-04: Gemini se retiró del ERP y
+  // ninguna ruta puede volver a apuntarle.
+  const provider = value?.trim().toLowerCase() || "anthropic";
+  if (provider !== "openai" && provider !== "anthropic") {
     throw new Error("AI provider route is not allowed");
   }
   return provider;
@@ -759,11 +710,6 @@ function optionalInteger(value: string | undefined): number | undefined {
     throw new Error("AI gateway limit is invalid");
   }
   return parsed;
-}
-function requiredInteger(getEnv: EnvReader, name: string): number {
-  const value = optionalInteger(requiredEnv(getEnv, name));
-  if (value === undefined) throw new Error(`${name} is not configured`);
-  return value;
 }
 function boundedOutputTokens(value: number): number {
   if (value < 64 || value > 8192) {
