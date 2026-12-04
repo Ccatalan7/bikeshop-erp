@@ -2782,9 +2782,80 @@ una base que no puede (`DatabaseStrain` y `MachineTurns`,
 `services/storefront_html/lib/src/machine_turns.dart`): ver
 [rendimiento](../wiki/sitio-web/paginas/rendimiento.md).
 
-**Lo que no se arregla con código.** La máquina es Micro (1 GB). Small (2 GB,
-el doble de ritmo base de disco) cuesta ~US$15 al mes contra ~US$10, y es
-decisión del dueño, pendiente desde el 2026-10-29.
+**Antes de hablar de una máquina más grande, se busca el desperdicio
+(dueño, 2026-12-03).** La primera salida que se le propuso fue subir a Small
+(~US$5 netos al mes). Su respuesta: «somos solo un negocio chico… y estamos
+agotando los servicios a cada rato, y teniendo que pagar más plata, ¿tú
+crees que somos millonarios?». Tenía razón: el desperdicio estaba, y salió
+en una hora de mirar. Paga US$25 más IVA (el plan, con la Micro incluida; se
+lee en `GET /v1/projects/<ref>/billing/addons`) y el aviso no es un cobro.
+Lo que se encontró y se arregló esa noche, sin costo:
+
+- **La memoria propia de Postgres no cabía en la máquina.** `shared_buffers`
+  venía en 256 MB (el valor de Supabase para Micro) y los programas de
+  Supabase ocupan cerca de la mitad de los 904 MB: de la memoria compartida
+  sólo 87 MB estaban en RAM (`node_memory_Shmem_bytes`); el resto, en swap.
+  Un «acierto de caché» de Postgres era entonces una lectura de disco, y por
+  eso `pg_stat_database` decía 99,999 % desde memoria mientras el disco del
+  sistema leía 603 GB. Quedó en 128 MB:
+
+  ```bash
+  scripts/supabase_cli.sh postgres-config get --project-ref <ref> --experimental
+  scripts/supabase_cli.sh postgres-config update --project-ref <ref> --config shared_buffers=128MB --experimental
+  ```
+
+  Reinicia la base (1 minuto y medio ese día, de 21:21:27 a 21:23:00; la
+  tienda respondió a las 21:23:21) y **el reinicio borra
+  `pg_stat_statements`**: la lista de qué consume la base se guarda antes.
+  Es una decisión del dueño por el corte, no por plata. Se deshace con
+  `postgres-config delete --config shared_buffers`. Cambiar el tamaño de la
+  máquina obliga a revisar este ajuste: un valor propio manda sobre el que
+  Supabase calcula.
+- **Una tarea de cada 30 minutos gastaba 18 s de base para guardar menos de
+  diez filas.** La lectura del catálogo de un proveedor manda sus 10.852
+  productos en tandas de 3.000, y `apply_supplier_catalog_feed_rows_v1`
+  tardaba ~4,6 s por tanda: cruzaba dos CTE (`incoming` y `before`) cuatro
+  veces, y entre dos CTE Postgres no tiene índice ni estadísticas, así que
+  las recorría una contra la otra: cuatro bucles de 3.000 × 3.000. Con
+  `explain analyze` del cuerpo de sólo lectura, 6,8 s, el 97 % en esos
+  bucles; el trabajo real, 0,17 s. `20261204004000` pone cada fila una vez al
+  lado de la guardada (un `left join` a la tabla por su llave) y lee de ahí
+  lo nuevo, el stock, el precio y el contenido. Ensayada en sólo lectura
+  contra la forma vieja sobre 3.007 filas reales con cambios inventados
+  (mismos conjuntos) y con sus 54 pruebas en local antes y después.
+  Su pgTAP no corre en la copia de la forma de producción
+  (`vault.create_secret` no existe ahí y la prueba aborta en su línea 26,
+  con o sin el cambio); se corrió en local aplicando antes la migración que
+  crea el feed. Esa copia tardó 8 minutos y mandó ~170 MB a swap al partir:
+  en esta máquina es carga real, no un trámite.
+  En vivo: la lectura de las 21:19 gastó 16,7 s de base en sus cuatro
+  tandas y la de las 21:49, ya con el cambio, 1,4 s (la corrida entera, de
+  19,8 a 4,3 s).
+
+**Cómo se busca el desperdicio.** Dos listas, y las dos antes de reiniciar o
+de opinar sobre capacidad:
+
+```bash
+# El tiempo total por llamada de la API en un día (no pasa por la base).
+just db-logs --from <ISO> --to <ISO> --sql "SELECT log_attributes['request.path'] AS path, count() AS calls, round(quantile(0.5)(toFloat64OrZero(toString(log_attributes['response.origin_time'])))) AS p50_ms, round(sum(toFloat64OrZero(toString(log_attributes['response.origin_time']))) / 1000) AS total_s FROM logs WHERE source = 'edge_logs' AND log_attributes['request.path'] LIKE '/rest/v1/%' GROUP BY path ORDER BY total_s DESC LIMIT 22"
+```
+
+y `extensions.pg_stat_statements` por `total_exec_time` (sin el texto de las
+sentencias que nombren secretos). Una llamada con pocos usos y muchos
+segundos cada una (188 al día a 4,5 s) es un defecto; una barata con miles
+de usos es un reloj que pregunta de más. El día anterior al aviso, en orden:
+la ficha de la tienda (1.413 s), `mail_counts_v2` (1.000 s: el ERP pregunta
+los contadores del correo una vez por minuto a ~0,7 s), `email_accounts`
+(887 s), `user_profiles` (844 s), la lectura del proveedor (773 s, ya
+arreglada), `erp_notifications` (669 s) y `messages` (599 s). Y de fondo, la
+consulta con que Realtime lee los cambios (`realtime.list_changes`, ~19 ms
+unas cien veces por minuto mientras haya suscripciones a `postgres_changes`).
+`origin_time` incluye la puerta de entrada y PostgREST: ordena, no mide la
+base con exactitud.
+
+**El tamaño de la máquina** sigue siendo decisión del dueño y no se propone
+mientras quede algo de esa lista sin revisar: Small son 2 GB y el doble de
+ritmo base de disco por ~US$15 al mes contra ~US$10.
 
 **Lo que sigue caro.** Una ficha le cuesta a la base ~200 ms, y más de la
 mitad es planificar: `get_public_products_without_inventory_reservations`
