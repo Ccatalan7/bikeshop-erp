@@ -1,0 +1,241 @@
+# Plan de raíz: lo mal hecho se arregla donde nace
+
+**Mandato del dueño (2026-12-04).** Primero: «si las cosas están mal hechas
+desde la raíz, hay que arreglarlas desde la raíz», sin «un plan B para seguir
+haciendo que esa misma base mal implementada funcione de otra forma, como un
+parche». Y esa tarde pidió este archivo: un plan «que esté siempre disponible
+y que vaya progresivamente mejorando, para que cada vez que salgan modelos
+nuevos no sigan trabajando sobre arquitectura mal hecha, sino que si detectan
+problemas de raíz, los arreglen. Si implican cambios grandes o bruscos, se
+harán en horarios que no esté funcionando el taller en Chile». También:
+«deben existir revisiones automatizadas periódicamente» del ERP y de la
+tienda, y «necesito que los agentes de IA tomen un rol más activo y más
+autónomo, sin yo tener que estar siempre señalando las fallas, mejoras o
+nuevos features».
+
+Este archivo es el dueño de esa lista. Lo lee cualquier agente o modelo
+—Claude, Codex, el que venga— y lo deja mejor de lo que lo encontró.
+
+## 1. Cómo se usa
+
+- **Al empezar una tarea** que toque rendimiento, guardados, avisos, caché,
+  cargas de listas, funciones, la base o la tienda: leer el registro (§4). Si
+  la tarea pisa una entrada, se arregla la raíz en esa tarea o se dice por
+  qué no.
+- **Al encontrar algo mal hecho de raíz en cualquier tarea:** medirlo,
+  anotarlo aquí en la misma tarea y arreglarlo si cabe. Si no cabe, queda la
+  entrada con su arreglo descrito: nunca un parche callado.
+- **En cada revisión periódica** (§5) y **cuando llega un modelo nuevo**
+  (§6): se recorre entero.
+- Los detalles medidos viven en el documento de cada tema
+  (`AGENT_DATABASE_CONTRACT.md`, `docs/architecture/async-data-loading-contract.md`,
+  `docs/architecture/write-durability-contract.md`, los dos wikis). Aquí va
+  la entrada corta con su puntero.
+
+## 2. Qué es un problema de raíz, y qué no es un arreglo
+
+Señales, todas vistas con datos reales:
+
+- Lo mismo se hace N veces por un solo hecho: N avisos por fila, N lecturas
+  por aviso, N viajes por guardado.
+- Se baja todo para enterarse de uno.
+- La app hace en varios pedidos seguidos lo que es un solo comando del
+  servidor, y sin transacción.
+- Algo corre con reloj («cada X minutos») aunque exista la señal del cambio.
+- La regla vive en el comando o en la pantalla y no en la base.
+- Dos caminos hacen lo mismo y sólo uno se arregló.
+- Un dato depende de que una persona se acuerde de escribirlo.
+
+No es un arreglo: un caché encima, un límite, «cada más minutos», un
+reintento, una máquina o un plan más caro, esconder el síntoma. Antes de
+proponer pagar más se busca el desperdicio, se arregla y se mide. Una
+**defensa** se permite sólo nombrada como defensa y con su entrada de raíz
+abierta aquí.
+
+Un arreglo se demuestra: la cifra de antes y la de después con la misma
+consulta, una prueba que falla sin el arreglo, y para lo que se ve, capturas
+reales.
+
+## 3. Cuándo se hace y quién decide
+
+| Cambio | Cuándo | Quién |
+|---|---|---|
+| Medir, leer, documentar, pruebas, scripts de diagnóstico | Cualquier hora, con pocas consultas | El agente |
+| Código listo y probado **sin publicar**; función o migración liviana, no destructiva y revisada, que no toca el guardado ni tablas calientes | Cualquier hora | El agente (el rollout normal ya es suyo) |
+| **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar disparadores o comandos del guardado; relleno masivo; publicar la app o la tienda; cambiar el flujo de un guardado | **Fuera del horario del taller en Chile** | El agente lo prepara; lo que dice la fila siguiente sigue pidiendo la palabra |
+| Publicar la app o el código de la tienda; reparación destructiva o arreglo de datos que el dueño no pidió; credenciales; consolas de proveedores; gastar más; mensajes a clientes o proveedores | Cuando el dueño diga | **El dueño.** Se le pregunta una vez, con lo que cambia para él en palabras simples, y mientras tanto todo queda listo |
+
+Ante la duda, es brusco.
+
+**«Fuera de horario» se comprueba, no se supone.** El horario vigente está en
+la configuración del sitio (`website_settings`, clave `business_hours_json`).
+La hora se lee con `TZ=America/Santiago date`: el reloj del equipo donde
+corre el agente no tiene por qué ser el de Chile. Por defecto, la ventana es
+la noche de Chile (22:00 a 07:00) y el domingo. Antes de empezar se mira que
+no haya equipos trabajando
+(`just db-logs --since 1h --file scripts/db/log_queries/erp_requests_ranked.sql`)
+y se deja escrito cómo se vuelve atrás.
+
+## 4. Registro vivo
+
+Ordenado por lo que más le cuesta al taller. Cada entrada: qué pasa (medido,
+con fecha), la raíz, el arreglo, dónde, y cuándo se puede hacer. Lo cerrado
+baja a «Cerrado» con una línea.
+
+### Abierto
+
+**R-01 · Un guardado del trabajo son unos 30 viajes seguidos desde la app.**
+Medido 2026-12-04: alta, líneas, garantía, factura, estado y memoria de la
+bici van uno detrás de otro; cada viaje cuesta 75–96 ms desde el taller.
+Raíz: el formulario orquesta lo que es una sola operación del servidor.
+Arreglo: que el comando de guardado (`save_mechanic_job_lines_v1` y sus
+continuaciones) haga en una transacción lo que hoy pide la app después, y la
+app espere una respuesta. Dónde: `lib/modules/bikeshop/pages/mechanic_job_form_page.dart`
+(el guardado), `bikeshop_service.dart`, `write-durability-contract.md`.
+Brusco: por etapas y fuera de horario.
+
+**R-02 · Cada guardado rehace la memoria de la bici con unos 20 pedidos desde
+la app, sin transacción.** Medido 2026-12-04: 2 a 3 segundos
+(`syncBikeMemoryFromJob`, `_clearDerivedBikeMemoryForJob`). Arreglo: un
+comando del servidor, idealmente dentro de R-01. Es la primera etapa natural
+de R-01. Brusco.
+
+**R-03 · El tablero baja las listas enteras y las vence cada 5 minutos.**
+Medido 2026-12-04: 664 trabajos, 575 bicis y 614 bicis de trabajos, 2,3 MB,
+con 20 trabajos activos. El guardado ya no las bota (versión siguiente a la
+1.0.72), pero vencen por reloj aunque la base ya avisa cada cambio, y crear
+un trabajo todavía las bota (`createJobWithLines`). Además el tope de filas
+de la API (1.000) cortaría la lista **sin avisar** el día que haya más de
+1.000 trabajos. Arreglo: cargar los activos y paginar la historia; con avisos
+vivos, vencer sólo tras un corte; alta quirúrgica. Dónde: `BikeshopService`
+(`getJobs`, `getBikes`, `getAllJobBikes`), `pegas_table_page.dart`,
+`async-data-loading-contract.md`. Mediano; se publica fuera de horario.
+Pendiente de medir tras publicar: un guardado real del taller.
+
+**R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
+Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
+líneas compactas; y un equipo que sólo mira no los actualiza con un aviso,
+porque el servicio avisa «algo cambió» y no qué trabajo. Arreglo: avisar el
+trabajo que cambió y releer sus acompañantes; pedirlos sólo de los activos.
+Va con R-03.
+
+**R-05 · Un comando escribe la misma fila seis veces.** Medido 2026-12-04:
+un guardado mandaba seis avisos del trabajo y cuatro de su bici. La base ya
+no repite el aviso (`20261204130000`); la escritura repetida, con sus
+disparadores, sigue. Arreglo: que el comando escriba una vez. Dónde: el
+comando del guardado en `supabase/migrations`. Brusco.
+
+**R-06 · Las proyecciones financieras avisan por fila.** Un asiento de 30
+líneas son 30 avisos y quien escucha sólo usa el tipo. Arreglo: aviso por
+sentencia (`broadcast_financial_projection_change`). Chico; toca disparadores
+de tablas contables: fuera de horario.
+
+**R-07 · Realtime todavía publica tablas que nadie escucha.** A las 11:15 del
+2026-12-04 su sondeo era el 46 % del tiempo de la base. Arreglo: sacar de
+`supabase_realtime` todo salvo el chat (`messages`, `message_reactions`,
+`conversations`, `conversation_participants`). Condición: que
+`realtime.subscription` no muestre equipos del ERP en el camino viejo, o sea,
+todos con la 1.0.72 o posterior. Brusco: fuera de horario.
+
+**R-08 · El correo se sondea desde cada ERP abierto.** Cada equipo con una
+cuenta llama a `zoho-oauth` y `gmail-oauth` cada minuto y medio a tres
+minutos. Es un respaldo diseñado, no un error, pero la raíz es que el correo
+nuevo debería avisarlo el servidor una vez. Arreglo: aviso de Gmail
+verificado y una sola sincronización del lado del servidor; Zoho no tiene
+aviso. Mediano.
+
+**R-09 · La mitad de los avisos de WhatsApp de Meta se procesan lejos de la
+base.** Arreglo: `?forceFunctionRegion=sa-east-1` en la dirección del
+webhook, que se cambia en la consola de Meta: lo hace el dueño.
+
+**R-10 · Los otros servicios que mezclan carga completa con relectura por
+fila no se han medido.** `BikeshopService` ya vuelve a pedir lo que cambió
+mientras una carga venía en camino (`async-data-loading-contract.md`);
+clientes, facturas e inventario usan el mismo patrón sin esa regla. Primero
+medir.
+
+**R-11 · Mediciones que quedaron pendientes.** El chat era el 42 % de los
+pedidos, medido con el error de la 1.0.71: repetir con la 1.0.72 instalada.
+`work_runs`: mirar errores y `unannounced` unos días antes de espaciar la
+defensa de cada 5 minutos. Pool de la API en 5: ante un 504, subir a 8.
+
+### Cerrado
+
+- 2026-12-04 · La base avisaba la misma fila varias veces por transacción →
+  `20261204130000`; medido: un cambio de estado pasó de 6 avisos del
+  trabajo a 1.
+- 2026-12-04 · Siete tareas recalculaban todo cada minuto → una sola pasada.
+- 2026-12-04 · Las listas del ERP sondeaban con reloj → escuchan el aviso de
+  la base (1.0.72).
+
+## 5. La revisión periódica
+
+Una tarea programada del equipo del dueño (`vinabike-revision-de-raiz`,
+semanal, de madrugada en Chile) abre una sesión que sigue esta sección. Se
+puede correr a mano pidiéndole a un agente «haz la revisión de raíz».
+
+**Límites de una revisión sin nadie mirando:** sólo lee. Pocas consultas y
+de a una (una revisión de más ya dejó a la base sin responder). No publica,
+no escribe en producción, no manda nada a clientes ni proveedores, no toca
+datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
+
+**Qué mira, en este orden:**
+
+1. **Salud:** `just db-preflight`, `just db-machine`, errores 5xx de la API y
+   de las funciones (`just db-logs`), `work_runs` con error, GitHub Actions
+   en rojo (incluido «Secret Scan»), y que `release.json` de la web del ERP y
+   de la tienda digan la versión esperada.
+2. **Desperdicio:** qué pide la app y cuánto
+   (`scripts/db/log_queries/erp_requests_ranked.sql`), latencia por entrada
+   (`api_latency_by_entry.sql`), avisos por fila
+   (`supabase/manual_checks/diagnostics/notices_per_row.sql`) y lo que más
+   tiempo consume en `pg_stat_statements`. Se compara con la revisión
+   anterior: lo que creció sin que creciera el negocio es un hallazgo.
+3. **La tienda de punta a punta**, en el navegador, como un cliente: inicio,
+   una categoría, un producto, buscar, carro y checkout hasta antes de pagar;
+   en teléfono y escritorio. Más `scripts/knowledge/lint_site_wiki.py` y los
+   pendientes de `docs/wiki/sitio-web/`.
+4. **El ERP:** lo que la gente hizo esa semana y dónde tropezó: guardados
+   pendientes en bandeja, comandos rechazados, tareas vencidas, errores de
+   las funciones que usa. La app sólo se abre si hace falta ver algo, y sólo
+   se navega.
+5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
+   lo que falta medir.
+6. **Lo que se puede agregar o mejorar:** hasta tres propuestas, cada una
+   nacida de un dato real de la semana, no de una lista genérica.
+
+**Qué hace con lo que encuentra:**
+
+- Lo anota aquí con su cifra y su fecha, y hace commit **sólo de este
+  archivo** (`git commit -- docs/development/AGENT_ROOT_FIX_PLAN.md`; nunca
+  `git add -A`: el checkout es compartido y puede tener trabajo ajeno).
+- Lo que §3 deja al agente a cualquier hora, lo arregla.
+- Lo demás lo deja preparado y termina con **un** informe corto en español
+  simple: qué falla, qué arregló, qué propone y la única pregunta que
+  necesite su sí. Lo que se ve (pantalla, página, promoción) se propone
+  primero en un lienzo de Claude Design.
+- Una falla grave en curso (la tienda caída, guardados que no llegan) no
+  espera al informe: se avisa al tiro.
+
+## 6. Cuando llega un modelo nuevo
+
+La primera sesión de un modelo nuevo en este repo, antes de su primera tarea
+grande:
+
+1. Lee este archivo entero y los punteros de §1.
+2. Vuelve a medir las tres entradas más caras de §4 con sus consultas: las
+   cifras de un modelo anterior son un punto de partida, no la verdad.
+3. Busca lo que el anterior no vio, con las señales de §2: viajes por
+   pantalla y por guardado, lecturas por aviso, sondeos con reloj, listas
+   enteras, escrituras en varios pasos desde la app, disparadores que
+   escriben la misma fila, consultas sin índice, funciones lejos de la base,
+   peso y tiempo de carga de la tienda.
+4. Corrige lo que aquí esté equivocado o viejo, con fecha. Un plan que nadie
+   corrige es otro documento falso.
+
+## 7. Cómo se mantiene
+
+- Causa, no síntoma; cifra y fecha; puntero al documento dueño.
+- Sin relato de sesiones. Sin datos de clientes, identificadores de
+  producción, teléfonos ni dónde está alguien: el repositorio es público.
+- Una entrada cerrada dice con qué se cerró y cuánto bajó.

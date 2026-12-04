@@ -135,6 +135,15 @@
   editor first (block, layer, inspector control, function, theme field, with all
   its consumers) and then apply the request through it.
 - For bike workshop architecture work, read `BIKE_WORKSHOP_MASTER_SCHEMA.md` first and update it in the same task when behavior/schema/data-flow changes.
+- **Lo mal hecho se arregla de raíz (dueño, 2026-12-04).** Antes de tocar
+  rendimiento, guardados, avisos, caché, cargas de listas, funciones, la base
+  o la tienda, lee `docs/development/AGENT_ROOT_FIX_PLAN.md`: el registro vivo
+  de lo que está mal hecho, con su arreglo. Lo que encuentres se mide, se
+  anota ahí en la misma tarea y se arregla si cabe; nunca un caché, un límite
+  o una máquina más grande encima. Un cambio grande o brusco se hace fuera del
+  horario del taller en Chile, y publicar la app o la tienda sigue pidiendo la
+  palabra del dueño. El mismo archivo define la revisión periódica y lo que
+  hace un modelo nuevo en su primera sesión.
 - For an implementation that will ship, author its reviewed release change in
   `docs/releases/changes/` alongside the verified source. Follow
   `docs/development/RELEASES.md`: concrete before/after behavior, actual

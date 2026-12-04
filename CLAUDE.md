@@ -25,6 +25,7 @@ before the first command of a task, not to restate it.
 | **Compatibilidad de partes** («¿calza?», estándares de bicicleta, fichas y motor de compatibilidad) | `docs/wiki/compatibilidad/index.md` y la skill `compatibilidad` |
 | **Sitio web y su editor** (vinabike.cl, tienda, editor del sitio, SEO, checkout, portal, Merchant, GA4, rendimiento) | `docs/wiki/sitio-web/index.md` y la skill `sitio-web` |
 | Bike workshop architecture | `BIKE_WORKSHOP_MASTER_SCHEMA.md`, updated in the same task when behavior/schema/data-flow changes |
+| **Rendimiento, guardados, avisos, caché, listas, funciones; o cualquier cosa mal hecha de raíz que encuentres** | `docs/development/AGENT_ROOT_FIX_PLAN.md` — el registro vivo, la regla de horario y la revisión periódica |
 
 ## El diseño del ERP es abierto (dueño, 2026-09-27)
 
@@ -69,6 +70,16 @@ El proyecto de Design `ERP Bikeshop UI Mockups`
 opcional. Si se lee: `list_projects` devuelve `[]` por diseño y el id va
 explícito; el procedimiento está en
 `docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md`.
+
+## Lo mal hecho se arregla de raíz (dueño, 2026-12-04)
+
+«Si las cosas están mal hechas desde la raíz, hay que arreglarlas desde la
+raíz»: sin caché, límite, reloj más lento ni máquina más grande encima. Lo
+que encuentres se mide, se anota en `docs/development/AGENT_ROOT_FIX_PLAN.md`
+en la misma tarea y se arregla si cabe. Un cambio grande o brusco se hace
+fuera del horario del taller en Chile; publicar la app o la tienda sigue
+pidiendo la palabra del dueño. El dueño quiere agentes que encuentren las
+fallas y las mejoras sin que él las señale: ese archivo dice cómo.
 
 ## Database work in one line
 
