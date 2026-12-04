@@ -70,8 +70,11 @@ Ante la duda, es brusco.
 **«Fuera de horario» se comprueba, no se supone.** El horario vigente está en
 la configuración del sitio (`website_settings`, clave `business_hours_json`).
 La hora se lee con `TZ=America/Santiago date`: el reloj del equipo donde
-corre el agente no tiene por qué ser el de Chile. Por defecto, la ventana es
-la noche de Chile (22:00 a 07:00) y el domingo. Antes de empezar se mira que
+corre el agente no tiene por qué ser el de Chile. Leído el 2026-12-04: lunes
+a viernes de 10:30 a 19:00, sábado de 10:30 a 15:30, domingo cerrado; o sea,
+la ventana es después del cierre de cada día y el domingo entero. Si el
+horario no se puede leer, se toma la noche de Chile (22:00 a 07:00) y el
+domingo. Antes de empezar se mira que
 no haya equipos trabajando
 (`just db-logs --since 1h --file scripts/db/log_queries/erp_requests_ranked.sql`)
 y se deja escrito cómo se vuelve atrás.
