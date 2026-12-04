@@ -402,9 +402,10 @@ igual que CI, antes de subir.
   son 3 s, quince veces más, y encima el rastreador la pide de nuevo. Un
   servidor que sigue mandando lecturas a una base atrasada la mantiene
   atrasada: ese día un rastreador (`crwl/0.1`, dos fichas por segundo, de
-  17:57 a 19:33) pidió 4.133 veces las 1.391 fichas, 3.004 de las 4.608
-  respuestas de la tienda fueron 503 —a clientes, a Google y a Meta— y el
-  taller quedó esperando detrás. El mismo recorrido el 27 de noviembre a las
+  17:57 a 19:33) pidió 4.133 veces las 1.391 fichas, 3.202 de las 4.608
+  respuestas de la tienda fueron 503 —2.925 al propio rastreador, 208 de 377
+  a otros programas (Google, Meta, Bing) y 69 de 97 a personas— y el taller
+  quedó esperando detrás. El mismo recorrido el 27 de noviembre a las
   04:26 tomó doce minutos, con 0,3 s por ficha y tres errores: la `DatabaseGate`
   de cuatro lecturas alcanza de noche y no encima del día del taller. Lo que
   faltaba no era un límite más bajo sino **soltar cuando la base dice que no

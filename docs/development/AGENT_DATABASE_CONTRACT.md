@@ -2754,10 +2754,28 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 Un rastreador (`crwl/0.1`) pidió las 1.391 fichas a dos por segundo en horario
 de taller. La base se atrasó, cada lectura se cortó a los 3 s de `anon`, el
 rastreador repitió cada ficha hasta ocho veces y el servidor siguió mandando:
-4.133 pedidos en 96 minutos, 3.004 de 4.608 respuestas de la tienda en 503 y
+4.133 pedidos en 96 minutos, 3.202 de 4.608 respuestas de la tienda en 503 y
 262 corridas de pg_cron sin partir. El mismo recorrido el 27 de noviembre, de
 madrugada, tomó doce minutos con tres errores: la ficha costaba lo mismo
 (~200 ms de base); lo que cambió fue que cayó encima del día del taller.
+
+**Después del atasco, mirar qué guardados del taller fallaron.** Las lecturas
+se repiten solas; un guardado que falló a las 18:30 puede no haberse repetido
+nunca, y nadie avisa. Los registros de la puerta de entrada dicen cuáles:
+
+```bash
+just db-logs --from 2026-12-03T20:50:00Z --to 2026-12-03T22:45:00Z --sql "SELECT log_attributes['request.method'] AS method, log_attributes['request.path'] AS path, countIf(toInt32OrZero(toString(log_attributes['response.status_code'])) >= 500) AS failed, countIf(toInt32OrZero(toString(log_attributes['response.status_code'])) < 400) AS ok FROM logs WHERE source = 'edge_logs' AND log_attributes['request.method'] IN ('POST','PATCH','PUT','DELETE') AND log_attributes['request.path'] NOT LIKE '%/rpc/get_%' AND log_attributes['request.path'] NOT LIKE '%/rpc/claim_%' GROUP BY method, path HAVING failed > 0 ORDER BY failed DESC LIMIT 25"
+```
+
+Ese día: cinco intentos de pasar un trabajo a cobro
+(`convert_mechanic_job_to_billable`) y cuatro de actualizar una factura
+(`PATCH sales_invoices`, ninguno pasó) entre las 18:14 y las 18:59, y 49
+estados de mensajes de WhatsApp sin registrar. Con eso se mira la base: una
+factura había quedado en borrador con su saldo completo. Las colas
+(`whatsapp_outbox`, `transactional_email_outbox`, `workshop_customer_notices`)
+no perdieron nada: lo que entra ahí sale cuando la base vuelve. Un cobro a
+medias no se completa desde aquí —no se sabe con qué pagó el cliente—: se le
+dice al dueño con el número del documento.
 
 **Lo que quedó hecho.** El servidor de la tienda deja de mandarle trabajo a
 una base que no puede (`DatabaseStrain` y `MachineTurns`,
