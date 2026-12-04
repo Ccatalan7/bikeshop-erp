@@ -193,22 +193,27 @@ confirma. Recién entonces un vigilante local sin IA despierta a un agente
 de código en el equipo del dueño, que arregla y responde por el ERP. Nada
 de sondear con un agente cada X minutos: es el vicio de §2.
 
-**R-12 · Lo que queda de Gemini (el dueño, 2026-12-04: «no quiero usar más
-esa mierda de Gemini en ningún lado»).** Ya no usan Gemini: el asistente
-(`ai-agent-gateway`, Claude Opus 5.5 y Sonnet 5.5), `gemini-proxy` (fichas,
-cartola, borradores de correo, comprobantes; sólo Claude, sin vuelta atrás) y
-los productos (sin huellas). Falta: (1) la búsqueda pública en internet del
-asistente (`_shared/ai_agent/public_research.ts`, Gemini con Google Search):
-pasarla a la búsqueda web de Claude; (2) en la app, el camino viejo
-`gemini_ai_agent_model_provider.dart` y el código muerto de huellas
+**R-12 · Código de Gemini que quedó sin uso (2026-12-04).** Desde las 20:02
+de ese día el servidor no tiene llave ni variables de Gemini: nada puede
+llamarlo. Queda código muerto que se borra: (1) en las funciones,
+`_shared/ai_agent/providers/gemini.ts` y el cliente de Google Search de
+`_shared/ai_agent/public_research.ts` (la búsqueda pública del asistente se
+usó 65 veces, todas entre el 12 y el 22 de agosto, US$10; sin llave ya no se
+registra como herramienta; si vuelve a hacer falta, se construye sobre la
+búsqueda web de Claude); (2) en la app, con la próxima versión,
+`gemini_ai_agent_model_provider.dart` y las huellas
 (`inventory_service.dart` al crear y editar, `searchProductsSemantic`, el
-enriquecimiento de `ai_service.dart`, `GeminiProxyService.generateEmbedding`),
-con la próxima versión; (3) al final, borrar `GEMINI_API_KEY` y las variables
-`AI_AGENT_GEMINI_*` del servidor y sacar Gemini del catálogo de precios.
-Ninguna de esas piezas necesita a Gemini para seguir funcionando salvo (1).
+enriquecimiento de `ai_service.dart`, `GeminiProxyService.generateEmbedding`;
+hoy reciben 410 y siguen sin ellas); (3) el camino opcional de Gemini de
+`scripts/releases/generate_release_notes.mjs` (sólo corría con una llave que
+no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
 
 ### Cerrado
 
+- 2026-12-04 · El ERP dependía de Gemini (sin saldo, y el dueño no lo quiere)
+  → el asistente con Claude Opus 5.5 y Sonnet 5.5 (con caché de prompt),
+  `gemini-proxy` sólo con Claude, productos sin huellas y la llave de Gemini
+  borrada del servidor; probado con preguntas reales después de borrarla.
 - 2026-12-04 · Las huellas de Gemini viajaban con cada lista de productos →
   `20261204230000`: 15,7 de 21,7 MB por carga completa del inventario; ahora
   6,0 MB. Las 1.691 huellas quedaron en
