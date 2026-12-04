@@ -3289,6 +3289,58 @@ en frío de una tarea se conoce **antes** de desplegarla.
   quedó algo sin terminar para seguir despierta. Toca correos, pagos y avisos
   a clientes: va tarea por tarea, cada una con su prueba, no de una vez.
 
+**Realtime: lo que cuesta es preguntar, no los cambios (2026-12-04).**
+`realtime.list_changes` era el 35,5 % del tiempo de la base desde el reinicio:
+54.620 llamadas, 96 por minuto, 11 ms y 3.004 bloques cada una, de noche, con
+el taller cerrado y sin una fila escrita en 20 de las 21 tablas publicadas.
+Mientras exista **una** suscripción a `postgres_changes`, Realtime lee la
+ranura de replicación y la vista `pg_publication_tables` en cada vuelta (2,5
+ms y 547 bloques por lectura: 21 tablas, 580 columnas). No depende de cuánto
+cambie la base ni de cuántas suscripciones haya: tres equipos con el ERP
+abierto mantenían 30, sobre 12 tablas, y se vuelven a suscribir cada media
+hora.
+
+- **Quién está suscrito se lee en `realtime.subscription`** (tabla, filtro,
+  `claims->>'sub'`). Su `created_at` es `timestamp` sin zona, en UTC: pasarlo
+  por `at time zone 'America/Santiago'` lo corre tres horas hacia adelante.
+  Cuando esa tabla queda vacía, Realtime deja de preguntar.
+- **Mover la mitad no sirve.** El costo es por vuelta, no por tabla: sacar
+  unas suscripciones deja el 35 % igual. Sólo cuenta llegar a cero en todos
+  los equipos conectados.
+- **El arreglo (`20261204090000`).** Cada tabla que la app muestra en vivo
+  avisa ella misma «cambió esta fila»: `broadcast_table_changes()`, por
+  sentencia y con tablas de transición, manda un mensaje por sentencia y por
+  tienda a `table-changes:<tenant_id>` con la tabla, la operación, cuántas
+  filas y, hasta 50, su id y las columnas de ruta que nombra el disparador.
+  Más de 50 filas dice sólo cuántas y quien escucha recarga. Es el mecanismo
+  que `20260916010000` ya usaba para la bandeja y las notificaciones, una
+  sola función para veinte tablas.
+- **Nunca viaja contenido.** Unirse al tema prueba que se es de la tienda, no
+  que se puede ver cada fila: la app vuelve a leer la fila por PostgREST, con
+  la RLS de quien mira, antes de mostrar nada.
+- **Quien entra sin perfil de tienda tiene su propio tema.** El portal del
+  trabajador no tiene fila en `user_profiles` (`user_tenant_id()` le da nulo)
+  y no puede unirse al tema de la tienda. Una columna de ruta escrita
+  `user:<columna>` manda además el aviso a `my-table-changes:<user_id>`; la
+  política deja entrar a cada quien sólo al suyo.
+- **La función no puede romper una escritura.** Nombra sólo `id` y
+  `tenant_id`, que las veinte tablas tienen (la migración lo comprueba al
+  instalar, no en la primera escritura); una columna de ruta se lee por
+  nombre del JSON de la fila, así que una que se borre después da nulo, y
+  `realtime.send` se traga sus propios errores. Medido en la copia: +40 µs
+  por sentencia; 27 pruebas que escriben en esas tablas dan lo mismo antes y
+  después.
+- **Las tablas siguen publicadas.** Las versiones de la app que todavía se
+  suscriben a `postgres_changes` siguen funcionando. Vaciar la publicación es
+  un paso aparte, cuando `realtime.subscription` muestre que ningún equipo del
+  ERP queda en el camino antiguo; el chat del cliente de la tienda (mensajes,
+  reacciones, conversaciones, participantes) se queda en él porque el cliente
+  tampoco tiene perfil de tienda.
+- **La copia de la forma de producción no trae el esquema `realtime`.** Una
+  prueba de avisos pone ahí un `realtime.send` que guarda lo enviado
+  (`supabase/tests/table_changes_broadcast.sql`); el de verdad agrega un `id`
+  al mensaje, así que se comparan claves y no el mensaje entero.
+
 **Trampas de las herramientas.**
 - El punto de registros es ClickHouse desde la migración de Supabase
   (`logs.all` responde 410): una tabla `logs`, la columna `source`, campos
