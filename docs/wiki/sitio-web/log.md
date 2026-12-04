@@ -4,6 +4,13 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-04 — corrección — [catálogo](paginas/catalogo-y-fichas.md#búsqueda): «rock shox» se buscaba
+  como «lock shoe» y no encontraba nada: la corrección juzgaba una palabra con una regla más estricta que la
+  búsqueda. Ahora no corrige lo que la búsqueda encuentra y separa dos palabras de la tienda escritas juntas
+  («royalbaby»); en vivo «rock shox» 0 → 17 `[Prod 2026-12-04]` (`20261204233000`). La caja suma «Marcas»
+  bajo «Categorías» con el logo de cada marca (`get_public_search_facet_counts_v1`, `20261204234000` en
+  producción; la caja espera publicar la tienda), dice lo escrito cuando no encuentra nada y sus enlaces
+  conservan «Incluir agotados».
 - 2026-11-22 — corrección — [catálogo](paginas/catalogo-y-fichas.md):
   Viñabike no arrienda bicicletas. La ficha «Arriendo de bicicleta» estaba publicada desde el 6-oct y
   Google la mostraba en el puesto 7 (4 clics del 14 al 20-nov). Quedó inactiva y fuera de la web, y su

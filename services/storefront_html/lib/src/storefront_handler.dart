@@ -922,11 +922,12 @@ class _Route {
               return null;
             },
           ),
-      // Where the products are: only the category counts (2026-10-29), not
-      // the catalog's facets, which also compute brands, prices and every
-      // technical value. If they fail, the products come without categories.
+      // Where the products are and whose: only the category and brand counts
+      // (2026-10-29, the brands since 2026-12-04), not the catalog's facets,
+      // which also compute prices and every technical value. If they fail,
+      // the products come without categories nor brands.
       reads
-          .searchCategoryCounts(term, includeOutOfStock: withOutOfStock)
+          .searchFacetCounts(term, includeOutOfStock: withOutOfStock)
           .then<List<Object?>?>(
             (rows) => rows,
             onError: (Object _) {

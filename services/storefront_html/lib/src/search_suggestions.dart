@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:jaspr/server.dart' show Request, Response;
+import 'package:vinabike_public_core/modules/website/models/website_catalog_query.dart';
+import 'package:vinabike_public_core/modules/website/models/website_menu_brands.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_model.dart';
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
@@ -9,6 +11,7 @@ import 'package:vinabike_public_core/public_store/models/public_product_brand_na
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
 
+import 'css_values.dart';
 import 'product_card.dart';
 import 'public_reads.dart';
 import 'storefront_shell.dart';
@@ -17,6 +20,7 @@ import 'storefront_shell.dart';
 const searchSuggestedProducts = 6;
 const searchSuggestedServices = 3;
 const searchSuggestedCategories = 5;
+const searchSuggestedBrands = 4;
 
 /// The longest term the search reads; more is cut.
 const searchTermMaxLength = 80;
@@ -76,11 +80,12 @@ typedef SearchSuggestionReads = ({
 /// script: the products and services the catalog's search ranks first (its
 /// relevance, accents and typos are the database's,
 /// `get_public_products_faceted_v2`), the categories where those products
-/// are, and how many products «Ver todos» leads to.
+/// are and their brands, and how many products «Ver todos» leads to.
 ///
 /// [withOutOfStock] («Incluir agotados») lists what is out of stock too (the
 /// database puts what can be bought now first, 20261024060000), and «Ver
-/// todos» keeps it (`stock=all`).
+/// todos», each category and each brand keep it (`stock=all`): their counts
+/// include it.
 ///
 /// [fixed] is what the search looked for instead of a misspelt [term]
 /// (2026-10-28, «kasco» is «casco»): the box says so, marks those words and
@@ -107,6 +112,7 @@ Map<String, Object?> searchSuggestionsJson(
       'products': const [],
       'services': const [],
       'categories': const [],
+      'brands': const [],
     };
   }
   final productRows = rowsOf(reads.products.products);
@@ -127,7 +133,18 @@ Map<String, Object?> searchSuggestionsJson(
       ))
         {...item, 'out': false},
     ],
-    'categories': _categories(reads.shell, reads.products, fixed ?? term),
+    'categories': _categories(
+      reads.shell,
+      reads.products,
+      fixed ?? term,
+      withOutOfStock: withOutOfStock,
+    ),
+    'brands': _brands(
+      reads.products,
+      fixed ?? term,
+      tenantId: tenantId,
+      withOutOfStock: withOutOfStock,
+    ),
   };
 }
 
@@ -210,11 +227,16 @@ List<Map<String, Object?>> _items(
 /// below it: counting its whole branch put the broadest first («shimano» →
 /// Componentes 58 above Shifters 14). Between equal counts, the one that
 /// holds them itself comes first.
+///
+/// With «Incluir agotados» ([withOutOfStock]) a category counts what is out
+/// of stock too, so its link keeps the search and `stock=all`: until
+/// 2026-12-04 «Llantas 18» for «weinmann» opened the 9 in stock.
 List<Map<String, Object?>> _categories(
   StorefrontShell shell,
   CatalogReads products,
-  String term,
-) {
+  String term, {
+  required bool withOutOfStock,
+}) {
   final words = _words(term);
   if (words.isEmpty) return const [];
   // 2: the name holds every word; 1: some; 0: none.
@@ -281,15 +303,138 @@ List<Map<String, Object?>> _categories(
           null => '',
         },
         'count': category.count,
-        'path': category.match == 2
+        'path': category.match == 2 && !withOutOfStock
             ? shell.categoryPath(category.id)
             : Uri(
                 path: shell.categoryPath(category.id),
-                queryParameters: {'q': term},
+                queryParameters: {
+                  'q': term,
+                  if (withOutOfStock) 'stock': 'all',
+                },
               ).toString(),
       },
   ];
 }
+
+/// Whose the products found are (2026-12-04, the owner with «weinmann» in
+/// the box: «que encuentre la marca en sí… que uno pueda seleccionar la
+/// marca y te lleve a todos los productos de esa marca»), from the same read
+/// as the categories, with each brand's logo from «Inventario › Marcas».
+///
+/// A brand the words name comes alone, the one they name whole first, and
+/// leads to its own page, `/productos?brand=<id>`, the one the menu «Marcas»
+/// opens («weinmann» → Weinmann, «rock shox» → RockShox: the words joined
+/// are the start of its name joined). Named among other words («llanta
+/// weinmann») it leads to itself filtered by the search. When the words
+/// name none, the brands with most products found come, up to
+/// [searchSuggestedBrands], each filtered by the search («casco» → Radical
+/// Mountain 5, Xcool 3, Smith 2). A word that only joins others never names
+/// a brand («con» is not Continental), and what no shopper knows as a brand
+/// (`isPublicProductBrand`: «Genérico», a country, the supplier) is never
+/// offered. With «Incluir agotados» every link keeps the search and
+/// `stock=all`, as its count includes what is out of stock.
+List<Map<String, Object?>> _brands(
+  CatalogReads products,
+  String term, {
+  required String tenantId,
+  required bool withOutOfStock,
+}) {
+  final words = [
+    for (final word in _words(term))
+      if (!_joiningWords.contains(word)) word,
+  ];
+  if (words.isEmpty) return const [];
+  final typed = words.join();
+  // 2: the name holds every word, or the words joined start it joined;
+  // 1: it holds some; 0: none.
+  int named(String name) {
+    final theirs = _words(name, singular: false);
+    if (theirs.join().startsWith(typed)) return 2;
+    final hits = words
+        .where((word) => theirs.any((their) => their.startsWith(word)))
+        .length;
+    return hits == words.length ? 2 : (hits > 0 ? 1 : 0);
+  }
+
+  final ranked =
+      [
+        for (final row in rowsOf(products.facets))
+          if (row['facet_key'] == 'brand' &&
+              (row['value_id'] ?? '').toString().isNotEmpty)
+            if ((row['value_label'] ?? '').toString().trim() case final name
+                when isPublicProductBrand(name))
+              if ((row['item_count'] as num?)?.toInt() ?? 0 case final count
+                  when count > 0)
+                (
+                  id: row['value_id'].toString(),
+                  name: name,
+                  logo: (row['value_image'] ?? '').toString().trim(),
+                  count: count,
+                  match: named(name),
+                ),
+      ]..sort((a, b) {
+        final byMatch = b.match.compareTo(a.match);
+        if (byMatch != 0) return byMatch;
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0
+            ? byCount
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  final offered = ranked.any((brand) => brand.match > 0)
+      ? ranked.where((brand) => brand.match > 0)
+      : ranked;
+  return [
+    for (final brand in offered)
+      if (_brandPath(
+            brand.id,
+            search: brand.match == 2 && !withOutOfStock ? '' : term,
+            withOutOfStock: withOutOfStock,
+          )
+          case final path?)
+        {
+          'name': brand.name,
+          'count': brand.count,
+          'path': path,
+          // The badge's ground is the logo itself, as the menu's
+          // (`menuBrandBadge`): a logo drawn on a box of color fills it.
+          if (cssImageUrl(brand.logo) case final ground?) ...{
+            'logo': brand.logo,
+            'ground': ground,
+          },
+          'initials': websiteMenuBrandInitials(brand.name),
+        },
+  ].take(searchSuggestedBrands).toList();
+}
+
+/// The catalog filtered by one brand, as its filter writes it
+/// (`WebsiteCatalogQuery`, the menu's `/productos?brand=<id>`), or null for
+/// an id that is no brand's.
+String? _brandPath(
+  String id, {
+  required String search,
+  required bool withOutOfStock,
+}) {
+  try {
+    return Uri(
+      path: '/productos',
+      queryParameters: WebsiteCatalogQuery(
+        searchQuery: search,
+        brandIds: [id],
+        stock: withOutOfStock ? WebsiteCatalogStockFilter.all : null,
+      ).toQueryParameters(),
+    ).toString();
+  } on ArgumentError {
+    return null;
+  }
+}
+
+/// The words that only join others: they ask nothing of the search
+/// (`get_public_products_without_inventory_reservations`, and
+/// `searchOverlayScript` does not mark them), so they name no brand.
+const _joiningWords = {
+  'de', 'del', 'la', 'las', 'el', 'los', 'lo', 'para', 'con', 'en', 'un', //
+  'una', 'unos', 'unas', 'por', 'al', 'mi', 'su', 'que',
+};
 
 /// The words of [text] without accents or case; a searched word loses a
 /// plural «s» so it is the start of the singular too.

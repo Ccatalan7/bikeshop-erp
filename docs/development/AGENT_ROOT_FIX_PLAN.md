@@ -210,6 +210,17 @@ no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
 
 ### Cerrado
 
+- 2026-12-04 · La corrección del buscador juzgaba una palabra con una regla
+  más estricta que la búsqueda: «rock shox» se buscaba como «lock shoe» y no
+  encontraba nada (reclamo del dueño) → `20261204233000`: no se corrige lo
+  que la búsqueda encuentra y dos palabras de la tienda escritas juntas se
+  separan. En vivo «rock shox» 0 → 17; la batería de 161 búsquedas de
+  cliente, sin cambios. Mismo vicio en la caja, arreglado en el código (llega
+  con la próxima publicación de la tienda): lo que no encontraba nada se decía y se anotaba en
+  «Búsquedas» con la palabra corregida, que nunca coincidía con lo escrito, y
+  esas búsquedas no llegaban nunca a la lista del dueño
+  (`docs/wiki/sitio-web/paginas/catalogo-y-fichas.md`, «Lo que la búsqueda
+  encuentra no se corrige»).
 - 2026-12-04 · El ERP dependía de Gemini (sin saldo, y el dueño no lo quiere)
   → el asistente con Claude Opus 5.5 y Sonnet 5.5 (con caché de prompt),
   `gemini-proxy` sólo con Claude, productos sin huellas y la llave de Gemini

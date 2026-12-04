@@ -565,21 +565,25 @@ class _FakeReads implements PublicReads {
   @override
   Future<String?> searchCorrection(String term) async => corrections[term];
 
-  /// The box's category counts asked for, and with «Incluir agotados» or not.
-  final categoryCountReads = <({String term, bool includeOutOfStock})>[];
+  /// The box's category and brand counts asked for, and with «Incluir
+  /// agotados» or not.
+  final facetCountReads = <({String term, bool includeOutOfStock})>[];
 
-  /// The category rows of [facets]; none at all fails, like a cut read.
+  /// The category and brand rows of [facets]; none at all fails, like a cut
+  /// read.
   @override
-  Future<List<Object?>> searchCategoryCounts(
+  Future<List<Object?>> searchFacetCounts(
     String term, {
     required bool includeOutOfStock,
   }) async {
-    categoryCountReads.add((term: term, includeOutOfStock: includeOutOfStock));
+    facetCountReads.add((term: term, includeOutOfStock: includeOutOfStock));
     final rows = facets;
     if (rows == null) throw StateError('categories unavailable');
     return [
       for (final row in rows)
-        if (row is Map && row['facet_key'] == 'category') row,
+        if (row is Map &&
+            (row['facet_key'] == 'category' || row['facet_key'] == 'brand'))
+          row,
     ];
   }
 
@@ -12248,7 +12252,7 @@ void main() {
         reads.catalogRequests.map((r) => (r.services, r.limit, r.facets)),
         [(false, 6, false), (true, 3, false)],
       );
-      expect(reads.categoryCountReads, [
+      expect(reads.facetCountReads, [
         (term: 'horquilla', includeOutOfStock: false),
       ]);
     });
@@ -12269,6 +12273,140 @@ void main() {
           'path': '/productos/categoria/horquillas?q=suntour',
         },
       ]);
+    });
+
+    // 2026-12-04, the owner with «weinmann» in the box: «que encuentre la
+    // marca en sí… que uno pueda seleccionar la marca y te lleve a todos los
+    // productos de esa marca».
+    const suntour = 'b0000000-0000-4000-8000-000000000001';
+    const rockShox = 'b0000000-0000-4000-8000-000000000002';
+    const generic = 'b0000000-0000-4000-8000-000000000003';
+    const radical = 'b0000000-0000-4000-8000-000000000004';
+    const brandFacets = <Object?>[
+      {'facet_key': 'category', 'value_id': _child, 'item_count': 12},
+      {
+        'facet_key': 'brand',
+        'value_id': suntour,
+        'value_label': 'Suntour',
+        'value_image': 'https://example.invalid/suntour.png',
+        'item_count': 9,
+      },
+      {
+        'facet_key': 'brand',
+        'value_id': rockShox,
+        'value_label': 'RockShox',
+        'item_count': 2,
+      },
+      {
+        'facet_key': 'brand',
+        'value_id': radical,
+        'value_label': 'Radical Mountain',
+        'item_count': 3,
+      },
+      {
+        'facet_key': 'brand',
+        'value_id': generic,
+        'value_label': 'Genérico',
+        'item_count': 7,
+      },
+    ];
+    Future<Map> searched(String query) async =>
+        jsonDecode(
+              await (await _get(
+                _SearchReads(products: products, facets: brandFacets),
+                '/buscar?$query',
+              )).readAsString(),
+            )
+            as Map;
+
+    test('a brand the words name leads to all its products, with its '
+        'logo', () async {
+      expect((await searched('q=suntour'))['brands'], [
+        {
+          'name': 'Suntour',
+          'count': 9,
+          'path': '/productos?brand=$suntour',
+          'logo': 'https://example.invalid/suntour.png',
+          'ground': 'url("https://example.invalid/suntour.png")',
+          'initials': 'S',
+        },
+      ]);
+      // Written apart, as the owner did («rock shox»), it is still the
+      // brand the store writes together.
+      expect(
+        ((await searched('q=rock%20shox'))['brands'] as List).map(
+          (b) => (b['name'], b['path']),
+        ),
+        [('RockShox', '/productos?brand=$rockShox')],
+      );
+      // Named among other words, it is that brand within the search.
+      expect(
+        ((await searched('q=horquilla%20suntour'))['brands'] as List)
+            .single['path'],
+        '/productos?q=horquilla+suntour&brand=$suntour',
+      );
+    });
+
+    test('with no brand named, the brands of what is found, filtered by the '
+        'search; never one that is no brand', () async {
+      final json = await searched('q=horquilla');
+      final brands = (json['brands'] as List).cast<Map>();
+      expect(brands.map((b) => (b['name'], b['count'], b['path'])), [
+        ('Suntour', 9, '/productos?q=horquilla&brand=$suntour'),
+        ('Radical Mountain', 3, '/productos?q=horquilla&brand=$radical'),
+        ('RockShox', 2, '/productos?q=horquilla&brand=$rockShox'),
+      ]);
+      // A brand with no logo shows its initials.
+      expect(brands[1].containsKey('logo'), isFalse);
+      expect(brands[1]['initials'], 'RM');
+      // A word that only joins others names no brand: «con» is not
+      // Continental, which would then hide the others.
+      final joined = jsonDecode(
+        await (await _get(
+          _SearchReads(
+            products: products,
+            facets: const [
+              {
+                'facet_key': 'brand',
+                'value_id': suntour,
+                'value_label': 'Continental',
+                'item_count': 4,
+              },
+              {
+                'facet_key': 'brand',
+                'value_id': rockShox,
+                'value_label': 'Maxxis',
+                'item_count': 6,
+              },
+            ],
+          ),
+          '/buscar?q=neumatico%20con%20camara',
+        )).readAsString(),
+      ) as Map;
+      expect((joined['brands'] as List).map((b) => b['name']), [
+        'Maxxis',
+        'Continental',
+      ]);
+    });
+
+    test('«Incluir agotados» keeps the search and stock=all in each category '
+        'and brand, as their counts include it', () async {
+      final json = await searched('q=suntour&stock=all');
+      expect(
+        (json['categories'] as List).single['path'],
+        '/productos/categoria/horquillas?q=suntour&stock=all',
+      );
+      expect(
+        (json['brands'] as List).single['path'],
+        '/productos?q=suntour&brand=$suntour&stock=all',
+      );
+      // «Horquillas» is named by «horquilla»: without «Incluir agotados» it
+      // leads to its page as before; with it, to the search there.
+      expect(
+        ((await searched('q=horquilla&stock=all'))['categories'] as List)
+            .single['path'],
+        '/productos/categoria/horquillas?q=horquilla&stock=all',
+      );
     });
 
     test('a category counts what its page lists, the unpublished categories '
@@ -12371,7 +12509,7 @@ void main() {
       ]);
       expect(json['all'], '/productos?q=horquilla&stock=all');
       // Its categories count what it lists, the out of stock too.
-      expect(reads.categoryCountReads.single.includeOutOfStock, isTrue);
+      expect(reads.facetCountReads.single.includeOutOfStock, isTrue);
 
       final plain = _SearchReads(products: products, facets: facets);
       await _get(plain, '/buscar?q=horquilla');

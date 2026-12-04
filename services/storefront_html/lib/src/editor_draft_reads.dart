@@ -362,10 +362,10 @@ class EditorDraftReads implements PublicReads {
       _saved.searchCorrection(term);
 
   @override
-  Future<List<Object?>> searchCategoryCounts(
+  Future<List<Object?>> searchFacetCounts(
     String term, {
     required bool includeOutOfStock,
-  }) => _saved.searchCategoryCounts(term, includeOutOfStock: includeOutOfStock);
+  }) => _saved.searchFacetCounts(term, includeOutOfStock: includeOutOfStock);
 
   static Never _never() =>
       throw StateError('The editor\'s draft draws no customer page.');

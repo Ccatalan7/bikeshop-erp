@@ -7,7 +7,8 @@ import 'material_icons.dart';
 /// The header's search (2026-10-24): the magnifier opens a box over the page,
 /// which blurs behind it. The box suggests while the visitor types
 /// (`/buscar?q=`, [searchOverlayScript]): the categories where the products
-/// are, the products with their photo and price, the workshop's services,
+/// are and their brands, with each brand's logo (2026-12-04), the products
+/// with their photo and price, the workshop's services,
 /// and «Ver todos» to `/productos?q=`. With nothing typed it shows the
 /// visitor's recent searches and the header's own categories. It brings
 /// back the Flutter store's search, which the move to HTML had turned into
@@ -211,6 +212,11 @@ const searchOverlayCss = '''
 .srch-chip svg{color:#94a3b8}
 .srch-cat b{font:600 12px/1 var(--body);color:var(--on-variant);font-variant-numeric:tabular-nums}
 .srch-chip:hover,.srch-chip.on,.srch-cat:hover,.srch-cat.on{border-color:var(--ink);background:#f8fafc}
+.srch-brands .srch-cat{gap:9px;min-height:40px;padding-left:5px}
+.srch-logo{flex:none;position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:38px;height:28px;border-radius:999px;background:#fff var(--logo,none) 0 0/25600% 25600% no-repeat;overflow:hidden}
+.srch-logo::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(15 23 42 / .1);pointer-events:none}
+.srch-logo img{display:block;flex:none;width:34px;height:34px;object-fit:contain}
+.srch-logo i{font:600 11px/1 var(--head);font-style:normal;letter-spacing:.04em;color:#1e293b}
 .srch-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:16px;padding:7px 24px;color:var(--ink);text-decoration:none}
 .srch-item:hover,.srch-item.on{background:color-mix(in srgb,var(--ink) 4%,#fff)}
 .srch-item.on{box-shadow:inset 3px 0 var(--primary)}
@@ -244,17 +250,22 @@ a.srch-more{text-decoration:none}
 .srch.calm .srch-res .srch-in{animation:none}
 @keyframes srch-in{from{opacity:0;transform:translateY(6px)}}
 @media (min-width:860px){
-.srch-res.two{display:grid;grid-template-columns:minmax(0,1fr) 304px;grid-template-rows:auto 1fr;grid-template-areas:"prod cats" "prod serv"}
+.srch-res.two{display:grid;grid-template-columns:minmax(0,1fr) 304px;grid-template-rows:auto auto 1fr;grid-template-areas:"prod cats" "prod brands" "prod serv"}
 .two>.srch-prod{grid-area:prod;border-top:0}
 .two>.srch-catsec{grid-area:cats}
+.two>.srch-brandsec{grid-area:brands}
 .two>.srch-serv{grid-area:serv}
-.two>.srch-catsec,.two>.srch-serv{border-left:1px solid var(--line);background:color-mix(in srgb,var(--ink) 2.5%,#fff)}
+.two>.srch-catsec,.two>.srch-brandsec,.two>.srch-serv{border-left:1px solid var(--line);background:color-mix(in srgb,var(--ink) 2.5%,#fff)}
 .two>.srch-catsec{border-top:0}
 .two>.srch-serv:not(:only-child){border-top:1px solid var(--line)}
 .two .srch-cats{flex-direction:column;gap:0;padding:0}
 .two .srch-cat{justify-content:space-between;min-height:40px;padding:0 24px;border:0;border-radius:0;background:none;font-size:15px;white-space:normal}
 .two .srch-cat:hover,.two .srch-cat.on{background:color-mix(in srgb,var(--ink) 5%,#fff)}
 .two .srch-cat.on{box-shadow:inset 3px 0 var(--primary)}
+.two .srch-brands .srch-cat{justify-content:flex-start;gap:14px;min-height:52px}
+.two .srch-brands .srch-cat b{margin-left:auto}
+.two .srch-logo{width:48px;height:32px;border-radius:8px}
+.two .srch-logo img{width:40px;height:40px}
 .two .srch-serv .srch-item{grid-template-columns:40px minmax(0,1fr);align-items:start;gap:12px;padding-block:8px}
 .two .srch-serv .srch-tile{grid-row:span 2;width:40px;height:40px}
 .two .srch-serv .srch-name{font-size:14px}
@@ -416,18 +427,32 @@ const searchOverlayScript = r'''
       '<span class="srch-side">' + (p.price ? '<span class="srch-price">' + esc(p.price) + '</span>' : '') + (p.out ? '<span class="srch-out">Agotado</span>' : '') + '</span></a>';
   }
 
+  // A brand's badge, as the menu «Marcas» draws it: the logo on its own
+  // ground, or the initials of a brand with none.
+  function badge(b) {
+    return '<span class="srch-logo"' + (b.ground ? ' style="--logo:' + esc(b.ground) + '"' : '') + ' data-initials="' + esc(b.initials || '') + '">' +
+      (b.logo ? '<img src="' + esc(b.logo) + '" alt="" decoding="async">' : '<i>' + esc(b.initials || '') + '</i>') + '</span>';
+  }
+
   // A refined list replaces the one shown without entering again.
   function results(d) {
     root.classList.toggle('calm', !!body.querySelector('.srch-res'));
     // What the search looked for instead of a misspelt word, and how many
     // more are out of stock while «Incluir agotados» is off (2026-10-28).
-    var q = d.fixed || d.q, i = 0, cats = '', prods = '', servs = '', html,
+    var q = d.fixed || d.q, i = 0, cats = '', brands = '', prods = '', servs = '', html,
       more = (out && !out.checked && d.agotados) || 0,
       fixed = d.fixed ? '<p class="srch-fixed srch-in">Resultados para «<b>' + esc(d.fixed) + '</b>»</p>' : '';
     if (d.categories && d.categories.length) {
       cats = '<section class="srch-sec srch-catsec"><p class="srch-head">Categorías</p><div class="srch-cats">';
       d.categories.forEach(function (c) { cats += '<a class="srch-cat srch-in" style="--i:' + (i++) + '" role="option" href="' + esc(c.path) + '"><span>' + marked(c.name, q) + '</span><b>' + c.count + '</b></a>'; });
       cats += '</div></section>';
+    }
+    // Whose they are (2026-12-04): the brand the words name leads to all its
+    // products.
+    if (d.brands && d.brands.length) {
+      brands = '<section class="srch-sec srch-brandsec"><p class="srch-head">Marcas</p><div class="srch-cats srch-brands">';
+      d.brands.forEach(function (b) { brands += '<a class="srch-cat srch-in" style="--i:' + (i++) + '" role="option" href="' + esc(b.path) + '">' + badge(b) + '<span>' + marked(b.name, q) + '</span><b>' + b.count + '</b></a>'; });
+      brands += '</div></section>';
     }
     if (d.products && d.products.length) {
       prods = '<section class="srch-sec srch-prod"><p class="srch-head">Productos</p>';
@@ -445,7 +470,11 @@ const searchOverlayScript = r'''
     }
     clearTimeout(missTimer);
     shownEmpty = null;
-    if (!cats && !prods && !servs) {
+    if (!cats && !brands && !prods && !servs) {
+      // Nothing found: said, and kept for «Búsquedas», as it was typed. The
+      // correction found nothing either, and until 2026-12-04 the box
+      // answered «No encontramos «lock shoe»» to «rock shox».
+      q = d.q;
       shownEmpty = q;
       missTimer = setTimeout(function () { if (input.value.trim() === q) miss(q); }, 1500);
       var wa = document.querySelector('a[href*="wa.me/"], a[href*="api.whatsapp.com"]'), waHref = '';
@@ -471,7 +500,7 @@ const searchOverlayScript = r'''
       live.textContent = 'Sin resultados para ' + q;
     } else {
       // On a wide box the products take the left and the rest the right.
-      html = fixed + '<div class="srch-res' + (prods && (cats || servs) ? ' two' : '') + '">' + cats + prods + servs + '</div>';
+      html = fixed + '<div class="srch-res' + (prods && (cats || brands || servs) ? ' two' : '') + '">' + cats + brands + prods + servs + '</div>';
       live.textContent = (d.total === 1 ? '1 producto' : (d.total || 0) + ' productos') + ' para ' + q;
     }
     if (d.total > 0) html += '<a class="srch-all" role="option" href="' + esc(d.all) + '" data-all><span>Ver ' + (d.total === 1 ? 'el producto' : 'los ' + d.total + ' productos') + ' para «' + esc(q) + '»</span>' + (icons.go || '') + '</a>';
@@ -609,8 +638,11 @@ const searchOverlayScript = r'''
     input.focus();
   });
   body.addEventListener('error', function (e) {
-    var t = e.target;
-    if (t && t.tagName === 'IMG' && t.parentNode) t.parentNode.innerHTML = icons.bike || '';
+    var t = e.target, at = t && t.parentNode;
+    if (!t || t.tagName !== 'IMG' || !at) return;
+    // A brand's logo that does not load leaves its initials on white.
+    if (at.classList.contains('srch-logo')) { at.style.removeProperty('--logo'); at.innerHTML = '<i>' + esc(at.dataset.initials || '') + '</i>'; }
+    else at.innerHTML = icons.bike || '';
   }, true);
   form.addEventListener('submit', function (e) {
     var q = input.value.trim();

@@ -902,7 +902,7 @@ void main() {
                 'maxQuantity': 2,
               },
             };
-          case 'get_public_search_category_counts_v1':
+          case 'get_public_search_facet_counts_v1':
           case 'get_public_products_faceted_v2':
             answer = const <Object?>[];
           default:
@@ -950,9 +950,9 @@ void main() {
         ),
       );
       expect(args['get_public_products_faceted_v2']?['p_group_models'], isTrue);
-      await reads.searchCategoryCounts('rodillera', includeOutOfStock: false);
+      await reads.searchFacetCounts('rodillera', includeOutOfStock: false);
       expect(
-        args['get_public_search_category_counts_v1']?['p_group_models'],
+        args['get_public_search_facet_counts_v1']?['p_group_models'],
         isTrue,
       );
     });

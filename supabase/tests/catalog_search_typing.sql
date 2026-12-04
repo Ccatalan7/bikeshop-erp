@@ -101,7 +101,21 @@ insert into public.products (
    'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Accesorios', null, null),
   ('7a9e0000-0000-4000-8000-000000000125', '7a9e0000-0000-4000-8000-000000000001',
    'Pedal aluminio MTB 9/16 (par)', null, 'NU-125', 15000, 5000, 19,
-   'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Plataformas', null, null);
+   'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Plataformas', null, null),
+  -- A brand written together, and the words one letter away that took its
+  -- place: «rock shox» was searched as «lock shoe» (20261204233000).
+  ('7a9e0000-0000-4000-8000-000000000126', '7a9e0000-0000-4000-8000-000000000001',
+   'Horquilla RockShox Lyrik Ultimate 29 Boost', null, 'NU-126', 900000, 500000, 19,
+   'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Horquillas', 'RockShox', null),
+  ('7a9e0000-0000-4000-8000-000000000127', '7a9e0000-0000-4000-8000-000000000001',
+   'Candado de cable Lock 12 mm', null, 'NU-127', 9000, 3000, 19,
+   'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Candados', null, null),
+  ('7a9e0000-0000-4000-8000-000000000128', '7a9e0000-0000-4000-8000-000000000001',
+   'Zapatilla Shoe MTB plana', null, 'NU-128', 60000, 30000, 19,
+   'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Zapatillas', null, null),
+  ('7a9e0000-0000-4000-8000-000000000129', '7a9e0000-0000-4000-8000-000000000001',
+   'Bicicleta Royal Baby Freestyle aro 16', null, 'NU-129', 149990, 90000, 19,
+   'product', false, 'inventory', true, 2, 2, true, true, true, 'exact', 'Bicicletas', 'Royal Baby', null);
 
 set local session_replication_role = origin;
 
@@ -221,6 +235,22 @@ select ok(
   and public.get_public_search_correction_v1('7a9e0000-0000-4000-8000-000000000001', 'camara 2') is null
   and public.get_public_search_correction_v1('7a9e0000-0000-4000-8000-000000000001', 'taller') is null,
   'nothing when the words are the store''s, begin one, are numbers or a service word');
+-- A word the search finds as it is typed is no typo (20261204233000): the
+-- owner's «rock shox» became «lock shoe» and found nothing.
+select is(
+  public.get_public_search_correction_v1('7a9e0000-0000-4000-8000-000000000001', 'rock shox'),
+  null, '«rock shox» is not corrected: «rockshox» starts with «rock» and ends with «shox»');
+select is(pg_temp.found('rock shox'), array['NU-126'], '«rock shox» finds the RockShox fork');
+select is(pg_temp.found('rock-shox lyrik'), array['NU-126'], 'and «rock-shox lyrik» too');
+select is(pg_temp.found('rockshox'), array['NU-126'], '«rockshox» as the store writes it');
+select is(
+  public.get_public_search_correction_v1('7a9e0000-0000-4000-8000-000000000001', 'royalbaby'),
+  'royal baby', 'two store words typed together are parted');
+select is(pg_temp.found('royalbaby'), array['NU-129'], '«royalbaby» finds the Royal Baby');
+select is(
+  public.get_public_search_correction_v1('7a9e0000-0000-4000-8000-000000000001', 'Lokc'),
+  'lock', 'a typo is still corrected');
+
 select ok(
   has_function_privilege('anon', 'public.get_public_search_correction_v1(uuid,text)', 'execute')
   and not has_table_privilege('anon', 'public.catalog_search_words', 'select')

@@ -1445,7 +1445,10 @@ En el ERP, **«Búsquedas»** del catálogo de la tienda (`?tab=searches`):
 de…» (elige el grupo, o uno nuevo, y dice cuántos productos encuentra ahora) e
 «Ignorar» con deshacer; «Palabras del buscador» muestra los 94 grupos con su
 nombre con tildes (`label`, `080000`), sus palabras compartidas y las propias
-de la tienda, que son las únicas que se quitan. Funciones:
+de la tienda, que son las únicas que se quitan. Hasta el 2026-12-04 la caja no
+anotaba una búsqueda que la corrección cambió y que igual no encontró nada:
+comparaba la palabra corregida con lo escrito en la caja, que nunca eran
+iguales (abajo). Funciones:
 `catalog_search_misses_v1`, `catalog_search_vocabulary_v1`,
 `catalog_search_add_words_v1` (un grupo se encuentra por su clave exacta,
 `cinta_llanta`, antes de leer el texto como un grupo nuevo),
@@ -1455,6 +1458,78 @@ abrirlo el 2026-10-24 la lista estaba vacía: se llena cuando se publique el
 servidor HTML. Una búsqueda vacía del catálogo ahora dice «No encontramos
 «…»», ofrece «Buscar en los agotados» si la tienda lo permite y «Preguntar por
 WhatsApp» con «Hola, busqué «…» en la tienda y no lo encontré. ¿Lo tienen?».
+
+**Lo que la búsqueda encuentra no se corrige (2026-12-04, `20261204233000` en
+producción `[Prod 2026-12-04]`).** El dueño escribió «rock shox» en la caja y
+recibió «No encontramos «lock shoe»» («broder, que mierda es esto??????»); lo
+mismo «rock-shox» y «rock shox lyrik». La tienda escribe la marca junta
+(RockShox), así que «rock» y «shox» solas no son palabras de la tienda
+(`catalog_search_words`), y la corrección (`catalog_search_correct_v1`) las
+cambió por la más listada a una letra: «lock» y «shoe». La búsqueda misma sí
+las encontraba: una palabra calza donde una palabra del producto empieza con
+ella o, desde cuatro letras, termina con ella (`catalog_search_has_word_v1`),
+y «rockshox» empieza con «rock» y termina con «shox». **La causa:** la
+corrección juzgaba una palabra con una regla más estricta que la que usa la
+búsqueda para encontrarla (igual a una palabra de la tienda o, sólo la
+última, su comienzo). Ahora:
+
+- **Es error de tipeo sólo lo que la búsqueda no encontraría:** ninguna
+  palabra de la tienda empieza con ella, ninguna termina con ella (sola o con
+  «s» o «es») y ninguna empieza con su singular (`catalog_search_alt_v1`).
+  «weinman» encuentra Weinmann.
+- **Dos palabras de la tienda escritas juntas se separan:** la primera parte
+  es una palabra de la tienda y la segunda empieza una, de tres letras o más
+  cada una; gana el par más listado. «royalbaby» es «royal baby»,
+  «radicalmountain» «radical mountain», «frenodisco» «freno disco».
+- Lo demás, como antes («kasco» → casco, «pastiyas» → pastillas, «maxis» →
+  maxxis).
+
+Ensayado sólo-lectura contra las 1.898 palabras de producción con 74
+búsquedas, y la corrección vieja contra la nueva en las 161 de la batería de
+cliente: ninguna de la batería cambió. En vivo: «rock shox» 0 → 17
+productos, «rock-shox» 0 → 17, «rock shox lyrik» 0 → 2; «royalbaby» da los 5
+Royal Baby `[Prod 2026-12-04]`. Prueba: `supabase/tests/catalog_search_typing.sql`
+(49 de 49 en la forma de producción). **La caja dice lo escrito cuando no
+encuentra nada** (`search_overlay_view.dart`, publicado con la tienda): una
+corrección que tampoco encuentra nada («fox float» → «fox flat») mostraba
+«No encontramos «fox flat»», preguntaba por WhatsApp por la palabra
+corregida y no anotaba la búsqueda en «Búsquedas»; ahora dice «No
+encontramos «fox float»», pregunta por eso y lo anota.
+
+**Las marcas de lo encontrado (2026-12-04, `20261204234000` en producción
+`[Prod 2026-12-04]`; la caja, con la tienda).** El dueño, con «weinmann» en
+la caja: «al lado sale categoría de llantas… eso está bien, pero quiero que
+también… encuentre la marca en sí… que uno pueda seleccionar la marca y te
+lleve a todos los productos de esa marca». Bosquejado primero en el lienzo
+«Buscador de la tienda: Marcas» (WSuDi2yiwQAyZb74iz8hiU: escritorio «rock
+shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
+
+- **Una sola lectura cuenta categorías y marcas:**
+  `get_public_search_facet_counts_v1(tienda, término, agotados, modelos)`
+  devuelve, para lo mismo que lista la búsqueda (con stock o con «Incluir
+  agotados», más lo que se vende a pedido), cuántos hay por categoría activa
+  y por marca activa de la tienda o global, con el nombre y el logo de
+  «Inventario › Marcas». `get_public_search_category_counts_v1` queda como
+  una vista de ella para el servidor que aún la pide. Medido sólo-lectura:
+  8 búsquedas en 3,1 s juntas.
+- **Bajo «Categorías», «Marcas»** (`_brands` de `search_suggestions.dart`):
+  la marca que nombran las palabras va sola y lleva a su página,
+  `/productos?brand=<id>` («Productos / RockShox», la misma del menú
+  «Marcas»): «weinmann» → Weinmann 9, «rock shox» → RockShox 17 (las palabras
+  juntas empiezan su nombre junto). Nombrada entre otras («llanta weinmann»)
+  lleva a esa marca dentro de la búsqueda. Si no nombran ninguna, las cuatro
+  con más productos encontrados, cada una dentro de la búsqueda («horquilla»
+  → RockShox 16; «casco» → Radical Mountain 5, Xcool 3, Smith 2). Una palabra
+  que sólo une («con») no nombra marcas, y lo que no es marca para un
+  cliente (`isPublicProductBrand`: «Genérico», el país, el distribuidor) no
+  sale. Al tocar RockShox se abren sus 17, el número que decía la caja.
+- **El logo como en el menú:** insignia con el logo sobre su propio fondo
+  (`--logo`, el pixel de arriba a la izquierda, como `menuBrandBadge`), de
+  48 × 32 en la columna del escritorio y en píldora de 38 × 28 en el
+  teléfono; sin logo, las iniciales; un logo que no carga deja las iniciales.
+- **Con «Incluir agotados» los enlaces conservan la búsqueda y `stock=all`:**
+  cada categoría y marca cuenta los agotados, y hasta el 2026-12-04 «Llantas
+  18» de «weinmann» abría las 9 con stock.
 
 ## Trampas
 
@@ -1526,8 +1601,11 @@ WhatsApp» con «Hola, busqué «…» en la tienda y no lo encontré. ¿Lo tien
   producto»), `get_public_products_faceted_v2`,
   `get_public_product_facets_v2`, `get_public_product_category_counts`,
   `search_public_products`, `get_public_featured_products`, y
-  `get_public_search_category_counts_v1` (`20261029230000`): las categorías
-  de la caja del buscador, con el mismo universo que el filtro de categoría.
+  `get_public_search_facet_counts_v1` (`20261204234000`): las categorías y
+  las marcas de la caja del buscador, con el mismo universo que el filtro de
+  categoría (`get_public_search_category_counts_v1`, `20261029230000`, lee
+  de ella). La corrección de palabras: `catalog_search_correct_v1`
+  (`20261204233000`), que la tienda ve con `get_public_search_correction_v1`.
   Los valores
   técnicos de los filtros salen de
   `spec_public_facet_values_compute_internal_v1(tienda, productos)` (interna;

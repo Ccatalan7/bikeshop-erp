@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-search-brands-and-typed-words",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "title": "Marcas en el buscador de la tienda",
+  "summary": "En vinabike.cl el buscador muestra, bajo las categorías, las marcas de lo encontrado con su logo, y la marca escrita lleva a todos sus productos. «rock shox» ya no se busca como «lock shoe».",
+  "items": [
+    "Bajo «Categorías», «Marcas» con el logo de cada una: la marca que se escribe lleva a todos sus productos.",
+    "Una marca escrita separada o junta («rock shox», «royalbaby») ya no se cambia por otras palabras.",
+    "Sin resultados, la caja dice lo que se escribió, y categorías y marcas respetan «Incluir agotados»."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/search_suggestions.dart",
+      "sha256": "733b3b92a7696f81488dc515a237d932368768b7bc81bbff9c0356ee0271b6b1"
+    },
+    {
+      "path": "services/storefront_html/lib/src/search_overlay_view.dart",
+      "sha256": "8dca617001bc992933db6cb029d4aebbe452628e6de64ca461cb5f233b1c2207"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "b775a149e38990716d907cdeceeee145f027f7f10a046a7f06fc081841e9ff60"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_reads.dart",
+      "sha256": "790759272760c12953abf50637e0172ff964b0a480c395d5cbe43a75e2b6bd74"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "92f288ad5161131c084b7e87706031d0452722772125c4ca45efbf90189bbcf1"
+    },
+    {
+      "path": "supabase/migrations/20261204233000_catalog_search_keeps_what_it_finds.sql",
+      "sha256": "4ceaf48997cf9e8221321ac7f5f2d2af839371292209fcbe00fe2dcbdf188cb5"
+    },
+    {
+      "path": "supabase/migrations/20261204234000_public_search_brand_counts.sql",
+      "sha256": "045115fd5b809e141c22096a723eadaff2e03e0a7e7516b681776b961f4237d6"
+    }
+  ]
+}

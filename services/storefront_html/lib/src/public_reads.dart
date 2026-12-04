@@ -469,11 +469,14 @@ abstract interface class PublicReads {
   /// «kasco» is «casco»), or null when it looked for what was typed.
   Future<String?> searchCorrection(String term);
 
-  /// How many products [term] lists in each active category, as facet rows
-  /// (`facet_key` `category`, `value_id`, `item_count`), from
-  /// `get_public_search_category_counts_v1` (2026-10-29): the same numbers
-  /// as the catalog's category facet without computing its other filters.
-  Future<List<Object?>> searchCategoryCounts(
+  /// Where and whose the products [term] lists are, as facet rows: how many
+  /// in each active category (`facet_key` `category`, `value_id`,
+  /// `item_count`) and of each active brand (`facet_key` `brand`, its name in
+  /// `value_label` and its logo in `value_image`), from
+  /// `get_public_search_facet_counts_v1` (2026-12-04; the categories alone
+  /// since 2026-10-29): the catalog's own numbers without computing its
+  /// other filters.
+  Future<List<Object?>> searchFacetCounts(
     String term, {
     required bool includeOutOfStock,
   });
@@ -1854,11 +1857,11 @@ class SupabasePublicReads implements PublicReads {
   }
 
   @override
-  Future<List<Object?>> searchCategoryCounts(
+  Future<List<Object?>> searchFacetCounts(
     String term, {
     required bool includeOutOfStock,
   }) async {
-    final rows = await _rpc('get_public_search_category_counts_v1', {
+    final rows = await _rpc('get_public_search_facet_counts_v1', {
       'p_tenant_id': config.tenantId,
       'p_search_term': term,
       'p_include_out_of_stock': includeOutOfStock,
@@ -1866,10 +1869,14 @@ class SupabasePublicReads implements PublicReads {
     });
     return [
       for (final row in rows is List ? rows : const [])
-        if (row is Map && row['category_id'] != null)
+        if (row is Map &&
+            row['value_id'] != null &&
+            (row['facet_key'] == 'category' || row['facet_key'] == 'brand'))
           {
-            'facet_key': 'category',
-            'value_id': row['category_id'].toString(),
+            'facet_key': row['facet_key'],
+            'value_id': row['value_id'].toString(),
+            if (row['value_label'] != null) 'value_label': row['value_label'],
+            if (row['value_image'] != null) 'value_image': row['value_image'],
             'item_count': row['item_count'],
           },
     ];
