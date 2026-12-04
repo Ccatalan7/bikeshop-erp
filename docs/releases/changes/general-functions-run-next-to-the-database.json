@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "general-functions-run-next-to-the-database",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Correo más rápido lejos del taller",
+  "summary": "Desde un equipo lejos de Chile, cada consulta del correo del ERP tarda cerca de la mitad. El correo, el asistente y las demás funciones del ERP ahora hacen su trabajo junto a la base de datos y no cerca del equipo que las pide.",
+  "items": [
+    "Desde un equipo lejos de Chile, cada consulta del correo del ERP tarda cerca de la mitad: su trabajo se hace junto a la base de datos y no cerca del equipo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/network/resilient_http_client.dart",
+      "sha256": "165871a6e909709cee329b5a7cab3fc1da3a0a03b4c5d90f6ecbf3450c3b3a93"
+    },
+    {
+      "path": "lib/shared/services/network/network_resilience.dart",
+      "sha256": "687f79314e86746e406126f9c57b92a020a9de58bb23bdcc9cfe9537c6b77b64"
+    },
+    {
+      "path": "lib/shared/services/supabase_functions_region.dart",
+      "sha256": "be9a66eebeb64360707aba31e395de513ed411f9f91c184a9d8311f266512bba"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "ac534548ebc959c23467223fc9e39cc4677d7402349db078c869e8f90c52142d"
+    }
+  ]
+}

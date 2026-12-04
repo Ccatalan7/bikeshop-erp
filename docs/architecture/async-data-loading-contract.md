@@ -850,9 +850,86 @@ muestra el sistema y el aviso en vivo crea el suyo. Antes era casi imposible
 cierra dándole a los dos el mismo identificador de notificación, en la
 función del push y en la app; no se hizo en esta ronda.
 
+**Un aviso no es una lectura: se junta por fila (2026-12-04, tarde).** La
+primera tarde con avisos reales, un guardado de un trabajo eran 163 pedidos en
+diez segundos desde el equipo que guardaba, y en cada equipo que sólo miraba
+el mismo trabajo se releyó 42 veces en veinte segundos. Tres causas, cada una
+en su dueño:
+
+- **La base avisaba la misma fila varias veces** (seis del trabajo y cuatro de
+  su bici en un guardado). Ya no repite el mismo aviso dentro de una
+  transacción (`20261204130000`, `AGENT_DATABASE_CONTRACT.md` «Un cambio, un
+  aviso»).
+- **Cada aviso era una lectura completa.** Quien relee una fila al llegar su
+  aviso lo pide por `KeyedCoalescedReads` (`lib/shared/utils/coalesced_read.dart`):
+  una lectura por fila a la vez, y los avisos que llegan mientras tanto son
+  una sola lectura más. El aviso del trabajo y el de su factura piden la
+  misma fila y se juntan. Un trabajo que ya no se encuentra al releerlo
+  (archivado) sale de la lista: antes seguía a la vista en los otros equipos
+  hasta su próxima carga completa.
+- **Una carga reemplazada seguía leyendo.** Varias `_loadData` esperaban la
+  misma lectura de trabajos y, al llegar, cada una pedía sus acompañantes (7
+  pedidos de insumos por carga, doce cargas). El permiso de publicar se mira
+  **después de cada espera**, también antes de leer lo que sigue: una carga
+  reemplazada no lee nada más.
+
+**El equipo que guarda relee lo que escribió, no la lista (2026-12-04).**
+Después de un guardado de líneas se botaban las tres listas —664 trabajos,
+575 bicis y 614 bicis de trabajos, 2,3 MB, con 20 trabajos activos— y la
+tabla las bajaba de nuevo para enterarse de lo que le pasó a uno. Ahora
+`_afterJobLineWrite` relee ese trabajo (por la misma lectura por fila que
+piden los avisos, que así se juntan con ella) y sus bicis con su ficha, antes
+de que el guardado vuelva. Lo que no se puede releer se bota como antes, y
+sin saber qué trabajo fue se botan las tres: no queda como verdad una lista
+que no se confirmó.
+
+La lista queda al día; lo que cada pantalla calcula aparte (la atención de
+insumos, las líneas compactas de la tabla) lo recarga la pantalla que hizo el
+guardado. La tabla ya lo hacía al volver del formulario, en sus tres caminos
+(editor con ruta, panel partido y formulario en línea del teléfono); antes,
+además, lo traía de paso la recarga completa. Una pantalla que sólo mira
+nunca recargó esos acompañantes con un aviso: el servicio avisa «algo
+cambió», no qué trabajo.
+
+**Una carga completa en camino no es más nueva que una fila releída
+(2026-12-04).** La carga completa lee todo en un instante y publica uno o dos
+segundos después. Dos reglas, las dos en `BikeshopService` y cada una con su
+prueba en `test/unit/workshop_job_refresh_test.dart`:
+
+- **Un guardado propio le quita el permiso de publicar** a la carga que venía
+  en camino (`detach`): pudo leer antes del guardado y publicar después,
+  encima de lo releído. Quien la esperaba recibe la cancelación de siempre
+  (`AuthorityScopeChangedException`) y la pide de nuevo. Es lo que pasaba al
+  botar la lista, sin botarla.
+- **Lo que un aviso —o el recibo de un comando— cambió mientras la carga
+  venía en camino se pide de nuevo cuando la carga publica**
+  (`_RowsChangedDuringLoad`). Sin eso la fila vieja quedaba a la vista hasta
+  el próximo aviso de esa misma fila; en un tablero que nadie toca, sin
+  plazo. Un aviso anterior a la carga no se relee: la carga empezó después y
+  ya lo trae. Una fila que al releerla ya no existe sale de la lista.
+
+Lo que sigue pendiente ahí: crear un trabajo todavía bota la lista
+(`createJobWithLines`); las listas vencen cada 5 minutos y se bajan enteras
+(664 trabajos para 20 activos); y los demás servicios que mezclan carga
+completa con relectura por fila no tienen la segunda regla ni se han medido.
+
+**Una función corre al lado de la base (2026-12-04).** Supabase corre una
+función del borde en la región más cercana a quien la llama, y casi todo lo
+que hace una función es hablar con la base. Desde un equipo lejos de la
+región, las del correo tardaban 1,5 a 2 segundos. El cliente HTTP del ERP
+pide la región de la base para **toda** función (`pinFunctionsRegion`, como
+parámetro `forceFunctionRegion`): una llamada nueva no necesita nada. No va
+como encabezado `x-region` porque la mayoría de las funciones no lo acepta
+del navegador y en la web el pedido no saldría. El asistente arma su propia
+dirección y lo pide ahí mismo.
+
 La regresión es `test/unit/table_changes_broadcast_contract_test.dart`: cuenta
 los `onPostgresChanges` y los `.stream()` que quedan, y exige que cada tabla
 que la app escucha esté en la lista de la migración y al revés.
+`workshop_job_refresh_test.dart` hace correr el servicio del taller contra un
+servidor que cuenta lo que se le pide (seis avisos, dos lecturas), y
+`workshop_board_reads_contract_test.dart` exige que los avisos pasen por la
+lectura por fila y que una carga reemplazada no lea sus acompañantes.
 `tenant_table_changes_test.dart` cubre el orden de entrega, la relectura con
 RLS, la vuelta de un corte (qué se pregunta, cuándo se relee y cuándo no) y
 el respaldo. `tenant_broadcast_hub_test.dart` cubre el camino entero desde el

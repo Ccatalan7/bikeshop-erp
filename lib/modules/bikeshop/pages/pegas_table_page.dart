@@ -1286,6 +1286,13 @@ class _PegasTablePageState extends State<PegasTablePage>
         _bikeshopService.getAllJobBikes(), // Single query for all job bikes
       ]);
 
+      // Varias cargas esperan la misma lectura de trabajos. Cuando llega,
+      // sólo la más nueva pide lo que sigue: las otras leían la atención de
+      // insumos de todos los trabajos (7 pedidos) y sus líneas para botarlas.
+      // El 2026-12-04 un guardado dejó doce cargas así: 84 pedidos en seis
+      // segundos.
+      if (ticket.isSuperseded) return;
+
       final jobs = results[0] as List<MechanicJob>;
       final customers = results[1] as List<Customer>;
       final bikes = results[2] as List<Bike>;

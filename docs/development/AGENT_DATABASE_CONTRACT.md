@@ -3701,12 +3701,16 @@ bash scripts/db/query.sh production --file supabase/manual_checks/diagnostics/no
 **Lo que esto no arregla, y sigue.**
 
 - Menos avisos no es una sola lectura: el aviso del trabajo y el de su
-  factura siguen siendo dos, y la app lee una vez por aviso. Juntar las
-  lecturas de una misma fila es el cambio siguiente de la app.
-- El equipo que **guarda** relee el tablero entero: los 664 trabajos, las
+  factura siguen siendo dos. La app junta las lecturas de una misma fila
+  (`KeyedCoalescedReads`, desde la versión siguiente a la 1.0.72;
+  `docs/architecture/async-data-loading-contract.md`).
+- El equipo que **guardaba** releía el tablero entero: los 664 trabajos, las
   575 bicis y las 614 bicis de trabajos (2,3 MB de JSON) para enterarse de lo
-  que le pasó a uno; sólo 20 trabajos estaban activos ese día.
-  `_afterJobLineWrite` bota las tres listas. Es el arreglo siguiente.
+  que le pasó a uno; sólo 20 trabajos estaban activos ese día. Desde la
+  versión siguiente a la 1.0.72 `_afterJobLineWrite` relee ese trabajo y sus
+  bicis (`docs/architecture/async-data-loading-contract.md`). Sigue igual al
+  **crear** un trabajo, y las listas todavía vencen cada 5 minutos y se bajan
+  enteras.
 - Un guardado rehace la memoria de la bici desde la app con unos 20 pedidos
   seguidos (`_clearDerivedBikeMemoryForJob` y lo que sigue): 2 a 3 segundos
   desde el taller, y sin transacción. Va a un solo comando del servidor.

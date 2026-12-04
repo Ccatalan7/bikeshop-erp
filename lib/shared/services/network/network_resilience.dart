@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 
+import '../supabase_functions_region.dart';
 import 'connection_status.dart';
 import 'resilient_http_client.dart';
 import 'stage_aware_sender_stub.dart'
@@ -22,10 +23,14 @@ StageAwareSender createPlatformStageAwareSender() =>
 ///
 /// La sonda pide `/auth/v1/health`: no toca la base, responde en milisegundos
 /// y basta para saber que el servidor volvió a estar al alcance.
+///
+/// Toda función que el ERP llame corre en [functionsRegion], al lado de la
+/// base (`supabase_functions_region.dart`).
 ResilientHttpClient createErpHttpClient({
   required String supabaseUrl,
   required String apiKey,
   ConnectionStatus? status,
+  String? functionsRegion = kSupabaseFunctionsRegion,
 }) {
   final sender = createPlatformStageAwareSender();
   final connection = status ?? ConnectionStatus.instance;
@@ -46,5 +51,9 @@ ResilientHttpClient createErpHttpClient({
       return false;
     }
   };
-  return ResilientHttpClient(sender: sender, status: connection);
+  return ResilientHttpClient(
+    sender: sender,
+    status: connection,
+    functionsRegion: functionsRegion,
+  );
 }

@@ -864,4 +864,92 @@ void main() {
       expect(journal.pendingCount, 0);
     });
   });
+
+  group('las funciones corren al lado de la base', () {
+    // 2026-12-04: una función corre en la región más cercana a quien la
+    // llama. Desde un equipo lejos de la región, las del correo corrían a un
+    // continente de la base: 1,5 a 2 segundos cada una, 247 veces en tres
+    // horas. Doce llamadas lo pedían una por una; ahora lo pide el cliente.
+    const region = 'sa-east-1';
+
+    test('una función sale pidiendo la región de la base', () {
+      final pinned = pinFunctionsRegion(
+        Uri.parse('$_base/functions/v1/zoho-oauth'),
+        region,
+      );
+      expect(pinned.path, '/functions/v1/zoho-oauth');
+      expect(pinned.queryParameters, {'forceFunctionRegion': region});
+    });
+
+    test('conserva lo que la dirección ya traía', () {
+      final pinned = pinFunctionsRegion(
+        Uri.parse('$_base/functions/v1/whatsapp-media?id=7&part=a&part=b'),
+        region,
+      );
+      expect(pinned.queryParametersAll, {
+        'id': ['7'],
+        'part': ['a', 'b'],
+        'forceFunctionRegion': [region],
+      });
+    });
+
+    test('no toca lo que no es una función, ni la que ya dice dónde', () {
+      final rest = Uri.parse('$_base/rest/v1/mechanic_jobs?select=*');
+      expect(pinFunctionsRegion(rest, region), rest);
+
+      final auth = Uri.parse('$_base/auth/v1/token?grant_type=refresh_token');
+      expect(pinFunctionsRegion(auth, region), auth);
+
+      final chosen = Uri.parse(
+        '$_base/functions/v1/weather?forceFunctionRegion=us-east-1',
+      );
+      expect(pinFunctionsRegion(chosen, region), chosen);
+
+      final function = Uri.parse('$_base/functions/v1/zoho-oauth');
+      expect(pinFunctionsRegion(function, null), function);
+      expect(pinFunctionsRegion(function, ''), function);
+    });
+
+    test('el cliente del ERP lo pide en cada intento, y sólo a las funciones',
+        () async {
+      final sender = _ScriptedSender([_ok(503), _ok(), _ok()]);
+      final http = ResilientHttpClient(
+        sender: sender,
+        status: status,
+        journal: journal,
+        delay: (_) async {},
+        functionsRegion: region,
+      );
+
+      await http.send(_post('/functions/v1/zoho-oauth', {'action': 'status'}));
+      await http.send(_request('GET', '/rest/v1/email_accounts?select=id'));
+
+      expect(
+        [for (final request in sender.sent) request.url.toString()],
+        [
+          '$_base/functions/v1/zoho-oauth?forceFunctionRegion=$region',
+          '$_base/functions/v1/zoho-oauth?forceFunctionRegion=$region',
+          '$_base/rest/v1/email_accounts?select=id',
+        ],
+      );
+    });
+
+    test('el cliente que arma el ERP trae la región de la base', () {
+      final erp = createErpHttpClient(
+        supabaseUrl: _base,
+        apiKey: 'llave-publica',
+        status: status,
+      );
+      addTearDown(erp.close);
+      expect(erp.functionsRegion, 'sa-east-1');
+    });
+
+    test('sin región, un cliente manda lo que le pidieron', () async {
+      final sender = _ScriptedSender([_ok()]);
+      await client(sender)
+          .send(_post('/functions/v1/zoho-oauth', {'action': 'status'}));
+      expect(
+          sender.sent.single.url.toString(), '$_base/functions/v1/zoho-oauth');
+    });
+  });
 }

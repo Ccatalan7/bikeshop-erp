@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/config/supabase_config.dart';
+import '../../../shared/services/supabase_functions_region.dart';
 import '../models/ai_agent_gateway_contracts.dart';
 
 const int _maxGatewayResponseBytes = 128 * 1024;
@@ -227,10 +228,14 @@ Uri _gatewayEndpoint(String rawBaseUrl) {
   if (base.scheme != 'https' && !(local && base.scheme == 'http')) {
     throw ArgumentError('Supabase URL must use HTTPS.');
   }
+  // Al lado de la base: el asistente lee de ella en cada herramienta, y este
+  // cliente no pasa por el del ERP, que lo pide para las demás funciones.
   return base.replace(
     path:
         '${base.path.replaceFirst(RegExp(r'/$'), '')}/functions/v1/ai-agent-gateway',
-    query: null,
+    queryParameters: const {
+      kSupabaseFunctionsRegionParameter: kSupabaseFunctionsRegion,
+    },
     fragment: null,
   );
 }

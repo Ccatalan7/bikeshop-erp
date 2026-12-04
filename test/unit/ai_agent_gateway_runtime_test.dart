@@ -324,7 +324,9 @@ void main() {
     expect(response, isA<Map>());
     expect(
       captured.url.toString(),
-      'https://project.supabase.co/functions/v1/ai-agent-gateway',
+      // Al lado de la base: el asistente lee de ella en cada herramienta.
+      'https://project.supabase.co/functions/v1/ai-agent-gateway'
+      '?forceFunctionRegion=sa-east-1',
     );
     expect(captured.headers['authorization'], 'Bearer caller-jwt');
     expect(captured.headers['apikey'], 'public-project-key');

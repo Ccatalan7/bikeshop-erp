@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../supabase_functions_region.dart';
 import 'connection_status.dart';
 import 'operation_identity.dart';
 import 'request_safety.dart';
@@ -61,6 +62,35 @@ class ResilientHttpPolicy {
   }
 }
 
+/// La dirección con que sale un pedido a una función del borde: con la región
+/// donde tiene que correr, salvo que ya la diga.
+///
+/// **Por qué existe (2026-12-04).** Una función corre en la región más cercana
+/// a quien la llama, no a la base, y casi todo lo que hace una función es
+/// leer y escribir en la base. Desde un equipo lejos de la región,
+/// `zoho-oauth` y `gmail-oauth` corrían a un continente de la base: cada
+/// lectura suya eran 250 a 350 ms, y la función entera 1,5 a 2 segundos, 247
+/// veces en tres horas. Doce llamadas ya lo arreglaban una por una con el
+/// encabezado `x-region`; las otras treinta y ocho no. Aquí vale para todas,
+/// las de hoy y las que vengan.
+///
+/// Va como parámetro de la dirección y no como encabezado: la mayoría de las
+/// funciones no lista `x-region` entre los encabezados que acepta del
+/// navegador, y en la web del ERP el pedido no saldría.
+Uri pinFunctionsRegion(Uri url, String? region) {
+  if (region == null || region.isEmpty) return url;
+  if (!url.path.startsWith('/functions/v1/')) return url;
+  if (url.queryParameters.containsKey(kSupabaseFunctionsRegionParameter)) {
+    return url;
+  }
+  return url.replace(
+    queryParameters: {
+      ...url.queryParametersAll,
+      kSupabaseFunctionsRegionParameter: [region],
+    },
+  );
+}
+
 /// El cliente HTTP de todo el ERP: tiempo límite, reintentos seguros y la
 /// bandeja de lo que no llegó.
 ///
@@ -82,12 +112,17 @@ class ResilientHttpPolicy {
 ///
 /// [ConnectionStatus] se entera de cada resultado: es lo que dice «Sin
 /// conexión · reintentando» y «Guardando… la conexión está lenta».
+///
+/// Con [functionsRegion], cada pedido a una función sale pidiendo esa región
+/// ([pinFunctionsRegion]). La bandeja y la clasificación siguen viendo la
+/// dirección que pidió quien llamó.
 class ResilientHttpClient extends http.BaseClient {
   ResilientHttpClient({
     required StageAwareSender sender,
     ConnectionStatus? status,
     UnsavedChangesJournal? journal,
     this.policy = const ResilientHttpPolicy(),
+    this.functionsRegion,
     Future<void> Function(Duration delay)? delay,
     math.Random? random,
   })  : _sender = sender,
@@ -100,6 +135,10 @@ class ResilientHttpClient extends http.BaseClient {
   final ConnectionStatus? _status;
   final UnsavedChangesJournal? _journal;
   final ResilientHttpPolicy policy;
+
+  /// La región donde corren las funciones que este cliente llama. Null: donde
+  /// Supabase decida (la más cercana a quien llama).
+  final String? functionsRegion;
   final Future<void> Function(Duration delay) _delay;
   final math.Random _random;
 
@@ -155,7 +194,10 @@ class ResilientHttpClient extends http.BaseClient {
     try {
       while (true) {
         attempt += 1;
-        final outgoing = body == null ? request : _copy(request, body);
+        // Un cuerpo que no se guardó en memoria sale tal cual, una vez: su
+        // dirección no se puede cambiar sin volver a armarlo.
+        final outgoing =
+            body == null ? request : _copy(request, body, functionsRegion);
         try {
           if (debugSimulatingOffline) {
             throw TransportFailure(
@@ -281,8 +323,15 @@ class ResilientHttpClient extends http.BaseClient {
     return request.finalize().toBytes();
   }
 
-  static http.Request _copy(http.BaseRequest original, List<int> body) {
-    final copy = http.Request(original.method, original.url)
+  static http.Request _copy(
+    http.BaseRequest original,
+    List<int> body,
+    String? functionsRegion,
+  ) {
+    final copy = http.Request(
+      original.method,
+      pinFunctionsRegion(original.url, functionsRegion),
+    )
       ..followRedirects = original.followRedirects
       ..maxRedirects = original.maxRedirects
       ..persistentConnection = original.persistentConnection;

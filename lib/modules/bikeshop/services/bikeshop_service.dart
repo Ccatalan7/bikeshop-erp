@@ -8,6 +8,7 @@ import '../../../shared/services/database_service.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
+import '../../../shared/utils/coalesced_read.dart';
 import '../models/bikeshop_models.dart';
 import 'bike_technical_fact_patch.dart';
 import 'job_attachments.dart';
@@ -89,6 +90,63 @@ class BikeshopService extends ChangeNotifier {
   int _realtimeSetupSerial = 0;
   Timer? _notifyDebounceTimer;
 
+  /// Un trabajo se relee de a una vez, lleguen los avisos que lleguen
+  /// (2026-12-04). Un guardado escribe la fila del trabajo varias veces y su
+  /// factura otras tantas, y cada aviso leía el trabajo entero con sus
+  /// proyecciones: un equipo que sólo miraba leyó el mismo trabajo 42 veces
+  /// en veinte segundos. Ahora son dos lecturas por ráfaga: la que estaba en
+  /// camino y una más, que ya ve todo lo que cambió.
+  late final KeyedCoalescedReads<String> _jobRefreshes =
+      KeyedCoalescedReads<String>((jobId) async {
+    final lease = _cacheScope.capture();
+    if (lease == null) return;
+    if (!await _fetchAndUpdateJob(jobId, lease)) {
+      throw const _JobNotReadException();
+    }
+  });
+
+  /// Un aviso pide la lectura y no espera su resultado: si falla, la lista
+  /// sigue con lo que tenía y el aviso siguiente la pide otra vez.
+  void _refreshJobOnNotice(String jobId) {
+    unawaited(_jobRefreshes.request(jobId).catchError((Object _) {}));
+  }
+
+  /// Lo mismo para una bici de un trabajo.
+  late final KeyedCoalescedReads<String> _jobBikeRefreshes =
+      KeyedCoalescedReads<String>((jobBikeId) async {
+    final lease = _cacheScope.capture();
+    if (lease == null) return;
+    await _fetchAndUpdateJobBike(jobBikeId, lease);
+  });
+
+  /// Lo que una lectura por fila —o el recibo de un comando— dejó en la lista
+  /// mientras su carga completa venía en camino (2026-12-04). Esa carga leyó
+  /// todo en un instante y publica uno o dos segundos después: la fila que
+  /// trae puede ser más vieja que la que ya estaba, y la pisaba. Quedaba así
+  /// hasta el próximo aviso de esa fila; en una tabla que nadie toca, sin
+  /// plazo. Al publicar la carga, esas filas se piden de nuevo.
+  final _RowsChangedDuringLoad _jobsChangedDuringLoad =
+      _RowsChangedDuringLoad();
+  final _RowsChangedDuringLoad _jobBikesChangedDuringLoad =
+      _RowsChangedDuringLoad();
+
+  /// Lo que hace un aviso de la base sobre un trabajo, para probarlo sin
+  /// socket.
+  @visibleForTesting
+  Future<void> refreshJobAsANoticeWould(String jobId) =>
+      _jobRefreshes.request(jobId).catchError((Object _) {});
+
+  /// Lo mismo para el aviso de una bici de un trabajo.
+  @visibleForTesting
+  Future<void> refreshJobBikeAsANoticeWould(String jobBikeId) =>
+      _jobBikeRefreshes.request(jobBikeId);
+
+  /// Lo que hace el servicio después de un guardado de líneas escrito, para
+  /// probarlo sin la bandeja.
+  @visibleForTesting
+  Future<void> refreshAfterJobLineWrite(String? jobId) =>
+      _afterJobLineWrite(jobId);
+
   // ============================================================
   // CACHING - Avoid refetching on every page navigation
   // ============================================================
@@ -162,6 +220,7 @@ class BikeshopService extends ChangeNotifier {
   }
 
   void _upsertJobBikeInCache(MechanicJobBike jobBike) {
+    _jobBikesChangedDuringLoad.note(jobBike.id);
     if (_cachedAllJobBikes == null) return;
 
     final emptyJobIds = <String>[];
@@ -182,6 +241,7 @@ class BikeshopService extends ChangeNotifier {
   }
 
   void _removeJobBikeFromCache(String jobBikeId, {String? jobId}) {
+    _jobBikesChangedDuringLoad.note(jobBikeId);
     if (_cachedAllJobBikes == null) return;
 
     if (jobId != null) {
@@ -761,7 +821,7 @@ class BikeshopService extends ChangeNotifier {
       ),
       followUps: followUps,
     );
-    return _jobLineSaveResult(run);
+    return await _jobLineSaveResult(run);
   }
 
   /// Respalda [first] y, detrás, [followUps] en la bandeja del equipo sin
@@ -890,10 +950,11 @@ class BikeshopService extends ChangeNotifier {
       if (receipt is! Map) return null;
       final result =
           JobLineSaveResult.fromJson(Map<String, dynamic>.from(receipt));
-      _afterJobLineWrite();
+      // El recibo no dice de qué trabajo es: se botan las listas.
+      await _afterJobLineWrite(null);
       return result;
     }
-    return _jobLineSaveResult(run);
+    return await _jobLineSaveResult(run);
   }
 
   /// Los guardados de líneas de [jobId] que siguen en la bandeja del equipo,
@@ -908,11 +969,11 @@ class BikeshopService extends ChangeNotifier {
     ];
   }
 
-  JobLineSaveResult _jobLineSaveResult(WorkshopCommandRun run) {
+  Future<JobLineSaveResult> _jobLineSaveResult(WorkshopCommandRun run) async {
     final response = run.response;
     if (run.outcome.wrote && response != null) {
       final result = JobLineSaveResult.fromJson(response);
-      _afterJobLineWrite();
+      await _afterJobLineWrite(run.command.jobId);
       return result;
     }
     if (run.outcome == WorkshopCommandOutcome.offline) {
@@ -927,12 +988,121 @@ class BikeshopService extends ChangeNotifier {
     );
   }
 
-  void _afterJobLineWrite() {
-    invalidateBikesCache();
-    invalidateJobsCache();
-    // El comando también escribe las bicis del trabajo.
-    invalidateJobBikesCache();
+  /// Lo que un guardado de líneas de [jobId] dejó viejo se lee de nuevo antes
+  /// de que el guardado vuelva: ese trabajo y sus bicis.
+  ///
+  /// **Por qué (2026-12-04).** Aquí se botaban las tres listas —664 trabajos,
+  /// 575 bicis y 614 bicis de trabajos, 2,3 MB de JSON ese día, con 20
+  /// trabajos activos— para enterarse de lo que le pasó a uno, y la tabla las
+  /// bajaba de nuevo en cada guardado. Con la lista botada, además, el cambio
+  /// de estado que seguía tampoco podía aplicarse sobre ella y la volvía a
+  /// botar a media carga.
+  ///
+  /// Lo que no se puede leer de nuevo se bota como antes: no queda como
+  /// verdad una lista que no se confirmó. Sin [jobId] se botan las tres.
+  ///
+  /// Una carga completa que venía en camino pudo leer antes de este guardado
+  /// y publicar después, encima de lo que aquí se relee: deja de poder
+  /// publicar, igual que cuando se botaban las listas. Quien la esperaba la
+  /// pide de nuevo.
+  Future<void> _afterJobLineWrite(String? jobId) async {
+    final lease = _cacheScope.capture();
+    if (jobId == null || jobId.isEmpty || lease == null) {
+      invalidateBikesCache();
+      invalidateJobsCache();
+      invalidateJobBikesCache();
+      if (!_isDisposed) notifyListeners();
+      return;
+    }
+    _jobsLoad.detach();
+    _bikesLoad.detach();
+    _jobBikesLoad.detach();
+    await Future.wait([
+      _rereadJobAfterWrite(jobId, lease),
+      // El comando también escribe las bicis del trabajo y su ficha.
+      _rereadJobBikesAfterWrite(jobId, lease),
+    ]);
     if (!_isDisposed) notifyListeners();
+  }
+
+  Future<void> _rereadJobAfterWrite(
+    String jobId,
+    AuthorityCacheLease lease,
+  ) async {
+    // Nadie tiene la lista: quien la pida la lee entera.
+    if (_cachedJobs == null) return;
+    try {
+      // Por la misma lectura que piden los avisos: los de este guardado
+      // llegan en este instante y se juntan con ella.
+      await _jobRefreshes.request(jobId);
+    } catch (_) {
+      if (_cacheScope.owns(lease)) invalidateJobsCache();
+    }
+  }
+
+  Future<void> _rereadJobBikesAfterWrite(
+    String jobId,
+    AuthorityCacheLease lease,
+  ) async {
+    if (_cachedAllJobBikes == null && _cachedBikes == null) return;
+    try {
+      final data = await Supabase.instance.client
+          .from('mechanic_job_bikes')
+          .select('''
+            *,
+            bike:bikes(*),
+            status:job_statuses(*)
+          ''')
+          .eq('tenant_id', lease.scope.tenantId)
+          .eq('job_id', jobId)
+          .order('order_index');
+      if (!_cacheScope.owns(lease)) return;
+
+      final jobBikes = [
+        for (final row in data as List)
+          MechanicJobBike.fromJson(Map<String, dynamic>.from(row as Map)),
+      ];
+      if (jobBikes.any((jobBike) => jobBike.tenantId != lease.scope.tenantId)) {
+        throw StateError(
+          'Job bike query returned data outside the authority tenant',
+        );
+      }
+
+      final cachedJobBikes = _cachedAllJobBikes;
+      if (cachedJobBikes != null) {
+        if (jobBikes.isEmpty) {
+          cachedJobBikes.remove(jobId);
+        } else {
+          cachedJobBikes[jobId] = jobBikes;
+        }
+      }
+
+      final cachedBikes = _cachedBikes;
+      if (cachedBikes != null) {
+        final bikes = List<Bike>.of(cachedBikes);
+        for (final jobBike in jobBikes) {
+          final bike = jobBike.bike;
+          if (bike == null || bike.id == null) continue;
+          final index = bikes.indexWhere((cached) => cached.id == bike.id);
+          if (index >= 0) {
+            bikes[index] = bike;
+          } else {
+            bikes.add(bike);
+          }
+        }
+        bikes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        _cachedBikes = bikes;
+      }
+    } catch (error) {
+      debugPrint(
+        '⚠️ [BikeshopService] Could not re-read the bikes of job $jobId: '
+        '$error',
+      );
+      if (_cacheScope.owns(lease)) {
+        invalidateJobBikesCache();
+        invalidateBikesCache();
+      }
+    }
   }
 
   Future<BikeAggregateSaveResult?> getBikeAggregateSaveOperation(
@@ -3428,16 +3598,28 @@ class BikeshopService extends ChangeNotifier {
       return jobs;
     }
 
-    return _jobsLoad.run(
-      load: (lease) => _loadJobs(
-        expectedTenantId: lease.scope.tenantId,
-      ),
+    var began = false;
+    final load = _jobsLoad.run(
+      load: (lease) {
+        began = true;
+        _jobsChangedDuringLoad.begin();
+        return _loadJobs(
+          expectedTenantId: lease.scope.tenantId,
+        );
+      },
       publish: (jobs, _) {
         _cachedJobs = jobs;
         _jobsCacheTime = DateTime.now();
         debugPrint('✅ [BikeshopService] Cached ${jobs.length} jobs');
+        // Lo que cambió mientras esta carga venía en camino pudo quedar
+        // pisado por la fila que ella leyó antes: se pide de nuevo.
+        for (final jobId in _jobsChangedDuringLoad.take()) {
+          _refreshJobOnNotice(jobId);
+        }
       },
     );
+    if (began) _jobsChangedDuringLoad.endWith(load);
+    return load;
   }
 
   Future<List<MechanicJob>> _loadJobs({
@@ -4744,8 +4926,11 @@ class BikeshopService extends ChangeNotifier {
         return _cloneJobBikesMap(_cachedAllJobBikes!);
       }
 
-      final result = await _jobBikesLoad.run(
+      var began = false;
+      final load = _jobBikesLoad.run(
         load: (lease) async {
+          began = true;
+          _jobBikesChangedDuringLoad.begin();
           final data = await Supabase.instance.client
               .from('mechanic_job_bikes')
               .select('''
@@ -4772,8 +4957,17 @@ class BikeshopService extends ChangeNotifier {
           }
           return grouped;
         },
-        publish: (jobBikes, _) => _cacheAllJobBikes(jobBikes),
+        publish: (jobBikes, _) {
+          _cacheAllJobBikes(jobBikes);
+          // Igual que la lista de trabajos: lo que cambió mientras esta
+          // carga venía en camino se pide de nuevo.
+          for (final jobBikeId in _jobBikesChangedDuringLoad.take()) {
+            unawaited(_jobBikeRefreshes.request(jobBikeId));
+          }
+        },
       );
+      if (began) _jobBikesChangedDuringLoad.endWith(load);
+      final result = await load;
       return _cloneJobBikesMap(result);
     } on AuthorityScopeChangedException {
       rethrow;
@@ -5215,6 +5409,12 @@ class BikeshopService extends ChangeNotifier {
     _realtimeSetupSerial++;
     _notifyDebounceTimer?.cancel();
     _invoiceNotifyDebounceTimer?.cancel();
+    // Lo que se estaba leyendo era de la autoridad anterior: termina, pero
+    // no publica (cada lectura comprueba su autoridad al volver).
+    _jobRefreshes.clear();
+    _jobBikeRefreshes.clear();
+    _jobsChangedDuringLoad.clear();
+    _jobBikesChangedDuringLoad.clear();
 
     if (jobsChannel != null) {
       unawaited(jobsChannel.unsubscribe());
@@ -5336,7 +5536,7 @@ class BikeshopService extends ChangeNotifier {
           if (!_recordMatchesLease(rawNew, lease)) return;
           final jobBikeId = rawNew['id']?.toString();
           if (jobBikeId != null && jobBikeId.isNotEmpty) {
-            unawaited(_fetchAndUpdateJobBike(jobBikeId, lease));
+            unawaited(_jobBikeRefreshes.request(jobBikeId));
           }
           break;
         case PostgresChangeEvent.delete:
@@ -5366,6 +5566,7 @@ class BikeshopService extends ChangeNotifier {
     String jobBikeId,
     AuthorityCacheLease lease,
   ) async {
+    _jobBikesChangedDuringLoad.note(jobBikeId);
     try {
       final data = await Supabase.instance.client
           .from('mechanic_job_bikes')
@@ -5381,11 +5582,19 @@ class BikeshopService extends ChangeNotifier {
           )
           .maybeSingle();
 
-      if (data == null ||
-          !_cacheScope.owns(lease) ||
-          data['tenant_id']?.toString() != lease.scope.tenantId) {
+      if (!_cacheScope.owns(lease)) return;
+      if (data == null) {
+        // Ya no existe: si una carga completa la trajo de vuelta, sale.
+        final cached = _cachedAllJobBikes?.values.any(
+              (jobBikes) => jobBikes.any((entry) => entry.id == jobBikeId),
+            ) ??
+            false;
+        if (!cached) return;
+        _removeJobBikeFromCache(jobBikeId);
+        if (mounted) _debouncedNotify();
         return;
       }
+      if (data['tenant_id']?.toString() != lease.scope.tenantId) return;
 
       final jobBike = MechanicJobBike.fromJson(data);
       _upsertJobBikeInCache(jobBike);
@@ -5416,8 +5625,8 @@ class BikeshopService extends ChangeNotifier {
           if (!_recordMatchesLease(rawNew, lease)) return;
           final jobId = rawNew['id']?.toString();
           if (jobId != null && jobId.isNotEmpty) {
-            // Fetch complete job with joined data (async, non-blocking)
-            unawaited(_fetchAndUpdateJob(jobId, lease));
+            // Se lee el trabajo completo, de a una lectura por trabajo.
+            _refreshJobOnNotice(jobId);
           }
           break;
         case PostgresChangeEvent.delete:
@@ -5441,11 +5650,18 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  /// Fetch a complete job with joined data and update the cache surgically
-  Future<void> _fetchAndUpdateJob(
+  /// Lee de nuevo un trabajo con sus proyecciones y lo deja en la lista.
+  /// Devuelve false sólo si no se pudo leer: la lista sigue con lo que tenía.
+  ///
+  /// Un trabajo que ya no se encuentra (archivado, borrado) sale de la
+  /// lista. Archivar es un cambio de la fila, no un borrado: antes llegaba el
+  /// aviso, la lectura no devolvía nada y el trabajo archivado seguía a la
+  /// vista en los otros equipos hasta su próxima carga completa.
+  Future<bool> _fetchAndUpdateJob(
     String jobId,
     AuthorityCacheLease lease,
   ) async {
+    _jobsChangedDuringLoad.note(jobId);
     try {
       // Fetch with job_status join only. Subject data is hydrated separately.
       final data = await Supabase.instance.client
@@ -5462,28 +5678,36 @@ class BikeshopService extends ChangeNotifier {
           .isFilter('deleted_at', null)
           .maybeSingle();
 
-      if (data != null &&
-          _cacheScope.owns(lease) &&
-          data['tenant_id']?.toString() == lease.scope.tenantId) {
-        final hydrated = await _hydrateJobOperationalProjections([
-          MechanicJob.fromJson(data),
-        ]);
-        if (!_cacheScope.owns(lease)) return;
-        final job = hydrated.first;
-        _surgicalUpdateJob(job);
-        debugPrint('🔧 [BikeshopService] Surgical update: ${job.jobNumber}');
-
-        if (!mounted) return;
-        notifyListeners();
+      if (!_cacheScope.owns(lease)) return true;
+      if (data == null) {
+        if (_cachedJobById(jobId) == null) return true;
+        _surgicalRemoveJob(jobId);
+        debugPrint('🔧 [BikeshopService] Surgical remove (gone): $jobId');
+        if (mounted) notifyListeners();
+        return true;
       }
+      if (data['tenant_id']?.toString() != lease.scope.tenantId) return true;
+
+      final hydrated = await _hydrateJobOperationalProjections([
+        MechanicJob.fromJson(data),
+      ]);
+      if (!_cacheScope.owns(lease)) return true;
+      final job = hydrated.first;
+      _surgicalUpdateJob(job);
+      debugPrint('🔧 [BikeshopService] Surgical update: ${job.jobNumber}');
+
+      if (mounted) notifyListeners();
+      return true;
     } catch (e) {
       debugPrint(
           '⚠️ [BikeshopService] Error fetching job for surgical update: $e');
+      return false;
     }
   }
 
   /// Surgically update or add a job in the cache without invalidating it
   void _surgicalUpdateJob(MechanicJob job) {
+    _jobsChangedDuringLoad.note(job.id);
     final cachedJobs = _cachedJobs;
     if (cachedJobs == null) return;
 
@@ -5527,6 +5751,7 @@ class BikeshopService extends ChangeNotifier {
 
   /// Surgically remove a job from the cache
   void _surgicalRemoveJob(String jobId) {
+    _jobsChangedDuringLoad.note(jobId);
     final cachedJobs = _cachedJobs;
     if (cachedJobs == null) return;
     _cachedJobs = removeMechanicJobCacheProjection(
@@ -5597,7 +5822,7 @@ class BikeshopService extends ChangeNotifier {
           if (jobId != null) {
             debugPrint(
                 '🔗 [BikeshopService] Invoice update linked to job $jobId - refreshing job...');
-            unawaited(_fetchAndUpdateJob(jobId, lease));
+            _refreshJobOnNotice(jobId);
           }
         }
       }
@@ -6077,4 +6302,52 @@ class BikeshopService extends ChangeNotifier {
     _detachRealtimeChannels();
     super.dispose();
   }
+}
+
+/// La lectura de un trabajo no se pudo hacer: quien la esperaba decide.
+class _JobNotReadException implements Exception {
+  const _JobNotReadException();
+}
+
+/// Las filas de una lista que cambiaron por otro camino mientras una carga
+/// completa de esa lista venía en camino.
+///
+/// La carga completa lee todo en un instante y publica uno o dos segundos
+/// después. Una fila que en ese rato se releyó sola —un aviso de la base, el
+/// recibo de un comando— puede ser más nueva que la que trae la carga. Quien
+/// publica la carga pide de nuevo las que [take] devuelve.
+class _RowsChangedDuringLoad {
+  int _loads = 0;
+  final Set<String> _ids = <String>{};
+
+  /// Empieza una carga completa.
+  void begin() {
+    if (_loads == 0) _ids.clear();
+    _loads++;
+  }
+
+  /// La carga [load] deja de estar en camino cuando termina, publique o no.
+  void endWith(Future<Object?> load) {
+    unawaited(
+      load.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+        if (_loads > 0) _loads--;
+      }),
+    );
+  }
+
+  /// La fila [id] cambió ahora: se anota si hay una carga en camino.
+  void note(String? id) {
+    if (id == null || id.isEmpty || _loads == 0) return;
+    _ids.add(id);
+  }
+
+  /// Las anotadas, que quedan olvidadas.
+  List<String> take() {
+    final ids = _ids.toList(growable: false);
+    _ids.clear();
+    return ids;
+  }
+
+  /// Olvida las anotadas: cambió quién mira.
+  void clear() => _ids.clear();
 }

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "workshop-board-reads-a-job-once",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La lista de trabajos pide menos al guardar",
+  "summary": "Guardar un trabajo ya no hace que el equipo vuelva a bajar la lista completa de trabajos y bicis: relee sólo ese trabajo. Los demás equipos lo actualizan con una o dos lecturas por cambio, y un trabajo archivado deja de verse sin recargar la lista.",
+  "items": [
+    "Al guardar un trabajo, el equipo que guarda relee sólo ese trabajo y sus bicis; antes volvía a bajar la lista completa de trabajos y bicis en cada guardado.",
+    "Los demás equipos releen el trabajo una o dos veces por cambio, no una por cada aviso, y un trabajo archivado desaparece de su lista sin recargarla.",
+    "Un trabajo que cambia justo mientras la lista se está cargando ya no queda a la vista con los datos de antes del cambio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "8cbca8d03e24b36d1bd24892a3d89b2c53a8a350cb58c1fbea592f7628105379"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "4586a8effd26dfe955ff3d6f3b62b68e6848021b621810204c9ebba2335c2a41"
+    },
+    {
+      "path": "lib/shared/utils/coalesced_read.dart",
+      "sha256": "7f2fec6580b4240c5f1e7332527d333e14665ca14eb7735a1edea29af6b6f87c"
+    }
+  ]
+}
