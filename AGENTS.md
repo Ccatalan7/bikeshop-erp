@@ -142,7 +142,9 @@
   anota ahí en la misma tarea y se arregla si cabe; nunca un caché, un límite
   o una máquina más grande encima. Un cambio grande o brusco se hace fuera del
   horario del taller en Chile, y publicar la app o la tienda sigue pidiendo la
-  palabra del dueño. El mismo archivo define la revisión periódica y lo que
+  palabra del dueño, salvo el arreglo de un problema que reportó su coworker,
+  que se publica solo (dueño, 2026-12-04; compuertas en §3 de ese archivo). El
+  mismo archivo define la revisión periódica y lo que
   hace un modelo nuevo en su primera sesión.
 - For an implementation that will ship, author its reviewed release change in
   `docs/releases/changes/` alongside the verified source. Follow

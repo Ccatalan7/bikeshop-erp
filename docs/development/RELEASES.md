@@ -229,7 +229,8 @@ que `publish_macos_update.sh` y `publish_android_workflow.mjs` terminen, y
 mientras corren no se edita ningún archivo del checkout.
 
 **Trabajar mientras corren los publicadores (2026-12-02).** El de Mac tarda
-unos 40 minutos y al final hace `git add -A`, commit y push
+entre 15 y 35 minutos (medido el 2026-12-04: 14 la 1.0.72 y 33 la 1.0.73,
+con Android a los 24; aquí decía «unos 40» y el dueño lo corrigió) y al final hace `git add -A`, commit y push
 (`publish_macos_update.sh`): lo que esté a medias en la carpeta sale con él.
 Con la 1.0.69 en vuelo, el presupuesto en dos toques se escribió, se probó y
 se desplegó desde `git worktree add --detach ../bikeshop-erp-<tema> HEAD`

@@ -78,7 +78,9 @@ raíz»: sin caché, límite, reloj más lento ni máquina más grande encima. L
 que encuentres se mide, se anota en `docs/development/AGENT_ROOT_FIX_PLAN.md`
 en la misma tarea y se arregla si cabe. Un cambio grande o brusco se hace
 fuera del horario del taller en Chile; publicar la app o la tienda sigue
-pidiendo la palabra del dueño. El dueño quiere agentes que encuentren las
+pidiendo la palabra del dueño, salvo el arreglo de un problema que reportó su
+coworker, que se publica solo (dueño, 2026-12-04; compuertas en §3 de ese
+archivo). El dueño quiere agentes que encuentren las
 fallas y las mejoras sin que él las señale: ese archivo dice cómo.
 
 ## Database work in one line
