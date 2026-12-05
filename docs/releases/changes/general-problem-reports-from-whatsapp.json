@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "general-problem-reports-from-whatsapp",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/reports/lib.mjs",
+      "sha256": "b581996e79a1f677348e1cf5e5b119fa7a0e301830f0d748d0bcfd1d9b8c53a9"
+    },
+    {
+      "path": "scripts/reports/report.mjs",
+      "sha256": "31351d4919648b0f4424f76ad8e23f6148750c4d8e70887acf20f97bbe4b2f00"
+    },
+    {
+      "path": "scripts/reports/watcher.mjs",
+      "sha256": "0cbd40eb7ea70f5ed167ea39313ba8a33717d8e18e7d2ccce89a435d9382b7a3"
+    },
+    {
+      "path": "scripts/reports/whatsapp_bridge.mjs",
+      "sha256": "96ea39f1e2099ef13519990400c2da3216d7c5ddfa802053dacd2be7b957fa9b"
+    },
+    {
+      "path": "scripts/reports/whatsapp_bridge.sh",
+      "sha256": "8ac1c43c5af09b691db6d521abc567ed30c82c07c6a24fd5663d546b3e67c2b4"
+    },
+    {
+      "path": "supabase/migrations/20261205110000_problem_report_from_whatsapp.sql",
+      "sha256": "26a73ba2d6fb99d954b141c3a77c5095e8b28053dc57508d36caf7e7d4cff688"
+    },
+    {
+      "path": "supabase/manual_checks/verification/20261205110000_problem_report_from_whatsapp.sql",
+      "sha256": "21879aa1398eb0ee32ac0e7221f90b725e54de81f6c7356390b0ff00a2958b46"
+    }
+  ]
+}
