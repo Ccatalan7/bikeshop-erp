@@ -88,6 +88,10 @@ class SilentAIAssistantUsageRepository implements AIAssistantUsageRepository {
       Future<ClaudeCreditStatus>.error(const AIAssistantUsageDenied());
 
   @override
+  Future<ClaudeCreditStatus> setWorkspaceCap(double? capUsd) =>
+      Future<ClaudeCreditStatus>.error(const AIAssistantUsageDenied());
+
+  @override
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async =>
       const <AIAssistantRunMeta>[];
 }

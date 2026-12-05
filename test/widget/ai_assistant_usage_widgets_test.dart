@@ -39,6 +39,12 @@ class _GatewayLikeEngine extends AIAssistantService
   Future<List<AIAssistantModelOption>> modelOptions() async =>
       const <AIAssistantModelOption>[
         AIAssistantModelOption(
+          choice: AIAssistantModelChoice.frontier,
+          model: 'claude-fable-5-2',
+          inputMicrousdPerMTok: 8000000,
+          outputMicrousdPerMTok: 40000000,
+        ),
+        AIAssistantModelOption(
           choice: AIAssistantModelChoice.deep,
           model: 'claude-opus-5-5',
           inputMicrousdPerMTok: 4000000,
@@ -49,6 +55,12 @@ class _GatewayLikeEngine extends AIAssistantService
           model: 'claude-sonnet-5-5',
           inputMicrousdPerMTok: 2000000,
           outputMicrousdPerMTok: 10000000,
+        ),
+        AIAssistantModelOption(
+          choice: AIAssistantModelChoice.light,
+          model: 'claude-haiku-5-5',
+          inputMicrousdPerMTok: 100000,
+          outputMicrousdPerMTok: 500000,
         ),
       ];
 
@@ -119,6 +131,14 @@ class _FakeUsage implements AIAssistantUsageRepository {
     int creditDay,
   ) async =>
       status;
+
+  final List<double?> caps = <double?>[];
+
+  @override
+  Future<ClaudeCreditStatus> setWorkspaceCap(double? capUsd) async {
+    caps.add(capUsd);
+    return status;
+  }
 
   @override
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async =>
@@ -363,6 +383,88 @@ void main() {
   });
 
   testWidgets(
+      'with the credit unknown, the meter says what is left of the cap '
+      'and the owner can write the cap', (tester) async {
+    final status = ClaudeCreditStatus.fromJson(<String, Object?>{
+      'configured': true,
+      'basis': 'unknown',
+      'countedSince': '2026-12-05T02:57:42Z',
+      'nextCreditAt': '2026-12-25T03:00:00Z',
+      'creditDay': 25,
+      'monthlyCreditMicrousd': 200000000,
+      'spentMicrousd': <String, Object?>{'total': 9800000},
+      'workspaceCap': <String, Object?>{
+        'capMicrousd': 60000000,
+        'spentMicrousd': 15000000,
+        'remainingMicrousd': 45000000,
+        'monthStart': '2026-12-01T00:00:00Z',
+        'resetsAt': '2027-01-01T00:00:00Z',
+      },
+    });
+    final usage = _FakeUsage(status);
+    await pumpPanel(tester, usage: usage, engine: _GatewayLikeEngine());
+    expect(find.text(r'quedan US$45,00'), findsOneWidget);
+    expect(find.text(r'de US$60,00 este mes'), findsOneWidget);
+    expect(
+      find.textContaining('Tope del espacio, se reinicia el '
+          '${formatComeback(DateTime.utc(2027).toLocal())}'),
+      findsOneWidget,
+    );
+    expect(
+        find.textContaining('el crédito del plan, exacto desde el '
+            '${formatShortDate(DateTime.parse('2026-12-25T03:00:00Z').toLocal())}'),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ai-credit-meter')));
+    await tester.pumpAndSettle();
+    final cap = find.byKey(const ValueKey('ai-credit-cap'));
+    await tester.ensureVisible(cap);
+    expect(
+        find.descendant(
+            of: cap,
+            matching: find.textContaining(r'Diciembre: US$15,00 de US$60,00')),
+        findsOneWidget);
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('ai-credit-cap-edit')));
+    await tester.tap(find.byKey(const ValueKey('ai-credit-cap-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('ai-credit-cap-input')), '100');
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('ai-credit-cap-save')));
+    await tester.tap(find.byKey(const ValueKey('ai-credit-cap-save')));
+    await tester.pumpAndSettle();
+    expect(usage.caps, <double?>[100]);
+  });
+
+  testWidgets('a reached cap reads as stopped, with when it comes back',
+      (tester) async {
+    final status = ClaudeCreditStatus.fromJson(<String, Object?>{
+      'configured': true,
+      'basis': 'monthly',
+      'nextCreditAt': '2026-12-25T03:00:00Z',
+      'monthlyCreditMicrousd': 200000000,
+      'remainingMicrousd': 120000000,
+      'spentMicrousd': <String, Object?>{'total': 80000000},
+      'workspaceCap': <String, Object?>{
+        'capMicrousd': 60000000,
+        'spentMicrousd': 60400000,
+        'remainingMicrousd': -400000,
+        'monthStart': '2026-12-01T00:00:00Z',
+        'resetsAt': '2027-01-01T00:00:00Z',
+      },
+    });
+    await pumpPanel(tester,
+        usage: _FakeUsage(status), engine: _GatewayLikeEngine());
+    expect(find.text('tope del mes alcanzado'), findsOneWidget);
+    expect(
+      find.textContaining('Claude no contesta hasta el '
+          '${formatComeback(DateTime.utc(2027).toLocal())}'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
       'the picker names the model, switches it and the answer says '
       'which one answered', (tester) async {
     final usage = _FakeUsage(_monthly);
@@ -381,6 +483,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(r'US$2 entrada · US$10 salida por millón'), findsOneWidget);
+    for (final choice in AIAssistantModelChoice.values) {
+      expect(find.byKey(ValueKey('ai-model-option-${choice.name}')),
+          findsOneWidget,
+          reason: 'the server offers ${choice.name}');
+    }
+    expect(find.text('Fable 5.2'), findsOneWidget);
+    expect(find.text('Haiku 5.5'), findsOneWidget);
+    expect(find.text(r'US$0,10 entrada · US$0,50 salida por millón'),
+        findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ai-model-option-fast')));
     await tester.pumpAndSettle();
     expect(session.modelChoice, AIAssistantModelChoice.fast);

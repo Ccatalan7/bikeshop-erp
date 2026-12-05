@@ -41,8 +41,14 @@ Map<String, Object?> _answer() => <String, Object?>{
     };
 
 Map<String, Object?> _models() => <String, Object?>{
-      'version': 1,
+      'version': 2,
       'models': <Object?>[
+        <String, Object?>{
+          'role': 'frontier',
+          'model': 'claude-fable-5-2',
+          'inputMicrousdPerMTok': 8000000,
+          'outputMicrousdPerMTok': 40000000,
+        },
         <String, Object?>{
           'role': 'deep',
           'model': 'claude-opus-5-5',
@@ -54,6 +60,12 @@ Map<String, Object?> _models() => <String, Object?>{
           'model': 'claude-sonnet-5-5',
           'inputMicrousdPerMTok': 2000000,
           'outputMicrousdPerMTok': 10000000,
+        },
+        <String, Object?>{
+          'role': 'light',
+          'model': 'claude-haiku-5-5',
+          'inputMicrousdPerMTok': 100000,
+          'outputMicrousdPerMTok': 500000,
         },
       ],
     };
@@ -92,6 +104,14 @@ class _FakeUsage implements AIAssistantUsageRepository {
     int creditDay,
   ) async =>
       status;
+
+  final List<double?> caps = <double?>[];
+
+  @override
+  Future<ClaudeCreditStatus> setWorkspaceCap(double? capUsd) async {
+    caps.add(capUsd);
+    return status;
+  }
 
   @override
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async {
@@ -178,6 +198,53 @@ void main() {
       );
     });
 
+    test('the workspace cap is read whole, or not at all', () {
+      final status = ClaudeCreditStatus.fromJson(<String, Object?>{
+        'configured': true,
+        'basis': 'unknown',
+        'workspaceCap': <String, Object?>{
+          'capMicrousd': 60000000,
+          'spentMicrousd': 15000000,
+          'remainingMicrousd': 45000000,
+          'monthStart': '2026-12-01T00:00:00Z',
+          'resetsAt': '2027-01-01T00:00:00Z',
+        },
+      });
+      final cap = status.workspaceCap!;
+      expect(cap.usedFraction, 0.25);
+      expect(cap.reached, isFalse);
+      expect(cap.resetsAt, DateTime.utc(2027).toLocal());
+      expect(status.capBinds, isTrue,
+          reason: 'with the credit balance unknown, the cap is what is known');
+      expect(
+        ClaudeCreditStatus.fromJson(<String, Object?>{
+          'configured': true,
+          'basis': 'monthly',
+          'remainingMicrousd': 150000000,
+          'workspaceCap': <String, Object?>{'capMicrousd': 60000000},
+        }).workspaceCap,
+        isNull,
+      );
+      expect(
+        ClaudeCreditStatus.fromJson(<String, Object?>{
+          'configured': true,
+          'basis': 'monthly',
+          'remainingMicrousd': 10000000,
+          'workspaceCap': <String, Object?>{
+            'capMicrousd': 60000000,
+            'spentMicrousd': 15000000,
+            'remainingMicrousd': 45000000,
+          },
+        }).capBinds,
+        isFalse,
+        reason: 'the credit runs out first',
+      );
+      expect(formatComeback(DateTime(2026, 12, 31, 21)), '31 dic a las 21:00');
+      expect(formatComeback(DateTime(2026, 12, 25)), '25 dic');
+      expect(nextConsoleMonthStart(DateTime.utc(2026, 12, 20, 15)),
+          DateTime.utc(2027).toLocal());
+    });
+
     test('the credit status reads each source and what is left', () {
       final status = ClaudeCreditStatus.fromJson(const <String, Object?>{
         'configured': true,
@@ -246,13 +313,14 @@ void main() {
 
     test('the picker list is closed like the rest of the contract', () {
       final options = decodeAIAgentGatewayModels(_models());
-      expect(options.map((option) => option.label), ['Opus 5.5', 'Sonnet 5.5']);
-      expect(options.last.choice, AIAssistantModelChoice.fast);
-      expect(options.first.outputMicrousdPerMTok, 20000000);
+      expect(options.map((option) => option.label),
+          ['Fable 5.2', 'Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5']);
+      expect(options.last.choice, AIAssistantModelChoice.light);
+      expect(options.first.outputMicrousdPerMTok, 40000000);
 
       Map<String, Object?> withOption(Map<String, Object?> option) =>
           <String, Object?>{
-            'version': 1,
+            'version': 2,
             'models': <Object?>[option],
           };
       final good = (_models()['models']! as List).first as Map<String, Object?>;
@@ -263,10 +331,12 @@ void main() {
         withOption(<String, Object?>{...good, 'model': 'a b'}),
         withOption(<String, Object?>{...good, 'inputMicrousdPerMTok': -1}),
         <String, Object?>{
-          'version': 1,
+          'version': 2,
           'models': <Object?>[good, good],
         },
-        <String, Object?>{'version': 1, 'models': <Object?>[]},
+        <String, Object?>{'version': 2, 'models': <Object?>[]},
+        // La lista v1 (sólo Opus y Sonnet) es de la app 1.0.74.
+        <String, Object?>{..._models(), 'version': 1},
       ]) {
         expect(
           () => decodeAIAgentGatewayModels(bad),
@@ -301,10 +371,10 @@ void main() {
 
       final options = await engine.modelOptions();
       expect(transport.bodies.last, <String, Object?>{
-        'version': 1,
+        'version': 2,
         'operation': 'models',
       });
-      expect(options, hasLength(2));
+      expect(options, hasLength(4));
     });
 
     test('retrying with another model is another question, not a replay',
@@ -461,6 +531,99 @@ void main() {
         'Claude.',
       );
       expect(session.canSend, isTrue, reason: 'the composer stays usable');
+    });
+
+    test('a reached monthly cap is said plainly, with when it resets',
+        () async {
+      // El tope se reinicia el 1 a las 00:00 UTC: en Chile, el 31 a las 21:00.
+      final resets = DateTime.utc(2027);
+      final usage = _FakeUsage()
+        ..status = ClaudeCreditStatus.fromJson(<String, Object?>{
+          'configured': true,
+          'basis': 'unknown',
+          'spentMicrousd': <String, Object?>{'total': 60000000},
+          'workspaceCap': <String, Object?>{
+            'capMicrousd': 60000000,
+            'spentMicrousd': 60000000,
+            'remainingMicrousd': 0,
+            'monthStart': '2026-12-01T00:00:00Z',
+            'resetsAt': '2027-01-01T00:00:00Z',
+          },
+        });
+      final transport = _RecordingTransport()
+        ..reply = (_) => throw const AIAgentGatewayException(
+              code: 'provider_spend_limit_reached',
+              statusCode: 402,
+            );
+      final session = AIAssistantSessionService(
+        engineFactory: () => GatewayAIAssistantTurnEngine(
+          client: AIAgentGatewayClient(transport: transport),
+        ),
+        usageRepositoryFactory: () => usage,
+      );
+      addTearDown(session.dispose);
+      await session.synchronize(
+        authUserId: 'user-test',
+        profile: aiTestProfile(),
+        profileIsLoading: false,
+        profileLoadIssue: null,
+        cachedTenantId: 'tenant-test',
+        resolveTenantId: () async => 'tenant-test',
+      );
+      await session.refreshCredit();
+      await session.send(
+        'Hola',
+        services: const AIAssistantTurnServices(),
+        visibleJobs: const [],
+        hasVisibleJobsContext: false,
+      );
+      expect(
+        session.transcript.last.text,
+        'El ERP llegó a su tope de gasto en Claude de este mes, así que no '
+        'puedo contestar. Vuelvo el ${formatComeback(resets.toLocal())}, '
+        'cuando se reinicia el tope, o antes si quien administra el taller lo '
+        'sube en la Consola de Claude.',
+      );
+    });
+
+    test('a choice the server stopped offering is never sent', () async {
+      final transport = _RecordingTransport()
+        ..reply = (body) => body['operation'] == 'models'
+            ? <String, Object?>{
+                'version': 2,
+                'models': <Object?>[
+                  (_models()['models']! as List)[1],
+                  (_models()['models']! as List)[2],
+                ],
+              }
+            : _answer();
+      final usage = _FakeUsage()..stored = AIAssistantModelChoice.light;
+      final session = AIAssistantSessionService(
+        engineFactory: () => GatewayAIAssistantTurnEngine(
+          client: AIAgentGatewayClient(transport: transport),
+        ),
+        usageRepositoryFactory: () => usage,
+      );
+      addTearDown(session.dispose);
+      await session.synchronize(
+        authUserId: 'user-test',
+        profile: aiTestProfile(),
+        profileIsLoading: false,
+        profileLoadIssue: null,
+        cachedTenantId: 'tenant-test',
+        resolveTenantId: () async => 'tenant-test',
+      );
+      await pumpEventQueue();
+      await session.loadModelOptions();
+      expect(session.modelChoice, AIAssistantModelChoice.deep,
+          reason: 'Haiku is no longer offered: Opus answers');
+      await session.send(
+        'Hola',
+        services: const AIAssistantTurnServices(),
+        visibleJobs: const [],
+        hasVisibleJobsContext: false,
+      );
+      expect(transport.bodies.last['modelRole'], 'deep');
     });
 
     test(

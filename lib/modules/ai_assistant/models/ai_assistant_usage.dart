@@ -1,15 +1,21 @@
 import 'package:flutter/foundation.dart';
 
-/// Qué modelo contesta en el asistente. La persona elige entre el más capaz
-/// ([deep]) y el rápido ([fast]); qué modelo concreto hay detrás de cada uno
-/// lo dice el servidor (`operation: "models"` del gateway), no esta app.
+/// Qué modelo contesta en el asistente, del más capaz al más barato: hoy
+/// Fable ([frontier]), Opus ([deep], el que viene elegido), Sonnet ([fast]) y
+/// Haiku ([light]). Qué modelo concreto hay detrás de cada uno, y cuáles se
+/// ofrecen, lo dice el servidor (`operation: "models"` del gateway), no esta
+/// app.
 enum AIAssistantModelChoice {
+  frontier,
   deep,
-  fast;
+  fast,
+  light;
 
   static AIAssistantModelChoice? fromWire(Object? value) => switch (value) {
+        'frontier' => AIAssistantModelChoice.frontier,
         'deep' => AIAssistantModelChoice.deep,
         'fast' => AIAssistantModelChoice.fast,
+        'light' => AIAssistantModelChoice.light,
         _ => null,
       };
 }
@@ -93,6 +99,53 @@ enum ClaudeCreditBasis {
   unknown,
 }
 
+/// El tope de gasto del mes del espacio de la Consola que usa el ERP. Cuenta
+/// todo lo que el ERP gastó en el mes de la Consola (asistente, chats y
+/// tareas) y se reinicia el día 1 a las 00:00 UTC.
+@immutable
+class ClaudeWorkspaceCap {
+  const ClaudeWorkspaceCap({
+    required this.capMicrousd,
+    required this.spentMicrousd,
+    required this.remainingMicrousd,
+    this.monthStart,
+    this.resetsAt,
+  });
+
+  /// Null si no hay tope anotado o la respuesta no lo trae completo.
+  static ClaudeWorkspaceCap? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final cap = raw['capMicrousd'];
+    final spent = raw['spentMicrousd'];
+    final remaining = raw['remainingMicrousd'];
+    if (cap is! num ||
+        cap <= 0 ||
+        spent is! num ||
+        spent < 0 ||
+        remaining is! num) {
+      return null;
+    }
+    return ClaudeWorkspaceCap(
+      capMicrousd: cap.toInt(),
+      spentMicrousd: spent.toInt(),
+      remainingMicrousd: remaining.toInt(),
+      monthStart: ClaudeCreditStatus._time(raw['monthStart']),
+      resetsAt: ClaudeCreditStatus._time(raw['resetsAt']),
+    );
+  }
+
+  final int capMicrousd;
+  final int spentMicrousd;
+  final int remainingMicrousd;
+  final DateTime? monthStart;
+  final DateTime? resetsAt;
+
+  double get usedFraction =>
+      (spentMicrousd / capMicrousd).clamp(0.0, 1.0).toDouble();
+
+  bool get reached => remainingMicrousd <= 0;
+}
+
 /// El crédito de Claude del taller, como lo calcula `ai_credit_status_v1`.
 @immutable
 class ClaudeCreditStatus {
@@ -111,6 +164,7 @@ class ClaudeCreditStatus {
     this.spentErpTasksMicrousd = 0,
     this.spentTotalMicrousd = 0,
     this.remainingMicrousd,
+    this.workspaceCap,
   });
 
   static const ClaudeCreditStatus notConfigured =
@@ -142,6 +196,7 @@ class ClaudeCreditStatus {
       spentErpTasksMicrousd: _micro(spentMap['erpTasks']) ?? 0,
       spentTotalMicrousd: _micro(spentMap['total']) ?? 0,
       remainingMicrousd: _signedMicro(json['remainingMicrousd']),
+      workspaceCap: ClaudeWorkspaceCap.tryParse(json['workspaceCap']),
     );
   }
 
@@ -162,6 +217,18 @@ class ClaudeCreditStatus {
   final int spentErpTasksMicrousd;
   final int spentTotalMicrousd;
   final int? remainingMicrousd;
+
+  /// El tope del espacio de la Consola, si está anotado.
+  final ClaudeWorkspaceCap? workspaceCap;
+
+  /// Si lo que manda hoy es el tope del espacio y no el crédito: se acaba
+  /// primero, o el saldo del crédito no se sabe todavía.
+  bool get capBinds {
+    final cap = workspaceCap;
+    if (cap == null) return false;
+    final remaining = remainingMicrousd;
+    return remaining == null || cap.remainingMicrousd < remaining;
+  }
 
   /// Contra qué cifra se mide lo que queda: el saldo anotado o el crédito del
   /// mes. Null cuando el saldo no se sabe.
@@ -227,5 +294,22 @@ String formatShortDate(DateTime value) =>
 
 /// «4 dic, 23:57».
 String formatShortDateTime(DateTime value) =>
-    '${formatShortDate(value)}, ${value.hour.toString().padLeft(2, '0')}:'
+    '${formatShortDate(value)}, ${formatClock(value)}';
+
+/// «21:00».
+String formatClock(DateTime value) =>
+    '${value.hour.toString().padLeft(2, '0')}:'
     '${value.minute.toString().padLeft(2, '0')}';
+
+/// Cuándo vuelve algo que vuelve a una hora: «31 dic a las 21:00», o sólo
+/// «25 dic» si vuelve a la medianoche.
+String formatComeback(DateTime value) => value.hour == 0 && value.minute == 0
+    ? formatShortDate(value)
+    : '${formatShortDate(value)} a las ${formatClock(value)}';
+
+/// El inicio del mes siguiente de la Consola (00:00 UTC del día 1), en la
+/// hora del equipo: cuando se reinicia el tope del espacio.
+DateTime nextConsoleMonthStart(DateTime now) {
+  final utc = now.toUtc();
+  return DateTime.utc(utc.year, utc.month + 1).toLocal();
+}

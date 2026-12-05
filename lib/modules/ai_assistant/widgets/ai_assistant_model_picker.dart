@@ -21,17 +21,25 @@ class _AIAssistantModelPickerState extends State<AIAssistantModelPicker> {
   final MenuController _menu = MenuController();
 
   static String _choiceWords(AIAssistantModelChoice choice) => switch (choice) {
-        AIAssistantModelChoice.deep => 'El más capaz',
+        AIAssistantModelChoice.frontier => 'El más capaz',
+        AIAssistantModelChoice.deep => 'El recomendado',
         AIAssistantModelChoice.fast => 'El rápido',
+        AIAssistantModelChoice.light => 'El más barato',
       };
 
   static String _choiceDescription(AIAssistantModelChoice choice) =>
       switch (choice) {
+        AIAssistantModelChoice.frontier =>
+          'Para lo más difícil: piensa más a fondo y cuesta el doble que '
+              'Opus.',
         AIAssistantModelChoice.deep =>
-          'El más capaz: cruza ventas, taller e inventario con varias '
-              'consultas.',
+          'Cruza ventas, taller e inventario con varias consultas.',
         AIAssistantModelChoice.fast =>
-          'Más rápido y más barato. Bueno para preguntas directas.',
+          'Más rápido y a la mitad del precio de Opus. Bueno para preguntas '
+              'directas.',
+        AIAssistantModelChoice.light =>
+          'Para consultas simples y rápidas: cuesta mucho menos que los '
+              'demás.',
       };
 
   @override
@@ -54,6 +62,13 @@ class _AIAssistantModelPickerState extends State<AIAssistantModelPicker> {
     final byChoice = <AIAssistantModelChoice, AIAssistantModelOption>{
       for (final option in session.modelOptions) option.choice: option,
     };
+    // Se ofrece lo que el servidor ofrece, en su orden; mientras no contesta,
+    // lo que esta app conoce.
+    final choices = session.modelOptions.isEmpty
+        ? AIAssistantModelChoice.values
+        : <AIAssistantModelChoice>[
+            for (final option in session.modelOptions) option.choice,
+          ];
 
     return MenuAnchor(
       controller: _menu,
@@ -71,7 +86,7 @@ class _AIAssistantModelPickerState extends State<AIAssistantModelPicker> {
         ),
       ),
       menuChildren: <Widget>[
-        for (final choice in AIAssistantModelChoice.values)
+        for (final choice in choices)
           _ModelMenuItem(
             key: ValueKey<String>('ai-model-option-${choice.name}'),
             title: byChoice[choice]?.label ?? _choiceWords(choice),

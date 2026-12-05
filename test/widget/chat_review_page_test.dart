@@ -18,11 +18,13 @@ class _FakeReviews implements ChatReviewService {
     this.mode = 'act',
     this.canEdit = true,
     this.failure,
+    this.chatsCostUsd,
     List<Map<String, dynamic>>? items,
   }) : items = items ?? _defaultItems();
 
   String mode;
   final bool canEdit;
+  final double? chatsCostUsd;
   final Map<String, dynamic>? failure;
   final List<Map<String, dynamic>> items;
   final commands = <String>[];
@@ -119,7 +121,8 @@ class _FakeReviews implements ChatReviewService {
         'enabled': true,
         'quiet_minutes': 10,
         'last_review_at': '2026-12-02T22:58:00Z',
-        'month_cost_usd': 0.42,
+        'month_cost_usd': chatsCostUsd == null ? 0.42 : 9.8,
+        if (chatsCostUsd != null) 'month_chats_cost_usd': chatsCostUsd,
         'month_cap_usd': 60,
         if (failure != null) 'failure': failure,
         'items': items,
@@ -230,6 +233,16 @@ void main() {
   Finder row(String id) => find.byKey(ValueKey('chat-review-$id'));
   Finder inRow(String id, String text) =>
       find.descendant(of: row(id), matching: find.text(text));
+
+  testWidgets('the month compares the whole ERP with the cap, chats apart',
+      (tester) async {
+    await open(tester, _FakeReviews(chatsCostUsd: 1.67));
+    expect(
+      find.textContaining(
+          r'diciembre, todo el ERP: US$9,80 de US$60 (chats: US$1,67)'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
       'the list says what Claude registered, what waits and how it is going',
@@ -402,7 +415,7 @@ void main() {
     );
     expect(find.text('Revisando'), findsNothing);
     expect(
-      find.textContaining('la cuenta de Claude se quedó sin saldo'),
+      find.textContaining('se acabó el crédito de Claude de este mes'),
       findsOneWidget,
     );
     expect(find.text('Abrir la Consola de Claude'), findsOneWidget);

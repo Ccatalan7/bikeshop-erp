@@ -25,6 +25,9 @@ abstract interface class AIAssistantUsageRepository {
   /// El crédito mensual del plan y el día del mes en que llega.
   Future<ClaudeCreditStatus> setCreditPlan(double monthlyUsd, int creditDay);
 
+  /// El tope del mes del espacio de la Consola que usa el ERP; null lo borra.
+  Future<ClaudeCreditStatus> setWorkspaceCap(double? capUsd);
+
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds);
 }
 
@@ -72,6 +75,12 @@ class SupabaseAIAssistantUsageRepository implements AIAssistantUsageRepository {
         'p_monthly_credit_usd': monthlyUsd,
         'p_credit_day': creditDay,
       });
+
+  @override
+  Future<ClaudeCreditStatus> setWorkspaceCap(double? capUsd) => _credit(
+        'ai_credit_cap_set_v1',
+        <String, Object?>{'p_cap_usd': capUsd},
+      );
 
   Future<ClaudeCreditStatus> _credit(
     String function,

@@ -242,11 +242,16 @@ class AIAgentGatewayRequest {
 
 /// Pide qué modelo atiende cada opción del selector. No lleva nada más: el
 /// servidor contesta con su configuración, no con algo que diga la app.
+/// La versión 2 de la lista del selector trae las cuatro opciones (Fable,
+/// Opus, Sonnet y Haiku); la 1, que sólo traía Opus y Sonnet, queda para la
+/// app 1.0.74.
+const int aiAgentGatewayModelsVersion = 2;
+
 class AIAgentGatewayModelsRequest {
   const AIAgentGatewayModelsRequest();
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'version': aiAgentGatewayContractVersion,
+        'version': aiAgentGatewayModelsVersion,
         'operation': 'models',
       };
 }
@@ -258,10 +263,10 @@ List<AIAssistantModelOption> decodeAIAgentGatewayModels(Object? raw) {
   final json = raw.map((key, value) => MapEntry(key.toString(), value));
   _requireExactKeys(json, const <String>{'version', 'models'});
   final models = json['models'];
-  if (json['version'] != aiAgentGatewayContractVersion ||
+  if (json['version'] != aiAgentGatewayModelsVersion ||
       models is! List ||
       models.isEmpty ||
-      models.length > 4) {
+      models.length > AIAssistantModelChoice.values.length) {
     throw const AIAgentGatewayContractException();
   }
   final options = <AIAssistantModelOption>[];

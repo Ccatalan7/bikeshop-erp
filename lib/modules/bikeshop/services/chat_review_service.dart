@@ -480,6 +480,7 @@ class ChatReviewFailure {
   /// Lo arregla una persona en la Consola de Claude o en Supabase.
   bool get needsPerson => const {
         'sin_saldo',
+        'tope_mensual',
         'clave_invalida',
         'sin_permiso',
         'sin_configuracion',
@@ -487,7 +488,9 @@ class ChatReviewFailure {
       }.contains(code);
 
   String get cause => switch (code) {
-        'sin_saldo' => 'la cuenta de Claude se quedó sin saldo',
+        'sin_saldo' => 'se acabó el crédito de Claude de este mes',
+        'tope_mensual' =>
+          'el ERP llegó a su tope de gasto en Claude de este mes',
         'clave_invalida' => 'la clave de Claude dejó de servir',
         'sin_permiso' => 'la clave de Claude no tiene permiso',
         'sin_configuracion' => 'falta la clave de Claude',
@@ -499,7 +502,9 @@ class ChatReviewFailure {
 
   String get detail => switch (code) {
         'sin_saldo' =>
-          'Los chats siguen guardados. Cuando vuelva el saldo, Claude revisa lo que quedó pendiente. Hasta entonces, el sí escrito y las entregas hay que anotarlos a mano.',
+          'Los chats siguen guardados. Cuando llegue el crédito nuevo, o si se compran créditos en la Consola, Claude revisa lo que quedó pendiente. Hasta entonces, el sí escrito y las entregas hay que anotarlos a mano.',
+        'tope_mensual' =>
+          'Los chats siguen guardados y Claude los revisa cuando el tope se reinicia el día 1, o antes si se sube el tope del espacio en la Consola. Hasta entonces, el sí escrito y las entregas hay que anotarlos a mano.',
         'clave_invalida' ||
         'sin_configuracion' =>
           'Hay que crear una clave en la Consola de Claude y guardarla en Supabase como ANTHROPIC_API_KEY. Los chats siguen guardados y se revisan apenas vuelva.',
@@ -513,6 +518,7 @@ class ChatReviewFailure {
   /// Dónde se arregla, si lo arregla una persona.
   String? get consoleUrl => switch (code) {
         'sin_saldo' => 'https://platform.claude.com/settings/billing',
+        'tope_mensual' => 'https://platform.claude.com/spending/spend-limits',
         'clave_invalida' ||
         'sin_configuracion' ||
         'sin_permiso' =>
@@ -530,6 +536,7 @@ class ChatReviewOverview {
     required this.monthCostUsd,
     required this.monthCapUsd,
     required this.items,
+    this.monthChatsCostUsd,
     this.lastReviewAt,
     this.failure,
   });
@@ -541,8 +548,15 @@ class ChatReviewOverview {
 
   /// El interruptor general del servidor.
   final bool enabled;
+
+  /// Lo que gastó en Claude todo el ERP este mes (asistente, chats y tareas):
+  /// es lo que cuenta el tope del espacio de la Consola ([monthCapUsd]).
   final double monthCostUsd;
   final double monthCapUsd;
+
+  /// Lo que gastaron sólo los chats este mes; null en un servidor anterior al
+  /// 2026-12-05, que mandaba sólo esto como [monthCostUsd].
+  final double? monthChatsCostUsd;
   final DateTime? lastReviewAt;
   final ChatReviewFailure? failure;
   final List<ChatReviewItem> items;
@@ -557,6 +571,7 @@ class ChatReviewOverview {
       enabled: map['enabled'] == true,
       monthCostUsd: _number(map['month_cost_usd']) ?? 0,
       monthCapUsd: _number(map['month_cap_usd']) ?? 60,
+      monthChatsCostUsd: _number(map['month_chats_cost_usd']),
       lastReviewAt: _instant(map['last_review_at']),
       failure: failureCode == null || failureSince == null
           ? null
@@ -575,6 +590,7 @@ class ChatReviewOverview {
         enabled: enabled,
         monthCostUsd: monthCostUsd,
         monthCapUsd: monthCapUsd,
+        monthChatsCostUsd: monthChatsCostUsd,
         lastReviewAt: lastReviewAt,
         failure: failure,
         items: [

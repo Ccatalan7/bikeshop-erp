@@ -157,8 +157,8 @@ class BankReconciliationService {
       // Sin saldo también dice RESOURCE_EXHAUSTED, y esperar un minuto no lo
       // arregla: se dice aparte, antes de la rama del límite por minuto.
       if (error is GeminiProxyException && error.isOutOfCredit) {
-        throw const BankReconciliationServiceException(
-          '${GeminiProxyException.outOfCreditMessage} No se cambió nada.',
+        throw BankReconciliationServiceException(
+          '${error.outOfCreditText} No se cambió nada.',
         );
       }
       final text = error.toString();

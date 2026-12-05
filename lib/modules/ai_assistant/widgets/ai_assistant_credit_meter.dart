@@ -9,8 +9,11 @@ import '../models/ai_assistant_usage.dart';
 import '../services/ai_assistant_session_service.dart';
 
 /// El crédito de Claude del taller, arriba del chat. Sólo lo ve quien
-/// administra. Se despliega en el mismo lugar: lo gastado por fuente, el
-/// saldo de la Consola para anotarlo y el plan.
+/// administra. La cifra grande es lo que de verdad le queda al ERP: el menor
+/// entre lo que queda del crédito del plan y lo que queda del tope del mes del
+/// espacio en la Consola, porque Claude se detiene en el primero de los dos.
+/// Se despliega en el mismo lugar: lo gastado por fuente, el tope, el saldo de
+/// la Consola para anotarlo y el plan.
 class AIAssistantCreditMeter extends StatefulWidget {
   const AIAssistantCreditMeter({super.key});
 
@@ -22,9 +25,11 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
   final TextEditingController _anchor = TextEditingController();
   final TextEditingController _monthly = TextEditingController();
   final TextEditingController _day = TextEditingController();
+  final TextEditingController _cap = TextEditingController();
   bool _expanded = false;
   bool _editingAnchor = false;
   bool _editingPlan = false;
+  bool _editingCap = false;
   bool _saving = false;
   String? _error;
 
@@ -33,6 +38,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
     _anchor.dispose();
     _monthly.dispose();
     _day.dispose();
+    _cap.dispose();
     super.dispose();
   }
 
@@ -49,6 +55,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
       if (error == null) {
         _editingAnchor = false;
         _editingPlan = false;
+        _editingCap = false;
       }
     });
   }
@@ -61,6 +68,15 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
       return;
     }
     unawaited(_save(() => session.setCreditAnchor(value)));
+  }
+
+  void _saveCap(AIAssistantSessionService session) {
+    final value = parseUsdInput(_cap.text);
+    if (value == null || value <= 0) {
+      setState(() => _error = 'Escribe el tope en dólares, por ejemplo 60.');
+      return;
+    }
+    unawaited(_save(() => session.setWorkspaceCap(value)));
   }
 
   void _savePlan(AIAssistantSessionService session) {
@@ -93,8 +109,13 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
     final muted = scheme.onSurfaceVariant;
     final hairline = roles?.hairline ?? scheme.outlineVariant;
     final summary = _CreditSummary.of(status);
-    final used = status.usedFraction;
-    final barColor = status.exhausted
+    // La barra mide lo que manda: el tope si se acaba primero, si no el
+    // crédito.
+    final capBinds = status.capBinds;
+    final used =
+        capBinds ? status.workspaceCap!.usedFraction : status.usedFraction;
+    final stopped = status.exhausted || (status.workspaceCap?.reached ?? false);
+    final barColor = stopped
         ? (roles?.danger.accent ?? scheme.error)
         : (used ?? 0) >= 0.8
             ? (roles?.warning.accent ?? scheme.tertiary)
@@ -162,7 +183,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             fontFeatures: tabular,
-                            color: status.exhausted
+                            color: stopped
                                 ? (roles?.danger.accent ?? scheme.error)
                                 : scheme.onSurface,
                           ),
@@ -185,11 +206,12 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(3),
                         child: LinearProgressIndicator(
-                          value: status.exhausted ? 1 : used,
+                          value: stopped ? 1 : used,
                           minHeight: 6,
                           color: barColor,
                           backgroundColor: hairline,
-                          semanticsLabel: 'Crédito usado',
+                          semanticsLabel:
+                              capBinds ? 'Tope del mes usado' : 'Crédito usado',
                           semanticsValue: '${(used * 100).round()} %',
                         ),
                       ),
@@ -318,6 +340,8 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
                 height: 1.4,
               ),
             ),
+            const SizedBox(height: 12),
+            _capSection(context, session, status, muted, tabular),
             const SizedBox(height: 8),
             if (_editingAnchor) ...<Widget>[
               Text(
@@ -358,6 +382,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
                         : () => setState(() {
                               _editingAnchor = true;
                               _editingPlan = false;
+                              _editingCap = false;
                               _error = null;
                               _anchor.clear();
                             }),
@@ -469,6 +494,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
                       : () => setState(() {
                             _editingPlan = true;
                             _editingAnchor = false;
+                            _editingCap = false;
                             _error = null;
                             _monthly.text =
                                 formatUsd(status.monthlyCreditMicrousd)
@@ -494,6 +520,131 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
     );
   }
 
+  Widget _capSection(
+    BuildContext context,
+    AIAssistantSessionService session,
+    ClaudeCreditStatus status,
+    Color muted,
+    List<FontFeature> tabular,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final roles = VinabikeThemeRoles.maybeOf(context);
+    final cap = status.workspaceCap;
+    final resets = cap?.resetsAt;
+    final month = cap?.monthStart == null
+        ? 'Este mes'
+        : _monthNames[cap!.monthStart!.toUtc().month - 1];
+    return Column(
+      key: const ValueKey<String>('ai-credit-cap'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          'Tope del espacio en la Consola',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: muted,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+          ),
+        ),
+        const SizedBox(height: 4),
+        if (cap != null) ...<Widget>[
+          Text(
+            '$month: ${formatUsd(cap.spentMicrousd)} de '
+            '${formatUsd(cap.capMicrousd)}'
+            '${resets == null ? '' : ' · se reinicia el ${formatComeback(resets)}'}',
+            style: theme.textTheme.bodySmall?.copyWith(fontFeatures: tabular),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: cap.reached ? 1 : cap.usedFraction,
+              minHeight: 4,
+              color: cap.reached
+                  ? (roles?.danger.accent ?? scheme.error)
+                  : cap.usedFraction >= 0.8
+                      ? (roles?.warning.accent ?? scheme.tertiary)
+                      : (roles?.success.accent ?? scheme.primary),
+              backgroundColor: roles?.hairline ?? scheme.outlineVariant,
+              semanticsLabel: 'Tope del mes usado',
+              semanticsValue: '${(cap.usedFraction * 100).round()} %',
+            ),
+          ),
+        ] else
+          Text(
+            'Sin anotar. Claude se detiene en el primero de los dos: el '
+            'crédito del plan o el tope del espacio.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: muted,
+              height: 1.4,
+            ),
+          ),
+        const SizedBox(height: 4),
+        if (_editingCap) ...<Widget>[
+          Text(
+            'El tope está en platform.claude.com › Spend limits › Workspace '
+            'limits, en el espacio que usa el ERP. Cuenta todo lo que el ERP '
+            'gasta en el mes.',
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          _AmountRow(
+            fieldKey: const ValueKey<String>('ai-credit-cap-input'),
+            saveKey: const ValueKey<String>('ai-credit-cap-save'),
+            controller: _cap,
+            label: 'Tope del mes',
+            prefix: 'US\$ ',
+            saving: _saving,
+            onSave: () => _saveCap(session),
+            onCancel: () => setState(() {
+              _editingCap = false;
+              _error = null;
+            }),
+          ),
+        ] else
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            children: <Widget>[
+              TextButton(
+                key: const ValueKey<String>('ai-credit-cap-edit'),
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                          _editingCap = true;
+                          _editingAnchor = false;
+                          _editingPlan = false;
+                          _error = null;
+                          _cap.text = cap == null
+                              ? ''
+                              : formatUsd(cap.capMicrousd)
+                                  .replaceFirst('US\$', '');
+                        }),
+                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                child: Text(cap == null ? 'Anotar el tope' : 'Cambiar el tope'),
+              ),
+              if (cap != null)
+                TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () => unawaited(
+                            _save(() => session.setWorkspaceCap(null)),
+                          ),
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                  child: const Text('Borrar'),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  static const List<String> _monthNames = <String>[
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', //
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
+
   static int? _creditDayOf(ClaudeCreditStatus status) =>
       status.creditDay ?? status.nextCreditAt?.day;
 }
@@ -501,6 +652,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
 class _AmountRow extends StatelessWidget {
   const _AmountRow({
     required this.fieldKey,
+    this.saveKey = const ValueKey<String>('ai-credit-anchor-save'),
     required this.controller,
     required this.label,
     required this.prefix,
@@ -510,6 +662,7 @@ class _AmountRow extends StatelessWidget {
   });
 
   final Key fieldKey;
+  final Key saveKey;
   final TextEditingController controller;
   final String label;
   final String prefix;
@@ -547,7 +700,7 @@ class _AmountRow extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             FilledButton(
-              key: const ValueKey<String>('ai-credit-anchor-save'),
+              key: saveKey,
               onPressed: saving ? null : onSave,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
               child: const Text('Guardar'),
@@ -571,6 +724,18 @@ class _CreditSummary {
         'Anota el crédito mensual del plan para ver cuánto queda.',
       );
     }
+    final cap = status.workspaceCap;
+    if (cap != null && cap.reached) {
+      final resets = cap.resetsAt;
+      return _CreditSummary(
+        'tope del mes alcanzado',
+        null,
+        resets == null
+            ? 'Claude no contesta hasta que se reinicie el tope del espacio.'
+            : 'Claude no contesta hasta el ${formatComeback(resets)}, salvo '
+                'que se suba el tope del espacio en la Consola.',
+      );
+    }
     final next = status.nextCreditAt;
     final nextCredit = next == null
         ? ''
@@ -586,6 +751,23 @@ class _CreditSummary {
             ? 'Claude no contesta hasta el crédito siguiente.'
             : 'Claude no contesta hasta el ${formatShortDate(next)}, salvo que '
                 'se compren créditos en la Consola.',
+      );
+    }
+    // El tope del espacio se acaba primero, o el saldo del crédito todavía no
+    // se sabe: manda el tope, que sí se sabe exacto.
+    if (cap != null && status.capBinds) {
+      final resets = cap.resetsAt;
+      return _CreditSummary(
+        'quedan ${formatUsd(cap.remainingMicrousd)}',
+        'de ${formatUsd(cap.capMicrousd)} este mes',
+        <String>[
+          if (resets != null)
+            'Tope del espacio, se reinicia el ${formatComeback(resets)}',
+          if (status.basis == ClaudeCreditBasis.unknown)
+            next == null
+                ? 'el crédito del plan, al anotar el saldo de la Consola'
+                : 'el crédito del plan, exacto desde el ${formatShortDate(next)}',
+        ].join(' · '),
       );
     }
     switch (status.basis) {

@@ -482,11 +482,10 @@ void main() {
       (tester) async {
     final service = _FakeShipments(_reading())
       ..readError = const GeminiProxyException(
-        message: 'AI provider is unavailable',
+        message: 'Claude credit is exhausted',
         statusCode: 402,
-        functionStatus: 502,
-        apiStatus: 'RESOURCE_EXHAUSTED',
-        proxyCode: 'provider_unavailable',
+        functionStatus: 402,
+        proxyCode: 'provider_credit_exhausted',
       );
     await _open(tester, service, (_) {});
     await _pickPhoto(tester);

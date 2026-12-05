@@ -262,10 +262,30 @@ void main() {
     expect(overview.items.last.wasReverted, isTrue,
         reason: 'dismissed by a person');
     expect(overview.failure!.needsPerson, isTrue);
-    expect(overview.failure!.cause, 'la cuenta de Claude se quedó sin saldo');
+    expect(
+        overview.failure!.cause, 'se acabó el crédito de Claude de este mes');
     expect(overview.failure!.consoleUrl, contains('billing'));
     expect(chatReviewUsd(overview.monthCostUsd), r'US$0,42');
     expect(chatReviewUsd(overview.monthCapUsd), r'US$60');
+
+    // El tope del mes: una persona puede subirlo; vuelve solo el día 1.
+    final capped =
+        ChatReviewFailure(code: 'tope_mensual', since: DateTime(2026, 12, 20));
+    expect(capped.needsPerson, isTrue);
+    expect(
+        capped.cause, 'el ERP llegó a su tope de gasto en Claude de este mes');
+    expect(
+        capped.consoleUrl, 'https://platform.claude.com/spending/spend-limits');
+    // Desde el 2026-12-05 el mes cuenta todo el ERP, y los chats van aparte.
+    final wholeErp = ChatReviewOverview.fromMap(const {
+      'month_cost_usd': 9.8,
+      'month_chats_cost_usd': 1.67,
+      'month_cap_usd': 60,
+    });
+    expect(wholeErp.monthCostUsd, 9.8);
+    expect(wholeErp.monthChatsCostUsd, 1.67);
+    expect(overview.monthChatsCostUsd, isNull,
+        reason: 'an older server sends only the chats as the month');
 
     expect(ChatReviewOverview.fromMap(const {}).mode, ChatReviewMode.off);
     expect(

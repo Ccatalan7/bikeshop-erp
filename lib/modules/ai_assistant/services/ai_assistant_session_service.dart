@@ -158,8 +158,16 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   bool get isSending => _isSending;
 
-  /// El modelo que eligió la persona para sus preguntas.
-  AIAssistantModelChoice get modelChoice => _modelChoice;
+  /// El modelo que eligió la persona para sus preguntas. Si el servidor ya
+  /// dijo qué ofrece y esa opción no está, contesta el recomendado: nunca se
+  /// manda una opción que el servidor dejó de ofrecer.
+  AIAssistantModelChoice get modelChoice {
+    if (_modelOptions.isEmpty ||
+        _modelOptions.any((option) => option.choice == _modelChoice)) {
+      return _modelChoice;
+    }
+    return AIAssistantModelChoice.deep;
+  }
 
   /// Qué modelo atiende cada opción, según el servidor. Vacío hasta que el
   /// panel lo pide ([loadModelOptions]) o si el motor no tiene selector.
@@ -168,8 +176,9 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   /// La opción elegida con su modelo concreto, si el servidor ya contestó.
   AIAssistantModelOption? get currentModelOption {
+    final choice = modelChoice;
     for (final option in _modelOptions) {
-      if (option.choice == _modelChoice) return option;
+      if (option.choice == choice) return option;
     }
     return null;
   }
@@ -592,7 +601,7 @@ class AIAssistantSessionService extends ChangeNotifier {
           permissions: _authorityPermissions,
         ),
         reportContext: _reportContext,
-        modelChoice: _modelChoice,
+        modelChoice: modelChoice,
       );
     } catch (error) {
       if (!kReleaseMode) {
@@ -608,7 +617,7 @@ class AIAssistantSessionService extends ChangeNotifier {
         debugPrint('[AIAssistantSession] Turn failed ($failure).');
       }
       response = AIAssistantResponse(text: _turnFailureText(error));
-      if (_isCreditExhausted(error)) unawaited(refreshCredit());
+      if (_isClaudeStop(error)) unawaited(refreshCredit());
     }
 
     // A late response from a superseded authority or generation never
@@ -714,6 +723,10 @@ class AIAssistantSessionService extends ChangeNotifier {
   Future<String?> setCreditPlan(double monthlyUsd, int creditDay) =>
       _updateCredit(() => _usage.setCreditPlan(monthlyUsd, creditDay));
 
+  /// Anota el tope del mes del espacio de la Consola; null lo borra.
+  Future<String?> setWorkspaceCap(double? capUsd) =>
+      _updateCredit(() => _usage.setWorkspaceCap(capUsd));
+
   Future<String?> _updateCredit(
     Future<ClaudeCreditStatus> Function() update,
   ) async {
@@ -793,9 +806,17 @@ class AIAssistantSessionService extends ChangeNotifier {
       error is AIAgentGatewayException &&
       error.code == 'provider_credit_exhausted';
 
+  static bool _isSpendLimitReached(Object error) =>
+      error is AIAgentGatewayException &&
+      error.code == 'provider_spend_limit_reached';
+
+  static bool _isClaudeStop(Object error) =>
+      _isCreditExhausted(error) || _isSpendLimitReached(error);
+
   /// Lo que dice el chat cuando el turno no se pudo contestar. Sin crédito de
-  /// Claude no es una falla pasajera: reintentar no sirve hasta el crédito
-  /// siguiente, así que se dice eso y cuándo vuelve (2026-12-05).
+  /// Claude, o con el tope del mes alcanzado, no es una falla pasajera:
+  /// reintentar no sirve hasta que vuelva, así que se dice eso y cuándo
+  /// (2026-12-05).
   String _turnFailureText(Object error) {
     if (_isCreditExhausted(error)) {
       final next = _creditStatus?.nextCreditAt;
@@ -805,6 +826,14 @@ class AIAssistantSessionService extends ChangeNotifier {
       return 'Se acabó el crédito de Claude de este mes, así que no puedo '
           'contestar. Vuelvo $back, o antes si quien administra el taller '
           'compra créditos en la Consola de Claude.';
+    }
+    if (_isSpendLimitReached(error)) {
+      final resets = _creditStatus?.workspaceCap?.resetsAt ??
+          nextConsoleMonthStart(DateTime.now());
+      return 'El ERP llegó a su tope de gasto en Claude de este mes, así que '
+          'no puedo contestar. Vuelvo el ${formatComeback(resets)}, cuando se '
+          'reinicia el tope, o antes si quien administra el taller lo sube en '
+          'la Consola de Claude.';
     }
     return 'No pude procesar esa solicitud ahora. Intenta de nuevo en unos '
         'segundos.';

@@ -5611,18 +5611,18 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
 
   String _friendlyGeminiErrorMessage(GeminiProxyException error) {
     // Antes caía en «alta demanda… prueba en unos segundos», que no era cierto.
-    if (error.isOutOfCredit) return GeminiProxyException.outOfCreditMessage;
+    if (error.isOutOfCredit) return error.outOfCreditText;
 
     if (error.isAuthenticationError) {
       return 'No pude autenticar la conexión del asistente. Vuelve a iniciar sesión e intenta otra vez.';
     }
 
     if (error.isConfigurationError) {
-      return 'El asistente IA no está configurado en el servidor. Revisa los secrets de Gemini en Supabase.';
+      return 'El asistente IA no está configurado en el servidor.';
     }
 
     if (error.isTransient) {
-      return 'Gemini está con alta demanda o respondió temporalmente no disponible. Ya intenté reintentar la solicitud; prueba de nuevo en unos segundos.';
+      return 'La IA no respondió por ahora. Ya reintenté la solicitud; prueba de nuevo en unos segundos.';
     }
 
     return 'El asistente IA no pudo responder ahora. Intenta de nuevo en unos segundos.';

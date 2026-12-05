@@ -9,32 +9,43 @@ import 'package:vinabike_erp/shared/services/gemini_proxy_service.dart';
 /// «límite por minuto» y el despacho mostraba la excepción cruda; además cada
 /// llamada se reintentaba tres veces.
 void main() {
-  // Así llega desde `gemini-proxy`: la función responde 502 y trae en el
-  // cuerpo el estado de Google.
+  // Así llega desde `gemini-proxy` desde el 2026-12-05: un 402 con su
+  // código, sin estado de arriba.
   const withoutCredit = GeminiProxyException(
-    message: 'AI provider is unavailable',
+    message: 'Claude credit is exhausted',
     statusCode: 402,
-    functionStatus: 502,
-    apiStatus: 'RESOURCE_EXHAUSTED',
-    proxyCode: 'provider_unavailable',
+    functionStatus: 402,
+    proxyCode: 'provider_credit_exhausted',
+  );
+  const atTheCap = GeminiProxyException(
+    message: 'Claude spend limit reached',
+    statusCode: 402,
+    functionStatus: 402,
+    proxyCode: 'provider_spend_limit_reached',
   );
 
-  test('a 402 from the provider is an account without credit', () {
+  test('Claude without credit says so, and when it comes back', () {
     expect(withoutCredit.isOutOfCredit, isTrue);
     expect(withoutCredit.userMessage, GeminiProxyException.outOfCreditMessage);
-    expect(withoutCredit.userMessage, contains('sin saldo'));
-    expect(withoutCredit.userMessage, contains('aistudio.google.com'));
+    expect(withoutCredit.userMessage, contains('crédito de Claude'));
+    expect(withoutCredit.userMessage, isNot(contains('Google')));
   });
 
-  test('no retry can fix an account without credit', () {
-    // El mensaje del proxy dice «unavailable», que por sí solo cuenta como
-    // pasajero: el 402 manda.
+  test('the monthly cap is its own message, not the credit', () {
+    expect(atTheCap.isOutOfCredit, isTrue);
+    expect(atTheCap.isSpendLimitReached, isTrue);
+    expect(atTheCap.userMessage, GeminiProxyException.spendLimitMessage);
+    expect(atTheCap.outOfCreditText, contains('tope'));
+  });
+
+  test('no retry can fix a stop for money', () {
     expect(withoutCredit.isTransient, isFalse);
+    expect(atTheCap.isTransient, isFalse);
   });
 
   test('a 402 of the function itself is another account', () {
     // La pasarela de Supabase también puede responder 402 (su facturación):
-    // ahí no hay cuerpo del proxy y no es el saldo de Google.
+    // ahí no hay código del proxy y no es el crédito de Claude.
     const gateway = GeminiProxyException(
       message: 'Payment Required',
       statusCode: 402,

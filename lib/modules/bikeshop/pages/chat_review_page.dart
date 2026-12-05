@@ -476,9 +476,17 @@ class _StatusLine extends StatelessWidget {
         : paused
             ? 'En pausa'
             : 'Revisando';
-    final spend = '${_monthNames[now.month - 1]}: '
-        '${chatReviewUsd(overview.monthCostUsd)} de '
-        '${chatReviewUsd(overview.monthCapUsd)}';
+    // El tope del espacio cuenta todo el ERP, no sólo los chats: se compara
+    // eso, y lo de los chats va aparte (2026-12-05).
+    final chats = overview.monthChatsCostUsd;
+    final spend = chats == null
+        ? '${_monthNames[now.month - 1]}: '
+            '${chatReviewUsd(overview.monthCostUsd)} de '
+            '${chatReviewUsd(overview.monthCapUsd)}'
+        : '${_monthNames[now.month - 1]}, todo el ERP: '
+            '${chatReviewUsd(overview.monthCostUsd)} de '
+            '${chatReviewUsd(overview.monthCapUsd)} (chats: '
+            '${chatReviewUsd(chats)})';
     final detail = off
         ? 'Claude no está leyendo los chats. Lo que ya registró sigue aquí.'
         : paused

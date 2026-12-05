@@ -64,21 +64,30 @@ class GeminiProxyException implements Exception {
   bool get isConfigurationError =>
       statusCode == 500 && message.toLowerCase().contains('not configured');
 
-  /// La cuenta de Gemini no tiene saldo prepagado: Google responde 402 a todo,
-  /// con cualquier modelo, hasta que alguien le carga crédito. También pasa
-  /// cuando Google exige prepago a una cuenta que pagaba a fin de mes y nadie
-  /// lo configuró (2026-11-06: ocho días con toda la IA del ERP detenida, y
-  /// cada pantalla decía otra cosa —«alta demanda», «límite por minuto» o la
-  /// excepción cruda—).
+  /// Claude se detuvo por plata y ningún reintento lo arregla: se acabó el
+  /// crédito del mes ([isCreditExhausted]) o el ERP llegó a su tope de gasto
+  /// del mes ([isSpendLimitReached]). `gemini-proxy` lo dice con su código
+  /// desde el 2026-12-05.
   ///
-  /// El proxy responde 502 y trae el 402 de Google en el cuerpo. Un 402 de la
-  /// propia función es otra cuenta, la de Supabase, y no entra aquí.
-  bool get isOutOfCredit => statusCode == 402 && functionStatus != 402;
+  /// Hasta el 2026-12-04 esto era la cuenta de Gemini sin saldo (un 402 de
+  /// Google en el cuerpo del proxy; 2026-11-06: ocho días con toda la IA del
+  /// ERP detenida, y cada pantalla decía otra cosa). Gemini ya no existe en
+  /// el ERP. Un 402 de la propia función sin código es la facturación de
+  /// Supabase, y no entra aquí.
+  bool get isOutOfCredit => isCreditExhausted || isSpendLimitReached;
+
+  bool get isCreditExhausted => proxyCode == 'provider_credit_exhausted';
+
+  bool get isSpendLimitReached => proxyCode == 'provider_spend_limit_reached';
+
+  /// Lo que se dice cuando Claude se detuvo por plata.
+  String get outOfCreditText =>
+      isSpendLimitReached ? spendLimitMessage : outOfCreditMessage;
 
   /// Lo que lee el operador. Toda pantalla que muestre una falla de la IA usa
   /// estas palabras, para que la misma causa se lea igual en todas.
   String get userMessage {
-    if (isOutOfCredit) return outOfCreditMessage;
+    if (isOutOfCredit) return outOfCreditText;
     if (isAuthenticationError) {
       return 'Tu sesión venció. Vuelve a iniciar sesión e intenta de nuevo.';
     }
@@ -96,8 +105,14 @@ class GeminiProxyException implements Exception {
   }
 
   static const String outOfCreditMessage =
-      'La IA del ERP está sin saldo en Google. Vuelve a funcionar apenas se le '
-      'cargue crédito en aistudio.google.com, en Facturación.';
+      'Se acabó el crédito de Claude de este mes. La IA del ERP vuelve cuando '
+      'llega el crédito nuevo, o antes si quien administra el taller compra '
+      'créditos en la Consola de Claude.';
+
+  static const String spendLimitMessage =
+      'El ERP llegó a su tope de gasto en Claude de este mes. La IA vuelve el '
+      'día 1, o antes si quien administra el taller sube el tope en la '
+      'Consola de Claude.';
 
   bool get isTransient {
     // Sin saldo no hay reintento que sirva: tres intentos sólo hacen esperar.
