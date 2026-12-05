@@ -305,7 +305,15 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   ajeno, se cubre con un registro de prueba metido nada más que en ese
   índice (`git hash-object -w` y `git update-index --add --cacheinfo`) y se
   valida otra vez; pasó, y el índice se borra. El commit va con
-  `git commit -- <rutas>`, que deja intacto lo preparado por el otro.
+  `git commit -- <rutas>`, que deja intacto lo preparado por el otro en
+  otros archivos, **pero se lleva entero cada archivo nombrado**: esa misma
+  noche se llevó tres entradas que la otra sesión escribía sin commitear en
+  `AGENT_ROOT_FIX_PLAN.md`. Antes de commitear se mira `git diff -- <ruta>`
+  de cada archivo; si trae trozos ajenos, el commit se arma en un índice
+  aparte con sólo lo propio (la versión de `HEAD` con los cambios propios,
+  `git hash-object -w`, `GIT_INDEX_FILE=… git update-index --cacheinfo` y
+  `GIT_INDEX_FILE=… git commit`), y en el índice compartido se deja esa
+  misma entrada, así lo del otro sigue sin preparar en la carpeta.
   `git commit --amend` sin rutas, en cambio, se lleva el índice entero: ese
   mismo día se llevó los tres borrados ajenos a un commit de documentos. Se
   devolvieron sin tocar la carpeta: `git update-index --add --cacheinfo` con
