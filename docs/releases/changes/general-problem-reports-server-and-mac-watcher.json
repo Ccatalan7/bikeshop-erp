@@ -16,7 +16,7 @@
   "evidence": [
     {
       "path": "scripts/reports/install_watcher.sh",
-      "sha256": "4f1c2fa5957c53a44b0d8bb657c69aee3cf5bc4eb1741b12eb8ca83378cd066c"
+      "sha256": "a45a9ec2b234ce9d66a1113fc61b2b50a5bf13f45cad5109fb2f15be434945a7"
     },
     {
       "path": "scripts/reports/lib.mjs",

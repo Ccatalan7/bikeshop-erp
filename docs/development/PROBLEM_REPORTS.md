@@ -116,9 +116,15 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
 
 ## El vigilante
 
-- **Instalar o reinstalar:** `bash scripts/reports/install_watcher.sh`
-  (saca el taller de la base y escribe el LaunchAgent fuera del repositorio).
-  Sacarlo: `--remove`.
+- **Instalar o reinstalar:** `bash scripts/reports/install_watcher.sh
+  --tenant <id del taller>` (la base confirma que está activo; el
+  LaunchAgent queda fuera del repositorio con ese id). Sin `--tenant` sólo
+  sirve si hay un solo taller activo; si hay más, lista los activos con su
+  gente y sus trabajos y no instala nada. El 2026-12-04 había ocho: el
+  taller real y siete vacíos de registros anteriores a julio de 2026, cuando
+  el alta todavía creaba un taller por persona. Sacarlo: `--remove`.
+  Instalado ese día a las 22:30 en el MacBook Pro del dueño, con Claude Code
+  iniciado en su plan Max.
 - **Estado y parada:** `node scripts/reports/watcher.mjs --status` /
   `--stop` (sólo toca el pid de su candado, `.tmp/reports/watcher.lock`).
 - **Bitácora:** `~/Library/Logs/vinabike-report-watcher.log`; cada sesión

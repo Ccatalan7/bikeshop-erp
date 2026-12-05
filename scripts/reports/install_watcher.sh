@@ -2,11 +2,14 @@
 # Instala (o reinstala) el vigilante de reportes como LaunchAgent del usuario:
 # parte al iniciar sesión en el Mac y launchd lo levanta de nuevo si se cae.
 #
-#   bash scripts/reports/install_watcher.sh            # instala y arranca
-#   bash scripts/reports/install_watcher.sh --remove   # lo saca
+#   bash scripts/reports/install_watcher.sh                 # instala y arranca
+#   bash scripts/reports/install_watcher.sh --tenant <id>   # con más de un taller
+#   bash scripts/reports/install_watcher.sh --remove        # lo saca
 #
-# El taller sale de la base (el único taller activo) y queda sólo en el plist
-# de ~/Library/LaunchAgents: el repositorio es público y no lleva ids.
+# El taller sale de la base y queda sólo en el plist de ~/Library/LaunchAgents:
+# el repositorio es público y no lleva ids. Si hay un solo taller activo, es
+# ése; si hay más (el 2026-12-04 había 8: el taller real y 7 creados solos al
+# registrarse), se elige con --tenant y la base confirma que está activo.
 # Procedimiento: docs/development/PROBLEM_REPORTS.md
 set -euo pipefail
 
@@ -15,6 +18,15 @@ LABEL="com.vinabike.report-watcher"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/vinabike-report-watcher.log"
 DOMAIN="gui/$(id -u)"
+
+TENANT_ARG=""
+if [[ "${1:-}" == "--tenant" ]]; then
+  TENANT_ARG="${2:-}"
+  if [[ ! "$TENANT_ARG" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+    echo "--tenant espera el id del taller (uuid en minúsculas)." >&2
+    exit 1
+  fi
+fi
 
 if [[ "${1:-}" == "--remove" ]]; then
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
@@ -29,13 +41,30 @@ fi
 NODE_BIN="$(command -v node || true)"
 [[ -n "$NODE_BIN" ]] || { echo "No encuentro node." >&2; exit 1; }
 
+# Los talleres activos con su gente y sus trabajos: con --tenant, el elegido
+# tiene que estar entre ellos; sin él, tiene que haber uno solo.
 tenant_json="$("$REPO/scripts/db/query.sh" production --format json \
-  --sql "select coalesce(jsonb_agg(id), '[]'::jsonb) as ids from public.tenants where is_active is true" 2>/dev/null)"
-TENANT_ID="$(printf '%s' "$tenant_json" | "$NODE_BIN" -e '
+  --sql "select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.shop_name,
+           'users', (select count(*) from public.user_profiles p where p.tenant_id = t.id),
+           'jobs', (select count(*) from public.mechanic_jobs j where j.tenant_id = t.id))
+           order by t.created_at), '[]'::jsonb) as shops
+         from public.tenants t where t.is_active is true" 2>/dev/null)"
+TENANT_ID="$(printf '%s' "$tenant_json" | TENANT_ARG="$TENANT_ARG" "$NODE_BIN" -e '
   let raw = ""; process.stdin.on("data", (c) => raw += c).on("end", () => {
-    const ids = JSON.parse(raw.slice(raw.indexOf("[")))[0]?.ids ?? [];
-    if (ids.length !== 1) { console.error(`Talleres activos: ${ids.length}; se esperaba uno.`); process.exit(1); }
-    console.log(ids[0]);
+    const shops = JSON.parse(raw.slice(raw.indexOf("[")))[0]?.shops ?? [];
+    const wanted = process.env.TENANT_ARG;
+    if (wanted) {
+      if (!shops.some((shop) => shop.id === wanted)) {
+        console.error("Ese id no es un taller activo."); process.exit(1);
+      }
+      console.log(wanted); return;
+    }
+    if (shops.length === 1) { console.log(shops[0].id); return; }
+    console.error(`Talleres activos: ${shops.length}. Elige uno con --tenant <id>:`);
+    for (const shop of shops) {
+      console.error(`  ${shop.id}  ${shop.name}  (${shop.users} personas, ${shop.jobs} trabajos)`);
+    }
+    process.exit(1);
   });')"
 
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
