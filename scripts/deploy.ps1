@@ -64,7 +64,7 @@ Write-Host "Building ERP..."
 if (Test-Path -LiteralPath 'build/web_erp') {
     Remove-Item -LiteralPath 'build/web_erp' -Recurse -Force
 }
-flutter build web --release --dart-define=STORE_PERF_LOGS=$storePerfLogs --dart-define=VINABIKE_BUILD_TAG=$storeBuildTag -t lib/main.dart -o build/web_erp
+flutter build web --release --dart-define=STORE_PERF_LOGS=$storePerfLogs --dart-define=VINABIKE_BUILD_TAG=$storeBuildTag --dart-define=AI_AGENT_GATEWAY_ENABLED=true -t lib/main.dart -o build/web_erp
 
 Write-Host "ERP bundle size:"
 Get-Item build/web_erp/main.dart.js | Select-Object Name, @{N='Size(MB)';E={[math]::Round($_.Length/1MB,2)}}

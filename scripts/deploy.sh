@@ -128,6 +128,7 @@ clean_web_build_output build/web_erp
 "$FLUTTER_BIN" build web "${WEB_BUILD_MODE[@]}" --release --pwa-strategy=none \
     --dart-define=STORE_PERF_LOGS="$STORE_PERF_LOGS_VALUE" \
     --dart-define=VINABIKE_BUILD_TAG="$STORE_BUILD_TAG" \
+    --dart-define=AI_AGENT_GATEWAY_ENABLED=true \
     -t lib/main.dart -o build/web_erp
 # Retires the offline worker browsers still have (see the file).
 cp scripts/erp_web/flutter_service_worker.js build/web_erp/flutter_service_worker.js

@@ -67,11 +67,14 @@ history, logs or this document:
   Anthropic
 - optional bounded `AI_AGENT_TIMEOUT_MS`, `AI_AGENT_MAX_OUTPUT_TOKENS`, `AI_AGENT_MAX_REQUEST_BYTES`
   and exact CORS origins
-- public research uses the existing `GEMINI_API_KEY` through stateless Gemini Interactions, with
-  optional `AI_AGENT_GEMINI_RESEARCH_MODEL`, bounded `AI_AGENT_GEMINI_RESEARCH_TIMEOUT_MS` and
-  required `AI_AGENT_GEMINI_SEARCH_MICROUSD_PER_QUERY` (currently `14000`). The server requires an
-  actual `google_search_call`/matching result and treats URL Context only as optional enrichment, so
-  an enrichment failure cannot erase valid search evidence. Browser Use client scaffolding remains
+- public research (since 2026-12-05) uses the same `ANTHROPIC_API_KEY` through Claude's server-side
+  web search tool (`web_search_20250305`, at most five searches), with optional
+  `AI_AGENT_ANTHROPIC_RESEARCH_MODEL` (default `claude-haiku-5-5`) and bounded
+  `AI_AGENT_RESEARCH_TIMEOUT_MS`. Sources come only from the answer's citations; an answer written
+  without any search is not evidence. Cost is US$10 per 1,000 searches plus tokens, recorded on the
+  tool receipt (`external_provider = anthropic`, meter `web_search_request`) and counted by the
+  Claude credit meter. Reddit is out of reach of that search (an `allowed_domains` of `reddit.com`
+  is rejected). Gemini research was retired with Gemini on 2026-12-04. Browser Use client scaffolding remains
   dormant: a key alone cannot activate it until the provider supplies a hard read-only action policy
   and an attestable visited-URL/action trace. Configured token/search pricing meters success,
   failure, cancellation and conservatively reserved retries on the originating tool receipt.

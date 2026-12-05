@@ -2033,10 +2033,13 @@ factura principal del período. La tarjeta de mayor factura sólo recibe el UUID
 server-owned que devolvió esa lectura.
 
 `research_public_web` usa un adaptador público aislado, sin sesión ERP, prompt
-libre ni datos internos. Producción usa Gemini Interactions con Google Search
-server-side; exige un call/result real y evidencia publisher antes de devolver
-éxito, acepta el contrato SSE documentado y conserva Search como `partial` si
-URL Context falla. Browser Use permanece dormido aunque aparezca una key, hasta
+libre ni datos internos. Producción usa desde el 2026-12-05 la búsqueda web de
+Claude del lado del servidor (Haiku 5.5, hasta cinco búsquedas): las fuentes
+salen sólo de sus citas, una respuesta sin ninguna búsqueda no cuenta como
+evidencia, y páginas encontradas pero no citadas vuelven como `partial`.
+Reddit no está al alcance de esa búsqueda; se buscan otros foros y se dice.
+Gemini con Google Search, que la hacía antes, salió del ERP el 2026-12-04.
+Browser Use permanece dormido aunque aparezca una key, hasta
 que el proveedor imponga read-only y entregue un trace atestable de navegación
 y acciones. La tarea de egress se deriva sólo del mensaje actual del operador,
 no del historial ni de datos ERP, y una llamada obsoleta o fabricada se rechaza

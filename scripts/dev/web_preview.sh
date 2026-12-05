@@ -123,7 +123,8 @@ configure() {
     erp)
       PORT="${ERP_WEB_PORT:-54330}"
       ENTRYPOINT="lib/main.dart"
-      DEFINES=()
+      # El mismo asistente que la web publicada (2026-12-05).
+      DEFINES=(--dart-define=AI_AGENT_GATEWAY_ENABLED=true)
       DEFAULT_BUILD_STATE_DIR="$ROOT/build/web_erp_preview_versions"
       ;;
     store)

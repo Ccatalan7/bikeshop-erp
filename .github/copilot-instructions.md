@@ -1190,6 +1190,31 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   un aviso «Claude se detuvo» para el dueño, también en su teléfono, una vez
   al día por motivo (`private.claude_stop_notify`).
 
+- **Cambiar de proveedor no apaga funciones (dueño, 2026-12-05).** Al sacar
+  Gemini del ERP (2026-12-04) se apagó la búsqueda en internet del asistente
+  con una nota de «si vuelve a hacer falta, se construye sobre Claude». El
+  dueño la encontró al día siguiente, con el asistente diciendo que no tenía
+  herramienta: «la idea de hacer la transición es que no se perdiera ninguna
+  función». Una migración de proveedor reemplaza cada función en la misma
+  tarea y la prueba con una pregunta real antes de apagar la anterior; si una
+  no tiene reemplazo, se le dice al dueño antes de apagarla, nunca después.
+- **La búsqueda en internet del asistente es la búsqueda web de Claude
+  (2026-12-05).** `createClaudeWebSearchPublicResearchClient`
+  (`_shared/ai_agent/public_research.ts`) la activa la misma
+  `ANTHROPIC_API_KEY`. Busca Haiku 5.5 (`AI_AGENT_ANTHROPIC_RESEARCH_MODEL`)
+  con `web_search_20250305`, hasta 5 búsquedas, y las fuentes salen sólo de
+  sus citas. La respuesta final la escribe el modelo que eligió la persona.
+  Cuesta US$10 por 1.000 búsquedas más los tokens; medido con preguntas
+  reales: US$0,035 buscando con Haiku y US$0,19 con Sonnet, porque leer
+  resultados es casi todo entrada. Ese costo va en el recibo de la
+  herramienta (`external_provider = anthropic`, `web_search_request`) y
+  `private.ai_claude_spend` lo suma al asistente. **Reddit no está a su
+  alcance** (medido el mismo día): sin filtro no trae ni un hilo de Reddit, y
+  `allowed_domains: ["reddit.com"]` hace que la API rechace el pedido entero
+  (400 de dominio). El investigador busca esa conversación en otros foros y
+  lo dice al principio. Un rechazo deja en el registro de la función sólo un
+  motivo de vocabulario cerrado (`[PUBLIC-RESEARCH]`), nunca el texto.
+
 ### Un agente que propone necesita el registro que abriría una persona (2026-12-03)
 
 La revisión de chats salió leyendo el chat y, de cada trabajo, cuatro campos:

@@ -13,7 +13,7 @@
   "title": "Cuatro modelos en el asistente y el tope del mes en el medidor",
   "summary": "El selector suma Fable 5.2, el más capaz, y Haiku 5.5, el más barato. El medidor dice lo que de verdad le queda al ERP: el menor entre el crédito y el tope del mes, que se anota ahí. Sin crédito o en el tope, el asistente y las tareas con IA dicen cuándo vuelve.",
   "items": [
-    "El chip del asistente ofrece Fable 5.2, Opus 5.5, Sonnet 5.5 y Haiku 5.5, con su precio.",
+    "El chip del asistente ofrece Fable 5.2, Opus 5.5, Sonnet 5.5 y Haiku 5.5, con su precio, y en el ERP web el asistente vuelve a responder.",
     "Créditos de Claude dice cuánto queda del tope del mes del espacio de la Consola, y se anota o cambia ahí mismo.",
     "Sin crédito o en el tope, el asistente, los correos, la cartola y los comprobantes dicen cuándo vuelve; ya no dicen «sin saldo en Google»."
   ],
@@ -65,6 +65,30 @@
     {
       "path": "supabase/functions/_shared/claude_stop.ts",
       "sha256": "42daecbef849862eeb8b76c327111b068ec75681d3e7b650715980b5379b57b7"
+    },
+    {
+      "path": ".github/workflows/firebase-hosting-merge.yml",
+      "sha256": "786b16ca46ddb19a3b940cb57c1b63801409202179bd9ee6bb4dfdbd61ac05fb"
+    },
+    {
+      "path": ".github/workflows/firebase-hosting-preview.yml",
+      "sha256": "2ecf226152c26bbb8a2702d5a000f607f6d4087078eff878e7a33968a62ed385"
+    },
+    {
+      "path": ".github/workflows/erp-integrity-gate.yml",
+      "sha256": "a8eed1148280b029a80dcebd44a4fbb98574663d4f39a692b71359b955ec11d6"
+    },
+    {
+      "path": "scripts/deploy.sh",
+      "sha256": "990e1dfaf69f246a286ded6ab34c690fcc298df49d3c02dd023f30197aef7a2c"
+    },
+    {
+      "path": "scripts/deploy.ps1",
+      "sha256": "001cb78285e63705a1b4a731feb85e0f79cfd50c1108d8b49307bcae8133ca8d"
+    },
+    {
+      "path": "scripts/dev/web_preview.sh",
+      "sha256": "9bce0d0f0f1f1ebc77eb603e219922ce29e8a5688d19eae95b1edc37fd04d979"
     }
   ]
 }

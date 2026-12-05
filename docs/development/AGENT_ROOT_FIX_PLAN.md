@@ -201,17 +201,18 @@ Code en su Mac para instalarse. Procedimiento: `docs/development/PROBLEM_REPORTS
 de ese día el servidor no tiene llave ni variables de Gemini: nada puede
 llamarlo. Queda código muerto que se borra: (1) en las funciones,
 `_shared/ai_agent/providers/gemini.ts` y el cliente de Google Search de
-`_shared/ai_agent/public_research.ts` (la búsqueda pública del asistente se
-usó 65 veces, todas entre el 12 y el 22 de agosto, US$10; sin llave ya no se
-registra como herramienta; si vuelve a hacer falta, se construye sobre la
-búsqueda web de Claude); (2) en la app, `gemini_ai_agent_model_provider.dart`.
+`_shared/ai_agent/public_research.ts` (la búsqueda pública del asistente
+volvió el 2026-12-05 sobre la búsqueda web de Claude, en el mismo archivo; lo
+de Google Search que queda ahí ya no lo usa nadie); (2) en la app,
+`gemini_ai_agent_model_provider.dart`.
 **Las huellas ya salieron en la 1.0.74 (2026-12-05):** crear y editar un
 producto esperaban un 410 de `embed-text` antes de guardar, y el
 enriquecimiento del asistente viejo llamaba a `match_products_semantic`, que
 `20261204230000` ya había borrado. La preparación de la versión
 (`client_schema_drift.py`) se negó a publicar por esa llamada: una migración
 que borra una función que la app llama saca la llamada en la misma tarea, no
-«con la próxima versión»; (3) el camino opcional de Gemini de
+«con la próxima versión»; (3) `scripts/db/provision_ai_assistant_runtime.sh`
+todavía imprime `AI_AGENT_GEMINI_RESEARCH_MODEL`, que ya no lee nadie; y el camino opcional de Gemini de
 `scripts/releases/generate_release_notes.mjs` (sólo corría con una llave que
 no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
 
@@ -274,7 +275,47 @@ foto de producto con dominio ajeno se copie al guardarse, sea quien sea que
 la escriba (la identidad de imagen de `product_image_identity.dart` la sigue
 reconociendo por su ruta original, que hay que conservar aparte).
 
+**R-17 · Lo que se perdió al sacar Gemini (revisión del 2026-12-05).** Tras
+el reclamo por la búsqueda en internet, se revisó cada función que pasaba
+por Gemini: código de la app y del servidor, la base, las tareas
+programadas, y las 37 llamadas a `gemini-proxy` de las últimas 24 h (todas
+200). Correos, reseñas de Google, fichas de proveedor, la cartola y los
+comprobantes en JPG, PNG o PDF siguen funcionando con Claude. Se habían
+perdido cuatro cosas:
+(1) **la búsqueda en internet del asistente**: en vivo de nuevo con la
+búsqueda web de Claude (cerrado abajo), salvo Reddit, que esa búsqueda no
+alcanza;
+(2) **el asistente del ERP web**: la web nunca se compiló con el asistente
+del servidor (`AI_AGENT_GATEWAY_ENABLED` se encendió plataforma por
+plataforma desde el 2026-08-12 y la web quedó fuera) y siguió por el camino
+viejo, Gemini con herramientas: sin saldo desde el 2026-11-06 y rechazado
+por el traductor desde el 2026-12-04. **Hecho, espera «publica la app»:**
+cada compilación de la web lo enciende, y
+`test/unit/erp_web_assistant_gateway_test.dart` lo exige;
+(3) **fotos HEIC del comprobante de despacho**: Gemini las leía, Claude no
+recibe HEIC y el traductor las rechaza (`inline_type_image/heic`). Sólo
+pasa con fotos de iPhone que el paquete de imágenes no puede pasar a JPG.
+Arreglo: convertirlas en el equipo o pedir JPG en el mensaje;
+(4) **la búsqueda por parecido de productos** (huellas de Gemini): retirada
+el 2026-12-04. El asistente busca por palabras y por ficha técnica, y Claude
+no tiene huellas propias. Reemplazarla pide otro proveedor de huellas: es
+decisión del dueño, no se hace solo.
+
 ### Cerrado
+
+- 2026-12-05 · Al sacar Gemini (2026-12-04) se apagó la búsqueda en internet
+  del asistente sin reemplazo. El dueño lo encontró al día siguiente con
+  «según reddit, ¿cuál es la mejor forma de prevenir un pinchazo?» y un
+  asistente que decía no tener herramienta: «la idea de hacer la transición
+  es que no se perdiera ninguna función». La migración se había dado por
+  terminada con una función menos → la búsqueda web de Claude en
+  `public_research.ts` y en el gateway. La base acepta su recibo y el medidor
+  lo suma (`20261205080000`). La regla quedó en
+  `.github/copilot-instructions.md`: cambiar de proveedor reemplaza cada
+  función en la misma tarea. Medido en vivo: la primera búsqueda con Sonnet
+  costó US$0,19 y trajo tiendas en vez de foros; con Haiku y el investigador
+  orientado a foros, US$0,035 por búsqueda y una respuesta completa de
+  US$0,07. Reddit no está al alcance de la búsqueda de Claude.
 
 - 2026-12-05 · El tope del mes del espacio de la Consola vivía en dos lados
   (`chat_review_runtime.monthly_cap_usd`, global, y nada en el medidor) y la

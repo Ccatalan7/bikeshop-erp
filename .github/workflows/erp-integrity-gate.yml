@@ -191,4 +191,5 @@ jobs:
         run: >-
           flutter build web --release --no-wasm-dry-run
           --dart-define=STORE_PERF_LOGS=true
+          --dart-define=AI_AGENT_GATEWAY_ENABLED=true
           -t lib/main.dart -o build/web_erp
