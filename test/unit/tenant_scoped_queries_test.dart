@@ -395,6 +395,55 @@ void main() {
     });
   });
 
+  group('DatabaseService pages', () {
+    // 2026-12-05: every page of the inventory read `user_profiles` first,
+    // 600 lookups in eight minutes while the catalog reloaded the list.
+    test('a page carries the session tenant without reading the profile',
+        () async {
+      final backend = _Backend();
+      final database = DatabaseService(
+        client: backend.client(),
+        tenantService: _tenantService(_tenantA),
+      );
+      addTearDown(database.dispose);
+
+      await database.selectWithPagination(
+        'products',
+        from: 0,
+        to: 79,
+        orderBy: 'name',
+      );
+      await database.selectWithPagination(
+        'products',
+        from: 80,
+        to: 159,
+        orderBy: 'name',
+      );
+
+      final pages = backend.all('GET', 'products');
+      expect(pages, hasLength(2));
+      for (final page in pages) {
+        expect(page.url.queryParameters['tenant_id'], 'eq.$_tenantA');
+      }
+      expect(backend.all('GET', 'user_profiles'), isEmpty);
+    });
+
+    test('a session without a shop pages under row-level security', () async {
+      final backend = _Backend();
+      final database = DatabaseService(
+        client: backend.client(),
+        tenantService: _tenantService(null),
+      );
+      addTearDown(database.dispose);
+
+      await database.selectWithPagination('customers', from: 0, to: 49);
+
+      final page = backend.single('GET', 'customers');
+      expect(page.url.queryParameters.containsKey('tenant_id'), isFalse);
+      expect(backend.all('GET', 'user_profiles'), isEmpty);
+    });
+  });
+
   group('source contract', () {
     test(
         'no query in lib/ reaches a tenant table by id, or writes it by any '

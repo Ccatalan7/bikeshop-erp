@@ -306,11 +306,10 @@ class DatabaseService extends ChangeNotifier {
           ? _client.from(table).select()
           : _client.from(table).select(selectColumns);
 
-      // Apply tenant filter
-      final tenantId = await getTenantId();
-      if (tenantId != null && !_isSystemTable(table)) {
-        query = query.eq('tenant_id', tenantId);
-      }
+      // The session tenant, like the other reads. [getTenantId] read
+      // `user_profiles` once per page: 600 lookups in eight minutes on
+      // 2026-12-05, while the catalog reloaded the inventory.
+      query = _scopedRead(query, table, await _tenantIdForRead(table));
 
       // Apply additional filters
       if (where != null && where.contains('=')) {

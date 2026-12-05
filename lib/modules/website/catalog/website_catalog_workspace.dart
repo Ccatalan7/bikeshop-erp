@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../public_store/services/public_inventory_service.dart';
-import '../../../shared/services/inventory_service.dart' as shared_inventory;
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../inventory/pages/hierarchical_category_page.dart';
 import '../services/website_service.dart';
@@ -105,15 +104,16 @@ class _WebsiteCatalogWorkspaceState extends State<WebsiteCatalogWorkspace> {
     super.dispose();
   }
 
-  /// The ERP keeps its own copies of products and of the store's lists.
+  /// The ERP keeps its own copies of the store's lists. Its product list
+  /// (`InventoryService`) follows the database's notices by itself: a changed
+  /// product is read again, and a write over many rows reloads the list.
+  /// Reloading it here read every product, in pages of 80, on each click:
+  /// 34 clicks of «vender en la web» were 25 reloads and about 1.700
+  /// requests in eight minutes (2026-12-05).
   Future<void> _clearCaches(String tenantId) async {
     if (!mounted) return;
-    shared_inventory.InventoryService? inventory;
     PublicInventoryService? public;
     WebsiteService? website;
-    try {
-      inventory = context.read<shared_inventory.InventoryService>();
-    } catch (_) {}
     try {
       public = context.read<PublicInventoryService>();
     } catch (_) {}
@@ -122,7 +122,6 @@ class _WebsiteCatalogWorkspaceState extends State<WebsiteCatalogWorkspace> {
     } catch (_) {}
     public?.clearProductCache(tenantId: tenantId);
     await Future.wait([
-      if (inventory != null) inventory.refresh(),
       if (public != null) public.refreshCategoriesForTenant(tenantId: tenantId),
       if (website != null) website.loadFeaturedProducts(),
     ]);

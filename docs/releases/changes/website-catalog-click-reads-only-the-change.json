@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "website-catalog-click-reads-only-the-change",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Catálogo de la tienda responde al tiro al marcar productos",
+  "summary": "Marcar un producto para vender en la web ya no vuelve a cargar todo el inventario del ERP: cada clic responde antes y la base trabaja mucho menos.",
+  "items": [
+    "Al marcar o desmarcar productos en Catálogo de la tienda, el ERP relee sólo lo que cambió, no los cerca de 1.200 productos.",
+    "Las listas largas de productos y clientes cargan cada página sin volver a preguntar a la base de qué taller es el usuario."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/catalog/website_catalog_workspace.dart",
+      "sha256": "a570b8b244bd7f64266485c4cf573d43e4a39125aec5ae4152bb1692cb6926b0"
+    },
+    {
+      "path": "lib/shared/services/database_service.dart",
+      "sha256": "ecf4bc870ac0234b12c6849a376a72aa94c2231eaca78fcdf6d9d74705861b77"
+    }
+  ]
+}
