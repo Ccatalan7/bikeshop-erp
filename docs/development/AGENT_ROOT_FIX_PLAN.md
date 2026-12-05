@@ -289,6 +289,17 @@ decisión del dueño, no se hace solo.
 
 ### Cerrado
 
+- 2026-12-05 · El asistente no se sentía como un asistente: a «¿quién es
+  Messi?» revisaba primero los clientes del ERP y ofrecía buscar en vez de
+  hacerlo, y «busca en internet» buscaba esa frase tal cual, porque la
+  búsqueda sólo tomaba el último mensaje («super bumpy… no se siente como usar
+  cualquier agente de IA», el dueño) → el modelo escribe el tema con el
+  contexto de la conversación y el servidor lo filtra igual que al mensaje;
+  una pregunta general no pasa por el ERP y se busca sin pedir permiso.
+  Probado en vivo: «quien es messi» va directo a la web (US$0,16) y «¿y
+  cuántos goles hizo en el último Mundial?» busca sobre Messi sin nombrarlo
+  (US$0,09).
+
 - 2026-12-05 · R-16: 25 productos (11 a la venta) cargaban su foto desde el
   servidor de AliExpress. Quien la abría veía de dónde se compró, se veía
   borrosa (220 px) y se iba a perder el día que ese servidor la borrara.

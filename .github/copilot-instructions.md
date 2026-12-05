@@ -1214,6 +1214,12 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   (400 de dominio). El investigador busca esa conversación en otros foros y
   lo dice al principio. Un rechazo deja en el registro de la función sólo un
   motivo de vocabulario cerrado (`[PUBLIC-RESEARCH]`), nunca el texto.
+  **El tema lo escribe el modelo** (`topic`, desde el 2026-12-05): buscar sólo
+  el último mensaje hacía que «busca en internet» buscara esa frase, y el
+  dueño lo sintió «super bumpy… no se siente como usar cualquier agente de
+  IA». El tema pasa por el mismo filtro de datos sensibles que el mensaje
+  (`validatePublicResearchArguments`), así que la protección contra sacar
+  datos del taller sigue en el servidor y no en la buena voluntad del modelo.
 
 ### Un agente que propone necesita el registro que abriría una persona (2026-12-03)
 

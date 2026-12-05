@@ -149,9 +149,11 @@ exact entry fails before the provider call.
    decoding, idempotent replay, concurrency quota, cancel and lease expiry. Include keyword-free
    filtered questions (overdue urgent work, today's unassigned tasks and my tasks) and verify that
    every navigable row card carries only its server-validated tenant-bound entity reference. If
-   public research is enabled, prove the model-visible schema is exact `{}` and the worker task
-   derives only from the current operator message, never history, ERP rows, tool output, tenant, JWT
-   or model-authored domain/URL/locale. Verify DLP, the 70-second total egress ceiling with at most
+   public research is enabled, prove the model-visible schema is exactly `{topic}` (since
+   2026-12-05: the model writes the search topic from the conversation; before, the task was only
+   the current operator message, and a follow-up like «busca en internet» searched that phrase) and
+   that a topic with an email, phone, RUT, document number, URL or credential is rejected by the
+   same guard as the message. Never a model-authored domain, URL or locale. Verify DLP, the 70-second total egress ceiling with at most
    two independently bounded transport attempts, forced search call/result pairing, both documented
    `query`/`queries` response variants, optional URL
    enrichment, HTTPS-only sources, abort behavior and durable external usage/cost for success,

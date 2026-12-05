@@ -2045,9 +2045,13 @@ Reddit no está al alcance de esa búsqueda; se buscan otros foros y se dice.
 Gemini con Google Search, que la hacía antes, salió del ERP el 2026-12-04.
 Browser Use permanece dormido aunque aparezca una key, hasta
 que el proveedor imponga read-only y entregue un trace atestable de navegación
-y acciones. La tarea de egress se deriva sólo del mensaje actual del operador,
-no del historial ni de datos ERP, y una llamada obsoleta o fabricada se rechaza
-antes del executor. Cuando el mensaje pide explícitamente web, actualidad o una
+y acciones. Desde el 2026-12-05 el tema de la búsqueda lo escribe el modelo
+con el contexto de la conversación (`topic`), y pasa por el mismo filtro que el
+mensaje: sin correos, teléfonos, RUT, números de documento, direcciones web ni
+credenciales. Hasta ese día la tarea era sólo el mensaje actual, y «busca en
+internet» después de «¿quién es Messi?» buscaba esa frase tal cual. Una
+pregunta general que no es del negocio no pasa por el ERP. Una llamada obsoleta
+o fabricada se rechaza antes del executor. Cuando el mensaje pide explícitamente web, actualidad o una
 fuente pública, el runtime impone `research_public_web` mediante el tool-choice
 nativo de Gemini, OpenAI o Anthropic. Debe llegar exactamente un call real con
 ID y continuación del proveedor; una respuesta de memoria o de incapacidad
