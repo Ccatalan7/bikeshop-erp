@@ -306,6 +306,12 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   índice (`git hash-object -w` y `git update-index --add --cacheinfo`) y se
   valida otra vez; pasó, y el índice se borra. El commit va con
   `git commit -- <rutas>`, que deja intacto lo preparado por el otro.
+  `git commit --amend` sin rutas, en cambio, se lleva el índice entero: ese
+  mismo día se llevó los tres borrados ajenos a un commit de documentos. Se
+  devolvieron sin tocar la carpeta: `git update-index --add --cacheinfo` con
+  las entradas del commit anterior (el hook niega `git restore --source`),
+  otro `--amend`, y `git update-index --remove` para dejarlos preparados
+  como estaban. Un cambio al mensaje va en un commit nuevo.
   Ese día la suite que corría en la carpeta compartida leía los cambios a
   medias de la otra sesión, que llegaron a los cinco minutos: se paró y se
   corrió en el clon, ~12 min.
