@@ -1220,6 +1220,19 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   IA». El tema pasa por el mismo filtro de datos sensibles que el mensaje
   (`validatePublicResearchArguments`), así que la protección contra sacar
   datos del taller sigue en el servidor y no en la buena voluntad del modelo.
+- **La respuesta del asistente se ve mientras se arma (2026-12-05).** Con
+  `x-vinabike-ai-stream: 1` el gateway contesta `text/event-stream`:
+  `status` (qué está haciendo, texto fijo del servidor por herramienta en
+  `_shared/ai_agent/run_events.ts`), `text` (trozos), `reset` y, al final,
+  `result` (el mismo JSON de la forma entera) o `error` (el mismo código y
+  estado). Sólo muestra: lo que se guarda y se cobra no cambia, y Claude se
+  pide por partes (`stream: true`) sólo cuando alguien mira. Dos trampas:
+  **el gateway se despliega antes que la app web**, porque el navegador
+  pregunta por CORS si se acepta el encabezado nuevo y un gateway viejo lo
+  rechaza: falla la pregunta entera, no sólo la forma por partes. Y **hasta
+  que llega `result` lo mostrado es borrador**: el servidor puede agregar las
+  fuentes al final o armar la respuesta él mismo (evidencia técnica de
+  internet, una herramienta que falló); esos turnos no mandan texto.
 
 ### Un agente que propone necesita el registro que abriría una persona (2026-12-03)
 

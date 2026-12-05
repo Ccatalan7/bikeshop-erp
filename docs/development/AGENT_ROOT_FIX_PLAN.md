@@ -289,6 +289,18 @@ decisión del dueño, no se hace solo.
 
 ### Cerrado
 
+- 2026-12-05 · El asistente contestaba de una vez al final: la app mostraba
+  una barra gris hasta tener la respuesta entera, medio minuto sin saber qué
+  pasaba cuando buscaba en internet (parte del «super bumpy», el dueño) →
+  el gateway contesta por partes cuando la app lo pide
+  (`x-vinabike-ai-stream: 1`): qué está haciendo, en palabras del taller, y
+  el texto mientras Claude lo escribe; al final, la misma respuesta de
+  siempre, que es lo único que se guarda. Medido en vivo con «busca en
+  internet la presión para un 29x2.4 tubeless…» (Opus, US$0,14):
+  «Pensando…» 4 s, «Buscando en internet…» 11 s, «Pensando…» 8 s y el texto
+  escrito en unos 2 s; Supabase no retiene el texto en el camino. Lo que más
+  demora es que el modelo lea lo encontrado, no que escriba.
+
 - 2026-12-05 · El asistente no se sentía como un asistente: a «¿quién es
   Messi?» revisaba primero los clientes del ERP y ofrecía buscar en vez de
   hacerlo, y «busca en internet» buscaba esa frase tal cual, porque la
