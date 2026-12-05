@@ -276,6 +276,20 @@ reconociendo por su ruta original, que hay que conservar aparte).
 
 ### Cerrado
 
+- 2026-12-05 · El tope del mes del espacio de la Consola vivía en dos lados
+  (`chat_review_runtime.monthly_cap_usd`, global, y nada en el medidor) y la
+  página de los chats lo comparaba sólo con lo de los chats, aunque el mismo
+  espacio paga también el asistente y las tareas: se veía más holgado de lo
+  que estaba. Y alcanzar el tope era un error cualquiera: el asistente decía
+  «intenta de nuevo», las tareas «sin saldo en Google» y los chats lo
+  anotaban como pasajero, sin aviso → un solo lugar
+  (`ai_credit_settings.workspace_cap_microusd`) y una sola suma por fuente
+  (`private.ai_claude_spend`) para el medidor y la página (`20261205060000`);
+  un solo clasificador de «Claude se detuvo por plata»
+  (`supabase/functions/_shared/claude_stop.ts`) para los tres llamadores, y un
+  aviso al dueño, también en su teléfono, una vez al día por motivo. Medido:
+  diciembre iba en US$4,49 de US$60 (asistente 2,02; chats 2,47; tareas 0).
+
 - 2026-12-05 · El asistente anotaba el costo de cada respuesta cobrando todo
   como entrada nueva: lo leído del caché (a 1/20 de la entrada en Opus 5.5 y
   Sonnet 5.5) y lo escrito (a 1,25×) iban al precio completo, y el ciclo

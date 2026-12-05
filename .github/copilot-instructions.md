@@ -1107,7 +1107,9 @@ mes y gasta los créditos mensuales de API que trae el plan del dueño, que
 antes se perdían casi enteros. La clave la crea y la guarda el dueño.
 
 - **Dónde se ve una falla:** `chat_reviews.error_code`. `sin_saldo` es la API
-  respondiendo 400 por saldo o 402. `clave_invalida` es 401, `limite` es 429,
+  respondiendo 400 por saldo o 402; `tope_mensual` es el tope del mes
+  alcanzado (2026-12-05: antes caía en `peticion_invalida` o `limite` y nadie
+  sabía por qué). `clave_invalida` es 401, `limite` es 429 por minuto,
   `proveedor_caido` es 5xx. Con una falla, la conversación espera media hora y
   se reintenta. Que no haya saldo es plata y es del dueño, igual que con
   Gemini.
@@ -1119,10 +1121,19 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   El proveedor Anthropic del asistente (`_shared/ai_agent/providers/anthropic.ts`)
   pide la herramienta exigida por instrucción, con `tool_choice: auto`
   (corregido el 2026-12-05: esta línea decía que la forzaba y que sólo
-  admitía los modelos 5). Desde el 2026-12-04 el asistente corre Opus 5.5
-  (`deep`) y Sonnet 5.5 (`fast`), por `AI_AGENT_ANTHROPIC_*_MODEL` y
-  `AI_AGENT_ANTHROPIC_MODEL_ALLOWLIST`; la persona elige entre los dos en el
-  encabezado del panel.
+  admitía los modelos 5). Desde el 2026-12-05 la persona elige en el
+  encabezado del panel entre cuatro roles: `frontier` (Fable 5.2), `deep`
+  (Opus 5.5, el que viene elegido), `fast` (Sonnet 5.5) y `light` (Haiku 5.5),
+  por `AI_AGENT_ANTHROPIC_*_MODEL` y `AI_AGENT_ANTHROPIC_MODEL_ALLOWLIST`; un
+  modelo de un rol que falte en la lista permitida **no deja arrancar al
+  gateway**: se agrega a la lista antes de desplegar.
+- **El historial de una respuesta sólo crece (2026-12-05).** Fable 5.2 (en toda
+  cuenta) y Opus/Sonnet 5.5 (en las cuentas nuevas) atan su razonamiento a la
+  conversación: si el `system`, las herramientas o un mensaje anterior cambian
+  entre turnos, responden 400 «bound to a different conversation» y
+  reintentar no lo arregla. La herramienta exigida se pide con un mensaje que
+  queda en el historial (`runtime.ts`), nunca agregando un bloque al `system`
+  a mitad de la respuesta, como se hacía hasta ese día.
 - **El SDK oficial va fijado:** `npm:@anthropic-ai/sdk@1.16.0`. `deno check`
   sólo lo resuelve con `--node-modules-dir=none`, porque el `deno.json` de la
   raíz deja los paquetes npm en manos de `node_modules`.
@@ -1154,14 +1165,30 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   todo como entrada nueva y salía inflado cerca del doble.
 - **El saldo no lo da ninguna API.** Los créditos del plan vencen al final de
   cada ciclo sin acumularse y llegan poco después del pago (para el dueño, el
-  25); el espacio «ERP Viñabike» tiene además su tope de US$60 por mes
-  calendario. El medidor del panel (`ai_credit_status_v1`) resta lo anotado
-  del crédito del mes, o del saldo que el dueño anota de la Consola, y no ve
-  lo que la misma organización gaste fuera del ERP.
-- **Sin crédito, el asistente lo dice.** La API responde 400 «Your credit
-  balance is too low…»; el gateway lo devuelve como `provider_credit_exhausted`
-  (402) y el chat dice que vuelve con el crédito siguiente, no «intenta de
-  nuevo»: reintentar no sirve hasta el 25.
+  25). El medidor del panel (`ai_credit_status_v1`) resta lo anotado del
+  crédito del mes, o del saldo que el dueño anota de la Consola, y no ve lo
+  que la misma organización gaste fuera del ERP.
+- **El tope del espacio es del ERP entero (2026-12-05).** El espacio de la
+  Consola que usa el ERP tiene su tope de gasto del mes (US$60): lo cuentan
+  el asistente, los chats y las tareas juntos, y se reinicia el día 1 a las
+  00:00 UTC (21:00 del último día en Chile, en verano). Claude se detiene en
+  el primero de los dos, el crédito o el tope. Vive en un solo lugar,
+  `ai_credit_settings.workspace_cap_microusd`, que quien administra cambia en
+  el medidor; hasta ese día vivía en `chat_review_runtime.monthly_cap_usd` y
+  la página de los chats lo comparaba sólo con lo de los chats, que lo hacía
+  ver más holgado. Lo que se gasta por fuente sale de
+  `private.ai_claude_spend`, para el medidor y para esa página.
+- **Claude detenido por plata se dice con su nombre.** Un solo clasificador
+  (`_shared/claude_stop.ts`): sin crédito es 400 «credit balance is too low»
+  o 402; el tope es 400 «You have reached your specified (workspace) API
+  usage limits» o 429 con `error.details.error_code =
+  enforced_spend_limit_reached` (sin `retry-after`: el 429 del tope no se
+  reintenta). El gateway devuelve `provider_credit_exhausted` o
+  `provider_spend_limit_reached` (402), `gemini-proxy` igual (sin
+  `upstreamStatus`, para que la app 1.0.73 no diga «sin saldo en Google») y
+  los chats `sin_saldo` o `tope_mensual`. Venga de donde venga, la base deja
+  un aviso «Claude se detuvo» para el dueño, también en su teléfono, una vez
+  al día por motivo (`private.claude_stop_notify`).
 
 ### Un agente que propone necesita el registro que abriría una persona (2026-12-03)
 

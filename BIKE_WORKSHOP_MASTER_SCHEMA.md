@@ -4774,7 +4774,10 @@ El aviso de la campana abre el trabajo cuando todo lo que trae es de uno solo
   cuando esté lista» y un trabajo de prueba). Con la ficha, las consultas y
   la comprobación de la base, los mismos chats dejan 4 y ninguna sobra.
 - **Costo:** entre US$0,04 y US$0,09 por revisión; con unas 7 al día son
-  US$10 a US$13 al mes, contra el tope de US$60 del espacio de trabajo.
+  US$10 a US$13 al mes. El tope de US$60 del espacio de trabajo lo cuenta todo
+  el ERP (asistente, chats y tareas), y la página lo compara con eso desde el
+  2026-12-05; un tope alcanzado queda como `tope_mensual` y se dice a la
+  primera.
 - **Lo que no hace:** no le escribe al cliente, no registra pagos, no agrega
   líneas ni cierra presupuestos. Un adicional acordado sobre un trabajo ya
   entregado queda para una persona.

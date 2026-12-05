@@ -2090,14 +2090,19 @@ Regresión: `test/unit/ai_attention_briefing_test.dart`,
 
 | Workflow / host | User entry point | Canonical implementation | Required shared behavior |
 |---|---|---|---|
-| Elegir el modelo | El chip del encabezado del panel («Opus 5.5 ▾»), en el encabezado acoplado del rail y en el compacto del teléfono | `AIAssistantModelPicker` (`ai_assistant_model_picker.dart`), montado por `right_toolbar.dart` sólo para `ToolbarTool.aiAssistant`; `AIAssistantSessionService.setModelChoice` | La app manda sólo el **rol lógico** (`deep` el más capaz, `fast` el rápido) y nunca un modelo: el modelo concreto y su precio los dice el gateway (`operation: "models"`, de `AI_AGENT_*_MODEL` y `_shared/claude_pricing.ts`). La elección vive en la base (`assistant_preferences`, por taller y persona; `assistant_preferences_v1` y `assistant_model_choice_set_v1`, 20261205050000): la sigue en el Mac y en el teléfono. Llega en una lectura corta al ligar la sesión; el envío no la espera (la pregunta sale al motor en el mismo instante) y, si alguien preguntara antes, sale con el más capaz. Cambiarla a mitad de conversación vale para la pregunta siguiente; reintentar con otro modelo es otra pregunta (otro `clientRequestId`), nunca la repetición de la anterior. |
+| Elegir el modelo | El chip del encabezado del panel («Opus 5.5 ▾»), en el encabezado acoplado del rail y en el compacto del teléfono | `AIAssistantModelPicker` (`ai_assistant_model_picker.dart`), montado por `right_toolbar.dart` sólo para `ToolbarTool.aiAssistant`; `AIAssistantSessionService.setModelChoice` | La app manda sólo el **rol lógico** (`frontier` Fable, `deep` Opus —el que viene elegido—, `fast` Sonnet, `light` Haiku; 2026-12-05) y nunca un modelo: el modelo concreto, su precio y **qué opciones se ofrecen** los dice el gateway (`operation: "models"` versión 2, de `AI_AGENT_*_MODEL` y `_shared/claude_pricing.ts`; la versión 1, con sólo Opus y Sonnet, queda para la app 1.0.74). Una elección guardada que el servidor dejó de ofrecer contesta con Opus: nunca se manda un rol que el servidor no ofrece. La elección vive en la base (`assistant_preferences`, por taller y persona; `assistant_preferences_v1` y `assistant_model_choice_set_v1`, 20261205050000): la sigue en el Mac y en el teléfono. Llega en una lectura corta al ligar la sesión; el envío no la espera (la pregunta sale al motor en el mismo instante) y, si alguien preguntara antes, sale con el más capaz. Cambiarla a mitad de conversación vale para la pregunta siguiente; reintentar con otro modelo es otra pregunta (otro `clientRequestId`), nunca la repetición de la anterior. |
 | Qué contestó | La línea bajo cada respuesta: «Sonnet 5.5 · US$0,07» | `ai_chat_bubble.dart` con `AIAssistantRunMeta.byline`; `assistant_run_meta_v1` por `runId` | El modelo lo ve quien preguntó; el costo, sólo quien administra (lo decide la base) y sólo de las respuestas posteriores al inicio del medidor: antes el asistente cobraba todo como entrada nueva. |
-| Crédito de Claude | La franja de arriba del panel, sólo para quien administra; se despliega ahí mismo con el gasto por fuente, «Anotar el saldo de la Consola» y el plan | `AIAssistantCreditMeter` (`ai_assistant_credit_meter.dart`); `ai_credit_status_v1`, `ai_credit_anchor_set_v1`, `ai_credit_settings_set_v1` | Nunca adivina el saldo: con el medidor partido a mitad de ciclo dice lo gastado desde que partió; el saldo sale del crédito del mes (ciclo completo) o del saldo anotado de la Consola. Desplegado tiene un alto máximo y se desplaza solo: no empuja el chat fuera de una ventana baja. |
+| Crédito de Claude | La franja de arriba del panel, sólo para quien administra; se despliega ahí mismo con el gasto por fuente, el tope del espacio, «Anotar el saldo de la Consola» y el plan | `AIAssistantCreditMeter` (`ai_assistant_credit_meter.dart`); `ai_credit_status_v1`, `ai_credit_anchor_set_v1`, `ai_credit_settings_set_v1`, `ai_credit_cap_set_v1` | Nunca adivina el saldo: con el medidor partido a mitad de ciclo dice lo gastado desde que partió; el saldo sale del crédito del mes (ciclo completo) o del saldo anotado de la Consola. La cifra grande es lo que de verdad le queda al ERP: el menor entre el crédito y el **tope del mes del espacio** de la Consola (`workspaceCap`, que cuenta todo el ERP en el mes UTC y se anota o cambia ahí mismo, 20261205060000); con el tope alcanzado dice «tope del mes alcanzado» y cuándo vuelve. Desplegado tiene un alto máximo y se desplaza solo: no empuja el chat fuera de una ventana baja. |
 
 Sin crédito de Claude la API responde 400 «credit balance is too low» y el
 gateway lo devuelve como `provider_credit_exhausted` (402): el chat dice que se
 acabó el crédito del mes y el día que vuelve, en vez de «intenta de nuevo en
-unos segundos» (`AIAssistantSessionService._turnFailureText`).
+unos segundos» (`AIAssistantSessionService._turnFailureText`). Con el tope del
+mes alcanzado es `provider_spend_limit_reached` (402) y el chat dice cuándo se
+reinicia el tope (2026-12-05). Las tareas del ERP que pasan por `gemini-proxy`
+(correos, documentos, fichas, cartola, comprobantes) dicen lo mismo con
+`GeminiProxyException.outOfCreditText`, y la página «Claude en los chats»
+compara con el tope lo que gasta todo el ERP en el mes.
 
 El selector y el medidor piden lo que muestran **cada vez que se dibujan con la
 sesión lista** (`ensureModelOptions`, `ensureFreshCredit`, con una pausa de 60 s
@@ -2108,8 +2113,14 @@ el chip en «El más capaz» y sin medidor).
 
 Regresión: `test/unit/ai_assistant_usage_test.dart`,
 `test/widget/ai_assistant_usage_widgets_test.dart` (incluye el panel armado
-antes de la sesión), `supabase/tests/claude_credit_meter.sql`,
-`supabase/functions/ai-agent-gateway/index_test.ts` («the model picker…»).
+antes de la sesión, el tope y las cuatro opciones),
+`test/unit/gemini_proxy_exception_test.dart`, `test/widget/chat_review_page_test.dart`,
+`supabase/tests/claude_credit_meter.sql`,
+`supabase/tests/claude_stops_and_workspace_cap.sql`,
+`supabase/tests/assistant_haiku_and_fable.sql`,
+`supabase/functions/_shared/claude_stop_test.ts` y
+`supabase/functions/ai-agent-gateway/index_test.ts` («the model picker…», «the
+picker v2…», «a reached monthly spend limit…»).
 
 Identity administration keeps `selection is always explicit and optional` as
 its regression wording: a manager chooses whether to link a worker record and
