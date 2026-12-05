@@ -39,6 +39,7 @@ import {
   createSupabaseUserDataClient,
 } from "../_shared/ai_agent/supabase_user_data.ts";
 import { AgentPricingCatalog } from "../_shared/ai_agent/pricing.ts";
+import { createClaudeWebSearchPublicResearchClient } from "../_shared/ai_agent/public_research.ts";
 import { claudePriceFor } from "../_shared/claude_pricing.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -364,10 +365,20 @@ export function createProductionOptions(
   const pricingCatalog = AgentPricingCatalog.parse(
     requiredEnv(getEnv, "AI_AGENT_MODEL_PRICING_JSON"),
   );
-  // La búsqueda pública en internet corría sobre Gemini con Google Search:
-  // se retiró con Gemini el 2026-12-04 (65 usos, todos del 12 al 22 de
-  // agosto). Si vuelve a hacer falta, se construye sobre la búsqueda web de
-  // Claude; mientras tanto la herramienta no se ofrece.
+  // La búsqueda pública en internet la hace Claude con su búsqueda web desde
+  // el 2026-12-05. Corría sobre Gemini con Google Search y se perdió con
+  // Gemini el 2026-12-04, sin reemplazo: «la idea de hacer la transición es
+  // que no se perdiera ninguna función» (el dueño). Basta la llave de Claude
+  // que ya usa el asistente; Browser Use sigue dormido a propósito.
+  const anthropicResearchKey = getEnv("ANTHROPIC_API_KEY")?.trim();
+  const publicResearch = anthropicResearchKey
+    ? createClaudeWebSearchPublicResearchClient({
+      apiKey: anthropicResearchKey,
+      fetchImpl,
+      model: getEnv("AI_AGENT_ANTHROPIC_RESEARCH_MODEL")?.trim() || undefined,
+      timeoutMs: optionalInteger(getEnv("AI_AGENT_RESEARCH_TIMEOUT_MS")),
+    })
+    : undefined;
   return {
     providerRouter: new AgentProviderRouter({
       providers,
@@ -393,13 +404,17 @@ export function createProductionOptions(
       return {
         authoritySource: createSupabaseAuthorityDataSource(client),
         runStore: createSupabaseAgentRunStore(client, runtimeClient),
-        toolExecutor: createSupabaseAgentToolExecutor(client),
+        toolExecutor: createSupabaseAgentToolExecutor(client, {
+          publicResearch,
+        }),
         approvalActionExecutor: createSupabaseAgentApprovalActionExecutor(
           client,
         ),
       };
     },
-    toolRegistry: createDefaultAgentToolRegistry(),
+    toolRegistry: createDefaultAgentToolRegistry({
+      publicResearch: Boolean(publicResearch),
+    }),
     allowedOrigins: [
       ...DEFAULT_ALLOWED_ORIGINS,
       ...csvValues(getEnv("AI_AGENT_CORS_ALLOWED_ORIGINS")),
