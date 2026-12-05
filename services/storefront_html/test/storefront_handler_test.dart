@@ -6556,6 +6556,46 @@ void main() {
       expect(html, contains('aria-label="Pausar el movimiento"'));
     });
 
+    // 2026-12-04: the coworker saw the home's showcase name where a light
+    // was bought as its brand; every other card already left it out.
+    test(
+      'a products card names only a brand a shopper can recognize',
+      () async {
+        final response = await _get(
+          _FakeReads(
+            products: [
+              {
+                ..._product(name: 'Luz delantera LED 1000 lúmenes', sku: 'LZ1'),
+                'id': 'z1',
+                'brand': 'Genérico',
+              },
+              {
+                ..._product(name: 'Cadena Shimano CN-HG40', sku: 'CD1'),
+                'id': 'z2',
+                'brand': 'Shimano',
+              },
+            ],
+            editorPages: {
+              'vitrina': page([
+                block('vit', 'products', 0, {
+                  'title': 'Para tu próxima salida',
+                  'productSource': 'manual',
+                  'productIds': ['z1', 'z2'],
+                  'showBrand': true,
+                }),
+              ]),
+            },
+          ),
+          '/pagina/vitrina',
+        );
+        final html = await response.readAsString();
+        expect(html, contains('<span class="pcard-brand">Shimano</span>'));
+        expect(html, contains('<span class="pcard-brand"></span>'));
+        expect(html, isNot(contains('Genérico')));
+        expect(html, isNot(contains('Marca Genérico')));
+      },
+    );
+
     test('a products block of services only is the price list of '
         '/servicios: a row each, its name and its price', () async {
       Map<String, dynamic> row(String id, String name, num price) => {

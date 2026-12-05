@@ -972,6 +972,54 @@ void main() {
     expect(result.idempotentReplay, isFalse);
   });
 
+  test('the «also a brand» switch is a narrow command scoped to the tenant',
+      () async {
+    final supplierId = _uuid(75);
+    final gateway = _FakeCommandGateway(
+      operationResponses: {
+        'updateIsAlsoBrand': {
+          'id': supplierId,
+          'tenant_id': tenantA,
+          'is_also_brand': true,
+        },
+      },
+    );
+    final service = SupplierRelationshipService(
+      tenantService: _tenantService({'user-a': tenantA}),
+      repository: _FakeRelationshipRepository(),
+      legacyRepository: _FakeLegacyRepository(),
+      commandGateway: gateway,
+    );
+
+    final saved = await service.updateSupplierIsAlsoBrand(supplierId, true);
+
+    expect(saved, isTrue);
+    expect(gateway.lastOperation, 'updateIsAlsoBrand');
+    expect(gateway.lastTenantId, tenantA);
+    expect(gateway.lastCommand, {'id': supplierId, 'is_also_brand': true});
+
+    // An answer about another supplier is never taken as this one's.
+    final stray = _FakeCommandGateway(
+      operationResponses: {
+        'updateIsAlsoBrand': {
+          'id': _uuid(76),
+          'tenant_id': tenantA,
+          'is_also_brand': true,
+        },
+      },
+    );
+    final strayService = SupplierRelationshipService(
+      tenantService: _tenantService({'user-a': tenantA}),
+      repository: _FakeRelationshipRepository(),
+      legacyRepository: _FakeLegacyRepository(),
+      commandGateway: stray,
+    );
+    await expectLater(
+      strayService.updateSupplierIsAlsoBrand(supplierId, true),
+      throwsA(isA<AuthorityScopeChangedException>()),
+    );
+  });
+
   test('OCR template update is a narrow replay-safe supplier command',
       () async {
     final supplierId = _uuid(73);
@@ -1602,6 +1650,15 @@ class _FakeCommandGateway implements SupplierRelationshipCommandGateway {
     required String? imageUrl,
   }) async =>
       _record('updateImageUrl', tenantId, {'id': supplierId, 'url': imageUrl});
+
+  @override
+  Future<Map<String, dynamic>> updateIsAlsoBrand({
+    required String tenantId,
+    required String supplierId,
+    required bool isAlsoBrand,
+  }) async =>
+      _record('updateIsAlsoBrand', tenantId,
+          {'id': supplierId, 'is_also_brand': isAlsoBrand});
 
   @override
   Future<Map<String, dynamic>> updateOcrTemplate({

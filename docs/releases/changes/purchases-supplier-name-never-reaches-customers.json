@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "purchases",
+  "id": "purchases-supplier-name-never-reaches-customers",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "El cliente no ve a quién le compramos",
+  "summary": "Lo que un cliente lee de un producto en la tienda, Google y WhatsApp ya no nombra al proveedor que se lo vendió a la tienda. La ficha del proveedor dice si su nombre es también una marca, para mostrarlo.",
+  "items": [
+    "Al guardar un producto se quita su proveedor del nombre, la marca, Google, WhatsApp y la búsqueda; un nombre que es sólo el proveedor pide nombrarlo.",
+    "En la ficha del proveedor, «Su nombre es también una marca»: encendido, su nombre se ve; apagado, sale al tiro de todos sus productos.",
+    "La vitrina del inicio nombra la marca igual que el resto de la tienda: sólo una que el cliente reconoce."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/pages/supplier_form_page.dart",
+      "sha256": "99816a6a9b909576397bc2e5e95707b7702aea023787051b9c0680e56b0c6914"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_relationship_service.dart",
+      "sha256": "f238b541089837142f8e6bf079bf18e2931dc0232bb4165965806025e23fad9b"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_foundation.dart",
+      "sha256": "40d8550a4e6a7d339598c16cfc89e3de30ae5c7807aa69e9095a04cd6bbb4b61"
+    },
+    {
+      "path": "supabase/migrations/20261205030000_customer_never_sees_suppliers.sql",
+      "sha256": "b64ce3469728f66e49b46fb0d85ceefb7c8fdf452960f36920a7ebcf686f1bb2"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_products_view.dart",
+      "sha256": "345eae849b6bba1a8ba3ff95ee43e29ed4e79be4aaf67cb6f91b24cc784940a1"
+    }
+  ]
+}

@@ -1273,6 +1273,12 @@ abstract interface class SupplierRelationshipCommandGateway {
     required String? imageUrl,
   });
 
+  Future<Map<String, dynamic>> updateIsAlsoBrand({
+    required String tenantId,
+    required String supplierId,
+    required bool isAlsoBrand,
+  });
+
   Future<Map<String, dynamic>> createEngagement({
     required String tenantId,
     required CreateSupplierEngagementCommand command,
@@ -1454,6 +1460,23 @@ class SupabaseSupplierRelationshipCommandGateway
       },
     );
     return _responseMap(response, 'update_supplier_image');
+  }
+
+  @override
+  Future<Map<String, dynamic>> updateIsAlsoBrand({
+    required String tenantId,
+    required String supplierId,
+    required bool isAlsoBrand,
+  }) async {
+    final response = await _client.rpc(
+      'update_supplier_is_also_brand',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_supplier_id': supplierId,
+        'p_is_also_brand': isAlsoBrand,
+      },
+    );
+    return _responseMap(response, 'update_supplier_is_also_brand');
   }
 
   @override
@@ -1705,7 +1728,9 @@ class SupabaseSupplierRelationshipRepository
       'classification_status,accounting_policy_status,created_at,updated_at,'
       // La imagen viaja con el resto del perfil: el directorio la necesita
       // por fila y no puede pagar una lectura extra por proveedor.
-      'image_url';
+      'image_url,'
+      // Y el interruptor «también es la marca» (20261205030000), por lo mismo.
+      'is_also_brand';
   static const definitionSelect =
       'id,tenant_id,code,label,description,aliases,is_active,is_system,'
       'metadata,created_at,updated_at';
@@ -2353,6 +2378,31 @@ class SupplierRelationshipService {
         response['id']?.toString() != supplierId) {
       throw const AuthorityScopeChangedException();
     }
+  }
+
+  /// Dice si el nombre del proveedor es también la marca de lo que vende.
+  /// Apagado, la base lo quita al tiro de todo lo que un cliente lee de sus
+  /// productos; encendido, deja de quitarlo desde ahora (lo ya quitado no
+  /// vuelve). Devuelve lo que quedó guardado.
+  Future<bool> updateSupplierIsAlsoBrand(
+    String supplierId,
+    bool isAlsoBrand,
+  ) async {
+    _requireId(supplierId, 'supplierId');
+    final lease = await _requireLease();
+    final response = await _runCommand(
+      lease,
+      (gateway) => gateway.updateIsAlsoBrand(
+        tenantId: lease.scope.tenantId,
+        supplierId: supplierId,
+        isAlsoBrand: isAlsoBrand,
+      ),
+    );
+    if (response['tenant_id']?.toString() != lease.scope.tenantId ||
+        response['id']?.toString() != supplierId) {
+      throw const AuthorityScopeChangedException();
+    }
+    return response['is_also_brand'] == true;
   }
 
   SupplierContactCommandResult _verifiedContactResult(

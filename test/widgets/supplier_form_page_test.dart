@@ -156,6 +156,45 @@ void main() {
   );
 
   testWidgets(
+    '«Su nombre es también una marca» se guarda en su comando, sólo si cambió',
+    (tester) async {
+      final source = _FakeSupplierEditorDataSource(catalog: _catalog());
+      await pumpEditor(tester, source: source);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('supplier-display-name')),
+        'Marca Propia',
+      );
+      final opener = find.byKey(const ValueKey('supplier-choose-relation'));
+      await tester.ensureVisible(opener);
+      await tester.tap(opener);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bienes y repuestos').last);
+      await tester.pumpAndSettle();
+
+      final alsoBrand = find.byKey(const ValueKey('supplier-is-also-brand'));
+      expect(
+        find.text('Si no lo es, el cliente nunca lo ve: se quita de los '
+            'productos.'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(alsoBrand);
+      await tester.tap(alsoBrand);
+      await tester.pumpAndSettle();
+
+      final save = find.byKey(const ValueKey('supplier-save'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(source.profileCommands, hasLength(1));
+      // Después del perfil, con el id que el perfil devolvió.
+      final savedId = (source.profile ?? _profile()).relationship.id;
+      expect(source.alsoBrandCalls, [(savedId, true)]);
+    },
+  );
+
+  testWidgets(
     'una relación sólo ofrece sus subtipos y deriva la capacidad compatible',
     (tester) async {
       final source = _FakeSupplierEditorDataSource(
@@ -2201,6 +2240,14 @@ class _FakeSupplierEditorDataSource implements SupplierEditorDataSource {
       updatedAt: DateTime.now(),
       idempotentReplay: false,
     );
+  }
+
+  final List<(String, bool)> alsoBrandCalls = [];
+
+  @override
+  Future<bool> updateIsAlsoBrand(String supplierId, bool isAlsoBrand) async {
+    alsoBrandCalls.add((supplierId, isAlsoBrand));
+    return isAlsoBrand;
   }
 
   @override

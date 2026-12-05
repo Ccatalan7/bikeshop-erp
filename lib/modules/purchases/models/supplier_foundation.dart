@@ -1348,6 +1348,7 @@ class SupplierLegacyOperationalDetails {
     this.salesRepPhone,
     this.salesRepEmail,
     this.imageUrl,
+    this.isAlsoBrand = false,
     this.type = SupplierType.local,
     this.paymentTerms = PaymentTerms.net30,
     this.defaultTaxTreatment = TaxTreatment.noTax,
@@ -1365,6 +1366,7 @@ class SupplierLegacyOperationalDetails {
       salesRepPhone: _nullableText(json['sales_rep_phone']),
       salesRepEmail: _nullableText(json['sales_rep_email']),
       imageUrl: _nullableText(json['image_url']),
+      isAlsoBrand: json['is_also_brand'] == true,
       type: SupplierType.values.firstWhere(
         (item) => item.name == json['legacy_type']?.toString(),
         orElse: () => SupplierType.local,
@@ -1394,6 +1396,12 @@ class SupplierLegacyOperationalDetails {
   /// Logo o foto del proveedor (`suppliers.image_url`), que la ficha muestra
   /// como avatar de su cabecera.
   final String? imageUrl;
+
+  /// Su nombre es también la marca de lo que vende (`suppliers.is_also_brand`,
+  /// 2026-12-04). Si no, la base lo quita de todo lo que un cliente lee de un
+  /// producto. Se escribe con el comando estrecho
+  /// `update_supplier_is_also_brand`, no con el perfil.
+  final bool isAlsoBrand;
   final SupplierType type;
   final PaymentTerms paymentTerms;
   final TaxTreatment defaultTaxTreatment;

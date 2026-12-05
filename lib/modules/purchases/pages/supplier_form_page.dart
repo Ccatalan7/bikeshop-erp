@@ -78,6 +78,11 @@ abstract interface class SupplierEditorDataSource {
     UpdateSupplierSalesRepCommand command,
   );
 
+  /// «Su nombre es también una marca» va en su propio comando estrecho
+  /// (`update_supplier_is_also_brand`): el perfil no lo acepta. Devuelve lo
+  /// que quedó guardado.
+  Future<bool> updateIsAlsoBrand(String supplierId, bool isAlsoBrand);
+
   Future<SupplierEngagementCommandResult> createEngagement(
     CreateSupplierEngagementCommand command,
   );
@@ -161,6 +166,10 @@ class CanonicalSupplierEditorDataSource implements SupplierEditorDataSource {
     UpdateSupplierSalesRepCommand command,
   ) =>
       _relationshipService.updateSalesRep(command);
+
+  @override
+  Future<bool> updateIsAlsoBrand(String supplierId, bool isAlsoBrand) =>
+      _relationshipService.updateSupplierIsAlsoBrand(supplierId, isAlsoBrand);
 
   @override
   Future<SupplierEngagementCommandResult> createEngagement(
@@ -310,6 +319,11 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
   bool _optionalCatalogsLoading = false;
   ExternalPartyKind _partyKind = ExternalPartyKind.other;
   bool _isActive = true;
+
+  /// El interruptor y lo que la ficha tenía al abrirse: sólo se escribe si
+  /// cambió.
+  bool _isAlsoBrand = false;
+  bool _isAlsoBrandOriginal = false;
   bool _showLegalDetails = false;
   bool _showOptionalDetails = false;
   final Set<String> _selectedRoleIds = {};
@@ -693,6 +707,8 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
       _optionalCatalogsLoading = false;
       _partyKind = ExternalPartyKind.other;
       _isActive = true;
+      _isAlsoBrand = false;
+      _isAlsoBrandOriginal = false;
       _showLegalDetails = false;
       _showOptionalDetails = false;
       _loading = true;
@@ -943,6 +959,8 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
     _notes.text = relationship.notes ?? party.notes ?? '';
     _partyKind = party.kind;
     _isActive = relationship.isActive;
+    _isAlsoBrand = profile.legacyDetails.isAlsoBrand;
+    _isAlsoBrandOriginal = _isAlsoBrand;
     _showLegalDetails = party.kind != ExternalPartyKind.other ||
         _legalName.text.isNotEmpty ||
         _tradeName.text.isNotEmpty ||
@@ -1123,6 +1141,30 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
     }
   }
 
+  /// «Su nombre es también una marca» va después del perfil y del vendedor,
+  /// en su propio comando, y sólo si cambió. Devuelve `false` cuando falló:
+  /// la ficha ya quedó guardada y el aviso dice qué reintentar.
+  Future<bool> _saveIsAlsoBrandIfChanged(SupplierProfile profile) async {
+    if (_isAlsoBrand == _isAlsoBrandOriginal) return true;
+    try {
+      final saved = await _source.updateIsAlsoBrand(
+        profile.relationship.id,
+        _isAlsoBrand,
+      );
+      _isAlsoBrand = saved;
+      _isAlsoBrandOriginal = saved;
+      return true;
+    } catch (error) {
+      if (!mounted) return false;
+      _showNotice(
+        'La ficha se guardó, pero «Su nombre es también una marca» no',
+        'Pulsa Guardar cambios otra vez. $error',
+        VbNoticeTone.danger,
+      );
+      return false;
+    }
+  }
+
   String? _salesRepOperationId;
   String? _salesRepOperationFingerprint;
 
@@ -1287,6 +1329,8 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
       _draft.currentState?.markSaved();
       final salesRepSaved = await _saveSalesRepIfChanged(result.profile);
       if (!mounted || !salesRepSaved) return;
+      final alsoBrandSaved = await _saveIsAlsoBrandIfChanged(result.profile);
+      if (!mounted || !alsoBrandSaved) return;
       _close(saved: true);
     } on SupplierFoundationUnavailable {
       _showNotice(
@@ -1411,11 +1455,14 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
                           taxIdentifier: _taxIdentifier,
                           partyKind: _partyKind,
                           isActive: _isActive,
+                          isAlsoBrand: _isAlsoBrand,
                           showLegalDetails: _showLegalDetails,
                           onPartyKindChanged: (value) =>
                               setState(() => _partyKind = value),
                           onActiveChanged: (value) =>
                               setState(() => _isActive = value),
+                          onAlsoBrandChanged: (value) =>
+                              setState(() => _isAlsoBrand = value),
                           onShowLegalDetails: () =>
                               setState(() => _showLegalDetails = true),
                         ),
@@ -2214,9 +2261,11 @@ class _IdentitySection extends StatelessWidget {
     required this.taxIdentifier,
     required this.partyKind,
     required this.isActive,
+    required this.isAlsoBrand,
     required this.showLegalDetails,
     required this.onPartyKindChanged,
     required this.onActiveChanged,
+    required this.onAlsoBrandChanged,
     required this.onShowLegalDetails,
   });
 
@@ -2228,9 +2277,11 @@ class _IdentitySection extends StatelessWidget {
   final TextEditingController taxIdentifier;
   final ExternalPartyKind partyKind;
   final bool isActive;
+  final bool isAlsoBrand;
   final bool showLegalDetails;
   final ValueChanged<ExternalPartyKind> onPartyKindChanged;
   final ValueChanged<bool> onActiveChanged;
+  final ValueChanged<bool> onAlsoBrandChanged;
   final VoidCallback onShowLegalDetails;
 
   @override
@@ -2294,7 +2345,20 @@ class _IdentitySection extends StatelessWidget {
                 value: isActive,
                 onChanged: onActiveChanged,
               ),
-              const SizedBox.shrink()),
+              // Lo que vende un proveedor llega al cliente sin su nombre
+              // (20261205030000): la base lo quita de cada producto, salvo
+              // que su nombre sea también la marca de lo que vende.
+              SwitchListTile.adaptive(
+                key: const ValueKey('supplier-is-also-brand'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Su nombre es también una marca'),
+                subtitle: const Text(
+                  'Si no lo es, el cliente nunca lo ve: se quita de los '
+                  'productos.',
+                ),
+                value: isAlsoBrand,
+                onChanged: onAlsoBrandChanged,
+              )),
           if (showLegalDetails) ...[
             const SizedBox(height: 12),
             _responsivePair(

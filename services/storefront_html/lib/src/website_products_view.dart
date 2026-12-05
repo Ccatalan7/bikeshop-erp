@@ -4,6 +4,7 @@ import 'package:vinabike_public_core/modules/website/models/website_action.dart'
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
+import 'package:vinabike_public_core/public_store/models/public_product_brand_names.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
 import 'package:vinabike_public_core/shared/utils/chilean_utils.dart';
@@ -411,7 +412,11 @@ Component productCard(
   final copies = image.isEmpty ? null : context.thumbnails[image];
   final second = photos.length > 1 ? photos[1] : null;
   final secondCopies = second == null ? null : context.thumbnails[second];
-  final brand = product.brand?.trim() ?? '';
+  // A brand a shopper can recognize (`isPublicProductBrand`), as every other
+  // card draws it. Until 2026-12-04 this one drew the brand as written, and
+  // the home's showcase showed where a light was bought as its brand.
+  final written = product.brand?.trim() ?? '';
+  final brand = isPublicProductBrand(written) ? written : '';
   final sku = product.sku.trim();
   final rawName = product.name.trim();
   final name = rawName.isEmpty ? 'Producto' : rawName;
