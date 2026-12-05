@@ -4,6 +4,14 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-05 — consulta archivada — [consolas](fuentes/consolas-google.md) y [medición](paginas/medicion.md):
+  Search Console, Analytics y Merchant releídos a pedido del dueño. La guía «En bici a Lo Vásquez» trajo 30 de los
+  85 clics de la semana 28-nov→4-dic y diciembre arranca en 12,75 clics al día; 3 personas llegaron a elegir cómo
+  pagar en 4 semanas y ninguna pagó; Merchant sigue suspendido. El informe «Viñabike en Google» quedó con cifras que
+  siguen solas a los datos, la semana página por página (`destacadas`) y un armado con
+  `armar_informe_google.py`; la tarea `vinabike-presencia-semanal` pasó a cada dos días con el procedimiento
+  «El informe cada dos días».
+
 - 2026-12-05 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md),
   [mapa del sistema](paginas/mapa-del-sistema.md) y [estado](paginas/estado-y-pendientes.md#hecho): 25 productos
   cargaban su foto desde el servidor de AliExpress (creados al leer una factura). La base copia ahora toda foto de

@@ -2,7 +2,7 @@
 titulo: Consolas de Google (Search Console, GA4, Merchant)
 resumen: lo que Google dice del sitio, medido con fecha; cómo entrar y cómo no leerlas mal
 tipo: interna
-revisado: 2026-11-29
+revisado: 2026-12-05
 ---
 
 # Consolas de Google `[Consola]`
@@ -66,6 +66,7 @@ permiso.
 | 2026-11-29 | Search Console (interfaz) | Sitemap reenviado tras publicar el arreglo: «Success», leído el mismo día, 1.395 páginas descubiertas (1.387 el 28-nov). Indexación pedida y aceptada para `/productos/categoria/bicicletas-para-ninos` y seis fichas de Royal Baby (Crown 24 gris, Crown 20 gris y verde, Freestyle 16 amarilla y azul, Chipmunk 12 rosa); antes del pedido, tres decían «URL is unknown to Google» y cuatro «Discovered - currently not indexed» |
 | 2026-11-29 (noche) | Search Console (inspección de URL, `web_presence_urls`), GA4 e Instagram | A horas de pedir la indexación: «Bicicletas para niños» pasó de «URL is unknown to Google» a indexada (leída el 29-nov 05:23) y las fichas de Royal Baby de 5 a 9 de 11 indexadas (faltan Freestyle 16 amarilla, «unknown», y azul, «discovered»). Guía de Lo Vásquez: indexada (leída el 27-nov) y con 34 apariciones el 28-nov en el puesto 6,2, sin clics; las bicis de niño suman 16 apariciones del 23 al 28-nov (Crown 24 roja 9, puesto 7,2). GA4 procesado, 17→29-nov: la guía 13 vistas de 9 personas (Google 7 vistas de 3, directo 3, ChatGPT 2, Bing 1); «Bicicletas para niños» 0; «Bicicletas» 13 vistas de 10 personas, igual que el 28-nov. Las historias de Instagram de esa tarde todavía no aparecen procesadas (ninguna fila `instagram / social`; sí `ig / social`, el enlace de la biografía: 13 vistas de 5 personas del 27 al 30-nov). En vivo, a las 00:23 del 30-nov de Chile: 4 personas en 30 minutos, 4 vistas de la guía, 2 de «Bicicletas para niños» y 2 de la portada; de las 4, una es de Dublín (el revisor de enlaces de Meta) y otra de Seattle (el dueño). Instagram cuenta 7 toques al enlace de la primera historia de Lo Vásquez en 5 horas |
 | 2026-11-30 (tarde) | GA4 (procesado, 29→30-nov), Meta Business Suite y base | Las dos historias del 29-nov, a unas 18 h, todavía vivas. Instagram (Business Suite › Estadísticas › Contenido): Lo Vásquez rehecha, 118 personas, 142 vistas y 3 toques al enlace, sin respuestas; la primera versión, ya borrada, llevaba 98 personas, 129 vistas y 7 toques. «Prepara tus regalos» rehecha, 131 personas, 151 vistas, 1 toque y 1 vez compartida. La publicación del feed de Lo Vásquez: 173 personas, 382 vistas, 7 me gusta, 1 comentario, 2 compartidas, 3 guardadas y 1 seguidor. GA4 `instagram / social`: 15 sesiones; `lo_vasquez_2026` 12 y `navidad_2026` 3. Sin Seattle (el dueño, 4), Dublín (1) ni Prineville (1, centro de datos de Meta) quedan 9 visitas reales de Chile, todas de Lo Vásquez: Valparaíso 3, Viña del Mar 3, Santiago 2 y Quintero 1. La mayoría duró segundos; las 2 de Santiago, unos 2 minutos. Una siguió a `/pagina/packs-lo-vasquez`. De la historia de regalos no queda ninguna visita real comprobada: en «Bicicletas para niños» hubo 1 vista de Santiago y 1 de Valparaíso, de pocos segundos. Ninguna bici de niño al carro. Base: 0 pedidos web y ningún WhatsApp que venga de las historias (el único que nombra Lo Vásquez es un cliente del taller) |
+| 2026-12-05 | Search Console (API y consola), GA4, Merchant y base | 7-nov→4-dic: 227 clics y 9.489 apariciones (339 al día), puesto 11,8 (27-oct→23-nov: 178 y 7.015). Noviembre cerró en 7,13 clics al día, el mejor mes completo de 16; diciembre 1→4 va en 12,75. Del 28-nov al 4-dic, 85 clics (64 la semana anterior): 30 de la guía «En bici a Lo Vásquez» (892 apariciones en el puesto 6,4; 0 la semana anterior), que el Resumen de Search Console señaló como página con más impresiones que lo normal; la portada, 31. Sitemap 88 % (1.222 de 1.387): las de antes del 16-nov, 95 %; las 183 nuevas, 44 %. Consola: 1.666 indexadas, 120 rápidas en celular y 0 lentas, fichas de comerciante 79 y fragmentos de productos 75 válidos sin errores, enlaces igual que el 24-nov (16 desde 2 sitios), sin sanciones; funciones de IA, 59 clics y unas 2 mil apariciones en 3 meses. GA4, todo el sitio: 686 sesiones (google 344, directo 167, chatgpt.com 92 a 51 páginas, Instagram 35), 490 personas: 14 al carro, 7 empezaron a pagar, 4 eligieron despacho, 3 eligieron cómo pagar y 0 compraron. Base: el 29-nov un pedido de $18.000 más $7.490 de despacho a Santiago quedó sin pagar y se anuló solo; los 3 pedidos web de la tienda van a Santiago. Reseñas 45 (4,6): 20 pedidos de reseña desde el 24-nov trajeron una. Merchant: suspendido y sin más revisiones, 44 productos y 0 aprobados; 248 clics orgánicos a la tienda (+52 %) y 31 al local (+15 %). Informe actualizado en el mismo artifact, ahora con la semana página por página |
 
 Las cifras de la base del informe «Viñabike en Google» salen de
 `scripts/knowledge/informe_google.sql`: ventanas, meses, semanas, indexación,
@@ -76,7 +77,74 @@ lectura anterior porque la consulta había quedado en una carpeta temporal.
 Desde el 2026-11-24 la consulta también trae el `nombre` de cada tema y tipo de
 página, en el orden de las tablas: sin él, la primera columna de «Qué búsquedas
 crecieron» y «Qué páginas traen los clics» salía con «—», porque el archivo del
-15-nov los había agregado a mano.
+15-nov los había agregado a mano. Desde el 2026-12-05 trae además `destacadas`:
+los 7 días que terminan en el último día de Search Console contra los 7
+anteriores, todo el sitio y las 5 páginas con más clics (así se vio la guía de
+Lo Vásquez sin sumar a mano). `informe_google_negocio.sql` trae reseñas, pedidos
+de reseña, pedidos web de 60 días y el despacho de una compra chica, y
+`armar_informe_google.py` junta todo con las lecturas a mano.
+
+## El informe cada dos días
+
+El dueño, 2026-12-05: «vuelve a analizar el rendimiento de google search
+console, analytics y merchant. Y deja una tarea programada para hacerlo cada 2
+días. No debería estar diciéndote a cada rato que lo hagas». Lo hace la tarea
+programada `vinabike-presencia-semanal` del Mac (el nombre quedó de cuando era
+semanal), cada dos días a las 03:30 hora del Mac (08:30 de Chile en verano).
+Éste es su procedimiento; si el texto de la tarea y éste no coinciden, manda
+éste, y lo que se mejore se mejora aquí.
+
+1. **La base.** En `web_presence_runs`, si no hay un `collect` correcto en las
+   últimas 30 h, se pide uno (`select public.invoke_web_presence_collect('collect')`,
+   escritura confirmada) antes de leer.
+2. **Las consolas, en el Chrome del dueño** (extensión, cuenta `/u/2`). Si
+   Chrome no responde, no se insiste: las cifras de consola quedan con su fecha
+   anterior (`leido_el`) y el informe y el aviso lo dicen.
+   - Merchant: `mc/overview?a=5635601285&authuser=2` (estado, productos,
+     aprobados) y `mc/reporting/performance/summary` (clics de producto, a la
+     tienda online y al local, con su cambio). El texto de esa página no trae
+     las cifras del resumen: se leen en una captura. El «Total de clics» de la
+     Vista general es la suma de tienda online y local, no ventas de Shopping.
+   - Search Console: Resumen (indexadas y no, celular buenas, mejorables y
+     lentas, fragmentos de productos, fichas de comerciante y migas válidas y
+     no válidas, y sus recomendaciones), Enlaces, Acciones manuales, Problemas
+     de seguridad y «Rendimiento en las funciones de IA» (clics, apariciones
+     redondeadas y páginas de arriba).
+   - Analytics, con las fechas de la ventana «ahora» que da la consulta
+     (`desde` y `hasta` de `ventanas`): Adquisición de tráfico por
+     `sessionSource` (con `_r.explorerCard..startRow%3D10` las filas 11 en
+     adelante), Eventos (`r=top-events`, filas 11–25 con `startRow` 10 y 20) y
+     Página de destino × origen filtrada por `chatgpt` (el «of N» de la tabla
+     es el número de páginas). Las filas se leen con JS
+     (`[...document.querySelectorAll('tr')].map(r => r.innerText)`).
+3. **Las lecturas** van a `.tmp/informe-google/lecturas-<fecha>.json`: se copia
+   el de la vez anterior y se cambian los valores, pasando el anterior a
+   `antes` y `fecha_antes` cuando sirve comparar. Una `medida` o un `paso` que la
+   página marca no se borra ni se renombra sin cambiar la página.
+4. **Armar:** `python3 scripts/knowledge/armar_informe_google.py --manual
+   .tmp/informe-google/lecturas-<fecha>.json`. Valida las partes, compara con el
+   archivo anterior de esa carpeta, avisa lo que falta o sobra («Ojo: …») e
+   imprime las cifras de cabecera.
+5. **Subir** el archivo al informe (`upload_asset`, slug
+   `26e579c2-71e9-4d1e-97b1-8f36193e7140`) y, en un solo `db_write`, cambiar
+   `source` (url y name), `updated` y `edit` de los 14 `datasets/*` con su
+   `ifVersion` (de `db_list` sobre `datasets`). Recién después se borra el asset
+   que esos datasets usaban antes, si lo subió la tarea.
+6. **El texto.** Las cifras siguen solas a los datos: fechas de la ventana,
+   último día de indexación, semanas más alta y más baja, la semana con más
+   visitas. Lo que no sigue solo son las frases de «Lo que veo» y «Lo que
+   haría» y las que nombran una página, un mes o un pedido. Se reescriben con
+   `db_str_replace` sobre `files/index.html` (campo `text`) cuando la historia
+   cambió, y siempre que una marca quedaría en «—»: por ejemplo, cuando la guía
+   de Lo Vásquez salga de las 5 páginas de `destacadas` o cuando cierre un mes.
+7. **Revisar** la página en Chrome (`claude.ai/artifact/5oabsvDAuafHyZGteuskyM`)
+   de arriba abajo con capturas: en esta instalación `check` y `runs` de
+   `data/users/<id>` no aparecen, y `get_page_text` no lee el marco del informe.
+8. **Avisar:** la nota `analisis` en `web_presence_notes` (portal Presencia en
+   internet) y un aviso al teléfono con dos líneas de lo que cambió y el enlace.
+
+La tarea no hace commits ni publica nada: si aprende algo (una trampa de una
+consola), lo deja en su resumen para la sesión siguiente, que lo escribe aquí.
 
 ## Cómo leerlas sin equivocarse
 
@@ -157,6 +225,15 @@ crecieron» y «Qué páginas traen los clics» salía con «—», porque el ar
   los «clics de producto» (anuncios y fichas gratuitas, 0 con la cuenta
   suspendida) de los orgánicos «en tienda online» y «en tienda física», que
   son la búsqueda normal y la ficha del local. No son ventas de Shopping.
+- **El informe no es un documento (2026-12-05):** el conector de documentos
+  responde «deny» con `5oabsvDAuafHyZGteuskyM`. Es un artifact hecho con el
+  tipo Dashboard: `get_artifact` con ese id da el slug
+  (`26e579c2-71e9-4d1e-97b1-8f36193e7140`), y su contenido vive en su base
+  (`db_list`, `db_get`, `db_write`, `db_str_replace`), no en archivos.
+- **`query.sh` no deja un `select *` en una consulta que lee pedidos
+  (2026-12-05):** «Star projection over sensitive table(s): online_orders» sale
+  aunque el asterisco esté sobre otro CTE de la misma sentencia. Se nombran las
+  columnas. Costó una corrida del informe.
 - **Render:** la Prueba de resultados enriquecidos (pestaña HTML, lupa) muestra
   lo que Google pintó; Chrome con user agent de Googlebot no es lo mismo.
 - **Inspección de URL y «Solicitar indexación»:** un enlace directo a

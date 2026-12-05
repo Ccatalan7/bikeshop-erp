@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "site-google-report-every-two-days",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/knowledge/armar_informe_google.py",
+      "sha256": "ce68bc5bf1b6d9dd4ac215a36ffe94e8c0314c077bb19de18d270b669577bd0a"
+    },
+    {
+      "path": "scripts/knowledge/informe_google.sql",
+      "sha256": "7428cb1e6d3d445603a9af70548bfff858e346454647e0d38d5a9fff45196881"
+    },
+    {
+      "path": "scripts/knowledge/informe_google_negocio.sql",
+      "sha256": "0ca44def071f8296e3893c2d22dad034983bcc8118a06c59b474dee89219d21c"
+    }
+  ]
+}

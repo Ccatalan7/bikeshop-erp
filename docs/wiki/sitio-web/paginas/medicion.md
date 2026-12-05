@@ -257,10 +257,12 @@ no hay que entrar a las consolas para saber cómo vamos:
   trajo desde el 2025-07-23 (448 días, 5.521 filas de consultas y 10.463 de
   páginas, en 57 s). Cada día se vuelven a pedir los últimos 4 días porque
   Google los corrige.
-- **El análisis periódico:** la tarea `vinabike-presencia-semanal` (lunes en
-  la mañana de Chile) lee estas tablas, relaciona los movimientos con los
-  cambios de la semana y deja su nota `analisis` en `web_presence_notes`, que
-  la bitácora del portal muestra.
+- **El análisis periódico:** la tarea `vinabike-presencia-semanal` corre cada
+  dos días desde el 2026-12-05 (antes, los lunes; el nombre quedó). Lee estas
+  tablas y las consolas, actualiza el informe «Viñabike en Google», deja su
+  nota `analisis` en `web_presence_notes`, que la bitácora del portal muestra,
+  y le avisa al teléfono al dueño. Procedimiento:
+  [consolas](../fuentes/consolas-google.md#el-informe-cada-dos-días).
 - **Analytics conectado el 2026-10-23:** el dueño agregó la cuenta de
   servicio como Lector (Viewer) de la propiedad 498064152, sin aviso por
   correo: una cuenta de servicio no tiene buzón. Lector basta para leer
@@ -316,8 +318,10 @@ Viñabike (`/u/2`); trampas y mediciones archivadas en la
 
 ## Tareas programadas
 
-- `vinabike-presencia-semanal` (lunes 05:30 hora del Mac, 09:30 de Chile,
-  desde el 2026-10-19): análisis semanal de la presencia en internet (arriba).
+- `vinabike-presencia-semanal` (cada dos días a las 03:30 hora del Mac, 08:30
+  de Chile en verano, desde el 2026-12-05; antes, lunes 05:30 desde el
+  2026-10-19): Search Console, Analytics y Merchant, el informe «Viñabike en
+  Google» y el aviso al dueño (arriba).
 - `vinabike-store-ready-review` (8-oct-2026, 10:00 local, ya corrió) leyó
   `store_ready` por tramo y recomendó la tienda HTML ([rendimiento](rendimiento.md)).
 
