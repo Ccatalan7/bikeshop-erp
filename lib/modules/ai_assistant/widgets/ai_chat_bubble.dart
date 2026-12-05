@@ -29,6 +29,7 @@ import '../services/ai_assistant_context_service.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
 import 'ai_assistant_compact_action_tile.dart';
+import 'ai_assistant_credit_meter.dart';
 
 /// La app Debug se abrió con `open` y pide sus propios permisos de macOS
 /// (`--dart-define=VINABIKE_OWN_PERMISSIONS=true`, 2026-12-04).
@@ -685,6 +686,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
             ),
             const Divider(),
           ],
+          const AIAssistantCreditMeter(),
           _ReportModeBar(
             session: session,
             onStart: _startReport,
@@ -706,7 +708,9 @@ class _AIChatPanelState extends State<AIChatPanel> {
                 final bubbleForeground = isUser
                     ? theme.colorScheme.onPrimary
                     : theme.colorScheme.onSurface;
-                return Container(
+                final byline =
+                    isUser ? null : session.runMetaFor(msg.runId)?.byline;
+                final bubble = Container(
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   alignment:
                       isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -737,6 +741,27 @@ class _AIChatPanelState extends State<AIChatPanel> {
                             onOptionPreview: _previewCardOption,
                           ),
                   ),
+                );
+                if (byline == null) return bubble;
+                // Qué modelo contestó y, para quien administra, cuánto costó.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    bubble,
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      child: Text(
+                        byline,
+                        key: ValueKey<String>('ai-chat-byline-$index'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

@@ -1,0 +1,72 @@
+/// Cada llamada a Claude que atiende este traductor (borradores de correo,
+/// documentos, fichas de proveedor, cartola) se anota con su costo exacto en
+/// `ai_usage_events`. Así el medidor de créditos del asistente cuenta todo lo
+/// que gasta el ERP y no sólo el chat: hasta el 2026-12-04 estas llamadas no
+/// quedaban en ninguna parte.
+///
+/// Anotar nunca rompe la respuesta: si la base no contesta, queda un aviso en
+/// la bitácora de la función y la persona recibe su resultado igual.
+import {
+  claudeCostMicrousd,
+  claudeTokenUsage,
+  isPricedClaudeModel,
+} from "../_shared/claude_pricing.ts";
+
+/// La fuente con que el medidor separa este gasto del chat y de los chats de
+/// WhatsApp («Correos, documentos y fichas» en la app).
+export const USAGE_SOURCE = "erp_tasks";
+
+export interface UsageLedgerArgs {
+  p_user_id: string;
+  p_source: string;
+  p_model: string;
+  p_input_tokens: number;
+  p_cache_read_tokens: number;
+  p_cache_write_5m_tokens: number;
+  p_cache_write_1h_tokens: number;
+  p_output_tokens: number;
+  p_cost_microusd: number;
+}
+
+/// Lo que se anota de una respuesta de Claude, o null si su modelo no tiene
+/// precio publicado (un costo no se inventa).
+export function usageLedgerArgs(
+  userId: string,
+  requestedModel: string,
+  message: Record<string, unknown>,
+): UsageLedgerArgs | null {
+  const model = typeof message.model === "string" && isPricedClaudeModel(message.model)
+    ? message.model
+    : requestedModel;
+  const tokens = claudeTokenUsage(message.usage);
+  const cost = claudeCostMicrousd(model, tokens);
+  if (cost === null) return null;
+  return {
+    p_user_id: userId,
+    p_source: USAGE_SOURCE,
+    p_model: model,
+    p_input_tokens: tokens.inputTokens,
+    p_cache_read_tokens: tokens.cacheReadTokens,
+    p_cache_write_5m_tokens: tokens.cacheWrite5mTokens,
+    p_cache_write_1h_tokens: tokens.cacheWrite1hTokens,
+    p_output_tokens: tokens.outputTokens,
+    p_cost_microusd: cost,
+  };
+}
+
+export type UsageRpc = (
+  fn: string,
+  args: Record<string, unknown>,
+) => PromiseLike<{ error: unknown }>;
+
+/// Anota y nunca lanza.
+export async function recordUsage(rpc: UsageRpc, args: UsageLedgerArgs): Promise<boolean> {
+  try {
+    const { error } = await rpc("ai_usage_record_v1", { ...args });
+    if (!error) return true;
+  } catch (_) {
+    // Cae al aviso de abajo.
+  }
+  console.warn("[GEMINI-PROXY] Claude usage was not recorded");
+  return false;
+}

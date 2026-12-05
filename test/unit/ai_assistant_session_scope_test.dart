@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_session_state.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
@@ -32,6 +33,7 @@ class _FakeEngine extends AIAssistantService {
   String? lastAuthorityTenantId;
   String? lastAuthorityRole;
   Set<String>? lastAuthorityPermissions;
+  AIAssistantModelChoice? lastModelChoice;
 
   @override
   Future<AIAssistantResponse> sendMessage(
@@ -49,7 +51,9 @@ class _FakeEngine extends AIAssistantService {
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
     AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) {
+    lastModelChoice = modelChoice;
     sendCount++;
     lastJobs = jobs;
     lastSourceUnavailable = visibleJobsSourceUnavailable;

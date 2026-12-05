@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -17,10 +18,12 @@ import '../models/ai_agent_gateway_contracts.dart';
 import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_session_state.dart';
 import '../models/ai_agent_tool.dart';
+import '../models/ai_assistant_usage.dart';
 import 'ai_agent_gateway_client.dart';
 import 'gateway_ai_assistant_turn_engine.dart';
 import 'ai_assistant_turn_engine.dart';
 import 'ai_service.dart';
+import 'ai_assistant_usage_repository.dart';
 
 /// Domain services one assistant turn needs. The panel collects them from the
 /// widget tree; the session service stays the only sequencer.
@@ -74,7 +77,10 @@ const String _approvalFailureNotice =
 class AIAssistantSessionService extends ChangeNotifier {
   AIAssistantSessionService({
     AIAssistantTurnEngine Function()? engineFactory,
-  }) : _engineFactory = engineFactory ?? _defaultEngineFactory;
+    AIAssistantUsageRepository Function()? usageRepositoryFactory,
+  })  : _engineFactory = engineFactory ?? _defaultEngineFactory,
+        _usageRepositoryFactory =
+            usageRepositoryFactory ?? SupabaseAIAssistantUsageRepository.new;
 
   static AIAssistantTurnEngine _defaultEngineFactory() {
     return buildEngineForRuntime(
@@ -101,7 +107,31 @@ class AIAssistantSessionService extends ChangeNotifier {
   }
 
   final AIAssistantTurnEngine Function() _engineFactory;
+  final AIAssistantUsageRepository Function() _usageRepositoryFactory;
+  AIAssistantUsageRepository? _usageRepository;
   final AuthorityCacheScope _scope = AuthorityCacheScope();
+
+  AIAssistantUsageRepository get _usage =>
+      _usageRepository ??= _usageRepositoryFactory();
+
+  AIAssistantModelChoice _modelChoice = AIAssistantModelChoice.deep;
+  bool _modelChoiceTouched = false;
+  List<AIAssistantModelOption> _modelOptions = const <AIAssistantModelOption>[];
+  bool _modelOptionsRequested = false;
+  final Map<String, AIAssistantRunMeta> _runMeta =
+      <String, AIAssistantRunMeta>{};
+  DateTime? _modelOptionsFailedAt;
+  bool _canSeeCredit = false;
+  ClaudeCreditStatus? _creditStatus;
+  bool _creditRequestInFlight = false;
+  DateTime? _creditLoadedAt;
+  DateTime? _creditFailedAt;
+
+  /// Tras una lectura fallida no se vuelve a pedir antes de esto.
+  static const Duration _usageRetryPause = Duration(seconds: 60);
+
+  /// El medidor se vuelve a leer al mirarlo si su cifra tiene más que esto.
+  static const Duration _creditFreshFor = Duration(minutes: 2);
 
   AIAssistantTurnEngine? _engine;
   String? _requestedUserId;
@@ -127,6 +157,61 @@ class AIAssistantSessionService extends ChangeNotifier {
       List<AIAssistantTranscriptEntry>.unmodifiable(_transcript);
 
   bool get isSending => _isSending;
+
+  /// El modelo que eligió la persona para sus preguntas.
+  AIAssistantModelChoice get modelChoice => _modelChoice;
+
+  /// Qué modelo atiende cada opción, según el servidor. Vacío hasta que el
+  /// panel lo pide ([loadModelOptions]) o si el motor no tiene selector.
+  List<AIAssistantModelOption> get modelOptions =>
+      List<AIAssistantModelOption>.unmodifiable(_modelOptions);
+
+  /// La opción elegida con su modelo concreto, si el servidor ya contestó.
+  AIAssistantModelOption? get currentModelOption {
+    for (final option in _modelOptions) {
+      if (option.choice == _modelChoice) return option;
+    }
+    return null;
+  }
+
+  /// Qué modelo contestó una respuesta y, para quien administra, su costo.
+  AIAssistantRunMeta? runMetaFor(String? runId) =>
+      runId == null ? null : _runMeta[runId];
+
+  /// Quien administra el taller ve el crédito de Claude; la base lo vuelve a
+  /// comprobar y, si dice que no, el medidor se esconde.
+  bool get canSeeCredit =>
+      _canSeeCredit && _status == AIAssistantSessionStatus.ready;
+
+  ClaudeCreditStatus? get creditStatus => canSeeCredit ? _creditStatus : null;
+
+  /// Lo llaman el selector y el medidor cada vez que se dibujan: piden lo que
+  /// muestran cuando la sesión está lista y falta o está viejo. Pedirlo una
+  /// sola vez al crearse no servía: la barra derecha los arma antes de que la
+  /// sesión esté lista y nunca volvían a pedir (2026-12-05).
+  void ensureModelOptions() {
+    if (_status != AIAssistantSessionStatus.ready ||
+        _modelOptionsRequested ||
+        _modelOptions.isNotEmpty ||
+        _recently(_modelOptionsFailedAt, _usageRetryPause)) {
+      return;
+    }
+    unawaited(loadModelOptions());
+  }
+
+  void ensureFreshCredit() {
+    if (!canSeeCredit ||
+        _creditRequestInFlight ||
+        _recently(_creditFailedAt, _usageRetryPause) ||
+        (_creditStatus != null &&
+            _recently(_creditLoadedAt, _creditFreshFor))) {
+      return;
+    }
+    unawaited(refreshCredit());
+  }
+
+  static bool _recently(DateTime? at, Duration window) =>
+      at != null && DateTime.now().difference(at) < window;
 
   /// Dónde estaba quien reporta, mientras la conversación es un reporte de
   /// problema («Reportar un problema», 20261205003000). Null al preguntar.
@@ -346,6 +431,14 @@ class AIAssistantSessionService extends ChangeNotifier {
     _authorityRole = profile.role.trim().toLowerCase();
     _authorityPermissions = _toolPermissionsFor(profile);
     _engine = null;
+    _resetUsage();
+    _canSeeCredit =
+        const <String>{'admin', 'manager'}.contains(_authorityRole) ||
+            profile.permissions['manage_users'] == true;
+    // La elección guardada llega en una lectura corta; mientras tanto vale
+    // la del más capaz. El envío no la espera: la pregunta sale al motor en
+    // el mismo instante, que es lo que cuidan las pruebas de turnos.
+    unawaited(_loadModelChoice(_scope.key));
     _isSending = false;
     _approvalInFlightId = null;
     _approvalDecisionInFlight = null;
@@ -499,6 +592,7 @@ class AIAssistantSessionService extends ChangeNotifier {
           permissions: _authorityPermissions,
         ),
         reportContext: _reportContext,
+        modelChoice: _modelChoice,
       );
     } catch (error) {
       if (!kReleaseMode) {
@@ -513,10 +607,8 @@ class AIAssistantSessionService extends ChangeNotifier {
         // admission and client/server contract regressions during a real run.
         debugPrint('[AIAssistantSession] Turn failed ($failure).');
       }
-      response = const AIAssistantResponse(
-        text: 'No pude procesar esa solicitud ahora. Intenta de nuevo en unos '
-            'segundos.',
-      );
+      response = AIAssistantResponse(text: _turnFailureText(error));
+      if (_isCreditExhausted(error)) unawaited(refreshCredit());
     }
 
     // A late response from a superseded authority or generation never
@@ -528,10 +620,194 @@ class AIAssistantSessionService extends ChangeNotifier {
         role: AIAssistantTranscriptRole.assistant,
         text: response.text,
         cards: response.cards,
+        runId: response.runId,
       ),
     );
     _isSending = false;
     notifyListeners();
+    final runId = response.runId;
+    if (runId != null) {
+      unawaited(_loadRunMeta(runId, lease));
+      unawaited(refreshCredit());
+    }
+  }
+
+  /// Lo pide el panel al abrirse: qué modelo atiende cada opción del selector.
+  Future<void> loadModelOptions() async {
+    if (_status != AIAssistantSessionStatus.ready || _modelOptionsRequested) {
+      return;
+    }
+    final lease = _scope.capture();
+    if (lease == null) return;
+    final engine = _engine ??= _engineFactory();
+    if (engine is! AIAssistantModelCatalog) return;
+    _modelOptionsRequested = true;
+    try {
+      final options = await (engine as AIAssistantModelCatalog).modelOptions();
+      if (!_scope.owns(lease)) return;
+      _modelOptions = options;
+      _modelOptionsFailedAt = null;
+      notifyListeners();
+    } catch (error) {
+      if (!_scope.owns(lease)) return;
+      // Sin la lista, el chip dice la opción en palabras y se vuelve a pedir
+      // pasada la pausa, o al tocarlo.
+      _modelOptionsRequested = false;
+      _modelOptionsFailedAt = DateTime.now();
+      if (!kReleaseMode) {
+        debugPrint('[AIAssistantSession] Model options unavailable '
+            '(${error.runtimeType}).');
+      }
+    }
+  }
+
+  /// Cambia el modelo de las preguntas que siguen, también en medio de una
+  /// conversación, y lo guarda en la cuenta de la persona.
+  Future<void> setModelChoice(AIAssistantModelChoice choice) async {
+    // Una elección explícita se guarda siempre, aunque coincida con lo que se
+    // ve: la guardada puede no haber llegado todavía y ser otra.
+    _modelChoiceTouched = true;
+    if (choice != _modelChoice) {
+      _modelChoice = choice;
+      notifyListeners();
+    }
+    try {
+      await _usage.storeModelChoice(choice);
+    } catch (error) {
+      if (!kReleaseMode) {
+        debugPrint('[AIAssistantSession] Model choice not saved '
+            '(${error.runtimeType}).');
+      }
+    }
+  }
+
+  /// Vuelve a leer el crédito de Claude del taller (sólo quien administra).
+  Future<void> refreshCredit() async {
+    if (!canSeeCredit || _creditRequestInFlight) return;
+    final lease = _scope.capture();
+    if (lease == null) return;
+    _creditRequestInFlight = true;
+    try {
+      final status = await _usage.creditStatus();
+      if (!_scope.owns(lease)) return;
+      _creditStatus = status;
+      _creditLoadedAt = DateTime.now();
+      _creditFailedAt = null;
+    } catch (error) {
+      if (!_scope.owns(lease)) return;
+      _creditFailedAt = DateTime.now();
+      if (_isPermissionDenied(error)) _canSeeCredit = false;
+    } finally {
+      if (_scope.owns(lease)) {
+        _creditRequestInFlight = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Anota el saldo que muestra la Consola de Claude (null lo borra).
+  /// Devuelve el motivo si no se pudo.
+  Future<String?> setCreditAnchor(double? balanceUsd) =>
+      _updateCredit(() => _usage.setCreditAnchor(balanceUsd));
+
+  /// Cambia el crédito mensual del plan y el día en que llega.
+  Future<String?> setCreditPlan(double monthlyUsd, int creditDay) =>
+      _updateCredit(() => _usage.setCreditPlan(monthlyUsd, creditDay));
+
+  Future<String?> _updateCredit(
+    Future<ClaudeCreditStatus> Function() update,
+  ) async {
+    if (!canSeeCredit) return 'Sólo quien administra el taller ve el crédito.';
+    final lease = _scope.capture();
+    if (lease == null) return 'La sesión cambió. Vuelve a intentarlo.';
+    try {
+      final status = await update();
+      if (!_scope.owns(lease)) return null;
+      _creditStatus = status;
+      _creditLoadedAt = DateTime.now();
+      notifyListeners();
+      return null;
+    } catch (error) {
+      if (!_scope.owns(lease)) return null;
+      if (_isPermissionDenied(error)) {
+        _canSeeCredit = false;
+        notifyListeners();
+        return 'Sólo quien administra el taller ve el crédito.';
+      }
+      return 'No se pudo guardar. Revisa la cifra y vuelve a intentarlo.';
+    }
+  }
+
+  Future<void> _loadRunMeta(String runId, AuthorityCacheLease lease) async {
+    try {
+      final metas = await _usage.runMeta(<String>[runId]);
+      if (!_scope.owns(lease)) return;
+      for (final meta in metas) {
+        _runMeta[meta.runId] = meta;
+      }
+      notifyListeners();
+    } catch (error) {
+      if (!kReleaseMode) {
+        debugPrint('[AIAssistantSession] Answer details unavailable '
+            '(${error.runtimeType}).');
+      }
+    }
+  }
+
+  /// Trae la elección guardada de esta persona en este taller. Si mientras
+  /// tanto eligió otra, manda la nueva. Nunca lanza.
+  Future<void> _loadModelChoice(ErpAuthorityScopeKey? scope) async {
+    if (scope == null) return;
+    try {
+      final stored = await _usage.loadModelChoice();
+      if (_scope.key != scope || _modelChoiceTouched || stored == null) return;
+      if (stored != _modelChoice) {
+        _modelChoice = stored;
+        notifyListeners();
+      }
+    } catch (error) {
+      if (!kReleaseMode) {
+        debugPrint('[AIAssistantSession] Model choice unavailable '
+            '(${error.runtimeType}).');
+      }
+    }
+  }
+
+  void _resetUsage() {
+    _modelChoice = AIAssistantModelChoice.deep;
+    _modelChoiceTouched = false;
+    _modelOptionsRequested = false;
+    _modelOptionsFailedAt = null;
+    _runMeta.clear();
+    _canSeeCredit = false;
+    _creditStatus = null;
+    _creditRequestInFlight = false;
+    _creditLoadedAt = null;
+    _creditFailedAt = null;
+  }
+
+  static bool _isPermissionDenied(Object error) =>
+      error is AIAssistantUsageDenied;
+
+  static bool _isCreditExhausted(Object error) =>
+      error is AIAgentGatewayException &&
+      error.code == 'provider_credit_exhausted';
+
+  /// Lo que dice el chat cuando el turno no se pudo contestar. Sin crédito de
+  /// Claude no es una falla pasajera: reintentar no sirve hasta el crédito
+  /// siguiente, así que se dice eso y cuándo vuelve (2026-12-05).
+  String _turnFailureText(Object error) {
+    if (_isCreditExhausted(error)) {
+      final next = _creditStatus?.nextCreditAt;
+      final back = next == null
+          ? 'cuando llegue el crédito nuevo'
+          : 'el ${formatShortDate(next)}, cuando llega el crédito nuevo';
+      return 'Se acabó el crédito de Claude de este mes, así que no puedo '
+          'contestar. Vuelvo $back, o antes si quien administra el taller '
+          'compra créditos en la Consola de Claude.';
+    }
+    return 'No pude procesar esa solicitud ahora. Intenta de nuevo en unos '
+        'segundos.';
   }
 
   /// Resolves one exact server-frozen action preview without sending another
@@ -717,6 +993,7 @@ class AIAssistantSessionService extends ChangeNotifier {
     _capabilities = AIAssistantCapabilityFingerprint.none;
     _authorityRole = 'unknown';
     _authorityPermissions = const <String>{};
+    _resetUsage();
     _transcript.clear();
     _reportContext = null;
     _isSending = false;

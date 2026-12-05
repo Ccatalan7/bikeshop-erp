@@ -435,6 +435,19 @@ otra página del mismo menú y se vuelve.
 
 Costo: una vuelta.
 
+**Para leer el estado en vivo, una etiqueta de accesibilidad (2026-12-05).**
+Tampoco llegan los `debugPrint` de la app: la sesión la abre con `open` y
+`native_session.sh log` sólo trae lo de `flutter attach` (cero líneas
+`[AI_CTX]` en 2.000). Lo que sí funcionó: sumar el estado, marcado
+`// TEMP-DIAG`, a la etiqueta `Semantics` del control que se investiga,
+`native_session.sh reload` y `app_control.sh read --filter "<etiqueta>"`. Dijo
+en un paso por qué el selector de modelo no pedía nada (`st=ready req=false
+err=-`: el pedido nunca había corrido). Para saber si la app llamó al
+servidor, `scripts/db/hosted_logs.sh` sobre `function_edge_logs` por
+`log_attributes['request.url']` (en esa fuente no hay `request.path`). Antes de
+cerrar, `grep -rn TEMP-DIAG lib` vacío. Costo: media vuelta en `evaluate`, que
+esta misma sección ya decía que no sirve.
+
 ### `type` y `key` se caen solos; `enter-text` no (2026-08-21)
 
 `type` y `key` son los **únicos** subcomandos que salen por AppleScript

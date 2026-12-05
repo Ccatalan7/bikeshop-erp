@@ -2086,6 +2086,31 @@ Regresión: `test/unit/ai_attention_briefing_test.dart`,
 `test/widget/ai_action_card_render_test.dart`,
 `test/widget/ai_action_card_contrast_test.dart`.
 
+### Modelo y crédito de Claude (2026-12-05, 20261205040000)
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| Elegir el modelo | El chip del encabezado del panel («Opus 5.5 ▾»), en el encabezado acoplado del rail y en el compacto del teléfono | `AIAssistantModelPicker` (`ai_assistant_model_picker.dart`), montado por `right_toolbar.dart` sólo para `ToolbarTool.aiAssistant`; `AIAssistantSessionService.setModelChoice` | La app manda sólo el **rol lógico** (`deep` el más capaz, `fast` el rápido) y nunca un modelo: el modelo concreto y su precio los dice el gateway (`operation: "models"`, de `AI_AGENT_*_MODEL` y `_shared/claude_pricing.ts`). La elección vive en la base (`assistant_preferences`, por taller y persona; `assistant_preferences_v1` y `assistant_model_choice_set_v1`, 20261205050000): la sigue en el Mac y en el teléfono. Llega en una lectura corta al ligar la sesión; el envío no la espera (la pregunta sale al motor en el mismo instante) y, si alguien preguntara antes, sale con el más capaz. Cambiarla a mitad de conversación vale para la pregunta siguiente; reintentar con otro modelo es otra pregunta (otro `clientRequestId`), nunca la repetición de la anterior. |
+| Qué contestó | La línea bajo cada respuesta: «Sonnet 5.5 · US$0,07» | `ai_chat_bubble.dart` con `AIAssistantRunMeta.byline`; `assistant_run_meta_v1` por `runId` | El modelo lo ve quien preguntó; el costo, sólo quien administra (lo decide la base) y sólo de las respuestas posteriores al inicio del medidor: antes el asistente cobraba todo como entrada nueva. |
+| Crédito de Claude | La franja de arriba del panel, sólo para quien administra; se despliega ahí mismo con el gasto por fuente, «Anotar el saldo de la Consola» y el plan | `AIAssistantCreditMeter` (`ai_assistant_credit_meter.dart`); `ai_credit_status_v1`, `ai_credit_anchor_set_v1`, `ai_credit_settings_set_v1` | Nunca adivina el saldo: con el medidor partido a mitad de ciclo dice lo gastado desde que partió; el saldo sale del crédito del mes (ciclo completo) o del saldo anotado de la Consola. Desplegado tiene un alto máximo y se desplaza solo: no empuja el chat fuera de una ventana baja. |
+
+Sin crédito de Claude la API responde 400 «credit balance is too low» y el
+gateway lo devuelve como `provider_credit_exhausted` (402): el chat dice que se
+acabó el crédito del mes y el día que vuelve, en vez de «intenta de nuevo en
+unos segundos» (`AIAssistantSessionService._turnFailureText`).
+
+El selector y el medidor piden lo que muestran **cada vez que se dibujan con la
+sesión lista** (`ensureModelOptions`, `ensureFreshCredit`, con una pausa de 60 s
+tras un fallo y 2 min de vigencia para el crédito). Pedirlo una sola vez en
+`initState` no sirvió: el rail arma el panel y su encabezado antes de que la
+sesión esté lista y nunca volvían a pedir (2026-12-05, visto en la app real con
+el chip en «El más capaz» y sin medidor).
+
+Regresión: `test/unit/ai_assistant_usage_test.dart`,
+`test/widget/ai_assistant_usage_widgets_test.dart` (incluye el panel armado
+antes de la sesión), `supabase/tests/claude_credit_meter.sql`,
+`supabase/functions/ai-agent-gateway/index_test.ts` («the model picker…»).
+
 Identity administration keeps `selection is always explicit and optional` as
 its regression wording: a manager chooses whether to link a worker record and
 the application never infers that relationship from a name or email.
@@ -2266,6 +2291,22 @@ itself (the older pages do). Without it the page still opens, but with no side
 menu: it is drawn where the menu goes while the workspace strip keeps the
 menu's width, so nothing fails and no test notices. Replacing a page that
 wrapped itself is where this slips (2026-12-04, `/reportes` replacing `/debug`).
+
+A screen preference never goes in the account's metadata. `auth.updateUser`
+fires `userUpdated`, which `AuthService` treats as a session change (the
+router rebuilds and a half-filled form is lost) and `TenantService` answers
+by clearing its cache, so the assistant no longer agrees with its tenant and
+wipes the conversation. It goes in its own table behind a function, read once
+when the session binds (2026-12-05: the first model picker stored the choice
+in `raw_user_meta_data`; switching models erased the conversation in the real
+app; `assistant_preferences`, 20261205050000).
+
+A widget inside a right-toolbar panel or its header is built before the
+assistant session (or any authority-bound service) is ready, and the rail
+keeps it mounted. Data it needs is requested from `build` when the service is
+ready and the data is missing or stale (behind an idempotent guard with a
+retry pause), never only from `initState`: the one-shot request returns early
+and nothing asks again (2026-12-05, the model picker and the credit meter).
 
 ## Ficha del proveedor y armado del pedido (asistente de compras)
 

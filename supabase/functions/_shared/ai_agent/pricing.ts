@@ -1,3 +1,4 @@
+import { claudeCostMicrousd, claudePriceFor, isPricedClaudeModel } from "../claude_pricing.ts";
 import type { AgentUsage } from "./contracts.ts";
 
 export interface AgentModelPrice {
@@ -42,7 +43,18 @@ export class AgentPricingCatalog {
     return new AgentPricingCatalog(prices);
   }
 
+  /// Un modelo de Claude con precio publicado se cobra con
+  /// `claude_pricing.ts`, el único dueño de esos precios, aunque el catálogo
+  /// del entorno no lo traiga o traiga otro número: ese catálogo sólo sabe de
+  /// entrada y salida, y Claude cobra cuatro tarifas (2026-12-04).
   requireModel(model: string): AgentModelPrice {
+    const claude = claudePriceFor(model);
+    if (claude) {
+      return Object.freeze({
+        inputMicrousdPerMillionTokens: claude.input,
+        outputMicrousdPerMillionTokens: claude.output,
+      });
+    }
     const value = this.#prices.get(model);
     if (!value) throw new Error("AI routed model has no pricing entry");
     return value;
@@ -54,6 +66,19 @@ export class AgentPricingCatalog {
     const outputTokens = validTokens(usage.outputTokens);
     if (validTokens(usage.totalTokens) !== inputTokens + outputTokens) {
       throw new Error("AI provider usage is invalid");
+    }
+    if (isPricedClaudeModel(model)) {
+      const cached = validTokens(usage.cachedInputTokens ?? 0);
+      const written = validTokens(usage.cacheWriteInputTokens ?? 0);
+      const written1h = Math.min(written, validTokens(usage.cacheWrite1hInputTokens ?? 0));
+      if (cached + written > inputTokens) throw new Error("AI provider usage is invalid");
+      return claudeCostMicrousd(model, {
+        inputTokens: inputTokens - cached - written,
+        cacheReadTokens: cached,
+        cacheWrite5mTokens: written - written1h,
+        cacheWrite1hTokens: written1h,
+        outputTokens,
+      }) as number;
     }
     const numerator = BigInt(inputTokens) * BigInt(price.inputMicrousdPerMillionTokens) +
       BigInt(outputTokens) * BigInt(price.outputMicrousdPerMillionTokens);

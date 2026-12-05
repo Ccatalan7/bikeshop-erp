@@ -20,6 +20,8 @@
 // seguridad. Si Claude no responde (sin saldo, clave inválida, proveedor
 // caído), la revisión queda fallida con su código para que el ERP lo diga.
 
+import { claudeCostMicrousd } from "./claude_pricing.ts";
+
 export const CHAT_REVIEW_DEFAULT_MODEL = "claude-opus-5-5";
 export const CHAT_REVIEW_DEFAULT_EFFORT = "high";
 const CHAT_REVIEW_MAX_TOKENS = 16000;
@@ -298,22 +300,9 @@ const CHAT_REVIEW_TOOL_NAMES: ReadonlySet<string> = new Set(
   chatReviewTools.map((tool) => tool.name),
 );
 
-/// Precios en US$ por millón de tokens: entrada, salida, lectura del caché y
-/// su escritura, que cuesta 1,25× la entrada si dura 5 minutos y 2× si dura
-/// una hora. Un modelo que no está aquí deja el costo vacío en vez de
-/// inventarlo.
-const PRICES_PER_MTOK: Readonly<
-  Record<string, {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    cacheWrite1h: number;
-  }>
-> = {
-  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, cacheWrite1h: 8 },
-  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 },
-};
+/// Los precios viven en `claude_pricing.ts`, el único dueño de lo que cuesta
+/// Claude en el ERP (2026-12-04): un modelo que no está ahí deja el costo
+/// vacío en vez de inventarlo.
 
 export interface ChatReviewUsage {
   input_tokens: number;
@@ -357,16 +346,17 @@ export function addChatReviewUsage(a: ChatReviewUsage, b: ChatReviewUsage): Chat
   };
 }
 
+/// La revisión usa un solo modelo sin tarifa por tamaño (Opus 5.5), así que
+/// cobrar el uso ya sumado da lo mismo que cobrar llamada por llamada.
 export function chatReviewCostUsd(model: string, usage: ChatReviewUsage): number | null {
-  const price = PRICES_PER_MTOK[model];
-  if (!price) return null;
-  const cost = (usage.input_tokens * price.input +
-    usage.output_tokens * price.output +
-    usage.cache_read_input_tokens * price.cacheRead +
-    (usage.cache_creation_input_tokens - usage.cache_creation_1h_input_tokens) *
-      price.cacheWrite +
-    usage.cache_creation_1h_input_tokens * price.cacheWrite1h) / 1_000_000;
-  return Math.round(cost * 10_000) / 10_000;
+  const microusd = claudeCostMicrousd(model, {
+    inputTokens: usage.input_tokens,
+    cacheReadTokens: usage.cache_read_input_tokens,
+    cacheWrite5mTokens: usage.cache_creation_input_tokens - usage.cache_creation_1h_input_tokens,
+    cacheWrite1hTokens: usage.cache_creation_1h_input_tokens,
+    outputTokens: usage.output_tokens,
+  });
+  return microusd === null ? null : Math.round(microusd / 100) / 10_000;
 }
 
 export type ChatReviewErrorCode =

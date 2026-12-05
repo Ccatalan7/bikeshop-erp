@@ -77,6 +77,11 @@ export interface AgentUsage {
   totalTokens: number;
   /// Parte de `inputTokens` que el proveedor sirvió desde su caché.
   cachedInputTokens?: number;
+  /// Parte de `inputTokens` que se escribió al caché (Claude): se cobra más
+  /// que la entrada nueva. `cacheWrite1hInputTokens` es la porción que se
+  /// escribió para durar una hora (2× en vez de 1,25×).
+  cacheWriteInputTokens?: number;
+  cacheWrite1hInputTokens?: number;
 }
 
 /// `malformed_tool_call` es el modelo intentando llamar una herramienta y

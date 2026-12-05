@@ -7,6 +7,7 @@ import {
   UnsupportedGeminiRequest,
   wantsJson,
 } from "./claude_translation.ts";
+import { recordUsage, usageLedgerArgs, type UsageRpc } from "./usage_ledger.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,7 +59,7 @@ function requireEnv(name: string): string {
   return value;
 }
 
-async function requireAuthenticatedUser(request: Request): Promise<void> {
+async function requireAuthenticatedUser(request: Request): Promise<string> {
   const authorization = request.headers.get("Authorization");
   if (!authorization) {
     throw new ProxyError(401, "invalid_session", "Authentication required");
@@ -72,11 +73,38 @@ async function requireAuthenticatedUser(request: Request): Promise<void> {
   if (error || !data.user) {
     throw new ProxyError(401, "invalid_session", "Authentication required");
   }
+  return data.user.id;
 }
 
 let anthropicClient: Anthropic | undefined;
+let ledgerClient: ReturnType<typeof createClient> | undefined;
 
-async function callClaude(body: Record<string, unknown>) {
+/// Anota el costo de la llamada después de responder: la persona no espera
+/// a la base, y si anotar falla la respuesta ya salió.
+function scheduleUsage(userId: string, requestedModel: string, message: Record<string, unknown>) {
+  const args = usageLedgerArgs(userId, requestedModel, message);
+  if (!args) {
+    console.warn("[GEMINI-PROXY] Claude model without a published price; usage not recorded");
+    return;
+  }
+  const url = Deno.env.get("SUPABASE_URL")?.trim();
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  if (!url || !serviceKey) {
+    console.warn("[GEMINI-PROXY] Usage ledger is not configured");
+    return;
+  }
+  ledgerClient ??= createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const client = ledgerClient as unknown as { rpc: UsageRpc };
+  const work = recordUsage((fn, rpcArgs) => client.rpc(fn, rpcArgs), args);
+  const runtime = (globalThis as {
+    EdgeRuntime?: { waitUntil?: (work: Promise<unknown>) => void };
+  }).EdgeRuntime;
+  runtime?.waitUntil?.(work);
+}
+
+async function callClaude(body: Record<string, unknown>, userId: string) {
   // Lanza `UnsupportedGeminiRequest` antes de tocar la red.
   const params = geminiRequestToClaude(body);
   anthropicClient ??= new Anthropic({
@@ -109,6 +137,7 @@ async function callClaude(body: Record<string, unknown>) {
   if (!message || typeof message !== "object" || Array.isArray(message)) {
     throw new ProxyError(502, "provider_invalid_response", "AI provider response is invalid");
   }
+  scheduleUsage(userId, params.model, message as Record<string, unknown>);
   return claudeResponseToGemini(message as Record<string, unknown>, { json: wantsJson(body) });
 }
 
@@ -207,7 +236,7 @@ export async function handler(request: Request): Promise<Response> {
     if (request.method !== "POST") {
       return errorResponse(405, "method_not_allowed", "Method not allowed");
     }
-    await requireAuthenticatedUser(request);
+    const userId = await requireAuthenticatedUser(request);
     const body = await request.json() as Record<string, unknown>;
     const action = (body.action ?? "").toString();
     if (action === "generate-content") {
@@ -221,7 +250,7 @@ export async function handler(request: Request): Promise<Response> {
       // dueño pidió dejar Gemini en ninguna parte. Lo que la traducción no
       // cubre se rechaza; no hay vuelta a Gemini.
       try {
-        return jsonResponse(normalizeGenerateResponse(await callClaude(body)));
+        return jsonResponse(normalizeGenerateResponse(await callClaude(body, userId)));
       } catch (error) {
         if (error instanceof UnsupportedGeminiRequest) {
           return errorResponse(400, "unsupported_request", "Request not supported");

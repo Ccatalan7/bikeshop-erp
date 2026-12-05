@@ -1,4 +1,6 @@
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_usage_repository.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
 import 'package:vinabike_erp/shared/models/current_user_profile.dart';
 
@@ -37,8 +39,13 @@ Future<AIAssistantSessionService> boundAiSession({
   String role = 'owner',
   Map<String, bool> permissions = const {'manage_users': true},
   AIAssistantService Function()? engineFactory,
+  AIAssistantUsageRepository Function()? usageRepositoryFactory,
 }) async {
-  final session = AIAssistantSessionService(engineFactory: engineFactory);
+  final session = AIAssistantSessionService(
+    engineFactory: engineFactory,
+    usageRepositoryFactory: usageRepositoryFactory ??
+        () => const SilentAIAssistantUsageRepository(),
+  );
   await session.synchronize(
     authUserId: userId,
     profile: aiTestProfile(
@@ -53,4 +60,34 @@ Future<AIAssistantSessionService> boundAiSession({
     resolveTenantId: () async => tenantId,
   );
   return session;
+}
+
+/// Un repositorio que no toca la red: la base «dice» que la persona no
+/// administra (el medidor no aparece), no hay detalles de respuestas y el
+/// modelo elegido no se guarda. Las pruebas del medidor y del selector pasan
+/// el suyo.
+class SilentAIAssistantUsageRepository implements AIAssistantUsageRepository {
+  const SilentAIAssistantUsageRepository();
+
+  @override
+  Future<AIAssistantModelChoice?> loadModelChoice() async => null;
+
+  @override
+  Future<void> storeModelChoice(AIAssistantModelChoice choice) async {}
+
+  @override
+  Future<ClaudeCreditStatus> creditStatus() =>
+      Future<ClaudeCreditStatus>.error(const AIAssistantUsageDenied());
+
+  @override
+  Future<ClaudeCreditStatus> setCreditAnchor(double? balanceUsd) =>
+      Future<ClaudeCreditStatus>.error(const AIAssistantUsageDenied());
+
+  @override
+  Future<ClaudeCreditStatus> setCreditPlan(double monthlyUsd, int creditDay) =>
+      Future<ClaudeCreditStatus>.error(const AIAssistantUsageDenied());
+
+  @override
+  Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async =>
+      const <AIAssistantRunMeta>[];
 }

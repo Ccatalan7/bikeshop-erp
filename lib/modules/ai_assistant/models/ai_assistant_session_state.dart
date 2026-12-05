@@ -78,15 +78,21 @@ class AIAssistantTranscriptEntry {
     required this.role,
     required this.text,
     this.cards = const <AIAssistantActionCard>[],
+    this.runId,
   });
 
   const AIAssistantTranscriptEntry.notice(this.text)
       : role = AIAssistantTranscriptRole.notice,
-        cards = const <AIAssistantActionCard>[];
+        cards = const <AIAssistantActionCard>[],
+        runId = null;
 
   final AIAssistantTranscriptRole role;
   final String text;
   final List<AIAssistantActionCard> cards;
+
+  /// La corrida del servidor que produjo esta respuesta (ver
+  /// [AIAssistantResponse.runId]).
+  final String? runId;
 }
 
 /// Why the visible-jobs context could not be trusted.

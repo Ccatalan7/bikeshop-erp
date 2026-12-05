@@ -32,6 +32,7 @@ import '../models/ai_agent_audit_event.dart';
 import '../models/ai_agent_tool.dart';
 import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_turn_contracts.dart';
+import '../models/ai_assistant_usage.dart';
 import '../models/ai_attention_report.dart';
 import '../models/ai_inventory_reply.dart';
 import '../providers/ai_agent_model_provider.dart';
@@ -4175,6 +4176,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
     required AIAssistantTurnAuthority authority,
     // Este motor no prepara reportes: la sesión no le ofrece ese modo.
     AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) async {
     _isLoading = true;
     notifyListeners();

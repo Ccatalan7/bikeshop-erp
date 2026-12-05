@@ -175,8 +175,15 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
   );
   assertEquals(
     turn.usage,
-    { inputTokens: 15, outputTokens: 5, totalTokens: 20, cachedInputTokens: 2 },
-    "cache tokens count as input usage, and the cache reads are reported",
+    {
+      inputTokens: 15,
+      outputTokens: 5,
+      totalTokens: 20,
+      cachedInputTokens: 2,
+      cacheWriteInputTokens: 3,
+      cacheWrite1hInputTokens: 0,
+    },
+    "cache tokens count as input usage; reads and writes are reported so each pays its rate",
   );
   assertEquals(turn.finishReason, "stop", "end_turn is normalized");
 });

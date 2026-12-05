@@ -1117,9 +1117,12 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   `tool`). Para sacar datos con forma fija se usa salida estructurada:
   `output_config.format` con un `json_schema`, como hace `chat-review`.
   El proveedor Anthropic del asistente (`_shared/ai_agent/providers/anthropic.ts`)
-  fuerza la herramienta cuando la petición trae `requiredToolName`. Su lista
-  de modelos permitidos sigue en `claude-sonnet-5` y `claude-opus-5`, así que
-  pasarle un modelo 5.5 al asistente exige cambiar antes ese camino.
+  pide la herramienta exigida por instrucción, con `tool_choice: auto`
+  (corregido el 2026-12-05: esta línea decía que la forzaba y que sólo
+  admitía los modelos 5). Desde el 2026-12-04 el asistente corre Opus 5.5
+  (`deep`) y Sonnet 5.5 (`fast`), por `AI_AGENT_ANTHROPIC_*_MODEL` y
+  `AI_AGENT_ANTHROPIC_MODEL_ALLOWLIST`; la persona elige entre los dos en el
+  encabezado del panel.
 - **El SDK oficial va fijado:** `npm:@anthropic-ai/sdk@1.16.0`. `deno check`
   sólo lo resuelve con `--node-modules-dir=none`, porque el `deno.json` de la
   raíz deja los paquetes npm en manos de `node_modules`.
@@ -1140,6 +1143,25 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   millón en Opus 5.5) y viene aparte, en
   `usage.cache_creation.ephemeral_1h_input_tokens`: un costo que no la separa
   queda subestimado.
+- **Una sola lista de precios (2026-12-05):** `supabase/functions/_shared/claude_pricing.ts`,
+  con las cinco tarifas de cada modelo (entrada, escritura de 5 min y de 1 h,
+  lectura del caché, salida) leídas de la página oficial. Toda llamada a
+  Claude del ERP se cobra con ella **llamada por llamada** (Haiku 5.5 sube de
+  tarifa sobre 100.000 tokens de prompt en una llamada) y se anota: el
+  asistente en `assistant_provider_attempts`, Claude en los chats en
+  `chat_reviews.cost_usd` y el traductor `gemini-proxy` en `ai_usage_events`.
+  Un llamador nuevo que no anota deja el medidor corto. El asistente cobraba
+  todo como entrada nueva y salía inflado cerca del doble.
+- **El saldo no lo da ninguna API.** Los créditos del plan vencen al final de
+  cada ciclo sin acumularse y llegan poco después del pago (para el dueño, el
+  25); el espacio «ERP Viñabike» tiene además su tope de US$60 por mes
+  calendario. El medidor del panel (`ai_credit_status_v1`) resta lo anotado
+  del crédito del mes, o del saldo que el dueño anota de la Consola, y no ve
+  lo que la misma organización gaste fuera del ERP.
+- **Sin crédito, el asistente lo dice.** La API responde 400 «Your credit
+  balance is too low…»; el gateway lo devuelve como `provider_credit_exhausted`
+  (402) y el chat dice que vuelve con el crédito siguiente, no «intenta de
+  nuevo»: reintentar no sirve hasta el 25.
 
 ### Un agente que propone necesita el registro que abriría una persona (2026-12-03)
 

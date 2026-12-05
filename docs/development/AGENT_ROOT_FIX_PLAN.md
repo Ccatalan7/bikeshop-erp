@@ -273,6 +273,23 @@ reconociendo por su ruta original, que hay que conservar aparte).
 
 ### Cerrado
 
+- 2026-12-05 · El asistente anotaba el costo de cada respuesta cobrando todo
+  como entrada nueva: lo leído del caché (a 1/20 de la entrada en Opus 5.5 y
+  Sonnet 5.5) y lo escrito (a 1,25×) iban al precio completo, y el ciclo
+  salía inflado cerca del doble (US$1,95 anotados contra ~US$1,10 reales).
+  Además el traductor `gemini-proxy` (borradores de correo, documentos,
+  fichas de proveedor, cartola) llamaba a Claude sin anotar nada, y Claude en
+  los chats tenía su propia tabla de precios → una sola lista,
+  `supabase/functions/_shared/claude_pricing.ts` (precios oficiales del
+  2026-12-04, llamada por llamada por el tramo de Haiku), que usan los tres;
+  el traductor anota en `ai_usage_events` (`20261205040000`). Medido en vivo:
+  una pregunta con Sonnet 5.5 costó US$0,066682 exactos (la primera llamada
+  escribió 22.031 tokens al caché, la segunda los leyó); el cálculo viejo
+  marcaba US$0,097524. El saldo de la cuenta no lo entrega ninguna API: el
+  medidor del asistente lo calcula con este registro
+  (`docs/architecture/canonical-ui-surfaces.md`, «Modelo y crédito de
+  Claude»).
+
 - 2026-12-04 · Que un cliente no vea al proveedor era una lista fija de cinco
   palabras en el código de cada pantalla; la vitrina, hecha después, no la
   usaba y mostró a un proveedor como marca (reporte del coworker; el mismo

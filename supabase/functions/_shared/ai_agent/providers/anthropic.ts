@@ -416,8 +416,13 @@ function assertValidAnthropicBlock(block: JsonObject): void {
 function parseAnthropicUsage(value: unknown): AgentUsage {
   if (!value || typeof value !== "object" || Array.isArray(value)) return emptyUsage();
   const usage = value as Record<string, unknown>;
-  const inputTokens = safeTokenCount(usage.input_tokens) +
-    safeTokenCount(usage.cache_creation_input_tokens) +
+  const written = safeTokenCount(usage.cache_creation_input_tokens);
+  const creation = usage.cache_creation && typeof usage.cache_creation === "object" &&
+      !Array.isArray(usage.cache_creation)
+    ? usage.cache_creation as Record<string, unknown>
+    : {};
+  const written1h = Math.min(written, safeTokenCount(creation.ephemeral_1h_input_tokens));
+  const inputTokens = safeTokenCount(usage.input_tokens) + written +
     safeTokenCount(usage.cache_read_input_tokens);
   const outputTokens = safeTokenCount(usage.output_tokens);
   return {
@@ -427,6 +432,10 @@ function parseAnthropicUsage(value: unknown): AgentUsage {
     // Lo que la API sirvió desde su caché de prompt: es lo que dice si la
     // marca de caché de `system` está sirviendo.
     cachedInputTokens: safeTokenCount(usage.cache_read_input_tokens),
+    // Lo escrito al caché se cobra distinto según cuánto dura: sin esto todo
+    // se cobraba como entrada nueva (2026-12-04, `claude_pricing.ts`).
+    cacheWriteInputTokens: written,
+    cacheWrite1hInputTokens: written1h,
   };
 }
 

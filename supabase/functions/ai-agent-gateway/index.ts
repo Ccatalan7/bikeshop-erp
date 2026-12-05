@@ -39,6 +39,7 @@ import {
   createSupabaseUserDataClient,
 } from "../_shared/ai_agent/supabase_user_data.ts";
 import { AgentPricingCatalog } from "../_shared/ai_agent/pricing.ts";
+import { claudePriceFor } from "../_shared/claude_pricing.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://project-vinabike.web.app",
@@ -193,6 +194,9 @@ async function completeGatewayTurn(
     ),
     signal,
   );
+  if (isRecord(body) && body.operation === "models") {
+    return describeAssistantModels(body, options.providerRouter);
+  }
   if (isRecord(body) && body.operation === "approval_action") {
     const action = parseApprovalActionRequest(body);
     if (!services.approvalActionExecutor) {
@@ -370,6 +374,33 @@ export function createProductionOptions(
     maxRequestBytes: optionalInteger(getEnv("AI_AGENT_MAX_REQUEST_BYTES")),
     timeoutMs,
     maxOutputTokens,
+  };
+}
+
+/// Qué modelo atiende cada opción del selector del asistente y cuánto cuesta.
+/// La app lo pide al abrir el panel para rotular «Opus 5.5» o «Sonnet 5.5»
+/// con lo que el servidor de verdad usa (AI_AGENT_*_MODEL), no con un nombre
+/// escrito en la app; el precio sale de la única lista (`claude_pricing.ts`).
+export function describeAssistantModels(
+  value: Record<string, unknown>,
+  router: AgentGatewayOptions["providerRouter"],
+) {
+  if (!hasExactKeys(value, ["version", "operation"]) || value.version !== 1) {
+    return invalidRequest();
+  }
+  const roles = ["deep", "fast"] as const;
+  return {
+    version: 1,
+    models: roles.map((role) => {
+      const model = router.providerFor(role).modelFor(role);
+      const price = claudePriceFor(model);
+      return {
+        role,
+        model,
+        inputMicrousdPerMTok: price?.input ?? null,
+        outputMicrousdPerMTok: price?.output ?? null,
+      };
+    }),
   };
 }
 

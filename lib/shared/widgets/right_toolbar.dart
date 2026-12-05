@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../modules/hr/pages/kiosk_mode_page.dart';
 import '../../modules/ai_assistant/services/ai_assistant_context_service.dart';
+import '../../modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
 import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
 import '../../modules/storage/widgets/app_files_panel.dart';
@@ -562,6 +563,8 @@ class _RightToolbarState extends State<RightToolbar> {
                             ),
                           ),
                         ),
+                        if (tool == ToolbarTool.aiAssistant)
+                          const AIAssistantModelPicker(),
                       ],
                     ),
                   ),
@@ -662,6 +665,11 @@ class _RightToolbarState extends State<RightToolbar> {
                 ),
               ),
               const Spacer(),
+              // El modelo del asistente se elige en su encabezado.
+              if (tool == ToolbarTool.aiAssistant) ...<Widget>[
+                const AIAssistantModelPicker(),
+                const SizedBox(width: 4),
+              ],
               if (tool == ToolbarTool.performance)
                 _PanelHeaderIconButton(
                   icon: Icons.push_pin_outlined,

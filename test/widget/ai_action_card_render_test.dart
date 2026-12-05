@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_destination.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_session_state.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_service.dart';
@@ -76,6 +77,7 @@ class _CardsEngine extends AIAssistantService
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
     AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) async {
     reportContexts.add(reportContext);
     return response;

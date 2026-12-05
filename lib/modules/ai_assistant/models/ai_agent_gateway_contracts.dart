@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'ai_assistant_destination.dart';
 import 'ai_assistant_turn_contracts.dart';
+import 'ai_assistant_usage.dart';
 
 const int aiAgentGatewayContractVersion = 1;
 const int aiAgentGatewayMaxMessageBytes = 8 * 1024;
@@ -196,6 +197,7 @@ class AIAgentGatewayRequest {
     required String? threadId,
     required String message,
     required AIAgentGatewayViewContext viewContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) {
     final normalizedMessage = message.trim();
     if (normalizedMessage.isEmpty ||
@@ -207,6 +209,7 @@ class AIAgentGatewayRequest {
       threadId: threadId == null ? null : _requiredOpaqueId(threadId),
       message: normalizedMessage,
       viewContext: viewContext,
+      modelChoice: modelChoice,
     );
   }
 
@@ -215,26 +218,88 @@ class AIAgentGatewayRequest {
     required this.threadId,
     required this.message,
     required this.viewContext,
+    required this.modelChoice,
   });
 
   final String clientRequestId;
   final String? threadId;
   final String message;
   final AIAgentGatewayViewContext viewContext;
+  final AIAssistantModelChoice modelChoice;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'version': aiAgentGatewayContractVersion,
         'clientRequestId': clientRequestId,
         if (threadId case final value?) 'threadId': value,
-        // Quality-first during the agent rollout: the client asks for the
-        // logical deep role, while the gateway remains the sole owner of the
-        // concrete provider, model and reasoning configuration. Cost routing
-        // can move selected traffic to `fast` only after the real ERP evals
-        // prove that intent resolution and multi-tool planning stay intact.
-        'modelRole': 'deep',
+        // La persona elige el rol lógico en el selector del panel (el más
+        // capaz o el rápido, 2026-12-04); el gateway sigue siendo el único
+        // dueño del proveedor, el modelo y el razonamiento concretos.
+        'modelRole': modelChoice.name,
         'message': message,
         'viewContext': viewContext.toJson(),
       };
+}
+
+/// Pide qué modelo atiende cada opción del selector. No lleva nada más: el
+/// servidor contesta con su configuración, no con algo que diga la app.
+class AIAgentGatewayModelsRequest {
+  const AIAgentGatewayModelsRequest();
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'version': aiAgentGatewayContractVersion,
+        'operation': 'models',
+      };
+}
+
+/// Las opciones del selector, en el orden del servidor. Cerrado como el resto
+/// del contrato: una clave o un rol que no se conocen invalidan la respuesta.
+List<AIAssistantModelOption> decodeAIAgentGatewayModels(Object? raw) {
+  if (raw is! Map) throw const AIAgentGatewayContractException();
+  final json = raw.map((key, value) => MapEntry(key.toString(), value));
+  _requireExactKeys(json, const <String>{'version', 'models'});
+  final models = json['models'];
+  if (json['version'] != aiAgentGatewayContractVersion ||
+      models is! List ||
+      models.isEmpty ||
+      models.length > 4) {
+    throw const AIAgentGatewayContractException();
+  }
+  final options = <AIAssistantModelOption>[];
+  final seen = <AIAssistantModelChoice>{};
+  for (final rawOption in models) {
+    if (rawOption is! Map) throw const AIAgentGatewayContractException();
+    final option =
+        rawOption.map((key, value) => MapEntry(key.toString(), value));
+    _requireExactKeys(option, const <String>{
+      'role',
+      'model',
+      'inputMicrousdPerMTok',
+      'outputMicrousdPerMTok',
+    });
+    final choice = AIAssistantModelChoice.fromWire(option['role']);
+    final model = option['model'];
+    if (choice == null ||
+        !seen.add(choice) ||
+        model is! String ||
+        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$').hasMatch(model)) {
+      throw const AIAgentGatewayContractException();
+    }
+    options.add(AIAssistantModelOption(
+      choice: choice,
+      model: model,
+      inputMicrousdPerMTok: _optionalPrice(option['inputMicrousdPerMTok']),
+      outputMicrousdPerMTok: _optionalPrice(option['outputMicrousdPerMTok']),
+    ));
+  }
+  return List<AIAssistantModelOption>.unmodifiable(options);
+}
+
+int? _optionalPrice(Object? value) {
+  if (value == null) return null;
+  if (value is! int || value < 0 || value > 1000000000) {
+    throw const AIAgentGatewayContractException();
+  }
+  return value;
 }
 
 /// A direct approval command. It intentionally carries no prompt, model role,
@@ -337,6 +402,7 @@ class AIAgentGatewayResponse {
   AIAssistantResponse toAssistantResponse() => AIAssistantResponse(
         text: text,
         cards: cards,
+        runId: runId,
       );
 }
 

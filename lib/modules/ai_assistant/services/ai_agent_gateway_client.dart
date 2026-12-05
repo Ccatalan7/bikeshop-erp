@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/config/supabase_config.dart';
 import '../../../shared/services/supabase_functions_region.dart';
 import '../models/ai_agent_gateway_contracts.dart';
+import '../models/ai_assistant_usage.dart';
 
 const int _maxGatewayResponseBytes = 128 * 1024;
 
@@ -157,6 +158,16 @@ class AIAgentGatewayClient {
     return AIAgentGatewayResponse.fromJson(
       raw.map((key, value) => MapEntry(key.toString(), value)),
     );
+  }
+
+  Future<List<AIAssistantModelOption>> fetchModels({
+    required Future<void> abortTrigger,
+  }) async {
+    final raw = await _transport.send(
+      const AIAgentGatewayModelsRequest().toJson(),
+      abortTrigger: abortTrigger,
+    );
+    return decodeAIAgentGatewayModels(raw);
   }
 
   Future<AIAgentGatewayApprovalResponse> resolveApproval(

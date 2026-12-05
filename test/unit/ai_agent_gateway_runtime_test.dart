@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_agent_gateway_contracts.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_destination.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_turn_contracts.dart';
@@ -292,6 +293,7 @@ class _MarkerEngine implements AIAssistantTurnEngine {
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
     AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) async {
     return const AIAssistantResponse(text: 'marker');
   }

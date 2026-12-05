@@ -127,6 +127,20 @@ const GROUNDED_REMAINING_ANSWER_HEADING =
 // margin while staying well inside the request deadline.
 const ADMIN_OPERATION_TIMEOUT_MS = 5_000;
 
+/// La API de Claude contesta 400 «Your credit balance is too low…» cuando el
+/// crédito del plan se acabó, y no vuelve hasta el crédito siguiente: no es
+/// una falla pasajera. Con su propio código la app lo dice así en vez de
+/// «intenta de nuevo en unos segundos» (2026-12-05).
+export const CREDIT_EXHAUSTED_CODE = "provider_credit_exhausted";
+
+export function creditExhaustedRuntimeError(): AgentRuntimeError {
+  return new AgentRuntimeError(
+    402,
+    CREDIT_EXHAUSTED_CODE,
+    "Claude credit is exhausted",
+  );
+}
+
 export class AgentRuntimeError extends Error {
   constructor(
     readonly status: number,
@@ -1874,6 +1888,9 @@ function terminalReplay(lease: AgentRunLease): AgentGatewayResponse {
       "timed_out",
     );
   }
+  if (lease.terminalErrorCode === CREDIT_EXHAUSTED_CODE) {
+    throw creditExhaustedRuntimeError();
+  }
   if (
     lease.terminalErrorCode === "provider_unavailable" ||
     lease.terminalErrorCode === "provider_invalid_response" ||
@@ -3225,6 +3242,9 @@ function normalizeRuntimeError(
     }
   }
   if (error instanceof ProviderError) {
+    if (error.upstreamReason === "credit_balance_too_low") {
+      return creditExhaustedRuntimeError();
+    }
     return new AgentRuntimeError(
       502,
       error.code,

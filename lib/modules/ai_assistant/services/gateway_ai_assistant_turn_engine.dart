@@ -13,11 +13,15 @@ import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/ai_agent_gateway_contracts.dart';
 import '../models/ai_assistant_turn_contracts.dart';
+import '../models/ai_assistant_usage.dart';
 import 'ai_agent_gateway_client.dart';
 import 'ai_assistant_turn_engine.dart';
 
 class GatewayAIAssistantTurnEngine
-    implements AIAssistantTurnEngine, AIAssistantApprovalTurnEngine {
+    implements
+        AIAssistantTurnEngine,
+        AIAssistantApprovalTurnEngine,
+        AIAssistantModelCatalog {
   GatewayAIAssistantTurnEngine({
     AIAgentGatewayClient? client,
     String Function()? idFactory,
@@ -52,6 +56,7 @@ class GatewayAIAssistantTurnEngine
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
     AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) async {
     if (_inFlightAbort != null) {
       throw const AIAgentGatewayException(code: 'turn_in_progress');
@@ -83,10 +88,13 @@ class GatewayAIAssistantTurnEngine
     final abort = Completer<void>();
     _inFlightAbort = abort;
     final requestThreadId = _threadId;
+    // El modelo es parte de la pregunta: reintentar con otro modelo es otra
+    // pregunta y lleva otro id, no la repetición de la anterior.
     final replaySignature = jsonEncode(<String, Object?>{
       'threadId': requestThreadId,
       'message': message.trim(),
       'viewContext': viewContext.toJson(),
+      'modelRole': modelChoice.name,
     });
     final String clientRequestId;
     if (_replaySignature == replaySignature && _replayRequestId != null) {
@@ -101,6 +109,7 @@ class GatewayAIAssistantTurnEngine
       threadId: requestThreadId,
       message: message,
       viewContext: viewContext,
+      modelChoice: modelChoice,
     );
     try {
       final response = await _client.complete(
@@ -137,6 +146,12 @@ class GatewayAIAssistantTurnEngine
       if (identical(_inFlightAbort, abort)) _inFlightAbort = null;
     }
   }
+
+  /// Qué modelo atiende cada opción del selector y su precio. No toca el
+  /// hilo ni el turno en curso: es una lectura aparte.
+  @override
+  Future<List<AIAssistantModelOption>> modelOptions() =>
+      _client.fetchModels(abortTrigger: Completer<void>().future);
 
   @override
   Future<AIAssistantApprovalResolution> resolveApproval(

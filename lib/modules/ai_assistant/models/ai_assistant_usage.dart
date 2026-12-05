@@ -1,0 +1,231 @@
+import 'package:flutter/foundation.dart';
+
+/// Qué modelo contesta en el asistente. La persona elige entre el más capaz
+/// ([deep]) y el rápido ([fast]); qué modelo concreto hay detrás de cada uno
+/// lo dice el servidor (`operation: "models"` del gateway), no esta app.
+enum AIAssistantModelChoice {
+  deep,
+  fast;
+
+  static AIAssistantModelChoice? fromWire(Object? value) => switch (value) {
+        'deep' => AIAssistantModelChoice.deep,
+        'fast' => AIAssistantModelChoice.fast,
+        _ => null,
+      };
+}
+
+/// Una opción del selector: el modelo que la atiende hoy y su precio por
+/// millón de tokens (de la única lista de precios, en el servidor).
+@immutable
+class AIAssistantModelOption {
+  const AIAssistantModelOption({
+    required this.choice,
+    required this.model,
+    this.inputMicrousdPerMTok,
+    this.outputMicrousdPerMTok,
+  });
+
+  final AIAssistantModelChoice choice;
+  final String model;
+  final int? inputMicrousdPerMTok;
+  final int? outputMicrousdPerMTok;
+
+  String get label => claudeModelLabel(model);
+}
+
+/// «claude-opus-5-5» → «Opus 5.5»; «claude-sonnet-5» → «Sonnet 5». Un nombre
+/// que no sigue esa forma se muestra tal cual: nunca se inventa uno.
+String claudeModelLabel(String model) {
+  final match = RegExp(r'^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$')
+      .firstMatch(model);
+  if (match == null) return model;
+  final family = match.group(1)!;
+  final minor = match.group(3);
+  return '${family[0].toUpperCase()}${family.substring(1)} '
+      '${match.group(2)}${minor == null ? '' : '.$minor'}';
+}
+
+/// Qué modelo contestó una respuesta y, para quien administra, cuánto costó.
+@immutable
+class AIAssistantRunMeta {
+  const AIAssistantRunMeta({
+    required this.runId,
+    required this.model,
+    required this.costMicrousd,
+  });
+
+  factory AIAssistantRunMeta.fromJson(Map<String, Object?> json) {
+    final runId = json['runId'];
+    final model = json['model'];
+    final cost = json['costMicrousd'];
+    if (runId is! String || runId.isEmpty) {
+      throw const FormatException('assistant run meta without a run');
+    }
+    return AIAssistantRunMeta(
+      runId: runId,
+      model: model is String && model.isNotEmpty ? model : null,
+      costMicrousd: cost is num && cost >= 0 ? cost.toInt() : null,
+    );
+  }
+
+  final String runId;
+  final String? model;
+  final int? costMicrousd;
+
+  /// «Opus 5.5 · US$0,05», o sólo el modelo si el costo no se ve.
+  String? get byline {
+    final name = model == null ? null : claudeModelLabel(model!);
+    if (name == null) return null;
+    final cost = costMicrousd;
+    return cost == null ? name : '$name · ${formatAnswerCost(cost)}';
+  }
+}
+
+/// De dónde sale la cifra de lo que queda.
+enum ClaudeCreditBasis {
+  /// El saldo anotado de la Consola menos lo gastado desde entonces.
+  anchor,
+
+  /// El crédito del mes menos lo gastado en todo el ciclo.
+  monthly,
+
+  /// El medidor partió a mitad de ciclo: no se adivina el saldo.
+  unknown,
+}
+
+/// El crédito de Claude del taller, como lo calcula `ai_credit_status_v1`.
+@immutable
+class ClaudeCreditStatus {
+  const ClaudeCreditStatus({
+    required this.configured,
+    this.basis = ClaudeCreditBasis.unknown,
+    this.countedSince,
+    this.cycleStart,
+    this.nextCreditAt,
+    this.creditDay,
+    this.monthlyCreditMicrousd = 0,
+    this.anchorBalanceMicrousd,
+    this.anchorAt,
+    this.spentAssistantMicrousd = 0,
+    this.spentChatsMicrousd = 0,
+    this.spentErpTasksMicrousd = 0,
+    this.spentTotalMicrousd = 0,
+    this.remainingMicrousd,
+  });
+
+  static const ClaudeCreditStatus notConfigured =
+      ClaudeCreditStatus(configured: false);
+
+  factory ClaudeCreditStatus.fromJson(Map<String, Object?> json) {
+    if (json['configured'] != true) return notConfigured;
+    final spent = json['spentMicrousd'];
+    final spentMap = spent is Map ? spent : const <Object?, Object?>{};
+    return ClaudeCreditStatus(
+      configured: true,
+      basis: switch (json['basis']) {
+        'anchor' => ClaudeCreditBasis.anchor,
+        'monthly' => ClaudeCreditBasis.monthly,
+        _ => ClaudeCreditBasis.unknown,
+      },
+      countedSince: _time(json['countedSince']),
+      cycleStart: _time(json['cycleStart']),
+      nextCreditAt: _time(json['nextCreditAt']),
+      creditDay: switch (json['creditDay']) {
+        final int day when day >= 1 && day <= 31 => day,
+        _ => null,
+      },
+      monthlyCreditMicrousd: _micro(json['monthlyCreditMicrousd']) ?? 0,
+      anchorBalanceMicrousd: _micro(json['anchorBalanceMicrousd']),
+      anchorAt: _time(json['anchorAt']),
+      spentAssistantMicrousd: _micro(spentMap['assistant']) ?? 0,
+      spentChatsMicrousd: _micro(spentMap['chats']) ?? 0,
+      spentErpTasksMicrousd: _micro(spentMap['erpTasks']) ?? 0,
+      spentTotalMicrousd: _micro(spentMap['total']) ?? 0,
+      remainingMicrousd: _signedMicro(json['remainingMicrousd']),
+    );
+  }
+
+  final bool configured;
+  final ClaudeCreditBasis basis;
+  final DateTime? countedSince;
+  final DateTime? cycleStart;
+  final DateTime? nextCreditAt;
+
+  /// El día del mes en que llega el crédito (el 31 cae el último día de un
+  /// mes más corto).
+  final int? creditDay;
+  final int monthlyCreditMicrousd;
+  final int? anchorBalanceMicrousd;
+  final DateTime? anchorAt;
+  final int spentAssistantMicrousd;
+  final int spentChatsMicrousd;
+  final int spentErpTasksMicrousd;
+  final int spentTotalMicrousd;
+  final int? remainingMicrousd;
+
+  /// Contra qué cifra se mide lo que queda: el saldo anotado o el crédito del
+  /// mes. Null cuando el saldo no se sabe.
+  int? get referenceMicrousd => switch (basis) {
+        ClaudeCreditBasis.anchor => anchorBalanceMicrousd,
+        ClaudeCreditBasis.monthly => monthlyCreditMicrousd,
+        ClaudeCreditBasis.unknown => null,
+      };
+
+  /// La parte usada de la cifra de referencia, entre 0 y 1.
+  double? get usedFraction {
+    final reference = referenceMicrousd;
+    final remaining = remainingMicrousd;
+    if (reference == null || remaining == null || reference <= 0) return null;
+    return ((reference - remaining) / reference).clamp(0.0, 1.0).toDouble();
+  }
+
+  bool get exhausted => remainingMicrousd != null && remainingMicrousd! <= 0;
+
+  static DateTime? _time(Object? value) =>
+      value is String ? DateTime.tryParse(value)?.toLocal() : null;
+
+  static int? _micro(Object? value) =>
+      value is num && value >= 0 ? value.toInt() : null;
+
+  static int? _signedMicro(Object? value) =>
+      value is num ? value.toInt() : null;
+}
+
+/// US$ con coma decimal y punto de miles, a dos decimales: «US$1.234,56».
+String formatUsd(int microusd) {
+  final negative = microusd < 0;
+  final cents = (microusd.abs() + 5000) ~/ 10000;
+  final whole = cents ~/ 100;
+  final fraction = (cents % 100).toString().padLeft(2, '0');
+  final digits = whole.toString();
+  final grouped = StringBuffer();
+  for (var index = 0; index < digits.length; index++) {
+    if (index > 0 && (digits.length - index) % 3 == 0) grouped.write('.');
+    grouped.write(digits[index]);
+  }
+  return '${negative ? '-' : ''}US\$$grouped,$fraction';
+}
+
+/// Lo que costó una respuesta: menos de un centavo se dice así, no «US$0,00».
+String formatAnswerCost(int microusd) =>
+    microusd > 0 && microusd < 5000 ? 'menos de US\$0,01' : formatUsd(microusd);
+
+/// Precio por millón de tokens sin decimales de sobra: «US$4», «US$0,10».
+String formatPricePerMTok(int microusd) {
+  if (microusd % 1000000 == 0) return 'US\$${microusd ~/ 1000000}';
+  return formatUsd(microusd);
+}
+
+const List<String> _months = <String>[
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', //
+  'jul', 'ago', 'sept', 'oct', 'nov', 'dic',
+];
+
+/// «25 dic».
+String formatShortDate(DateTime value) =>
+    '${value.day} ${_months[value.month - 1]}';
+
+/// «4 dic, 23:57».
+String formatShortDateTime(DateTime value) =>
+    '${formatShortDate(value)}, ${value.hour.toString().padLeft(2, '0')}:'
+    '${value.minute.toString().padLeft(2, '0')}';

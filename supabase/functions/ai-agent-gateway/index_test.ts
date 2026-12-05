@@ -418,6 +418,56 @@ Deno.test("approval action dispatches without provider, run store or tool execut
   assertEquals(providerCalls, 0, "action performs no model request");
 });
 
+Deno.test("the model picker reads which model answers each role and its price", async () => {
+  const setup = options();
+  let providerCalls = 0;
+  setup.value.providerRouter = new AgentProviderRouter({
+    providers: [{
+      id: "anthropic",
+      modelFor: (role) => role === "fast" ? "claude-sonnet-5-5" : "claude-opus-5-5",
+      generate: () => {
+        providerCalls++;
+        throw new Error("the picker must not call a model");
+      },
+    }],
+    routes: {
+      fast: { provider: "anthropic" },
+      deep: { provider: "anthropic" },
+      vision: { provider: "anthropic" },
+    },
+  });
+  const response = await handler(httpRequest({ version: 1, operation: "models" }), setup.value);
+  assertEquals(response.status, 200, "the picker answers");
+  assertEquals(
+    await response.json(),
+    {
+      version: 1,
+      models: [
+        {
+          role: "deep",
+          model: "claude-opus-5-5",
+          inputMicrousdPerMTok: 4_000_000,
+          outputMicrousdPerMTok: 20_000_000,
+        },
+        {
+          role: "fast",
+          model: "claude-sonnet-5-5",
+          inputMicrousdPerMTok: 2_000_000,
+          outputMicrousdPerMTok: 10_000_000,
+        },
+      ],
+    },
+    "each role, its model and its published price",
+  );
+  assertEquals(setup.store.beginCalls, 0, "the picker allocates no run");
+  assertEquals(providerCalls, 0, "the picker performs no model request");
+  const extra = await handler(
+    httpRequest({ version: 1, operation: "models", tenantId }),
+    setup.value,
+  );
+  assertEquals(extra.status, 400, "the picker request is closed");
+});
+
 Deno.test("approval action keeps exact parsing, executor and authority failures closed", async () => {
   const action = {
     version: 1,
@@ -563,6 +613,7 @@ Deno.test("caller-owned admission outcomes keep exact sanitized HTTP mappings", 
 Deno.test("failed, cancelled and timed-out terminal replays keep typed outcomes", async () => {
   const cases = [
     ["failed", "provider_unavailable", 502, "provider_unavailable"],
+    ["failed", "provider_credit_exhausted", 402, "provider_credit_exhausted"],
     ["cancelled", "run_cancelled", 409, "run_cancelled"],
     ["timed_out", "request_timeout", 504, "request_timeout"],
   ] as const;
@@ -626,6 +677,29 @@ Deno.test("provider errors are fixed and sanitized", async () => {
   assertEquals(response.status, 502, "provider failure contained");
   assert(raw.includes("provider_rejected"), "fixed code returned");
   assert(!raw.includes("401"), "upstream detail hidden");
+});
+
+Deno.test("an exhausted Claude credit says so instead of asking to retry", async () => {
+  const setup = options();
+  setup.value.providerRouter = new AgentProviderRouter({
+    providers: [{
+      id: "anthropic",
+      modelFor: () => "claude-opus-5-5",
+      generate: () =>
+        Promise.reject(
+          new ProviderError("provider_rejected", 400, false, "credit_balance_too_low"),
+        ),
+    }],
+    routes: {
+      fast: { provider: "anthropic" },
+      deep: { provider: "anthropic" },
+      vision: { provider: "anthropic" },
+    },
+  });
+  const response = await handler(httpRequest(body()), setup.value);
+  const payload = await response.json();
+  assertEquals(response.status, 402, "the credit is not a passing failure");
+  assertEquals(payload.code, "provider_credit_exhausted", "its own code reaches the app");
 });
 
 Deno.test("client abort is relayed and does not become a provider retry", async () => {

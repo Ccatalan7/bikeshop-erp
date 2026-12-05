@@ -622,10 +622,15 @@ class AIAssistantResponse {
   const AIAssistantResponse({
     required this.text,
     this.cards = const <AIAssistantActionCard>[],
+    this.runId,
   });
 
   final String text;
   final List<AIAssistantActionCard> cards;
+
+  /// La corrida del servidor que contestó, para leer después qué modelo fue
+  /// y cuánto costó. Null en un motor sin servidor.
+  final String? runId;
 }
 
 /// Deterministic result of approve/discard. No model turn participates.

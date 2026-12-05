@@ -6,6 +6,7 @@ import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/ai_assistant_turn_contracts.dart';
+import '../models/ai_assistant_usage.dart';
 
 /// Provider-independent boundary owned by the assistant session.
 ///
@@ -31,6 +32,10 @@ abstract interface class AIAssistantTurnEngine {
     /// que no sabe preparar reportes no recibe uno (ver
     /// [AIAssistantTurnEngine.supportsProblemReports]).
     AIAssistantReportContext? reportContext,
+
+    /// El modelo que eligió la persona en el selector del panel. Un motor sin
+    /// servidor lo ignora.
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   });
 
   /// Si este motor puede conversar un reporte de problema hasta acordarlo.
@@ -48,4 +53,10 @@ abstract interface class AIAssistantApprovalTurnEngine {
     AIAssistantApprovalDecision decision, {
     required AIAssistantTurnAuthority authority,
   });
+}
+
+/// Optional capability of the gateway runtime: which model answers each
+/// option of the panel's model picker, and at what price.
+abstract interface class AIAssistantModelCatalog {
+  Future<List<AIAssistantModelOption>> modelOptions();
 }

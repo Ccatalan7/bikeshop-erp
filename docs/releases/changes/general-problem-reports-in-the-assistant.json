@@ -13,14 +13,13 @@
   "title": "Reportar un problema desde el asistente",
   "summary": "El asistente tiene «Reportar un problema»: conversa lo que pasó, revisa los datos y, cuando están de acuerdo, lo deja reportado para que Claude lo revise. La página Reportes muestra cómo va cada uno y su respuesta.",
   "items": [
-    "En el panel del asistente, «Reportar un problema» abre una conversación que pregunta lo que falta y termina en una tarjeta para confirmar el problema.",
-    "La página Reportes muestra cada reporte, la respuesta y cómo va; quien reportó dice si quedó bien o si todavía falla.",
+    "«Reportar un problema» conversa lo que pasó hasta una tarjeta para confirmarlo; la página Reportes muestra cada uno, su respuesta y cómo va.",
     "Reemplaza al formulario «Debug»: sus reportes pendientes están en Reportes y el dueño puede mandarlos a revisar con «Enviar a Claude»."
   ],
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
-      "sha256": "cc7f6446980c3d56a4e196fb2c4f0c557fbd334c492e15ff5bd247a955945a73"
+      "sha256": "a0b7c114d017dac8ba69d851a902fd36d38b70365e26e898e51f578ea7fe2fea"
     },
     {
       "path": "lib/modules/ai_assistant/models/ai_assistant_destination.dart",
@@ -28,27 +27,27 @@
     },
     {
       "path": "lib/modules/ai_assistant/models/ai_assistant_turn_contracts.dart",
-      "sha256": "ee477f91a97d496f770ace3cabff43a2b122db39b363648678a23e73bd118d09"
+      "sha256": "2e08debfb8bb60571c2d0f0209bd14ae04f90813e12700d5594b5765159ffdbf"
     },
     {
       "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
-      "sha256": "6614cabd4aa2ed7aa96a0fddd8c143382731cf76e171ed055c3be51e416c4b9d"
+      "sha256": "495b479f16d8b65e1f10529d3517246efca6b8ac2e617a925412f4ae68739563"
     },
     {
       "path": "lib/modules/ai_assistant/services/ai_assistant_turn_engine.dart",
-      "sha256": "1d05649859f88c236fe492ffccbb615bd975db9a232d6c7d32d7fc828557a8fc"
+      "sha256": "5a2d17c8b4712e6c18c5c4891b5a56951c9f1eece4d51b68ab637897a47604e8"
     },
     {
       "path": "lib/modules/ai_assistant/services/ai_service.dart",
-      "sha256": "814922af465467398b7b5808f0c80d8fa6c90b1083d9ca25fee8c07cb8382631"
+      "sha256": "916b960d999c9ec976bc1722c495f0c7ba5b6e939e1c19d9810781b93c495de5"
     },
     {
       "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
-      "sha256": "6c3918a7681986ab8db910a07035e386290cbaff47d58fee121b98b040a2c6e7"
+      "sha256": "5619637cd7fd65cde89211ade57efcf303f5b00ab30b87454d6698d0ada84693"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
-      "sha256": "6a5dff14182da6d1c7c62f8f9f495a5f97b93dff16b6b4a7aebf356cab4a37e7"
+      "sha256": "54c4a39c8feb2c2f6273329c7721c21a5077cd7c4aacfbc2286a137799bffaf4"
     },
     {
       "path": "lib/modules/problem_reports/models/problem_report.dart",

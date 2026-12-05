@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "id": "general-assistant-model-and-claude-credit",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Elegir el modelo del asistente y ver el crédito de Claude",
+  "summary": "En el encabezado del asistente se elige el modelo: Opus 5.5, el más capaz, o Sonnet 5.5, más rápido y más barato. Cada respuesta dice qué modelo contestó; quien administra ve lo que costó y el crédito de Claude gastado. Sin crédito, el asistente dice cuándo vuelve.",
+  "items": [
+    "El chip «Opus 5.5» del asistente cambia el modelo; cada respuesta dice cuál contestó y, para quien administra, cuánto costó y el crédito de Claude gastado."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_model_picker.dart",
+      "sha256": "2674f9fb3d0fd1e2a87ee8c105a7d192ebeca5c8e552a0096bfba1c71b2d0a16"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_credit_meter.dart",
+      "sha256": "24de798f5070a660181cc87e661478cf71e4851ab735de225c5251c46fd33b79"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_usage.dart",
+      "sha256": "f322a650ab40ecb543a7f8152615f2b29bd087ce69cd7db81ec641cd255f4a4b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_usage_repository.dart",
+      "sha256": "ba40e7a21a0fc202479cc324a0dc5e20d21458baecf2a3bc3c8a324edc636b83"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "495b479f16d8b65e1f10529d3517246efca6b8ac2e617a925412f4ae68739563"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_turn_engine.dart",
+      "sha256": "5a2d17c8b4712e6c18c5c4891b5a56951c9f1eece4d51b68ab637897a47604e8"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "5619637cd7fd65cde89211ade57efcf303f5b00ab30b87454d6698d0ada84693"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "5edb7417ecf357a9dd6a225b6d8cf3bc21a70b29ce29931ad6ceee288e91ef41"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "916b960d999c9ec976bc1722c495f0c7ba5b6e939e1c19d9810781b93c495de5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "a0b7c114d017dac8ba69d851a902fd36d38b70365e26e898e51f578ea7fe2fea"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_turn_contracts.dart",
+      "sha256": "2e08debfb8bb60571c2d0f0209bd14ae04f90813e12700d5594b5765159ffdbf"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_session_state.dart",
+      "sha256": "eab093b448bf58190e3ccc016cfcbe4723856051b43899f14e2dc55de8ff9d7d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "54c4a39c8feb2c2f6273329c7721c21a5077cd7c4aacfbc2286a137799bffaf4"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "a3d1b528e7e7bd5ad60558d3bc9b8117005c7bc8e6ff9973ac564a8d74d14780"
+    },
+    {
+      "path": "supabase/functions/_shared/claude_pricing.ts",
+      "sha256": "6a00cf5c0d2752337844ea44545c7abe7b6d026e4282490986b0e51a2a4d51d1"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/pricing.ts",
+      "sha256": "738adaa852ed734ea00c95e26d3f0788325b7f20aae0b29ac02224b87622fed9"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/contracts.ts",
+      "sha256": "74b63df1aa76199523582c00c74f5b921719160f8a5ec15549fb67dca00f13f3"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/providers/anthropic.ts",
+      "sha256": "8da37f9e89d0e8cd98e2c77d0f7c37f0993dbfa00523fdaf6b9ba6e0ab2cf5f0"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_review.ts",
+      "sha256": "0e4ca30fadc53058a1974896af3b320d15dba48c9aba2bba5ac9b5fb507fe49e"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "97416cf207033dc6df28d6f1947fc10f8a33fe59b7c79872c2086272c772d4cf"
+    },
+    {
+      "path": "supabase/functions/gemini-proxy/index.ts",
+      "sha256": "2dc4d9458634aacd129f50bde696d2d64392bde4a5dcda3941ecceb65b72929f"
+    },
+    {
+      "path": "supabase/functions/gemini-proxy/usage_ledger.ts",
+      "sha256": "cda6b4df42ef91944d34640e4f2ad62339bd1e8638b8c0e216d378ef1894dac8"
+    },
+    {
+      "path": "supabase/migrations/20261205040000_claude_credit_meter.sql",
+      "sha256": "809ede4ec183830621bd0b466aa06b6e5b998ec2b661af55345595dd2b667e70"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "66d578cee3d08ed05667faf07e99e760f8eac2b3b350043c0c40469644ba2740"
+    },
+    {
+      "path": "supabase/migrations/20261205050000_assistant_model_preference.sql",
+      "sha256": "50aab49c8d4b631abf194c6d211e73edb7e616ebab949d07679d030b9ccea71b"
+    }
+  ]
+}
