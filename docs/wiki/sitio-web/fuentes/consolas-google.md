@@ -81,8 +81,10 @@ crecieron» y «Qué páginas traen los clics» salía con «—», porque el ar
 los 7 días que terminan en el último día de Search Console contra los 7
 anteriores, todo el sitio y las 5 páginas con más clics (así se vio la guía de
 Lo Vásquez sin sumar a mano). `informe_google_negocio.sql` trae reseñas, pedidos
-de reseña, pedidos web de 60 días y el despacho de una compra chica, y
-`armar_informe_google.py` junta todo con las lecturas a mano.
+de reseña, pedidos web de 60 días y el despacho de una compra chica. Las dos
+consultas siguen siendo el paso 4 de la revisión de cada dos días. El informe
+aparte se retiró el 2026-12-05, cuando todo pasó a Sitio Web › Reportes, y con
+él `armar_informe_google.py`, que juntaba sus datos con las lecturas a mano.
 
 ## El informe cada dos días
 

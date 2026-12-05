@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "site-google-report-script-retired",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/knowledge/armar_informe_google.py",
+      "sha256": "ce68bc5bf1b6d9dd4ac215a36ffe94e8c0314c077bb19de18d270b669577bd0a"
+    }
+  ]
+}
