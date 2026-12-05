@@ -142,6 +142,13 @@ class AIAssistantSessionService extends ChangeNotifier {
   Set<String> _authorityPermissions = const <String>{};
   AIAssistantSessionStatus _status = AIAssistantSessionStatus.signedOut;
   bool _isSending = false;
+
+  /// Lo que cuenta la pregunta en curso (2026-12-05): qué está haciendo y el
+  /// texto mientras se escribe. Se borra al llegar la respuesta.
+  String? _turnStatus;
+  String _turnDraft = '';
+  StreamSubscription<AIAssistantTurnProgress>? _progressSubscription;
+  Timer? _progressRepaint;
   String? _approvalInFlightId;
   AIAssistantApprovalDecision? _approvalDecisionInFlight;
   final Map<String, String> _approvalErrors = <String, String>{};
@@ -157,6 +164,14 @@ class AIAssistantSessionService extends ChangeNotifier {
       List<AIAssistantTranscriptEntry>.unmodifiable(_transcript);
 
   bool get isSending => _isSending;
+
+  /// Qué está haciendo la pregunta en curso, en palabras del taller. Null sin
+  /// pregunta en curso.
+  String? get turnStatus => _isSending ? _turnStatus : null;
+
+  /// El texto de la respuesta mientras se escribe. Vacío sin pregunta en
+  /// curso o mientras se revisa algo; la respuesta final lo reemplaza.
+  String get turnDraft => _isSending ? _turnDraft : '';
 
   /// El modelo que eligió la persona para sus preguntas. Si el servidor ya
   /// dijo qué ofrece y esa opción no está, contesta el recomendado: nunca se
@@ -556,6 +571,8 @@ class AIAssistantSessionService extends ChangeNotifier {
           );
 
     _isSending = true;
+    _turnStatus = _thinkingStatus;
+    _turnDraft = '';
     _appendTranscript(
       AIAssistantTranscriptEntry(
         role: AIAssistantTranscriptRole.user,
@@ -577,6 +594,7 @@ class AIAssistantSessionService extends ChangeNotifier {
     AIAssistantResponse response;
     try {
       final engine = _engine ??= _engineFactory();
+      _listenToTurnProgress(engine, lease);
       response = await engine.sendMessage(
         text,
         jobs: jobsContext.jobs,
@@ -618,11 +636,15 @@ class AIAssistantSessionService extends ChangeNotifier {
       }
       response = AIAssistantResponse(text: _turnFailureText(error));
       if (_isClaudeStop(error)) unawaited(refreshCredit());
+    } finally {
+      _stopTurnProgress();
     }
 
     // A late response from a superseded authority or generation never
     // publishes, and never clears the replacement session's sending flag.
     if (!_scope.owns(lease)) return;
+    _turnStatus = null;
+    _turnDraft = '';
 
     _appendTranscript(
       AIAssistantTranscriptEntry(
@@ -639,6 +661,54 @@ class AIAssistantSessionService extends ChangeNotifier {
       unawaited(_loadRunMeta(runId, lease));
       unawaited(refreshCredit());
     }
+  }
+
+  static const String _thinkingStatus = 'Pensando…';
+
+  /// La respuesta por partes cabe holgada en esto (el servidor acota la
+  /// final a 16 KB); lo que pase de aquí no se muestra.
+  static const int _maxTurnDraftLength = 32 * 1024;
+
+  void _listenToTurnProgress(
+    AIAssistantTurnEngine engine,
+    AuthorityCacheLease lease,
+  ) {
+    _stopTurnProgress();
+    if (engine is! AIAssistantTurnProgressSource) return;
+    _progressSubscription =
+        (engine as AIAssistantTurnProgressSource).turnProgress.listen(
+      (progress) {
+        if (!_isSending || !_scope.owns(lease)) return;
+        switch (progress) {
+          case AIAssistantTurnStatus(:final label):
+            _turnStatus = label;
+          case AIAssistantTurnTextDelta(:final delta):
+            if (_turnDraft.length + delta.length <= _maxTurnDraftLength) {
+              _turnDraft += delta;
+            }
+          case AIAssistantTurnTextReset():
+            _turnDraft = '';
+        }
+        _scheduleProgressRepaint();
+      },
+    );
+  }
+
+  /// El texto llega en muchos trozos chicos: el panel se vuelve a dibujar a
+  /// lo más cada 40 ms, no una vez por trozo.
+  void _scheduleProgressRepaint() {
+    if (_progressRepaint != null) return;
+    _progressRepaint = Timer(const Duration(milliseconds: 40), () {
+      _progressRepaint = null;
+      if (_isSending) notifyListeners();
+    });
+  }
+
+  void _stopTurnProgress() {
+    unawaited(_progressSubscription?.cancel());
+    _progressSubscription = null;
+    _progressRepaint?.cancel();
+    _progressRepaint = null;
   }
 
   /// Lo pide el panel al abrirse: qué modelo atiende cada opción del selector.
@@ -1041,6 +1111,7 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopTurnProgress();
     _resolutionToken++;
     _scope.bind(userId: null, tenantId: null);
     _scope.invalidate();

@@ -60,3 +60,12 @@ abstract interface class AIAssistantApprovalTurnEngine {
 abstract interface class AIAssistantModelCatalog {
   Future<List<AIAssistantModelOption>> modelOptions();
 }
+
+/// Optional capability of the gateway runtime: what the turn in flight is
+/// doing and the answer while it is written. A turn engine without it simply
+/// answers once, at the end.
+abstract interface class AIAssistantTurnProgressSource {
+  /// Events of the turn in flight only; nothing is replayed to a late
+  /// listener and nothing here is ever the answer.
+  Stream<AIAssistantTurnProgress> get turnProgress;
+}

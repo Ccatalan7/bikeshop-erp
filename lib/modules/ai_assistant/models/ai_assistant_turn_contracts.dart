@@ -139,7 +139,8 @@ class AIAssistantReportContext {
 
   /// `1.0.73` o `1.0.73+61`; de cualquier otra forma queda lo que calce.
   static final RegExp _versionPattern = RegExp(
-      r'^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}(?![0-9])([+][0-9]{1,6}(?![0-9]))?');
+    r'^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}(?![0-9])([+][0-9]{1,6}(?![0-9]))?',
+  );
 
   final String screen;
   final String route;
@@ -164,10 +165,7 @@ class AIAssistantReportContext {
 }
 
 /// The operator decision sent to the approval endpoint.
-enum AIAssistantApprovalDecision {
-  approve,
-  discard,
-}
+enum AIAssistantApprovalDecision { approve, discard }
 
 /// Server-owned lifecycle of one exact approval preview.
 enum AIAssistantApprovalState {
@@ -203,12 +201,7 @@ class AIAssistantApprovalRef {
       );
 }
 
-enum AIAssistantInventoryAvailability {
-  any,
-  inStock,
-  lowStock,
-  outOfStock,
-}
+enum AIAssistantInventoryAvailability { any, inStock, lowStock, outOfStock }
 
 /// One exact server-projected inventory result set.
 ///
@@ -240,11 +233,7 @@ class AIAssistantInventoryListRef {
   final bool autoOpen;
 }
 
-enum AIAssistantSupplyNeedProfile {
-  balanced,
-  profitability,
-  urgentLocal,
-}
+enum AIAssistantSupplyNeedProfile { balanced, profitability, urgentLocal }
 
 @immutable
 class AIAssistantSupplyNeedTechnicalPredicate {
@@ -259,17 +248,13 @@ class AIAssistantSupplyNeedTechnicalPredicate {
   final List<Object> values;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'field': field,
-        'operator': operator,
-        'values': values,
-      };
+    'field': field,
+    'operator': operator,
+    'values': values,
+  };
 }
 
-enum AIAssistantSupplyNeedClarificationInputKind {
-  singleChoice,
-  text,
-  number,
-}
+enum AIAssistantSupplyNeedClarificationInputKind { singleChoice, text, number }
 
 @immutable
 class AIAssistantSupplyNeedClarificationOption {
@@ -282,9 +267,9 @@ class AIAssistantSupplyNeedClarificationOption {
   final String label;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'value': value,
-        'label': label,
-      };
+    'value': value,
+    'label': label,
+  };
 }
 
 /// One model-authored question for a material ambiguity in the operator's
@@ -310,20 +295,18 @@ class AIAssistantSupplyNeedClarificationPrompt {
   final bool allowUnknown;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'question': question,
-        'inputKind': switch (inputKind) {
-          AIAssistantSupplyNeedClarificationInputKind.singleChoice =>
-            'single_choice',
-          AIAssistantSupplyNeedClarificationInputKind.text => 'text',
-          AIAssistantSupplyNeedClarificationInputKind.number => 'number',
-        },
-        'options': options.map((option) => option.toJson()).toList(
-              growable: false,
-            ),
-        'unit': unit,
-        'allowUnknown': allowUnknown,
-      };
+    'id': id,
+    'question': question,
+    'inputKind': switch (inputKind) {
+      AIAssistantSupplyNeedClarificationInputKind.singleChoice =>
+        'single_choice',
+      AIAssistantSupplyNeedClarificationInputKind.text => 'text',
+      AIAssistantSupplyNeedClarificationInputKind.number => 'number',
+    },
+    'options': options.map((option) => option.toJson()).toList(growable: false),
+    'unit': unit,
+    'allowUnknown': allowUnknown,
+  };
 }
 
 /// Objetivo comercial que la IA leyó en la petición, **sin marca**.
@@ -356,12 +339,11 @@ class AIAssistantSupplyNeedCommercialTarget {
       minGrossMarginRatio == null;
 
   Map<String, Object?> toCommandJson() => <String, Object?>{
-        if (gama != null) 'gama': gama,
-        if (maxLandedUnitCostNet != null)
-          'maxLandedUnitCostNet': maxLandedUnitCostNet,
-        if (minGrossMarginRatio != null)
-          'minGrossMarginRatio': minGrossMarginRatio,
-      };
+    if (gama != null) 'gama': gama,
+    if (maxLandedUnitCostNet != null)
+      'maxLandedUnitCostNet': maxLandedUnitCostNet,
+    if (minGrossMarginRatio != null) 'minGrossMarginRatio': minGrossMarginRatio,
+  };
 }
 
 @immutable
@@ -429,10 +411,7 @@ class AIAssistantSupplyNeedDraftLine {
   /// cambia, y eso no se hace acá: se construye una línea nueva sin
   /// procedencia, porque conservar la anterior sería atribuirle al operador una
   /// identidad que ya no pidió.
-  AIAssistantSupplyNeedDraftLine copyWith({
-    double? quantity,
-    String? unit,
-  }) =>
+  AIAssistantSupplyNeedDraftLine copyWith({double? quantity, String? unit}) =>
       AIAssistantSupplyNeedDraftLine(
         lineRef: lineRef,
         description: description,
@@ -464,48 +443,47 @@ class AIAssistantSupplyNeedDraftLine {
     required double quantity,
     required String unit,
     required String clarification,
-  }) =>
-      AIAssistantSupplyNeedDraftLine(
-        lineRef: lineRef,
-        description: description,
-        productId: null,
-        productName: null,
-        productSku: null,
-        identityState: 'unresolved',
-        categoryId: null,
-        categoryPath: null,
-        technicalFamily: null,
-        quantity: quantity,
-        unit: unit,
-        technicalPredicates: const [],
-        preference: null,
-        clarification: clarification,
-        clarificationRequired: true,
-        // El objetivo salió de interpretar la frase anterior, igual que el
-        // producto y la categoría. Si el operador la reescribe, arrastrarlo
-        // afirmaría un techo o una gama que nadie volvió a pedir.
-        commercialTarget: null,
-      );
+  }) => AIAssistantSupplyNeedDraftLine(
+    lineRef: lineRef,
+    description: description,
+    productId: null,
+    productName: null,
+    productSku: null,
+    identityState: 'unresolved',
+    categoryId: null,
+    categoryPath: null,
+    technicalFamily: null,
+    quantity: quantity,
+    unit: unit,
+    technicalPredicates: const [],
+    preference: null,
+    clarification: clarification,
+    clarificationRequired: true,
+    // El objetivo salió de interpretar la frase anterior, igual que el
+    // producto y la categoría. Si el operador la reescribe, arrastrarlo
+    // afirmaría un techo o una gama que nadie volvió a pedir.
+    commercialTarget: null,
+  );
 
   Map<String, Object?> toCommandJson() => <String, Object?>{
-        'lineRef': lineRef,
-        'description': description,
-        'productId': productId,
-        'categoryId': categoryId,
-        'quantity': quantity,
-        'unit': unit,
-        'technicalPredicates': technicalPredicates
-            .map((predicate) => predicate.toJson())
-            .toList(growable: false),
-        'preference': preference,
-        'clarification': clarification,
-        'clarificationRequired': clarificationRequired,
-        // Ausente y vacío no son lo mismo: `create_supply_need_batch_v3`
-        // normaliza un objeto y descarta un objetivo vacío, pero una clave con
-        // un objeto sin claves útiles no aporta nada, así que no se envía.
-        if (commercialTarget != null && !commercialTarget!.isEmpty)
-          'commercialTarget': commercialTarget!.toCommandJson(),
-      };
+    'lineRef': lineRef,
+    'description': description,
+    'productId': productId,
+    'categoryId': categoryId,
+    'quantity': quantity,
+    'unit': unit,
+    'technicalPredicates': technicalPredicates
+        .map((predicate) => predicate.toJson())
+        .toList(growable: false),
+    'preference': preference,
+    'clarification': clarification,
+    'clarificationRequired': clarificationRequired,
+    // Ausente y vacío no son lo mismo: `create_supply_need_batch_v3`
+    // normaliza un objeto y descarta un objetivo vacío, pero una clave con
+    // un objeto sin claves útiles no aporta nada, así que no se envía.
+    if (commercialTarget != null && !commercialTarget!.isEmpty)
+      'commercialTarget': commercialTarget!.toCommandJson(),
+  };
 }
 
 @immutable
@@ -521,10 +499,7 @@ class AIAssistantSupplyNeedDraft {
   AIAssistantSupplyNeedDraft copyWith({
     List<AIAssistantSupplyNeedDraftLine>? lines,
   }) =>
-      AIAssistantSupplyNeedDraft(
-        profile: profile,
-        lines: lines ?? this.lines,
-      );
+      AIAssistantSupplyNeedDraft(profile: profile, lines: lines ?? this.lines);
 }
 
 /// A card the assistant offers after answering.
@@ -533,7 +508,6 @@ class AIAssistantSupplyNeedDraft {
 /// server-owned [entityRef]. It never carries a model-authored route. The
 /// application remains the owner of every possible click.
 @immutable
-
 /// Una opción excluyente que el operador puede elegir en la tarjeta. Elegir
 /// NO ejecuta nada: abre la revisión de lo que se hará —el texto exacto de un
 /// mensaje, la línea que se agregará— y recién ahí se confirma.
@@ -591,12 +565,10 @@ class AIAssistantActionCard {
   String get ctaLabel => supplyNeedDraft != null
       ? 'Revisar petición'
       : inventoryListRef != null
-          ? 'Ver resultados'
-          : entityRef?.detailCtaLabel ?? destination.ctaLabel;
+      ? 'Ver resultados'
+      : entityRef?.detailCtaLabel ?? destination.ctaLabel;
 
-  AIAssistantActionCard withApprovalState(
-    AIAssistantApprovalState state,
-  ) {
+  AIAssistantActionCard withApprovalState(AIAssistantApprovalState state) {
     final approval = approvalRef;
     if (approval == null) return this;
     return AIAssistantActionCard(
@@ -649,4 +621,30 @@ class AIAssistantApprovalResolution {
   final AIAssistantApprovalState state;
   final String text;
   final List<AIAssistantActionCard> cards;
+}
+
+/// Lo que una respuesta en curso va contando (2026-12-05): qué está haciendo
+/// y el texto mientras se escribe. Es sólo para mostrar; la respuesta final
+/// ([AIAssistantResponse]) la reemplaza entera al llegar.
+sealed class AIAssistantTurnProgress {
+  const AIAssistantTurnProgress();
+}
+
+/// Qué está haciendo ahora, en palabras del taller («Buscando en internet…»).
+final class AIAssistantTurnStatus extends AIAssistantTurnProgress {
+  const AIAssistantTurnStatus(this.label);
+
+  final String label;
+}
+
+/// Un trozo del texto que se está escribiendo.
+final class AIAssistantTurnTextDelta extends AIAssistantTurnProgress {
+  const AIAssistantTurnTextDelta(this.delta);
+
+  final String delta;
+}
+
+/// Lo escrito hasta ahora ya no vale: se borra y se espera el siguiente.
+final class AIAssistantTurnTextReset extends AIAssistantTurnProgress {
+  const AIAssistantTurnTextReset();
 }
