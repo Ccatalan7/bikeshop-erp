@@ -1,6 +1,6 @@
 /**
  * The phone alert for a payroll that is ready to pay (owner, 2026-11-21:
- * «cuando Vicente la complete y quede el borrador, que me llegue una
+ * «cuando [quien la arma] la complete y quede el borrador, que me llegue una
  * notificación, así yo puedo transferirles en ese momento»). Pure rules,
  * tested in `payroll_voucher_push_test.ts`; `index.ts` reads the voucher, its
  * lines and who may pay it, and sends it through the same delivery as a web

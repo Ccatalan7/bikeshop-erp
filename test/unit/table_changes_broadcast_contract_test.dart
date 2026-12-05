@@ -59,11 +59,46 @@ void main() {
   });
 
   test('cada tabla que la app escucha tiene quien avise en la base', () {
-    final announced = RegExp(r"\('([a-z_]+)', array\[")
+    final listed = RegExp(r"\('([a-z_]+)', array\[")
         .allMatches(migration)
         .map((match) => match.group(1)!)
         .toSet();
-    expect(announced, hasLength(20));
+    expect(listed, hasLength(20));
+    // Una tabla nueva también puede avisar desde su propia migración, con los
+    // mismos disparadores que arma la lista (`problem_reports`,
+    // 20261205003000). Se recorren en orden: un `drop` posterior la saca.
+    final create = RegExp(
+      r'create trigger table_changes_broadcast_insert after insert on '
+      r'public\.([a-z_]+)',
+    );
+    final drop = RegExp(
+      r'drop trigger (?:if exists )?table_changes_broadcast_insert on '
+      r'public\.([a-z_]+)',
+    );
+    final announced = {...listed};
+    final later = Directory('supabase/migrations')
+        .listSync()
+        .whereType<File>()
+        .where(
+          (file) =>
+              file.path.endsWith('.sql') &&
+              !file.path.endsWith('20261204090000_table_changes_broadcast.sql'),
+        )
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final file in later) {
+      final text = file.readAsStringSync();
+      final events = <(int, String, bool)>[
+        for (final match in create.allMatches(text))
+          (match.start, match.group(1)!, true),
+        for (final match in drop.allMatches(text))
+          (match.start, match.group(1)!, false),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      for (final (_, table, created) in events) {
+        created ? announced.add(table) : announced.remove(table);
+      }
+    }
+    expect(announced, contains('problem_reports'));
 
     final listened = <String, Set<String>>{};
     final call = RegExp(

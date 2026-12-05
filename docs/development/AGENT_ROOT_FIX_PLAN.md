@@ -184,14 +184,18 @@ pedidos, medido con el error de la 1.0.71: repetir con la 1.0.72 instalada.
 defensa de cada 5 minutos. Pool de la API en 5: ante un 504, subir a 8.
 
 **P-01 · El asistente del ERP pasa a Claude y recibe los reportes de
-problemas (pedido del dueño, 2026-12-04; por construir).** Todo lo que hoy
-llama a Gemini pasa a Claude, una función a la vez, midiendo primero cuánto
-usa cada una. Quien trabaja en el taller reporta un problema en el
-asistente; una función del borde lo afina conversando, con herramientas de
-sólo lectura sobre el registro real, hasta un enunciado que la persona
-confirma. Recién entonces un vigilante local sin IA despierta a un agente
+problemas (pedido del dueño, 2026-12-04).** Todo lo que llamaba a Gemini ya
+pasó a Claude (cerrado abajo; queda R-12). Los reportes: quien trabaja en el
+taller reporta en el asistente, que lo afina conversando con herramientas
+de sólo lectura sobre el registro real hasta un enunciado que la persona
+confirma; recién entonces un vigilante local sin IA despierta a un agente
 de código en el equipo del dueño, que arregla y responde por el ERP. Nada
-de sondear con un agente cada X minutos: es el vicio de §2.
+de sondear con un agente cada X minutos: es el vicio de §2. **Hecho y en
+vivo:** la base (`20261205003000`, `20261205013000`), el modo reporte del
+gateway y el aviso al teléfono. **Hecho, espera:** la app (botón
+«Reportar un problema» y la página Reportes) espera «publica la app»; el
+vigilante (`scripts/reports/`) espera que el dueño inicie sesión en Claude
+Code en su Mac para instalarse. Procedimiento: `docs/development/PROBLEM_REPORTS.md`.
 
 **R-12 · Código de Gemini que quedó sin uso (2026-12-04).** Desde las 20:02
 de ese día el servidor no tiene llave ni variables de Gemini: nada puede
@@ -231,8 +235,37 @@ servirlos como archivo; (2) carro y pago, 23 KB propios; (3) el menú escrito
 dos veces, ancho y teléfono (~6 KB comprimidos). No es brusco: viaja con la
 tienda.
 
+**R-14 · `bug_reports` y el formulario «Debug» quedan sin uso (2026-12-04).**
+Sus 4 reportes sin resolver pasaron a `problem_reports` como «espera al
+dueño» (`20261205013000`, con su id antiguo y sus fotos en el contexto). La
+app nueva ya no lo lee ni lo escribe; las versiones instaladas anteriores
+sí. Cuando todos los equipos tengan una versión con la página Reportes, se
+borra la tabla `bug_reports`; las fotos se quedan mientras un reporte las
+nombre en `context.imageUrls`. Chico.
+
+**R-15 · El perfil avisa «cargando» en cada sincronización, aunque nada
+cambie (2026-12-04).** `CurrentUserProfileService.synchronize` pone
+`isLoading` antes de saber si hace falta recargar, y lo saca al ver que no.
+En ese parpadeo la puerta de Recursos humanos y Nóminas
+(`ErpAuthorizationGate`) cambia la página por «Verificando acceso» y la
+vuelve a armar desde cero, con lo que se haya escrito; el asistente borraba
+la conversación (eso ya no pasa: ver «Cerrado»). Medido: en producción sólo
+pasa con los avisos de sesión (entrar, salir, usuario actualizado) y al
+abrir la app; en la app de prueba, con cada recarga en caliente. Arreglo:
+marcar «cargando» sólo cuando empieza una recarga de verdad (otra persona,
+otra huella, forzada, sin perfil, o el taller cambió tras
+`resolveTenantId`). Toca la autoridad que leen todas las páginas con puerta:
+con sus pruebas propias, no de paso.
+
 ### Cerrado
 
+- 2026-12-04 · El asistente borraba la conversación cada vez que el perfil
+  se volvía a leer, aunque fuera el mismo (mismo usuario, taller y
+  permisos); con los reportes, se perdía uno a medio acordar → la sesión lo
+  conserva y sigue cerrándose ante cualquier diferencia o sin perfil
+  (`ai_assistant_session_service.dart`; pruebas en
+  `test/unit/ai_assistant_session_scope_test.dart`). La raíz del parpadeo
+  sigue abierta en R-15.
 - 2026-12-04 · La corrección del buscador juzgaba una palabra con una regla
   más estricta que la búsqueda: «rock shox» se buscaba como «lock shoe» y no
   encontraba nada (reclamo del dueño) → `20261204233000`: no se corrige lo

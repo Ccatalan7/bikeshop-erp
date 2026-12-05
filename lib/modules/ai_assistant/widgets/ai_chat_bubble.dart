@@ -7,6 +7,7 @@ import '../../../shared/widgets/whatsapp_outgoing_preview.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -19,9 +20,11 @@ import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../../../shared/services/workspace_manager.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_session_state.dart';
+import '../models/ai_assistant_turn_contracts.dart';
 import '../services/ai_assistant_context_service.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
@@ -74,6 +77,7 @@ class AIChatPanel extends StatefulWidget {
 
 class _AIChatPanelState extends State<AIChatPanel> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _inputFocus = FocusNode(debugLabel: 'ai-assistant-input');
   final ScrollController _scrollController = ScrollController();
   final SpeechToText _speechToText = SpeechToText();
 
@@ -280,6 +284,64 @@ class _AIChatPanelState extends State<AIChatPanel> {
         'ignored.',
       );
     }
+  }
+
+  /// «Reportar un problema»: una conversación nueva que lleva dónde estaba
+  /// quien reporta. La pantalla es la que se ve en su pestaña.
+  Future<void> _startReport() async {
+    final session = context.read<AIAssistantSessionService>();
+    final workspace = context.read<WorkspaceManager>().activeWorkspace;
+    final info = await PackageInfo.fromPlatform();
+    if (!mounted) return;
+    final build = info.buildNumber.trim();
+    final version = build.isEmpty || !RegExp(r'^[0-9]{1,6}$').hasMatch(build)
+        ? info.version
+        : '${info.version}+$build';
+    final route = (workspace?.currentRoute ?? '').trim();
+    final title = (workspace?.title ?? '').trim();
+    await _stopListening(sendTranscript: false);
+    if (!mounted) return;
+    _controller.clear();
+    session.startReport(
+      AIAssistantReportContext(
+        screen: title.isEmpty ? 'ERP' : title,
+        route: route.startsWith('/') ? route : '/',
+        appVersion: version,
+        platform: _reportPlatform(),
+      ),
+    );
+  }
+
+  static String _reportPlatform() {
+    if (kIsWeb) return 'web';
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.macOS => 'macos',
+      TargetPlatform.windows => 'windows',
+      TargetPlatform.linux => 'linux',
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      TargetPlatform.fuchsia => 'linux',
+    };
+  }
+
+  /// Un atajo del reporte deja el comienzo escrito; lo demás lo dice la
+  /// persona. Nunca se envía solo: un «Algo falla» sin más no le sirve a
+  /// nadie.
+  void _prefillReport(String opener) {
+    final text = '$opener: ';
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    // Quien toca un atajo sigue escribiendo: el cursor queda en el campo.
+    _inputFocus.requestFocus();
+  }
+
+  void _openReports() {
+    final workspaceManager = context.read<WorkspaceManager>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      workspaceManager.openRouteInWorkspace('/reportes');
+    });
   }
 
   /// Hands the turn to the session service, which is the only sequencer.
@@ -538,6 +600,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void dispose() {
     _speechToText.stop();
     _scrollController.dispose();
+    _inputFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -622,6 +685,14 @@ class _AIChatPanelState extends State<AIChatPanel> {
             ),
             const Divider(),
           ],
+          _ReportModeBar(
+            session: session,
+            onStart: _startReport,
+            onStop: session.stopReport,
+            onOpenReports: _openReports,
+          ),
+          if (session.isReporting && transcript.isEmpty)
+            _ReportIntro(onPick: _prefillReport),
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
@@ -729,6 +800,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
                   child: TextField(
                     key: const ValueKey<String>('ai-assistant-message-input'),
                     controller: _controller,
+                    focusNode: _inputFocus,
                     minLines: 1,
                     maxLines: 4,
                     // Fail-closed: while the authority is unresolved, or a
@@ -989,6 +1061,18 @@ class _AssistantActionCardState extends State<_AssistantActionCard> {
     final onApproval = widget.onApproval;
     if (card.inventoryListRef != null) {
       return AIAssistantCompactActionTile(card: card, onTap: onTap);
+    }
+    final approval = card.approvalRef;
+    if (card.kind == 'problem_report_preview' && approval != null) {
+      return _ProblemReportPreviewCard(
+        card: card,
+        approval: approval,
+        enabled: approvalEnabled,
+        busy: approvalBusy,
+        decisionInFlight: approvalDecisionInFlight,
+        error: approvalError,
+        onDecision: onApproval,
+      );
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1285,6 +1369,9 @@ class _AssistantActionCardState extends State<_AssistantActionCard> {
         return Icons.receipt_rounded;
       case 'conversation':
         return Icons.forum_rounded;
+      case 'problem_report':
+      case 'problem_report_preview':
+        return Icons.flag_outlined;
       default:
         return Icons.link_rounded;
     }
@@ -1312,6 +1399,8 @@ class _AssistantActionCardState extends State<_AssistantActionCard> {
       case 'expense':
         return theme.colorScheme.secondary;
       case 'conversation':
+      case 'problem_report':
+      case 'problem_report_preview':
         return theme.colorScheme.primary;
       default:
         return theme.colorScheme.primary;
@@ -1351,25 +1440,34 @@ class _ApprovalControls extends StatelessWidget {
           AIAssistantApprovalAction.updateDiagnosis =>
             'Diagnóstico actualizado',
           AIAssistantApprovalAction.addWorkshopItem => 'Línea agregada',
+          AIAssistantApprovalAction.createProblemReport => 'Reporte creado',
         },
-      AIAssistantApprovalState.discarded => 'Propuesta descartada',
+      AIAssistantApprovalState.discarded =>
+        approval.action == AIAssistantApprovalAction.createProblemReport
+            ? 'Seguimos conversando'
+            : 'Propuesta descartada',
       AIAssistantApprovalState.expired => 'Propuesta vencida',
     };
     final approveLabel = switch (approval.action) {
       AIAssistantApprovalAction.createTask => 'Crear tarea',
       AIAssistantApprovalAction.updateDiagnosis => 'Actualizar diagnóstico',
       AIAssistantApprovalAction.addWorkshopItem => 'Agregar al trabajo',
+      AIAssistantApprovalAction.createProblemReport => 'Sí, ese es el problema',
     };
     final approvingLabel = switch (approval.action) {
       AIAssistantApprovalAction.createTask => 'Creando...',
       AIAssistantApprovalAction.updateDiagnosis => 'Actualizando...',
       AIAssistantApprovalAction.addWorkshopItem => 'Agregando...',
+      AIAssistantApprovalAction.createProblemReport => 'Creando el reporte...',
     };
     final approveIcon = switch (approval.action) {
       AIAssistantApprovalAction.createTask => Icons.add_task_rounded,
       AIAssistantApprovalAction.updateDiagnosis => Icons.save_outlined,
       AIAssistantApprovalAction.addWorkshopItem => Icons.playlist_add_rounded,
+      AIAssistantApprovalAction.createProblemReport => Icons.check_rounded,
     };
+    final isReport =
+        approval.action == AIAssistantApprovalAction.createProblemReport;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1450,19 +1548,289 @@ class _ApprovalControls extends StatelessWidget {
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.close_rounded),
+                    : Icon(
+                        isReport
+                            ? Icons.edit_note_rounded
+                            : Icons.close_rounded,
+                      ),
                 label: Text(
                   busy &&
                           decisionInFlight ==
                               AIAssistantApprovalDecision.discard
-                      ? 'Descartando...'
-                      : 'Descartar',
+                      ? (isReport ? 'Un momento...' : 'Descartando...')
+                      : (isReport ? 'No, falta algo' : 'Descartar'),
                 ),
               ),
             ],
           ),
         ],
       ],
+    );
+  }
+}
+
+/// La franja de arriba del asistente. Preguntando: «Reportar un problema» y
+/// «Reportes». Reportando: desde dónde se reporta y la salida.
+class _ReportModeBar extends StatelessWidget {
+  const _ReportModeBar({
+    required this.session,
+    required this.onStart,
+    required this.onStop,
+    required this.onOpenReports,
+  });
+
+  final AIAssistantSessionService session;
+  final Future<void> Function() onStart;
+  final VoidCallback onStop;
+  final VoidCallback onOpenReports;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final report = session.reportContext;
+    if (report != null) {
+      return Container(
+        key: const ValueKey<String>('ai-report-mode-strip'),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.flag_outlined,
+                size: 18, color: scheme.onPrimaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Reporte de problema',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Desde ${report.screen} · App ${report.appVersion}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: const ValueKey<String>('ai-report-mode-exit'),
+              tooltip: 'Volver a preguntar',
+              onPressed: session.isSending ? null : onStop,
+              icon: Icon(Icons.close_rounded, color: scheme.onPrimaryContainer),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!session.canSend || !session.canReportProblems) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const ValueKey<String>('ai-report-mode-start'),
+              onPressed: () => unawaited(onStart()),
+              icon: const Icon(Icons.flag_outlined, size: 18),
+              label: const Text('Reportar un problema'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                alignment: Alignment.centerLeft,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const ValueKey<String>('ai-report-open-list'),
+            onPressed: onOpenReports,
+            style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+            child: const Text('Reportes'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lo primero que se ve al reportar: qué contar y cuatro atajos que dejan
+/// escrito el comienzo.
+class _ReportIntro extends StatelessWidget {
+  const _ReportIntro({required this.onPick});
+
+  final void Function(String opener) onPick;
+
+  static const List<String> _openers = <String>[
+    'Algo falla',
+    'Un dato no cuadra',
+    'Falta algo',
+    'Una idea',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      key: const ValueKey<String>('ai-report-intro'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Cuéntame qué pasa: qué viste, dónde y qué esperabas. Reviso los '
+            'datos, te pregunto lo que falte y cuando estemos de acuerdo lo '
+            'reporto. Claude lo arregla y te responde aquí.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurface,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final opener in _openers)
+                ActionChip(
+                  key: ValueKey<String>('ai-report-opener-$opener'),
+                  label: Text(opener),
+                  onPressed: () => onPick(opener),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «El problema, como lo entendimos» (20261205003000): lo acordado con
+/// quien reporta, la evidencia que el asistente vio en los datos y las dos
+/// salidas: crear el reporte o seguir conversando.
+class _ProblemReportPreviewCard extends StatelessWidget {
+  const _ProblemReportPreviewCard({
+    required this.card,
+    required this.approval,
+    required this.enabled,
+    required this.busy,
+    required this.decisionInFlight,
+    required this.error,
+    required this.onDecision,
+  });
+
+  final AIAssistantActionCard card;
+  final AIAssistantApprovalRef approval;
+  final bool enabled;
+  final bool busy;
+  final AIAssistantApprovalDecision? decisionInFlight;
+  final String? error;
+  final Future<void> Function(AIAssistantApprovalDecision decision) onDecision;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final roles = VinabikeThemeRoles.of(context);
+    final statement = (card.description ?? '').trim().isNotEmpty
+        ? card.description!.trim()
+        : card.title;
+    final pending = approval.state == AIAssistantApprovalState.pending;
+    return Container(
+      key: ValueKey<String>('ai-problem-report-preview-${approval.id}'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: pending ? scheme.outline : scheme.outlineVariant,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            (card.eyebrow ?? 'El problema, como lo entendimos').toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            statement,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+            ),
+          ),
+          if (card.chips.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final line in card.chips)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: roles.success.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        line,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: 6),
+          _ApprovalControls(
+            approval: approval,
+            enabled: enabled,
+            busy: busy,
+            decisionInFlight: decisionInFlight,
+            error: error,
+            onDecision: onDecision,
+          ),
+          if (pending) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Al confirmar, Claude lo revisa y te responde aquí.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -27,14 +27,37 @@ consentimiento. Cualquier arreglo a lo que pueda decir mi coworker»
 5. **La sesión** investiga, arregla, publica y responde con
    `scripts/reports/report.mjs` (sección siguiente).
 6. **Avisos.** Al terminar quedan un aviso del ERP y un push para quien
-   reportó y para el dueño (`tenants.owner_email`).
-7. **Quien reportó** dice «Sí, quedó bien» o «Todavía falla»; lo segundo lo
-   reabre con lo que dijo (tres intentos; después espera al dueño).
+   reportó y para el dueño (`tenants.owner_email`). Los dos abren el reporte
+   en la página Reportes (`/reportes/<id>`).
+7. **Quien reportó** dice «Sí, quedó bien» o «Todavía falla» en la página
+   Reportes; lo segundo lo reabre con lo que dijo (tres intentos; después
+   espera al dueño).
+8. **El dueño** ve todos los reportes y, en uno cerrado (espera al dueño,
+   no se pudo, arreglado o respondido), puede «Enviar a Claude»
+   (`problem_report_requeue_v1`): vuelve a `agreed` con tres intentos nuevos
+   y queda en «Cómo va».
 
-Dueños: tabla y funciones en `20261205003000_problem_reports.sql` (pgTAP
-`supabase/tests/problem_reports.sql`); el modo reporte en
-`supabase/functions/_shared/ai_agent/`; el panel en
-`lib/modules/ai_assistant/`.
+Dueños: tabla y funciones en `20261205003000_problem_reports.sql` y
+`20261205013000_problem_reports_page_and_requeue.sql` (pgTAP
+`supabase/tests/problem_reports.sql` y `problem_reports_requeue.sql`); el
+modo reporte en `supabase/functions/_shared/ai_agent/`; el push en
+`supabase/functions/push-notification/problem_report_push.ts`; el panel en
+`lib/modules/ai_assistant/` y la página en `lib/modules/problem_reports/`
+(superficies en `docs/architecture/canonical-ui-surfaces.md`, «Problem
+Report Surfaces»).
+
+**El formulario «Debug» quedó reemplazado.** `/debug` lleva a Reportes, y
+sus 4 reportes sin resolver entraron como «espera al dueño» con la nota del
+traspaso (no la escribió Claude: la página la titula «Nota») y su id
+antiguo en `context.legacyBugReportId`. La tabla `bug_reports` se borra
+cuando ninguna app instalada la lea (R-14 del plan de raíz).
+
+**Lo que la app manda como «dónde estaba»** lo arma ella, nunca el modelo:
+el nombre de la pestaña, la ruta **sin** su consulta (ahí viajan búsquedas
+con nombres de clientes), la versión con su compilación (`1.0.73+61`) y la
+plataforma. `AIAssistantReportContext` lo normaliza al crearse con los
+mismos límites que `parseProblemReportContext` del gateway: uno que el
+servidor rechazaría no llega a existir.
 
 ## Para la sesión que atiende un reporte
 
@@ -115,6 +138,15 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
 
 ## Trampas medidas
 
+- **Una página nueva sin `MainLayout` abre igual, pero sin menú.** El
+  formulario «Debug» se envolvía solo; la página Reportes no, y su ruta
+  tampoco: se dibujaba donde va el menú lateral mientras la franja de
+  pestañas guardaba el ancho del menú. Ninguna prueba lo vio; se vio en la
+  captura del 2026-12-04. La regla quedó en la lista de cambios de
+  `canonical-ui-surfaces.md`.
+- **La tarjeta del reporte no se edita.** El modelo llegó a decir «puedes
+  corregirlo en la tarjeta»; la instrucción del modo reporte ahora dice que
+  se corrige conversando, con «No, falta algo».
 - **Un `CASE … THEN` dentro de un `IF … THEN` de PL/pgSQL** corta la
   condición en el primer `THEN`: el `CASE` va entre paréntesis (costó una
   corrida de la copia de producción el 2026-12-04).

@@ -41,19 +41,19 @@ function voucher(
 // The week of 2026-11-16 as it was saved: two out, one in cash.
 const LINES: PayrollVoucherPushLine[] = [
   {
-    employee_name: "Vicente Díaz",
+    employee_name: "Tomás Prueba",
     payment_method: "transfer",
     total_amount: "150360.00",
     is_included: true,
   },
   {
-    employee_name: "Rodrigo Guillermo Nieto",
+    employee_name: "Pedro Ejemplo Uno",
     payment_method: "cash",
     total_amount: 53000,
     is_included: true,
   },
   {
-    employee_name: "Braulio Muñoz",
+    employee_name: "Andrés Muestra",
     payment_method: "transfer",
     total_amount: 56350,
     is_included: true,
@@ -148,17 +148,17 @@ Deno.test("the alert names who to pay, never an amount", () => {
   const people = payrollPeople(LINES);
   assertEquals(
     people,
-    ["Braulio", "Rodrigo (efectivo)", "Vicente"],
+    ["Andrés", "Pedro (efectivo)", "Tomás"],
     "people",
   );
   const push = buildPayrollVoucherPush(voucher(), {
     people,
-    creatorName: "Vicente",
+    creatorName: "Tomás",
   });
   assertEquals(push.title, "Nómina lista para pagar", "title");
   assertEquals(
     push.body,
-    "Semana 46 · 09 – 15 nov · Braulio, Rodrigo (efectivo) y Vicente. La hizo Vicente.",
+    "Semana 46 · 09 – 15 nov · Andrés, Pedro (efectivo) y Tomás. La hizo Tomás.",
     "body",
   );
   assertEquals(/\$|\d{3}\.\d{3}/.test(push.body), false, "no money");

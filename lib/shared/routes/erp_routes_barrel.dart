@@ -131,7 +131,7 @@ export '../../modules/messaging/pages/employee_chat_page.dart';
 export '../../modules/mail/pages/mail_inbox_page.dart';
 
 // Debug Module
-export '../../modules/debug/pages/bug_list_page.dart';
+export '../../modules/problem_reports/pages/problem_reports_page.dart';
 
 // Spreadsheets Module
 export '../../modules/spreadsheets/pages/spreadsheet_dashboard_page.dart';

@@ -381,7 +381,7 @@ String _getTitleFromRoute(String route) {
     '/settings': 'Configuración',
     '/profile': 'Mi perfil',
     '/settings/business-hours': 'Horario de atención',
-    '/debug': 'Debug',
+    '/reportes': 'Reportes',
   };
 
   return routeTitles[route] ??
@@ -655,12 +655,16 @@ Widget _buildAdaptiveCompanyLogo({
   );
 }
 
-// ─── Debug (Bug Tracking) module ─────────────────────────────────
+// ─── Reportes de problemas (antes «Debug») ───────────────────────
+// 20261205003000: el formulario «Debug» (bug_reports) quedó reemplazado por
+// los reportes que el asistente afina y Claude atiende. La clave del módulo
+// sigue siendo `debug` porque así está guardado el orden del menú de cada
+// persona; lo que se ve es «Reportes».
 const List<MenuSubItem> _debugMenuItems = [
   MenuSubItem(
-    icon: Icons.bug_report_outlined,
-    title: 'Lista de bugs',
-    route: '/debug',
+    icon: Icons.flag_outlined,
+    title: 'Reportes',
+    route: '/reportes',
   ),
 ];
 
@@ -837,9 +841,9 @@ List<AppDestinationModule> resolveOrderedAppModules(BuildContext context) {
     ),
     'debug': const AppDestinationModule(
       key: 'debug',
-      title: 'Debug',
-      icon: Icons.bug_report_outlined,
-      activeIcon: Icons.bug_report,
+      title: 'Reportes',
+      icon: Icons.flag_outlined,
+      activeIcon: Icons.flag,
       items: _debugMenuItems,
     ),
   };

@@ -128,6 +128,41 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   bool get isSending => _isSending;
 
+  /// Dónde estaba quien reporta, mientras la conversación es un reporte de
+  /// problema («Reportar un problema», 20261205003000). Null al preguntar.
+  AIAssistantReportContext? get reportContext => _reportContext;
+  AIAssistantReportContext? _reportContext;
+
+  bool get isReporting => _reportContext != null;
+
+  /// Si el motor de esta sesión sabe conversar un reporte hasta acordarlo.
+  /// El motor se crea al primer envío, así que se mira la fábrica.
+  bool get canReportProblems =>
+      (_engine ??= _engineFactory()).supportsProblemReports;
+
+  /// Empieza una conversación nueva en modo reporte. La anterior se cierra:
+  /// el reporte se conversa solo, desde cero.
+  void startReport(AIAssistantReportContext context) {
+    if (!canSend || !canReportProblems) return;
+    _freshConversation();
+    _reportContext = context;
+    notifyListeners();
+  }
+
+  /// Vuelve a preguntar, en una conversación nueva.
+  void stopReport() {
+    if (_reportContext == null || _isSending) return;
+    _freshConversation();
+    _reportContext = null;
+    notifyListeners();
+  }
+
+  void _freshConversation() {
+    _engine?.resetChat();
+    _transcript.clear();
+    _approvalErrors.clear();
+  }
+
   String? get approvalInFlightId => _approvalInFlightId;
 
   AIAssistantApprovalDecision? get approvalDecisionInFlight =>
@@ -164,6 +199,9 @@ class AIAssistantSessionService extends ChangeNotifier {
         AIAssistantApprovalAction.addWorkshopItem =>
           card.kind == 'workshop_item_preview' &&
               card.destination == AIAssistantDestination.workshopJobs,
+        AIAssistantApprovalAction.createProblemReport =>
+          card.kind == 'problem_report_preview' &&
+              card.destination == AIAssistantDestination.problemReports,
       };
 
   /// Tenant of the current authority, or null when there is none.
@@ -209,7 +247,46 @@ class AIAssistantSessionService extends ChangeNotifier {
       return;
     }
 
+    // A healthy session must survive a notify storm, so an authority that
+    // already agrees with the profile is kept without re-suspending. The
+    // cached tenant is consulted synchronously: if it disagrees, the authority
+    // is stale and has to be resolved again.
+    final currentKey = _scope.key;
+    final cached = _normalize(cachedTenantId);
+    bool agreesWith(CurrentUserProfile candidate) {
+      final candidateTenantId = _normalize(candidate.tenantId);
+      // An absent tenant cache is not agreement. Treating null as "no
+      // disagreement" let a session stay live on an authority nothing could
+      // confirm any more, which is the state a tenant switch passes through.
+      return candidateTenantId != null &&
+          _normalize(candidate.userId) == normalizedUser &&
+          currentKey != null &&
+          currentKey.userId == normalizedUser &&
+          currentKey.tenantId == candidateTenantId &&
+          cached != null &&
+          cached == currentKey.tenantId &&
+          _capabilities ==
+              AIAssistantCapabilityFingerprint.of(
+                role: candidate.role,
+                permissions: candidate.permissions,
+              );
+    }
+
     if (profileIsLoading) {
+      // Reloading the very profile the session is bound to (same user, same
+      // tenant, same capabilities, nothing reported wrong) is not a new
+      // authority: the conversation — a problem report half agreed included —
+      // stays. The profile service flags every synchronize as loading, even
+      // the ones that end without a change, and suspending here wiped the
+      // chat on each of them (2026-12-04). Without a profile, or with any
+      // disagreement, the session stays fail-closed until the load settles;
+      // when it does, the next synchronize rebinds if anything changed.
+      if (profileLoadIssue == null &&
+          profile != null &&
+          _status == AIAssistantSessionStatus.ready &&
+          agreesWith(profile)) {
+        return;
+      }
       _suspend(AIAssistantSessionStatus.resolving);
       return;
     }
@@ -232,21 +309,7 @@ class AIAssistantSessionService extends ChangeNotifier {
       permissions: profile.permissions,
     );
 
-    // A healthy session must survive a notify storm, so an authority that
-    // already agrees with the profile is kept without re-suspending. The
-    // cached tenant is consulted synchronously: if it disagrees, the authority
-    // is stale and has to be resolved again.
-    final currentKey = _scope.key;
-    final cached = _normalize(cachedTenantId);
-    // An absent tenant cache is not agreement. Treating null as "no
-    // disagreement" let a session stay live on an authority nothing could
-    // confirm any more, which is the state a tenant switch passes through.
-    final stillCoherent = currentKey != null &&
-        currentKey.userId == normalizedUser &&
-        currentKey.tenantId == profileTenantId &&
-        cached != null &&
-        cached == currentKey.tenantId &&
-        _capabilities == fingerprint;
+    final stillCoherent = agreesWith(profile);
 
     if (stillCoherent) {
       if (_status != AIAssistantSessionStatus.ready) {
@@ -435,6 +498,7 @@ class AIAssistantSessionService extends ChangeNotifier {
           role: _authorityRole,
           permissions: _authorityPermissions,
         ),
+        reportContext: _reportContext,
       );
     } catch (error) {
       if (!kReleaseMode) {
@@ -564,6 +628,10 @@ class AIAssistantSessionService extends ChangeNotifier {
           result.kind == 'job' &&
               result.destination == AIAssistantDestination.workshopJobs &&
               result.entityRef?.kind == AIAssistantEntityKind.workshopJob,
+        AIAssistantApprovalAction.createProblemReport =>
+          result.kind == 'problem_report' &&
+              result.destination == AIAssistantDestination.problemReports &&
+              result.entityRef?.kind == AIAssistantEntityKind.problemReport,
       };
     }
     return resolution.cards.isEmpty;
@@ -650,6 +718,7 @@ class AIAssistantSessionService extends ChangeNotifier {
     _authorityRole = 'unknown';
     _authorityPermissions = const <String>{};
     _transcript.clear();
+    _reportContext = null;
     _isSending = false;
     _approvalInFlightId = null;
     _approvalDecisionInFlight = null;

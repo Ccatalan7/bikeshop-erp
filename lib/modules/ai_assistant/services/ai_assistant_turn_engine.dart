@@ -26,7 +26,15 @@ abstract interface class AIAssistantTurnEngine {
     bool visibleJobsSourceUnavailable = false,
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
+
+    /// En modo «Reportar un problema», dónde estaba quien reporta. Un motor
+    /// que no sabe preparar reportes no recibe uno (ver
+    /// [AIAssistantTurnEngine.supportsProblemReports]).
+    AIAssistantReportContext? reportContext,
   });
+
+  /// Si este motor puede conversar un reporte de problema hasta acordarlo.
+  bool get supportsProblemReports;
 
   void resetChat();
 }

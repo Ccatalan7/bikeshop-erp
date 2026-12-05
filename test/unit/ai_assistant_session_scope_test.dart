@@ -19,6 +19,10 @@ import 'package:vinabike_erp/shared/services/current_user_profile_service.dart';
 class _FakeEngine extends AIAssistantService {
   int sendCount = 0;
   int resetCount = 0;
+  bool reportsSupported = false;
+
+  @override
+  bool get supportsProblemReports => reportsSupported;
   Completer<AIAssistantResponse>? pending;
   AIAssistantResponse next = const AIAssistantResponse(text: 'respuesta');
 
@@ -44,6 +48,7 @@ class _FakeEngine extends AIAssistantService {
     bool visibleJobsSourceUnavailable = false,
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
+    AIAssistantReportContext? reportContext,
   }) {
     sendCount++;
     lastJobs = jobs;
@@ -596,6 +601,92 @@ void main() {
             .where((e) => e.role == AIAssistantTranscriptRole.notice),
         isEmpty,
       );
+    });
+  });
+
+  group('a reload of the same profile', () {
+    Future<void> reload({
+      required CurrentUserProfile? profile,
+      String? cachedTenantId = 'tenant-a',
+    }) {
+      return session.synchronize(
+        authUserId: 'user-a',
+        profile: profile,
+        profileIsLoading: true,
+        profileLoadIssue: null,
+        cachedTenantId: cachedTenantId,
+        resolveTenantId: () async => 'tenant-a',
+      );
+    }
+
+    test('keeps the conversation and a report half agreed', () async {
+      engine.reportsSupported = true;
+      await bind();
+      session.startReport(
+        AIAssistantReportContext(
+          screen: 'Sitio Web',
+          route: '/website',
+          appVersion: '1.0.73+61',
+          platform: 'macos',
+        ),
+      );
+      await session.send(
+        'Algo falla: la vista previa vuelve al inicio',
+        services: const AIAssistantTurnServices(),
+        visibleJobs: const [],
+        hasVisibleJobsContext: false,
+      );
+      final before = session.transcript.map((entry) => entry.text).toList();
+      expect(before, isNotEmpty);
+
+      await reload(profile: _profile(userId: 'user-a', tenantId: 'tenant-a'));
+
+      expect(session.status, AIAssistantSessionStatus.ready);
+      expect(session.canSend, isTrue);
+      expect(session.isReporting, isTrue);
+      expect(session.transcript.map((entry) => entry.text), before);
+    });
+
+    test('closes when anything differs or the profile is gone', () async {
+      for (final (label, profile, cached) in <(
+        String,
+        CurrentUserProfile?,
+        String?,
+      )>[
+        ('sin perfil', null, 'tenant-a'),
+        (
+          'otros permisos',
+          _profile(
+            userId: 'user-a',
+            tenantId: 'tenant-a',
+            permissions: const <String, bool>{},
+          ),
+          'tenant-a',
+        ),
+        (
+          'otro taller',
+          _profile(userId: 'user-a', tenantId: 'tenant-b'),
+          'tenant-a',
+        ),
+        (
+          'taller sin confirmar',
+          _profile(userId: 'user-a', tenantId: 'tenant-a'),
+          null,
+        ),
+      ]) {
+        await bind();
+        expect(session.status, AIAssistantSessionStatus.ready, reason: label);
+
+        await reload(profile: profile, cachedTenantId: cached);
+
+        expect(
+          session.status,
+          AIAssistantSessionStatus.resolving,
+          reason: label,
+        );
+        expect(session.canSend, isFalse, reason: label);
+        expect(session.transcript, isEmpty, reason: label);
+      }
     });
   });
 }

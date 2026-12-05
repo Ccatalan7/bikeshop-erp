@@ -29,7 +29,7 @@ void main() {
       }
     });
 
-    test('the eight card surfaces plus Tareas are the whole reachable set', () {
+    test('the nine card surfaces plus Tareas are the whole reachable set', () {
       expect(
         AIAssistantDestinationResolver.registeredWorkspaceRoutes,
         <String>{
@@ -41,6 +41,8 @@ void main() {
           '/inventory/products',
           '/accounting/expenses',
           '/chat',
+          // Reportes de problemas (20261205003000).
+          '/reportes',
         },
       );
       expect(

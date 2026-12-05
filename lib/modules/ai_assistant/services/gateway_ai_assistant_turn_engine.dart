@@ -51,6 +51,7 @@ class GatewayAIAssistantTurnEngine
     bool visibleJobsSourceUnavailable = false,
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
+    AIAssistantReportContext? reportContext,
   }) async {
     if (_inFlightAbort != null) {
       throw const AIAgentGatewayException(code: 'turn_in_progress');
@@ -61,15 +62,27 @@ class GatewayAIAssistantTurnEngine
     }
     _authorityScope ??= authority.scope;
 
+    // El contexto se arma antes de marcar el turno en curso: si fuera
+    // inválido, la excepción no deja al motor creyendo que hay una pregunta
+    // en vuelo (antes, cada mensaje siguiente fallaba con turn_in_progress).
+    final viewContext = reportContext != null
+        ? AIAgentGatewayViewContext.problemReport(
+            AIAgentGatewayProblemReportContext(
+              screen: reportContext.screen,
+              route: reportContext.route,
+              appVersion: reportContext.appVersion,
+              platform: reportContext.platform,
+            ),
+          )
+        : _projectViewContext(
+            jobs: jobs ?? const <MechanicJob>[],
+            jobsAreCurrentView: jobsAreCurrentView,
+            visibleJobsSourceUnavailable: visibleJobsSourceUnavailable,
+          );
     final generation = _generation;
     final abort = Completer<void>();
     _inFlightAbort = abort;
     final requestThreadId = _threadId;
-    final viewContext = _projectViewContext(
-      jobs: jobs ?? const <MechanicJob>[],
-      jobsAreCurrentView: jobsAreCurrentView,
-      visibleJobsSourceUnavailable: visibleJobsSourceUnavailable,
-    );
     final replaySignature = jsonEncode(<String, Object?>{
       'threadId': requestThreadId,
       'message': message.trim(),
@@ -247,6 +260,9 @@ class GatewayAIAssistantTurnEngine
       truncated: omitted,
     );
   }
+
+  @override
+  bool get supportsProblemReports => true;
 
   @override
   void resetChat() {

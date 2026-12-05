@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
@@ -81,6 +83,84 @@ enum AIAssistantApprovalAction {
   createTask,
   updateDiagnosis,
   addWorkshopItem,
+
+  /// «Sí, ese es el problema»: crea el reporte acordado (20261205003000).
+  createProblemReport,
+}
+
+/// Dónde estaba quien reporta un problema (modo «Reportar un problema»,
+/// 20261205003000): la pantalla como se ve en su pestaña, la ruta, la versión
+/// de la app y la plataforma. Lo arma la app, nunca el modelo.
+///
+/// Se normaliza al crearse, con los mismos límites que el servidor
+/// (`parseProblemReportContext`): un contexto que el servidor rechazaría no
+/// llega a existir. La ruta va sin su consulta (`?…`): ahí viajan búsquedas
+/// con nombres de clientes y direcciones completas, y la pantalla ya dice
+/// dónde estaba.
+@immutable
+class AIAssistantReportContext {
+  factory AIAssistantReportContext({
+    required String screen,
+    required String route,
+    required String appVersion,
+    required String platform,
+  }) {
+    final cleanScreen = _utf8Prefix(screen.trim(), maxScreenBytes);
+    var path = route.trim();
+    final cut = path.indexOf(RegExp(r'[?#]'));
+    if (cut >= 0) path = path.substring(0, cut);
+    if (!path.startsWith('/')) path = '/';
+    final version = _versionPattern.firstMatch(appVersion.trim());
+    return AIAssistantReportContext._(
+      screen: cleanScreen.isEmpty ? 'ERP' : cleanScreen,
+      route: _utf8Prefix(path, maxRouteBytes),
+      appVersion: version == null ? '0.0.0' : version.group(0)!,
+      platform: platforms.contains(platform) ? platform : 'web',
+    );
+  }
+
+  const AIAssistantReportContext._({
+    required this.screen,
+    required this.route,
+    required this.appVersion,
+    required this.platform,
+  });
+
+  static const int maxScreenBytes = 120;
+  static const int maxRouteBytes = 200;
+  static const Set<String> platforms = <String>{
+    'macos',
+    'windows',
+    'linux',
+    'android',
+    'ios',
+    'web',
+  };
+
+  /// `1.0.73` o `1.0.73+61`; de cualquier otra forma queda lo que calce.
+  static final RegExp _versionPattern = RegExp(
+      r'^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}(?![0-9])([+][0-9]{1,6}(?![0-9]))?');
+
+  final String screen;
+  final String route;
+  final String appVersion;
+  final String platform;
+
+  /// Lo más largo de [value] que cabe en [maxBytes] de UTF-8 sin partir un
+  /// carácter.
+  static String _utf8Prefix(String value, int maxBytes) {
+    if (utf8.encode(value).length <= maxBytes) return value;
+    final buffer = StringBuffer();
+    var bytes = 0;
+    for (final rune in value.runes) {
+      final char = String.fromCharCode(rune);
+      final size = utf8.encode(char).length;
+      if (bytes + size > maxBytes) break;
+      buffer.write(char);
+      bytes += size;
+    }
+    return buffer.toString();
+  }
 }
 
 /// The operator decision sent to the approval endpoint.

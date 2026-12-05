@@ -41,7 +41,6 @@ import 'erp_routes_barrel.dart' deferred as erp
         BikeBrandsPage,
         BikeEncyclopediaPage,
         BluetoothScannerPage,
-        BugListPage,
         BusinessHoursSettingsPage,
         BrandFormPage,
         BrandListPage,
@@ -113,6 +112,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         WebsiteCatalogPage,
         CatalogWorkspaceTab,
         ProductImportPage,
+        ProblemReportsPage,
         ProductListPage,
         ServiceListPage,
         PurchaseInvoiceExitGuard,
@@ -2927,14 +2927,30 @@ class AppRouter {
           ),
         ),
 
-        // Debug Module (Bug Tracking)
+        // Reportes de problemas (20261205003000). `/debug` era el formulario
+        // de bugs que reemplazan: una pestaña guardada con esa ruta llega acá.
         GoRoute(
           path: '/debug',
+          redirect: (context, state) => '/reportes',
+        ),
+        GoRoute(
+          path: '/reportes',
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BugListPage(),
+            () => MainLayout(child: erp.ProblemReportsPage()),
           ),
+        ),
+        GoRoute(
+          path: '/reportes/:id',
+          pageBuilder: (context, state) {
+            final id = state.pathParameters['id']!;
+            return _buildDeferredPageWithNoTransition(
+              context,
+              state,
+              () => MainLayout(child: erp.ProblemReportsPage(reportId: id)),
+            );
+          },
         ),
 
         // Website Module

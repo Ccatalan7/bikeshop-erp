@@ -21,6 +21,9 @@ enum AIAssistantDestination {
   expenses,
   conversations,
   tasks,
+
+  /// Los reportes de problemas (Reportes › un reporte).
+  problemReports,
 }
 
 /// The closed set of server-owned entity references a card may carry.
@@ -36,6 +39,7 @@ enum AIAssistantEntityKind {
   product,
   expense,
   conversation,
+  problemReport,
 }
 
 final RegExp _canonicalEntityUuid = RegExp(
@@ -75,6 +79,7 @@ const Map<AIAssistantDestination, String> _workspaceRoutes =
   AIAssistantDestination.inventoryProducts: '/inventory/products',
   AIAssistantDestination.expenses: '/accounting/expenses',
   AIAssistantDestination.conversations: '/chat',
+  AIAssistantDestination.problemReports: '/reportes',
 };
 
 /// Right-toolbar tools, registered as constants. Tareas is a toolbar tool and
@@ -97,6 +102,7 @@ const Map<AIAssistantDestination, String> _ctaLabels =
   AIAssistantDestination.expenses: 'Abrir Gastos',
   AIAssistantDestination.conversations: 'Abrir Conversaciones',
   AIAssistantDestination.tasks: 'Abrir Tareas',
+  AIAssistantDestination.problemReports: 'Abrir Reportes',
 };
 
 const Map<AIAssistantEntityKind, AIAssistantDestination>
@@ -109,6 +115,7 @@ const Map<AIAssistantEntityKind, AIAssistantDestination>
   AIAssistantEntityKind.product: AIAssistantDestination.inventoryProducts,
   AIAssistantEntityKind.expense: AIAssistantDestination.expenses,
   AIAssistantEntityKind.conversation: AIAssistantDestination.conversations,
+  AIAssistantEntityKind.problemReport: AIAssistantDestination.problemReports,
 };
 
 const Map<AIAssistantEntityKind, String> _detailRouteTemplates =
@@ -120,6 +127,7 @@ const Map<AIAssistantEntityKind, String> _detailRouteTemplates =
   AIAssistantEntityKind.purchaseInvoice: '/purchases/{id}',
   AIAssistantEntityKind.expense: '/accounting/expenses/{id}',
   AIAssistantEntityKind.conversation: '/chat?conversation={id}',
+  AIAssistantEntityKind.problemReport: '/reportes/{id}',
 };
 
 const Map<AIAssistantEntityKind, String> _detailCtaLabels =
@@ -131,6 +139,7 @@ const Map<AIAssistantEntityKind, String> _detailCtaLabels =
   AIAssistantEntityKind.purchaseInvoice: 'Abrir factura de compra',
   AIAssistantEntityKind.expense: 'Abrir gasto',
   AIAssistantEntityKind.conversation: 'Abrir conversación',
+  AIAssistantEntityKind.problemReport: 'Ver reporte',
 };
 
 extension AIAssistantDestinationCopy on AIAssistantDestination {

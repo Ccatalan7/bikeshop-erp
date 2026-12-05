@@ -59,6 +59,11 @@ import {
   databaseStrainNoticeIsNews,
 } from "./database_strain_push.ts";
 import type { DatabaseStrainNoticeRow } from "./database_strain_push.ts";
+import {
+  buildProblemReportPush,
+  problemReportNoticeIsNews,
+} from "./problem_report_push.ts";
+import type { ProblemReportNoticeRow } from "./problem_report_push.ts";
 
 interface NotificationPayload {
   type: "INSERT";
@@ -145,6 +150,17 @@ interface DatabaseStrainPayload {
    * in production without ringing a phone. The database never sets it.
    */
   dry_run?: boolean;
+}
+
+/**
+ * A problem report closed (20261205003000) and left a notice for the
+ * reporter or the owner: ring that phone.
+ */
+interface ErpNoticePayload {
+  type: "ERP_NOTICE";
+  table: "erp_notifications";
+  record: { id?: string; tenant_id?: string };
+  schema: "public";
 }
 
 interface TenantMemberRow {
@@ -254,7 +270,8 @@ Deno.serve(async (req) => {
     | MailSummaryPayload
     | PayrollVoucherPayload
     | SupplierOrderDispatchPayload
-    | DatabaseStrainPayload;
+    | DatabaseStrainPayload
+    | ErpNoticePayload;
   try {
     payload = await req.json();
   } catch (_) {
@@ -290,6 +307,9 @@ Deno.serve(async (req) => {
     payload.type === "DATABASE_STRAIN" && payload.table === "erp_notifications"
   ) {
     return await handleDatabaseStrain(payload);
+  }
+  if (payload.type === "ERP_NOTICE" && payload.table === "erp_notifications") {
+    return await handleErpNotice(payload);
   }
 
   if (payload.type !== "INSERT" || payload.table !== "messages") {
@@ -1218,6 +1238,60 @@ async function handleDatabaseStrain(payload: DatabaseStrainPayload) {
   });
 }
 
+async function handleErpNotice(payload: ErpNoticePayload) {
+  const noticeId = payload.record?.id;
+  if (!noticeId) {
+    return jsonResponse({ error: "Notice id is required" }, 400);
+  }
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data: rawNotice, error: noticeError } = await supabase
+    .from("erp_notifications")
+    .select(
+      "id, tenant_id, type, title, body, route, recipient_user_id, data, created_at",
+    )
+    .eq("id", noticeId)
+    .maybeSingle();
+  if (noticeError) {
+    console.error("ERP notice lookup failed", noticeError);
+    return jsonResponse({ error: "Could not resolve notice" }, 500);
+  }
+  const notice = rawNotice as ProblemReportNoticeRow | null;
+  if (!notice?.tenant_id) {
+    return jsonResponse({ message: "Ignored unknown notice" });
+  }
+  if (
+    payload.record?.tenant_id != null &&
+    payload.record.tenant_id !== notice.tenant_id
+  ) {
+    return jsonResponse({ message: "Ignored tenant mismatch" });
+  }
+  if (!problemReportNoticeIsNews(notice, new Date())) {
+    return jsonResponse({
+      message: "Ignored notice that is not news",
+      notice_id: notice.id,
+    });
+  }
+  const push = buildProblemReportPush(notice);
+  if (push == null || !notice.recipient_user_id) {
+    return jsonResponse({
+      message: "Ignored notice without a title or a report",
+      notice_id: notice.id,
+    });
+  }
+  return await deliverStaffAlert(supabase, notice.tenant_id, push, {
+    subject: "Report",
+    ids: { notice_id: notice.id },
+    recipientIds: [notice.recipient_user_id],
+  });
+}
+
 /**
  * Rings every active staff member's devices with one alert (or only those of
  * [context.roles], or exactly [context.recipientIds] when the caller already
@@ -1235,7 +1309,8 @@ async function deliverStaffAlert(
       | "Mail summary"
       | "Payroll"
       | "Supplier order"
-      | "Database";
+      | "Database"
+      | "Report";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];

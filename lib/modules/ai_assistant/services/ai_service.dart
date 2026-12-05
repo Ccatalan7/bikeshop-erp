@@ -4173,6 +4173,8 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
     bool visibleJobsSourceUnavailable = false,
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
+    // Este motor no prepara reportes: la sesión no le ofrece ese modo.
+    AIAssistantReportContext? reportContext,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -7842,6 +7844,9 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
       ],
     );
   }
+
+  @override
+  bool get supportsProblemReports => false;
 
   /// Drops every trace of the current conversation.
   ///

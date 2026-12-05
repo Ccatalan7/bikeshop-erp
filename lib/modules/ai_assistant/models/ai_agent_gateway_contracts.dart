@@ -21,11 +21,90 @@ enum AIAgentGatewayViewContextKind {
   none('none'),
   workshopJobs('workshop_jobs'),
   intelligentPurchasing('intelligent_purchasing'),
-  rejected('rejected');
+  rejected('rejected'),
+
+  /// «Reportar un problema» (20261205003000): el asistente sólo lee y
+  /// prepara el reporte, y el reporte lleva dónde estaba quien lo hace.
+  problemReport('problem_report');
 
   const AIAgentGatewayViewContextKind(this.wireValue);
 
   final String wireValue;
+}
+
+/// Dónde estaba quien reporta un problema, tal como lo dice la app. El
+/// servidor lo copia al reporte; el modelo nunca lo escribe. Los límites son
+/// los mismos de `private.problem_report_context_valid`.
+@immutable
+class AIAgentGatewayProblemReportContext {
+  factory AIAgentGatewayProblemReportContext({
+    required String screen,
+    required String route,
+    required String appVersion,
+    required String platform,
+  }) {
+    final cleanScreen = _boundedUtf8(screen.trim(), 120);
+    final cleanRoute = route.trim();
+    if (cleanScreen.isEmpty ||
+        !cleanRoute.startsWith('/') ||
+        utf8.encode(cleanRoute).length > 200 ||
+        !_reportAppVersion.hasMatch(appVersion) ||
+        !aiAgentGatewayReportPlatforms.contains(platform)) {
+      throw const AIAgentGatewayContractException();
+    }
+    return AIAgentGatewayProblemReportContext._(
+      screen: cleanScreen,
+      route: cleanRoute,
+      appVersion: appVersion,
+      platform: platform,
+    );
+  }
+
+  const AIAgentGatewayProblemReportContext._({
+    required this.screen,
+    required this.route,
+    required this.appVersion,
+    required this.platform,
+  });
+
+  final String screen;
+  final String route;
+  final String appVersion;
+  final String platform;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'screen': screen,
+        'route': route,
+        'appVersion': appVersion,
+        'platform': platform,
+      };
+}
+
+const Set<String> aiAgentGatewayReportPlatforms = <String>{
+  'macos',
+  'windows',
+  'linux',
+  'android',
+  'ios',
+  'web',
+};
+
+final RegExp _reportAppVersion =
+    RegExp(r'^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}([+][0-9]{1,6})?$');
+
+/// Corta un texto a [maxBytes] de UTF-8 sin partir un carácter.
+String _boundedUtf8(String value, int maxBytes) {
+  if (utf8.encode(value).length <= maxBytes) return value;
+  final buffer = StringBuffer();
+  var bytes = 0;
+  for (final rune in value.runes) {
+    final char = String.fromCharCode(rune);
+    final size = utf8.encode(char).length;
+    if (bytes + size > maxBytes) break;
+    buffer.write(char);
+    bytes += size;
+  }
+  return buffer.toString().trimRight();
 }
 
 class AIAgentGatewayViewContext {
@@ -34,6 +113,11 @@ class AIAgentGatewayViewContext {
     required List<String> jobIds,
     required bool truncated,
   }) {
+    if (kind == AIAgentGatewayViewContextKind.problemReport) {
+      // Un reporte sin dónde estaba quien lo hace no existe: se arma con
+      // [AIAgentGatewayViewContext.problemReport].
+      throw const AIAgentGatewayContractException();
+    }
     if (kind != AIAgentGatewayViewContextKind.workshopJobs &&
         (jobIds.isNotEmpty || truncated)) {
       throw const AIAgentGatewayContractException();
@@ -59,7 +143,18 @@ class AIAgentGatewayViewContext {
     required this.kind,
     required this.jobIds,
     required this.truncated,
+    this.report,
   });
+
+  factory AIAgentGatewayViewContext.problemReport(
+    AIAgentGatewayProblemReportContext report,
+  ) =>
+      AIAgentGatewayViewContext._(
+        kind: AIAgentGatewayViewContextKind.problemReport,
+        jobIds: const <String>[],
+        truncated: false,
+        report: report,
+      );
 
   factory AIAgentGatewayViewContext.none() => AIAgentGatewayViewContext(
         kind: AIAgentGatewayViewContextKind.none,
@@ -84,10 +179,14 @@ class AIAgentGatewayViewContext {
   final List<String> jobIds;
   final bool truncated;
 
+  /// Sólo en [AIAgentGatewayViewContextKind.problemReport].
+  final AIAgentGatewayProblemReportContext? report;
+
   Map<String, Object?> toJson() => <String, Object?>{
         'kind': kind.wireValue,
         'jobIds': jobIds,
         'truncated': truncated,
+        if (report case final value?) 'report': value.toJson(),
       };
 }
 
@@ -340,6 +439,7 @@ const Map<String, AIAssistantDestination> _destinationFromWire =
   'expenses': AIAssistantDestination.expenses,
   'conversations': AIAssistantDestination.conversations,
   'tasks': AIAssistantDestination.tasks,
+  'problem_reports': AIAssistantDestination.problemReports,
 };
 
 const Map<AIAssistantDestination, String> _kindForDestination =
@@ -353,6 +453,7 @@ const Map<AIAssistantDestination, String> _kindForDestination =
   AIAssistantDestination.expenses: 'expense',
   AIAssistantDestination.conversations: 'conversation',
   AIAssistantDestination.tasks: 'task',
+  AIAssistantDestination.problemReports: 'problem_report',
 };
 
 const Map<String, AIAssistantEntityKind> _entityKindFromWire =
@@ -365,6 +466,7 @@ const Map<String, AIAssistantEntityKind> _entityKindFromWire =
   'product': AIAssistantEntityKind.product,
   'expense': AIAssistantEntityKind.expense,
   'conversation': AIAssistantEntityKind.conversation,
+  'problemReport': AIAssistantEntityKind.problemReport,
 };
 
 const Map<AIAssistantEntityKind, String> _cardKindForEntityKind =
@@ -377,6 +479,7 @@ const Map<AIAssistantEntityKind, String> _cardKindForEntityKind =
   AIAssistantEntityKind.product: 'inventory',
   AIAssistantEntityKind.expense: 'expense',
   AIAssistantEntityKind.conversation: 'conversation',
+  AIAssistantEntityKind.problemReport: 'problem_report',
 };
 
 /// Rechaza una tarjeta diciendo POR QUÉ. Sin esto, un cambio de contrato se
@@ -421,6 +524,8 @@ AIAssistantActionCard _decodeCard(Map<String, Object?> json) {
       AIAssistantApprovalAction.updateDiagnosis,
     (AIAssistantDestination.workshopJobs, 'workshop_item_preview') =>
       AIAssistantApprovalAction.addWorkshopItem,
+    (AIAssistantDestination.problemReports, 'problem_report_preview') =>
+      AIAssistantApprovalAction.createProblemReport,
     _ => null,
   };
   final isSupplyNeedDraft = destination == AIAssistantDestination.purchases &&
@@ -494,6 +599,7 @@ AIAssistantActionCard _decodeCard(Map<String, Object?> json) {
       'create_task' => AIAssistantApprovalAction.createTask,
       'update_diagnosis' => AIAssistantApprovalAction.updateDiagnosis,
       'add_workshop_item' => AIAssistantApprovalAction.addWorkshopItem,
+      'create_problem_report' => AIAssistantApprovalAction.createProblemReport,
       _ => null,
     };
     final state = _approvalStateFromWire(approvalJson['state']);

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "general-problem-reports-server-and-mac-watcher",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/reports/install_watcher.sh",
+      "sha256": "4f1c2fa5957c53a44b0d8bb657c69aee3cf5bc4eb1741b12eb8ca83378cd066c"
+    },
+    {
+      "path": "scripts/reports/lib.mjs",
+      "sha256": "4d62566cf6760c95d217132c8c85265f363e18ea48704f6bbeb3462277798b6f"
+    },
+    {
+      "path": "scripts/reports/realtime_wake.mjs",
+      "sha256": "99e8a8e7f7d161b62ec4529066c10980486222cbcf09d1b450ec45465fefdc6f"
+    },
+    {
+      "path": "scripts/reports/report.mjs",
+      "sha256": "246c5aa96de8af1bcd001ff23335944ab2b1804141ba672b06173336939dd26d"
+    },
+    {
+      "path": "scripts/reports/watcher.mjs",
+      "sha256": "7d9cb36baef75967a93962fdedb34c36ffbe7ee2a1c6d56bc223301996c675b0"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/action_endpoint.ts",
+      "sha256": "d687e3b05c7f24e5ec300db06167f0f8f1e0ef649430ef383ab1db1384dc2f8b"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/cards.ts",
+      "sha256": "8f06b87f257bc01a814f38941b27e6a318dfaadac7b1cf82053ecb544957be7a"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/contracts.ts",
+      "sha256": "1281944f1f5696a2a2147e6389324ebc9884e105f6171e6aa65f4a565bcd9bc6"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "761347e903eacf95f23bbc4a5648632c0850ce3825a11eb98185a921c0de13f7"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "ab479fd9c6037b452c83a5702be2516e9ea4b05b19e1b296c3fbda017ef791bd"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "8764522337cd8d68215dedf7f01a16002127fd4444a5a4cd17d3390a05684148"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "bbf7bd0447b9237cdcbfb0c090fe7547e32deb71f1612fbb302b063f22ee7dd3"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "0e993109d4b86783af623c1b8357a4f2ee67707706fc65286a653534c437bf4a"
+    },
+    {
+      "path": "supabase/functions/push-notification/problem_report_push.ts",
+      "sha256": "22df7b911b26fd3d2eaa02e917f70bc2da53878862cd3b03c5b81879367707cc"
+    },
+    {
+      "path": "supabase/migrations/20261205003000_problem_reports.sql",
+      "sha256": "5732003dee3ed6e0648796d26c210c2d825da212a2f85702b084d4cb8d5da951"
+    },
+    {
+      "path": "supabase/migrations/20261205013000_problem_reports_page_and_requeue.sql",
+      "sha256": "29eefa64b3d38ec1af150eabe5baec8f4845be427d12073d73232188de6366f0"
+    },
+    {
+      "path": "supabase/manual_checks/verification/20261205003000_problem_reports.sql",
+      "sha256": "33cf7c83aa2043dca278c337453f63890382a9ae6cb2ace04a16242f1e31842e"
+    },
+    {
+      "path": "supabase/manual_checks/verification/20261205013000_problem_reports_page_and_requeue.sql",
+      "sha256": "04ad0c36ad26135b4bd7acf0016b99fe61616c69731a89070f331414f3c002d8"
+    },
+    {
+      "path": "supabase/functions/push-notification/payroll_voucher_push.ts",
+      "sha256": "f67ff64fcbf85d9982849eacde340c9805ccd52aeae65283cce50db092fabc90"
+    }
+  ]
+}

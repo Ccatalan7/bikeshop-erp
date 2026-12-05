@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "general-problem-reports-in-the-assistant",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Reportar un problema desde el asistente",
+  "summary": "El asistente tiene «Reportar un problema»: conversa lo que pasó, revisa los datos y, cuando están de acuerdo, lo deja reportado para que Claude lo revise. La página Reportes muestra cómo va cada uno y su respuesta.",
+  "items": [
+    "En el panel del asistente, «Reportar un problema» abre una conversación que pregunta lo que falta y termina en una tarjeta para confirmar el problema.",
+    "La página Reportes muestra cada reporte, la respuesta y cómo va; quien reportó dice si quedó bien o si todavía falla.",
+    "Reemplaza al formulario «Debug»: sus reportes pendientes están en Reportes y el dueño puede mandarlos a revisar con «Enviar a Claude»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "cc7f6446980c3d56a4e196fb2c4f0c557fbd334c492e15ff5bd247a955945a73"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_destination.dart",
+      "sha256": "1428a0546dd6005c4ddd16d480a57cf76919239f8bb5de1c924152b25c1d8091"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_turn_contracts.dart",
+      "sha256": "ee477f91a97d496f770ace3cabff43a2b122db39b363648678a23e73bd118d09"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "6614cabd4aa2ed7aa96a0fddd8c143382731cf76e171ed055c3be51e416c4b9d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_turn_engine.dart",
+      "sha256": "1d05649859f88c236fe492ffccbb615bd975db9a232d6c7d32d7fc828557a8fc"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "814922af465467398b7b5808f0c80d8fa6c90b1083d9ca25fee8c07cb8382631"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "6c3918a7681986ab8db910a07035e386290cbaff47d58fee121b98b040a2c6e7"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "6a5dff14182da6d1c7c62f8f9f495a5f97b93dff16b6b4a7aebf356cab4a37e7"
+    },
+    {
+      "path": "lib/modules/problem_reports/models/problem_report.dart",
+      "sha256": "efc44e299d393c4caaf019bac6acaaba0cef836657e2ef0d499fd9fe6e97d8a0"
+    },
+    {
+      "path": "lib/modules/problem_reports/pages/problem_reports_page.dart",
+      "sha256": "a85e6e9ebfc0237add26a9d4fc75c2811d5aabde04caeac5fba3d03f7487cbd4"
+    },
+    {
+      "path": "lib/modules/problem_reports/services/problem_reports_controller.dart",
+      "sha256": "4591a6099be1df20defd86dfbba655a8069fdb69d4b305f05c608da83c0fe2c6"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "d322ff1e42a85b1d8bf63f0b670ad2bc35cfd411551fa626a890afc2c62b4ccb"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "c8ee6daed64a54d0d383d02caea4db6464d990f0c972ffecb2c74ec81f22cc96"
+    },
+    {
+      "path": "lib/shared/services/route_share_service.dart",
+      "sha256": "f146ce6b38c4efba340f6248511bdf4a2563e5e386bb215a1b32a19440d9eb11"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "541b0031471093c0cba63b00d2c4f5edb427807fdbd976355ba795c2a085ff6e"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "d3213133c8765c1a0653d4b554d7ffb8d7eb5bae5ff7a8d20307d29cbcc47755"
+    },
+    {
+      "path": "lib/modules/debug/models/bug_report.dart",
+      "sha256": "fa8cecdd10d118b8d255e0e0ccf8135b2e2e5a0e397841cdde766ffe9f2398d9"
+    },
+    {
+      "path": "lib/modules/debug/pages/bug_list_page.dart",
+      "sha256": "c24df90083174d86fd49f888fab0b98f34499f3ead324d652dacffdd48ebef51"
+    },
+    {
+      "path": "lib/modules/debug/services/bug_report_service.dart",
+      "sha256": "9650fdbca489d067b33a2b84a54fe0f2ff6c82c7904d10807d598e4c8f577077"
+    }
+  ]
+}

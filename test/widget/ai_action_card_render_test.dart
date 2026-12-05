@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -41,13 +42,23 @@ class _CardsEngine extends AIAssistantService
     this.response, {
     this.approvalResolution,
     this.approvalCompleter,
+    this.reportsSupported = false,
   });
 
   final AIAssistantResponse response;
   final AIAssistantApprovalResolution? approvalResolution;
   final Completer<AIAssistantApprovalResolution>? approvalCompleter;
+  final bool reportsSupported;
   final List<AIAssistantApprovalDecision> approvalDecisions =
       <AIAssistantApprovalDecision>[];
+
+  /// Lo que la app mandó como «dónde estaba» en cada turno (null fuera del
+  /// modo reporte).
+  final List<AIAssistantReportContext?> reportContexts =
+      <AIAssistantReportContext?>[];
+
+  @override
+  bool get supportsProblemReports => reportsSupported;
 
   @override
   Future<AIAssistantResponse> sendMessage(
@@ -64,8 +75,11 @@ class _CardsEngine extends AIAssistantService
     bool visibleJobsSourceUnavailable = false,
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
-  }) async =>
-      response;
+    AIAssistantReportContext? reportContext,
+  }) async {
+    reportContexts.add(reportContext);
+    return response;
+  }
 
   @override
   Future<AIAssistantApprovalResolution> resolveApproval(
@@ -235,6 +249,53 @@ final _approvedDiagnosisResolution = AIAssistantApprovalResolution(
       entityRef: AIAssistantEntityRef.verified(
         kind: AIAssistantEntityKind.workshopJob,
         id: '11111111-1111-4111-8111-111111111111',
+      ),
+    ),
+  ],
+);
+
+const _reportId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+final _reportPreviewResponse = AIAssistantResponse(
+  text: 'Revisa si está bien y confírmalo con «Sí, ese es el problema».',
+  cards: <AIAssistantActionCard>[
+    AIAssistantActionCard(
+      kind: 'problem_report_preview',
+      eyebrow: 'El problema, como lo entendimos',
+      title: 'La vista previa del editor vuelve al inicio',
+      description: 'Al apretar «Vista previa» en el editor del sitio, la '
+          'ventana vuelve al inicio del módulo. Debería mostrar la vista '
+          'previa y volver al editor.',
+      destination: AIAssistantDestination.problemReports,
+      chips: const <String>[
+        'Pasa con el botón de vista previa',
+        'Se pierde lo que se estaba editando',
+      ],
+      approvalRef: AIAssistantApprovalRef(
+        id: _approvalId,
+        action: AIAssistantApprovalAction.createProblemReport,
+        expiresAt: _approvalExpiry,
+        state: AIAssistantApprovalState.pending,
+      ),
+    ),
+  ],
+);
+
+final _approvedReportResolution = AIAssistantApprovalResolution(
+  approvalId: _approvalId,
+  clientActionId: _actionId,
+  state: AIAssistantApprovalState.approved,
+  text: 'Listo, quedó reportado. Claude lo revisa y te responde aquí.',
+  cards: <AIAssistantActionCard>[
+    AIAssistantActionCard(
+      kind: 'problem_report',
+      eyebrow: 'Reporte 5',
+      title: 'La vista previa del editor vuelve al inicio',
+      subtitle: 'Claude lo revisa y te responde aquí.',
+      destination: AIAssistantDestination.problemReports,
+      entityRef: AIAssistantEntityRef.verified(
+        kind: AIAssistantEntityKind.problemReport,
+        id: _reportId,
       ),
     ),
   ],
@@ -1006,5 +1067,127 @@ void main() {
     expect(find.text('Tarea creada correctamente.'), findsNothing);
     expect(recorded.workspace.routes, isEmpty);
     expect(recorded.toolbar.opened, isEmpty);
+  });
+
+  testWidgets('a report preview shows the agreed problem and report decisions',
+      (tester) async {
+    await pump(
+      tester,
+      brightness: Brightness.light,
+      response: _reportPreviewResponse,
+    );
+
+    expect(find.text('EL PROBLEMA, COMO LO ENTENDIMOS'), findsOneWidget);
+    expect(
+        find.textContaining('Debería mostrar la vista previa'), findsOneWidget);
+    expect(find.text('Pasa con el botón de vista previa'), findsOneWidget);
+    expect(find.text('Se pierde lo que se estaba editando'), findsOneWidget);
+    expect(find.text('Sí, ese es el problema'), findsOneWidget);
+    expect(find.text('No, falta algo'), findsOneWidget);
+    expect(
+      find.text('Al confirmar, Claude lo revisa y te responde aquí.'),
+      findsOneWidget,
+    );
+    // Ni las palabras de una tarea ni un acceso a la lista antes de acordar.
+    expect(find.text('Crear tarea'), findsNothing);
+    expect(find.text('Abrir Reportes'), findsNothing);
+  });
+
+  testWidgets('confirming a report opens its exact page from the result card',
+      (tester) async {
+    final engine = _CardsEngine(
+      _reportPreviewResponse,
+      approvalResolution: _approvedReportResolution,
+    );
+    final recorded = await pump(
+      tester,
+      brightness: Brightness.light,
+      response: _reportPreviewResponse,
+      engine: engine,
+    );
+
+    final approve =
+        find.byKey(const ValueKey('ai-approval-$_approvalId-approve'));
+    await tester.ensureVisible(approve);
+    await tester.pumpAndSettle();
+    await tester.tap(approve);
+    await tester.pumpAndSettle();
+
+    expect(engine.approvalDecisions, <AIAssistantApprovalDecision>[
+      AIAssistantApprovalDecision.approve,
+    ]);
+    expect(
+      find.text('Listo, quedó reportado. Claude lo revisa y te responde aquí.'),
+      findsOneWidget,
+    );
+    expect(find.text('Sí, ese es el problema'), findsNothing);
+    expect(recorded.workspace.routes, isEmpty);
+
+    final card = find.byKey(
+      const ValueKey('ai-action-card-problem_report-problemReports'),
+    );
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pump();
+
+    expect(recorded.workspace.routes, <String>['/reportes/$_reportId']);
+  });
+
+  testWidgets(
+      'report mode carries where the person was and exits to a new question',
+      (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Viñabike ERP',
+      packageName: 'com.vinabike.vinabikeErp',
+      version: '1.0.73',
+      buildNumber: '61',
+      buildSignature: '',
+    );
+    final engine = _CardsEngine(_reportPreviewResponse, reportsSupported: true);
+    final recorded = await pump(
+      tester,
+      brightness: Brightness.light,
+      engine: engine,
+      seedResponse: false,
+      turnServicesOverride: const AIAssistantTurnServices(),
+    );
+
+    final start = find.byKey(const ValueKey('ai-report-mode-start'));
+    expect(start, findsOneWidget);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ai-report-mode-strip')), findsOneWidget);
+    expect(recorded.session.isReporting, isTrue);
+
+    // Un atajo deja el comienzo escrito y el cursor en el campo.
+    await tester.tap(find.byKey(const ValueKey('ai-report-opener-Algo falla')));
+    await tester.pump();
+    final input = tester.widget<TextField>(
+      find.byKey(const ValueKey('ai-assistant-message-input')),
+    );
+    expect(input.controller!.text, 'Algo falla: ');
+    expect(input.focusNode!.hasFocus, isTrue);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-assistant-message-input')),
+      'Algo falla: la vista previa del editor vuelve al inicio',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+
+    final sent = engine.reportContexts.single!;
+    expect(sent.appVersion, '1.0.73+61');
+    expect(sent.route, startsWith('/'));
+    expect(sent.platform, isNotEmpty);
+    expect(find.text('Sí, ese es el problema'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ai-report-mode-exit')));
+    await tester.pumpAndSettle();
+
+    expect(recorded.session.isReporting, isFalse);
+    expect(find.byKey(const ValueKey('ai-report-mode-strip')), findsNothing);
+    expect(find.text('Sí, ese es el problema'), findsNothing);
+    expect(start, findsOneWidget);
   });
 }

@@ -291,9 +291,13 @@ class _MarkerEngine implements AIAssistantTurnEngine {
     bool visibleJobsSourceUnavailable = false,
     TaskService? taskService,
     required AIAssistantTurnAuthority authority,
+    AIAssistantReportContext? reportContext,
   }) async {
     return const AIAssistantResponse(text: 'marker');
   }
+
+  @override
+  bool get supportsProblemReports => false;
 }
 
 const _authority = AIAssistantTurnAuthority(
@@ -1299,5 +1303,194 @@ void main() {
     expect(selected, same(gateway));
     expect(gatewayBuilds, 1);
     expect(legacyBuilds, 0);
+  });
+
+  group('Reportar un problema', () {
+    Map<String, Object?> reportPreview({
+      String action = 'create_problem_report',
+      String destination = 'problem_reports',
+    }) =>
+        <String, Object?>{
+          'kind': 'problem_report_preview',
+          'eyebrow': 'El problema, como lo entendimos',
+          'title': 'La vista previa del editor vuelve al inicio',
+          'description': 'Al apretar «Vista previa» en el editor del sitio, '
+              'la ventana vuelve al inicio del módulo.',
+          'destination': destination,
+          'chips': <String>['Pasa con el botón de vista previa'],
+          'approvalRef': <String, Object?>{
+            'id': _approvalA,
+            'action': action,
+            'expiresAt': _approvalExpiryWire,
+            'state': 'pending',
+          },
+        };
+
+    test('a report preview decodes only with its own closed action', () {
+      final card = AIAgentGatewayResponse.fromJson(
+        _response(cards: <Object?>[reportPreview()]),
+      ).cards.single;
+
+      expect(card.kind, 'problem_report_preview');
+      expect(card.destination, AIAssistantDestination.problemReports);
+      expect(card.chips, <String>['Pasa con el botón de vista previa']);
+      expect(
+        card.approvalRef?.action,
+        AIAssistantApprovalAction.createProblemReport,
+      );
+
+      for (final invalid in <Map<String, Object?>>[
+        reportPreview(action: 'create_task'),
+        reportPreview(destination: 'tasks'),
+        <String, Object?>{
+          ..._taskPreviewCard(),
+          'approvalRef': <String, Object?>{
+            'id': _approvalA,
+            'action': 'create_problem_report',
+            'expiresAt': _approvalExpiryWire,
+            'state': 'pending',
+          },
+        },
+      ]) {
+        expect(
+          () => AIAgentGatewayResponse.fromJson(
+            _response(cards: <Object?>[invalid]),
+          ),
+          throwsA(isA<AIAgentGatewayContractException>()),
+          reason: '$invalid',
+        );
+      }
+    });
+
+    test('a created report card opens its exact report page', () {
+      final card = AIAgentGatewayResponse.fromJson(
+        _response(cards: <Object?>[
+          <String, Object?>{
+            'kind': 'problem_report',
+            'eyebrow': 'Reporte 5',
+            'title': 'La vista previa del editor vuelve al inicio',
+            'subtitle': 'Claude lo revisa y te responde aquí.',
+            'destination': 'problem_reports',
+            'chips': <String>[],
+            'entityRef': <String, Object?>{
+              'kind': 'problemReport',
+              'id': _jobA,
+            },
+          },
+        ]),
+      ).cards.single;
+
+      expect(card.entityRef?.kind, AIAssistantEntityKind.problemReport);
+      expect(card.entityRef?.detailWorkspaceRoute, '/reportes/$_jobA');
+      expect(card.ctaLabel, 'Ver reporte');
+    });
+
+    test('a report context is always one the gateway accepts', () {
+      final long = AIAssistantReportContext(
+        screen: 'Ñ' * 100,
+        route: '/${'á' * 150}',
+        appVersion: '1.0.73-dev+5',
+        platform: 'beos',
+      );
+      expect(long.screen, 'Ñ' * 60);
+      expect(utf8.encode(long.screen).length, 120);
+      expect(long.route, '/${'á' * 99}');
+      expect(utf8.encode(long.route).length, lessThanOrEqualTo(200));
+      expect(long.appVersion, '1.0.73');
+      expect(long.platform, 'web');
+
+      final empty = AIAssistantReportContext(
+        screen: '   ',
+        route: 'reportes',
+        appVersion: 'versión rara',
+        platform: 'ios',
+      );
+      expect(empty.screen, 'ERP');
+      expect(empty.route, '/');
+      expect(empty.appVersion, '0.0.0');
+      expect(empty.platform, 'ios');
+
+      AIAssistantReportContext version(String value) =>
+          AIAssistantReportContext(
+            screen: 'Reportes',
+            route: '/reportes',
+            appVersion: value,
+            platform: 'android',
+          );
+      expect(version('1.0.73+61').appVersion, '1.0.73+61');
+      expect(version('1.0.73+1234567').appVersion, '1.0.73');
+      expect(version('1.0.73555').appVersion, '0.0.0');
+
+      for (final context in <AIAssistantReportContext>[
+        long,
+        empty,
+        version('1.0.73+61'),
+      ]) {
+        expect(
+          () => AIAgentGatewayProblemReportContext(
+            screen: context.screen,
+            route: context.route,
+            appVersion: context.appVersion,
+            platform: context.platform,
+          ),
+          returnsNormally,
+        );
+      }
+    });
+
+    test('the route travels without its query: searches stay in the app', () {
+      final context = AIAssistantReportContext(
+        screen: '  Clientes  ',
+        route: '/clientes?search=Juan%20P%C3%A9rez&tab=2#ficha',
+        appVersion: '1.0.73+61',
+        platform: 'macos',
+      );
+      expect(context.screen, 'Clientes');
+      expect(context.route, '/clientes');
+    });
+
+    test('report mode sends where the person was instead of visible jobs',
+        () async {
+      final transport = _QueueTransport(<Object?>[_response()]);
+      final engine = GatewayAIAssistantTurnEngine(
+        client: AIAgentGatewayClient(transport: transport),
+        idFactory: () => _requestA,
+      );
+
+      await engine.sendMessage(
+        'Algo falla: la vista previa del editor vuelve al inicio',
+        jobs: <MechanicJob>[
+          MechanicJob(
+            id: _jobA,
+            tenantId: 'tenant-a',
+            jobNumber: 'PG-00001',
+            customerId: 'customer-a',
+            status: JobStatus.pendiente,
+            clientRequest: 'Revisar frenos',
+            totalCost: 0,
+          ),
+        ],
+        jobsAreCurrentView: true,
+        authority: _authority,
+        reportContext: AIAssistantReportContext(
+          screen: 'Sitio Web',
+          route: '/website/editor?pagina=inicio',
+          appVersion: '1.0.73+61',
+          platform: 'macos',
+        ),
+      );
+
+      expect(transport.bodies.single['viewContext'], <String, Object?>{
+        'kind': 'problem_report',
+        'jobIds': <String>[],
+        'truncated': false,
+        'report': <String, Object?>{
+          'screen': 'Sitio Web',
+          'route': '/website/editor',
+          'appVersion': '1.0.73+61',
+          'platform': 'macos',
+        },
+      });
+    });
   });
 }

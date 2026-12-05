@@ -48,7 +48,7 @@ class RouteShareService {
     '/chat',
     '/tools',
     '/settings',
-    '/debug',
+    '/reportes',
   ];
 
   static SharedRouteLink? buildForRoute({

@@ -2223,6 +2223,25 @@ ERP»).
 | Adicional acordado por chat | Pestaña «Productos y Servicios» del formulario del trabajo; también llega lista desde «Agregar al trabajo» de la lista o del chat (`?tab=products&claude=<id>`) | `_buildChatReviewLineTasks` y `_stageChatReviewLines` en `mechanic_job_form_page.dart` | Arriba de las líneas, un bloque por adicional pendiente con la cita, cada línea con cantidad, precio y su código cuando Claude la encontró en el catálogo, y «Agregar al trabajo». La línea con código queda como ese producto o servicio (`InventoryService.getProductBySku`, con el perfil y la ubicación del agregado normal) y la cantidad y el precio del chat; la que no, como línea libre, y el aviso dice cuántas faltan por cambiar. **Nada se guarda solo:** el mecánico revisa y guarda como siempre, y recién ahí la tarea queda hecha (`lines_added`). Con el presupuesto aprobado el botón es «Reabrir y agregar» y, al guardar, vuelve a quedar aprobado; si la factura del trabajo ya tiene pagos no hay botón y el bloque dice que el adicional se agrega desde la factura. Un segundo toque mientras busca en el catálogo no deja las líneas dos veces |
 
 
+## Problem Report Surfaces
+
+Reportes de problemas (2026-12-04, 20261205003000 → 20261205013000). La base
+es la dueña de todo el ciclo: el reporte nace sólo de la aprobación de su
+tarjeta (`assistant_apply_approval_v2` → `assistant_apply_problem_report_approval_v1`);
+tomarlo, contar cómo va y cerrarlo lo hacen funciones `private.problem_report_*_v1`
+que sólo corre el vigilante del Mac; «quedó bien» o «todavía falla» es
+`problem_report_feedback_v1` (sólo quien reportó) y «Enviar a Claude» es
+`problem_report_requeue_v1` (sólo quien administra el taller). La app lee con
+su RLS (quien reportó ve los suyos; quien administra, todos) y se pone al día
+con `table-changes` (`TenantTableChanges`). El ciclo completo y el vigilante
+están en `docs/development/PROBLEM_REPORTS.md`.
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| Reportar un problema | Panel del Asistente IA: «Reportar un problema» sobre el chat (sólo con el gateway, `supportsProblemReports`) | `_ReportModeBar`, `_ReportIntro` y `_ProblemReportPreviewCard` en `ai_chat_bubble.dart`; `AIAssistantSessionService.startReport`/`stopReport`; contexto `AIAssistantReportContext` | Abre una conversación nueva con la franja «Reporte de problema · Desde <pestaña> · App <versión>» y la salida «Volver a preguntar» (otra conversación nueva). Los atajos («Algo falla», «Un dato no cuadra», «Falta algo», «Una idea») dejan el comienzo escrito y el cursor en el campo; nunca envían solos. El contexto lo arma la app —pestaña, ruta **sin** `?…`, versión y plataforma— y se normaliza a los límites del servidor al crearse. El asistente revisa con datos y pregunta una cosa a la vez; cuando hay acuerdo propone la tarjeta «El problema, como lo entendimos» con «Sí, ese es el problema» y «No, falta algo». La tarjeta no se edita: se corrige conversando. Confirmada, queda la tarjeta «Reporte N», que abre `/reportes/<id>`. Guardas: `test/widget/ai_action_card_render_test.dart` (modo reporte, tarjeta y confirmación), grupo «Reportar un problema» de `test/unit/ai_agent_gateway_runtime_test.dart`; servidor `supabase/functions/_shared/ai_agent/runtime_test.ts`; base `supabase/tests/problem_reports.sql` |
+| Reportes | Menú › Reportes (`/reportes`); el enlace «Reportes» del panel del asistente; el aviso del teléfono y la campana (`/reportes/<id>`) | `ProblemReportsPage` (`lib/modules/problem_reports/pages/problem_reports_page.dart`) con `ProblemReportsController`; la ruta lo envuelve en `MainLayout` | Escritorio (≥ 900 px): lista de 380 px y el reporte al lado. Teléfono: la lista abre `/reportes/<id>` con `push` y el reporte vuelve con `ReturnNavigation.close(fallbackRoute: '/reportes')`. El reporte muestra el problema con su evidencia, la respuesta de Claude («Nota» en los traídos del formulario «Debug»), «¿Quedó bien?» sólo a quien reportó y sólo si quedó arreglado o respondido, «Enviar a Claude» sólo a quien administra y sólo en un reporte cerrado, y «Cómo va» con cada paso. `/debug`, la ruta del formulario que reemplaza, redirige aquí. Guardas: `test/unit/problem_report_model_test.dart`, `test/unit/navigation_return_contract_test.dart`; base `supabase/tests/problem_reports_requeue.sql` |
+
+
 ## Change Checklist
 
 1. Identify all routes and constructor references for the business entity.
@@ -2241,6 +2260,12 @@ same router, and its title in `main_layout.dart` and `workspace_manager.dart`
 (plus the module menu when it has an entry). Missing the `show` name, the
 analyzer says «The function 'X' isn't defined» although the export is there
 (2026-11-05, `/taller/avisos`).
+
+The `GoRoute` wraps the page in `MainLayout(child: …)` unless the page wraps
+itself (the older pages do). Without it the page still opens, but with no side
+menu: it is drawn where the menu goes while the workspace strip keeps the
+menu's width, so nothing fails and no test notices. Replacing a page that
+wrapped itself is where this slips (2026-12-04, `/reportes` replacing `/debug`).
 
 ## Ficha del proveedor y armado del pedido (asistente de compras)
 

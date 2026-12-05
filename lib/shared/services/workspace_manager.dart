@@ -261,7 +261,7 @@ String inferWorkspaceModuleRoot(String route) {
     '/chat',
     '/tools',
     '/settings',
-    '/debug',
+    '/reportes',
     '/dashboard',
   ];
 
