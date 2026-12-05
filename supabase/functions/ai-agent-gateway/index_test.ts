@@ -1055,12 +1055,8 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
   );
 });
 
-Deno.test("production never offers public research after Gemini was retired", () => {
-  const env: Record<string, string> = {
-    AI_AGENT_FAST_PROVIDER: "anthropic",
-    AI_AGENT_DEEP_PROVIDER: "anthropic",
-    AI_AGENT_VISION_PROVIDER: "anthropic",
-    ANTHROPIC_API_KEY: "provider-key",
+Deno.test("production offers public research through Claude's web search, never Browser Use", () => {
+  const baseEnv: Record<string, string> = {
     SUPABASE_URL: "https://project.supabase.co",
     SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_hosted_test" }),
     AI_AGENT_RUNTIME_ATTESTATION_KID: "runtime-test",
@@ -1076,21 +1072,44 @@ Deno.test("production never offers public research after Gemini was retired", ()
         inputMicrousdPerMillionTokens: 3,
         outputMicrousdPerMillionTokens: 4,
       },
+      "gpt-5.6-sol": {
+        inputMicrousdPerMillionTokens: 5,
+        outputMicrousdPerMillionTokens: 6,
+      },
     }),
     BROWSER_USE_API_KEY: "browser-use-dedicated-key",
   };
-  const production = createProductionOptions((name) => env[name], fetch);
+  const offersResearch = (env: Record<string, string>) =>
+    createProductionOptions((name) => env[name], fetch).toolRegistry
+      ?.advertisedFor({
+        userId,
+        tenantId,
+        role: "admin",
+        permissions: {},
+        capabilities: ["ai.read.operational"],
+        authorityFingerprint,
+      }).some((tool) => tool.name === "research_public_web");
   assertEquals(
-    production.toolRegistry?.advertisedFor({
-      userId,
-      tenantId,
-      role: "admin",
-      permissions: {},
-      capabilities: ["ai.read.operational"],
-      authorityFingerprint,
-    }).some((tool) => tool.name === "research_public_web"),
+    offersResearch({
+      ...baseEnv,
+      AI_AGENT_FAST_PROVIDER: "anthropic",
+      AI_AGENT_DEEP_PROVIDER: "anthropic",
+      AI_AGENT_VISION_PROVIDER: "anthropic",
+      ANTHROPIC_API_KEY: "provider-key",
+    }),
+    true,
+    "the Claude key the assistant already uses brings web search back",
+  );
+  assertEquals(
+    offersResearch({
+      ...baseEnv,
+      AI_AGENT_FAST_PROVIDER: "openai",
+      AI_AGENT_DEEP_PROVIDER: "openai",
+      AI_AGENT_VISION_PROVIDER: "openai",
+      OPENAI_API_KEY: "provider-key",
+    }),
     false,
-    "no key, Browser Use included, activates public research",
+    "a Browser Use key alone never activates public research",
   );
 });
 
