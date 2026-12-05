@@ -26,6 +26,8 @@ const defaultModels: Readonly<Record<LogicalModelRole, string>> = {
   // llamadas a `gemini-3.8-flash`, al mismo precio.
   deep: "gemini-3.8-flash",
   vision: "gemini-3.6-flash",
+  light: "gemini-3.6-flash",
+  frontier: "gemini-3.8-flash",
 };
 
 export interface GeminiAgentProviderConfig {

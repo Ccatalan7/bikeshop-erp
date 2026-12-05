@@ -1,4 +1,7 @@
-export const logicalModelRoles = ["fast", "deep", "vision"] as const;
+/// `fast` (Sonnet), `deep` (Opus), `light` (Haiku) and `frontier` (Fable) are
+/// the assistant picker's choices; `vision` reads images. Which model answers
+/// each one is the server's (AI_AGENT_*_MODEL), never the app's.
+export const logicalModelRoles = ["fast", "deep", "vision", "light", "frontier"] as const;
 
 export type LogicalModelRole = (typeof logicalModelRoles)[number];
 

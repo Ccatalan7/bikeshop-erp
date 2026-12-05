@@ -221,9 +221,9 @@ Deno.test("Anthropic protocol-forces one named tool with adaptive thinking", asy
     disable_parallel_tool_use: true,
   }, "a required tool is never forced through tool_choice");
   assertEquals(
-    JSON.stringify(payloads[0].system).includes("`search_inventory`"),
-    true,
-    "the system instruction names the server-owned required tool",
+    JSON.stringify(payloads[0].system).includes("search_inventory"),
+    false,
+    "the system prefix never changes for a required tool: the runtime asks in the history",
   );
   assertEquals(
     payloads[0].thinking,
@@ -713,4 +713,66 @@ Deno.test("Anthropic discards upstream rejection bodies and exposes only fixed m
   assertEquals(error.message, "AI provider request failed", "upstream body is never echoed");
   assertEquals(error.status, 400, "only fixed transport metadata remains available");
   assertEquals(error.retryable, false, "a validation rejection is not retried");
+});
+
+Deno.test("Anthropic names a money stop and never retries it, even as a 429", async () => {
+  const cases = [
+    [400, {
+      type: "invalid_request_error",
+      message: "Your credit balance is too low to access the Anthropic API.",
+    }, "credit_balance_too_low"],
+    [400, {
+      type: "invalid_request_error",
+      message: "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+    }, "spend_limit_reached"],
+    [429, {
+      type: "rate_limit_error",
+      message: "You have reached your API usage limits.",
+      details: { error_code: "enforced_spend_limit_reached" },
+    }, "spend_limit_reached"],
+  ] as const;
+  for (const [status, error, reason] of cases) {
+    const provider = createAnthropicMessagesProvider({
+      apiKey: "anthropic-test-key",
+      fetchImpl: () =>
+        Promise.resolve(new Response(JSON.stringify({ type: "error", error }), { status })),
+    });
+    const failure = await assertProviderError(
+      provider.generate(
+        request([{ role: "user", text: "Hola" }]),
+        new AbortController().signal,
+      ),
+      "provider_rejected",
+      `a ${status} money stop is a rejection`,
+    );
+    assertEquals(failure.retryable, false, `a ${reason} is not retried`);
+    assertEquals(failure.upstreamReason, reason, "the stop keeps its typed reason");
+    assertEquals(failure.message, "AI provider request failed", "the API text never escapes");
+  }
+});
+
+Deno.test("Anthropic still retries a per-minute 429 without a reason", async () => {
+  const provider = createAnthropicMessagesProvider({
+    apiKey: "anthropic-test-key",
+    fetchImpl: () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            type: "error",
+            error: { type: "rate_limit_error", message: "per-minute rate limit" },
+          }),
+          { status: 429 },
+        ),
+      ),
+  });
+  const failure = await assertProviderError(
+    provider.generate(
+      request([{ role: "user", text: "Hola" }]),
+      new AbortController().signal,
+    ),
+    "provider_unavailable",
+    "a rate limit stays a passing failure",
+  );
+  assertEquals(failure.retryable, true, "a per-minute limit is retried");
+  assertEquals(failure.upstreamReason, undefined, "a retryable failure carries no reason");
 });

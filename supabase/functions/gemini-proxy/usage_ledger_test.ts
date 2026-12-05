@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { claudeModelFor } from "./claude_translation.ts";
 import { isPricedClaudeModel } from "../_shared/claude_pricing.ts";
-import { recordUsage, USAGE_SOURCE, usageLedgerArgs } from "./usage_ledger.ts";
+import { recordStop, recordUsage, USAGE_SOURCE, usageLedgerArgs } from "./usage_ledger.ts";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 
@@ -76,4 +76,26 @@ Deno.test("a ledger failure never breaks the answer", async () => {
     true,
   );
   assertEquals(calls, [["ai_usage_record_v1", { ...args }]]);
+});
+
+Deno.test("a money stop asks the database to tell the owner, and never throws", async () => {
+  const calls: unknown[] = [];
+  assertEquals(
+    await recordStop((fn, sent) => {
+      calls.push([fn, sent]);
+      return Promise.resolve({ error: null });
+    }, userId, "spend_limit_reached"),
+    true,
+  );
+  assertEquals(calls, [["ai_claude_stopped_v1", { p_user_id: userId, p_stop: "spend_limit_reached" }]]);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assertEquals(
+      await recordStop(() => Promise.reject(new Error("offline")), userId, "credit_exhausted"),
+      false,
+    );
+  } finally {
+    console.warn = warn;
+  }
 });

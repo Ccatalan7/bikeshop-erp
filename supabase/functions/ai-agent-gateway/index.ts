@@ -241,6 +241,18 @@ export function createProductionOptions(
     vision: {
       provider: configuredProvider(getEnv("AI_AGENT_VISION_PROVIDER")),
     },
+    // Sin variable propia, las dos opciones nuevas siguen al proveedor del
+    // rol profundo: quien configuró uno no recibe otro de sorpresa.
+    light: {
+      provider: configuredProvider(
+        getEnv("AI_AGENT_LIGHT_PROVIDER") || getEnv("AI_AGENT_DEEP_PROVIDER"),
+      ),
+    },
+    frontier: {
+      provider: configuredProvider(
+        getEnv("AI_AGENT_FRONTIER_PROVIDER") || getEnv("AI_AGENT_DEEP_PROVIDER"),
+      ),
+    },
   };
   const selectedProviders = new Set(
     Object.values(providerRoutes).map((route) => route.provider),
@@ -256,6 +268,8 @@ export function createProductionOptions(
         fast: getEnv("AI_AGENT_OPENAI_FAST_MODEL")?.trim() || "gpt-5.6-sol",
         deep: getEnv("AI_AGENT_OPENAI_DEEP_MODEL")?.trim() || "gpt-5.6-sol",
         vision: getEnv("AI_AGENT_OPENAI_VISION_MODEL")?.trim() || "gpt-5.6-sol",
+        light: getEnv("AI_AGENT_OPENAI_LIGHT_MODEL")?.trim() || "gpt-5.6-sol",
+        frontier: getEnv("AI_AGENT_OPENAI_FRONTIER_MODEL")?.trim() || "gpt-5.6-sol",
       },
       reasoningEffortByRole: {
         fast: configuredOpenAIEffort(
@@ -269,6 +283,14 @@ export function createProductionOptions(
         vision: configuredOpenAIEffort(
           getEnv("AI_AGENT_OPENAI_VISION_EFFORT"),
           "medium",
+        ),
+        light: configuredOpenAIEffort(
+          getEnv("AI_AGENT_OPENAI_LIGHT_EFFORT"),
+          "medium",
+        ),
+        frontier: configuredOpenAIEffort(
+          getEnv("AI_AGENT_OPENAI_FRONTIER_EFFORT"),
+          "high",
         ),
       },
     }));
@@ -288,6 +310,12 @@ export function createProductionOptions(
           "claude-opus-5",
         vision: getEnv("AI_AGENT_ANTHROPIC_VISION_MODEL")?.trim() ||
           "claude-sonnet-5",
+        // Las dos opciones del selector agregadas el 2026-12-05: el más
+        // barato y el más capaz.
+        light: getEnv("AI_AGENT_ANTHROPIC_LIGHT_MODEL")?.trim() ||
+          "claude-haiku-5-5",
+        frontier: getEnv("AI_AGENT_ANTHROPIC_FRONTIER_MODEL")?.trim() ||
+          "claude-fable-5-2",
       },
       effortByRole: {
         fast: configuredProviderEffort(
@@ -301,6 +329,14 @@ export function createProductionOptions(
         vision: configuredProviderEffort(
           getEnv("AI_AGENT_ANTHROPIC_VISION_EFFORT"),
           "medium",
+        ),
+        light: configuredProviderEffort(
+          getEnv("AI_AGENT_ANTHROPIC_LIGHT_EFFORT"),
+          "medium",
+        ),
+        frontier: configuredProviderEffort(
+          getEnv("AI_AGENT_ANTHROPIC_FRONTIER_EFFORT"),
+          "high",
         ),
       },
     }));
@@ -377,6 +413,10 @@ export function createProductionOptions(
   };
 }
 
+/// Las opciones del selector del asistente, del más capaz al más barato.
+export const pickerModelRoles = ["frontier", "deep", "fast", "light"] as const;
+type PickerModelRole = (typeof pickerModelRoles)[number];
+
 /// Qué modelo atiende cada opción del selector del asistente y cuánto cuesta.
 /// La app lo pide al abrir el panel para rotular «Opus 5.5» o «Sonnet 5.5»
 /// con lo que el servidor de verdad usa (AI_AGENT_*_MODEL), no con un nombre
@@ -385,12 +425,17 @@ export function describeAssistantModels(
   value: Record<string, unknown>,
   router: AgentGatewayOptions["providerRouter"],
 ) {
-  if (!hasExactKeys(value, ["version", "operation"]) || value.version !== 1) {
+  if (
+    !hasExactKeys(value, ["version", "operation"]) ||
+    (value.version !== 1 && value.version !== 2)
+  ) {
     return invalidRequest();
   }
-  const roles = ["deep", "fast"] as const;
+  // La versión 1 es la de la app 1.0.74, que sólo conoce Opus y Sonnet y
+  // rechaza un rol que no conoce; la 2 trae las cuatro opciones.
+  const roles = value.version === 1 ? (["deep", "fast"] as const) : pickerModelRoles;
   return {
-    version: 1,
+    version: value.version,
     models: roles.map((role) => {
       const model = router.providerFor(role).modelFor(role);
       const price = claudePriceFor(model);
@@ -426,7 +471,8 @@ export function parseGatewayRequest(value: unknown): AgentGatewayRequest {
   ) {
     return invalidRequest();
   }
-  if (value.modelRole !== "fast" && value.modelRole !== "deep") {
+  // `vision` no se elige: lee imágenes por dentro del servidor.
+  if (!pickerModelRoles.includes(value.modelRole as PickerModelRole)) {
     return invalidRequest();
   }
   if (typeof value.message !== "string") return invalidRequest();
@@ -439,7 +485,7 @@ export function parseGatewayRequest(value: unknown): AgentGatewayRequest {
     version: 1,
     clientRequestId: value.clientRequestId,
     threadId: value.threadId ?? null,
-    modelRole: value.modelRole,
+    modelRole: value.modelRole as PickerModelRole,
     message,
     viewContext,
   };

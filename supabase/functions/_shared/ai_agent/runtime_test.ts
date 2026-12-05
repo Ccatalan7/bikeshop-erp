@@ -189,6 +189,8 @@ function providerRouter(
       fast: { provider: "openai" },
       deep: { provider: "openai" },
       vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
     },
   });
 }
@@ -1794,6 +1796,7 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
     ],
   };
   const providerRequests: AgentProviderRequest[] = [];
+  const messageSnapshots: string[] = [];
   const executionContexts: AgentToolExecutionContext[] = [];
   const executor: AgentToolExecutor = {
     execute(call, _authority, _signal, context) {
@@ -1833,6 +1836,7 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
     {
       providerRouter: providerRouter((providerRequest) => {
         providerRequests.push(providerRequest);
+        messageSnapshots.push(JSON.stringify(providerRequest.messages));
         if (providerRequests.length === 1) {
           assertEquals(
             providerRequest.requiredToolName,
@@ -1873,6 +1877,26 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
     providerRequests.length,
     2,
     "forced research and synthesis need only two turns",
+  );
+  // La herramienta exigida se pide en el historial, que sólo crece: el
+  // comienzo de la conversación (sistema y turnos anteriores) nunca cambia,
+  // así el razonamiento ya hecho sigue valiendo (Fable 5.2, 2026-12-05).
+  const firstTurn = JSON.parse(messageSnapshots[0]) as Array<{ role: string; text?: string }>;
+  const secondTurn = JSON.parse(messageSnapshots[1]) as Array<{ role: string; text?: string }>;
+  assertEquals(firstTurn.at(-1)?.role, "user", "the required tool is asked as a user turn");
+  assert(
+    firstTurn.at(-1)?.text?.includes("`research_public_web`"),
+    "naming the required tool",
+  );
+  assertEquals(
+    secondTurn.slice(0, firstTurn.length),
+    firstTurn,
+    "a later turn keeps that ask where it was",
+  );
+  assertEquals(
+    providerRequests[1].systemInstruction,
+    providerRequests[0].systemInstruction,
+    "and the system prefix never changes",
   );
   assertEquals(
     store.providerAttempts,

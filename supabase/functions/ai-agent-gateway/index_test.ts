@@ -174,6 +174,8 @@ function options(turn: AgentProviderTurn = {
           fast: { provider: "openai" },
           deep: { provider: "openai" },
           vision: { provider: "openai" },
+          light: { provider: "openai" },
+          frontier: { provider: "openai" },
         },
       }),
       requestServices: (_request: Request) => ({
@@ -402,6 +404,8 @@ Deno.test("approval action dispatches without provider, run store or tool execut
       fast: { provider: "openai" },
       deep: { provider: "openai" },
       vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
     },
   });
   const action = {
@@ -434,6 +438,8 @@ Deno.test("the model picker reads which model answers each role and its price", 
       fast: { provider: "anthropic" },
       deep: { provider: "anthropic" },
       vision: { provider: "anthropic" },
+      light: { provider: "anthropic" },
+      frontier: { provider: "anthropic" },
     },
   });
   const response = await handler(httpRequest({ version: 1, operation: "models" }), setup.value);
@@ -466,6 +472,63 @@ Deno.test("the model picker reads which model answers each role and its price", 
     setup.value,
   );
   assertEquals(extra.status, 400, "the picker request is closed");
+});
+
+Deno.test("the picker v2 lists the four choices, most capable first, and turns accept them", async () => {
+  const setup = options();
+  const modelOf: Record<string, string> = {
+    frontier: "claude-fable-5-2",
+    deep: "claude-opus-5-5",
+    fast: "claude-sonnet-5-5",
+    light: "claude-haiku-5-5",
+    vision: "claude-sonnet-5-5",
+  };
+  setup.value.providerRouter = new AgentProviderRouter({
+    providers: [{
+      id: "anthropic",
+      modelFor: (role) => modelOf[role],
+      generate: () => Promise.reject(new Error("the picker must not call a model")),
+    }],
+    routes: {
+      fast: { provider: "anthropic" },
+      deep: { provider: "anthropic" },
+      vision: { provider: "anthropic" },
+      light: { provider: "anthropic" },
+      frontier: { provider: "anthropic" },
+    },
+  });
+  const response = await handler(httpRequest({ version: 2, operation: "models" }), setup.value);
+  const payload = await response.json();
+  assertEquals(payload.version, 2, "the answer keeps the asked version");
+  assertEquals(
+    payload.models.map((entry: { role: string; model: string }) => `${entry.role}:${entry.model}`),
+    [
+      "frontier:claude-fable-5-2",
+      "deep:claude-opus-5-5",
+      "fast:claude-sonnet-5-5",
+      "light:claude-haiku-5-5",
+    ],
+    "the four choices, most capable first; vision is never a choice",
+  );
+  assertEquals(
+    payload.models[3].inputMicrousdPerMTok,
+    100_000,
+    "Haiku is priced from the one list, at its short-prompt rate",
+  );
+  for (const modelRole of ["light", "frontier"]) {
+    assertEquals(
+      parseGatewayRequest({ ...body(), modelRole }).modelRole,
+      modelRole,
+      `a turn may ask for ${modelRole}`,
+    );
+  }
+  let visionRejected = false;
+  try {
+    parseGatewayRequest({ ...body(), modelRole: "vision" });
+  } catch (_) {
+    visionRejected = true;
+  }
+  assert(visionRejected, "vision is not a choice a turn can ask for");
 });
 
 Deno.test("approval action keeps exact parsing, executor and authority failures closed", async () => {
@@ -574,6 +637,8 @@ Deno.test("gateway returns terminal replay without provider execution", async ()
       fast: { provider: "openai" },
       deep: { provider: "openai" },
       vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
     },
   });
   const response = await handler(httpRequest(body()), setup.value);
@@ -614,6 +679,7 @@ Deno.test("failed, cancelled and timed-out terminal replays keep typed outcomes"
   const cases = [
     ["failed", "provider_unavailable", 502, "provider_unavailable"],
     ["failed", "provider_credit_exhausted", 402, "provider_credit_exhausted"],
+    ["failed", "provider_spend_limit_reached", 402, "provider_spend_limit_reached"],
     ["cancelled", "run_cancelled", 409, "run_cancelled"],
     ["timed_out", "request_timeout", 504, "request_timeout"],
   ] as const;
@@ -670,6 +736,8 @@ Deno.test("provider errors are fixed and sanitized", async () => {
       fast: { provider: "openai" },
       deep: { provider: "openai" },
       vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
     },
   });
   const response = await handler(httpRequest(body()), setup.value);
@@ -694,12 +762,39 @@ Deno.test("an exhausted Claude credit says so instead of asking to retry", async
       fast: { provider: "anthropic" },
       deep: { provider: "anthropic" },
       vision: { provider: "anthropic" },
+      light: { provider: "anthropic" },
+      frontier: { provider: "anthropic" },
     },
   });
   const response = await handler(httpRequest(body()), setup.value);
   const payload = await response.json();
   assertEquals(response.status, 402, "the credit is not a passing failure");
   assertEquals(payload.code, "provider_credit_exhausted", "its own code reaches the app");
+});
+
+Deno.test("a reached monthly spend limit says so instead of asking to retry", async () => {
+  const setup = options();
+  setup.value.providerRouter = new AgentProviderRouter({
+    providers: [{
+      id: "anthropic",
+      modelFor: () => "claude-opus-5-5",
+      generate: () =>
+        Promise.reject(
+          new ProviderError("provider_rejected", 400, false, "spend_limit_reached"),
+        ),
+    }],
+    routes: {
+      fast: { provider: "anthropic" },
+      deep: { provider: "anthropic" },
+      vision: { provider: "anthropic" },
+      light: { provider: "anthropic" },
+      frontier: { provider: "anthropic" },
+    },
+  });
+  const response = await handler(httpRequest(body()), setup.value);
+  const payload = await response.json();
+  assertEquals(response.status, 402, "the cap is not a passing failure");
+  assertEquals(payload.code, "provider_spend_limit_reached", "its own code reaches the app");
 });
 
 Deno.test("client abort is relayed and does not become a provider retry", async () => {
@@ -728,6 +823,8 @@ Deno.test("client abort is relayed and does not become a provider retry", async 
       fast: { provider: "openai" },
       deep: { provider: "openai" },
       vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
     },
   });
   const pending = handler(httpRequest(body(), { signal: client.signal }), setup.value);
@@ -770,6 +867,8 @@ Deno.test("client abort waits for durable cleanup before handler completion", as
       fast: { provider: "openai" },
       deep: { provider: "openai" },
       vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
     },
   });
   let settled = false;

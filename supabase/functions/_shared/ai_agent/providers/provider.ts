@@ -8,6 +8,12 @@ export interface AgentModelProvider {
   generate(request: AgentProviderRequest, signal: AbortSignal): Promise<AgentProviderTurn>;
 }
 
+/// Los dos motivos con que un proveedor dice «se detuvo por plata» (ver
+/// `../../claude_stop.ts`). Van al ledger tal cual (`provider_rejected_400_…`)
+/// y el runtime los convierte en un error propio: ninguno se reintenta.
+export const CREDIT_EXHAUSTED_REASON = "credit_balance_too_low";
+export const SPEND_LIMIT_REASON = "spend_limit_reached";
+
 export class ProviderError extends Error {
   constructor(
     readonly code: "provider_unavailable" | "provider_invalid_response" | "provider_rejected",

@@ -21,6 +21,7 @@
 // caído), la revisión queda fallida con su código para que el ERP lo diga.
 
 import { claudeCostMicrousd } from "./claude_pricing.ts";
+import { claudeErrorFactsFromSdkError, claudeStopFor } from "./claude_stop.ts";
 
 export const CHAT_REVIEW_DEFAULT_MODEL = "claude-opus-5-5";
 export const CHAT_REVIEW_DEFAULT_EFFORT = "high";
@@ -362,6 +363,7 @@ export function chatReviewCostUsd(model: string, usage: ChatReviewUsage): number
 export type ChatReviewErrorCode =
   | "sin_configuracion"
   | "sin_saldo"
+  | "tope_mensual"
   | "clave_invalida"
   | "sin_permiso"
   | "modelo_no_disponible"
@@ -375,16 +377,18 @@ export type ChatReviewErrorCode =
   | "demasiadas_consultas";
 
 /// El código con el que queda una revisión fallida. Sólo mira el estado HTTP y
-/// el tipo de error del proveedor; el texto libre sólo se usa para reconocer
-/// la falta de saldo, que la API informa como 400 con su mensaje.
+/// el tipo de error del proveedor; el texto de la API sólo sirve para
+/// reconocer que Claude se detuvo por plata (`claude_stop.ts`): sin crédito
+/// («sin_saldo») o con el tope del mes alcanzado («tope_mensual»). Hasta el
+/// 2026-12-05 el tope caía en «peticion_invalida» o «limite»: se reintentaba
+/// cada media hora y nadie se enteraba de por qué.
 export function chatReviewErrorCode(error: unknown): ChatReviewErrorCode {
-  const record = error && typeof error === "object" ? error as Record<string, unknown> : {};
-  const status = typeof record.status === "number" ? record.status : undefined;
-  const message = typeof record.message === "string" ? record.message : "";
+  const facts = claudeErrorFactsFromSdkError(error);
+  const status = facts.status ?? undefined;
   if (status === undefined) return "sin_conexion";
-  if (status === 402 || (status === 400 && /credit balance|billing|credits/i.test(message))) {
-    return "sin_saldo";
-  }
+  const stop = claudeStopFor(facts);
+  if (stop === "credit_exhausted") return "sin_saldo";
+  if (stop === "spend_limit_reached") return "tope_mensual";
   if (status === 401) return "clave_invalida";
   if (status === 403) return "sin_permiso";
   if (status === 404) return "modelo_no_disponible";

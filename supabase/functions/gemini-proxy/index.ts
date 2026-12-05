@@ -7,7 +7,12 @@ import {
   UnsupportedGeminiRequest,
   wantsJson,
 } from "./claude_translation.ts";
-import { recordUsage, usageLedgerArgs, type UsageRpc } from "./usage_ledger.ts";
+import { recordStop, recordUsage, usageLedgerArgs, type UsageRpc } from "./usage_ledger.ts";
+import {
+  claudeErrorFactsFromSdkError,
+  type ClaudeStop,
+  claudeStopFor,
+} from "../_shared/claude_stop.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -87,17 +92,33 @@ function scheduleUsage(userId: string, requestedModel: string, message: Record<s
     console.warn("[GEMINI-PROXY] Claude model without a published price; usage not recorded");
     return;
   }
+  const client = ledger();
+  if (!client) return;
+  afterResponse(recordUsage((fn, rpcArgs) => client.rpc(fn, rpcArgs), args));
+}
+
+/// Claude se detuvo por plata: la base avisa al dueño, una vez al día por
+/// motivo, aunque el asistente o los chats ya lo hayan dicho.
+function scheduleStop(userId: string, stop: ClaudeStop) {
+  const client = ledger();
+  if (!client) return;
+  afterResponse(recordStop((fn, rpcArgs) => client.rpc(fn, rpcArgs), userId, stop));
+}
+
+function ledger(): { rpc: UsageRpc } | null {
   const url = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
   if (!url || !serviceKey) {
     console.warn("[GEMINI-PROXY] Usage ledger is not configured");
-    return;
+    return null;
   }
   ledgerClient ??= createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const client = ledgerClient as unknown as { rpc: UsageRpc };
-  const work = recordUsage((fn, rpcArgs) => client.rpc(fn, rpcArgs), args);
+  return ledgerClient as unknown as { rpc: UsageRpc };
+}
+
+function afterResponse(work: Promise<unknown>) {
   const runtime = (globalThis as {
     EdgeRuntime?: { waitUntil?: (work: Promise<unknown>) => void };
   }).EdgeRuntime;
@@ -118,6 +139,17 @@ async function callClaude(body: Record<string, unknown>, userId: string) {
       params as unknown as Parameters<typeof anthropicClient.messages.create>[0],
     );
   } catch (error) {
+    // Sin crédito o con el tope del mes alcanzado no hay reintento que sirva:
+    // se dice con su código y se avisa al dueño. Va sin `upstreamStatus` a
+    // propósito: la app 1.0.73 leía un 402 de arriba como «sin saldo en
+    // Google», y así cae en «La IA no pudo responder» sin reintentar.
+    const stop = claudeStopFor(claudeErrorFactsFromSdkError(error));
+    if (stop) {
+      scheduleStop(userId, stop);
+      throw stop === "credit_exhausted"
+        ? new ProxyError(402, "provider_credit_exhausted", "Claude credit is exhausted")
+        : new ProxyError(402, "provider_spend_limit_reached", "Claude spend limit reached");
+    }
     const upstream = error instanceof Anthropic.APIError && typeof error.status === "number"
       ? error.status
       : 0;

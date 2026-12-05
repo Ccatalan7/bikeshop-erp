@@ -34,8 +34,10 @@ import type {
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
 import {
   AgentProviderRouter,
+  CREDIT_EXHAUSTED_REASON,
   providerAttemptErrorCode,
   ProviderError,
+  SPEND_LIMIT_REASON,
 } from "./providers/provider.ts";
 import type { AgentPricingCatalog } from "./pricing.ts";
 import {
@@ -138,6 +140,20 @@ export function creditExhaustedRuntimeError(): AgentRuntimeError {
     402,
     CREDIT_EXHAUSTED_CODE,
     "Claude credit is exhausted",
+  );
+}
+
+/// El ERP llegó a su tope de gasto del mes (el del espacio «ERP Viñabike» en
+/// la Consola, el de la organización o el del nivel de uso). Tampoco se
+/// reintenta: vuelve el día 1 a las 00:00 UTC o cuando alguien sube el tope
+/// (2026-12-05).
+export const SPEND_LIMIT_CODE = "provider_spend_limit_reached";
+
+export function spendLimitRuntimeError(): AgentRuntimeError {
+  return new AgentRuntimeError(
+    402,
+    SPEND_LIMIT_CODE,
+    "Claude spend limit reached",
   );
 }
 
@@ -289,6 +305,7 @@ export async function executeAgentRun(
     // recibió el rechazo y cerrar el turno es legítimo.
     let supplyRequestAttempted = false;
     let supplyDraftNudged = false;
+    let announcedRequiredTool: string | undefined;
     let inventorySchemaSnapshot: InventorySchemaSnapshot | undefined;
     // `open_list` owns a deterministic acknowledgement. A mixed request such
     // as "open the filtered list and tell me what to inspect first" must keep
@@ -324,18 +341,33 @@ export async function executeAgentRun(
       const providerOutputTokens = groundedTerminal
         ? Math.min(maxOutputTokens, 512)
         : maxOutputTokens;
+      const requiredToolName = publicResearchRequired && !publicResearchDispatched
+        ? PUBLIC_RESEARCH_TOOL_NAME
+        : groundedTerminalRecoveryRequired
+        ? GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME
+        : purchasingDraftMode && toolRounds >= MAX_TOOL_ROUNDS
+        ? PREPARE_SUPPLY_REQUEST_TOOL_NAME
+        : undefined;
+      // **La herramienta exigida se pide con un mensaje que queda en el
+      // historial**, no cambiando las instrucciones del sistema a mitad de la
+      // conversación: los modelos que atan su razonamiento a la conversación
+      // (Fable 5.2 en toda cuenta; Opus y Sonnet 5.5 en las nuevas) rechazan
+      // con un 400 un historial cuyo comienzo cambió, y ese 400 no se
+      // arregla reintentando (2026-12-05).
+      if (requiredToolName && announcedRequiredTool !== requiredToolName) {
+        announcedRequiredTool = requiredToolName;
+        messages.push({
+          role: "user",
+          text: `In this turn you must call the tool \`${requiredToolName}\` ` +
+            "exactly once and no other tool. Do not answer in text.",
+        });
+      }
       const providerRequest: AgentProviderRequest = {
         modelRole: request.modelRole,
         systemInstruction,
         messages,
         tools: groundedTerminal ? [...tools, groundedTerminal] : tools,
-        requiredToolName: publicResearchRequired && !publicResearchDispatched
-          ? PUBLIC_RESEARCH_TOOL_NAME
-          : groundedTerminalRecoveryRequired
-          ? GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME
-          : purchasingDraftMode && toolRounds >= MAX_TOOL_ROUNDS
-          ? PREPARE_SUPPLY_REQUEST_TOOL_NAME
-          : undefined,
+        requiredToolName,
         maxOutputTokens: providerOutputTokens,
         continuationToken,
       };
@@ -1891,6 +1923,9 @@ function terminalReplay(lease: AgentRunLease): AgentGatewayResponse {
   if (lease.terminalErrorCode === CREDIT_EXHAUSTED_CODE) {
     throw creditExhaustedRuntimeError();
   }
+  if (lease.terminalErrorCode === SPEND_LIMIT_CODE) {
+    throw spendLimitRuntimeError();
+  }
   if (
     lease.terminalErrorCode === "provider_unavailable" ||
     lease.terminalErrorCode === "provider_invalid_response" ||
@@ -3242,8 +3277,11 @@ function normalizeRuntimeError(
     }
   }
   if (error instanceof ProviderError) {
-    if (error.upstreamReason === "credit_balance_too_low") {
+    if (error.upstreamReason === CREDIT_EXHAUSTED_REASON) {
       return creditExhaustedRuntimeError();
+    }
+    if (error.upstreamReason === SPEND_LIMIT_REASON) {
+      return spendLimitRuntimeError();
     }
     return new AgentRuntimeError(
       502,

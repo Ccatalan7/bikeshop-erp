@@ -64,6 +64,11 @@ import {
   problemReportNoticeIsNews,
 } from "./problem_report_push.ts";
 import type { ProblemReportNoticeRow } from "./problem_report_push.ts";
+import {
+  buildClaudeStoppedPush,
+  CLAUDE_STOPPED_NOTICE_TYPE,
+  claudeStoppedNoticeIsNews,
+} from "./claude_stopped_push.ts";
 
 interface NotificationPayload {
   type: "INSERT";
@@ -1272,6 +1277,28 @@ async function handleErpNotice(payload: ErpNoticePayload) {
   ) {
     return jsonResponse({ message: "Ignored tenant mismatch" });
   }
+  // Claude se detuvo por plata (sin crédito o con el tope del mes): suena
+  // sólo en el teléfono del dueño, con las palabras del aviso.
+  if (notice.type === CLAUDE_STOPPED_NOTICE_TYPE) {
+    if (!claudeStoppedNoticeIsNews(notice, new Date())) {
+      return jsonResponse({
+        message: "Ignored notice that is not news",
+        notice_id: notice.id,
+      });
+    }
+    const stopped = buildClaudeStoppedPush(notice);
+    if (stopped == null || !notice.recipient_user_id) {
+      return jsonResponse({
+        message: "Ignored notice without a title or a recipient",
+        notice_id: notice.id,
+      });
+    }
+    return await deliverStaffAlert(supabase, notice.tenant_id, stopped, {
+      subject: "Claude stopped",
+      ids: { notice_id: notice.id },
+      recipientIds: [notice.recipient_user_id],
+    });
+  }
   if (!problemReportNoticeIsNews(notice, new Date())) {
     return jsonResponse({
       message: "Ignored notice that is not news",
@@ -1310,7 +1337,8 @@ async function deliverStaffAlert(
       | "Payroll"
       | "Supplier order"
       | "Database"
-      | "Report";
+      | "Report"
+      | "Claude stopped";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];

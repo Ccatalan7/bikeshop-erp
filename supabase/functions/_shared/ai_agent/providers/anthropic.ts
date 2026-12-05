@@ -13,8 +13,15 @@ import {
   logicalModelRoles,
   type StrictJsonSchema,
 } from "../contracts.ts";
-import { type AgentModelProvider, ProviderError, requiredToolNameFor } from "./provider.ts";
+import {
+  type AgentModelProvider,
+  CREDIT_EXHAUSTED_REASON,
+  ProviderError,
+  requiredToolNameFor,
+  SPEND_LIMIT_REASON,
+} from "./provider.ts";
 import { discardProviderBody, readProviderJson } from "./http.ts";
+import { claudeErrorFactsFromBody, claudeStopFor } from "../../claude_stop.ts";
 
 const DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_API_VERSION = "2023-06-01";
@@ -25,6 +32,8 @@ const defaultModels: Readonly<Record<LogicalModelRole, string>> = {
   fast: "claude-sonnet-5",
   deep: "claude-opus-5",
   vision: "claude-sonnet-5",
+  light: "claude-haiku-5-5",
+  frontier: "claude-fable-5-2",
 };
 
 export type AnthropicEffort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -33,6 +42,8 @@ const defaultEffort: Readonly<Record<LogicalModelRole, AnthropicEffort>> = {
   fast: "low",
   deep: "high",
   vision: "medium",
+  light: "medium",
+  frontier: "high",
 };
 
 export interface AnthropicMessagesProviderConfig {
@@ -67,7 +78,8 @@ export function createAnthropicMessagesProvider(
     ...(config.modelByRole ?? defaultModels),
   });
   const allowedModels = new Set(
-    config.allowedModels ?? ["claude-sonnet-5", "claude-opus-5"],
+    config.allowedModels ??
+      ["claude-sonnet-5", "claude-opus-5", "claude-haiku-5-5", "claude-fable-5-2"],
   );
   const effortByRole = Object.freeze({
     ...(config.effortByRole ?? defaultEffort),
@@ -105,23 +117,18 @@ export function createAnthropicMessagesProvider(
         // tokens: la primera pregunta real costó US$0,16 en tres turnos
         // (2026-12-04).
         //
-        // Una herramienta exigida se pide por instrucción, en un bloque
-        // aparte y después de la marca para no romper el caché, y no con
-        // `tool_choice: {type: "tool"}`: obligarla con el pensamiento
-        // encendido lo rechaza la API (400), y los modelos 5.5 siempre.
+        // Una herramienta exigida no se pide con `tool_choice: {type:
+        // "tool"}` (con el pensamiento encendido la API lo rechaza, y en los
+        // modelos 5.5 siempre) ni cambiando este `system`: el runtime la pide
+        // con un mensaje que queda en el historial, porque un comienzo de
+        // conversación que cambia invalida el razonamiento ya hecho
+        // (2026-12-05).
         system: [
           {
             type: "text",
             text: request.systemInstruction,
             cache_control: { type: "ephemeral" },
           },
-          ...(requiredToolName
-            ? [{
-              type: "text",
-              text: `In this turn you must call the tool \`${requiredToolName}\` ` +
-                "exactly once and no other tool. Do not answer in text.",
-            }]
-            : []),
         ],
         messages: anthropicMessages(
           request.messages,
@@ -153,17 +160,23 @@ export function createAnthropicMessagesProvider(
       }
 
       if (!response.ok) {
-        const retryable = response.status === 408 || response.status === 429 ||
-          response.status >= 500;
+        const status = response.status;
         // El cuerpo se lee una sola vez: primero el motivo tipado, después
-        // se descarta el resto.
-        const reason = retryable ? undefined : await anthropicRejectionReason(response);
+        // se descarta el resto. Un 429 también se lee: el tope de gasto del
+        // nivel de uso llega como 429 y reintentarlo no sirve hasta el día 1.
+        const reason = status >= 400 && status < 500 && status !== 408
+          ? await anthropicRejectionReason(response)
+          : undefined;
         await discardProviderBody(response);
+        const stopped = reason === CREDIT_EXHAUSTED_REASON ||
+          reason === SPEND_LIMIT_REASON;
+        const retryable = !stopped &&
+          (status === 408 || status === 429 || status >= 500);
         throw new ProviderError(
           retryable ? "provider_unavailable" : "provider_rejected",
-          response.status,
+          status,
           retryable,
-          reason,
+          retryable ? undefined : reason,
         );
       }
 
@@ -548,18 +561,18 @@ async function anthropicRejectionReason(
   response: Response,
 ): Promise<string | undefined> {
   try {
-    const raw = await response.text();
-    if (raw.length > 8192) return undefined;
-    const parsed = JSON.parse(raw) as {
-      error?: { type?: unknown; message?: unknown };
-    };
-    const type = parsed.error?.type;
+    const facts = claudeErrorFactsFromBody(response.status, await response.text());
+    // Sin crédito o con el tope del mes alcanzado (2026-12-05): el motivo es
+    // el mismo venga del 400, del 402 o del 429 del tope del nivel.
+    const stop = claudeStopFor(facts);
+    if (stop === "credit_exhausted") return CREDIT_EXHAUSTED_REASON;
+    if (stop === "spend_limit_reached") return SPEND_LIMIT_REASON;
+    const type = facts.type;
     if (typeof type !== "string" || !/^[a-z_]{1,40}$/.test(type)) {
       return undefined;
     }
-    const message = typeof parsed.error?.message === "string" ? parsed.error.message : "";
     // En minúsculas: el ledger exige `^[a-z][a-z0-9_]{0,63}$` para el código.
-    if (/credit balance/i.test(message)) return "credit_balance_too_low";
+    const message = facts.message ?? "";
     const field = /^([A-Za-z0-9_.\[\]]{1,60}):/.exec(message)?.[1];
     const reason = field ? field.replace(/[^A-Za-z]+/g, "_") : type;
     return reason.toLowerCase().replace(/^_+|_+$/g, "").slice(0, 40) || undefined;

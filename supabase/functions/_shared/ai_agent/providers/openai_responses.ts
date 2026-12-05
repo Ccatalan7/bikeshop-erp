@@ -47,11 +47,15 @@ export function createOpenAIResponsesProvider(
     fast: DEFAULT_OPENAI_MODEL,
     deep: DEFAULT_OPENAI_MODEL,
     vision: DEFAULT_OPENAI_MODEL,
+    light: DEFAULT_OPENAI_MODEL,
+    frontier: DEFAULT_OPENAI_MODEL,
   };
   const reasoningEffortByRole = config.reasoningEffortByRole ?? {
     fast: "medium",
     deep: "high",
     vision: "medium",
+    light: "medium",
+    frontier: "high",
   };
   assertServerModelConfiguration(modelByRole, allowedModels);
   assertServerReasoningConfiguration(reasoningEffortByRole);

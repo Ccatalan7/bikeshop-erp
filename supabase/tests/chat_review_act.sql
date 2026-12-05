@@ -24,6 +24,10 @@ on conflict (singleton) do nothing;
 insert into public.tenants(id, shop_name) values
   ('9f032800-0000-4000-8000-000000000001', 'Chat Review Act Test'),
   ('9f032800-0000-4000-8000-000000000002', 'Another Shop');
+-- El tope del espacio de la Consola vive junto al crédito (20261205060000).
+insert into public.ai_credit_settings (tenant_id, monthly_credit_microusd, credit_day,
+  workspace_cap_microusd)
+values ('9f032800-0000-4000-8000-000000000001', 200000000, 25, 60000000);
 insert into auth.users(id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
@@ -605,8 +609,8 @@ select public.finish_chat_review(
   '{}'::jsonb, '{}'::jsonb, 'claude-opus-5-5', null, 'sin_saldo');
 select public.chat_review_notify_failure_internal('9f032800-0000-4000-8000-000000000001', 'sin_saldo');
 select is((select count(*)::int || ':' || max(severity) from public.erp_notifications
-            where tenant_id = '9f032800-0000-4000-8000-000000000001' and type = 'chat_review_stopped'),
-  '1:warning', 'running out of balance is announced once a day, not per attempt');
+            where tenant_id = '9f032800-0000-4000-8000-000000000001' and type = 'claude_stopped'),
+  '1:warning', 'running out of balance is announced once a day, not per attempt, as Claude stopped in the whole ERP');
 select set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"9f032800-0000-4000-8000-000000000091"}', true);
 select is((select public.chat_review_overview_v1('9f032800-0000-4000-8000-000000000001')->'failure'->>'code'),

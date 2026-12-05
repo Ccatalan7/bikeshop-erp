@@ -91,6 +91,24 @@ Deno.test("a failed call is filed by status, and a 400 about credits is no balan
   );
   assertEquals(chatReviewErrorCode({ status: 404, message: "model" }), "modelo_no_disponible");
   assertEquals(chatReviewErrorCode({ status: 429, message: "" }), "limite");
+  // El tope del mes no es un límite por minuto: se dice con su nombre.
+  assertEquals(
+    chatReviewErrorCode({
+      status: 400,
+      type: "invalid_request_error",
+      apiMessage: "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+    }),
+    "tope_mensual",
+  );
+  assertEquals(
+    chatReviewErrorCode({
+      status: 429,
+      type: "rate_limit_error",
+      apiMessage: "monthly API usage threshold",
+      errorCode: "enforced_spend_limit_reached",
+    }),
+    "tope_mensual",
+  );
   assertEquals(chatReviewErrorCode({ status: 529, message: "overloaded" }), "proveedor_caido");
   assertEquals(chatReviewErrorCode({ status: 400, message: "bad schema" }), "peticion_invalida");
   assertEquals(chatReviewErrorCode(new Error("fetch failed")), "sin_conexion");

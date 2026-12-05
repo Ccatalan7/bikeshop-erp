@@ -705,7 +705,7 @@ Deno.test("OpenAI reasoning effort is selected server-side from the logical role
   const payloads: Array<Record<string, unknown>> = [];
   const provider = createOpenAIResponsesProvider({
     apiKey: "openai-test-key",
-    reasoningEffortByRole: { fast: "low", deep: "high", vision: "medium" },
+    reasoningEffortByRole: { fast: "low", deep: "high", vision: "medium", light: "medium", frontier: "high" },
     fetchImpl: (_input, init) => {
       payloads.push(JSON.parse(String(init?.body)));
       return Promise.resolve(

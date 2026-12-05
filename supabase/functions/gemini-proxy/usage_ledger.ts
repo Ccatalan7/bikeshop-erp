@@ -70,3 +70,24 @@ export async function recordUsage(rpc: UsageRpc, args: UsageLedgerArgs): Promise
   console.warn("[GEMINI-PROXY] Claude usage was not recorded");
   return false;
 }
+
+/// Claude se detuvo por plata en una tarea del ERP: la base avisa al dueño
+/// (`ai_claude_stopped_v1`, una vez al día por motivo). Anota y nunca lanza:
+/// la persona ya recibe su mensaje con el código.
+export async function recordStop(
+  rpc: UsageRpc,
+  userId: string,
+  stop: "credit_exhausted" | "spend_limit_reached",
+): Promise<boolean> {
+  try {
+    const { error } = await rpc("ai_claude_stopped_v1", {
+      p_user_id: userId,
+      p_stop: stop,
+    });
+    if (!error) return true;
+  } catch (_) {
+    // Cae al aviso de abajo.
+  }
+  console.warn("[GEMINI-PROXY] Claude stop was not recorded");
+  return false;
+}
