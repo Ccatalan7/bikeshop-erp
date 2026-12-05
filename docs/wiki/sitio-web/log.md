@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-05 — corrección — [rendimiento](paginas/rendimiento.md) y [estado](paginas/estado-y-pendientes.md#depende-del-dueño):
+  las reglas de los bloques de la portada, el editor y las guías, y las del carro y el pago, como una hoja por sitio
+  nombrada por su contenido; los scripts del carro y el pago como archivos. Espera «publica la tienda».
 - 2026-12-05 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md),
   [mapa del sistema](paginas/mapa-del-sistema.md) y [estado](paginas/estado-y-pendientes.md#hecho): 25 productos
   cargaban su foto desde el servidor de AliExpress (creados al leer una factura). La base copia ahora toda foto de

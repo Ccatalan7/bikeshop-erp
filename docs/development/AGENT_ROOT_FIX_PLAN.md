@@ -231,13 +231,15 @@ página. Categoría 74,8 → 27,6 KB comprimidos, estilos calculados idénticos.
 Publicado (Cloud Run `storefront-html-00146-htj`): en vivo la categoría
 bajó de ~0,78 a ~0,55 s con la respuesta mínima en ~0,39 s; lo que queda
 es el camino, y la decisión de pagarlo se mira con ese número. Queda de
-raíz, por hacer: (1) los estilos de
-los bloques de la portada y de las páginas del editor (`homePageCss(theme)`
-y sus partes en `website_page_css.dart`: 95 KB, 19 KB comprimidos) con el
-tema metido en cada regla: pasarlo a variables como `headerMenuThemeCss` y
-servirlos como archivo; (2) carro y pago, 23 KB propios; (3) el menú escrito
-dos veces, ancho y teléfono (~6 KB comprimidos). No es brusco: viaja con la
-tienda.
+raíz, por hacer: (1) y (2) **hechos el 2026-12-05, esperan «publica la
+tienda»**: las reglas de los bloques de la portada, el editor y las guías, y
+las del carro y el pago, van como una hoja por sitio nombrada por su
+contenido (`siteStylesheet`; no como variables: sus `@container` salen del
+tema y una variable no puede ir en la condición). Los scripts del carro y del
+pago van como archivos de siempre. Portada 63,2 → 44,2 KB comprimidos, pago
+51,8 → 29,6, guías 43,0 → 24,9, carro 27,3 → 21,7, con el mismo CSS y JS en
+el mismo orden. Queda (3): el menú escrito dos veces, ancho y teléfono
+(~6 KB comprimidos). No es brusco: viaja con la tienda.
 
 **R-14 · `bug_reports` y el formulario «Debug» quedan sin uso (2026-12-04).**
 Sus 4 reportes sin resolver pasaron a `problem_reports` como «espera al

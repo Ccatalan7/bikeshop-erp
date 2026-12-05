@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-home-cart-and-checkout-lighter",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "title": "La portada, el carro y el pago llegan más livianos",
+  "summary": "En vinabike.cl la portada, las guías, el carro y el pago ya no traen en cada visita las mismas reglas y scripts: quedan guardados en el navegador, como los del resto de la tienda. Se ven y funcionan igual que antes.",
+  "items": [
+    "La portada pesa un 30 % menos y las guías un 42 %: las reglas de sus bloques se bajan una vez y sirven para las visitas siguientes.",
+    "El pago pesa un 43 % menos y el carro un 20 %: sus scripts y sus reglas ya vienen guardados en el navegador.",
+    "Lo que el navegador lee es lo mismo y en el mismo orden: la tienda no cambia de aspecto ni de funcionamiento."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/shared_files.dart",
+      "sha256": "0d5d3af0be827cf25de625ec3b6904edfafec46893eff6056665d5a8ee1ca15e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/site_layout.dart",
+      "sha256": "f08430a43862bea9c78aee7717ddbe9118e64a621b3126e22973aaee6ee6892e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "72f8f41e54bf79065037fd5636278ecb8d2ab1a5dfa40fbf3796a297b2b1ea49"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_model.dart",
+      "sha256": "3ee1b8d11ba7c9184cc0f09ce6d698a7f96735de8c5231b1aa213aeedb49d4dc"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "7389c0e5cb6dda21b99d1744bf1f2ca7f2510ce51687d7ba4a2b6bc304258d4b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/guides_index_model.dart",
+      "sha256": "983e28e05ec4c5b824df9377e939aee89e49eb0e6644293ae6f6509d935066aa"
+    },
+    {
+      "path": "services/storefront_html/lib/src/cart_page_view.dart",
+      "sha256": "009190e963f718adf34f259b8a2f9bbea8d69cf7c5ba8aa075a5ecc4ce66af16"
+    },
+    {
+      "path": "services/storefront_html/lib/src/checkout_page_view.dart",
+      "sha256": "2a1fa820db1abf79c0c77beebdc30a33691ec914ab1f73886a5384c6bdb80c51"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_page_view.dart",
+      "sha256": "9bdb1dd40ef7b1e225ba05431155ea9b7c7be3fe0262c9cb394d84d8d2b21ad9"
+    }
+  ]
+}

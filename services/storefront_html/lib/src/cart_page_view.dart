@@ -8,9 +8,9 @@ import 'package:vinabike_public_core/public_store/models/public_commerce_product
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/shared/utils/chilean_utils.dart';
 
-import 'cart_page_css.dart';
 import 'cart_page_model.dart';
 import 'material_icons.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 
 /// Where the cart page asks for its lines (`/carrito/lineas?l=<id>:<q>,…`).
@@ -32,7 +32,7 @@ Component cartPageDocument(PageContext page) {
       description: 'Tu carrito de compras en ${page.shell.storeName}.',
       canonicalUrl: '${page.storeUrl}/carrito',
       indexable: false,
-      styles: cartPageCss(theme),
+      siteStyles: [siteStylesheet('cart', theme)],
     ),
     content: [
       div(
@@ -174,7 +174,7 @@ Component cartPageDocument(PageContext page) {
         ],
       ),
     ],
-    pageScripts: [script(content: cartPageScript)],
+    pageScripts: [sharedScriptTag(page, sharedPageScript('cart-script'))],
   );
 }
 

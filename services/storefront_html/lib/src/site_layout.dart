@@ -61,6 +61,7 @@ class PageMeta {
     this.structuredData = const [],
     this.preloadHeadingFont = false,
     this.styles = '',
+    this.siteStyles = const [],
     this.overlayHeader = false,
     this.overlayHeaderMedia,
   });
@@ -87,6 +88,12 @@ class PageMeta {
   /// The page's own rules after the shared stylesheet: an editor page's
   /// theme colors and its blocks.
   final String styles;
+
+  /// The page's rules that change only with the site's theme, as files
+  /// ([siteStylesheet]): linked after the theme's values and before
+  /// [styles], where they were inline until 2026-12-05, so the cascade is
+  /// the same. The editor's draft carries them inline.
+  final List<SharedFile> siteStyles;
 
   /// The header floats over the page's first block, clear with a dark veil
   /// until the page scrolls 50 px (`_StickyHeaderScaffold` with
@@ -290,9 +297,21 @@ Component sitePage({
             if (meta.overlayHeaderMedia case final media?)
               RawText(floatingHeaderCssAt(media)),
           RawText(SiteFooter.wrapCss(s)),
-          if (meta.styles.isNotEmpty) RawText(meta.styles),
+          if (context.draft)
+            for (final file in meta.siteStyles) RawText(file.text),
+          // After the site's files when there are any: the same order as
+          // when they were all here.
+          if (meta.styles.isNotEmpty &&
+              (context.draft || meta.siteStyles.isEmpty))
+            RawText(meta.styles),
         ],
       ),
+      if (!context.draft && meta.siteStyles.isNotEmpty) ...[
+        for (final file in meta.siteStyles)
+          link(rel: 'stylesheet', href: file.path),
+        if (meta.styles.isNotEmpty)
+          Component.element(tag: 'style', children: [RawText(meta.styles)]),
+      ],
       for (final data in [business, ...meta.structuredData])
         // Escaped by the shared encoder: no «<» can close the script.
         script(
@@ -339,11 +358,16 @@ Component sitePage({
       // Where they ran inline and in the same order, so a page's own scripts
       // after them still find what they set up.
       for (final file in sharedScripts(menus: menus))
-        context.draft ? script(content: file.text) : script(src: file.path),
+        sharedScriptTag(context, file),
       ...pageScripts,
     ]),
   );
 }
+
+/// A shared script where it runs: linked as its file ([SharedFile]), or
+/// inline in the editor's draft, as it was.
+Component sharedScriptTag(PageContext context, SharedFile file) =>
+    context.draft ? script(content: file.text) : script(src: file.path);
 
 /// Sets the cart identity on the body before the page script reads it: the
 /// tenant and `flutter.public_store_cart_v2.<base64url(tenant)>`, the key

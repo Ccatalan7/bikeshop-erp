@@ -5,6 +5,7 @@ import 'package:vinabike_public_core/public_store/seo/storefront_seo_route.dart'
 import 'editor_page_model.dart';
 import 'guide_page.dart';
 import 'public_reads.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 import 'website_page_css.dart';
 
@@ -84,9 +85,8 @@ class GuidesIndexModel {
             ],
           ),
         ],
-        styles:
-            '${homePageCss(theme)}\n${editorPageEmptyCss(theme)}\n'
-            '${guidePageCss(theme)}',
+        siteStyles: [siteStylesheet('blocks', theme)],
+        styles: '${editorPageEmptyCss(theme)}\n${guidePageCss(theme)}',
       ),
     );
   }

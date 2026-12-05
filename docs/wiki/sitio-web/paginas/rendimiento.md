@@ -342,6 +342,28 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   página armada antes del último despliegue) recibe la de hoy con `no-store`,
   nunca una página sin estilos; un nombre desconocido, 404. El borrador del
   editor los lleva en línea: el lienzo lo dibuja lejos de la tienda `[Repo]`.
+- **Lo propio que tampoco cambia, también (2026-12-05).** La portada, las
+  páginas del editor y las guías traían en línea las reglas de sus bloques
+  (`homePageCss`, 95 KB, 18 KB comprimidos), el carro las suyas y su script, y
+  el pago sus reglas y tres scripts (70 KB, 18 KB comprimidos). Los scripts
+  son iguales en todos los sitios y se sumaron a los archivos de siempre
+  (`sharedPageScript`; el buscador de direcciones lo usa también la cuenta).
+  Las reglas dependen del tema, así que son **una hoja por sitio**
+  (`siteStylesheet`: `blocks`, `cart`, `checkout`), nombrada por su
+  contenido: un tema nuevo es un nombre nuevo. Pasarlas a variables, como el
+  menú, no servía: varias de sus consultas `@container` salen del tema, y una
+  variable no puede ir en la condición. Cada servidor recuerda las últimas 24
+  que dibujó. Si le piden una que no dibujó (la página la armó la otra
+  instancia), lee los ajustes del sitio, la dibuja y la entrega:
+  inmutable si coincide, y si el tema cambió entre medio, la de hoy con
+  `no-store`. La hoja va después de los valores del tema y antes del resto
+  de las reglas propias, el mismo orden de cuando estaba todo en línea.
+  Medido el 2026-12-05 con el servidor nuevo corriendo en el Mac contra los
+  datos reales, en KB comprimidos: portada 63,2 → 44,2, guías 43,0 → 24,9,
+  pago 51,8 → 29,6, carro 27,3 → 21,7; `/productos` igual. En las cinco
+  páginas, el CSS y el JS que lee el navegador, en orden, es idéntico al de
+  la tienda en vivo; el carro y el pago se probaron con un producto
+  `[Repo]`.
 - **La página siguiente se adelanta (2026-11-28).** Cada página lleva un
   bloque `speculationrules` (`prefetch`, `moderate`): Chrome, Edge y los
   navegadores de Android hechos sobre ellos piden la página de un enlace
