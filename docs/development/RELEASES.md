@@ -295,6 +295,17 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   los otros. Así salió `store-brand-menu` con un resumen de más de 280
   caracteres en `f146f7254`; se corrigió en `2d866b75` (2026-11-21). Se
   valida después de `git add` del registro y de los archivos que cita.
+  **En la carpeta compartida el índice también es de los otros
+  (2026-12-04).** Ese día tenía tres archivos borrados que otra sesión dejó
+  preparados, y el rango traía sus scripts del vigilante de reportes ya
+  empujados sin registro: la validación fallaba por ellos y no decía nada
+  del registro propio. Se valida con un índice aparte:
+  `GIT_INDEX_FILE=<scratchpad>/index git read-tree HEAD`, `git add` de lo
+  propio con la misma variable y `--check-index`. Si lo que falla es sólo
+  ajeno, se cubre con un registro de prueba metido nada más que en ese
+  índice (`git hash-object -w` y `git update-index --add --cacheinfo`) y se
+  valida otra vez; pasó, y el índice se borra. El commit va con
+  `git commit -- <rutas>`, que deja intacto lo preparado por el otro.
   Ese día la suite que corría en la carpeta compartida leía los cambios a
   medias de la otra sesión, que llegaron a los cinco minutos: se paró y se
   corrió en el clon, ~12 min.

@@ -298,6 +298,14 @@ Flutter sólo podía imitar en el navegador:
 
 ## Trampas
 
+- **Lo que pasa entre el clic y la página nueva no sale en la captura
+  (2026-12-04).** La captura del navegador de Claude espera a que la página
+  nueva cargue, y su «atrás» vuelve a pedir la página en vez de sacarla de
+  memoria. Lo intermedio se lee en la misma ejecución del clic
+  (`dispatchEvent` y las clases enseguida) o se dibuja poniendo las clases a
+  mano (`html.leaving`, `data-going`) para capturarlo; la vuelta desde
+  memoria se prueba con `dispatchEvent(new PageTransitionEvent('pageshow',
+  {persisted: true}))` `[Repo]`.
 - Rutas con `#`: Google no las resuelve `[GSC]`.
 - Cambiar el slug de un producto o categoría sin alias: se pierde la URL que
   Google tenía.
