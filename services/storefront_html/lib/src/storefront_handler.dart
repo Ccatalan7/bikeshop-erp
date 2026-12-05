@@ -48,6 +48,7 @@ import 'product_page_model.dart';
 import 'product_page_view.dart';
 import 'public_reads.dart';
 import 'search_suggestions.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 import 'storefront_config.dart';
 import 'storefront_shell.dart';
@@ -196,6 +197,9 @@ Handler storefrontHandler({
       return Response(405, headers: {'allow': 'GET, HEAD'});
     }
     if (path == '/healthz') return Response.ok('ok');
+    if (path.startsWith(sharedFilePrefix)) {
+      return sharedFileResponse(request, path);
+    }
     // What a browser or a crawler asks without reading the page's icons.
     if (path == '/favicon.ico') {
       return Response(

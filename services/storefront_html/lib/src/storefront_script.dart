@@ -1139,6 +1139,44 @@ const storefrontScript = r'''
     if (event.key === 'Escape') closeSheets();
   });
 
+  // A click that takes the page elsewhere shows it at once: the link stays
+  // marked (`data-going`) and, from 120 ms on, a bar runs along the window's
+  // top (`html.leaving`) until the next page is drawn. Until 2026-12-04
+  // nothing moved: the wide menu closed onto the page being left, which
+  // stayed a second and a half as if the click had missed (dueño: «ese tipo
+  // de navegación está súper rara»). Asked on the window, after every
+  // other handler: a click one of them keeps from leaving marks nothing.
+  var going = null, goingTimer = 0;
+  function leaves(event, link) {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+    if (!link || !link.href || link.hasAttribute('download')) return false;
+    if (link.target && link.target !== '_self') return false;
+    if (link.origin !== location.origin) return false;
+    // An anchor in this same page moves it, it does not leave it.
+    var here = location.href.split('#')[0];
+    return !(link.href.indexOf('#') !== -1 && link.href.split('#')[0] === here);
+  }
+  window.vinabikeLeaves = leaves;
+  function stay() {
+    clearTimeout(goingTimer);
+    document.documentElement.classList.remove('leaving');
+    if (going) going.removeAttribute('data-going');
+    going = null;
+  }
+  window.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('a[href]');
+    if (!link || !leaves(event, link)) return;
+    stay();
+    going = link;
+    link.setAttribute('data-going', '');
+    document.documentElement.classList.add('leaving');
+    // A link that leaves no page behind (a file, an answer without one)
+    // lets go after a while.
+    goingTimer = setTimeout(stay, 8000);
+  });
+  // Back to this page from the browser's memory: as it was before the click.
+  window.addEventListener('pageshow', stay);
+
   // Same classification as Ga4CommerceEvents.contactMethodFor.
   function contactMethod(href) {
     var url;

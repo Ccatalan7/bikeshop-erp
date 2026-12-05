@@ -7,12 +7,12 @@
   "platforms": [
     "web"
   ],
-  "title": "Marcas en el buscador de la tienda",
-  "summary": "En vinabike.cl el buscador muestra, bajo las categorías, las marcas de lo encontrado con su logo, y la marca escrita lleva a todos sus productos. «rock shox» ya no se busca como «lock shoe».",
+  "title": "Marcas en el buscador y páginas más livianas",
+  "summary": "En vinabike.cl el buscador muestra las marcas de lo encontrado con su logo y ya no cambia «rock shox» por otras palabras. Las páginas del catálogo pesan un tercio, y al elegir en el menú se ve que la página nueva viene en camino.",
   "items": [
-    "Bajo «Categorías», «Marcas» con el logo de cada una: la marca que se escribe lleva a todos sus productos.",
-    "Una marca escrita separada o junta («rock shox», «royalbaby») ya no se cambia por otras palabras.",
-    "Sin resultados, la caja dice lo que se escribió, y categorías y marcas respetan «Incluir agotados»."
+    "Bajo «Categorías», «Marcas» con el logo de cada una; una marca escrita separada o junta («rock shox») lleva a todos sus productos.",
+    "Sin resultados, la caja dice lo que se escribió, y categorías y marcas respetan «Incluir agotados».",
+    "Al elegir en el menú, el enlace queda marcado y una barra arriba avisa hasta que llega la página; las del catálogo pesan un tercio de lo que pesaban."
   ],
   "evidence": [
     {
@@ -33,7 +33,7 @@
     },
     {
       "path": "services/storefront_html/lib/src/storefront_handler.dart",
-      "sha256": "92f288ad5161131c084b7e87706031d0452722772125c4ca45efbf90189bbcf1"
+      "sha256": "c93137e55e2d237a8a3e6f45ce82691a81e42786c1ef2ad0da688b6a26fdac70"
     },
     {
       "path": "supabase/migrations/20261204233000_catalog_search_keeps_what_it_finds.sql",
@@ -42,6 +42,30 @@
     {
       "path": "supabase/migrations/20261204234000_public_search_brand_counts.sql",
       "sha256": "045115fd5b809e141c22096a723eadaff2e03e0a7e7516b681776b961f4237d6"
+    },
+    {
+      "path": "services/storefront_html/lib/src/shared_files.dart",
+      "sha256": "2de4dec9cd0532188cdff10645530fc95b827bc51a441f07a64c351682f5ce19"
+    },
+    {
+      "path": "services/storefront_html/lib/src/site_layout.dart",
+      "sha256": "bbe3bc33e76c3b85fc54fea2246ae05bfd6fbdaeaa8c1882885e227a46fd729b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_css.dart",
+      "sha256": "ab0e328dfca240fc14ba17e0a7e15360c79b972f626c984b30fb1a204ff544c8"
+    },
+    {
+      "path": "services/storefront_html/lib/src/mega_menu_view.dart",
+      "sha256": "7f0e5d807060360c4c5a82306297e61fb4430f497d5e309eef288385836d0651"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_script.dart",
+      "sha256": "cd0b5c16d4ce86bfda08b6cf729f2a24a1f2ff90b9ae3d21a7419587c36814ba"
+    },
+    {
+      "path": "services/storefront_html/pubspec.yaml",
+      "sha256": "5dc0d40cce692ce0101beed5bae6773d973c3a736d3bc5e77f589d654cf1a9f2"
     }
   ]
 }

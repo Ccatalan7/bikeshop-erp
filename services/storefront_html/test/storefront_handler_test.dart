@@ -937,11 +937,44 @@ Future<String> _html({
   Map<String, dynamic>? shell,
   Map<String, dynamic>? page,
   StorefrontConfig config = _config,
-}) async => (await _get(
-  _FakeReads(page: page ?? _page(), shell: shell),
-  _canonical(),
-  config: config,
-)).readAsString();
+}) async => _withSharedFiles(
+  await (await _get(
+    _FakeReads(page: page ?? _page(), shell: shell),
+    _canonical(),
+    config: config,
+  )).readAsString(),
+);
+
+/// [html] as the browser has it: each file it links under `/_a/` (the rules
+/// and scripts every page shares, `shared_files.dart`) asked of the same
+/// server and put where its tag is, as pages carried them until 2026-12-04.
+/// Each must come back whole and kept for a year.
+Future<String> _withSharedFiles(String html) async {
+  final tags = RegExp(
+    r'<link [^>]*href="(/_a/[^"]+\.css)"[^>]*>'
+    r'|<script [^>]*src="(/_a/[^"]+\.js)"[^>]*></script>',
+  );
+  final whole = StringBuffer();
+  var at = 0;
+  for (final tag in tags.allMatches(html)) {
+    final css = tag.group(1);
+    final path = css ?? tag.group(2)!;
+    final response = await _get(_FakeReads(), path);
+    expect(response.statusCode, 200, reason: path);
+    expect(
+      response.headers['cache-control'],
+      'public, max-age=31536000, immutable',
+      reason: path,
+    );
+    final text = await response.readAsString();
+    whole
+      ..write(html.substring(at, tag.start))
+      ..write(css != null ? '<style>$text</style>' : '<script>$text</script>');
+    at = tag.end;
+  }
+  return (whole..write(html.substring(at))).toString();
+}
+
 void main() {
   setUpAll(Jaspr.initializeApp);
 
@@ -967,7 +1000,7 @@ void main() {
         (_FakeReads(), '/cotizacion'),
         (_FakeReads(), '/cuenta'),
       ])
-        await (await _get(reads, path)).readAsString(),
+        await _withSharedFiles(await (await _get(reads, path)).readAsString()),
     ];
     final clashes = <String>{};
     for (final html in pages) {
@@ -1002,6 +1035,111 @@ void main() {
       }
     }
     expect(clashes, isEmpty);
+  });
+
+  // Until 2026-12-04 every page carried the store's rules and scripts
+  // inline: 200 of a category page's 391 KB, brought again on every click
+  // through the menu.
+  group('the files every page shares', () {
+    Future<(String, List<String>, List<String>)> linked(String path) async {
+      final html = await (await _get(_FakeReads(), path)).readAsString();
+      List<String> found(String pattern) => [
+        for (final m in RegExp(pattern).allMatches(html)) m.group(1)!,
+      ];
+      return (
+        html,
+        found(r'<link href="(/_a/[^"]+)" rel="stylesheet"/>'),
+        found(r'<script src="(/_a/[^"]+)"></script>'),
+      );
+    }
+
+    test('a page links the store\'s rules and scripts, keeps the theme\'s '
+        'values and its own, and the browser keeps each file a year', () async {
+      for (final path in ['/', '/productos', _canonical(), '/carrito']) {
+        final (html, sheets, scripts) = await linked(path);
+        expect(sheets, hasLength(1), reason: path);
+        expect(sheets.single, matches(r'^/_a/store\.[0-9a-f]{16}\.css$'));
+        expect(scripts, [
+          matches(r'^/_a/store-script\.[0-9a-f]{16}\.js$'),
+          matches(r'^/_a/search-script\.[0-9a-f]{16}\.js$'),
+        ], reason: path);
+        // The theme's values, which change from one site to another.
+        expect(html, contains(':root{--primary:'), reason: path);
+        // What the files hold is not in the page.
+        expect(html, isNot(contains('.top{position:sticky')), reason: path);
+        expect(html, isNot(contains("classList.add('js')")), reason: path);
+        // The stylesheet comes before the page's own rules, which may
+        // override it; the scripts before the page's, which use them.
+        expect(html.indexOf(sheets.single), lessThan(html.indexOf('<style')));
+        expect(
+          html.indexOf('document.body.dataset.tenant'),
+          lessThan(html.indexOf(scripts.first)),
+        );
+        final inline = RegExp(
+          r'<(style|script)>([\s\S]*?)</\1>',
+        ).allMatches(html).fold<int>(0, (sum, m) => sum + m.group(2)!.length);
+        // What a click through the catalog brings besides the page itself:
+        // about 1.8 KB here, with the measurement's script up to 6 KB. The
+        // cart and the checkout still carry their own rules (23 KB).
+        if (path != '/carrito') {
+          expect(inline, lessThan(8 * 1024), reason: path);
+        }
+      }
+      final (_, sheets, scripts) = await linked('/productos');
+      for (final path in [...sheets, ...scripts]) {
+        final plain = await _get(_FakeReads(), path);
+        expect(plain.statusCode, 200, reason: path);
+        expect(
+          plain.headers['cache-control'],
+          'public, max-age=31536000, immutable',
+        );
+        expect(
+          plain.headers['content-type'],
+          path.endsWith('.css')
+              ? 'text/css; charset=utf-8'
+              : 'text/javascript; charset=utf-8',
+        );
+        final text = await plain.readAsString();
+        final zipped = await _get(
+          _FakeReads(),
+          path,
+          headers: {'accept-encoding': 'gzip, deflate, br'},
+        );
+        expect(zipped.headers['content-encoding'], 'gzip');
+        final bytes = await zipped.read().expand((chunk) => chunk).toList();
+        expect(utf8.decode(gzip.decode(bytes)), text);
+        expect(bytes.length, lessThan(text.length ~/ 3), reason: path);
+      }
+    });
+
+    test('a version the server no longer has gets today\'s file, kept by no '
+        'one; a name it never had gets nothing', () async {
+      final (_, sheets, scripts) = await linked('/productos');
+      for (final path in [sheets.single, scripts.first]) {
+        final old = path.replaceFirst(
+          RegExp(r'\.[0-9a-f]{16}\.'),
+          '.0123456789abcdef.',
+        );
+        final response = await _get(_FakeReads(), old);
+        expect(response.statusCode, 200, reason: old);
+        expect(response.headers['cache-control'], 'no-store');
+        expect(
+          await response.readAsString(),
+          await (await _get(_FakeReads(), path)).readAsString(),
+        );
+      }
+      for (final path in [
+        '/_a/otro.0123456789abcdef.css',
+        '/_a/store.0123456789abcdef.js',
+        '/_a/store-script.0123456789abcdef.css',
+        '/_a/store.css',
+        '/_a/',
+      ]) {
+        final response = await _get(_FakeReads(), path);
+        expect(response.statusCode, 404, reason: path);
+        expect(response.headers['cache-control'], 'no-store', reason: path);
+      }
+    });
   });
 
   test(
@@ -1637,15 +1775,17 @@ void main() {
     // returns it: the current size and color are read from the model's
     // variants (2026-11-20: a fixture with options on the row hid that the
     // live page marked no size and crossed them all out).
-    Future<String> pageOf(Map<String, dynamic> row) async => (await _get(
-      _FakeReads(
-        page: {
-          ..._page(product: {...row}..remove('options')),
-          'model': model,
-        },
-      ),
-      path(row),
-    )).readAsString();
+    Future<String> pageOf(Map<String, dynamic> row) async => _withSharedFiles(
+      await (await _get(
+        _FakeReads(
+          page: {
+            ..._page(product: {...row}..remove('options')),
+            'model': model,
+          },
+        ),
+        path(row),
+      )).readAsString(),
+    );
 
     test('the selector links each value to its own page', () async {
       final html = await pageOf(bnSm);
@@ -1869,10 +2009,12 @@ void main() {
         'https://example.invalid/h911-3.jpg',
       ],
     };
-    Future<String> pageOf(Map<String, dynamic> row) async => (await _get(
-      _FakeReads(page: _page(product: row)),
-      _canonical(row),
-    )).readAsString();
+    Future<String> pageOf(Map<String, dynamic> row) async => _withSharedFiles(
+      await (await _get(
+        _FakeReads(page: _page(product: row)),
+        _canonical(row),
+      )).readAsString(),
+    );
 
     test(
       'every photo is a slide; only the first comes with the page',
@@ -2621,7 +2763,9 @@ void main() {
     // each `[data-list-id]` shown and `select_item` for a card opened.
     test('each card carries what Google Analytics counts of it, in its '
         'list', () async {
-      final html = await (await _get(reads(), '/productos')).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(reads(), '/productos')).readAsString(),
+      );
       final preview = Platform.environment['GA_PREVIEW_OUT'];
       if (preview != null) File(preview).writeAsStringSync(html);
       expect(html, contains('data-list-id="productos"'));
@@ -4205,14 +4349,16 @@ void main() {
     // counts, named by the title its editor shows.
     test('each slide carries what Google Analytics counts of it as a '
         'promotion', () async {
-      final html = await (await _get(
-        _FakeReads(
-          homeRow: home(blocks),
-          shell: shell,
-          products: [_product(), second],
-        ),
-        '/',
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(
+            homeRow: home(blocks),
+            shell: shell,
+            products: [_product(), second],
+          ),
+          '/',
+        )).readAsString(),
+      );
       expect(html, contains('data-promo-id="taller-de-bicicletas"'));
       expect(html, contains('data-promo-name="Taller de bicicletas"'));
       expect(html, contains('data-promo-slot="carrusel_1"'));
@@ -7281,7 +7427,7 @@ void main() {
     test('the form is the same for everyone, never indexed, with the store\'s '
         'payment methods and pickup point', () async {
       final response = await _get(_FakeReads(payments: both), '/checkout');
-      final html = await response.readAsString();
+      final html = await _withSharedFiles(await response.readAsString());
 
       expect(response.statusCode, 200);
       expect(html, contains('<meta name="robots" content="noindex,follow"'));
@@ -7511,7 +7657,7 @@ void main() {
         _FakeReads(shell: transferShell()),
         '/pedido/$order',
       );
-      final html = await response.readAsString();
+      final html = await _withSharedFiles(await response.readAsString());
 
       expect(response.statusCode, 200);
       expect(html, contains('<meta name="robots" content="noindex,follow"'));
@@ -7868,6 +8014,57 @@ void main() {
       );
     });
 
+    // 2026-12-04: a click on «Volantes» closed the panel onto «Cadenas»,
+    // which stayed a second and a half as if the click had missed.
+    test('a link that leaves for another page keeps the panel open with the '
+        'link marked and a bar along the top until the page comes; back '
+        'from memory the page is as before the click', () async {
+      final html = await _html(shell: wideMenu());
+      // Decided on the window, after every other handler.
+      expect(
+        html,
+        contains("window.addEventListener('click', function (event) {"),
+      );
+      expect(html, contains('window.vinabikeLeaves = leaves;'));
+      expect(html, contains("link.setAttribute('data-going', '');"));
+      expect(
+        html,
+        contains("document.documentElement.classList.add('leaving');"),
+      );
+      expect(html, contains("window.addEventListener('pageshow', stay);"));
+      expect(html, contains('goingTimer = setTimeout(stay, 8000);'));
+      // Not for a new tab, a file, another site or an anchor in the page.
+      expect(html, contains('event.metaKey || event.ctrlKey'));
+      expect(html, contains("link.hasAttribute('download')"));
+      expect(html, contains('link.origin !== location.origin'));
+      // The panel stays while leaving, and closes on any other link.
+      final click = html.substring(
+        html.indexOf("panel.addEventListener('click'"),
+        html.indexOf("item.addEventListener('keydown'"),
+      );
+      expect(
+        click.indexOf('window.vinabikeLeaves(event, link)) return;'),
+        lessThan(click.indexOf('forceClose();')),
+      );
+      expect(
+        html,
+        contains("document.documentElement.classList.contains('leaving')"),
+      );
+      expect(html, contains('html.leaving body::before{'));
+      expect(html, contains('animation:vb-going 1.1s .12s'));
+      expect(html, contains('.mega-brand[data-going]{'));
+      expect(
+        html,
+        contains('.menu-sheet :is(a.pm-row,.pm-brand)[data-going]{'),
+      );
+      expect(
+        html,
+        contains(
+          '@media (prefers-reduced-motion:reduce){html.leaving body::before{',
+        ),
+      );
+    });
+
     test('the help card takes the editor\'s words, answers by the chat '
         'without WhatsApp, and hides when the editor turns it off', () async {
       final shell = wideMenu();
@@ -7957,16 +8154,17 @@ void main() {
       expect(menu, contains('<li class="has-drop" data-drop>'));
       expect(menu, contains('VER TODO COMPONENTES'));
       expect(menu, isNot(contains('mega-branch')));
-      final plain = await (await _get(
-        _FakeReads(),
-        '/productos',
-      )).readAsString();
+      final plain = await _withSharedFiles(
+        await (await _get(_FakeReads(), '/productos')).readAsString(),
+      );
       expect(plain, isNot(contains('.mega{')));
       expect(plain, isNot(contains('[data-mega]')));
-      final withMenu = await (await _get(
-        _FakeReads(shell: wideMenu()),
-        '/productos',
-      )).readAsString();
+      final withMenu = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(shell: wideMenu()),
+          '/productos',
+        )).readAsString(),
+      );
       expect(withMenu, contains('.mega{'));
       expect(withMenu, contains("querySelectorAll('[data-mega]')"));
     });
@@ -8022,10 +8220,12 @@ void main() {
           'logo_url': 'https://img.example/shimano.webp',
         },
       ];
-      final html = await (await _get(
-        _FakeReads(shell: shell),
-        '/productos',
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(shell: shell),
+          '/productos',
+        )).readAsString(),
+      );
       final start = html.indexOf('<nav class="menu"');
       final menu = html.substring(
         start,
@@ -8183,12 +8383,43 @@ void main() {
       }
     });
 
-    test('a desktop menu longer than the bar turns the header compact, as '
-        'under 1080 px, instead of running under the tools', () async {
+    test('the menus\' rules come in the shared file and their colors in '
+        'the page, so one file serves every site', () async {
       final html = await (await _get(
         _FakeReads(shell: wideMenu()),
         '/productos',
       )).readAsString();
+      expect(
+        html,
+        matches(
+          RegExp(
+            r'<link href="/_a/store-menu(-light)?\.[0-9a-f]{16}\.css" '
+            r'rel="stylesheet"/>',
+          ),
+        ),
+      );
+      expect(
+        html,
+        matches(RegExp(r'<script src="/_a/menu-script\.[0-9a-f]{16}\.js">')),
+      );
+      expect(html, contains(':root{--hm-surface:'));
+      expect(html, isNot(contains('.mega{')));
+      final whole = await _withSharedFiles(html);
+      expect(
+        whole,
+        contains('.top.mega-open{background-color:var(--hm-surface)}'),
+      );
+      expect(whole, isNot(contains(r'${')));
+    });
+
+    test('a desktop menu longer than the bar turns the header compact, as '
+        'under 1080 px, instead of running under the tools', () async {
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(shell: wideMenu()),
+          '/productos',
+        )).readAsString(),
+      );
       final start = html.indexOf('<header');
       final header = html.substring(start, html.indexOf('</header>', start));
       // Measured while the page is parsed, inside the header.
@@ -9095,6 +9326,21 @@ void main() {
         expect(code, 400, reason: path);
         expect(refused, {'state': 'invalid'}, reason: path);
       }
+    });
+
+    test('the draft carries the rules and scripts every page shares inline: '
+        'the canvas draws it away from the store', () async {
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'path': '/pagina/Nosotros',
+        'page': {'slug': 'nosotros', 'title': 'Nosotros'},
+        'blocks': [hero('b1', 'Quiénes somos')],
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      expect(html, isNot(contains('/_a/')));
+      expect(html, contains('.top{position:sticky;top:0;z-index:10;'));
+      expect(html, contains("document.documentElement.classList.add('js')"));
+      expect(html, contains(':root{--primary:'));
     });
 
     test('without a session the body is never read', () async {
@@ -12102,10 +12348,12 @@ void main() {
         'whatsapp': '+56 9 9835 7797',
         'product_visibility_stock_policy': 'available_only',
       };
-      final html = await (await _get(
-        _FakeReads(shell: shell),
-        '/productos?q=rueditas',
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(shell: shell),
+          '/productos?q=rueditas',
+        )).readAsString(),
+      );
       expect(html, contains('data-search-miss="rueditas"'));
       expect(html, contains('No encontramos «rueditas»'));
       expect(html, contains(PublicProductQuestion.notFoundLead));
@@ -12361,28 +12609,30 @@ void main() {
       expect(brands[1]['initials'], 'RM');
       // A word that only joins others names no brand: «con» is not
       // Continental, which would then hide the others.
-      final joined = jsonDecode(
-        await (await _get(
-          _SearchReads(
-            products: products,
-            facets: const [
-              {
-                'facet_key': 'brand',
-                'value_id': suntour,
-                'value_label': 'Continental',
-                'item_count': 4,
-              },
-              {
-                'facet_key': 'brand',
-                'value_id': rockShox,
-                'value_label': 'Maxxis',
-                'item_count': 6,
-              },
-            ],
-          ),
-          '/buscar?q=neumatico%20con%20camara',
-        )).readAsString(),
-      ) as Map;
+      final joined =
+          jsonDecode(
+                await (await _get(
+                  _SearchReads(
+                    products: products,
+                    facets: const [
+                      {
+                        'facet_key': 'brand',
+                        'value_id': suntour,
+                        'value_label': 'Continental',
+                        'item_count': 4,
+                      },
+                      {
+                        'facet_key': 'brand',
+                        'value_id': rockShox,
+                        'value_label': 'Maxxis',
+                        'item_count': 6,
+                      },
+                    ],
+                  ),
+                  '/buscar?q=neumatico%20con%20camara',
+                )).readAsString(),
+              )
+              as Map;
       expect((joined['brands'] as List).map((b) => b['name']), [
         'Maxxis',
         'Continental',
@@ -12575,10 +12825,12 @@ void main() {
 
     test('every page carries the box; without JavaScript the magnifier is '
         'still the catalog search', () async {
-      final html = await (await _get(
-        _FakeReads(page: _page()),
-        _canonical(),
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(page: _page()),
+          _canonical(),
+        )).readAsString(),
+      );
       expect(
         html,
         contains(
@@ -12607,11 +12859,13 @@ void main() {
         publishableKey: 'test',
         searchOrigin: 'https://storefront-html.example.run.app',
       );
-      final html = await (await _get(
-        _FakeReads(page: _page()),
-        _canonical(),
-        config: direct,
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(page: _page()),
+          _canonical(),
+          config: direct,
+        )).readAsString(),
+      );
       expect(
         html,
         contains('data-api="https://storefront-html.example.run.app"'),
@@ -12704,7 +12958,9 @@ void main() {
               as Map;
       expect(plain.containsKey('fixed'), isFalse);
 
-      final html = await (await _get(reads, '/')).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(reads, '/')).readAsString(),
+      );
       expect(html, contains('Resultados para «<b>'));
       expect(html, contains('var q = d.fixed || d.q'));
     });
@@ -12767,7 +13023,9 @@ void main() {
       expect(listed.containsKey('agotados'), isFalse);
       expect(full.catalogRequests.where((r) => r.includeOutOfStock), isEmpty);
 
-      final html = await (await _get(reads, '/')).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(reads, '/')).readAsString(),
+      );
       expect(html, contains('con stock hoy'));
       expect(html, contains('Ver también '));
       // A search only the workshop answers leads to all its services.
@@ -12779,7 +13037,9 @@ void main() {
 
     test('the box marks a decimal whole, with a comma as its point, and a '
         'number only where one starts', () async {
-      final html = await (await _get(_FakeReads(), '/')).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(_FakeReads(), '/')).readAsString(),
+      );
       expect(
         html,
         contains(
@@ -12813,7 +13073,9 @@ void main() {
 
     test('the box says it is looking, asks a failed search once more, and '
         'then says so with a way to try again', () async {
-      final html = await (await _get(_FakeReads(), '/')).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(_FakeReads(), '/')).readAsString(),
+      );
       expect(html, contains('else if (!near && shown === null) waiting(q);'));
       expect(html, contains('Buscando «'));
       expect(html, contains('failed[key] = true;'));
@@ -13464,9 +13726,7 @@ void main() {
   // now takes its turn (`MachineTurns`) and is not built at all while the
   // database is strained (`DatabaseStrain`).
   group('a program takes its turn', () {
-    const crawler = {
-      'user-agent': 'crwl/0.1 (+https://example.org/crwl)',
-    };
+    const crawler = {'user-agent': 'crwl/0.1 (+https://example.org/crwl)'};
     const person = {
       'user-agent':
           'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like '

@@ -36,7 +36,27 @@ String floatingHeaderCssAt(String media) =>
 /// phase 2 moves the editor canvas to this renderer, so they follow the
 /// Flutter store's: white header with uppercase navigation, slate footer
 /// (`PublicStoreTheme.textPrimary`), the catalog's navy hero band.
+///
+/// The theme's values ([storefrontThemeCss]) and the rules that read them
+/// ([storefrontRulesCss]) together; a public page carries only the values and
+/// links the rules as a file the browser keeps (`shared_files.dart`).
 String storefrontCss({
+  required String primary,
+  required String accent,
+  required String headingFont,
+  required String bodyFont,
+  String onSurface = 'rgb(0 0 0 / .867)',
+  String onSurfaceVariant = 'rgb(61.2 61.2 61.2 / .899)',
+  String outlineVariant = '#d7d7d7',
+  bool lightMenuSurface = true,
+}) =>
+    '${storefrontRulesCss(lightMenuSurface: lightMenuSurface)}\n'
+    '${storefrontThemeCss(primary: primary, accent: accent, headingFont: headingFont, bodyFont: bodyFont, onSurface: onSurface, onSurfaceVariant: onSurfaceVariant, outlineVariant: outlineVariant)}';
+
+/// The editor's theme as the custom properties [storefrontRulesCss] reads:
+/// the only part of the store's stylesheet that changes from one site to
+/// another, so a page carries it inline.
+String storefrontThemeCss({
   required String primary,
   required String accent,
   required String headingFont,
@@ -46,9 +66,16 @@ String storefrontCss({
   String onSurface = 'rgb(0 0 0 / .867)',
   String onSurfaceVariant = 'rgb(61.2 61.2 61.2 / .899)',
   String outlineVariant = '#d7d7d7',
-  // White words on an open wide menu's surface (`HeaderMenuPalette`).
-  bool lightMenuSurface = true,
-}) {
+}) =>
+    ':root{--primary:$primary;--accent:$accent;--sheet-on:$onSurface;'
+    '--sheet-onv:$onSurfaceVariant;--sheet-line:$outlineVariant;'
+    '--head:"$headingFont","Arial Narrow",Arial,sans-serif;'
+    '--body:"$bodyFont","Segoe UI",Roboto,Arial,sans-serif}';
+
+/// The store's rules, the same on every site but for the header's words on
+/// an open wide menu: white on a dark surface ([lightMenuSurface], from
+/// `HeaderMenuPalette`).
+String storefrontRulesCss({required bool lightMenuSurface}) {
   // The header with white words: clear over the home's first block, or
   // painted with a dark menu surface.
   final light = lightMenuSurface
@@ -56,8 +83,7 @@ String storefrontCss({
       : '.top.over.clear:not(.mega-open)';
   return '''
 ${storefrontFontFacesCss()}
-:root{--primary:$primary;--accent:$accent;--sheet-on:$onSurface;--sheet-onv:$onSurfaceVariant;--sheet-line:$outlineVariant;--ink:#1e293b;--on-variant:#475569;--outline-variant:#cbd5e1;--chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");--muted:#5b6b7f;--faint:#94a3b8;--line:#e2e8f0;--soft:#f4f6f9;--ok:#15803d;--bad:#b42318;--foot:#1e293b;--r:14px;--c-line:#e8e2d8;--c-2nd:#666d7a;--c-muted:#93989f;--c-soft:#f6f6f6;--c-ok:#10b981;
---head:"$headingFont","Arial Narrow",Arial,sans-serif;--body:"$bodyFont","Segoe UI",Roboto,Arial,sans-serif}
+:root{--ink:#1e293b;--on-variant:#475569;--outline-variant:#cbd5e1;--chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");--muted:#5b6b7f;--faint:#94a3b8;--line:#e2e8f0;--soft:#f4f6f9;--ok:#15803d;--bad:#b42318;--foot:#1e293b;--r:14px;--c-line:#e8e2d8;--c-2nd:#666d7a;--c-muted:#93989f;--c-soft:#f6f6f6;--c-ok:#10b981}
 /* Flutter's own font, Roboto 400 as its engine loads it from Google, for
    the texts Flutter draws without a family (a button's bare TextStyle);
    Chrome does not embolden it, so its bold is a stroke of Skia's fake-bold
@@ -618,6 +644,15 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .chat-fab{position:fixed;right:20px;bottom:20px;z-index:9;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:#000;color:#fff;box-shadow:0 3px 5px -1px rgba(0,0,0,.2),0 6px 10px rgba(0,0,0,.14),0 1px 18px rgba(0,0,0,.12)}
 .chat-fab:hover{background:#2a2a2a}
 .mark-note{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;max-width:calc(100% - 32px);padding:12px 16px;border-radius:10px;background:#1f2328;color:#fff;font:500 14px/1.4 var(--body);box-shadow:0 6px 24px rgba(0,0,0,.25);text-align:center}
+/* Leaving for another page (`leaving` in the store's script): from 120 ms
+   on, so a page that comes at once never shows it, a bar in the theme's
+   accent runs along the window's top, over the header and the phone's
+   menu, until the next page is drawn; the link clicked stays marked. */
+html.leaving{cursor:progress}
+html.leaving body::before{content:"";position:fixed;top:0;left:0;z-index:100;width:40%;height:3px;border-radius:0 3px 3px 0;background:var(--accent);pointer-events:none;animation:vb-going 1.1s .12s cubic-bezier(.4,0,.2,1) infinite both}
+@keyframes vb-going{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.menu-sheet :is(a.pm-row,.pm-brand)[data-going]{background:color-mix(in srgb,var(--sheet-on) 8%,transparent)}
+@media (prefers-reduced-motion:reduce){html.leaving body::before{width:100%;animation:vb-fade .2s .12s both}}
 .holding{min-height:100vh;display:grid;place-content:center;gap:8px;padding:24px;text-align:center}
 .notfound{padding-block:72px 96px;max-width:640px}.notfound h1{margin:0 0 12px;font:400 32px/1.15 var(--head);text-transform:uppercase;color:var(--ink)}.notfound p{color:var(--muted)}
 .notfound a.primary-link{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;text-decoration:none}

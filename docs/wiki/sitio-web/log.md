@@ -4,6 +4,13 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-04 — corrección — [rendimiento](paginas/rendimiento.md#lo-que-se-midió-en-vivo) y
+  [rutas y navegación](paginas/rutas-y-navegacion.md#menús-y-destinos): del menú ancho de «Cadenas» a «Volantes»
+  el dueño veía cerrarse el panel y la página vieja un segundo y medio. Medido: una respuesta mínima del mismo
+  servidor por vinabike.cl tarda 0,36 s y la categoría (guardada) 0,75 s; 49 de sus 75 KB comprimidos eran las
+  mismas reglas y scripts en cada página `[Prod 2026-12-04]`. Ahora son archivos en `/_a/` que el navegador guarda
+  un año (categoría 27,6 KB, estilos calculados idénticos a producción) y el clic se nota: panel abierto con el
+  enlace marcado y una barra arriba hasta que llega la página. En el código; espera publicar la tienda.
 - 2026-12-04 — corrección — [catálogo](paginas/catalogo-y-fichas.md#búsqueda): publicada la caja con «Marcas»
   (Cloud Run `storefront-html-00145-llx`, «Sí, publica» del dueño). En vivo: «rock shox» → RockShox 17 y «weinmann» →
   Weinmann 9 con su logo, escritorio y teléfono; con «Incluir agotados», «Llantas 18» y «Weinmann 18» llevan a las 18

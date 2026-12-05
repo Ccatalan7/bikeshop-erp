@@ -208,6 +208,27 @@ hoy reciben 410 y siguen sin ellas); (3) el camino opcional de Gemini de
 `scripts/releases/generate_release_notes.mjs` (sólo corría con una llave que
 no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
 
+**R-13 · Cada página de la tienda traía las mismas reglas y scripts
+(2026-12-04; arreglado en el código, espera publicar).** El dueño, por el
+menú ancho de «Cadenas» a «Volantes»: «¿por qué tan lento?». Medido desde
+su Mac: por vinabike.cl una respuesta mínima del mismo servidor llega en
+0,36 s y la categoría guardada (0–38 ms en el servidor) en 0,75 s, porque
+Hosting espera el cuerpo entero; 49 de sus 75 KB comprimidos eran las mismas
+reglas y scripts en cada página. Lo que se proponía el 2026-11-28 era pagar
+un camino más corto (balanceador ~US$18 al mes o Cloudflare): el desperdicio
+iba primero. Arreglo: `services/storefront_html/lib/src/shared_files.dart`
+sirve las reglas y los scripts como archivos con nombre por contenido que el
+navegador guarda un año; los valores del tema van como variables en la
+página. Categoría 74,8 → 27,6 KB comprimidos, estilos calculados idénticos.
+Falta: publicar la tienda (su palabra), medir el clic en vivo y volver a
+mirar el camino con ese número. Queda de raíz, por hacer: (1) los estilos de
+los bloques de la portada y de las páginas del editor (`homePageCss(theme)`
+y sus partes en `website_page_css.dart`: 95 KB, 19 KB comprimidos) con el
+tema metido en cada regla: pasarlo a variables como `headerMenuThemeCss` y
+servirlos como archivo; (2) carro y pago, 23 KB propios; (3) el menú escrito
+dos veces, ancho y teléfono (~6 KB comprimidos). No es brusco: viaja con la
+tienda.
+
 ### Cerrado
 
 - 2026-12-04 · La corrección del buscador juzgaba una palabra con una regla

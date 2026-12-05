@@ -2,9 +2,9 @@
 titulo: Rendimiento y carga
 resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra contenido antes de Flutter, el borde, las imágenes y cómo se mide contra las Core Web Vitals
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
-archivos: [services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
+archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-12-03
+revisado: 2026-12-04
 ---
 
 # Rendimiento y carga
@@ -261,6 +261,26 @@ siguiente con el puntero sobre el enlace:
   Seattle) antes de mandar el primer byte. Para un cliente en Chile cada ida
   y vuelta son ~50 ms `[Prod 2026-11-28]`.
 
+**Cada página trae sólo lo suyo (2026-12-04; en el código, se publica con la
+palabra del dueño).** El dueño, pasando por el menú ancho de «Cadenas» a
+«Volantes»: «¿por qué se demora tanto en cambiar de uno a otro?». Medido ese
+día desde su Mac por vinabike.cl: una respuesta mínima del mismo servidor
+llega en 0,35–0,43 s y la categoría, guardada (0–38 ms en el servidor), en
+0,70–0,86 s; Fastly espera a Hosting 250–300 ms por la mínima y 560–640 ms por
+la página. La diferencia es el cuerpo que Hosting espera entero. De sus
+391 KB (74,8 KB comprimidos), 200 KB (49 KB comprimidos) eran las mismas
+reglas y scripts en cada página: 99,7 KB de estilos (78 de la tienda, 9 del
+menú, 12 del buscador) y 104 KB de scripts (70 de la tienda, 24 del buscador,
+10 del menú) `[Prod 2026-12-04]`. Desde ese día van como archivos con nombre
+por contenido ([Borde y datos](#borde-y-datos)): el navegador los guarda un
+año y el CDN de Hosting los entrega cerca; en la página quedan los valores
+del tema y lo propio de la página. Contra el servidor local con los datos de
+producción, la categoría pasa de 74,8 a 27,6 KB comprimidos (−63 %) y la
+portada de 109 a 63 KB; los estilos calculados de 29 a 37 grupos de elementos
+por página (encabezado, menú y su panel, filtros, tarjetas, ficha, pie, menú
+del teléfono) dan idénticos a producción, en escritorio y en teléfono `[Repo
+2026-12-04]`. El tiempo del clic se mide en vivo después de publicar.
+
 ## Borde y datos
 
 - **Las páginas se guardan armadas (2026-11-28).** `PageCopies` guarda la
@@ -303,6 +323,19 @@ siguiente con el puntero sobre el enlace:
   cuatro. Una persona nunca espera en el turno de los programas, tampoco
   cuando pide la misma página que uno de ellos tiene en cola. Cloud Run corre
   dos instancias como mucho: cada una manda sus propias lecturas `[Repo]`.
+- **Lo que se repite viaja una vez (2026-12-04).** `shared_files.dart` sirve
+  en `/_a/<nombre>.<16 cifras del SHA-256>.css|js`, comprimido de antemano y
+  con `public, max-age=31536000, immutable`, la hoja de la tienda (cuatro
+  variantes: con o sin menú ancho, y con palabras blancas o no sobre el menú
+  abierto) y tres scripts: tienda, buscador y menú, tres archivos como eran
+  tres elementos, así uno que falla no detiene a los otros. Van donde iban y
+  en el mismo orden, así los scripts propios de la página encuentran lo que
+  preparan. Los colores y fuentes del tema van en la página como variables
+  (`storefrontThemeCss`, `headerMenuThemeCss`): por eso un mismo archivo
+  sirve a cualquier sitio. Una versión que el servidor ya no tiene (una
+  página armada antes del último despliegue) recibe la de hoy con `no-store`,
+  nunca una página sin estilos; un nombre desconocido, 404. El borrador del
+  editor los lleva en línea: el lienzo lo dibuja lejos de la tienda `[Repo]`.
 - **La página siguiente se adelanta (2026-11-28).** Cada página lleva un
   bloque `speculationrules` (`prefetch`, `moderate`): Chrome, Edge y los
   navegadores de Android hechos sobre ellos piden la página de un enlace
@@ -397,6 +430,20 @@ igual que CI, antes de subir.
 
 ## Trampas
 
+- **jaspr sangra cada línea de un `RawText` (2026-12-04).** El script de la
+  tienda pesaba 70 KB en la página contra 62 KB en el código: 8 KB de
+  espacios en cada visita. Un archivo de `/_a/` va tal cual `[Repo]`.
+- **Un valor del tema no entra a un archivo compartido.** El archivo es el
+  mismo para todos los sitios: un color o una fuente del editor va como
+  variable en la página y la regla lo lee con `var()`. `headerMenuRulesCss`
+  es `const`, así Dart no deja meterle uno; las reglas de la tienda reciben
+  sólo `lightMenuSurface`, que es una de sus variantes `[Repo]`.
+- **Lo que todavía pesa en cada página (2026-12-04).** Los estilos de los
+  bloques de la portada y de las páginas del editor (`homePageCss(theme)` y
+  sus partes: 95 KB, 19 KB comprimidos, con el tema metido en cada regla),
+  los propios del carro y del pago (23 KB) y el menú escrito dos veces,
+  ancho y teléfono (~6 KB comprimidos) `[Repo 2026-12-04]`. Siguen en
+  [estado](estado-y-pendientes.md) y en el plan de raíz (R-13).
 - **Una lectura que la base corta le cuesta más que una que contesta
   (2026-12-03).** Una ficha son ~200 ms de base; cortada a los 3 s de `anon`
   son 3 s, quince veces más, y encima el rastreador la pide de nuevo. Un
@@ -570,6 +617,11 @@ igual que CI, antes de subir.
 - Medición en el sitio: evento GA4 `store_ready` con `load_ms` y `load_bucket`
   ([medicion](medicion.md)).
 - Borde: `cloudflare-worker/`. Presupuesto: `scripts/check_storefront_bundle_budget.sh`.
+- Archivos compartidos: `SharedFile`, `sharedStylesheet`, `sharedScripts` y
+  `sharedFileResponse` en `services/storefront_html/lib/src/shared_files.dart`;
+  los valores del tema en `storefrontThemeCss` (`storefront_css.dart`) y
+  `headerMenuThemeCss` (`mega_menu_view.dart`); una página leída como la arma
+  el navegador, `_withSharedFiles` en `test/storefront_handler_test.dart`.
 - Páginas guardadas: `PageCopies` y `pageCopyKey` en
   `services/storefront_html/lib/src/page_copies.dart`; `_keptPage` en
   `storefront_handler.dart` dice qué rutas se guardan y

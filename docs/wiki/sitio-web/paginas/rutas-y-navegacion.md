@@ -2,9 +2,9 @@
 titulo: Rutas, redirecciones y navegación
 resumen: cada URL pública de vinabike.cl, cuáles indexa Google, las redirecciones de URL viejas, el 404 y los menús
 fuentes: [repositorio, google-search-central]
-archivos: [lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart]
+archivos: [services/storefront_html/lib/src/storefront_script.dart, lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart]
 tablas: [website_navigation, website_pages, product_categories, product_url_aliases, product_brands]
-revisado: 2026-11-21
+revisado: 2026-12-04
 ---
 
 # Rutas, redirecciones y navegación
@@ -180,6 +180,20 @@ Flutter sólo podía imitar en el navegador:
   Inicio y Fin. Todas las secciones ocupan la misma celda, así el panel no
   salta de alto. Tienda HTML (`mega_menu_view.dart`) y lienzo Flutter
   (`mega_menu.dart`) dibujan lo mismo `[Repo]`.
+- **Un clic que lleva a otra página se nota al tiro (2026-12-04).** El menú
+  ancho se cerraba con el clic y dejaba a la vista la página que se dejaba,
+  hasta un segundo y medio, como si el clic no hubiera pasado (dueño: «ese
+  tipo de navegación está súper rara»). Ahora el panel queda abierto con el
+  enlace subrayado y, desde los 120 ms, una barra del color de acento corre
+  por el borde de arriba de la ventana hasta que llega la página
+  (`html.leaving` y `data-going`, en el script de la tienda; la decide el
+  último que escucha el clic, así uno que lo detiene no marca nada). En el
+  teléfono la fila tocada queda sombreada y la barra pasa sobre el menú. Vale
+  para cualquier enlace del sitio, también las tarjetas. No cuenta una
+  pestaña nueva (⌘, Ctrl, Mayús o la rueda), una descarga, otro sitio ni un
+  ancla de la misma página; volviendo con «atrás» la página queda como antes
+  del clic, y si en 8 s no llegó otra, se suelta. Con «reducir movimiento»
+  la barra no corre: aparece quieta `[Repo]`.
 - **Colores del panel**: una sola regla en el núcleo, `HeaderMenuPalette`
   (`header_menu_surface_color`, `header_menu_rail_color`): vacío o
   transparente es el fondo del tema, el riel es ese fondo con 2,5 % del texto, y

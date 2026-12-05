@@ -20,9 +20,9 @@ import 'package:vinabike_public_core/shared/models/public_product_visibility_pol
 import 'material_icons.dart';
 import 'mega_menu_view.dart';
 import 'search_overlay_view.dart';
+import 'shared_files.dart';
 import 'storefront_css.dart';
 import 'storefront_fonts.dart';
-import 'storefront_script.dart';
 import 'storefront_shell.dart';
 
 /// The brand's square icon Hosting serves from `web/icons` (192 px).
@@ -183,6 +183,10 @@ Component sitePage({
   final menus = s
       .menuFor(MenuLocation.header, mobile: false, storeUrl: context.storeUrl)
       .any((item) => item.children.any((c) => c.isVisible && c.showOnDesktop));
+  final stylesheet = sharedStylesheet(
+    lightMenuSurface: menuColors.surfaceLight,
+    menus: menus,
+  );
   final business = _businessNode(context);
   return Document(
     lang: 'es-CL',
@@ -263,11 +267,15 @@ Component sitePage({
             'fetchpriority': 'high',
           },
         ),
+      // The rules every page shares, as a file the browser keeps
+      // ([SharedFile]); the editor's draft carries them inline, as it did.
+      if (!context.draft) link(rel: 'stylesheet', href: stylesheet.path),
       Component.element(
         tag: 'style',
         children: [
+          if (context.draft) RawText(stylesheet.text),
           RawText(
-            storefrontCss(
+            storefrontThemeCss(
               primary: s.primaryColor,
               accent: s.accentColor,
               headingFont: s.headingFont,
@@ -275,14 +283,12 @@ Component sitePage({
               onSurface: roles.onSurface.css,
               onSurfaceVariant: roles.onSurfaceVariant.css,
               outlineVariant: roles.outlineVariant.css,
-              lightMenuSurface: menuColors.surfaceLight,
             ),
           ),
+          if (menus) RawText(headerMenuThemeCss(menuColors)),
           if (meta.overlayHeader)
             if (meta.overlayHeaderMedia case final media?)
               RawText(floatingHeaderCssAt(media)),
-          if (menus) RawText(headerMenuCss(menuColors)),
-          const RawText(searchOverlayCss),
           RawText(SiteFooter.wrapCss(s)),
           if (meta.styles.isNotEmpty) RawText(meta.styles),
         ],
@@ -330,9 +336,10 @@ Component sitePage({
         [RawText(materialIcon(mdChat))],
       ),
       script(content: _bodyData(context)),
-      script(content: storefrontScript),
-      script(content: searchOverlayScript),
-      if (menus) script(content: headerMenuScript),
+      // Where they ran inline and in the same order, so a page's own scripts
+      // after them still find what they set up.
+      for (final file in sharedScripts(menus: menus))
+        context.draft ? script(content: file.text) : script(src: file.path),
       ...pageScripts,
     ]),
   );
