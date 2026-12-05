@@ -289,6 +289,17 @@ decisión del dueño, no se hace solo.
 
 ### Cerrado
 
+- 2026-12-05 · Una parte de la revisión de integridad que se colgaba no
+  dejaba rastro: GitHub la cortaba a los 45 minutos y el registro de
+  `flutter test --machine`, en un temporal que se borra al salir, se perdía
+  antes del resumen. Así se cayó la publicación de Mac y Android de la 1.0.76
+  sin que fallara ninguna prueba (la misma parte tardó 17 minutos en la
+  revisión de la web) → `run_flutter_test_gate.sh` corre la suite en segundo
+  plano y, al recibir la señal del corte, nombra las pruebas que empezaron y
+  no terminaron, con archivo y línea. Probado cortándola con SIGTERM y SIGINT
+  sobre un `flutter` que se cuelga a propósito. Lo que sigue: la próxima vez
+  que una parte se corte, arreglar la prueba que nombre.
+
 - 2026-12-05 · El asistente contestaba de una vez al final: la app mostraba
   una barra gris hasta tener la respuesta entera, medio minuto sin saber qué
   pasaba cuando buscaba en internet (parte del «super bumpy», el dueño) →

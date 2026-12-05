@@ -47,6 +47,25 @@ intacto y publica el mismo commit (`macos-v1.0.67-588`). La causa se lee con
 `gh api repos/<repo>/check-runs/<job-id>/annotations`; el resumen del
 publicador dice sólo «unavailable from GitHub jobs API».
 
+**Una parte de la revisión cortada por tiempo frena Mac y Android aunque
+ninguna prueba falle (2026-12-05, 1.0.76).** La parte 0 del «ERP Integrity
+Gate» al que se ató la versión pasó de su límite de 45 minutos (las otras
+tres tardaron 17, y la misma parte de la revisión de la web, 17 también):
+GitHub la canceló con «The job has exceeded the maximum execution time of
+45m0s», el run quedó `cancelled` y los dos publicadores se negaron a subir
+(«Verify the successful exact-SHA integrity run live»). La web, con su propia
+revisión, ya estaba en vivo. No se prepara otra versión: `gh run rerun <run>
+--failed` repite sólo la parte cortada como intento 2 del mismo run,
+`qualify_erp_update.mjs --prepared-state auto --dispatch-only` ata la versión
+a ese intento («attempt 2») y se vuelven a lanzar los dos publicadores con el
+mismo `--prepared-state auto`. Antes de ese día el corte no dejaba ni el
+nombre de la prueba colgada: el registro `--machine` vivía en un temporal que
+se borraba y la cancelación llegaba antes del resumen. Ahora
+`run_flutter_test_gate.sh` corre `flutter test` en segundo plano y, al recibir
+la señal, imprime «STILL RUNNING: <prueba>» con su archivo y línea
+(`test/unit/flutter_test_gate_cancellation_test.dart`). Si vuelve a pasar,
+esa prueba es lo que se arregla.
+
 **Storefront correction, 2026-10-01:** when a storefront push fails its gate,
 a subsequent fix confined to tests/docs does not trigger its `paths` filter.
 Read the live version before reporting delivery; the daily rebuild is pending
