@@ -2652,7 +2652,7 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
           maximumValue: 100,
         }]));
       }
-      if (name === "assistant_analyze_sales_period_v1") {
+      if (name === "assistant_analyze_sales_period_v2") {
         return Promise.resolve(envelope([{
           basis: "collected",
           startDate: "2026-08-03",
@@ -2675,6 +2675,11 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
           topCustomerAmount: 100000,
           topCustomerInvoiceCount: 2,
           topCustomers: "María Soto 100.000 (2) · Juan Pérez 75.000 (1)",
+          // La otra base del período viaja junta desde el 2026-12-05.
+          otherBasis: "issued",
+          otherBasisInvoiceCount: 2,
+          otherBasisEventCount: 2,
+          otherBasisTotalAmount: 210000,
         }]));
       }
       if (name === "assistant_prepare_diagnosis_update_v1") {
@@ -2805,7 +2810,7 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
   assertEquals(calls.map((call) => call.name), [
     "assistant_get_workshop_job_context_v1",
     "assistant_inspect_diagnosis_schema_v1",
-    "assistant_analyze_sales_period_v1",
+    "assistant_analyze_sales_period_v2",
     "assistant_prepare_diagnosis_update_v1",
     "assistant_prepare_workshop_item_v1",
   ], "only fixed workshop RPCs are reachable");
