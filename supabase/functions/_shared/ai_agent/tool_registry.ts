@@ -1448,7 +1448,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "analyze_sales_period",
-      "Calcula sobre un intervalo inclusivo de fechas del negocio cuántas facturas se emitieron o recibieron cobros, el monto total, la factura de mayor monto Y el desglose por cliente del período: cuántos clientes distintos, quién encabeza con su monto y número de facturas, y el top 5 en topCustomers. Con eso responde también «quién me compró más», «mi mejor cliente del mes» o cualquier ranking por cliente: no hace falta ninguna otra herramienta ni declarar que falta una. collected usa eventos reales de sales_payments y cuenta facturas distintas; no infiere cobro desde el estado de la factura.",
+      "Calcula sobre un intervalo inclusivo de fechas del negocio cuántas facturas se emitieron o recibieron cobros, el monto total, la factura de mayor monto Y el desglose por cliente del período: cuántos clientes distintos, quién encabeza con su monto y número de facturas, y el top 5 en topCustomers. Con eso responde también «quién me compró más», «mi mejor cliente del mes» o cualquier ranking por cliente: no hace falta ninguna otra herramienta ni declarar que falta una. collected usa eventos reales de sales_payments y cuenta facturas distintas; no infiere cobro desde el estado de la factura. Trae además la otra base del mismo período (otherBasis, otherBasisInvoiceCount, otherBasisEventCount, otherBasisTotalAmount): lo cobrado si pediste lo emitido, y al revés.",
       salesPeriodSchema,
       salesRead,
     ),

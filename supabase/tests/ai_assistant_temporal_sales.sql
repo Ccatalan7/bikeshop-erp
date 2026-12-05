@@ -2,9 +2,12 @@ begin;
 
 select no_plan();
 
-select has_function('public', 'assistant_analyze_sales_period_v1', array[
+select has_function('public', 'assistant_analyze_sales_period_v2', array[
   'text','text','text','text','text','text'
 ], 'typed temporal sales analysis exists');
+select hasnt_function('public', 'assistant_analyze_sales_period_v1', array[
+  'text','text','text','text','text','text'
+], 'the one-basis v1 is retired');
 select has_function('public', 'assistant_analyze_cash_and_receivables_v2',
   array['text','integer'], 'bounded cash and receivables v2 exists');
 select ok((select function.prosecdef
@@ -16,17 +19,17 @@ select ok((select function.prosecdef
     from pg_proc function
     join pg_namespace namespace on namespace.oid = function.pronamespace
     where namespace.nspname = 'public'
-      and function.proname = 'assistant_analyze_sales_period_v1'),
+      and function.proname = 'assistant_analyze_sales_period_v2'),
   'temporal analysis is a bounded stable security-definer read');
 select ok(
   has_function_privilege('authenticated',
-    'public.assistant_analyze_sales_period_v1(text,text,text,text,text,text)',
+    'public.assistant_analyze_sales_period_v2(text,text,text,text,text,text)',
     'EXECUTE')
   and not has_function_privilege('anon',
-    'public.assistant_analyze_sales_period_v1(text,text,text,text,text,text)',
+    'public.assistant_analyze_sales_period_v2(text,text,text,text,text,text)',
     'EXECUTE')
   and not has_function_privilege('service_role',
-    'public.assistant_analyze_sales_period_v1(text,text,text,text,text,text)',
+    'public.assistant_analyze_sales_period_v2(text,text,text,text,text,text)',
     'EXECUTE'),
   'temporal analysis is callable only with an authenticated user JWT');
 select ok((select pg_get_functiondef(function.oid) like all(array[
@@ -38,7 +41,7 @@ select ok((select pg_get_functiondef(function.oid) like all(array[
     from pg_proc function
     join pg_namespace namespace on namespace.oid = function.pronamespace
     where namespace.nspname = 'public'
-      and function.proname = 'assistant_analyze_sales_period_v1'),
+      and function.proname = 'assistant_analyze_sales_period_v2'),
   'relative periods use tenant time and distinguish payment events from invoices');
 select ok((select pg_get_functiondef(function.oid) like all(array[
       '%v_business_date := (statement_timestamp() at time zone v_timezone)::date%',
@@ -161,16 +164,27 @@ alter table public.sales_payments enable trigger user;
 
 create temp table collected_last_week(payload jsonb);
 create temp table issued_last_week(payload jsonb);
-grant insert, select on collected_last_week, issued_last_week to authenticated;
+create temp table issued_payment_only_day(payload jsonb);
+grant insert, select on collected_last_week, issued_last_week,
+  issued_payment_only_day to authenticated;
+create temp table payment_only_day as
+select (date_trunc('week', (statement_timestamp() at time zone 'America/Santiago'))::date
+  - 3)::text as payment_day;
+grant select on payment_only_day to authenticated;
 
 set local role authenticated;
 insert into collected_last_week
-select public.assistant_analyze_sales_period_v1(
+select public.assistant_analyze_sales_period_v2(
   'collected', 'relative', 'last_week', null, null, 'any'
 );
 insert into issued_last_week
-select public.assistant_analyze_sales_period_v1(
+select public.assistant_analyze_sales_period_v2(
   'issued', 'relative', 'last_week', null, null, 'any'
+);
+insert into issued_payment_only_day
+select public.assistant_analyze_sales_period_v2(
+  'issued', 'absolute', null, (select payment_day from payment_only_day),
+  (select payment_day from payment_only_day), 'any'
 );
 
 select is((select payload#>>'{items,0,invoiceCount}'
@@ -197,13 +211,30 @@ select is((select payload#>>'{items,0,invoiceCount}'
 select is((select payload#>>'{items,0,highestInvoiceNumber}'
     from issued_last_week), 'FV-LAST-C',
   'issued analysis identifies the largest invoice issued in the period');
+select is((select payload#>>'{items,0,otherBasis}' || ' ' ||
+      (payload#>>'{items,0,otherBasisInvoiceCount}') || ' ' ||
+      (payload#>>'{items,0,otherBasisEventCount}') || ' ' ||
+      (payload#>>'{items,0,otherBasisTotalAmount}')
+    from issued_last_week), 'collected 2 3 160000.00',
+  'what was issued comes with what was collected in the same period');
+select is((select payload#>>'{items,0,otherBasis}' || ' ' ||
+      (payload#>>'{items,0,otherBasisInvoiceCount}') || ' ' ||
+      (payload#>>'{items,0,otherBasisTotalAmount}')
+    from collected_last_week), 'issued 3 440000.00',
+  'what was collected comes with what was issued in the same period');
+select is((select (payload#>>'{items,0,invoiceCount}') || ' ' ||
+      (payload#>>'{items,0,totalAmount}') || ' / ' ||
+      (payload#>>'{items,0,otherBasisInvoiceCount}') || ' ' ||
+      (payload#>>'{items,0,otherBasisTotalAmount}')
+    from issued_payment_only_day), '0 0 / 1 10000.00',
+  'a day without invoices but with a payment is not a day without sales');
 select throws_ok(
-  $$select public.assistant_analyze_sales_period_v1(
+  $$select public.assistant_analyze_sales_period_v2(
     'issued', 'relative', 'last_week', '2026-01-01', null, 'any')$$,
   '22023', 'Invalid AI tool arguments',
   'relative and absolute date inputs cannot be mixed');
 select throws_ok(
-  $$select public.assistant_analyze_sales_period_v1(
+  $$select public.assistant_analyze_sales_period_v2(
     'issued', 'absolute', null, '2026-02-01', '2025-02-01', 'any')$$,
   '22023', 'Invalid AI tool arguments',
   'reversed absolute ranges fail closed');

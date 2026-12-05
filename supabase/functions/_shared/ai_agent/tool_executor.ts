@@ -462,7 +462,8 @@ const toolContracts = {
     maxItems: 9,
   },
   analyze_sales_period: {
-    rpc: "assistant_analyze_sales_period_v1",
+    // v2 (2026-12-05): trae también la otra base del período, `otherBasis*`.
+    rpc: "assistant_analyze_sales_period_v2",
     parameters: (args: JsonObject) => ({
       p_basis: args.basis,
       p_range_mode: args.rangeMode,
@@ -490,6 +491,10 @@ const toolContracts = {
       "topCustomers",
       "highestInvoiceTotal",
       "highestPeriodAmount",
+      "otherBasis",
+      "otherBasisInvoiceCount",
+      "otherBasisEventCount",
+      "otherBasisTotalAmount",
     ],
     maxItems: 1,
   },
@@ -2763,7 +2768,15 @@ function validateSalesPeriod(result: AgentToolResultEnvelope, args: JsonObject):
     !(item.highestInvoiceTotal === null || finiteNumber(item.highestInvoiceTotal)) ||
     !(item.highestPeriodAmount === null || finiteNumber(item.highestPeriodAmount)) ||
     ((item.invoiceCount as number) === 0) !== (item.highestInvoiceId === null) ||
-    ((item.highestInvoiceId === null) !== (item.highestInvoiceNumber === null))
+    ((item.highestInvoiceId === null) !== (item.highestInvoiceNumber === null)) ||
+    !["issued", "collected"].includes(String(item.otherBasis)) ||
+    item.otherBasis === item.basis ||
+    !Number.isSafeInteger(item.otherBasisInvoiceCount) ||
+    (item.otherBasisInvoiceCount as number) < 0 ||
+    !Number.isSafeInteger(item.otherBasisEventCount) ||
+    (item.otherBasisEventCount as number) < 0 ||
+    !finiteNumber(item.otherBasisTotalAmount) ||
+    (item.otherBasisTotalAmount as number) < 0
   ) throw new Error("invalid sales period");
 }
 
