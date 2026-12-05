@@ -2029,8 +2029,12 @@ Las preguntas temporales tampoco se resuelven filtrando texto en Flutter.
 `analyze_sales_period` convierte intervalos como `last_week` usando el timezone
 del tenant y separa `issued` de `collected`: el segundo cuenta facturas distintas
 y eventos reales no eliminados de `sales_payments`, además del monto y la
-factura principal del período. La tarjeta de mayor factura sólo recibe el UUID
-server-owned que devolvió esa lectura.
+factura principal del período. Desde el 2026-12-05 (v2) trae también la otra
+base del mismo período (`otherBasis*`): en este negocio lo facturado y lo
+cobrado difieren casi todos los días, y un día puede no tener ninguna factura
+y sí cobros de trabajos facturados antes. «¿Cuánto vendimos?» se contesta con
+las dos cifras; elegir una dejaba al asistente diciendo «$0». La tarjeta de
+mayor factura sólo recibe el UUID server-owned que devolvió esa lectura.
 
 `research_public_web` usa un adaptador público aislado, sin sesión ERP, prompt
 libre ni datos internos. Producción usa desde el 2026-12-05 la búsqueda web de

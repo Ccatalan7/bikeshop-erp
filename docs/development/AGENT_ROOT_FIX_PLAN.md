@@ -321,6 +321,16 @@ decisión del dueño, no se hace solo.
   `aliexpress_sku_reservation_key_test`, y
   `test/unit/source_files_are_text_test.dart` impide que vuelva.
 
+- 2026-12-05 · «¿Cuánto vendimos ayer?» contestaba «$0»: la herramienta de
+  ventas del asistente calculaba una sola base, la que eligiera el modelo, y
+  eligió lo emitido. El 4-dic no se emitió ninguna factura y se cobraron
+  $76.000 en cuatro pagos de trabajos facturados entre el 26-nov y el 3-dic;
+  del 24-nov al 4-dic las dos cifras difieren casi todos los días → la v2 de
+  `assistant_analyze_sales_period` trae siempre la otra base del período
+  (`20261205090000`; la v1 se retiró en `20261205093000`) y la instrucción
+  del asistente pide nombrar las dos cuando la pregunta no dice cuál. Probado
+  en vivo: «Cobrado: $76.000 en 4 pagos. Facturado: $0».
+
 - 2026-12-05 · Al sacar Gemini (2026-12-04) se apagó la búsqueda en internet
   del asistente sin reemplazo. El dueño lo encontró al día siguiente con
   «según reddit, ¿cuál es la mejor forma de prevenir un pinchazo?» y un

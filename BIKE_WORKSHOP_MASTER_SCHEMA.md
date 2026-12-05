@@ -9399,6 +9399,8 @@ lógica correcta la decide quien conoce el dominio y los datos.
   cálculo de período y la misma distinción `issued`/`collected` que
   `assistant_analyze_sales_period_v1` —para que dos preguntas del mismo día no
   puedan contradecirse— y contando el mostrador sin ficha como un cliente más.
+  (Desde el 2026-12-05 la consulta es la v2, que trae también la otra base del
+  período; la v1 se retiró ese día.)
 
 ### El ranking por cliente vive dentro de la herramienta de ventas (2026-08-21)
 
