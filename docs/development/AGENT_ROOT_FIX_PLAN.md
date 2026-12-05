@@ -287,6 +287,21 @@ el 2026-12-04. El asistente busca por palabras y por ficha técnica, y Claude
 no tiene huellas propias. Reemplazarla pide otro proveedor de huellas: es
 decisión del dueño, no se hace solo.
 
+**R-18 · La reconstrucción diaria de la tienda se cae si el stock cambia
+mientras lee (2026-12-05).** El sábado a las 13:48 de Chile «Storefront
+diario» abortó con «Las fuentes del sitio cambiaron durante la lectura SEO»
+y vinabike.cl no se refrescó en seis horas; la preparación de la 1.0.77 se
+negó hasta reintentarla (`check_storefront_publication_health.mjs`). Medido:
+1 de las últimas 100 corridas (desde el 2026-11-04), en horario del taller.
+Raíz: PostgREST no da una sola foto de la base para el build, así que
+`fetchConsistentSeoOwnerSourceSnapshot` lee todo dos veces y aborta si
+difieren; una venta entre las dos lecturas basta. Arreglo: una función de
+lectura que devuelva en una sola sentencia (una sola foto) lo que hoy se pide
+por partes, y el generador la lee una vez. Reintentar la doble lectura sería
+una defensa, no el arreglo. Dónde: `scripts/generate_product_seo_snapshots.dart`
+(la doble lectura y `assertSeoOwnerSourceSnapshotIsCurrent`), una migración
+nueva. No es brusco, pero publica la tienda: pide su palabra.
+
 ### Cerrado
 
 - 2026-12-05 · Una parte de la revisión de integridad que se colgaba no
