@@ -15,12 +15,14 @@ import {
 } from "../contracts.ts";
 import {
   type AgentModelProvider,
+  type AgentProviderObserver,
   CREDIT_EXHAUSTED_REASON,
   ProviderError,
   requiredToolNameFor,
   SPEND_LIMIT_REASON,
 } from "./provider.ts";
 import { discardProviderBody, readProviderJson } from "./http.ts";
+import { readAnthropicMessageStream } from "./anthropic_stream.ts";
 import { claudeErrorFactsFromBody, claudeStopFor } from "../../claude_stop.ts";
 
 const DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
@@ -90,7 +92,7 @@ export function createAnthropicMessagesProvider(
   return {
     id: "anthropic",
     modelFor: (role) => modelByRole[role],
-    async generate(request, signal) {
+    async generate(request, signal, observer) {
       if (signal.aborted) {
         throw new ProviderError("provider_unavailable", 503, false);
       }
@@ -141,6 +143,9 @@ export function createAnthropicMessagesProvider(
           : undefined,
         thinking: { type: "adaptive", display: "omitted" },
         output_config: { effort: effortByRole[request.modelRole] },
+        // Por partes sólo cuando alguien mira (2026-12-05): el mensaje que se
+        // arma al final es el mismo que la API entrega entero.
+        stream: observer ? true : undefined,
       };
 
       let response: Response;
@@ -180,10 +185,29 @@ export function createAnthropicMessagesProvider(
         );
       }
 
-      const body = await readProviderJson(response, signal);
+      const body = observer
+        ? await readStreamedBody(response, signal, observer)
+        : await readProviderJson(response, signal);
       return normalizeAnthropicResponse(body, continuation, model, toolNames);
     },
   };
+}
+
+async function readStreamedBody(
+  response: Response,
+  signal: AbortSignal,
+  observer: AgentProviderObserver,
+): Promise<Record<string, unknown>> {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().startsWith("text/event-stream")) {
+    await discardProviderBody(response);
+    throw invalidProviderResponse();
+  }
+  return await readAnthropicMessageStream(
+    response,
+    signal,
+    (delta) => observer.onTextDelta(delta),
+  );
 }
 
 function anthropicTools(tools: readonly AgentToolDefinition[]): JsonObject[] {
