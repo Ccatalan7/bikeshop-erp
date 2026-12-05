@@ -88,63 +88,74 @@ de reseña, pedidos web de 60 días y el despacho de una compra chica, y
 
 El dueño, 2026-12-05: «vuelve a analizar el rendimiento de google search
 console, analytics y merchant. Y deja una tarea programada para hacerlo cada 2
-días. No debería estar diciéndote a cada rato que lo hagas». Lo hace la tarea
-programada `vinabike-presencia-semanal` del Mac (el nombre quedó de cuando era
-semanal), cada dos días a las 03:30 hora del Mac (08:30 de Chile en verano).
-Éste es su procedimiento; si el texto de la tarea y éste no coinciden, manda
-éste, y lo que se mejore se mejora aquí.
+días. No debería estar diciéndote a cada rato que lo hagas». Y esa misma tarde:
+«Podemos crear un nuevo submódulo ahí en el módulo de sitio web, que sea de
+reportes? Y que esté toda la estadística de analytics, console y merchant?».
+Lo hace la tarea programada `vinabike-presencia-semanal` del Mac (el nombre
+quedó de cuando era semanal), cada dos días a las 03:30 hora del Mac (08:30 de
+Chile en verano), y lo que deja se ve en el ERP, **Sitio Web › Reportes**
+([medición](../paginas/medicion.md)). Éste es su procedimiento; si el texto de
+la tarea y éste no coinciden, manda éste, y lo que se mejore se mejora aquí.
 
 1. **La base.** En `web_presence_runs`, si no hay un `collect` correcto en las
    últimas 30 h, se pide uno (`select public.invoke_web_presence_collect('collect')`,
-   escritura confirmada) antes de leer.
-2. **Las consolas, en el Chrome del dueño** (extensión, cuenta `/u/2`). Si
-   Chrome no responde, no se insiste: las cifras de consola quedan con su fecha
-   anterior (`leido_el`) y el informe y el aviso lo dicen.
+   escritura confirmada) y se espera su fila antes de leer. Analytics ya no se
+   lee a mano: visitas por canal, páginas de entrada y el camino hasta la
+   compra en personas los trae `collect`.
+2. **Las consolas sin API, en el Chrome del dueño** (extensión, cuenta `/u/2`).
+   Si Chrome no responde, no se insiste: Reportes sigue mostrando la lectura
+   anterior con su fecha, y la nota y el aviso lo dicen.
    - Merchant: `mc/overview?a=5635601285&authuser=2` (estado, productos,
-     aprobados) y `mc/reporting/performance/summary` (clics de producto, a la
-     tienda online y al local, con su cambio). El texto de esa página no trae
-     las cifras del resumen: se leen en una captura. El «Total de clics» de la
-     Vista general es la suma de tienda online y local, no ventas de Shopping.
-   - Search Console: Resumen (indexadas y no, celular buenas, mejorables y
-     lentas, fragmentos de productos, fichas de comerciante y migas válidas y
-     no válidas, y sus recomendaciones), Enlaces, Acciones manuales, Problemas
-     de seguridad y «Rendimiento en las funciones de IA» (clics, apariciones
-     redondeadas y páginas de arriba).
-   - Analytics, con las fechas de la ventana «ahora» que da la consulta
-     (`desde` y `hasta` de `ventanas`): Adquisición de tráfico por
-     `sessionSource` (con `_r.explorerCard..startRow%3D10` las filas 11 en
-     adelante), Eventos (`r=top-events`, filas 11–25 con `startRow` 10 y 20) y
-     Página de destino × origen filtrada por `chatgpt` (el «of N» de la tabla
-     es el número de páginas). Las filas se leen con JS
-     (`[...document.querySelectorAll('tr')].map(r => r.innerText)`).
-3. **Las lecturas** van a `.tmp/informe-google/lecturas-<fecha>.json`: se copia
-   el de la vez anterior y se cambian los valores, pasando el anterior a
-   `antes` y `fecha_antes` cuando sirve comparar. Una `medida` o un `paso` que la
-   página marca no se borra ni se renombra sin cambiar la página.
-4. **Armar:** `python3 scripts/knowledge/armar_informe_google.py --manual
-   .tmp/informe-google/lecturas-<fecha>.json`. Valida las partes, compara con el
-   archivo anterior de esa carpeta, avisa lo que falta o sobra («Ojo: …») e
-   imprime las cifras de cabecera.
-5. **Subir** el archivo al informe (`upload_asset`, slug
-   `26e579c2-71e9-4d1e-97b1-8f36193e7140`) y, en un solo `db_write`, cambiar
-   `source` (url y name), `updated` y `edit` de los 14 `datasets/*` con su
-   `ifVersion` (de `db_list` sobre `datasets`). Recién después se borra el asset
-   que esos datasets usaban antes, si lo subió la tarea.
-6. **El texto.** Las cifras siguen solas a los datos: fechas de la ventana,
-   último día de indexación, semanas más alta y más baja, la semana con más
-   visitas. Lo que no sigue solo son las frases de «Lo que veo» y «Lo que
-   haría» y las que nombran una página, un mes o un pedido. Se reescriben con
-   `db_str_replace` sobre `files/index.html` (campo `text`) cuando la historia
-   cambió, y siempre que una marca quedaría en «—»: por ejemplo, cuando la guía
-   de Lo Vásquez salga de las 5 páginas de `destacadas` o cuando cierre un mes.
-7. **Revisar** la página en Chrome (`claude.ai/artifact/5oabsvDAuafHyZGteuskyM`)
-   de arriba abajo con capturas: en esta instalación `check` y `runs` de
-   `data/users/<id>` no aparecen, y `get_page_text` no lee el marco del informe.
-8. **Avisar:** la nota `analisis` en `web_presence_notes` (portal Presencia en
-   internet) y un aviso al teléfono con dos líneas de lo que cambió y el enlace.
+     aprobados) y `mc/reporting/performance/summary` (clics a la tienda online
+     y al local, con su cambio). El texto de esa página no trae las cifras del
+     resumen: se leen en una captura. El «Total de clics» de la Vista general
+     es la suma de tienda online y local, no ventas de Shopping.
+   - Search Console: Resumen (indexadas, celular rápidas, mejorables y lentas,
+     fragmentos de productos y fichas de comerciante válidos y con error),
+     Enlaces (externos y sitios que enlazan), Acciones manuales, Problemas de
+     seguridad y «Rendimiento en las funciones de IA» (clics y apariciones
+     redondeadas, 3 meses).
+3. **Guardar las lecturas** en una sola llamada (escritura confirmada):
+   `select public.web_presence_record_readings_v1('vinabike', date '<día de Chile>', '[…]'::jsonb)`.
+   Cada lectura lleva `source` (`search_console` o `merchant`), `key`,
+   `label`, `figure` (la cifra, hasta 24 caracteres) y/o `detail` (hasta 240),
+   `change_pct` cuando la consola da el cambio, y `tone` (`ok`, `warning`,
+   `danger` o `neutral`). Las claves se repiten para poder comparar:
+   `search_console` → `velocidad`, `datos_producto`, `sanciones`, `indexadas`,
+   `enlaces`, `ia`; `merchant` → `estado` (sin `figure`: es la línea del
+   estado), `productos`, `aprobados`, `clics_tienda`, `clics_local`. La
+   función reemplaza las del mismo día y de la misma fuente.
+4. **Leer la base para el análisis:** `scripts/db/query.sh production --file
+   scripts/knowledge/informe_google.sql` (ventanas, meses, semanas, búsquedas,
+   páginas, `destacadas`: la última semana página por página, indexación y
+   visitas), `scripts/knowledge/informe_google_negocio.sql` (reseñas, pedidos
+   web y despacho), y el camino a la compra de `web_presence_funnel`
+   (`period_days` 28, `actual` contra `anterior`). Comparar con la nota
+   anterior de `web_presence_notes` (`source` `analisis-google`).
+5. **La nota** («Lo que vi», arriba en Reportes): una fila en
+   `public.web_presence_notes` con kind `analisis`, day = la fecha de Chile,
+   source `analisis-google` y source_key `analisis-google:<fecha>`, el
+   `tenant_id` de `public.tenants` (subdomain `vinabike`), comillas de dólar y
+   `on conflict (tenant_id, source_key) do update set title = excluded.title,
+   body = excluded.body`; se lee de vuelta. `title`: menos de 120 caracteres
+   con lo más importante. `body`: 6 a 12 líneas sin markdown, en español de
+   Chile simple; las que empiezan con «• » son lo que se ve (las 4 semanas
+   contra las anteriores, la última semana página por página, indexación,
+   visitas y el camino a la compra, Merchant, qué cambio nuestro pudo causar
+   qué) y las que empiezan con «→ » son 1 a 3 acciones concretas («Lo que
+   haría»). Una compra pagada que Analytics no contó se dice: la franja de
+   Reportes cuenta las de `online_orders`.
+6. **El aviso** al teléfono del dueño: dos líneas con lo que más cambió desde
+   la nota anterior y «Sitio Web › Reportes».
 
 La tarea no hace commits ni publica nada: si aprende algo (una trampa de una
 consola), lo deja en su resumen para la sesión siguiente, que lo escribe aquí.
+
+**Historia:** hasta el 2026-12-05 el resultado de esta revisión era el informe
+aparte «Viñabike en Google» (artifact `5oabsvDAuafHyZGteuskyM`, tipo
+Dashboard, armado con `scripts/knowledge/armar_informe_google.py` y lecturas
+de GA4 a mano). Quedó con la lectura del 5-dic y un aviso de que ahora todo
+vive en Reportes; ya no se actualiza.
 
 ## Cómo leerlas sin equivocarse
 
@@ -159,8 +170,8 @@ consola), lo deja en su resumen para la sesión siguiente, que lo escribe aquí.
   Agregar «Nombre de host» o «Ciudad» como dimensión secundaria antes de
   concluir.
 - **GA4, personas y veces (2026-11-11):** el informe Eventos trae «Recuento de
-  eventos» y «Usuarios totales»; el embudo de Presencia en internet suma lo
-  primero. «11 agregaron al carro» eran 13 veces de 6 personas, y sólo 2
+  eventos» y «Usuarios totales»; el embudo de Presencia en internet sumaba lo
+  primero (hasta el 2026-12-05: Reportes pide las personas por período). «11 agregaron al carro» eran 13 veces de 6 personas, y sólo 2
   abrieron el carro. Para hablar de personas se lee la columna de usuarios.
 - **GA4, «Referral» de accounts.google.com:** es la vuelta del inicio de sesión
   con Google del portal `/cuenta`, no otro sitio que enlace (15 sesiones del

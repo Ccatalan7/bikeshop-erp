@@ -375,6 +375,7 @@ String _getTitleFromRoute(String route) {
     '/website': 'Sitio Web',
     '/website/product-visibility': 'Catálogo de la tienda',
     '/website/orders': 'Órdenes / Notificaciones',
+    '/website/reportes': 'Reportes del sitio',
     '/tienda': 'Editor Web',
     '/tienda?edit=true': 'Editor Web',
     '/storage': 'Archivos',
@@ -548,6 +549,13 @@ const List<MenuSubItem> _websiteMenuItems = [
     icon: Icons.storefront_outlined,
     title: 'Catálogo de la tienda',
     route: '/website/product-visibility',
+  ),
+  // Google, Analytics y Merchant en el ERP (dueño, 2026-12-05: «así no
+  // tengo que estar pidiéndotela a cada rato»).
+  MenuSubItem(
+    icon: Icons.query_stats_rounded,
+    title: 'Reportes',
+    route: '/website/reportes',
   ),
 ];
 

@@ -388,11 +388,8 @@ class _WebsiteManagementPageState extends State<WebsiteManagementPage> {
               Icons.hub_outlined, '/website/integrations'),
           entry('SEO', 'Cómo aparece la tienda en buscadores',
               Icons.search_rounded, '/website/seo'),
-          entry(
-              'Presencia en internet',
-              'Búsquedas, visitas e indexación, día a día',
-              Icons.insights_rounded,
-              '/website/presence'),
+          entry('Reportes', 'Google, visitas y Merchant, al día',
+              Icons.query_stats_rounded, '/website/reportes'),
         ],
       ),
     ];

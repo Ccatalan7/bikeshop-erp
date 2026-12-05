@@ -3012,15 +3012,21 @@ class AppRouter {
                 () => erp.SeoSettingsPage(),
               ),
             ),
-            // What Google says of the store, day by day (2026-10-14).
+            // «Reportes» (Sitio Web › Reportes, 2026-12-05): what Google,
+            // Analytics and Merchant say of the store, day by day.
             GoRoute(
-              path: 'presence',
+              path: 'reportes',
               pageBuilder: (context, state) =>
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
                 () => erp.WebsitePresencePage(),
               ),
+            ),
+            // Its address until 2026-12-05 («Presencia en internet»).
+            GoRoute(
+              path: 'presence',
+              redirect: (context, state) => '/website/reportes',
             ),
             // Shipping by destination zone (2026-10-14).
             GoRoute(

@@ -3,7 +3,9 @@
 //
 // Acciones:
 //   collect — búsquedas por día, consultas y páginas, sitemap, un lote de
-//             inspecciones, Analytics y los cambios del wiki. pg_cron, cada día.
+//             inspecciones, Analytics (visitas por canal, eventos, el camino
+//             hasta la compra en personas y las páginas de entrada) y los
+//             cambios del wiki. pg_cron, cada día.
 //   inspect — sólo un lote de inspecciones de direcciones del sitemap.
 //             pg_cron, cada dos horas (bajo el tope de 2.000 al día).
 // La llama pg_cron con su secreto (x-web-presence-secret) para todas las
@@ -185,6 +187,12 @@ async function runTenant(db: Db, token: string, tenant: Tenant, action: string, 
     await step("search_terms", () => collectSearchTerms(db, token, tenant, left));
     await step("sitemap", () => refreshSitemap(db, token, tenant));
     await step("traffic", () => collectTraffic(db, token, tenant));
+    // Sin acceso a Analytics, los dos pasos siguientes fallarían igual: la
+    // pantalla ya lo dice con la cuenta que hay que agregar.
+    if (!(detail.traffic as { noAccess?: boolean } | undefined)?.noAccess) {
+      await step("funnel", () => collectFunnel(db, token, tenant));
+      await step("landing", () => collectLanding(db, token, tenant));
+    }
     await step("items", () => collectItems(db, token, tenant));
     await step("notes", () => collectNotes(db, tenant));
   }
@@ -478,7 +486,10 @@ async function collectTraffic(db: Db, token: string, tenant: Tenant) {
     "view_item_list",
     "view_item",
     "add_to_cart",
+    "view_cart",
     "begin_checkout",
+    "add_shipping_info",
+    "add_payment_info",
     "purchase",
     "contact",
   ];
@@ -548,6 +559,198 @@ async function collectTraffic(db: Db, token: string, tenant: Tenant) {
     }));
     await upsertChunks(db, "web_presence_events_daily", eventRows, "tenant_id,scope,day,event_name");
     out[scope] = trafficRows.length;
+  }
+  return { from: start, rows: out };
+}
+
+// El camino hasta la compra en personas distintas (Reportes, 20261205143700).
+// Una persona que vuelve otro día no se suma dos veces sólo si el período se
+// le pide entero a Analytics, así que se piden los cinco períodos de la
+// pantalla, cada uno con el anterior del mismo largo, terminando ayer (el día
+// de hoy está a medias). Un paso sin nadie se guarda en 0: si no, quedaría la
+// cifra de la recolección anterior.
+const funnelEvents = [
+  "session_start",
+  "view_item_list",
+  "view_item",
+  "add_to_cart",
+  "view_cart",
+  "begin_checkout",
+  "add_shipping_info",
+  "add_payment_info",
+  "purchase",
+  "contact",
+];
+const funnelPeriods = [7, 28, 91, 182, 365];
+
+async function collectFunnel(db: Db, token: string, tenant: Tenant) {
+  if (!tenant.ga4PropertyId) return { skipped: "sin propiedad de Analytics configurada" };
+  const yesterday = addDays(isoDay(new Date()), -1);
+  const windows = funnelPeriods.flatMap((days) => [
+    { days, kind: "actual", from: addDays(yesterday, -(days - 1)), to: yesterday },
+    {
+      days,
+      kind: "anterior",
+      from: addDays(yesterday, -(2 * days - 1)),
+      to: addDays(yesterday, -days),
+    },
+  ]);
+  const hostFilter = {
+    filter: {
+      fieldName: "hostName",
+      inListFilter: { values: [tenant.host, `www.${tenant.host}`] },
+    },
+  };
+  const chileFilter = {
+    filter: { fieldName: "country", stringFilter: { matchType: "EXACT", value: "Chile" } },
+  };
+  const eventFilter = {
+    filter: { fieldName: "eventName", inListFilter: { values: funnelEvents } },
+  };
+  const collectedAt = new Date().toISOString();
+  const out: Record<string, number> = {};
+  for (const scope of ["sitio", "chile"] as const) {
+    const found = new Map<string, { users: number; events: number }>();
+    // Analytics acepta hasta cuatro períodos por pedido.
+    for (let i = 0; i < windows.length; i += 4) {
+      const chunk = windows.slice(i, i + 4);
+      const report = await google(
+        token,
+        `https://analyticsdata.googleapis.com/v1beta/properties/${tenant.ga4PropertyId}:runReport`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            dateRanges: chunk.map((w, j) => ({
+              startDate: w.from,
+              endDate: w.to,
+              name: `w${i + j}`,
+            })),
+            dimensions: [{ name: "eventName" }],
+            metrics: [{ name: "totalUsers" }, { name: "eventCount" }],
+            dimensionFilter: {
+              andGroup: {
+                expressions: scope === "sitio"
+                  ? [hostFilter, eventFilter]
+                  : [hostFilter, chileFilter, eventFilter],
+              },
+            },
+            limit: 1000,
+          }),
+        },
+      );
+      // Con varios períodos, cada fila trae también el nombre del suyo.
+      const headers = (report.dimensionHeaders ?? []).map((h: { name: string }) => h.name);
+      const eventAt = headers.indexOf("eventName");
+      const rangeAt = headers.indexOf("dateRange");
+      for (const r of report.rows ?? []) {
+        const event = r.dimensionValues[eventAt]?.value;
+        const range = rangeAt >= 0 ? r.dimensionValues[rangeAt]?.value : `w${i}`;
+        if (!event || !range) continue;
+        found.set(`${range}|${event}`, {
+          users: Number(r.metricValues[0].value),
+          events: Number(r.metricValues[1].value),
+        });
+      }
+    }
+    const rows = windows.flatMap((w, index) =>
+      funnelEvents.map((event) => {
+        const value = found.get(`w${index}|${event}`) ?? { users: 0, events: 0 };
+        return {
+          tenant_id: tenant.tenantId,
+          scope,
+          period_days: w.days,
+          window_kind: w.kind,
+          event_name: event,
+          from_day: w.from,
+          to_day: w.to,
+          users: value.users,
+          events: value.events,
+          collected_at: collectedAt,
+        };
+      })
+    );
+    await upsertChunks(
+      db,
+      "web_presence_funnel",
+      rows,
+      "tenant_id,scope,period_days,window_kind,event_name",
+    );
+    out[scope] = rows.length;
+  }
+  return { to: yesterday, rows: out };
+}
+
+// Visitas por día, canal y página de entrada (Reportes, 20261205143700): a
+// qué páginas llega quien viene de ChatGPT, de Instagram o de Google.
+async function collectLanding(db: Db, token: string, tenant: Tenant) {
+  if (!tenant.ga4PropertyId) return { skipped: "sin propiedad de Analytics configurada" };
+  const today = isoDay(new Date());
+  const last = await lastDay(db, "web_presence_landing_daily", tenant.tenantId);
+  const start = last ? addDays(last, -3) : addDays(today, -trafficHistoryDays);
+  const hostFilter = {
+    filter: {
+      fieldName: "hostName",
+      inListFilter: { values: [tenant.host, `www.${tenant.host}`] },
+    },
+  };
+  const chileFilter = {
+    filter: { fieldName: "country", stringFilter: { matchType: "EXACT", value: "Chile" } },
+  };
+  const out: Record<string, number> = {};
+  for (const scope of ["sitio", "chile"] as const) {
+    const report = await google(
+      token,
+      `https://analyticsdata.googleapis.com/v1beta/properties/${tenant.ga4PropertyId}:runReport`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          dateRanges: [{ startDate: start, endDate: today }],
+          dimensions: [
+            { name: "date" },
+            { name: "sessionDefaultChannelGroup" },
+            { name: "landingPage" },
+          ],
+          metrics: [{ name: "sessions" }, { name: "engagedSessions" }, { name: "keyEvents" }],
+          dimensionFilter: scope === "sitio"
+            ? hostFilter
+            : { andGroup: { expressions: [hostFilter, chileFilter] } },
+          limit: 100000,
+        }),
+      },
+    );
+    const merged = new Map<string, Record<string, unknown>>();
+    for (const r of report.rows ?? []) {
+      const page = (r.dimensionValues[2].value ?? "").trim().slice(0, 500) || "(sin página)";
+      const row = {
+        tenant_id: tenant.tenantId,
+        day: ga4Day(r.dimensionValues[0].value),
+        scope,
+        channel: r.dimensionValues[1].value || "(sin canal)",
+        landing_page: page,
+        sessions: Number(r.metricValues[0].value),
+        engaged_sessions: Number(r.metricValues[1].value),
+        key_events: Number(r.metricValues[2].value),
+      };
+      // Dos páginas que sólo difieren después del corte serían la misma
+      // llave: se suman en vez de chocar en el upsert.
+      const key = `${row.day}|${row.channel}|${row.landing_page}`;
+      const prev = merged.get(key);
+      if (prev) {
+        prev.sessions = (prev.sessions as number) + row.sessions;
+        prev.engaged_sessions = (prev.engaged_sessions as number) + row.engaged_sessions;
+        prev.key_events = (prev.key_events as number) + row.key_events;
+      } else {
+        merged.set(key, row);
+      }
+    }
+    const rows = [...merged.values()];
+    await upsertChunks(
+      db,
+      "web_presence_landing_daily",
+      rows,
+      "tenant_id,scope,day,channel,landing_page",
+    );
+    out[scope] = rows.length;
   }
   return { from: start, rows: out };
 }

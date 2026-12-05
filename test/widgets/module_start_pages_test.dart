@@ -319,7 +319,7 @@ void main() {
       expect(find.text('aún no hay pedidos'), findsOneWidget);
       expect(find.text('todo al día'), findsOneWidget);
       expect(find.textContaining('vitrina'), findsNothing);
-      expect(find.text('Presencia en internet'), findsOneWidget);
+      expect(find.text('Reportes'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

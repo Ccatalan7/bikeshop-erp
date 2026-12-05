@@ -4,6 +4,12 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-05 — arreglo — [medición](paginas/medicion.md) y [consolas](fuentes/consolas-google.md#el-informe-cada-dos-días):
+  «Presencia en internet» pasó a ser Sitio Web › Reportes, en el menú, con la revisión cada dos días arriba, el camino
+  hasta la compra en personas por período (`web_presence_funnel`), las páginas de entrada por canal
+  (`web_presence_landing_daily`) y lo que dicen Search Console y Merchant (`web_presence_readings`, que guarda la
+  revisión con `web_presence_record_readings_v1`). Analytics ya no se lee a mano y el informe aparte dejó de
+  actualizarse.
 - 2026-12-05 — consulta archivada — [consolas](fuentes/consolas-google.md) y [medición](paginas/medicion.md):
   Search Console, Analytics y Merchant releídos a pedido del dueño. La guía «En bici a Lo Vásquez» trajo 30 de los
   85 clics de la semana 28-nov→4-dic y diciembre arranca en 12,75 clics al día; 3 personas llegaron a elegir cómo
