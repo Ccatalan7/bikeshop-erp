@@ -402,6 +402,9 @@ class ProductCatalogIdentityIndex {
       for (final url in <String?>[
         indexed.product.imageUrlOptimized,
         indexed.product.imageUrl,
+        // A photo copied into our storage keeps answering to the supplier's
+        // address the next invoice will carry.
+        indexed.product.imageSourceUrl,
         ...indexed.product.additionalImages,
       ]) {
         final identity = canonicalProductImageIdentity(url);
@@ -417,7 +420,7 @@ class ProductCatalogIdentityIndex {
   }
 
   static String _keyOf(Product product) =>
-      product.id ?? '${product.sku} ${product.name}';
+      product.id ?? '${product.sku}\u0000${product.name}';
 
   static String _signatureOf(Product product) => <String>[
         product.name,
@@ -431,9 +434,10 @@ class ProductCatalogIdentityIndex {
         product.tags.join(','),
         product.imageUrl ?? '',
         product.imageUrlOptimized ?? '',
+        product.imageSourceUrl ?? '',
         product.additionalImages.join(','),
         product.imageFingerprint?.toString() ?? '',
-      ].join('');
+      ].join('\u001f');
 }
 
 class _IndexedProduct {

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "inventory",
+  "id": "inventory-product-photos-live-with-us",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "Las fotos de los productos quedan en nuestro servidor",
+  "summary": "Una foto de producto que llega con la dirección de otro servidor, como la de una factura de AliExpress, se copia sola a nuestro almacenamiento y en tamaño completo. El cliente ya no la carga desde el proveedor ni la ve borrosa.",
+  "items": [
+    "Al guardar un producto con una foto de otro servidor, se copia sola a nuestro almacenamiento; la de una factura, en tamaño completo y no en 220 px.",
+    "Las 25 fotos que se cargaban desde AliExpress ya están copiadas: la tienda, Google y WhatsApp las muestran desde nuestro servidor.",
+    "Al leer la próxima factura, el ERP reconoce el producto por su foto aunque esa foto ya esté copiada."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/models/inventory_models.dart",
+      "sha256": "0acced0d4429b595f8b20bfa15442d16d40d97546abc864da53a6440445db85d"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_duplicate_matcher_service.dart",
+      "sha256": "19822fc2e34567c5ad029a4933bee58c5b2e737e5b5eda71d97ac617dd42ef6b"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_identity/product_catalog_identity_index.dart",
+      "sha256": "74ae52a07fa027b9ce57afec33f59876741bdf57eae504ac8376e8d794749fa1"
+    },
+    {
+      "path": "supabase/migrations/20261205084500_product_photos_live_with_us.sql",
+      "sha256": "3a93a6f9ec8b2f13048c907d607a35633a394b3e94dbf0f107fa4765d5cc98ca"
+    },
+    {
+      "path": "supabase/functions/_shared/product_photo_copy.ts",
+      "sha256": "a8dc13bd41c623145c221fd50acb3b2ef939ea56f06e474a4ab1ebdf0059c0eb"
+    },
+    {
+      "path": "supabase/functions/product-photo-copy/index.ts",
+      "sha256": "588f514048dd8b26c603c5e1d929dc16c8736d518fe8b357fe9a716176969a42"
+    }
+  ]
+}

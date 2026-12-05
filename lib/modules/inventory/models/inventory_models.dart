@@ -8,6 +8,7 @@ class Product {
       'gtin,description,website_description,'
       'inventory_qty,stock_quantity,min_stock_level,max_stock_level,'
       'image_url,image_url_optimized,image_fingerprint,image_urls,'
+      'image_source_url,'
       'website_name,website_price,website_image_url,'
       'website_image_url_optimized,website_image_urls,'
       'website_seo_title,website_seo_description,website_search_terms,'
@@ -58,6 +59,13 @@ class Product {
   final String?
       imageUrlOptimized; // WebP optimized version for fast web loading
   final Map<String, dynamic>? imageFingerprint;
+
+  /// Where the main photo came from when it arrived with another server's
+  /// address: the database copies such a photo into our storage and keeps the
+  /// original address here (20261205084500). Only for recognising the same
+  /// product in the next invoice; the app never writes it and a customer
+  /// never reads it.
+  final String? imageSourceUrl;
   final List<String> additionalImages;
   final Map<String, String> specifications;
   final List<String> tags;
@@ -154,6 +162,7 @@ class Product {
     this.imageUrl,
     this.imageUrlOptimized,
     this.imageFingerprint,
+    this.imageSourceUrl,
     this.additionalImages = const [],
     this.specifications = const {},
     this.tags = const [],
@@ -260,6 +269,7 @@ class Product {
       imageFingerprint: json['image_fingerprint'] != null
           ? Map<String, dynamic>.from(json['image_fingerprint'] as Map)
           : null,
+      imageSourceUrl: json['image_source_url'] as String?,
       additionalImages: json['additional_images'] != null
           ? List<String>.from(json['additional_images'])
           : (json['image_urls'] != null
@@ -627,6 +637,8 @@ class Product {
       imageFingerprint: (imageFingerprintHasValue || imageFingerprint != null)
           ? imageFingerprint
           : this.imageFingerprint,
+      // Written by the database only: always carried over.
+      imageSourceUrl: imageSourceUrl,
       additionalImages: additionalImages ?? this.additionalImages,
       specifications: specifications ?? this.specifications,
       tags: tags ?? this.tags,

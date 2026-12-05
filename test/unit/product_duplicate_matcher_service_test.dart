@@ -56,6 +56,58 @@ void main() {
       );
     });
 
+    test(
+        'una foto copiada a nuestro almacenamiento sigue respondiendo a la '
+        'dirección de la próxima factura', () async {
+      // 20261205084500: the database copies a foreign photo into
+      // vinabike-assets and keeps the address it came with apart.
+      const invoicePhoto = 'https://ae01.alicdn.com/kf/HCOPY.jpg_220x220.jpg';
+      final candidates = await _matcher().findCandidates(
+        probe: const ProductDuplicateProbe(
+          name: 'Pastillas freno nuevas',
+          imageUrl: invoicePhoto,
+        ),
+        products: [
+          _product(
+            id: 'copied-photo',
+            sku: 'AE0201',
+            name: 'Pastillas freno históricas',
+            imageUrl: 'https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/'
+                'object/public/vinabike-assets/inventory/products/main/'
+                'tenant-test/0a1b2c.jpg',
+            imageSourceUrl: invoicePhoto,
+          ),
+        ],
+      );
+
+      expect(candidates, hasLength(1));
+      expect(
+        candidates.single.reasons,
+        contains('Misma foto de la publicación; no confirma la variante'),
+      );
+    });
+
+    test('la app nunca escribe de dónde vino la foto', () {
+      final product = _product(
+        id: 'copied-photo',
+        sku: 'AE0202',
+        name: 'Pastillas freno',
+        imageSourceUrl: 'https://ae01.alicdn.com/kf/HCOPY.jpg',
+      );
+      expect(product.toJson().containsKey('image_source_url'), isFalse);
+      expect(product.copyWith(name: 'Pastillas').imageSourceUrl,
+          'https://ae01.alicdn.com/kf/HCOPY.jpg');
+      expect(
+        Product.fromJson({
+          ...product.toJson(),
+          'image_source_url': 'https://ae01.alicdn.com/kf/HCOPY.jpg',
+        }).imageSourceUrl,
+        'https://ae01.alicdn.com/kf/HCOPY.jpg',
+      );
+      expect(
+          Product.listPreviewSelect.split(','), contains('image_source_url'));
+    });
+
     test('un código de proveedor de OTRO proveedor no es identidad exacta',
         () async {
       final candidates = await _matcher().findCandidates(
@@ -396,6 +448,7 @@ Product _product({
   String? brand,
   String? model,
   String? imageUrl,
+  String? imageSourceUrl,
   List<String> additionalImages = const [],
   String? supplierId,
   String? supplierName = 'AliExpress',
@@ -415,6 +468,7 @@ Product _product({
     supplierName: supplierName,
     supplierCode: supplierCode,
     imageUrl: imageUrl,
+    imageSourceUrl: imageSourceUrl,
     additionalImages: additionalImages,
     imageFingerprint: imageFingerprint,
     price: 1000,

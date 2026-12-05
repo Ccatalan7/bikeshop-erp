@@ -50,7 +50,7 @@ class AliExpressSkuRowIdentity {
   String get rowKey => <String>[
         documentFingerprint,
         'row=$sourceRowIndex',
-      ].join('');
+      ].join('\u001f');
 
   /// The idempotency key sent to the database.
   String get operationKey {
@@ -61,7 +61,7 @@ class AliExpressSkuRowIdentity {
       'listing=$listingId',
       'variant=$variantKey',
       'generation=$generation',
-    ].join('');
+    ].join('\u001f');
     final digest = ProductImageFingerprintService.contentDigest(
       Uint8List.fromList(utf8.encode(identity)),
     );

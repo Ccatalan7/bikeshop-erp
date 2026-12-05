@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "inventory",
+  "id": "inventory-source-files-are-text",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/services/aliexpress_sku_reservation.dart",
+      "sha256": "e9274f9e188382fabeb66f8aa1723320b23061abd447bc076203b6470b6df157"
+    }
+  ]
+}

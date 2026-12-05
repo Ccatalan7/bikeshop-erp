@@ -2210,7 +2210,7 @@ class ProductDuplicateMatcherService {
     // fingerprint is already on the row, so this costs nothing: no download,
     // no model call.
     final sameUrl = probeImageIdentity.isNotEmpty &&
-        _productImageUrls(product)
+        _productImageIdentityUrls(product)
             .map(canonicalImageIdentity)
             .any((identity) => identity == probeImageIdentity);
     final samePhoto = sameUrl ||
@@ -2382,7 +2382,7 @@ class ProductDuplicateMatcherService {
   }
 
   String _catalogImageEvidenceKey(Product product) {
-    final identities = _productImageUrls(product)
+    final identities = _productImageIdentityUrls(product)
         .map(canonicalImageIdentity)
         .where((identity) => identity.isNotEmpty)
         .toSet()
@@ -2591,6 +2591,17 @@ class ProductDuplicateMatcherService {
       if (bytes != null && bytes.isNotEmpty) return bytes;
     }
     return null;
+  }
+
+  /// The photos a product answers to: the ones it shows plus, when the
+  /// database copied its photo from another server, the address it came with
+  /// (`image_source_url`, 20261205084500). Never downloaded: the copy is ours.
+  List<String> _productImageIdentityUrls(Product product) {
+    final source = product.imageSourceUrl?.trim();
+    return [
+      ..._productImageUrls(product),
+      if (source != null && source.isNotEmpty) source,
+    ];
   }
 
   List<String> _productImageUrls(Product product) {

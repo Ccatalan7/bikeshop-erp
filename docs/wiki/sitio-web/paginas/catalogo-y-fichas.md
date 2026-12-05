@@ -192,6 +192,28 @@ Todo desde la pantalla, como lo haría una persona `[Prod 2026-10-10]`:
   y después la búsqueda de cada proveedor devolvió cero productos `[Prod
   2026-12-04]`. La dirección `/productos/<slug>/<sku>` se arma del nombre en
   cada visita y la vieja redirige, así que el enlace tampoco lo nombra.
+- **Las fotos de producto viven en nuestro almacenamiento** (2026-12-05,
+  `20261205084500`). Quedaban 25 productos (11 a la venta) con la foto en el
+  servidor de AliExpress: quien la abría veía de dónde se compró, cargaba en
+  220 px y se iba a perder el día que ese servidor la borrara. Se creaban así
+  al leer una factura: el ERP guardaba la foto de la factura con su
+  dirección. **Ahora la base revisa cada foto de producto al guardarse**,
+  en las siete columnas de foto y la escriba quien la escriba. Si es de otro
+  servidor, anota una copia (`private.product_photo_copies`) y llama a la
+  función `product-photo-copy` con un boleto de un solo uso. La función baja
+  la original: quita el sufijo de tamaño del CDN y pide JPEG sin comodín,
+  porque con `*/*` ese servidor entrega un WebP recomprimido. La sube con su
+  versión optimizada (JPEG, 1200 px, calidad 80, como las fotos que sube el
+  ERP) a `vinabike-assets/inventory/products/{main,optimized}/<taller>/`,
+  nombrada por su contenido, y pone la copia donde estaba la dirección
+  ajena. La dirección original queda en `products.image_source_url`, que ningún
+  cliente lee: el buscador de duplicados del ERP la usa para reconocer el
+  producto en la próxima factura. Sin reloj: si la copia falla, el próximo
+  guardado la vuelve a pedir, como mucho una vez por hora por foto. Las 25
+  quedaron copiadas en 2 s (23 JPEG originales, 2 que en origen eran WebP) y
+  la portada ya no carga nada de AliExpress `[Prod 2026-12-05]`. Sus copias
+  de 400 y 800 px (`public_image_thumbnails`) se rehacen en la próxima
+  pasada del flujo de la tienda, que ve la firma nueva.
 
 ## Agotados
 

@@ -574,6 +574,13 @@ verify_jwt = false
 # come from that redeem and are never taken from the request.
 verify_jwt = false
 
+[functions.product-photo-copy]
+# Started by the database when a product is saved with another server's photo
+# (20261205084500), which cannot attach a Supabase JWT. Its DB-generated,
+# hashed, single-use ticket is redeemed by a service-only RPC; the photo to
+# copy comes from that redeem and never from the request.
+verify_jwt = false
+
 [functions.meta-send]
 # Staff JWT is gateway-verified and independently resolved before a durable
 # service-only send receipt is created.

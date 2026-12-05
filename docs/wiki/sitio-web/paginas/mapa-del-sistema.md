@@ -116,6 +116,7 @@ productos siguen por compatibilidad. Detalle en [seguridad](seguridad.md).
 | `send-transactional-order-email`, `resend-transactional-webhook` | correos del pedido (Resend) y sus eventos |
 | `preview-transactional-order-email` | vista previa del correo «va en camino» antes de registrar el despacho: el mismo HTML que mandaría el worker, sin escribir nada (2026-10-13) |
 | `website-optimize-image`, `website-remove-background` | imágenes del editor: versión web optimizada y quitar fondo |
+| `product-photo-copy` | copia a `vinabike-assets` la foto de un producto guardada con la dirección de otro servidor, con su versión optimizada; la llama la base al guardar el producto, con un boleto de un solo uso (`20261205084500`, [catálogo](catalogo-y-fichas.md)) |
 | `web-presence-collect` | lee Search Console (búsquedas, sitemap, inspección de URLs) y Analytics con la cuenta de servicio y guarda las cifras en `web_presence_*`; pg_cron la llama a diario a las 09:23 UTC (`collect`) y cada dos horas (`inspect`, ~80 direcciones) con su secreto desde Vault, y un editor con «Actualizar» (2026-10-14) |
 
 ## El build de la tienda (`firebase-hosting-store.yml`)

@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-05 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md),
+  [mapa del sistema](paginas/mapa-del-sistema.md) y [estado](paginas/estado-y-pendientes.md#hecho): 25 productos
+  cargaban su foto desde el servidor de AliExpress (creados al leer una factura). La base copia ahora toda foto de
+  producto de otro servidor al guardarse (`20261205084500`, función `product-photo-copy`); las 25 quedaron copiadas
+  y la portada no carga nada de AliExpress `[Prod 2026-12-05]`.
 - 2026-12-04 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md) y
   [estado](paginas/estado-y-pendientes.md#hecho): la vitrina mostró a un proveedor como marca; un pendiente del
   2026-11-30 que esperaba un sí. La regla pasó del código de cada pantalla a la base (`20261205030000`), sale de la

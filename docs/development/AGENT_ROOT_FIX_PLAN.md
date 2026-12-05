@@ -261,20 +261,6 @@ otra huella, forzada, sin perfil, o el taller cambió tras
 `resolveTenantId`). Toca la autoridad que leen todas las páginas con puerta:
 con sus pruebas propias, no de paso.
 
-**R-16 · Fotos de producto servidas por el proveedor (2026-12-04).** Al
-cerrar que el cliente no vea a quién le compramos, la portada en vivo todavía
-cargaba tres fotos desde `ae-pic-a1.aliexpress-media.com`: quien abre o
-inspecciona la foto ve de dónde viene. Medido: 25 productos con la foto en el
-servidor de AliExpress (`ae01.alicdn.com` 20, `aliexpress-media.com` 5), 11 a
-la venta; las demás 1.543 fichas están en nuestro almacenamiento. Además se
-ven borrosas en la tarjeta grande (versión de 220 px), un dato que esperaba
-desde el 2026-11-30. Ninguna pantalla del ERP las guarda así a la vista: el
-camino que las escribió no está identificado. Arreglo: copiar esas fotos (la
-original, sin el sufijo `_220x220`) a `vinabike-assets` y, de raíz, que una
-foto de producto con dominio ajeno se copie al guardarse, sea quien sea que
-la escriba (la identidad de imagen de `product_image_identity.dart` la sigue
-reconociendo por su ruta original, que hay que conservar aparte).
-
 **R-17 · Lo que se perdió al sacar Gemini (revisión del 2026-12-05).** Tras
 el reclamo por la búsqueda en internet, se revisó cada función que pasaba
 por Gemini: código de la app y del servidor, la base, las tareas
@@ -302,6 +288,38 @@ no tiene huellas propias. Reemplazarla pide otro proveedor de huellas: es
 decisión del dueño, no se hace solo.
 
 ### Cerrado
+
+- 2026-12-05 · R-16: 25 productos (11 a la venta) cargaban su foto desde el
+  servidor de AliExpress. Quien la abría veía de dónde se compró, se veía
+  borrosa (220 px) y se iba a perder el día que ese servidor la borrara.
+  Causa: al crear productos desde la lectura de una factura
+  (`ocr_upload_widget.dart`), el ERP guardaba la foto de la factura con su
+  dirección y sólo subía una foto cuando la persona elegía un archivo. → La
+  regla vive en la base (`20261205084500`): toda foto de producto con una
+  dirección ajena, la escriba quien la escriba, anota una copia y llama a
+  `product-photo-copy` con un boleto de un solo uso. La función baja la
+  original y la sube, con su versión optimizada, a
+  `vinabike-assets/inventory/products/{main,optimized}/<taller>/`. Para bajar
+  la original quita el sufijo de tamaño y pide JPEG sin comodín: con `*/*` o
+  `image/*`, ese servidor entrega un WebP recomprimido de 47 KB en vez del
+  JPEG de 266 KB. La primera pasada copió los WebP y hubo que repetirla. La
+  dirección original queda en `products.image_source_url`: sólo el ERP la
+  lee, para que el buscador de duplicados reconozca el producto en la
+  próxima factura. Las 25 quedaron copiadas en 2 s: 23 en JPEG original y 2
+  que en origen ya eran WebP. La portada en vivo ya no carga nada de
+  AliExpress. Sin reloj: si una copia falla, el próximo guardado la vuelve a
+  pedir, como mucho una vez por hora por foto.
+
+- 2026-12-05 · `product_catalog_identity_index.dart` y
+  `aliexpress_sku_reservation.dart` tenían bytes de control escritos en crudo
+  dentro de sus strings (un NUL y tres 0x1F). Para `file`, `grep` y git eran
+  binarios: una búsqueda en el repositorio los saltaba sin avisar, y el
+  generador de notas rechazó el registro que los nombraba («Binary content
+  cannot establish a reviewed release change»). → Se escriben escapados
+  (`\u0000`, `\u001f`): es el mismo string, así que las claves de
+  idempotencia no cambian. La prueba que lo cubre es
+  `aliexpress_sku_reservation_key_test`, y
+  `test/unit/source_files_are_text_test.dart` impide que vuelva.
 
 - 2026-12-05 · Al sacar Gemini (2026-12-04) se apagó la búsqueda en internet
   del asistente sin reemplazo. El dueño lo encontró al día siguiente con
