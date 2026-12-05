@@ -1800,10 +1800,12 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
   const executionContexts: AgentToolExecutionContext[] = [];
   const executor: AgentToolExecutor = {
     execute(call, _authority, _signal, context) {
+      // Sin tema escrito por el modelo, el registro lo completa con null y
+      // se busca el mensaje actual (2026-12-05).
       assertEquals(call, {
         id: "specialized-research",
         name: "research_public_web",
-        arguments: {},
+        arguments: { topic: null },
       }, "provider-enforced dispatch produces the closed research call");
       if (context) executionContexts.push(context);
       const result = {
@@ -3216,10 +3218,12 @@ Deno.test("named-forum question is model-first public research with an exact cit
   const researchDefinition = providerRequests[0].tools.find((tool) =>
     tool.name === "research_public_web"
   );
+  // Desde el 2026-12-05 el modelo escribe el tema; el filtro de datos
+  // sensibles lo revisa igual que al mensaje (public_research_topic_test.ts).
   assertEquals(
     Object.keys(researchDefinition?.parameters.properties ?? {}).sort(),
-    [],
-    "the model receives no egress-bearing research fields",
+    ["topic"],
+    "the model writes only the topic, never a destination",
   );
   assert(
     providerRequests[0].systemInstruction.includes("debes usarla") &&
@@ -3239,7 +3243,7 @@ Deno.test("named-forum question is model-first public research with an exact cit
   );
   assertEquals(executedCalls[0], {
     name: "research_public_web",
-    arguments: {},
+    arguments: { topic: null },
   }, "the provider emits the auditable call without phrase routing");
   assert(
     response.text.includes(redditUrl),

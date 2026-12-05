@@ -1128,10 +1128,36 @@ function finalTechnicalEvidenceSources(
   return retained.length ? retained : [...sources];
 }
 
+/// La búsqueda recibe el tema que escribe el modelo desde la conversación
+/// (2026-12-05). Hasta ese día no aceptaba texto: buscaba sólo el mensaje
+/// actual, y «busca en internet» tras «¿quién es Messi?» buscaba esa frase
+/// tal cual. El dueño: «no se siente como usar cualquier agente de IA». El
+/// tema pasa por el mismo filtro que el mensaje (sin direcciones web, correos,
+/// teléfonos, RUT, números de documento ni credenciales), así que no puede
+/// sacar datos del taller a internet. Sin tema, se busca el mensaje actual.
 export function validatePublicResearchArguments(value: JsonObject): void {
-  if (!hasExactKeys(value, [])) {
+  if (Object.keys(value).some((key) => key !== "topic")) {
     throw new PublicResearchError("invalid_response");
   }
+  const topic = value.topic;
+  if (topic === undefined || topic === null) return;
+  if (
+    typeof topic !== "string" ||
+    normalizePublicResearchTask(topic.trim()) === null
+  ) {
+    throw new PublicResearchError("invalid_response");
+  }
+}
+
+/// Lo que se busca: el tema del modelo o, si no escribió ninguno, el mensaje
+/// actual del operador.
+export function publicResearchTopic(
+  args: JsonObject,
+  currentUserMessage: string,
+): string {
+  return typeof args.topic === "string" && args.topic.trim()
+    ? args.topic.trim()
+    : currentUserMessage;
 }
 
 export function createPublicResearchRequest(

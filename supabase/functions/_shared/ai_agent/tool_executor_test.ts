@@ -1778,8 +1778,8 @@ Deno.test("public research is conditionally advertised and executes outside ERP 
   );
   assertEquals(
     Object.keys(researchTool?.parameters.properties ?? {}).sort(),
-    [],
-    "research schema has no model-controlled egress fields",
+    ["topic"],
+    "research takes only a filtered topic, never a destination",
   );
   registry.validateProviderCalls([{
     id: "reddit-general",

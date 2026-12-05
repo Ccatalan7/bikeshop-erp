@@ -1230,8 +1230,16 @@ const taskQuerySchema: StrictJsonSchema = filteredSearchSchema({
 
 const publicResearchProjectionSchema: StrictJsonSchema = {
   type: "object",
-  properties: {},
-  required: [],
+  properties: {
+    topic: {
+      type: ["string", "null"],
+      minLength: 3,
+      maxLength: 400,
+      description:
+        "Qué buscar, escrito por ti con el contexto de toda la conversación, como lo buscaría una persona: tras «¿quién es Messi?» y «búscalo», «Lionel Messi noticias». Nunca datos de clientes, teléfonos, correos, RUT, direcciones web ni números de documentos: el servidor rechaza esos temas. null busca el mensaje actual tal cual.",
+    },
+  },
+  required: ["topic"],
   additionalProperties: false,
 };
 
@@ -1495,7 +1503,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       publicResearchToolName,
-      "Investiga el mensaje actual del operador en la web pública, incluidos sitios o foros nombrados, mediante un adaptador aislado y fuentes HTTPS citadas. No acepta texto ni destinos: el servidor deriva la tarea sólo del mensaje actual.",
+      "Busca en internet, incluidos sitios o foros nombrados, y devuelve fuentes HTTPS citadas. Escribe en topic qué buscar usando toda la conversación. Úsala por tu cuenta, sin pedir permiso, cuando la respuesta dependa de información actual o pública que no está en el ERP: noticias, personas, precios, opiniones, manuales.",
       publicResearchProjectionSchema,
       operationalRead,
     ),

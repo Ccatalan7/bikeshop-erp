@@ -14,6 +14,7 @@ import {
   PublicResearchError,
   type PublicResearchEvidenceCompleteness,
   validatePublicResearchArguments,
+  publicResearchTopic,
 } from "./public_research.ts";
 
 const MAX_TOOL_OUTPUT_BYTES = 48 * 1024;
@@ -876,7 +877,9 @@ async function executePublicResearch(
   try {
     throwIfAborted(signal);
     const research = await client.research(
-      createPublicResearchRequest(context.currentUserMessage),
+      createPublicResearchRequest(
+        publicResearchTopic(call.arguments, context.currentUserMessage),
+      ),
       AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
     );
     incurredAccounting = research.accounting;
