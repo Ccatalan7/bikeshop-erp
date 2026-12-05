@@ -4,7 +4,6 @@ import '../../../shared/models/stock_adjustment_origin.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/models/product.dart' show PurchaseTreatment;
-import '../../ai_assistant/services/ai_service.dart';
 import '../models/inventory_models.dart';
 import '../models/product_removal.dart';
 import '../models/product_spec_member_profile.dart';
@@ -426,40 +425,6 @@ class InventoryService extends ChangeNotifier {
     }
   }
 
-  /// Semantic vector search via pgvector RPC.
-  /// Returns raw maps with: name, sku, brand, price, inventory_qty, warehouse_location, similarity.
-  Future<List<Map<String, dynamic>>> searchProductsSemantic(List<double> vector,
-      {double threshold = 0.65, int limit = 10}) async {
-    try {
-      final tenantId = await _tenantService.getTenantId();
-      if (tenantId == null) throw Exception('No tenant found');
-
-      debugPrint(
-          '🧠 [InventoryService] Calling match_products_semantic RPC...');
-
-      final dynamic response =
-          await _db.rpc('match_products_semantic', params: {
-        'query_embedding': vector.toString(),
-        'match_threshold': threshold,
-        'match_count': limit,
-        'match_tenant_id': tenantId,
-      });
-
-      if (response == null) return [];
-
-      final results = (response as List)
-          .map((r) => Map<String, dynamic>.from(r as Map))
-          .toList();
-
-      debugPrint(
-          '🧠 [InventoryService] Semantic search returned ${results.length} results');
-      return results;
-    } catch (e) {
-      debugPrint('❌ [InventoryService] Error in semantic search RPC: $e');
-      rethrow;
-    }
-  }
-
   Future<Product?> getProductById(String id) async {
     try {
       final data = await _db.selectById('products', id);
@@ -610,19 +575,6 @@ class InventoryService extends ChangeNotifier {
       // Add tenant_id to product data
       final productData = _tenantService.addTenantId(product.toJson());
 
-      // Generate embedding BEFORE insert
-      try {
-        final aiService = AIAssistantService();
-        final embeddingContent =
-            '${product.name} ${product.brand ?? ""} ${product.categoryName ?? ""} ${product.description ?? ""}';
-        final vector = await aiService.generateEmbedding(embeddingContent);
-        if (vector != null) {
-          productData['embedding'] = vector.toString();
-        }
-      } catch (e) {
-        debugPrint('⚠️ [InventoryService] Failed to generate embedding: $e');
-      }
-
       final data = await _db.insert('products', productData);
 
       invalidateProductsCache();
@@ -656,19 +608,6 @@ class InventoryService extends ChangeNotifier {
       // Stock must change only through explicit stock-adjustment workflows.
       productData.remove('inventory_qty');
       productData.remove('stock_quantity');
-
-      // Generate/Refresh embedding on update
-      try {
-        final aiService = AIAssistantService();
-        final embeddingContent =
-            '${product.name} ${product.brand ?? ""} ${product.categoryName ?? ""} ${product.description ?? ""}';
-        final vector = await aiService.generateEmbedding(embeddingContent);
-        if (vector != null) {
-          productData['embedding'] = vector.toString();
-        }
-      } catch (e) {
-        debugPrint('⚠️ [InventoryService] Failed to update embedding: $e');
-      }
 
       final data = await _db.update('products', product.id!, productData);
       invalidateProductsCache();
@@ -772,15 +711,6 @@ class InventoryService extends ChangeNotifier {
       ..remove('created_at')
       ..remove('updated_at')
       ..remove('tenant_id');
-    // Retain the existing optional embedding behavior outside the transaction.
-    try {
-      final content = '${product.name} ${product.brand ?? ''} '
-          '${product.categoryName ?? ''} ${product.description ?? ''}';
-      final vector = await AIAssistantService().generateEmbedding(content);
-      if (vector != null) payload['embedding'] = vector.toString();
-    } catch (error) {
-      debugPrint('[InventoryService] Product embedding unavailable: $error');
-    }
     final result =
         _rpcJsonMap(await _db.rpc(_productSpecSaveRpc(specCommand), params: {
       ...specCommand,

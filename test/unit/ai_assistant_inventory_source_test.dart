@@ -33,27 +33,7 @@ class _FakeInventoryService extends InventoryService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> searchProductsSemantic(
-    List<double> vector, {
-    double threshold = 0.65,
-    int limit = 10,
-  }) async {
-    return const <Map<String, dynamic>>[];
-  }
-
-  @override
   Future<Product?> getProductById(String id) async => null;
-}
-
-/// Keeps the suite offline.
-///
-/// The semantic leg is enrichment: with no embedding there is no vector, no
-/// RPC and no proxy call, and the authoritative keyword read is exactly what
-/// these tests are about. Leaving the real call in would make the suite depend
-/// on a Gemini proxy over a dummy Supabase URL.
-class _OfflineAIAssistantService extends AIAssistantService {
-  @override
-  Future<List<double>?> generateEmbedding(String text) async => null;
 }
 
 Product _product({
@@ -101,7 +81,7 @@ void main() {
         profileLookup: (_) async => const <Map<String, dynamic>>[],
       ),
     );
-    service = _OfflineAIAssistantService();
+    service = AIAssistantService();
     service.initialize();
   });
 

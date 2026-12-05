@@ -70,14 +70,6 @@ class _Tasks implements TaskService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Fails loudly if the briefing path ever reaches the model.
-class _NoGeminiService extends AIAssistantService {
-  @override
-  Future<List<double>?> generateEmbedding(String text) async {
-    fail('the briefing asked Gemini for an embedding');
-  }
-}
-
 MechanicJob _job(String id, DateTime deadline) => MechanicJob(
       id: id,
       tenantId: _tenant,
@@ -107,7 +99,7 @@ void main() {
   late AIAssistantService service;
 
   setUp(() {
-    service = _NoGeminiService();
+    service = AIAssistantService();
     service.initialize();
   });
 

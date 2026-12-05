@@ -8340,28 +8340,12 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
       final lookupQuery = _normalizeInventoryLookupQuery(query);
       _debugAi('🔍 [AI] Inventory search started.');
 
-      // Run BOTH searches in parallel for best results
-      final List<Map<String, dynamic>> semanticResults = [];
+      // La búsqueda por parecido (huellas de Gemini y `match_products_semantic`)
+      // se retiró el 2026-12-04: la lectura por palabras es la única, y
+      // manda.
       final List<Map<String, dynamic>> keywordResults = [];
 
-      // 1. Semantic search (high threshold = only relevant results).
-      //
-      // This one may degrade: it is an enrichment over the catalog, and it
-      // only degrades because the keyword read below is authoritative. If that
-      // read fails too, the whole source fails — an unanswered query must not
-      // become "no encontré nada".
-      try {
-        final vector = await generateEmbedding(lookupQuery);
-        if (vector != null) {
-          final results = await inventory.searchProductsSemantic(vector);
-          semanticResults.addAll(results);
-          _debugAi('🧠 [AI] Semantic inventory enrichment completed.');
-        }
-      } catch (_) {
-        _debugAi('⚠️ [AI] Semantic inventory enrichment degraded.');
-      }
-
-      // 2. Keyword search — the authoritative catalog read.
+      // Keyword search — the authoritative catalog read.
       //
       // Its failure is not a smaller result set, it is the absence of an
       // answer. Zero is only ever reported after this completed.
@@ -8400,11 +8384,11 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
         );
       }
 
-      // 3. Merge results: deduplicate by SKU, prefer semantic ordering
+      // Merge the keyword queries: deduplicate by SKU, first query first.
       final seen = <String>{};
       var merged = <Map<String, dynamic>>[];
 
-      for (final r in [...semanticResults, ...keywordResults]) {
+      for (final r in keywordResults) {
         final sku = (r['sku'] ?? '').toString();
         if (sku.isNotEmpty && seen.contains(sku)) continue;
         if (sku.isNotEmpty) seen.add(sku);
@@ -8417,12 +8401,10 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
         );
       }
 
-      // Semantic RPC rows predate set availability. Rehydrate their catalog
-      // identity so every subsequent AI filter/card uses the same sellable
-      // quantity shown by inventory and POS.
-      // `match_products_semantic` returns neither the sellable quantity nor
-      // `is_active`, so semantic rows are rehydrated from the catalog before
-      // any count or card is built from them.
+      // A row missing its sellable quantity, its status or its taller is
+      // rehydrated from the catalog before any count or card is built from
+      // it, so every AI filter/card uses the same quantity inventory and POS
+      // show.
       await Future.wait(merged.map((result) async {
         final productId = result['id']?.toString() ?? '';
         // A missing tenant forces the rehydration on its own, even when
@@ -8549,12 +8531,11 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
   ///
   /// Keyword rows carry the tenant straight from the catalog: `Product` in
   /// `inventory_models.dart` has `tenantId` and `listPreviewSelect` selects
-  /// `tenant_id`. Semantic rows do not — `match_products_semantic` returns no
-  /// tenant column — so they are rehydrated by id before reaching here.
+  /// `tenant_id`; a row without it is rehydrated by id before reaching here.
   ///
   /// The database already isolates by tenant. This is the client proving it
-  /// rather than assuming it, so a stale cache or a phantom vector match
-  /// cannot put another taller's product on a card.
+  /// rather than assuming it, so a stale cache cannot put another taller's
+  /// product on a card.
   void _verifyInventoryTenancy(
     List<Map<String, dynamic>> rows,
     AIAssistantTurnAuthority authority,
@@ -8564,16 +8545,6 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
       rows,
       (row) => row['tenant_id']?.toString(),
     );
-  }
-
-  /// Generates a vector embedding for the given text.
-  Future<List<double>?> generateEmbedding(String text) async {
-    try {
-      return await _geminiProxy.generateEmbedding(text: text);
-    } catch (_) {
-      _debugAi('⚠️ [AI] Embedding enrichment is unavailable.');
-      return null;
-    }
   }
 
   String _inferImageMimeType(Uint8List bytes) {

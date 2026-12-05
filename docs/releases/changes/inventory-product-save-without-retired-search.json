@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "inventory-product-save-without-retired-search",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Guardar un producto ya no espera una búsqueda retirada",
+  "summary": "Crear o editar un producto pedía antes una «huella» de búsqueda a Gemini, que ya no existe en el ERP: cada guardado esperaba esa respuesta fallida antes de guardar. Ahora guarda directo. El asistente busca productos sólo por palabras, que ya era la búsqueda que mandaba.",
+  "items": [
+    "Crear o editar un producto guarda directo, sin esperar una búsqueda de Gemini que ya estaba apagada."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/services/inventory_service.dart",
+      "sha256": "631f7d6afd4e9fb529901c87ae23df1e9756935dac914fe61e311abe5126c871"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "6ca8c6a1f90e98e375e740d0fa0c7e5ca5d053759e9d1646a749e3c7aa433d23"
+    },
+    {
+      "path": "lib/shared/services/gemini_proxy_service.dart",
+      "sha256": "3366bf44507ba302105c46db5cf8c872935b736bb201f4b21a4c4d0866195890"
+    }
+  ]
+}

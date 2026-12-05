@@ -190,27 +190,6 @@ class GeminiProxyService {
     return text;
   }
 
-  Future<List<double>> generateEmbedding({
-    required String text,
-    String model = 'gemini-embedding-001',
-    int outputDimensionality = 768,
-  }) async {
-    final data = await _invoke('embed-text', {
-      'model': model,
-      'text': text,
-      'outputDimensionality': outputDimensionality,
-    });
-
-    final rawEmbedding = data['embedding'];
-    if (rawEmbedding is! List) {
-      throw StateError('Invalid embedding response from Gemini proxy');
-    }
-
-    return rawEmbedding
-        .map((value) => (value as num).toDouble())
-        .toList(growable: false);
-  }
-
   Future<Map<String, dynamic>> _invoke(
     String action,
     Map<String, dynamic> payload,

@@ -204,11 +204,14 @@ llamarlo. Queda código muerto que se borra: (1) en las funciones,
 `_shared/ai_agent/public_research.ts` (la búsqueda pública del asistente se
 usó 65 veces, todas entre el 12 y el 22 de agosto, US$10; sin llave ya no se
 registra como herramienta; si vuelve a hacer falta, se construye sobre la
-búsqueda web de Claude); (2) en la app, con la próxima versión,
-`gemini_ai_agent_model_provider.dart` y las huellas
-(`inventory_service.dart` al crear y editar, `searchProductsSemantic`, el
-enriquecimiento de `ai_service.dart`, `GeminiProxyService.generateEmbedding`;
-hoy reciben 410 y siguen sin ellas); (3) el camino opcional de Gemini de
+búsqueda web de Claude); (2) en la app, `gemini_ai_agent_model_provider.dart`.
+**Las huellas ya salieron en la 1.0.74 (2026-12-05):** crear y editar un
+producto esperaban un 410 de `embed-text` antes de guardar, y el
+enriquecimiento del asistente viejo llamaba a `match_products_semantic`, que
+`20261204230000` ya había borrado. La preparación de la versión
+(`client_schema_drift.py`) se negó a publicar por esa llamada: una migración
+que borra una función que la app llama saca la llamada en la misma tarea, no
+«con la próxima versión»; (3) el camino opcional de Gemini de
 `scripts/releases/generate_release_notes.mjs` (sólo corría con una llave que
 no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
 
