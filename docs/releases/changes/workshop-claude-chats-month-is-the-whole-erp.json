@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "workshop-claude-chats-month-is-the-whole-erp",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Claude en los chats compara con el tope todo lo que gasta el ERP",
+  "summary": "La línea del mes comparaba con el tope de US$60 sólo lo de los chats, aunque el tope cuenta también el asistente y las tareas, y se veía más holgado. Ahora muestra todo el ERP contra el tope y los chats aparte; un tope alcanzado se dice a la primera.",
+  "items": [
+    "«Claude en los chats» muestra el gasto del mes de todo el ERP contra el tope, con lo de los chats entre paréntesis, y dice al tiro si se llegó al tope."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/chat_review_page.dart",
+      "sha256": "0a0a53ebe548b007f31f63eb398dc05fcd96a16b24a8a911f2ffbe3d46e1bdad"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "3e74a5fd176129d7e7750cf2f44fbfea8832da4a888cb5a61b1e50675a7088c8"
+    },
+    {
+      "path": "supabase/migrations/20261205060000_claude_stops_and_workspace_cap.sql",
+      "sha256": "f53c9a5fd130178cc9b21bab549262096d81ea2d8ab83626ef7b01837e4fa0c3"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "general-assistant-four-models-and-claude-cap",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Cuatro modelos en el asistente y el tope del mes en el medidor",
+  "summary": "El selector suma Fable 5.2, el más capaz, y Haiku 5.5, el más barato. El medidor dice lo que de verdad le queda al ERP: el menor entre el crédito y el tope del mes, que se anota ahí. Sin crédito o en el tope, el asistente y las tareas con IA dicen cuándo vuelve.",
+  "items": [
+    "El chip del asistente ofrece Fable 5.2, Opus 5.5, Sonnet 5.5 y Haiku 5.5, con su precio.",
+    "Créditos de Claude dice cuánto queda del tope del mes del espacio de la Consola, y se anota o cambia ahí mismo.",
+    "Sin crédito o en el tope, el asistente, los correos, la cartola y los comprobantes dicen cuándo vuelve; ya no dicen «sin saldo en Google»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_model_picker.dart",
+      "sha256": "df1ea8b91ae0025068713fc1f10e5b4d017876656b1cd457026409296b0f06f1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_credit_meter.dart",
+      "sha256": "e4890213223d13341e43f94106d3d2ab95db6ca9c9b37835c1c69037a898e4a7"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_usage.dart",
+      "sha256": "6b939ed232d6abc9c8f8f639b00724a544bd6286fbdbf879d7ca5bcb4686cb2c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "43c5439684ede725a9d9def6ce162dd6ec8f788c0b276075c4b6dc9183db3f2f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "a9192a1aaa2c349e4ce8e15a7a4d2dcc83e68535d7cd9f29baa423a77197251b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_usage_repository.dart",
+      "sha256": "fdbc5a60c1b0a4b634612c2ddc45724c8ae6269b335e395d25bfc6d52df0a88f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "a2793d6ed1858b965c5b9d94b28b8841a3def09d3c608103e5846b45faf32857"
+    },
+    {
+      "path": "lib/shared/services/gemini_proxy_service.dart",
+      "sha256": "fc0b8204bd9f50de83de8a76b7cc7bc12528ed29c542513bd1dbfe1c6875c9f3"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
+      "sha256": "962d7bb076ac16644fbc5da3a6592bcab6297469571f604477014a520648ac08"
+    },
+    {
+      "path": "supabase/migrations/20261205060000_claude_stops_and_workspace_cap.sql",
+      "sha256": "f53c9a5fd130178cc9b21bab549262096d81ea2d8ab83626ef7b01837e4fa0c3"
+    },
+    {
+      "path": "supabase/migrations/20261205070000_assistant_haiku_and_fable.sql",
+      "sha256": "7f16f02cbfdd4eaf92a03a42fae8d177218d369a5e0f0ead534a4636a9e12ae7"
+    },
+    {
+      "path": "supabase/functions/_shared/claude_stop.ts",
+      "sha256": "42daecbef849862eeb8b76c327111b068ec75681d3e7b650715980b5379b57b7"
+    }
+  ]
+}
