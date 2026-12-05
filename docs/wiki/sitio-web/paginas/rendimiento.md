@@ -261,8 +261,8 @@ siguiente con el puntero sobre el enlace:
   Seattle) antes de mandar el primer byte. Para un cliente en Chile cada ida
   y vuelta son ~50 ms `[Prod 2026-11-28]`.
 
-**Cada página trae sólo lo suyo (2026-12-04; en el código, se publica con la
-palabra del dueño).** El dueño, pasando por el menú ancho de «Cadenas» a
+**Cada página trae sólo lo suyo (2026-12-04, publicado ese día: Cloud Run
+`storefront-html-00146-htj`, push `74de055af`).** El dueño, pasando por el menú ancho de «Cadenas» a
 «Volantes»: «¿por qué se demora tanto en cambiar de uno a otro?». Medido ese
 día desde su Mac por vinabike.cl: una respuesta mínima del mismo servidor
 llega en 0,35–0,43 s y la categoría, guardada (0–38 ms en el servidor), en
@@ -279,7 +279,13 @@ producción, la categoría pasa de 74,8 a 27,6 KB comprimidos (−63 %) y la
 portada de 109 a 63 KB; los estilos calculados de 29 a 37 grupos de elementos
 por página (encabezado, menú y su panel, filtros, tarjetas, ficha, pie, menú
 del teléfono) dan idénticos a producción, en escritorio y en teléfono `[Repo
-2026-12-04]`. El tiempo del clic se mide en vivo después de publicar.
+2026-12-04]`. En vivo, desde el mismo Mac y con 12 muestras intercaladas, una
+categoría guardada llega en una mediana de 0,54–0,56 s (antes ~0,78) y la
+respuesta mínima en 0,39 s: lo que el peso agregaba bajó de ~0,4 s a ~0,17.
+La portada, en 0,60 s. Un clic en «Volantes» desde el menú de «Cadenas»
+dejó la página nueva lista a los 0,64 s, con los cuatro archivos sacados de
+la memoria del navegador; y desde la segunda visita en cada borde, Fastly
+entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
 
 ## Borde y datos
 

@@ -209,7 +209,7 @@ hoy reciben 410 y siguen sin ellas); (3) el camino opcional de Gemini de
 no existe); (4) el nombre `gemini-proxy` / `GeminiProxyService`, al final.
 
 **R-13 · Cada página de la tienda traía las mismas reglas y scripts
-(2026-12-04; arreglado en el código, espera publicar).** El dueño, por el
+(2026-12-04; lo grueso publicado ese día, queda lo de abajo).** El dueño, por el
 menú ancho de «Cadenas» a «Volantes»: «¿por qué tan lento?». Medido desde
 su Mac: por vinabike.cl una respuesta mínima del mismo servidor llega en
 0,36 s y la categoría guardada (0–38 ms en el servidor) en 0,75 s, porque
@@ -220,8 +220,10 @@ iba primero. Arreglo: `services/storefront_html/lib/src/shared_files.dart`
 sirve las reglas y los scripts como archivos con nombre por contenido que el
 navegador guarda un año; los valores del tema van como variables en la
 página. Categoría 74,8 → 27,6 KB comprimidos, estilos calculados idénticos.
-Falta: publicar la tienda (su palabra), medir el clic en vivo y volver a
-mirar el camino con ese número. Queda de raíz, por hacer: (1) los estilos de
+Publicado (Cloud Run `storefront-html-00146-htj`): en vivo la categoría
+bajó de ~0,78 a ~0,55 s con la respuesta mínima en ~0,39 s; lo que queda
+es el camino, y la decisión de pagarlo se mira con ese número. Queda de
+raíz, por hacer: (1) los estilos de
 los bloques de la portada y de las páginas del editor (`homePageCss(theme)`
 y sus partes en `website_page_css.dart`: 95 KB, 19 KB comprimidos) con el
 tema metido en cada regla: pasarlo a variables como `headerMenuThemeCss` y
