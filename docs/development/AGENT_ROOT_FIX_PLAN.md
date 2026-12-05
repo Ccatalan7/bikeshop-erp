@@ -257,8 +257,32 @@ otra huella, forzada, sin perfil, o el taller cambió tras
 `resolveTenantId`). Toca la autoridad que leen todas las páginas con puerta:
 con sus pruebas propias, no de paso.
 
+**R-16 · Fotos de producto servidas por el proveedor (2026-12-04).** Al
+cerrar que el cliente no vea a quién le compramos, la portada en vivo todavía
+cargaba tres fotos desde `ae-pic-a1.aliexpress-media.com`: quien abre o
+inspecciona la foto ve de dónde viene. Medido: 25 productos con la foto en el
+servidor de AliExpress (`ae01.alicdn.com` 20, `aliexpress-media.com` 5), 11 a
+la venta; las demás 1.543 fichas están en nuestro almacenamiento. Además se
+ven borrosas en la tarjeta grande (versión de 220 px), un dato que esperaba
+desde el 2026-11-30. Ninguna pantalla del ERP las guarda así a la vista: el
+camino que las escribió no está identificado. Arreglo: copiar esas fotos (la
+original, sin el sufijo `_220x220`) a `vinabike-assets` y, de raíz, que una
+foto de producto con dominio ajeno se copie al guardarse, sea quien sea que
+la escriba (la identidad de imagen de `product_image_identity.dart` la sigue
+reconociendo por su ruta original, que hay que conservar aparte).
+
 ### Cerrado
 
+- 2026-12-04 · Que un cliente no vea al proveedor era una lista fija de cinco
+  palabras en el código de cada pantalla; la vitrina, hecha después, no la
+  usaba y mostró a un proveedor como marca (reporte del coworker; el mismo
+  dato esperaba un sí desde el 2026-11-30) → `20261205030000`: la base lo
+  quita al guardar el producto, para todos sus caminos, con las palabras
+  sacadas de la tabla de proveedores y un interruptor en su ficha para el que
+  también es marca. 183 productos limpiados, búsqueda de cada proveedor en
+  cero (`docs/wiki/sitio-web/paginas/catalogo-y-fichas.md`, «El cliente
+  nunca ve a quién le compramos»). Queda la lista fija de la tienda
+  (`isPublicProductBrand`) como defensa de «Genérico», «China» y «Taiwan».
 - 2026-12-04 · El asistente borraba la conversación cada vez que el perfil
   se volvía a leer, aunque fuera el mismo (mismo usuario, taller y
   permisos); con los reportes, se perdía uno a medio acordar → la sesión lo

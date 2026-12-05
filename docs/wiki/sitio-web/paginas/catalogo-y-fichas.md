@@ -130,7 +130,7 @@ Todo desde la pantalla, como lo haría una persona `[Prod 2026-10-10]`:
   «compatible con», «tipo» o «réplica», y sin las marcas que son palabras
   comunes del catálogo: «Doble», «PRO», «Velo»); no pisa una marca escrita
   que diga otra. Aplicado con la pantalla: las 2 llantas Vision que tenían de
-  marca al distribuidor «Andes Industrial» (Google las marcó sin
+  marca a su distribuidor (Google las marcó sin
   identificador) y 39 productos con la marca escrita a mano pero sin enlazar
   (Shimano, ZTTO, Maxxis, Bucklos, SunRace…), que el filtro de marcas de la
   tienda no encontraba. «A la venta sin marca» bajó de 111 a 73 `[Prod
@@ -152,6 +152,46 @@ Todo desde la pantalla, como lo haría una persona `[Prod 2026-10-10]`:
   puede sugerirse, y cada fila muestra «X → Y» antes del toque; si la política
   o la categoría cambian justo al guardar un destacado, la portada lo salta al
   leer.
+- **El cliente nunca ve a quién le compramos** (2026-12-04,
+  `20261205030000`). El coworker vio en la vitrina del inicio una luz con su
+  proveedor como marca, y el dueño: «el cliente no puede saber» de qué tienda
+  o importadora viene un producto. Medido ese día: 123 productos con un
+  proveedor de marca (114 por la fila de marca, casi todas globales), 65 con
+  él en el nombre (34 a la venta) y 7 en el nombre web `[Prod 2026-12-04]`.
+  **Cómo se filtró:** la regla era una lista fija de cinco palabras en el
+  código de cada pantalla (`isPublicProductBrand`), y la vitrina
+  (`website_products_view.dart`), hecha después, dibujaba la marca tal como
+  estaba escrita; los proveedores locales no estaban en ninguna lista. **Ahora
+  vive en la base**, para todos los caminos (tienda, búsqueda, Merchant,
+  catálogo de WhatsApp, presupuestos): `trg_products_keep_suppliers_private`
+  quita al guardar un producto, de todo texto que lee un cliente (nombre,
+  nombre web, descripciones, SEO, Merchant, WhatsApp, modelo, términos de
+  búsqueda, etiquetas), el nombre y los «otros nombres» de cada proveedor que
+  le ha vendido productos a la tienda (con y sin espacios, con o sin tildes) y
+  las tiendas en línea conocidas; marca, fabricante, marca de Merchant y
+  enlace a `product_brands` que son sólo un proveedor quedan vacíos. Las
+  palabras salen de la tabla `suppliers` (`private.supplier_words_v1`), así
+  que **ningún nombre de proveedor se escribe en el repositorio**, que es
+  público. Del nombre se deduce también la palabra propia cuando lo demás es
+  de tienda («X Bikes», «Bicicletas X», «X Imports»), salvo que esa palabra
+  sea una marca del catálogo; «X Chile» no se acorta nunca, porque así se
+  llaman los representantes de una marca y acortarlo borraría la marca de
+  todo el catálogo. Los proveedores de servicios (luz, banco, correo) no
+  cuentan: sus nombres son palabras comunes. **Excepción:** un proveedor cuyo
+  nombre es también la marca de lo que vende se marca en su ficha del ERP,
+  «Su nombre es también una marca» (`suppliers.is_also_brand`); ese día se
+  marcaron cuatro, y un distribuidor de repuestos genéricos que aparecía de
+  marca en productos sin proveedor quedó oculto. Cambiar el nombre, los
+  otros nombres o ese interruptor limpia al tiro lo que ya lo nombraba
+  (`private.clean_supplier_words_v1`); un guardado que no cambia texto no
+  calcula nada, y uno que sí, ~3 ms `[Prod 2026-12-04]`. Un nombre que es
+  sólo un proveedor no se puede escribir («escribe qué es»); los tres que ya
+  existían quedan, fuera de la web, hasta que alguien los nombre. Lo que
+  decían los 229 productos que la regla podía tocar quedó en
+  `private.products_supplier_text_archive_20261205`; la limpieza cambió 183
+  y después la búsqueda de cada proveedor devolvió cero productos `[Prod
+  2026-12-04]`. La dirección `/productos/<slug>/<sku>` se arma del nombre en
+  cada visita y la vieja redirige, así que el enlace tampoco lo nombra.
 
 ## Agotados
 

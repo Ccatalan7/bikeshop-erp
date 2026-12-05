@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-04 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md) y
+  [estado](paginas/estado-y-pendientes.md#hecho): la vitrina mostró a un proveedor como marca; un pendiente del
+  2026-11-30 que esperaba un sí. La regla pasó del código de cada pantalla a la base (`20261205030000`), sale de la
+  tabla de proveedores (ningún nombre en el repositorio) y tiene un interruptor en la ficha del proveedor. 183
+  productos limpiados, búsqueda en cero por proveedor `[Prod 2026-12-04]`.
 - 2026-12-04 — corrección — [rendimiento](paginas/rendimiento.md#lo-que-se-midió-en-vivo) y
   [rutas y navegación](paginas/rutas-y-navegacion.md#menús-y-destinos): del menú ancho de «Cadenas» a «Volantes»
   el dueño veía cerrarse el panel y la página vieja un segundo y medio. Medido: una respuesta mínima del mismo

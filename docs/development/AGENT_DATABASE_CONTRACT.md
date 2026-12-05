@@ -212,6 +212,16 @@ operador qué faltó. Ejemplo completo en
 Un probe con lógica plpgsql sí es válido, pero es de `local` y se corre con
 `query.sh local --file` (ver `scripts/db/probes/`).
 
+**En una afirmación, `like` lee `\` como escape (2026-12-04).** Para
+comprobar que una expresión regular de palabras enteras empieza con `\m(` y
+termina con `)\M`, se escribió `rx like '\m(%)\M'`: `like` toma `\m` por una
+`m` literal, la afirmación no podía pasar y `deploy_migration.sh` se detuvo con
+la migración ya aplicada y sin sellar (se completó corrigiendo el archivo y
+repitiendo el mismo comando, porque la migración era repetible). Para texto con
+barras invertidas se comparan los extremos (`left(rx, 3) = '\m('`) o se usa
+`like … escape '!'`; y el read-back se corre solo con `query.sh production
+--file` antes del despliegue cuando no depende de la migración.
+
 Una lectura de producción que necesita SQL dinámico (contar filas en tablas
 que se leen del catálogo, por ejemplo) tampoco necesita DO: `query_to_xml`
 ejecuta el texto y `xpath` saca el número, en un `select` plano
