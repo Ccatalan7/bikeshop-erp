@@ -15,6 +15,8 @@ const accountingRead = "ai.read.accounting";
 const workshopWrite = "ai.write.workshop";
 const publicResearchToolName = "research_public_web";
 const prepareTaskToolName = "prepare_task";
+/// «Reportar un problema» (20261205003000). Sólo se anuncia en ese modo.
+export const prepareProblemReportToolName = "prepare_problem_report";
 const prepareDiagnosisUpdateToolName = "prepare_diagnosis_update";
 const prepareWorkshopItemToolName = "prepare_workshop_item";
 const inventorySchemaToolName = "inspect_inventory_schema";
@@ -1282,6 +1284,44 @@ const prepareTaskSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+/// El problema que quien reporta y el asistente acordaron. Los largos caben
+/// en la tarjeta («title» ≤ 160 bytes, «statement» ≤ 500, cada evidencia ≤ 64):
+/// el ejecutor mide bytes, porque una tilde son dos.
+const prepareProblemReportSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    kind: {
+      type: "string",
+      enum: ["broken", "data_mismatch", "missing", "idea"],
+      description:
+        "broken: algo falla o se ve mal. data_mismatch: un dato no cuadra con la realidad. missing: falta algo que el ERP debería hacer. idea: una mejora.",
+    },
+    title: {
+      type: "string",
+      minLength: 3,
+      maxLength: 80,
+      description:
+        "El problema en una línea corta, como lo diría el taller. Dice qué pasa, no la solución.",
+    },
+    statement: {
+      type: "string",
+      minLength: 10,
+      maxLength: 400,
+      description:
+        "El problema acordado en una a tres oraciones simples: qué se ve, dónde y qué debería pasar. Sin proponer código ni soluciones técnicas.",
+    },
+    evidence: {
+      type: "array",
+      maxItems: 4,
+      items: { type: "string", minLength: 1, maxLength: 60 },
+      description:
+        "Hasta cuatro hechos que verificaste con las lecturas (cifras, números de documento), de 60 caracteres o menos. Sin teléfonos, correos ni RUT.",
+    },
+  },
+  required: ["kind", "title", "statement", "evidence"],
+  additionalProperties: false,
+};
+
 export function createDefaultAgentToolRegistry(options: { publicResearch?: boolean } = {}) {
   return new AgentToolRegistry([
     readTool(
@@ -1441,6 +1481,12 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       "Prepara agregar un producto o servicio de catálogo a un trabajo exacto y, cuando corresponde, a su factura vinculada. El servidor toma nombre, tipo y precio del catálogo, revalida bloqueos financieros y sólo escribe tras confirmación explícita. El taller nombra los servicios a su manera: «revisión de frenos» existe en el catálogo como «Regulación de frenos» o «Mantención de Freno». Busca UNA vez el servicio y quédate con lo que esa búsqueda devolvió; si hay un candidato claramente equivalente, propónlo con esta herramienta nombrando el término exacto del catálogo, y si hay varios plausibles pregúntale al operador cuál. Repetir la búsqueda con sinónimos agota el presupuesto del turno y termina sin respuesta, que es peor que proponer el candidato más cercano.",
       prepareWorkshopItemSchema,
       workshopWrite,
+    ),
+    readTool(
+      prepareProblemReportToolName,
+      "Prepara el reporte de un problema que quien te escribe y tú ya acordaron. Nunca lo crea: la app muestra la tarjeta «El problema, como lo entendimos» y sólo «Sí, ese es el problema» lo crea. Llámala cuando el problema esté claro y verificado con datos, no antes.",
+      prepareProblemReportSchema,
+      operationalRead,
     ),
     localTool(
       capabilityGapToolName,
@@ -1978,6 +2024,7 @@ const toolsThatWriteOnApproval = new Set([
   "prepare_task",
   "prepare_diagnosis_update",
   "prepare_workshop_item",
+  "prepare_problem_report",
 ]);
 
 /// Sólo lecturas y borradores. Una herramienta que escribe tras aprobación no

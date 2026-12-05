@@ -3283,3 +3283,87 @@ Deno.test("an evaluated row still answers, and a half-evaluated page is still re
   );
   assertEquals(refused.succeeded, false, "a half-evaluated page is still a defect");
 });
+
+Deno.test("prepare_problem_report carries the server's report context and measures bytes", async () => {
+  const registry = createDefaultAgentToolRegistry();
+  assertEquals(
+    registry.advertisedFor(authority).map((tool) => tool.name).includes("prepare_problem_report"),
+    true,
+    "the registry knows the report draft (the runtime decides when to offer it)",
+  );
+  const approvalId = "9b9b9b9b-9b9b-49b9-89b9-9b9b9b9b9b9b";
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const reportContext = {
+    screen: "Taller › Calendario",
+    route: "/bikeshop/calendar",
+    appVersion: "1.0.74+613",
+    platform: "macos" as const,
+  };
+  let captured: { name: string; parameters: JsonObject } | null = null;
+  const executor = createSupabaseAgentToolExecutor({
+    rpc(name, parameters) {
+      captured = { name, parameters };
+      return Promise.resolve(envelope([{
+        approvalId,
+        action: "create_problem_report",
+        state: "pending",
+        kind: "broken",
+        title: "Nada pide la fecha de entrega",
+        statement: "Después del diagnóstico nada pide poner la fecha de entrega.",
+        evidence: ["16 de 19 trabajos abiertos sin fecha"],
+        expiresAt,
+      }]));
+    },
+  });
+  const call: AgentToolCall = {
+    id: "prepare-report",
+    name: "prepare_problem_report",
+    arguments: {
+      kind: "broken",
+      title: "Nada pide la fecha de entrega",
+      statement: "Después del diagnóstico nada pide poner la fecha de entrega.",
+      evidence: ["16 de 19 trabajos abiertos sin fecha"],
+    },
+  };
+  registry.validateProviderCalls([call], authority);
+  const context = {
+    runId: "88888888-8888-4888-8888-888888888888",
+    providerAttemptNo: 1,
+    providerCallHash: "b".repeat(64),
+    argumentsHash: "c".repeat(64),
+    currentUserMessage: "Sí, eso es",
+  };
+  const outsideReportMode = await executor.execute(call, authority, new AbortController().signal, context);
+  assertEquals(outsideReportMode.succeeded, false, "without the report context nothing is prepared");
+  assertEquals(captured, null, "and the database is never asked");
+
+  const execution = await executor.execute(call, authority, new AbortController().signal, {
+    ...context,
+    reportContext,
+  });
+  assertEquals(execution.succeeded, true, "the draft is prepared in report mode");
+  assertEquals(captured, {
+    name: "assistant_prepare_problem_report_v1",
+    parameters: {
+      p_kind: "broken",
+      p_title: "Nada pide la fecha de entrega",
+      p_statement: "Después del diagnóstico nada pide poner la fecha de entrega.",
+      p_evidence: ["16 de 19 trabajos abiertos sin fecha"],
+      p_context: reportContext,
+      p_run_id: "88888888-8888-4888-8888-888888888888",
+      p_provider_attempt_no: 1,
+      p_provider_call_hash: "b".repeat(64),
+      p_arguments_hash: "c".repeat(64),
+    },
+  }, "the RPC receives the draft, the app's context and the run binding");
+  assertEquals(execution.outputText.includes(approvalId), false, "the approval id is never model data");
+
+  captured = null;
+  const accented = "ñandú ".repeat(10).trim();
+  const tooLong = await executor.execute({
+    ...call,
+    arguments: { ...call.arguments, evidence: [accented] },
+  }, authority, new AbortController().signal, { ...context, reportContext });
+  assertEquals(tooLong.succeeded, false, "60 characters with accents can pass 64 bytes: refused");
+  assertEquals(captured, null, "the oversized draft never reaches the database");
+});

@@ -1,4 +1,9 @@
-import type { AgentGatewayRequest, LogicalModelRole } from "../_shared/ai_agent/contracts.ts";
+import {
+  type AgentGatewayRequest,
+  type AgentReportContext,
+  agentReportPlatforms,
+  type LogicalModelRole,
+} from "../_shared/ai_agent/contracts.ts";
 import {
   type AgentAuthorityDataSource,
   AuthorityError,
@@ -410,6 +415,9 @@ export function parseGatewayRequest(value: unknown): AgentGatewayRequest {
 }
 
 function parseViewContext(value: unknown): AgentGatewayRequest["viewContext"] {
+  if (isRecord(value) && value.kind === "problem_report") {
+    return parseProblemReportContext(value);
+  }
   if (
     !isRecord(value) || !hasExactKeys(value, ["kind", "jobIds", "truncated"])
   ) {
@@ -441,6 +449,44 @@ function parseViewContext(value: unknown): AgentGatewayRequest["viewContext"] {
     kind: "workshop_jobs",
     jobIds: value.jobIds,
     truncated: value.truncated,
+  };
+}
+
+/// «Reportar un problema»: dónde estaba quien reporta, con los mismos límites
+/// que la base aplica al reporte (`private.problem_report_context_valid`).
+function parseProblemReportContext(
+  value: Record<string, unknown>,
+): AgentGatewayRequest["viewContext"] {
+  if (
+    !hasExactKeys(value, ["kind", "jobIds", "truncated", "report"]) ||
+    !Array.isArray(value.jobIds) || value.jobIds.length ||
+    value.truncated !== false || !isRecord(value.report) ||
+    !hasExactKeys(value.report, ["screen", "route", "appVersion", "platform"])
+  ) {
+    return invalidRequest();
+  }
+  const { screen, route, appVersion, platform } = value.report;
+  const bytes = (text: string) => new TextEncoder().encode(text).byteLength;
+  if (
+    typeof screen !== "string" || bytes(screen) < 1 || bytes(screen) > 120 ||
+    typeof route !== "string" || !route.startsWith("/") || bytes(route) > 200 ||
+    typeof appVersion !== "string" ||
+    !/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}([+][0-9]{1,6})?$/.test(appVersion) ||
+    typeof platform !== "string" ||
+    !(agentReportPlatforms as readonly string[]).includes(platform)
+  ) {
+    return invalidRequest();
+  }
+  return {
+    kind: "problem_report",
+    jobIds: [],
+    truncated: false,
+    report: {
+      screen,
+      route,
+      appVersion,
+      platform: platform as AgentReportContext["platform"],
+    },
   };
 }
 

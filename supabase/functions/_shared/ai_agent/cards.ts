@@ -25,6 +25,7 @@ const kindsByDestination: Readonly<Record<AgentActionCard["destination"], readon
   tasks: ["task", "task_preview"],
   expenses: ["expense"],
   conversations: ["conversation", "customer_contact"],
+  problem_reports: ["problem_report", "problem_report_preview"],
 };
 const entityKindByCardKind: Readonly<Record<string, AgentEntityKind | undefined>> = {
   customer: "customer",
@@ -42,6 +43,8 @@ const entityKindByCardKind: Readonly<Record<string, AgentEntityKind | undefined>
   conversation: "conversation",
   // La tarjeta de contacto apunta al cliente: desde ahí se abre su ficha.
   customer_contact: "customer",
+  problem_report: "problemReport",
+  problem_report_preview: undefined,
 };
 
 export function cardsForToolResult(
@@ -165,6 +168,8 @@ export function cardsForToolResult(
       return items.map(preparedDiagnosisCard);
     case "prepare_workshop_item":
       return items.map(preparedWorkshopItemCard);
+    case "prepare_problem_report":
+      return items.map(preparedProblemReportCard);
     case "prepare_supply_request":
       return preparedSupplyRequestCards(result.items);
     case "search_customers":
@@ -1163,6 +1168,37 @@ function preparedTaskCard(item: JsonObject): AgentActionCard {
   });
 }
 
+/// «El problema, como lo entendimos» (20261205003000): el problema acordado
+/// en `description`, la evidencia como chips y la aprobación que lo crea.
+function preparedProblemReportCard(item: JsonObject): AgentActionCard {
+  const evidence = Array.isArray(item.evidence)
+    ? item.evidence.filter((line): line is string => typeof line === "string" && line.trim() !== "")
+    : [];
+  return card({
+    kind: "problem_report_preview",
+    eyebrow: "El problema, como lo entendimos",
+    title: text(item, "title", "Problema"),
+    description: optionalText(item, "statement"),
+    destination: "problem_reports",
+    chips: evidence.slice(0, 4),
+    approvalRef: approvalRef(item, "problem_report_preview"),
+  });
+}
+
+/// El reporte ya creado: su número y que Claude lo revisa.
+export function committedProblemReportCard(item: JsonObject): AgentActionCard {
+  const reportNo = typeof item.reportNo === "number" ? item.reportNo : null;
+  return card({
+    kind: "problem_report",
+    eyebrow: reportNo === null ? "Reporte creado" : `Reporte ${reportNo}`,
+    title: text(item, "title", "Problema"),
+    subtitle: "Claude lo revisa y te responde aquí.",
+    destination: "problem_reports",
+    chips: [],
+    entityRef: entityRef(item, "problemReport"),
+  });
+}
+
 function preparedDiagnosisCard(item: JsonObject): AgentActionCard {
   const previousValue = optionalText(item, "previousValue");
   return card({
@@ -1688,6 +1724,8 @@ function validateApprovalRef(
     ? "update_diagnosis"
     : cardKind === "workshop_item_preview"
     ? "add_workshop_item"
+    : cardKind === "problem_report_preview"
+    ? "create_problem_report"
     : null;
   if (value === undefined) {
     if (expectedAction !== null) throw new Error("Missing approval reference");

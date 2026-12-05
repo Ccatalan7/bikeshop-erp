@@ -1,5 +1,10 @@
-import { committedTaskCard, committedWorkshopActionCard } from "./cards.ts";
+import {
+  committedProblemReportCard,
+  committedTaskCard,
+  committedWorkshopActionCard,
+} from "./cards.ts";
 import type {
+  AgentApprovalAction,
   AgentApprovalActionRequest,
   AgentApprovalActionResponse,
   AgentAuthority,
@@ -124,12 +129,12 @@ function responseFromRpc(
     value.approvalId !== request.approvalId ||
     value.clientActionId !== request.clientActionId ||
     !["approved", "discarded", "expired"].includes(String(value.approvalState)) ||
-    !["create_task", "update_diagnosis", "add_workshop_item"].includes(
+    !["create_task", "update_diagnosis", "add_workshop_item", "create_problem_report"].includes(
       String(value.action),
     )
   ) throw unavailableApproval();
   const approvalState = value.approvalState as "approved" | "discarded" | "expired";
-  const action = value.action as "create_task" | "update_diagnosis" | "add_workshop_item";
+  const action = value.action as AgentApprovalAction;
   const result = value.result;
   if ((approvalState === "approved") !== isRecord(result)) throw unavailableApproval();
   const validatedResult = approvalState === "approved" && isRecord(result)
@@ -139,8 +144,16 @@ function responseFromRpc(
     ? []
     : action === "create_task"
     ? [committedTaskCard(validatedResult)]
+    : action === "create_problem_report"
+    ? [committedProblemReportCard(validatedResult)]
     : [committedWorkshopActionCard(action, validatedResult)];
-  const actionCopy = action === "create_task"
+  const actionCopy = action === "create_problem_report"
+    ? {
+      approved: "Listo, quedó reportado. Claude lo revisa y te responde aquí.",
+      discarded: "Bien, sigamos: ¿qué falta o qué no está bien dicho?",
+      expired: "La confirmación venció. Si sigue siendo el problema, lo preparo de nuevo.",
+    }
+    : action === "create_task"
     ? {
       approved: "Tarea creada.",
       discarded: "No se creó la tarea.",
@@ -170,10 +183,11 @@ function responseFromRpc(
 }
 
 function validateApprovalResult(
-  action: "create_task" | "update_diagnosis" | "add_workshop_item",
+  action: AgentApprovalAction,
   value: Record<string, JsonValue>,
 ): JsonObject {
   if (action === "create_task") return validateTask(value);
+  if (action === "create_problem_report") return validateProblemReport(value);
   return action === "update_diagnosis"
     ? validateDiagnosisUpdate(value)
     : validateWorkshopItem(value);
@@ -228,6 +242,18 @@ function validateWorkshopItem(value: Record<string, JsonValue>): JsonObject {
     !finiteNumber(value.unitPrice) || (value.unitPrice as number) < 0 ||
     !finiteNumber(value.lineTotal) || (value.lineTotal as number) < 0 ||
     !(value.invoiceNumber === null || boundedText(value.invoiceNumber, 100))
+  ) throw unavailableApproval();
+  return Object.freeze({ ...value });
+}
+
+function validateProblemReport(value: Record<string, JsonValue>): JsonObject {
+  if (
+    !hasExactKeys(value, ["entityId", "reportNo", "title", "status", "createdAt"]) ||
+    typeof value.entityId !== "string" || !validUuid(value.entityId) ||
+    typeof value.reportNo !== "number" || !Number.isSafeInteger(value.reportNo) ||
+    value.reportNo < 1 ||
+    !boundedText(value.title, 160) || value.status !== "agreed" ||
+    typeof value.createdAt !== "string" || !isoInstant(value.createdAt)
   ) throw unavailableApproval();
   return Object.freeze({ ...value });
 }

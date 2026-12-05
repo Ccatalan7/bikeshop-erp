@@ -310,6 +310,60 @@ Deno.test("view context is closed, UUID-only and bounded", () => {
   }
 });
 
+Deno.test("a problem report carries only where the reporter was, closed and bounded", () => {
+  const report = {
+    screen: "Taller › Calendario",
+    route: "/bikeshop/calendar",
+    appVersion: "1.0.74+613",
+    platform: "macos",
+  };
+  const parsed = parseGatewayRequest(body({
+    viewContext: { kind: "problem_report", jobIds: [], truncated: false, report },
+  }));
+  assertEquals(parsed.viewContext.kind, "problem_report", "report mode accepted");
+  assertEquals(
+    parsed.viewContext.kind === "problem_report" ? parsed.viewContext.report.route : null,
+    "/bikeshop/calendar",
+    "the context travels as the app sent it",
+  );
+  for (
+    const invalid of [
+      { kind: "problem_report", jobIds: [], truncated: false },
+      { kind: "problem_report", jobIds: [runId], truncated: false, report },
+      { kind: "problem_report", jobIds: [], truncated: true, report },
+      {
+        kind: "problem_report",
+        jobIds: [],
+        truncated: false,
+        report: { ...report, route: "calendar" },
+      },
+      {
+        kind: "problem_report",
+        jobIds: [],
+        truncated: false,
+        report: { ...report, platform: "amiga" },
+      },
+      {
+        kind: "problem_report",
+        jobIds: [],
+        truncated: false,
+        report: { ...report, appVersion: "latest" },
+      },
+      { kind: "problem_report", jobIds: [], truncated: false, report: { ...report, screen: "" } },
+      { kind: "problem_report", jobIds: [], truncated: false, report: { ...report, extra: "x" } },
+      { kind: "problem_report", jobIds: [], truncated: false, report, extra: true },
+    ]
+  ) {
+    let rejected = false;
+    try {
+      parseGatewayRequest(body({ viewContext: invalid }));
+    } catch (_) {
+      rejected = true;
+    }
+    assert(rejected, `invalid report context is rejected: ${JSON.stringify(invalid)}`);
+  }
+});
+
 Deno.test("approval action dispatches without provider, run store or tool execution", async () => {
   const setup = options();
   let applyCalls = 0;

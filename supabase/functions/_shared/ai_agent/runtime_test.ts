@@ -7522,3 +7522,159 @@ Deno.test("el recordatorio de compras no rompe con un turno sin texto", async ()
 
   assertEquals(response.status, "completed", "el turno se entrega, no se pierde");
 });
+
+// ── «Reportar un problema» (20261205003000) ────────────────────────────────
+
+const reportContext = {
+  screen: "Taller › Calendario",
+  route: "/bikeshop/calendar",
+  appVersion: "1.0.74+613",
+  platform: "macos" as const,
+};
+
+Deno.test("report mode reads and prepares only the report, with the context the app sent", async () => {
+  const store = new TestRunStore();
+  const approvalId = "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a";
+  const executionContexts: AgentToolExecutionContext[] = [];
+  let providerTurns = 0;
+  const executor: AgentToolExecutor = {
+    execute(call, _authority, _signal, context) {
+      assertEquals(call.name, "prepare_problem_report", "only the report is prepared");
+      if (context) executionContexts.push(context);
+      const result = {
+        authorityTenantId: tenantId,
+        asOf: new Date().toISOString(),
+        status: "success" as const,
+        items: [{
+          approvalId,
+          action: "create_problem_report",
+          state: "pending",
+          kind: "broken",
+          title: "Nada pide la fecha de entrega",
+          statement: "Después del diagnóstico nada pide poner la fecha de entrega.",
+          evidence: ["16 de 19 trabajos abiertos sin fecha"],
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        }],
+        resultCount: 1,
+        hasMore: false,
+        totalMatches: 1,
+      };
+      const outputText = JSON.stringify({ status: "success", items: result.items });
+      return Promise.resolve({
+        result,
+        outputText,
+        outputBytes: new TextEncoder().encode(outputText).byteLength,
+        succeeded: true,
+      });
+    },
+    workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+  };
+  const response = await executeAgentRun(
+    request({ kind: "problem_report", jobIds: [], truncated: false, report: reportContext }),
+    authority,
+    {
+      providerRouter: providerRouter((providerRequest) => {
+        providerTurns++;
+        if (providerTurns === 1) {
+          const names = new Set(providerRequest.tools.map((tool) => tool.name));
+          assertEquals(names.has("prepare_problem_report"), true, "report mode offers the report");
+          for (
+            const excluded of [
+              "prepare_task",
+              "prepare_diagnosis_update",
+              "prepare_workshop_item",
+              "prepare_customer_contact",
+              "prepare_supply_request",
+              "report_capability_gap",
+              "research_public_web",
+            ]
+          ) {
+            assertEquals(names.has(excluded), false, `report mode never offers ${excluded}`);
+          }
+          assertEquals(names.has("search_workshop_jobs"), true, "report mode keeps the reads");
+          assert(
+            providerRequest.systemInstruction.includes("MODO_REPORTE"),
+            "the model is told it is refining a report",
+          );
+          assert(
+            providerRequest.messages[0].text.includes("problem_report_context") &&
+              providerRequest.messages[0].text.includes("/bikeshop/calendar"),
+            "the model reads where the reporter was, as data",
+          );
+          return Promise.resolve({
+            text: "Lo dejo listo para que lo confirmes.",
+            toolCalls: [{
+              id: "prepare-report",
+              name: "prepare_problem_report",
+              arguments: {
+                kind: "broken",
+                title: "Nada pide la fecha de entrega",
+                statement: "Después del diagnóstico nada pide poner la fecha de entrega.",
+                evidence: ["16 de 19 trabajos abiertos sin fecha"],
+              },
+            }],
+            usage: { inputTokens: 4, outputTokens: 3, totalTokens: 7 },
+            finishReason: "tool_calls",
+            continuationToken: "opaque-report-preview",
+          });
+        }
+        return Promise.resolve(finalTurn("¿Es eso?"));
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: executor,
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    },
+    new AbortController().signal,
+  );
+  assertEquals(
+    JSON.stringify(executionContexts[0]?.reportContext),
+    JSON.stringify(reportContext),
+    "the server, not the model, carries where the reporter was",
+  );
+  assertEquals(store.toolReceiptInputs[0].risk, "draft", "the report draft is receipted as a draft");
+  assertEquals(
+    store.toolReceiptInputs[0].policyDecision,
+    "approval_required",
+    "preparing a report never claims it was created",
+  );
+  const preview = response.cards[0];
+  assertEquals(preview.kind, "problem_report_preview", "the card asks to confirm the problem");
+  assertEquals(preview.destination, "problem_reports", "the card belongs to the reports");
+  assertEquals(preview.approvalRef?.action, "create_problem_report", "confirming creates the report");
+  assertEquals(preview.approvalRef?.id, approvalId, "the server approval reaches the card");
+  assertEquals(
+    preview.description,
+    "Después del diagnóstico nada pide poner la fecha de entrega.",
+    "the agreed statement is the card's body",
+  );
+  assertEquals(
+    JSON.stringify(preview.chips),
+    JSON.stringify(["16 de 19 trabajos abiertos sin fecha"]),
+    "the evidence travels as chips",
+  );
+});
+
+Deno.test("outside report mode the report tool is never offered", async () => {
+  const store = new TestRunStore();
+  await executeAgentRun(request(), authority, {
+    providerRouter: providerRouter((providerRequest) => {
+      assertEquals(
+        providerRequest.tools.some((tool) => tool.name === "prepare_problem_report"),
+        false,
+        "a normal question cannot turn into a report",
+      );
+      assert(
+        !providerRequest.systemInstruction.includes("MODO_REPORTE"),
+        "a normal question is not told to refine a report",
+      );
+      return Promise.resolve(finalTurn());
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: unexpectedExecutor(),
+    runStore: store,
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+  }, new AbortController().signal);
+});

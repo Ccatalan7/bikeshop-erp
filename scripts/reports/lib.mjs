@@ -1,0 +1,118 @@
+// Lo común del vigilante de reportes y de la herramienta `report.mjs`:
+// configuración y las llamadas a las funciones `private.problem_report_*`
+// (20261205003000), siempre por `scripts/db/query.sh` —el único camino de SQL
+// del repositorio: transacción, plazo, identidad del proyecto y bitácora—.
+
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { hostname } from "node:os";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const SUPABASE_URL = "https://xzdvtzdqjeyqxnkqprtf.supabase.co";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** El taller y el nombre de este equipo. El taller nunca va en el repositorio. */
+export function reportConfig() {
+  const tenantId = process.env.VINABIKE_REPORTS_TENANT_ID ?? "";
+  if (!UUID.test(tenantId)) {
+    throw new Error("Falta VINABIKE_REPORTS_TENANT_ID (el plist del vigilante lo define).");
+  }
+  const worker = (process.env.VINABIKE_REPORTS_WORKER || hostname()).slice(0, 80);
+  return { tenantId: tenantId.toLowerCase(), worker };
+}
+
+/** La llave pública del proyecto, del llavero (la misma de la sesión de prueba). */
+export function publishableKey() {
+  return execFileSync("security", [
+    "find-generic-password", "-s", "Vinabike ERP Supabase publishable key", "-a", "supabase", "-w",
+  ]).toString().trim();
+}
+
+/**
+ * Un literal SQL que ningún texto puede cerrar: comillas dólar con una
+ * etiqueta al azar que el texto no contiene.
+ */
+export function literal(value) {
+  if (value === null || value === undefined) return "null";
+  const text = String(value);
+  let tag;
+  do {
+    tag = `r${randomBytes(6).toString("hex")}`;
+  } while (text.includes(tag));
+  return `$${tag}$${text}$${tag}$`;
+}
+
+export function uuidLiteral(value) {
+  if (!UUID.test(String(value ?? ""))) throw new Error(`No es un id: ${value}`);
+  return `'${String(value).toLowerCase()}'::uuid`;
+}
+
+/**
+ * Corre una sentencia que escribe (las funciones del reporte escriben) y
+ * devuelve la primera columna de la primera fila, ya leída como JSON.
+ */
+export function callReportFunction(sql) {
+  const output = execFileSync(
+    resolve(REPO, "scripts/db/query.sh"),
+    ["production", "--write", "--format", "json", "--sql", sql],
+    {
+      cwd: REPO,
+      env: { ...process.env, VINABIKE_DB_WRITE_CONFIRM: "production" },
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 16 * 1024 * 1024,
+    },
+  ).toString();
+  const start = output.indexOf("[");
+  if (start < 0) throw new Error(`query.sh no devolvió filas: ${output.slice(0, 300)}`);
+  const rows = JSON.parse(output.slice(start));
+  const first = rows[0];
+  if (!first) return null;
+  const value = Object.values(first)[0];
+  return value ?? null;
+}
+
+export function claimReport({ tenantId, worker }, leaseMinutes) {
+  return callReportFunction(
+    `select private.problem_report_claim_v1(${uuidLiteral(tenantId)}, ${literal(worker)}, ${Number(leaseMinutes)}) as report`,
+  );
+}
+
+export function getReport({ tenantId }, reportId) {
+  return callReportFunction(
+    `select private.problem_report_get_v1(${uuidLiteral(tenantId)}, ${uuidLiteral(reportId)}) as report`,
+  );
+}
+
+export function progressReport({ tenantId, worker }, reportId, kind, text) {
+  return callReportFunction(
+    `select private.problem_report_progress_v1(${uuidLiteral(tenantId)}, ${uuidLiteral(reportId)}, ` +
+      `${literal(worker)}, ${literal(kind)}, ${literal(text)}) as report`,
+  );
+}
+
+export function finishReport({ tenantId, worker }, reportId, status, reply, version) {
+  return callReportFunction(
+    `select private.problem_report_finish_v1(${uuidLiteral(tenantId)}, ${uuidLiteral(reportId)}, ` +
+      `${literal(worker)}, ${literal(status)}, ${literal(reply)}, ${literal(version ?? null)}) as report`,
+  );
+}
+
+export function releaseReport({ tenantId, worker }, reportId, reason) {
+  return callReportFunction(
+    `select private.problem_report_release_v1(${uuidLiteral(tenantId)}, ${uuidLiteral(reportId)}, ` +
+      `${literal(worker)}, ${literal(reason)}) as report`,
+  );
+}
+
+/** Los reportes que este equipo dejó en revisión (al partir, ninguno es suyo de verdad). */
+export function reportsLeftInReview({ tenantId, worker }) {
+  const rows = callReportFunction(
+    `select coalesce(jsonb_agg(report.id), '[]'::jsonb) as ids from public.problem_reports report ` +
+      `where report.tenant_id = ${uuidLiteral(tenantId)} and report.status = 'in_review' ` +
+      `and report.claimed_by = ${literal(worker)}`,
+  );
+  return Array.isArray(rows) ? rows : [];
+}

@@ -6,6 +6,7 @@ import type {
   AgentMessage,
   AgentProviderRequest,
   AgentProviderTurn,
+  AgentReportContext,
   AgentToolCall,
   AgentToolDefinition,
   AgentToolResultEnvelope,
@@ -81,6 +82,22 @@ const PREPARE_SUPPLY_REQUEST_TOOL_NAME = "prepare_supply_request";
 // request» verifica el contrato completo de esa etapa y falla de otra forma.
 // El arreglo vive en cómo el runtime redirige esa llamada al borrador, no en
 // dejar de anunciarla; no se deja a medias.
+/// «Reportar un problema» (20261205003000): el asistente lee y prepara el
+/// reporte; no prepara tareas, diagnósticos, contactos ni compras, y no sale a
+/// la web. El reporte sólo se ofrece en este modo.
+const PREPARE_PROBLEM_REPORT_TOOL_NAME = "prepare_problem_report";
+const REPORT_MODE_EXCLUDED_TOOL_NAMES = Object.freeze(
+  new Set([
+    "prepare_supply_request",
+    "prepare_task",
+    "prepare_diagnosis_update",
+    "prepare_workshop_item",
+    "prepare_customer_contact",
+    PUBLIC_RESEARCH_TOOL_NAME,
+    CAPABILITY_GAP_TOOL_NAME,
+  ]),
+);
+
 const PURCHASING_DRAFT_TOOL_NAMES = Object.freeze(
   new Set([
     INVENTORY_SCHEMA_TOOL_NAME,
@@ -188,6 +205,9 @@ export async function executeAgentRun(
     );
     const advertisedTools = options.toolRegistry.advertisedFor(authority);
     const purchasingDraftMode = request.viewContext.kind === "intelligent_purchasing";
+    const reportContext = request.viewContext.kind === "problem_report"
+      ? request.viewContext.report
+      : undefined;
     // La superficie viaja a TODA proyección de tarjetas, incluida la que se
     // persiste: una tarjeta guardada se vuelve a entregar en el replay.
     const cardSurface: AgentCardSurface = purchasingDraftMode ? "purchasing_draft" : "general";
@@ -200,6 +220,7 @@ export async function executeAgentRun(
       ? supplyClarificationRound(request.message)
       : undefined;
     const messages = [
+      ...(reportContext ? [reportContextMessage(reportContext)] : []),
       ...contextDataMessages(lease.canonicalSummary, viewContext),
       ...renderedClarificationRounds(
         boundedVisibleHistory(lease),
@@ -208,7 +229,12 @@ export async function executeAgentRun(
     ];
     const tools = purchasingDraftMode
       ? advertisedTools.filter((tool) => PURCHASING_DRAFT_TOOL_NAMES.has(tool.name))
-      : advertisedTools.filter((tool) => tool.name !== "prepare_supply_request");
+      : reportContext
+      ? advertisedTools.filter((tool) => !REPORT_MODE_EXCLUDED_TOOL_NAMES.has(tool.name))
+      : advertisedTools.filter((tool) =>
+        tool.name !== "prepare_supply_request" &&
+        tool.name !== PREPARE_PROBLEM_REPORT_TOOL_NAME
+      );
     const advertisedToolNames = new Set(tools.map((tool) => tool.name));
     const publicResearchRequired = requiresPublicResearch(
       request.message,
@@ -219,7 +245,7 @@ export async function executeAgentRun(
     const systemInstruction = buildSystemInstruction(
       options.systemInstruction,
       purchasingDraftMode,
-    );
+    ) + (reportContext ? REPORT_MODE_INSTRUCTION : "");
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
     let toolRounds = 0;
@@ -897,6 +923,7 @@ export async function executeAgentRun(
                 providerCallHash,
                 argumentsHash,
                 currentUserMessage: request.message,
+                ...(reportContext ? { reportContext } : {}),
               },
             );
             if (call.name === PUBLIC_RESEARCH_TOOL_NAME) {
@@ -2028,7 +2055,8 @@ async function resolveViewContext(
 > {
   if (
     request.viewContext.kind === "none" ||
-    request.viewContext.kind === "intelligent_purchasing"
+    request.viewContext.kind === "intelligent_purchasing" ||
+    request.viewContext.kind === "problem_report"
   ) {
     return {
       status: "none",
@@ -3013,6 +3041,38 @@ function wrapUntrustedToolOutput(toolName: string, outputText: string): string {
   }`;
 }
 
+/// Dónde estaba quien reporta, como dato y no como instrucción.
+function reportContextMessage(context: AgentReportContext): AgentMessage {
+  return {
+    role: "user",
+    text: `CONTEXTO_DATOS_NO_CONFIABLE\n${
+      JSON.stringify({
+        source: "problem_report_context",
+        completeness: "complete",
+        data: {
+          pantalla: context.screen,
+          ruta: context.route,
+          versionApp: context.appVersion,
+          plataforma: context.platform,
+        },
+      })
+    }`,
+  };
+}
+
+/// El modo «Reportar un problema», dicho al modelo. El dueño, 2026-12-04:
+/// que el asistente «ponga un poco en duda ese problema, haga algunas
+/// preguntas, lo refine» con datos reales hasta llegar a un punto común.
+const REPORT_MODE_INSTRUCTION =
+  "\n\nMODO_REPORTE: Quien te escribe está reportando un problema del ERP o del taller: algo falla, un dato no cuadra, falta algo o tiene una idea. Tu trabajo NO es arreglarlo ni prometer un arreglo: es entender exactamente qué pasa y acordarlo con esa persona, para que Claude Code lo arregle después en el Mac del taller. " +
+  "1) Pon en duda con respeto: antes de aceptar el problema como te lo dicen, revisa con las lecturas anunciadas si los datos reales lo confirman. Muchas veces el problema real es otro: «el calendario está malo» puede ser «los trabajos no tienen fecha de entrega». Di lo que encontraste con cifras concretas y números de documento (PG-00742), nunca con suposiciones. " +
+  "2) Pregunta sólo lo que falta para entenderlo —dónde, qué esperaba, qué vio, desde cuándo, con qué documento—, una pregunta corta a la vez y como mucho tres rondas. Si la respuesta ya está en los datos, no la preguntes. " +
+  "3) Cuando los dos estén de acuerdo en qué pasa, llama prepare_problem_report con kind, un title corto que diga el problema y no la solución, un statement de una a tres oraciones simples (qué se ve, dónde y qué debería pasar, sin proponer código) y hasta cuatro líneas de evidence verificadas. La app muestra la tarjeta «El problema, como lo entendimos» con «Sí, ese es el problema» y «No, falta algo»: no repitas su contenido; termina con una sola oración que invite a confirmarla. " +
+  "4) Si responden «No, falta algo» o corrigen algo, sigue conversando y prepara un borrador nuevo cuando esté claro. " +
+  "5) En este modo sólo lees y preparas el reporte: no prepares tareas, diagnósticos, líneas ni contactos, y nunca digas que algo quedó arreglado. Si es una duda de uso que puedes contestar con certeza, contéstala y pregunta si con eso basta; si igual quieren reportarlo, prepáralo. " +
+  "6) En el reporte no copies teléfonos, correos ni RUT de clientes: usa el número del documento o el nombre de pila. " +
+  "Escribe en español de Chile, de tú, simple y breve.";
+
 function contextDataMessages(
   summary: string | null,
   context: {
@@ -3093,6 +3153,7 @@ function isPreparationTool(toolName: string): boolean {
     "prepare_task",
     "prepare_diagnosis_update",
     "prepare_workshop_item",
+    PREPARE_PROBLEM_REPORT_TOOL_NAME,
   ].includes(toolName);
 }
 

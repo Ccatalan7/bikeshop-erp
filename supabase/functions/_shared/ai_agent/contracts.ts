@@ -125,7 +125,36 @@ export type AgentViewContext =
     jobIds: readonly [];
     truncated: false;
   }
-  | { kind: "workshop_jobs"; jobIds: readonly string[]; truncated: boolean };
+  | { kind: "workshop_jobs"; jobIds: readonly string[]; truncated: boolean }
+  /// «Reportar un problema» (20261205003000): el asistente conversa para
+  /// acordar el problema y sólo puede leer y preparar el reporte. `report` es
+  /// dónde estaba quien reporta, tal como lo dice la app; el modelo nunca lo
+  /// escribe y viaja al reporte por el servidor.
+  | {
+    kind: "problem_report";
+    jobIds: readonly [];
+    truncated: false;
+    report: AgentReportContext;
+  };
+
+export const agentReportPlatforms = [
+  "macos",
+  "windows",
+  "linux",
+  "android",
+  "ios",
+  "web",
+] as const;
+
+export interface AgentReportContext {
+  /// La pantalla como la nombra el menú: «Taller › Calendario».
+  screen: string;
+  /// La ruta de la app: «/bikeshop/calendar».
+  route: string;
+  /// Versión visible y compilación: «1.0.74+613».
+  appVersion: string;
+  platform: (typeof agentReportPlatforms)[number];
+}
 
 export const agentCardDestinations = [
   "customers",
@@ -137,6 +166,7 @@ export const agentCardDestinations = [
   "tasks",
   "expenses",
   "conversations",
+  "problem_reports",
 ] as const;
 
 export type AgentCardDestination = (typeof agentCardDestinations)[number];
@@ -149,7 +179,8 @@ export type AgentEntityKind =
   | "purchaseInvoice"
   | "product"
   | "expense"
-  | "conversation";
+  | "conversation"
+  | "problemReport";
 
 export interface AgentEntityRef {
   kind: AgentEntityKind;
@@ -276,9 +307,15 @@ export const agentApprovalStates = [
 
 export type AgentApprovalState = (typeof agentApprovalStates)[number];
 
+export type AgentApprovalAction =
+  | "create_task"
+  | "update_diagnosis"
+  | "add_workshop_item"
+  | "create_problem_report";
+
 export interface AgentApprovalRef {
   id: string;
-  action: "create_task" | "update_diagnosis" | "add_workshop_item";
+  action: AgentApprovalAction;
   state: AgentApprovalState;
   expiresAt: string;
 }

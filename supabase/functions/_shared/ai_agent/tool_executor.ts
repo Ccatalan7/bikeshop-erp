@@ -1,5 +1,6 @@
 import type {
   AgentAuthority,
+  AgentReportContext,
   AgentToolCall,
   AgentToolResultEnvelope,
   JsonObject,
@@ -570,6 +571,34 @@ const toolContracts = {
     ],
     maxItems: 1,
   },
+  prepare_problem_report: {
+    rpc: "assistant_prepare_problem_report_v1",
+    parameters: (args: JsonObject, context?: AgentToolExecutionContext) => {
+      if (!context?.reportContext) throw new InvalidToolArguments("report mode only");
+      return {
+        p_kind: args.kind,
+        p_title: args.title,
+        p_statement: args.statement,
+        p_evidence: args.evidence,
+        p_context: { ...context.reportContext } as unknown as JsonObject,
+        p_run_id: context.runId,
+        p_provider_attempt_no: context.providerAttemptNo,
+        p_provider_call_hash: context.providerCallHash,
+        p_arguments_hash: context.argumentsHash,
+      };
+    },
+    fields: [
+      "approvalId",
+      "action",
+      "state",
+      "kind",
+      "title",
+      "statement",
+      "evidence",
+      "expiresAt",
+    ],
+    maxItems: 1,
+  },
   prepare_diagnosis_update: {
     rpc: "assistant_prepare_diagnosis_update_v1",
     parameters: (args: JsonObject, context?: AgentToolExecutionContext) => {
@@ -679,6 +708,9 @@ export interface AgentToolExecutionContext {
   providerCallHash: string;
   argumentsHash: string;
   currentUserMessage: string;
+  /// Dónde estaba quien reporta (modo «Reportar un problema»). Lo pone el
+  /// servidor con lo que dijo la app; el modelo no lo escribe.
+  reportContext?: AgentReportContext;
 }
 
 export function createSupabaseAgentToolExecutor(
@@ -739,6 +771,7 @@ export function createSupabaseAgentToolExecutor(
             contract.fields,
             maxItems,
             call.name === "inspect_inventory_schema",
+            call.name === "prepare_problem_report" ? ["evidence"] : [],
           );
         if (call.name === "get_business_snapshot") validateBusinessSnapshot(result, call.arguments);
         const normalized = call.name === "search_inventory"
@@ -1567,6 +1600,28 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     ) throw new InvalidToolArguments();
     return;
   }
+  if (toolName === "prepare_problem_report") {
+    // Bytes, no caracteres: los límites son los de la tarjeta y la tabla.
+    const evidence = parameters.p_evidence;
+    if (
+      !["broken", "data_mismatch", "missing", "idea"].includes(String(parameters.p_kind)) ||
+      typeof parameters.p_title !== "string" ||
+      utf8Bytes(parameters.p_title.trim()) < 3 || utf8Bytes(parameters.p_title.trim()) > 160 ||
+      typeof parameters.p_statement !== "string" ||
+      utf8Bytes(parameters.p_statement.trim()) < 10 ||
+      utf8Bytes(parameters.p_statement.trim()) > 500 ||
+      !Array.isArray(evidence) || evidence.length > 4 ||
+      !evidence.every((line) =>
+        typeof line === "string" && utf8Bytes(line.trim()) >= 1 && utf8Bytes(line.trim()) <= 64
+      ) ||
+      !validPreparationBinding(parameters)
+    ) {
+      throw new InvalidToolArguments(
+        "title ≤ 160 bytes, statement 10–500 bytes, up to 4 evidence lines ≤ 64 bytes each",
+      );
+    }
+    return;
+  }
   if (toolName === "prepare_diagnosis_update") {
     if (
       !validUuidValue(parameters.p_job_id) ||
@@ -1884,6 +1939,9 @@ function validateEnvelope(
   // permiso se pide explícitamente y el invariante de cuándo puede faltar lo
   // hace cumplir el validador del propio resultado, no éste.
   optionalEntityId = false,
+  /// Campos que son una lista corta de textos (la evidencia de un reporte).
+  /// Cualquier otro campo sigue siendo un valor simple.
+  stringListFields: readonly string[] = [],
 ): AgentToolResultEnvelope {
   // `totalMatches` es opcional a propósito: la base y la función se despliegan
   // por separado, así que el sobre tiene que ser válido con y sin la clave. Sin
@@ -1932,6 +1990,15 @@ function validateEnvelope(
       throw new Error("invalid tool item");
     }
     for (const [key, field] of Object.entries(item)) {
+      if (stringListFields.includes(key)) {
+        if (
+          !Array.isArray(field) || field.length > 8 ||
+          !field.every((line) =>
+            typeof line === "string" && new TextEncoder().encode(line).byteLength <= 512
+          )
+        ) throw new Error("invalid tool field");
+        continue;
+      }
       if (field !== null && !["string", "number", "boolean"].includes(typeof field)) {
         throw new Error("invalid tool field");
       }
@@ -2385,6 +2452,30 @@ function validateSpecializedResult(
     validatePreparedDiagnosisUpdate(result, args);
   }
   if (toolName === "prepare_workshop_item") validatePreparedWorkshopItem(result, args);
+  if (toolName === "prepare_problem_report") validatePreparedProblemReport(result, args);
+}
+
+function validatePreparedProblemReport(
+  result: AgentToolResultEnvelope,
+  args: JsonObject,
+): void {
+  if (result.status !== "success" || result.resultCount !== 1 || result.hasMore) {
+    throw new Error("invalid prepared problem report");
+  }
+  const item = result.items[0];
+  const evidence = Array.isArray(args.evidence)
+    ? args.evidence.map((line) => String(line).trim())
+    : [];
+  if (
+    typeof item.approvalId !== "string" || !validUuid(item.approvalId) ||
+    item.action !== "create_problem_report" || item.state !== "pending" ||
+    item.kind !== args.kind ||
+    item.title !== String(args.title).trim() ||
+    item.statement !== String(args.statement).trim() ||
+    JSON.stringify(item.evidence) !== JSON.stringify(evidence) ||
+    typeof item.expiresAt !== "string" || !isoInstant(item.expiresAt) ||
+    Date.parse(item.expiresAt) <= Date.now()
+  ) throw new Error("invalid prepared problem report");
 }
 
 function validateInventorySearch(result: AgentToolResultEnvelope, args: JsonObject): void {

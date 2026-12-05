@@ -264,3 +264,85 @@ Deno.test("approval response is authority-bound and upstream details stay closed
     assertEquals(actual, code, `${outcome} maps without upstream text`);
   }
 });
+
+Deno.test("an approved report opens the report and a discarded one keeps talking", async () => {
+  const reportId = "abababab-abab-4bab-8bab-abababababab";
+  const approved = await createSupabaseAgentApprovalActionExecutor({
+    rpc() {
+      return Promise.resolve({
+        authorityTenantId: tenantId,
+        actorUserId: userId,
+        approvalId,
+        clientActionId,
+        approvalState: "approved",
+        action: "create_problem_report",
+        result: {
+          entityId: reportId,
+          reportNo: 7,
+          title: "Nada pide la fecha de entrega",
+          status: "agreed",
+          createdAt: "2026-12-05T00:41:00.000000Z",
+        },
+      });
+    },
+  }).apply(request(), authority, new AbortController().signal);
+  assertEquals(approved.cards.length, 1, "one report card");
+  assertEquals(approved.cards[0].kind, "problem_report", "the draft becomes the report");
+  assertEquals(approved.cards[0].eyebrow, "Reporte 7", "it says its number");
+  assertEquals(
+    approved.cards[0].entityRef,
+    { kind: "problemReport", id: reportId },
+    "it opens the report",
+  );
+  assertEquals(
+    approved.cards[0].approvalRef ?? null,
+    null,
+    "a created report has nothing left to approve",
+  );
+
+  const discarded = await createSupabaseAgentApprovalActionExecutor({
+    rpc() {
+      return Promise.resolve({
+        authorityTenantId: tenantId,
+        actorUserId: userId,
+        approvalId,
+        clientActionId,
+        approvalState: "discarded",
+        action: "create_problem_report",
+        result: null,
+      });
+    },
+  }).apply(request("discard"), authority, new AbortController().signal);
+  assertEquals(discarded.cards.length, 0, "«No, falta algo» creates nothing");
+  assertEquals(
+    discarded.text,
+    "Bien, sigamos: ¿qué falta o qué no está bien dicho?",
+    "and the conversation goes on",
+  );
+
+  let rejected = false;
+  try {
+    await createSupabaseAgentApprovalActionExecutor({
+      rpc() {
+        return Promise.resolve({
+          authorityTenantId: tenantId,
+          actorUserId: userId,
+          approvalId,
+          clientActionId,
+          approvalState: "approved",
+          action: "create_problem_report",
+          result: {
+            entityId: reportId,
+            reportNo: 7,
+            title: "x",
+            status: "resolved",
+            createdAt: "2026-12-05T00:41:00Z",
+          },
+        });
+      },
+    }).apply(request(), authority, new AbortController().signal);
+  } catch (error) {
+    rejected = error instanceof AgentApprovalActionError;
+  }
+  assertEquals(rejected, true, "a read-back that is not a fresh agreed report is refused");
+});
