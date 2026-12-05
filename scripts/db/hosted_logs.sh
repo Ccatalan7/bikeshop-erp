@@ -63,7 +63,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --file)
       [[ -f "${2:-}" ]] || die "Query file does not exist: ${2:-}"
-      sql="$(cat "$2")"
+      # The query files open with what they are for, as `--` lines; the
+      # check below wants the SELECT first (2026-12-05: both files under
+      # scripts/db/log_queries/ were refused as written).
+      sql="$(grep -v -E '^[[:space:]]*--' "$2")"
       shift 2
       ;;
     --since)

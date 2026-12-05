@@ -116,7 +116,10 @@ Arreglo: que el comando de guardado (`save_mechanic_job_lines_v1` y sus
 continuaciones) haga en una transacción lo que hoy pide la app después, y la
 app espere una respuesta. Dónde: `lib/modules/bikeshop/pages/mechanic_job_form_page.dart`
 (el guardado), `bikeshop_service.dart`, `write-durability-contract.md`.
-Brusco: por etapas y fuera de horario.
+Brusco: por etapas y fuera de horario. Medido de nuevo el 2026-12-05, con la
+1.0.73 en el taller: los dos guardados del día fueron 35 y 43 pedidos en 1,7 y
+2,4 s desde el equipo que guardó (seis y doce escrituras; el 2026-12-04 eran
+163 en diez segundos).
 
 **R-02 · Cada guardado rehace la memoria de la bici con unos 20 pedidos desde
 la app, sin transacción.** Medido 2026-12-04: 2 a 3 segundos
@@ -134,7 +137,9 @@ de la API (1.000) cortaría la lista **sin avisar** el día que haya más de
 vivos, vencer sólo tras un corte; alta quirúrgica. Dónde: `BikeshopService`
 (`getJobs`, `getBikes`, `getAllJobBikes`), `pegas_table_page.dart`,
 `async-data-loading-contract.md`. Mediano; se publica fuera de horario.
-Pendiente de medir tras publicar: un guardado real del taller.
+Medido tras publicar (2026-12-05, sábado de 10:30 a 15:30): la pantalla que
+sólo mira releyó el trabajo guardado 8 veces (eran 42); el tablero no bajó la
+lista entera con ningún guardado.
 
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
@@ -301,6 +306,22 @@ por partes, y el generador la lee una vez. Reintentar la doble lectura sería
 una defensa, no el arreglo. Dónde: `scripts/generate_product_seo_snapshots.dart`
 (la doble lectura y `assertSeoOwnerSourceSnapshotIsCurrent`), una migración
 nueva. No es brusco, pero publica la tienda: pide su palabra.
+
+**R-19 · Un clic en «Catálogo de la tienda» releía el inventario entero
+(2026-12-05).** Medido: de 13:12 a 13:20 alguien marcó 34 productos para
+vender en la web y el equipo hizo unos 1.700 pedidos, 25 recargas de los
+~1.200 productos (todas las columnas, en páginas de 80) y 600 lecturas de
+`user_profiles`, una por página. Raíz: `_clearCaches` del catálogo llamaba
+`InventoryService.refresh()` tras cada escritura, aunque la lista ya sigue
+los avisos de `products` (relee la fila cambiada y recarga sola si el cambio
+fue grande), y `DatabaseService.selectWithPagination` resolvía el taller con
+`getTenantId()`, que va a la base cada vez, en vez del taller de la sesión.
+**Hecho, espera «publica la app»** en la rama local `espera-app-guardado`
+(carpeta `../bikeshop-erp-espera`): el catálogo ya no recarga el inventario y
+las páginas usan el taller de la sesión; pruebas en
+`tenant_scoped_queries_test.dart` y `catalog_after_write_reads_contract_test.dart`.
+Queda `getTenantId()` en dos servicios (conciliación bancaria y liquidaciones):
+cambiarlos al taller de la sesión con sus pruebas.
 
 ### Cerrado
 
