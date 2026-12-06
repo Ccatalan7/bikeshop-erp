@@ -16,7 +16,8 @@
 #
 # El chat y la persona quedan en ~/.config/vinabike/whatsapp-bridge.env (0600),
 # fuera del repositorio. Al llegar el plazo, o con `remove`, ese archivo, las
-# fotos que copió y su estado van a la Papelera; el puente que corre lo nota y
+# fotos que copió, su estado y las transcripciones de sus sesiones van a la
+# Papelera; el puente que corre lo nota y
 # termina solo en menos de un minuto (nunca a mitad de una sesión).
 # Procedimiento: docs/development/PROBLEM_REPORTS.md, «El puente de WhatsApp».
 
@@ -49,6 +50,13 @@ remove_bridge() {
   if [[ -d "$STATE_DIR/whatsapp" ]]; then mv "$STATE_DIR/whatsapp" "$trash/fotos"; fi
   for file in whatsapp-bridge.json whatsapp-bridge.pid; do
     if [[ -f "$STATE_DIR/$file" ]]; then mv "$STATE_DIR/$file" "$trash/"; fi
+  done
+  # La transcripción de cada sesión trae el chat palabra por palabra; lo de un
+  # reporte queda en su hilo del ERP (2026-12-05: dos se quedaron en
+  # .tmp/reports/ después de que el puente se fue).
+  local transcript
+  for transcript in "$STATE_DIR"/whatsapp-*.jsonl; do
+    if [[ -f "$transcript" ]]; then mv "$transcript" "$trash/"; fi
   done
   echo "Puente sacado. Lo que copió quedó en la Papelera ($trash)."
 }

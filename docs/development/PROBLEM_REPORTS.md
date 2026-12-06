@@ -171,7 +171,10 @@ cualquier otra.
   como comando de fondo de una sesión de Claude Code; `remove` lo saca. El
   chat y la cuenta quedan en `~/.config/vinabike/whatsapp-bridge.env` (0600),
   nunca en el repositorio. Al llegar el plazo termina solo y manda a la
-  Papelera ese archivo, las fotos y su estado.
+  Papelera ese archivo, las fotos, su estado y la transcripción de cada
+  sesión (`.tmp/reports/whatsapp-<fecha>-<sesión>.jsonl`, que trae el chat
+  palabra por palabra; lo de un reporte queda en su hilo del ERP). Hasta el
+  2026-12-05 las transcripciones se quedaban.
 - **Por qué no es un LaunchAgent:** macOS sólo deja leer los datos de otra
   app a quien tenga ese permiso. Medido el 2026-12-05: el LaunchAgent y el
   Terminal de la app de Claude reciben «authorization denied»; la shell de
@@ -189,7 +192,11 @@ cualquier otra.
   `ZWAMEDIAITEM`): anota qué leería la sesión. La función de la base se
   prueba en producción dentro de `begin … rollback` (`query.sh --write
   --format csv`; el formato `json` sólo admite un `select`).
-- **Usado** el sábado 2026-12-05 para el coworker, hasta las 23:59 de Chile.
+- **Usado** el sábado 2026-12-05 para el coworker, hasta las 23:59 de Chile:
+  dos tandas en la tarde, ninguna del ERP (las dos respondían algo que el
+  dueño le había preguntado) y ningún reporte; se apagó solo a la hora.
+  Cada tanda fue una sesión entera sólo para decidir que no era del ERP:
+  el equivalente a US$0,38 y US$0,48 de la cuota de la suscripción.
 
 ## Trampas medidas
 

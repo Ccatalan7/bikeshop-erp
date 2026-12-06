@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "whatsapp-bridge-takes-its-transcripts",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/reports/whatsapp_bridge.sh",
+      "sha256": "28862a2332b89d35a1935784bfcef57c206ab40e114669edb7463e9d3068ea0e"
+    }
+  ]
+}
