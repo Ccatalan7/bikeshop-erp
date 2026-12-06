@@ -515,6 +515,13 @@ dice «Por ahora no despachamos a la región de …» antes de pagar; sin regió
 todavía, el resumen dice «Según tu región». El pedido vuelve a cotizar con su
 `shipping_state` y debe calzar con lo que vio el cliente.
 
+Ese «Según tu región» es una respuesta **400** de la base («Indica la región de
+despacho…», cuando hay más de una zona activa): el pago cotiza apenas abre,
+sin región, porque con una sola zona la cotización sale igual. La consola del
+navegador la muestra en rojo («Failed to load resource… 400») al abrir el pago
+de una visita sin dirección guardada; es lo esperado, no una falla
+`[Prod 2026-12-05]`.
+
 Se edita en **Sitio Web › Envíos** (`/website/shipping`,
 `shipping_zones_page.dart`): zonas con su nombre, sus regiones (una región en
 una sola zona) y sus tramos «desde / hasta / despacho / días»; guarda todo junto

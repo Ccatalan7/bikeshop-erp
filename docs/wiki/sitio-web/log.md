@@ -4,6 +4,10 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-05 — corrección — [checkout y pedidos](paginas/checkout-y-pedidos.md): el 400 de la cotización sin región
+  que la consola muestra al abrir el pago es el «Según tu región» esperado. Comprobado en vivo con la tienda liviana
+  (Cloud Run `storefront-html-00148-5d8`): carro y pago con un producto, los once archivos compartidos en 200 e
+  inmutables, la portada en teléfono.
 - 2026-12-05 — corrección — [rendimiento](paginas/rendimiento.md) y [estado](paginas/estado-y-pendientes.md#depende-del-dueño):
   las reglas de los bloques de la portada, el editor y las guías, y las del carro y el pago, como una hoja por sitio
   nombrada por su contenido; los scripts del carro y el pago como archivos. Publicada esa noche con «Publica ambas».
