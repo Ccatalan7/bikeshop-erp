@@ -236,8 +236,8 @@ página. Categoría 74,8 → 27,6 KB comprimidos, estilos calculados idénticos.
 Publicado (Cloud Run `storefront-html-00146-htj`): en vivo la categoría
 bajó de ~0,78 a ~0,55 s con la respuesta mínima en ~0,39 s; lo que queda
 es el camino, y la decisión de pagarlo se mira con ese número. Queda de
-raíz, por hacer: (1) y (2) **hechos el 2026-12-05, esperan «publica la
-tienda»**: las reglas de los bloques de la portada, el editor y las guías, y
+raíz, por hacer: (1) y (2) **publicados el 2026-12-05** («Publica ambas»; Cloud Run
+`storefront-html-00148-5d8`): las reglas de los bloques de la portada, el editor y las guías, y
 las del carro y el pago, van como una hoja por sitio nombrada por su
 contenido (`siteStylesheet`; no como variables: sus `@container` salen del
 tema y una variable no puede ir en la condición). Los scripts del carro y del

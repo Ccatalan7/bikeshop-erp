@@ -363,7 +363,8 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   pago 51,8 → 29,6, carro 27,3 → 21,7; `/productos` igual. En las cinco
   páginas, el CSS y el JS que lee el navegador, en orden, es idéntico al de
   la tienda en vivo; el carro y el pago se probaron con un producto
-  `[Repo]`.
+  `[Repo]`. En vivo desde esa noche (Cloud Run `storefront-html-00148-5d8`):
+  la portada llega en 44,1 KB comprimidos y las guías en 24,9 `[Prod 2026-12-05]`.
 - **La página siguiente se adelanta (2026-11-28).** Cada página lleva un
   bloque `speculationrules` (`prefetch`, `moderate`): Chrome, Edge y los
   navegadores de Android hechos sobre ellos piden la página de un enlace
