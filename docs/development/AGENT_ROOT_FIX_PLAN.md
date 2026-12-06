@@ -64,7 +64,8 @@ reales.
 | Código listo y probado **sin publicar**; función o migración liviana, no destructiva y revisada, que no toca el guardado ni tablas calientes | Cualquier hora | El agente (el rollout normal ya es suyo) |
 | **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar disparadores o comandos del guardado; relleno masivo; publicar la app o la tienda; cambiar el flujo de un guardado | **Fuera del horario del taller en Chile** | El agente lo prepara; lo que dice la fila siguiente sigue pidiendo la palabra |
 | **Arreglo a un problema que reportó el coworker del dueño** (por el asistente del ERP) | Apenas esté listo si tiene parado al taller; si no urge, fuera de horario | **Se publica solo**, sin preguntarle al dueño (ver abajo) |
-| Publicar por iniciativa del agente la app o el código de la tienda; reparación destructiva o arreglo de datos que el dueño no pidió; credenciales; consolas de proveedores; gastar más; mensajes a clientes o proveedores | Cuando el dueño diga | **El dueño.** Se le pregunta una vez, con lo que cambia para él en palabras simples, y mientras tanto todo queda listo |
+| **Arreglo de contabilidad, plata o datos** que el agente encuentra (ventas, gastos, pagos, asientos, inventario), no destructivo | Cualquier hora si es liviano; fuera de horario si es masivo o toca el guardado | **El agente, sin preguntar** (dueño, 2026-12-06). Se prueba como dice `docs/development/AGENT_SESSIONS.md`; lo contable se corrige con reverso, no borrando |
+| Publicar por iniciativa del agente la app o el código de la tienda; borrar algo sin vuelta atrás; mover plata de verdad o gastar más; credenciales; consolas de proveedores; mensajes a clientes o proveedores | Cuando el dueño diga | **El dueño.** Se le pregunta una vez, con lo que cambia para él en palabras simples, y mientras tanto todo queda listo |
 
 Ante la duda, es brusco.
 
