@@ -7,8 +7,33 @@
   búsqueda web general/técnica, inventario estructurado, análisis temporal y
   acciones de taller con preview/confirmación verificados en producción el 13
   de agosto de 2026
-- Owner de contratos, seguridad e integración: Codex
+- Owner de contratos, seguridad e integración: Claude (era Codex hasta el
+  2026-12-06; ver `CLAUDE.md`, «Claude es el único agente»)
 - Owner de interacción y revisión visual: Claude
+
+## Cómo le habla al dueño (2026-12-06)
+
+«Nunca entiendo nada de sus respuestas» — el dueño. A «dame un resumen de los
+trabajos» el asistente contestó cuatro secciones y quince viñetas, con estados
+en mayúsculas («COMENZAR»), «esperan aprobación» sin decir de qué,
+«seguramente», trabajos de prueba y frases sobre sus herramientas («la
+búsqueda devolvió 10 registros»). Debajo salían las tres primeras tarjetas de
+cada búsqueda: trabajos entregados bajo «17 abiertos». La causa: la
+instrucción de sistema tenía miles de palabras sobre herramientas y ninguna
+sobre cómo hablarle a él.
+
+- `OWNER_VOICE_RULE` (`runtime.ts`) va primero en la instrucción, también con
+  una instrucción configurada: la primera frase responde con el dato, después
+  hasta cinco líneas, palabras del taller y no del sistema, estados en
+  minúscula, sin adivinar, sin datos de prueba y una sola pregunta al final.
+- `jobCardsNamedIn` (`cards.ts`): una tarjeta de trabajo queda sólo si la
+  respuesta nombra su número; las opciones de seguimiento, una vez.
+- Las tarjetas dicen el estado en palabras del taller («Por empezar», no
+  «Comenzar»).
+
+Medido con la misma pregunta en la app: la respuesta abre con «Tienes 17
+trabajos abiertos, ninguno urgente, y 12 están esperando que el cliente
+apruebe», agrupa en cinco líneas y muestra sólo las dos tarjetas que nombra.
 
 ## Resultado buscado
 

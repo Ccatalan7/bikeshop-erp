@@ -832,6 +832,38 @@ function dropSearchScaffolding(
   return limpio.length > 0 ? Object.freeze(limpio) : cards;
 }
 
+/**
+ * Las tarjetas de trabajos son las de los trabajos que la respuesta nombra.
+ *
+ * Antes salían las tres primeras de cada búsqueda, hablara de ellas el texto
+ * o no. El 2026-12-06, bajo «hay 17 trabajos abiertos», el dueño vio tres
+ * trabajos entregados y uno de prueba, y no entendió nada. Una tarjeta de un
+ * trabajo (con su `entityRef`) queda sólo si la respuesta escribe su número;
+ * las de listas, propuestas y agregados no cambian. Las dos opciones de
+ * seguimiento quedan una sola vez, en la primera tarjeta de trabajo.
+ */
+export function jobCardsNamedIn(
+  cards: readonly AgentActionCard[],
+  answer: string,
+): readonly AgentActionCard[] {
+  const named = cards.filter((item) =>
+    item.kind !== "job" || !item.entityRef || answer.includes(item.title)
+  );
+  let followUpSeen = false;
+  let changed = named.length !== cards.length;
+  const result = named.map((item) => {
+    if (item.kind !== "job" || item.optionKind !== "follow_up") return item;
+    if (!followUpSeen) {
+      followUpSeen = true;
+      return item;
+    }
+    changed = true;
+    const { options: _repeated, optionKind: _kind, ...withoutOptions } = item;
+    return card(withoutOptions as AgentActionCard);
+  });
+  return changed ? Object.freeze(result) : cards;
+}
+
 export function mergeCards(
   existing: readonly AgentActionCard[],
   additions: readonly AgentActionCard[],
@@ -1224,6 +1256,16 @@ function workshopStatusLabel(value: string | undefined): string | undefined {
   switch (value) {
     case "PENDIENTE":
       return "Pendiente";
+    // Las palabras del taller, las mismas que usa la respuesta: «COMENZAR»
+    // en un chip se leía como una orden (dueño, 2026-12-06).
+    case "COMENZAR":
+      return "Por empezar";
+    case "PRESUPUESTO":
+      return "Presupuesto";
+    case "ESPERANDO_APROBACION":
+      return "Esperando que el cliente apruebe";
+    case "CONTACTAR":
+      return "Contactar al cliente";
     case "DIAGNOSTICO":
       return "Diagnóstico";
     case "EN_CURSO":

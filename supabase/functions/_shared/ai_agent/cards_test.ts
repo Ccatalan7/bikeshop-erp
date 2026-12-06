@@ -2,6 +2,7 @@ import {
   autoOpenListAnswer,
   cardsForClient,
   cardsForToolResult,
+  jobCardsNamedIn,
   mergeCards,
   validateStoredCards,
 } from "./cards.ts";
@@ -622,6 +623,67 @@ Deno.test("cards deduplicate and remain bounded to six", () => {
     },
   ]);
   assertEquals(sameTitleDifferentRecords.length, 2, "server identities prevent title collisions");
+});
+
+Deno.test("las tarjetas de trabajos son las que la respuesta nombra", () => {
+  // 2026-12-06: bajo «hay 17 trabajos abiertos» salían tres entregados y uno
+  // de prueba, los tres primeros de cada búsqueda.
+  const job = (number: string, id: string, followUp = false): AgentActionCard => ({
+    kind: "job",
+    eyebrow: "Trabajo",
+    title: number,
+    destination: "workshop_jobs",
+    chips: [],
+    entityRef: { kind: "workshopJob", id },
+    ...(followUp
+      ? {
+        optionKind: "follow_up",
+        options: [{ id: "workshop_blockers", label: "¿Qué falta para cerrarlos?" }],
+      }
+      : {}),
+  });
+  const aggregate: AgentActionCard = {
+    kind: "job",
+    eyebrow: "Taller",
+    title: "Revisar trabajos que requieren atención",
+    destination: "workshop_jobs",
+    chips: [],
+  };
+  const cards = [
+    job("PG-00360", "11111111-1111-4111-8111-111111111111", true),
+    job("PG-00744", "11111111-1111-4111-8111-111111111112"),
+    job("PG-00006", "11111111-1111-4111-8111-111111111113", true),
+    job("PG-00735", "11111111-1111-4111-8111-111111111114"),
+    aggregate,
+  ];
+  const answer = "Hay **17 trabajos abiertos**. El que se entrega esta semana es " +
+    "PG-00744; PG-00735 está en curso.";
+  const kept = jobCardsNamedIn(cards, answer);
+  assertEquals(
+    kept.map((item) => item.title),
+    ["PG-00744", "PG-00735", "Revisar trabajos que requieren atención"],
+    "sólo quedan los trabajos nombrados y el agregado",
+  );
+  assertEquals(kept.filter((item) => item.options).length, 0, "las opciones se fueron con su tarjeta");
+
+  const both = jobCardsNamedIn(cards, "PG-00360 y PG-00006 siguen abiertos.");
+  assertEquals(
+    both.filter((item) => item.optionKind === "follow_up").map((item) => item.title),
+    ["PG-00360"],
+    "las opciones de seguimiento quedan una sola vez",
+  );
+  assertEquals(jobCardsNamedIn([aggregate], "nada"), [aggregate], "sin trabajos no cambia");
+});
+
+Deno.test("el estado de una tarjeta de trabajo va en palabras del taller", () => {
+  const [first] = cardsForToolResult("search_workshop_jobs", result({
+    jobRef: "job-ref-1",
+    jobNumber: "PG-00744",
+    status: "COMENZAR",
+    customerName: "Cliente",
+    id: entityId,
+  }));
+  assertEquals(first?.chips?.[0], "Por empezar", "COMENZAR no se muestra como una orden");
 });
 
 Deno.test("stored cards reject oversize or non-closed payloads", () => {
