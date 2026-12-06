@@ -543,6 +543,16 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
    se navega.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
+6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).
+   - Cada fila es un descuadre entre el libro y los documentos: ventas,
+     compras, gastos, pagos y asientos sin dueño. Cero filas = libro sano.
+   - Un descuadre nuevo se arregla en una sesión de trabajo, con la prueba de
+     `docs/development/AGENT_SESSIONS.md`; la revisión sólo lo reporta.
+   - Desde el 2026-12-06 esperan un dato del dueño:
+     - FV-00326 y FV-00391, cobradas de más;
+     - PG-00006, «pagada» sin pagos;
+     - AS-01303, el asiento de un gasto de Aliexpress borrado sin
+       reemplazo.
 6. **Lo que se puede agregar o mejorar:** hasta tres propuestas, cada una
    nacida de un dato real de la semana, no de una lista genérica.
 

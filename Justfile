@@ -80,6 +80,11 @@ db-health environment="local":
     #!/usr/bin/env bash
     exec bash scripts/db/health.sh "{{environment}}"
 
+# Cuadres de la plata: cada fila es un descuadre entre el libro y los documentos.
+db-accounting environment="production":
+    #!/usr/bin/env bash
+    exec bash scripts/db/query.sh "{{environment}}" --file scripts/db/accounting_integrity.sql
+
 db-cpu environment="production":
     #!/usr/bin/env bash
     exec bash scripts/db/query.sh "{{environment}}" --file supabase/manual_checks/diagnostics/cpu_pressure_profile.sql

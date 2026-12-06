@@ -78,7 +78,7 @@ hand the user a query, a test, or a migration the repository can execute.
 | The smallest reviewed `--write` required by an implementation/fix/ship request, with exact read-back | Destructive deletion/repair, broad corrective backfill, credential rotation, or an unrelated pending migration |
 | `just db-test`, `just db-gate`, pgTAP | Mutating probes on production, even in `BEGIN`/`ROLLBACK` |
 | Registration of the exact deployed migration after successful live read-back | Arbitrary migration-history repair or registration without a verified matching deployment |
-| `db-trace`, `db-fingerprint`, `db-drift`, `db-health`, `db-smoke` | Secret removal or function deletion |
+| `db-trace`, `db-fingerprint`, `db-drift`, `db-health`, `db-smoke`, `db-accounting` (cuadres de la plata) | Secret removal or function deletion |
 | Control-plane reads and deployment of an in-scope reviewed Edge Function | `--allow-pii` (star projection over a sensitive table) |
 | Reading a hosted PII column by explicit name | Creating a hosted test database (Supabase project or branch); there is none since staging was deleted on 2026-10-30 |
 
