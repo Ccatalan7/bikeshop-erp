@@ -15,6 +15,7 @@ import {
   AgentRuntimeError,
   coalescedSupplierBasket,
   executeAgentRun,
+  OWNER_VOICE_RULE,
 } from "./runtime.ts";
 import type {
   AgentToolExecution,
@@ -1768,6 +1769,12 @@ Deno.test("model-first runtime can plan ERP and public-web tools in one turn", a
         "no repitas el inspector ni inventes una clave",
       ),
     "system policy is model-first and multi-tool",
+  );
+  // Cómo se le habla al dueño va primero (2026-12-06: «nunca entiendo nada
+  // de sus respuestas»).
+  assert(
+    providerRequests[0].systemInstruction.startsWith(OWNER_VOICE_RULE),
+    "the owner's voice leads the system policy",
   );
   const webMessage = providerRequests[1].messages.find((message) =>
     message.role === "tool" && message.toolName === "research_public_web"

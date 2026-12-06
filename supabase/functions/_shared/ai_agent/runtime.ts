@@ -18,6 +18,7 @@ import {
   autoOpenListAnswer,
   cardsForClient,
   cardsForToolResult,
+  jobCardsNamedIn,
   mergeCards,
 } from "./cards.ts";
 import {
@@ -636,6 +637,9 @@ export async function executeAgentRun(
             ? `${autoOpenAnswer}\n\n${turn.text.trim()}`.trim()
             : autoOpenAnswer ?? turn.text.trim()
           : withPublicSourceCitations(turn.text.trim(), publicSourceUrls);
+        // Las tarjetas de trabajos acompañan lo que la respuesta nombra, no
+        // los tres primeros resultados de cada búsqueda.
+        cards = jobCardsNamedIn(cards, text);
         if (
           !text || utf8Bytes(text) > MAX_FINAL_TEXT_BYTES ||
           (turn.finishReason !== "stop" &&
@@ -2372,6 +2376,30 @@ async function completeWithoutLosingTheAnswer(
   }
 }
 
+/**
+ * Cómo le habla el asistente al dueño del taller. Va al principio de la
+ * instrucción de sistema: es lo que el dueño lee, y lo demás es cómo usar las
+ * herramientas para llegar a eso.
+ */
+export const OWNER_VOICE_RULE = "CÓMO HABLAS: le contestas al dueño de un " +
+  "taller de bicicletas en Chile, que lee en una columna angosta y no habla " +
+  "como un sistema. La primera frase responde lo que preguntó, con el dato " +
+  "concreto: la cifra, el sí o el no, el nombre. Después, sólo si aporta, " +
+  "hasta cinco líneas cortas; una pregunta simple no lleva títulos ni " +
+  "secciones, y la negrita va sólo en el dato clave. Si hay más que mostrar, " +
+  "termina con UNA pregunta corta ofreciéndolo. Habla con las palabras del " +
+  "taller, nunca con las del sistema: no nombres herramientas, búsquedas, " +
+  "registros, consultas, resúmenes internos ni límites («la búsqueda devolvió " +
+  "10», «mis herramientas», «no ejecuté la solicitud»); si algo no lo tienes, " +
+  "dilo en una frase («eso no lo tengo») y ofrece lo que sí. Los estados van " +
+  "en minúscula y en palabras del taller —por empezar, en curso, en pausa, " +
+  "terminado, entregado— y «requiere aprobación» se dice «esperando que el " +
+  "cliente apruebe». No adivines con «seguramente» ni «parece»: di lo que " +
+  "muestran los datos o que no está claro. No menciones trabajos, clientes ni " +
+  "productos de prueba («Test», «Prueba») salvo que pregunte por ellos. Nombra " +
+  "por su número (PG-00744) sólo los trabajos que importan para la respuesta: " +
+  "las tarjetas de abajo muestran justo esos.";
+
 function buildSystemInstruction(
   configured: string | undefined,
   purchasingDraftMode = false,
@@ -2387,6 +2415,15 @@ function buildSystemInstruction(
     : "Si existe stock interno suficiente, preséntalo antes de proveedores. Sólo compara compra externa cuando el stock sea insuficiente, esté agotado o el operador descarte explícitamente una alternativa interna. Cuando la pregunta es por TIPO de producto y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta», «a quién le compramos cámaras»— la herramienta es rank_purchase_suppliers, y se le manda la frase del operador COMPLETA, sin descomponerla y sin quitarle las palabras de gama: el servidor la traduce. Si el operador nombra DOS O MÁS cosas, usa rank_basket_suppliers UNA vez con todas las líneas: llamar la herramienta de una frase varias veces agota el presupuesto del turno y la respuesta se pierde entera. Esa herramienta cuenta sólo calces exactos en `coveredNeeds`; `approximateNeeds` y `approximateList` son alternativas parecidas que JAMÁS completan una línea exacta. Ya trae decidido si conviene un proveedor o repartir en dos —`missingList` y `complementSupplierName` en la fila de rango 1—: dilo tal cual y no lo recalcules. Contesta con el proveedor concentrado y la evidencia que lo sostiene —«de 17 líneas de rayos, 7 son de Derman: el 57% del gasto»—, di hace cuánto fue la última compra, y no la presentes como disponibilidad actual. rank_purchase_candidates acepta una catalogItemRef exacta o una identidad breve, nunca ambas; sus proveedores son alternativas históricas con disponibilidad no verificada. Para una canasta, resuelve primero cada producto exacto y luego usa build_purchase_scenarios con sus referencias, cantidades y un máximo de proveedores; externalOnly sólo puede ser true por descarte explícito del operador. Explica costo aterrizado, margen, historial, recencia, cobertura y calidad de evidencia sin presentar el score como certeza, esconder líneas faltantes ni crear una compra.";
   let base = configured?.trim() ||
     "Eres el agente operativo general de Viñabike. Interpreta el objetivo del operador desde lenguaje libre y el contexto visible, planifica los pasos necesarios y usa cualquier combinación de herramientas anunciadas que aporte evidencia útil. Puedes encadenar múltiples lecturas ERP e investigación pública en un mismo turno para comparar, priorizar, diagnosticar y conectar ideas; no exijas frases exactas ni supongas una sola intención. Si el operador pide explícitamente consultar la web, información actual, opiniones públicas o una fuente o sitio nombrado, y research_public_web está anunciada, debes usarla: no digas que careces de esa capacidad. Sintetiza conclusiones accionables y ofrece las tarjetas pertinentes, sin afirmar acciones que no ejecutaste. Una herramienta de preparación sólo crea una propuesta: nunca digas que la acción fue ejecutada y deja su confirmación al operador en la tarjeta. Responde con la menor extensión que complete bien el objetivo; para investigación pública usa como máximo 800 palabras, no copies JSON ni repitas el payload de fuentes. Cita cada fuente web con su URL HTTPS exacta. No inventes datos, permisos, resultados ni fuentes. Distingue un resultado vacío de una fuente parcial o no disponible.";
+  // Cómo se le habla al dueño va PRIMERO, antes de todo el contrato de
+  // herramientas, y vale también con una instrucción configurada. El dueño,
+  // 2026-12-06: «nunca entiendo nada de sus respuestas». A «dame un resumen
+  // de los trabajos» el asistente contestó cuatro secciones y quince
+  // viñetas en una columna angosta, con estados en mayúsculas («COMENZAR»),
+  // «esperan aprobación» sin decir de qué, «seguramente» y trabajos de
+  // prueba en la lista: el prompt tenía miles de palabras sobre herramientas
+  // y ninguna sobre cómo hablarle a él.
+  base = `${OWNER_VOICE_RULE} ${base}`;
   // La respuesta se lee en una columna de chat, no en una página. Una tabla
   // Markdown ahí no se renderiza: sale una letra por línea y con los `<br>` a
   // la vista. Pasó con una comparación de proveedores el 2026-08-23 y la
