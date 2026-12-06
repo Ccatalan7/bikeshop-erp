@@ -1040,6 +1040,31 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
+  /// [jobId] cambió por un comando de este equipo que sí tiene recibo: se
+  /// relee ese trabajo por la misma lectura que pide el aviso de la base (que
+  /// llega en el mismo instante y se junta con ella), en vez de botar la
+  /// lista.
+  ///
+  /// **Por qué (2026-12-06).** El alta, el descuento, editar y la boleta
+  /// botaban la lista entera. En los 26 segundos que siguieron a una alta del
+  /// sábado, el Mac del taller pidió unas 66 veces garantías, insumos,
+  /// trabajos y tiempos de los 683 trabajos, para mostrar uno nuevo.
+  ///
+  /// Sin lista no hay nada que releer: se anota para una carga completa que
+  /// venga en camino, que lo pide de nuevo al publicar. Sin [jobId] se bota
+  /// la lista, como antes.
+  void _rereadJobAfterCommand(String? jobId) {
+    if (jobId == null || jobId.isEmpty) {
+      invalidateJobsCache();
+      return;
+    }
+    if (_cachedJobs == null) {
+      _jobsChangedDuringLoad.note(jobId);
+      return;
+    }
+    _refreshJobOnNotice(jobId);
+  }
+
   Future<void> _rereadJobBikesAfterWrite(
     String jobId,
     AuthorityCacheLease lease,
@@ -4228,8 +4253,11 @@ class BikeshopService extends ChangeNotifier {
         creation,
         followUps: [lines, ...followUps],
       );
-    } finally {
+    } catch (_) {
+      // Sin recibo no se sabe si el alta se escribió: la lista no queda como
+      // verdad. Con recibo, [_createdJobOf] relee sólo el trabajo nuevo.
       invalidateJobsCache();
+      rethrow;
     }
     final job = _createdJobOf(created);
     onCreated?.call(job);
@@ -4309,9 +4337,10 @@ class BikeshopService extends ChangeNotifier {
     final response = run.response;
     final job = response?['job'];
     if (run.outcome.wrote && job is Map) {
-      invalidateJobsCache();
+      final created = MechanicJob.fromJson(Map<String, dynamic>.from(job));
+      _rereadJobAfterCommand(created.id);
       if (!_isDisposed) notifyListeners();
-      return MechanicJob.fromJson(Map<String, dynamic>.from(job));
+      return created;
     }
     if (run.outcome == WorkshopCommandOutcome.offline) {
       throw JobCreationPendingException(
@@ -4343,9 +4372,10 @@ class BikeshopService extends ChangeNotifier {
     if (created is! Map) {
       throw const FormatException('Respuesta inválida del alta del trabajo');
     }
-    invalidateJobsCache();
+    final createdJob = MechanicJob.fromJson(Map<String, dynamic>.from(created));
+    _rereadJobAfterCommand(createdJob.id);
     notifyListeners();
-    return MechanicJob.fromJson(Map<String, dynamic>.from(created));
+    return createdJob;
   }
 
   Future<MechanicJob> updateJob(
@@ -4376,7 +4406,7 @@ class BikeshopService extends ChangeNotifier {
       if (syncBikeMemory) {
         await _safeSyncBikeMemoryForJob(updatedJob.id);
       }
-      invalidateJobsCache();
+      _rereadJobAfterCommand(updatedJob.id);
       notifyListeners();
       return updatedJob;
     } catch (e) {
@@ -4403,7 +4433,7 @@ class BikeshopService extends ChangeNotifier {
       {'discount_amount': discountAmount},
     );
     final updatedJob = MechanicJob.fromJson(data);
-    invalidateJobsCache();
+    _rereadJobAfterCommand(jobId);
     _debouncedNotify();
     return updatedJob;
   }
@@ -4412,7 +4442,9 @@ class BikeshopService extends ChangeNotifier {
     try {
       if (id.isEmpty) throw Exception('ID de trabajo inválido');
       await _db.delete('mechanic_jobs', id);
-      invalidateJobsCache();
+      // La base decide si se fue: la lectura que no lo encuentra (borrado o
+      // archivado) lo saca de la lista; si la base no lo dejó ir, se queda.
+      _rereadJobAfterCommand(id);
       notifyListeners();
     } catch (e) {
       if (kDebugMode) print('Error deleting job: $e');
@@ -5366,7 +5398,7 @@ class BikeshopService extends ChangeNotifier {
       );
     }
 
-    invalidateJobsCache();
+    _rereadJobAfterCommand(jobId.trim());
     _debouncedNotify();
     if (kDebugMode) print('✅ Invoice created from job: $invoiceId');
     return invoiceId;

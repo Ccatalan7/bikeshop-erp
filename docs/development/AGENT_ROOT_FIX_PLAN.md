@@ -125,7 +125,11 @@ Brusco: por etapas y fuera de horario. Medido de nuevo el 2026-12-05, con la
 la app, sin transacción.** Medido 2026-12-04: 2 a 3 segundos
 (`syncBikeMemoryFromJob`, `_clearDerivedBikeMemoryForJob`). Arreglo: un
 comando del servidor, idealmente dentro de R-01. Es la primera etapa natural
-de R-01. Brusco.
+de R-01. Brusco. Medido de nuevo el 2026-12-06 con los guardados del sábado:
+pesa en los trabajos con la bici diagnosticada (unos 51 de 92 pedidos en los
+30 segundos de un guardado: 12 escrituras de estados de sistema, 8 de
+observaciones, 10 lecturas de intervenciones) y casi nada en una alta (4 de
+unos 120).
 
 **R-03 · El tablero baja las listas enteras y las vence cada 5 minutos.**
 Medido 2026-12-04: 664 trabajos, 575 bicis y 614 bicis de trabajos, 2,3 MB,
@@ -139,7 +143,17 @@ vivos, vencer sólo tras un corte; alta quirúrgica. Dónde: `BikeshopService`
 `async-data-loading-contract.md`. Mediano; se publica fuera de horario.
 Medido tras publicar (2026-12-05, sábado de 10:30 a 15:30): la pantalla que
 sólo mira releyó el trabajo guardado 8 veces (eran 42); el tablero no bajó la
-lista entera con ningún guardado.
+lista entera con ningún guardado. Pero sí con una alta: en los 26
+segundos que siguieron a la de las 15:35, el Mac del taller pidió garantías
+25 veces, insumos 14, trabajos 14 y tiempos 13 (unos 66 pedidos de 120),
+porque el alta botaba la lista dos veces (`createJobWithLines` y
+`_createdJobOf`). **Hecho, espera «publica la app»** (rama
+`espera-app-realtime`): el alta, editar, descontar, borrar y la boleta
+releen sólo su trabajo (`_rereadJobAfterCommand`), y sólo un alta sin recibo
+bota la lista. Las garantías la siguen botando a propósito, ante un recibo
+perdido. Queda: vencer por reloj aunque haya avisos vivos, y paginar la
+historia antes del tope de 1.000 (683 trabajos el 2026-12-06 y unos 78 nuevos
+al mes: llega hacia abril de 2027).
 
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las

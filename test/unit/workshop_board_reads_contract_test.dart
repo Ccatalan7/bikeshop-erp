@@ -200,4 +200,48 @@ void main() {
     expect(jobBikes, contains('_jobBikesChangedDuringLoad.begin();'));
     expect(jobBikes, contains('in _jobBikesChangedDuringLoad.take()'));
   });
+
+  test('un comando con recibo relee su trabajo, no la lista entera', () {
+    // 2026-12-06: en los 26 segundos que siguieron a una alta del sábado, el
+    // Mac del taller pidió unas 66 veces garantías, insumos, trabajos y
+    // tiempos de los 683 trabajos, para mostrar uno nuevo.
+    for (final (from, to) in [
+      ('MechanicJob _createdJobOf(', '/// Crea [job] sin pasar por la bandeja'),
+      (
+        'Future<MechanicJob> createJob(MechanicJob job) async {',
+        'Future<MechanicJob> updateJob(',
+      ),
+      ('Future<MechanicJob> updateJob(', '/// Applies the final job discount'),
+      ('Future<MechanicJob> updateJobDiscount(', 'Future<void> deleteJob('),
+      ('Future<void> deleteJob(', 'Future<void> _logBikeRegisteredEvent('),
+      (
+        'Future<String> createInvoiceFromJob(',
+        '/// Sync a mechanic job to its linked invoice',
+      ),
+    ]) {
+      final method = body(service, from, to);
+      expect(method, contains('_rereadJobAfterCommand('), reason: from);
+      expect(method, isNot(contains('invalidateJobsCache();')), reason: from);
+    }
+
+    // Sólo sin recibo se bota la lista: no se sabe si el alta se escribió.
+    final create = body(
+      service,
+      'createJobWithLines({',
+      'Future<MechanicJob?> settleJobCreation(',
+    );
+    expect(create, isNot(contains('finally')));
+    final unknown = create.substring(create.indexOf('} catch (_) {'));
+    expect(unknown, contains('invalidateJobsCache();'));
+    expect(unknown, contains('rethrow;'));
+
+    // Sin lista, una carga en camino lo pide de nuevo al publicar.
+    final reread = body(
+      service,
+      'void _rereadJobAfterCommand(String? jobId) {',
+      'Future<void> _rereadJobBikesAfterWrite(',
+    );
+    expect(reread, contains('_jobsChangedDuringLoad.note(jobId);'));
+    expect(reread, contains('_refreshJobOnNotice(jobId);'));
+  });
 }

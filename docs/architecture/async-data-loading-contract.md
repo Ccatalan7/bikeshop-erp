@@ -215,6 +215,18 @@ abastecimiento. La regresión vive en
 merge tenant/job, la ausencia de `_loadData` en éxito y la concurrencia de los
 lotes; la falla conserva el fallback autoritativo.
 
+**Corrección 2026-12-06 — el alta y las demás escrituras de un trabajo.**
+El alta botaba la lista dos veces (`createJobWithLines` y `_createdJobOf`), y
+editar, descontar, borrar y crear la boleta la botaban una: la tabla volvía a
+bajar los ~700 trabajos con sus garantías, insumos y tiempos para mostrar
+uno. Medido con una alta del sábado anterior: unos 66 pedidos en 26 segundos
+desde el equipo que la hizo. Ahora un comando con recibo relee sólo su
+trabajo (`_rereadJobAfterCommand`), por la misma lectura que pide el aviso de
+la base; sin lista, lo anota para la carga que venga en camino. La frontera
+segura sigue igual: un alta sin recibo y las decisiones de garantía, que
+pueden perder la respuesta después de escribir, botan la lista. La regresión
+vive en `test/unit/workshop_board_reads_contract_test.dart`.
+
 Esto protege el flujo multiusuario: un cambio de trabajos hecho desde otro
 cliente llega por el canal tenant-scoped, actualiza la fila/cache y repinta la
 tabla sin reiniciar toda la colección. Las proyecciones derivadas que no tienen
