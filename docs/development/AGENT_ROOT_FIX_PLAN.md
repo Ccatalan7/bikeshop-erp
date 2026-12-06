@@ -130,9 +130,9 @@ de R-01. Brusco. Medido de nuevo el 2026-12-06 con los guardados del sábado:
 pesa en los trabajos con la bici diagnosticada (unos 51 de 92 pedidos en los
 30 segundos de un guardado: 12 escrituras de estados de sistema, 8 de
 observaciones, 10 lecturas de intervenciones) y casi nada en una alta (4 de
-unos 120). **Hecho, espera «publica la app»** (rama
-`espera-app-realtime`; el dueño, 2026-12-06: «implementa ese arreglo
-inmediatamente»): la app arma lo que dice el trabajo
+unos 120). **Hecho y publicado en la 1.0.79** (2026-12-06; el dueño: «implementa ese
+arreglo inmediatamente»; queda medir el primer guardado real con el taller
+abierto): la app arma lo que dice el trabajo
 (`planBikeMemoryForJob`, sin leer ni escribir) y
 `apply_job_bike_memory_v1` (`20261206093000`, ya aplicada) lo escribe todo o
 nada, como quien llama. Comprobado antes de cambiar: el plan de 74 trabajos
@@ -159,8 +159,7 @@ lista entera con ningún guardado. Pero sí con una alta: en los 26
 segundos que siguieron a la de las 15:35, el Mac del taller pidió garantías
 25 veces, insumos 14, trabajos 14 y tiempos 13 (unos 66 pedidos de 120),
 porque el alta botaba la lista dos veces (`createJobWithLines` y
-`_createdJobOf`). **Hecho, espera «publica la app»** (rama
-`espera-app-realtime`): el alta, editar, descontar, borrar y la boleta
+`_createdJobOf`). **Hecho y publicado en la 1.0.79** (2026-12-06): el alta, editar, descontar, borrar y la boleta
 releen sólo su trabajo (`_rereadJobAfterCommand`), y sólo un alta sin recibo
 bota la lista. Las garantías la siguen botando a propósito, ante un recibo
 perdido. Queda: vencer por reloj aunque haya avisos vivos, y paginar la
@@ -431,7 +430,7 @@ y recreados habían dejado su asiento vivo; reversados en 20261206160000.)
   dentro de `begin … rollback`. Un domingo a las 05:09, sin nadie
   trabajando. La app suelta el respaldo por `postgres_changes`, que ya no
   podía oír nada, y una prueba hace fallar a la migración que vuelva a
-  publicar una tabla: las dos esperan «publica la app». Lo que sigue: el lunes, medir la
+  publicar una tabla: las dos salieron en la 1.0.79 (2026-12-06). Lo que sigue: el lunes, medir la
   vuelta del sondeo (tiempo y bloques) con el taller abierto; y darle al
   cliente de la tienda un tema propio para que el chat también salga y el
   sondeo desaparezca.
