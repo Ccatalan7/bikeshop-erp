@@ -686,15 +686,18 @@ trae sólo ids y columnas de ruta:
 `onPostgresChanges` o un `.stream()` nuevo hace fallar el contrato: basta uno
 vivo para que el sondeo vuelva entero.
 
-**Lo que falta.** El sondeo sólo se detiene cuando `realtime.subscription`
-queda sin filas del ERP, o sea, cuando **todos** los equipos tienen la versión
-de la app que lleva este cambio (su registro es
-`docs/releases/changes/erp-live-lists-follow-database-notices.json`). Recién
-entonces una migración aparte saca de `supabase_realtime` las tablas que ya no
-escucha nadie; `messages`, `message_reactions`, `conversations` y
-`conversation_participants` se quedan por el chat del cliente de la tienda.
-Mientras un cliente de la tienda tenga el chat abierto, el sondeo existe: es
-el costo que queda y depende de darle al cliente un tema propio.
+**La publicación quedó sólo con el chat (2026-12-06, `20261206081000`).**
+Mientras haya una suscripción a `postgres_changes` abierta, Realtime decodifica
+en cada vuelta los cambios de **todas** las tablas publicadas; sin ninguna, no
+sondea (su contador en `pg_stat_statements` no se movió esa mañana de
+domingo). Con 21 tablas publicadas y 17 sin nadie que las oyera por ahí, el
+sondeo seguía siendo lo que más tiempo le costaba a la base: 24,4 % desde el
+2026-12-03. Quedan `messages`, `message_reactions`, `conversations` y
+`conversation_participants`, por el chat del cliente de la tienda y del
+portal; el sondeo existe mientras uno lo tenga abierto, y desaparece el día
+que ese cliente tenga un tema propio. La condición para sacar las demás era
+que ningún equipo siguiera en una versión anterior a la 1.0.72: la versión con
+la que guarda cada equipo está en `workshop_command_attempts.app_version`.
 
 **Probado antes de publicar** en la sesión de debug contra producción: la
 cuenta de prueba pasó de 12 suscripciones `postgres_changes` a cero, con el

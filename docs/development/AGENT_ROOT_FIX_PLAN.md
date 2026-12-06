@@ -159,13 +159,6 @@ líneas son 30 avisos y quien escucha sólo usa el tipo. Arreglo: aviso por
 sentencia (`broadcast_financial_projection_change`). Chico; toca disparadores
 de tablas contables: fuera de horario.
 
-**R-07 · Realtime todavía publica tablas que nadie escucha.** A las 11:15 del
-2026-12-04 su sondeo era el 46 % del tiempo de la base. Arreglo: sacar de
-`supabase_realtime` todo salvo el chat (`messages`, `message_reactions`,
-`conversations`, `conversation_participants`). Condición: que
-`realtime.subscription` no muestre equipos del ERP en el camino viejo, o sea,
-todos con la 1.0.72 o posterior. Brusco: fuera de horario.
-
 **R-08 · El correo se sondea desde cada ERP abierto.** Cada equipo con una
 cuenta llama a `zoho-oauth` y `gmail-oauth` cada minuto y medio a tres
 minutos. Es un respaldo diseñado, no un error, pero la raíz es que el correo
@@ -197,10 +190,10 @@ confirma; recién entonces un vigilante local sin IA despierta a un agente
 de código en el equipo del dueño, que arregla y responde por el ERP. Nada
 de sondear con un agente cada X minutos: es el vicio de §2. **Hecho y en
 vivo:** la base (`20261205003000`, `20261205013000`), el modo reporte del
-gateway y el aviso al teléfono. **Hecho, espera:** la app (botón
-«Reportar un problema» y la página Reportes) espera «publica la app»; el
-vigilante (`scripts/reports/`) espera que el dueño inicie sesión en Claude
-Code en su Mac para instalarse. Procedimiento: `docs/development/PROBLEM_REPORTS.md`.
+gateway, el aviso al teléfono, la app (botón «Reportar un problema» y la
+página Reportes, desde la 1.0.74) y el vigilante (`scripts/reports/`,
+instalado en el Mac del dueño como `com.vinabike.report-watcher`).
+Procedimiento: `docs/development/PROBLEM_REPORTS.md`.
 
 **R-12 · Código de Gemini que quedó sin uso (2026-12-04).** Desde las 20:02
 de ese día el servidor no tiene llave ni variables de Gemini: nada puede
@@ -282,8 +275,8 @@ alcanza;
 del servidor (`AI_AGENT_GATEWAY_ENABLED` se encendió plataforma por
 plataforma desde el 2026-08-12 y la web quedó fuera) y siguió por el camino
 viejo, Gemini con herramientas: sin saldo desde el 2026-11-06 y rechazado
-por el traductor desde el 2026-12-04. **Hecho, espera «publica la app»:**
-cada compilación de la web lo enciende, y
+por el traductor desde el 2026-12-04. **Publicado en la 1.0.75:** cada
+compilación de la web lo enciende, y
 `test/unit/erp_web_assistant_gateway_test.dart` lo exige;
 (3) **fotos HEIC del comprobante de despacho**: Gemini las leía, Claude no
 recibe HEIC y el traductor las rechaza (`inline_type_image/heic`). Sólo
@@ -325,6 +318,23 @@ Queda `getTenantId()` en dos servicios (conciliación bancaria y liquidaciones):
 cambiarlos al taller de la sesión con sus pruebas.
 
 ### Cerrado
+
+- 2026-12-06 · R-07: Realtime decodificaba los cambios de 21 tablas cada
+  vez que sondeaba, aunque la app ya oía 17 por su tema. Con una sola
+  conversación del chat abierta, el sondeo era lo que más tiempo le costaba
+  a la base: el 24,4 % desde el 2026-12-03 (140.233 vueltas); sin ninguna
+  suscripción abierta no sondea (el contador no se movió en minutos ese
+  domingo). Condición cumplida: el único equipo que guarda trabajos, el Mac
+  del taller, iba en la 1.0.76 desde el sábado
+  (`workshop_command_attempts.app_version`). → `20261206081000` deja la
+  publicación con las cuatro tablas del chat, ensayada antes en producción
+  dentro de `begin … rollback`. Un domingo a las 05:09, sin nadie
+  trabajando. La app suelta el respaldo por `postgres_changes`, que ya no
+  podía oír nada, y una prueba hace fallar a la migración que vuelva a
+  publicar una tabla: las dos esperan «publica la app». Lo que sigue: el lunes, medir la
+  vuelta del sondeo (tiempo y bloques) con el taller abierto; y darle al
+  cliente de la tienda un tema propio para que el chat también salga y el
+  sondeo desaparezca.
 
 - 2026-12-05 · Una parte de la revisión de integridad que se colgaba no
   dejaba rastro: GitHub la cortaba a los 45 minutos y el registro de
