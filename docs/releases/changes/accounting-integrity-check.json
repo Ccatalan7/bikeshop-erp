@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "accounting-integrity-check",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/accounting_integrity.sql",
+      "sha256": "096863d496f6a1a47c190066f12fd44ffefc971eeed3dc5e8959d59f5a8b927f"
+    }
+  ]
+}
