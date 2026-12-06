@@ -1142,7 +1142,27 @@ hoja del sistema se acepta tocando «Add to home screen», que se ubica con
   `UP`) muestra el marco; el punto de abajo se arrastra con `DOWN`, varios
   `MOVE` y `UP`. Sacar un widget arrastrándolo a «Remove» no resultó con
   `motionevent`; para tener una pantalla de inicio limpia (fondo del lienzo),
-  `adb uninstall com.vinabike.erp` saca sus widgets.
+  `adb uninstall com.vinabike.erp` saca sus widgets. `input swipe x y x y
+  1600` (mismo punto) también abre el marco, y otro `input swipe` desde el
+  punto de abajo lo agranda una fila (~300 px a 420 dpi).
+- **Un control dentro del widget (el selector del pie, 2026-12-06):** un
+  widget no admite deslizar de lado dentro de él; el selector se dibuja en el
+  `Bitmap` y se toca por vistas transparentes encima, con las mismas medidas
+  en `values/finance_widget.xml`. Se verifica con `uiautomator dump`: las
+  vistas traen su nombre («Hoy», «Semana», «12 meses, elegido») y sus
+  límites, que tienen que caer sobre lo dibujado en la captura.
+- **Tras arrancar en frío, «System UI isn't responding»** tapa la pantalla y
+  los toques no llegan: se toca «Wait» (se ubica con `uiautomator dump`).
+- **Cambiar de tema devuelve el lanzador a la primera página:** antes de
+  capturar se desliza hasta la página del widget.
+- **Recortar una captura sin PIL ni ImageMagick:** `sips -c` recorta siempre
+  desde el centro. Sirve Chrome sin cabeza con `playwright-core` (ya está en
+  `node_modules`): la imagen en una página y `screenshot` con `clip`, o un
+  `div` con `border-radius` y `omitBackground` para dejar transparentes las
+  esquinas de la tarjeta (las imágenes del selector de widgets).
+- **Las imágenes que van al repo llevan cifras inventadas de verdad:** unas
+  cifras reales multiplicadas por un factor se pueden deshacer dividiendo. La
+  entrada desechable tiene un botón con cifras armadas de cero para eso.
 
 ### Con sesión, contra el stack local (2026-09-30)
 

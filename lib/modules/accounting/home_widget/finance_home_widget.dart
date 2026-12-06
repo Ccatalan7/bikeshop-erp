@@ -13,7 +13,8 @@ import '../services/financial_projection_refresh_coordinator.dart';
 import '../services/financial_reports_service.dart';
 
 /// El widget de Vinabike en la pantalla de inicio del teléfono: lo que entró
-/// y lo que salió en el mes en curso, y los últimos 12 meses en barras.
+/// en el mes en curso, los últimos 12 meses en barras y, abajo, lo de hoy, la
+/// semana o los 12 meses, según lo que se elija en el pie.
 ///
 /// En Android lo dibuja `FinanceWidget.kt` con lo que la app le pasa por el
 /// canal `com.vinabike.erp/home_widget`; en las demás plataformas no hay.
@@ -119,6 +120,12 @@ String _thousands(int value) {
   return buffer.toString();
 }
 
+/// Pesos completos, como los muestra el ERP: «$777.500», «−$12.300».
+String fullClp(num value) {
+  final body = '\$${_thousands(value.abs().round())}';
+  return value < 0 ? '−$body' : body;
+}
+
 /// «+$720 mil», «−$110 mil».
 String _signed(num value) =>
     value >= 0 ? '+${compactClp(value)}' : compactClp(value);
@@ -127,50 +134,61 @@ String _signed(num value) =>
 ///
 /// [series] son los meses del gráfico del Inicio con su base por defecto
 /// (`get_income_expense_timeseries`, 12 meses, flujo de efectivo); el último
-/// es el mes en curso. Las claves las lee `FinanceSnapshot.parse` en
-/// `FinanceWidget.kt`; la prueba `finance_home_widget_test.dart` las mantiene
-/// iguales en los dos lados.
+/// es el mes en curso. [days] son los días de la semana en curso, de lunes a
+/// hoy (`get_income_expense_daily_timeseries`, la misma base); null si no se
+/// pudieron leer, y entonces «Hoy» y «Semana» van sin cifra. Las claves las
+/// lee `FinanceSnapshot.parse` en `FinanceWidget.kt`; la prueba
+/// `finance_home_widget_test.dart` las mantiene iguales en los dos lados.
 Map<String, Object?> financeWidgetSnapshot(
   List<MonthlyIncomeExpensePoint> series, {
+  List<MonthlyIncomeExpensePoint>? days,
   required DateTime now,
 }) {
   final months = [...series]
     ..sort((a, b) => a.periodStart.compareTo(b.periodStart));
-  final income = months.fold<double>(0, (sum, m) => sum + m.income);
-  final expense = months.fold<double>(0, (sum, m) => sum + m.expense);
-  final net = income - expense;
   final current = months.isEmpty ? null : months.last;
   final name =
       current == null ? '' : _monthNames[current.periodStart.month - 1];
-  final label =
-      name.isEmpty ? '' : '${name[0].toUpperCase()}${name.substring(1)}';
   final monthIncome = current?.income ?? 0;
   final monthExpense = current?.expense ?? 0;
-  final monthNet = monthIncome - monthExpense;
-  final span = 'Últimos ${months.length} meses';
+  final today = DateTime(now.year, now.month, now.day);
+  final monday = today.subtract(Duration(days: today.weekday - 1));
+  DateTime dayOf(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+  final ofToday = days?.where((d) => dayOf(d.periodStart) == today).toList();
+  final ofWeek = days?.where((d) {
+    final day = dayOf(d.periodStart);
+    return !day.isBefore(monday) && !day.isAfter(today);
+  }).toList();
+  final label = name.isEmpty ? '' : 'Entró en $name';
   return {
-    'v': 2,
+    'v': 3,
     'at': _isoWithOffset(now),
+    'day': _isoDate(today),
+    'week': _isoDate(monday),
     'label': label,
-    'net_text': _signed(monthNet),
-    'sub': 'Entró ${compactClp(monthIncome)} · '
-        'Salió ${compactClp(monthExpense)}',
-    'year_label': span,
-    'year': [
-      {'v': compactClp(income), 'l': 'Entró'},
-      {'v': compactClp(expense), 'l': 'Salió'},
-      if (net >= 0)
-        {'v': _signed(net), 'l': 'Quedó'}
-      else
-        {'v': compactClp(net.abs()), 'l': 'Faltó'},
+    'hero': fullClp(monthIncome),
+    'sub': 'Salió ${fullClp(monthExpense)}',
+    'described': label.isEmpty
+        ? ''
+        : '$label ${fullClp(monthIncome)} y salió ${fullClp(monthExpense)}.',
+    'period': 'year',
+    'periods': [
+      _period('today', 'Hoy', ofToday),
+      _period('week', 'Semana', ofWeek),
+      _period(
+        'year',
+        months.length == 1 ? '1 mes' : '${months.length} meses',
+        months,
+      ),
     ],
-    'described': '$label: entró ${compactClp(monthIncome)} y salió '
-        '${compactClp(monthExpense)}, resultado ${_signed(monthNet)}. '
-        '$span: entró ${compactClp(income)} y salió ${compactClp(expense)}.',
     'words': {
       'in': 'Entró',
       'out': 'Salió',
       'yesterday': 'ayer',
+      'unknown': '—',
+      'stale': 'abre el ERP para verlo',
+      'chosen': 'elegido',
       'month_short': _monthShort,
     },
     'months': [
@@ -183,6 +201,51 @@ Map<String, Object?> financeWidgetSnapshot(
     ],
   };
 }
+
+/// Una opción del selector del pie: lo que entró, salió y quedó en ese
+/// período, completo y corto (el widget usa el corto si el completo no cabe).
+Map<String, Object?> _period(
+  String key,
+  String tab,
+  List<MonthlyIncomeExpensePoint>? points,
+) {
+  if (points == null) {
+    return {
+      'key': key,
+      'tab': tab,
+      'in': '—',
+      'in_short': '—',
+      'out': '—',
+      'out_short': '—',
+      'net': '—',
+      'net_short': '—',
+      'net_word': 'Quedó',
+      'said': '$tab: abre el ERP para verlo.',
+    };
+  }
+  final income = points.fold<double>(0, (sum, p) => sum + p.income);
+  final expense = points.fold<double>(0, (sum, p) => sum + p.expense);
+  final net = income - expense;
+  final kept = net >= 0;
+  return {
+    'key': key,
+    'tab': tab,
+    'in': fullClp(income),
+    'in_short': compactClp(income),
+    'out': fullClp(expense),
+    'out_short': compactClp(expense),
+    // Sin signo cuando no quedó nada: «$0», no «+$0».
+    'net': net > 0 ? '+${fullClp(net)}' : fullClp(net.abs()),
+    'net_short': net > 0 ? _signed(net) : compactClp(net.abs()),
+    'net_word': kept ? 'Quedó' : 'Faltó',
+    'said': '$tab: entró ${fullClp(income)}, salió ${fullClp(expense)} y '
+        '${kept ? 'quedó' : 'faltó'} ${fullClp(net.abs())}.',
+  };
+}
+
+String _isoDate(DateTime value) => '${value.year.toString().padLeft(4, '0')}-'
+    '${value.month.toString().padLeft(2, '0')}-'
+    '${value.day.toString().padLeft(2, '0')}';
 
 String _isoWithOffset(DateTime value) {
   final offset = value.timeZoneOffset;
@@ -304,13 +367,33 @@ class _FinanceHomeWidgetSyncState extends State<FinanceHomeWidgetSync>
     }
     _reading = true;
     try {
-      final series = await context
-          .read<FinancialReportsService>()
-          .getIncomeExpenseTimeseries(months: 12, isCashFlow: true);
+      final reports = context.read<FinancialReportsService>();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final monday = today.subtract(Duration(days: today.weekday - 1));
+      // Los días de la semana van aparte: si no llegan, el widget sigue con
+      // el mes y los 12 meses, y «Hoy» y «Semana» quedan sin cifra.
+      final daysFuture = reports
+          .getIncomeExpenseDailyTimeseries(
+            startDate: monday,
+            endDate: DateTime(today.year, today.month, today.day, 23, 59, 59),
+            isCashFlow: true,
+          )
+          .then<List<MonthlyIncomeExpensePoint>?>((days) => days)
+          .catchError((Object error) {
+        debugPrint('📱 [FinanceHomeWidget] Sin los días de la semana: $error');
+        return null;
+      });
+      final series = await reports.getIncomeExpenseTimeseries(
+        months: 12,
+        isCashFlow: true,
+      );
+      final days = await daysFuture;
       _lastRead = DateTime.now();
       if (series.isEmpty) return;
-      await _write(
-          jsonEncode(financeWidgetSnapshot(series, now: DateTime.now())));
+      await _write(jsonEncode(
+        financeWidgetSnapshot(series, days: days, now: DateTime.now()),
+      ));
     } on PostgrestException catch (error) {
       if (error.code == '42501') await _clear();
     } on ProviderNotFoundException {

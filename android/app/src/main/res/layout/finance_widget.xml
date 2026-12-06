@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- El widget es un fondo y un dibujo: FinanceWidget.kt dibuja el mes, las
-     barras y la fila de los 12 meses con la letra de la app (Barlow), porque
-     la pantalla de inicio no aplica una letra propia a los textos de un
-     widget. El borde lo pone FinanceWidget.kt según el tamaño. -->
+     barras y el pie con la letra de la app (Barlow), porque la pantalla de
+     inicio no aplica una letra propia a los textos de un widget. El borde lo
+     pone FinanceWidget.kt según el tamaño.
+
+     Encima del dibujo van las opciones del selector del pie («Hoy»,
+     «Semana», «12 meses»): vistas transparentes que se tocan, con las mismas
+     medidas que usa el dibujo (values/finance_widget.xml). Sólo se muestran
+     cuando el pie está dibujado. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/finance_widget_root"
     android:layout_width="match_parent"
@@ -17,4 +22,35 @@
         android:contentDescription="@string/finance_widget_empty"
         android:importantForAccessibility="yes"
         android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:id="@+id/finance_widget_tabs"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginBottom="@dimen/finance_widget_tabs_bottom"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/finance_widget_tab_today"
+            android:layout_width="@dimen/finance_widget_tab_today"
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:importantForAccessibility="yes" />
+
+        <FrameLayout
+            android:id="@+id/finance_widget_tab_week"
+            android:layout_width="@dimen/finance_widget_tab_week"
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:importantForAccessibility="yes" />
+
+        <FrameLayout
+            android:id="@+id/finance_widget_tab_year"
+            android:layout_width="@dimen/finance_widget_tab_year"
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:importantForAccessibility="yes" />
+    </LinearLayout>
 </FrameLayout>

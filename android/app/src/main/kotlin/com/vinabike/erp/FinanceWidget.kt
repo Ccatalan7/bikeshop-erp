@@ -1,11 +1,13 @@
 package com.vinabike.erp
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -26,37 +28,44 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
 import android.util.AtomicFile
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Lo que entró y lo que salió en la pantalla de inicio: el mes en curso arriba
- * y los últimos 12 meses en barras.
+ * Lo que entró en el mes en la pantalla de inicio, los últimos 12 meses en
+ * barras y, en el pie, lo de hoy, la semana o los 12 meses: se elige tocando
+ * el selector, y cada widget recuerda lo elegido (de partida, 12 meses).
  *
  * Todo el contenido es un dibujo, con la letra de la app (Barlow), porque la
  * pantalla de inicio no aplica una letra propia a los textos de un widget: se
  * dibuja una vez en claro y otra en oscuro, y la pantalla elige al cambiar de
- * tema. Lo que lee TalkBack va en la descripción del dibujo.
+ * tema. Lo que lee TalkBack va en la descripción del dibujo; las opciones del
+ * selector son vistas transparentes encima del dibujo, con su propio nombre.
  *
  * La app arma todo lo que se muestra —montos, palabras y meses— en
  * `lib/modules/accounting/home_widget/finance_home_widget.dart` y lo pasa por
  * el canal `com.vinabike.erp/home_widget` cada vez que tiene datos frescos.
  * Acá sólo se guarda y se dibuja: con la app cerrada se ve lo último que llegó,
- * con la hora en que se armó.
+ * con la hora en que se armó. Pasada la medianoche se redibuja solo, para que
+ * «Hoy» y «Semana» no muestren lo de un día o una semana anteriores.
  */
 class FinanceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val snapshot = FinanceSnapshot.read(context)
         ids.forEach { draw(context, manager, it, snapshot) }
+        afterMidnight(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -66,6 +75,32 @@ class FinanceWidget : AppWidgetProvider() {
         options: Bundle,
     ) {
         draw(context, manager, id, FinanceSnapshot.read(context))
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_PERIOD -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                val period = intent.getStringExtra(EXTRA_PERIOD)
+                if (id != AppWidgetManager.INVALID_APPWIDGET_ID && period != null) {
+                    choices(context).edit().putString(choiceKey(id), period).apply()
+                    draw(context, AppWidgetManager.getInstance(context), id, FinanceSnapshot.read(context))
+                }
+            }
+
+            ACTION_MIDNIGHT -> redraw(context)
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val editor = choices(context).edit()
+        ids.forEach { editor.remove(choiceKey(it)) }
+        editor.apply()
+    }
+
+    override fun onDisabled(context: Context) {
+        (context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.cancel(midnightIntent(context))
     }
 
     companion object {
@@ -86,6 +121,7 @@ class FinanceWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val snapshot = FinanceSnapshot.read(context)
             ids.forEach { draw(context, manager, it, snapshot) }
+            afterMidnight(context)
         }
 
         /** Si la pantalla de inicio acepta que la app le ofrezca el widget. */
@@ -113,8 +149,22 @@ private const val SNAPSHOT_FILE = "finance_widget.json"
 /** Bajo este alto, el widget va en una fila: el mes a la izquierda y las barras al lado. */
 private const val ONE_ROW_BELOW_DP = 160
 
-/** Desde este alto aparece la fila de los 12 meses. */
-private const val YEAR_ROW_FROM_DP = 270
+/** Desde este alto aparece el pie con su selector. */
+private const val FOOTER_FROM_DP = 270
+
+private const val ACTION_PERIOD = "com.vinabike.erp.FINANCE_WIDGET_PERIOD"
+private const val ACTION_MIDNIGHT = "com.vinabike.erp.FINANCE_WIDGET_MIDNIGHT"
+private const val EXTRA_PERIOD = "period"
+
+/**
+ * Las opciones del selector del pie, en orden, con la vista que se toca en
+ * `finance_widget.xml`. Los nombres que se leen los manda la app.
+ */
+private val TABS = listOf(
+    "today" to R.id.finance_widget_tab_today,
+    "week" to R.id.finance_widget_tab_week,
+    "year" to R.id.finance_widget_tab_year,
+)
 
 /** Fuera del respaldo de Android: son las finanzas del taller. */
 private fun snapshotFile(context: Context) =
@@ -131,25 +181,86 @@ private fun keep(file: AtomicFile, text: String) {
     }
 }
 
+/** Lo elegido en el pie de cada widget (por su id). */
+private fun choices(context: Context): SharedPreferences =
+    context.getSharedPreferences("finance_widget", Context.MODE_PRIVATE)
+
+private fun choiceKey(id: Int) = "period_$id"
+
+private fun midnightIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+    context,
+    0,
+    Intent(context, FinanceWidget::class.java).setAction(ACTION_MIDNIGHT),
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+)
+
+/**
+ * Un redibujo pasada la medianoche, sin despertar el teléfono: si llega tarde
+ * es porque la pantalla estaba apagada, y nadie la estaba mirando.
+ */
+private fun afterMidnight(context: Context) {
+    val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+    val zone = ZoneId.systemDefault()
+    val at = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).plusMinutes(1)
+    alarms.set(AlarmManager.RTC, at.toInstant().toEpochMilli(), midnightIntent(context))
+}
+
 /** Lo que la app mandó, ya leído. Las claves las fija `financeWidgetSnapshot` en Dart. */
 internal class FinanceSnapshot(
     val builtAt: OffsetDateTime?,
+    val day: LocalDate?,
+    val week: LocalDate?,
     val label: String,
-    val netText: String,
+    val hero: String,
     val sub: String,
-    val yearLabel: String,
-    val year: List<Figure>,
     val described: String,
+    val period: String,
+    val periods: List<Period>,
     val keyIn: String,
     val keyOut: String,
     val yesterday: String,
+    val unknown: String,
+    val stale: String,
+    val chosen: String,
     val monthShort: List<String>,
     val months: List<Month>,
 ) {
     class Month(val initial: String, val income: Double, val expense: Double)
 
-    /** Una cifra de la fila de los 12 meses: el monto y su palabra («$31,5 M», «Entró»). */
-    class Figure(val value: String, val label: String)
+    /** Una opción del pie («Hoy», «Semana», «12 meses») con lo que entró, salió y quedó. */
+    class Period(
+        val key: String,
+        val tab: String,
+        val income: String,
+        val incomeShort: String,
+        val expense: String,
+        val expenseShort: String,
+        val net: String,
+        val netShort: String,
+        val netWord: String,
+        val said: String,
+    ) {
+        /** La misma opción sin cifras, cuando lo guardado ya no es de hoy o de esta semana. */
+        fun unknown(dash: String, stale: String) =
+            Period(key, tab, dash, dash, dash, dash, dash, dash, netWord, "$tab: $stale.")
+    }
+
+    /**
+     * La opción [key] (o la de partida, si no hay una elegida): «Hoy» y
+     * «Semana» van sin cifras si lo guardado es de otro día o de otra semana.
+     */
+    fun period(key: String?, today: LocalDate = LocalDate.now()): Period? {
+        val option = periods.firstOrNull { it.key == key }
+            ?: periods.firstOrNull { it.key == period }
+            ?: periods.firstOrNull()
+            ?: return null
+        val old = when (option.key) {
+            "today" -> day != today
+            "week" -> week != today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            else -> false
+        }
+        return if (old) option.unknown(unknown, stale) else option
+    }
 
     companion object {
         fun read(context: Context): FinanceSnapshot? = try {
@@ -161,7 +272,7 @@ internal class FinanceSnapshot(
 
         fun parse(text: String): FinanceSnapshot? {
             val json = JSONObject(text)
-            if (json.optInt("v") != 2) return null
+            if (json.optInt("v") != 3) return null
             val words = json.optJSONObject("words") ?: JSONObject()
             val rows = json.optJSONArray("months") ?: return null
             val months = (0 until rows.length()).mapNotNull { index ->
@@ -173,12 +284,32 @@ internal class FinanceSnapshot(
                     )
                 }
             }
-            val figures = json.optJSONArray("year")
-            val year = if (figures == null) {
+            val options = json.optJSONArray("periods")
+            val periods = if (options == null) {
                 emptyList()
             } else {
-                (0 until figures.length()).mapNotNull { index ->
-                    figures.optJSONObject(index)?.let { Figure(it.optString("v"), it.optString("l")) }
+                (0 until options.length()).mapNotNull { index ->
+                    options.optJSONObject(index)?.let {
+                        Period(
+                            key = it.optString("key"),
+                            tab = it.optString("tab"),
+                            income = it.optString("in"),
+                            incomeShort = it.optString("in_short"),
+                            expense = it.optString("out"),
+                            expenseShort = it.optString("out_short"),
+                            net = it.optString("net"),
+                            netShort = it.optString("net_short"),
+                            netWord = it.optString("net_word"),
+                            said = it.optString("said"),
+                        )
+                    }
+                }
+            }
+            fun date(text: String): LocalDate? = text.takeIf { it.isNotBlank() }?.let {
+                try {
+                    LocalDate.parse(it)
+                } catch (_: Exception) {
+                    null
                 }
             }
             val short = words.optJSONArray("month_short")
@@ -190,15 +321,20 @@ internal class FinanceSnapshot(
                         null
                     }
                 },
+                day = date(json.optString("day")),
+                week = date(json.optString("week")),
                 label = json.optString("label"),
-                netText = json.optString("net_text"),
+                hero = json.optString("hero"),
                 sub = json.optString("sub"),
-                yearLabel = json.optString("year_label"),
-                year = year,
                 described = json.optString("described"),
+                period = json.optString("period"),
+                periods = periods,
                 keyIn = words.optString("in"),
                 keyOut = words.optString("out"),
                 yesterday = words.optString("yesterday"),
+                unknown = words.optString("unknown"),
+                stale = words.optString("stale"),
+                chosen = words.optString("chosen"),
                 monthShort = if (short == null) emptyList() else (0 until short.length()).map { short.optString(it) },
                 months = months,
             )
@@ -235,13 +371,35 @@ private fun draw(
     val width = max(1, (widthDp * density).roundToInt() - 2 * side)
     val height = max(1, (heightDp * density).roundToInt() - 2 * edge)
 
+    val footer = Footer.of(context)
+    val filled = snapshot != null && snapshot.months.isNotEmpty()
+    val chosen = if (filled && !oneRow && heightDp >= FOOTER_FROM_DP && width >= footer.tabsWidth) {
+        snapshot?.period(choices(context).getString(choiceKey(id), null))
+    } else {
+        null
+    }
+
     val views = RemoteViews(context.packageName, R.layout.finance_widget)
     views.setOnClickPendingIntent(R.id.finance_widget_root, opensDashboard(context))
     views.setViewPadding(R.id.finance_widget_root, side, edge, side, edge)
+    val described = listOfNotNull(
+        snapshot?.described?.takeIf { filled && it.isNotBlank() },
+        chosen?.said?.takeIf { it.isNotBlank() },
+    ).joinToString(" ")
     views.setContentDescription(
         R.id.finance_widget_canvas,
-        snapshot?.described?.takeIf { it.isNotBlank() } ?: context.getString(R.string.finance_widget_empty),
+        described.ifBlank { context.getString(R.string.finance_widget_empty) },
     )
+
+    // Las opciones del pie: vistas transparentes encima del selector dibujado.
+    views.setViewVisibility(R.id.finance_widget_tabs, if (chosen != null) View.VISIBLE else View.GONE)
+    if (chosen != null && snapshot != null) {
+        TABS.forEach { (key, view) ->
+            val name = snapshot.periods.firstOrNull { it.key == key }?.tab ?: key
+            views.setOnClickPendingIntent(view, choosePeriod(context, id, key))
+            views.setContentDescription(view, if (key == chosen.key) "$name, ${snapshot.chosen}" else name)
+        }
+    }
 
     val face = Face.of(context)
     fun picture(night: Boolean): Bitmap {
@@ -249,9 +407,9 @@ private fun draw(
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         when {
-            snapshot == null || snapshot.months.isEmpty() -> pen.empty(canvas, width, height, oneRow)
+            snapshot == null || !filled -> pen.empty(canvas, width, height, oneRow)
             oneRow -> pen.oneRow(canvas, width, height, snapshot)
-            else -> pen.card(canvas, width, height, heightDp, snapshot)
+            else -> pen.card(canvas, width, height, snapshot, chosen, footer)
         }
         return bitmap
     }
@@ -286,6 +444,21 @@ private fun opensDashboard(context: Context): PendingIntent {
     )
 }
 
+/** Tocar una opción del pie la deja elegida en ese widget (una intención por widget y opción). */
+private fun choosePeriod(context: Context, id: Int, key: String): PendingIntent {
+    val intent = Intent(context, FinanceWidget::class.java)
+        .setAction(ACTION_PERIOD)
+        .setData(Uri.parse("vinabike-widget://finance/$id/$key"))
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        .putExtra(EXTRA_PERIOD, key)
+    return PendingIntent.getBroadcast(
+        context,
+        id,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+}
+
 /** Ancho y alto del widget en dp: en vertical, el ancho mínimo y el alto máximo. */
 private fun sizeDp(context: Context, manager: AppWidgetManager, id: Int): Pair<Int, Int> {
     val options = manager.getAppWidgetOptions(id)
@@ -297,6 +470,30 @@ private fun sizeDp(context: Context, manager: AppWidgetManager, id: Int): Pair<I
         if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
     )
     return (if (width > 0) width else 250) to (if (height > 0) height else 180)
+}
+
+/**
+ * Las medidas del pie, de `values/finance_widget.xml`: el dibujo y las vistas
+ * que se tocan (`finance_widget.xml`) usan las mismas, así el selector
+ * dibujado queda debajo de sus opciones.
+ */
+private class Footer(val height: Float, val tabs: List<Float>, val tabsBottom: Float) {
+    val tabsWidth: Float get() = tabs.sum()
+
+    companion object {
+        fun of(context: Context): Footer {
+            val resources = context.resources
+            return Footer(
+                height = resources.getDimension(R.dimen.finance_widget_footer),
+                tabs = listOf(
+                    R.dimen.finance_widget_tab_today,
+                    R.dimen.finance_widget_tab_week,
+                    R.dimen.finance_widget_tab_year,
+                ).map { resources.getDimension(it) },
+                tabsBottom = resources.getDimension(R.dimen.finance_widget_tabs_bottom),
+            )
+        }
+    }
 }
 
 /**
@@ -355,6 +552,7 @@ private class Face(context: Context) {
 
 /** Los colores del widget, leídos de values/ o values-night/. */
 private class Palette(
+    val surface: Int,
     val ink: Int,
     val ink2: Int,
     val ink3: Int,
@@ -372,6 +570,7 @@ private fun palette(context: Context, night: Boolean): Palette {
     }
     val themed = context.createConfigurationContext(config)
     return Palette(
+        surface = themed.getColor(R.color.finance_widget_surface),
         ink = themed.getColor(R.color.finance_widget_ink),
         ink2 = themed.getColor(R.color.finance_widget_ink_2),
         ink3 = themed.getColor(R.color.finance_widget_ink_3),
@@ -385,8 +584,9 @@ private fun palette(context: Context, night: Boolean): Palette {
 
 /**
  * Dibuja el widget en dp fijos, como el lienzo «Widget Vinabike»: una fila
- * con el mes, la hora y la marca en la esquina, la cifra grande, el detalle
- * del mes con la leyenda, las barras, y la fila de los 12 meses cuando hay alto.
+ * con lo que se cuenta, la hora y la marca en la esquina; lo que entró en el
+ * mes en grande; lo que salió con la leyenda; las barras; y, cuando hay alto,
+ * el pie con el selector y sus tres cifras.
  */
 private class Pen(context: Context, private val face: Face, private val palette: Palette) {
     private val density = context.resources.displayMetrics.density
@@ -413,6 +613,17 @@ private class Pen(context: Context, private val face: Face, private val palette:
     }
 
     private fun label() = paint(face.semibold, 11.5f, palette.ink3, spacing = 0.11f)
+
+    /** La cifra grande: baja de tamaño, sin cortarse, hasta que cabe en [room]. */
+    private fun hero(text: String, size: Float, room: Float): TextPaint {
+        val hero = paint(face.semibold, size, palette.ink, spacing = -0.017f)
+        var fitted = size
+        while (fitted > 24f && hero.measureText(text) > room) {
+            fitted -= 1f
+            hero.textSize = dp(fitted)
+        }
+        return hero
+    }
 
     /**
      * La marca «VB» de un solo color, apoyada en la esquina de arriba a la
@@ -443,9 +654,17 @@ private class Pen(context: Context, private val face: Face, private val palette:
         drawText(fits, x, baseline, paint)
     }
 
-    fun card(canvas: Canvas, width: Int, height: Int, heightDp: Int, snapshot: FinanceSnapshot) {
+    fun card(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        snapshot: FinanceSnapshot,
+        chosen: FinanceSnapshot.Period?,
+        footer: Footer,
+    ) {
         val w = width.toFloat()
-        // Arriba: el mes y la hora en que se armó a la izquierda; la marca en la esquina.
+        // Arriba: lo que se cuenta («Entró en diciembre») y la hora en que se
+        // armó a la izquierda; la marca en la esquina.
         val markWidth = canvas.mark(w, dp(0.5f), dp(15f))
         val room = if (markWidth > 0) w - markWidth - dp(12f) else w
         val month = snapshot.label.uppercase(spanish)
@@ -457,8 +676,7 @@ private class Pen(context: Context, private val face: Face, private val palette:
             canvas.line("· $stamp", paint(face.medium, 11.5f, palette.ink3), x, 0f, dp(16f), room - x)
         }
 
-        val hero = paint(face.semibold, 36f, palette.ink, spacing = -0.017f)
-        canvas.line(snapshot.netText, hero, 0f, dp(16f), dp(40f), w)
+        canvas.line(snapshot.hero, hero(snapshot.hero, 36f, w), 0f, dp(16f), dp(40f), w)
 
         val sub = paint(face.medium, 13f, palette.ink2)
         val keyText = paint(face.medium, 11f, palette.ink3)
@@ -481,34 +699,65 @@ private class Pen(context: Context, private val face: Face, private val palette:
             }
         }
 
-        val yearRow = heightDp >= YEAR_ROW_FROM_DP && snapshot.year.size == 3
-        val bottom = if (yearRow) height - dp(60f) else height.toFloat()
+        val bottom = if (chosen != null) height - footer.height else height.toFloat()
         bars(canvas, RectF(0f, dp(86f), w, bottom), snapshot.months)
-        if (yearRow) year(canvas, w, bottom, snapshot)
+        if (chosen != null) footer(canvas, w, height.toFloat(), snapshot, chosen, footer)
     }
 
-    /** La fila de los 12 meses: la palabra a la izquierda y tres cifras a la derecha. */
-    private fun year(canvas: Canvas, w: Float, top: Float, snapshot: FinanceSnapshot) {
+    /**
+     * El pie: el selector («Hoy», «Semana», «12 meses») con la opción elegida
+     * rellena, y debajo lo que entró, salió y quedó en ella, en tres columnas.
+     * El selector va donde quedan las vistas que se tocan: centrado 24 dp
+     * sobre su borde de abajo (miden 48).
+     */
+    private fun footer(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        snapshot: FinanceSnapshot,
+        chosen: FinanceSnapshot.Period,
+        footer: Footer,
+    ) {
+        val top = h - footer.height
         val rule = Paint().apply { color = palette.rule }
-        canvas.drawRect(0f, top + dp(12f), w, top + dp(12f) + max(1f, dp(1f)), rule)
-        val row = top + dp(25f)
-        val value = paint(face.semibold, 17f, palette.ink, align = Paint.Align.RIGHT)
-        val word = paint(face.medium, 11.5f, palette.ink3, align = Paint.Align.RIGHT)
-        var right = w
-        snapshot.year.asReversed().forEach { figure ->
-            val column = max(value.measureText(figure.value), word.measureText(figure.label))
-            canvas.line(figure.value, value, right, row, dp(20f), column)
-            canvas.line(figure.label, word, right, row + dp(21f), dp(14f), column)
-            right -= column + dp(18f)
+        canvas.drawRect(0f, top + dp(6f), w, top + dp(6f) + max(1f, dp(1f)), rule)
+
+        val center = h - footer.tabsBottom - dp(24f)
+        val pillTop = center - dp(14f)
+        val pillBottom = center + dp(14f)
+        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.trackNow }
+        canvas.drawRoundRect(RectF(0f, pillTop, footer.tabsWidth, pillBottom), dp(14f), dp(14f), track)
+        val thumb = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.ink }
+        val on = paint(face.semibold, 12.5f, palette.surface, align = Paint.Align.CENTER)
+        val off = paint(face.semibold, 12.5f, palette.ink2, align = Paint.Align.CENTER)
+        var x = 0f
+        TABS.forEachIndexed { index, (key, _) ->
+            val wide = footer.tabs[index]
+            val name = snapshot.periods.firstOrNull { it.key == key }?.tab ?: ""
+            val picked = key == chosen.key
+            if (picked) {
+                canvas.drawRoundRect(
+                    RectF(x + dp(2f), pillTop + dp(2f), x + wide - dp(2f), pillBottom - dp(2f)),
+                    dp(12f),
+                    dp(12f),
+                    thumb,
+                )
+            }
+            canvas.line(name, if (picked) on else off, x + wide / 2, pillTop, dp(28f), wide - dp(10f))
+            x += wide
         }
-        // «Últimos 12 meses» en dos líneas, apoyadas en la base de la fila.
-        val small = paint(face.semibold, 10.5f, palette.ink3, spacing = 0.11f)
-        val words = snapshot.yearLabel.uppercase(spanish)
-        val cut = words.indexOf(' ')
-        val lines = if (cut > 0) listOf(words.substring(0, cut), words.substring(cut + 1)) else listOf(words)
-        val room = right
-        lines.forEachIndexed { index, text ->
-            canvas.line(text, small, 0f, row + dp(35f) - dp(13f) * (lines.size - index), dp(13f), room)
+
+        val column = w / 3
+        val value = paint(face.semibold, 16f, palette.ink)
+        val word = paint(face.medium, 11.5f, palette.ink3)
+        val full = listOf(chosen.income, chosen.expense, chosen.net)
+        val short = listOf(chosen.incomeShort, chosen.expenseShort, chosen.netShort)
+        val values = if (full.all { value.measureText(it) <= column - dp(10f) }) full else short
+        val words = listOf(snapshot.keyIn, snapshot.keyOut, chosen.netWord)
+        val valuesTop = pillBottom + dp(6f)
+        values.forEachIndexed { index, text ->
+            canvas.line(text, value, column * index, valuesTop, dp(18f), column - dp(10f))
+            canvas.line(words[index], word, column * index, valuesTop + dp(18f), dp(14f), column - dp(10f))
         }
     }
 
@@ -522,7 +771,7 @@ private class Pen(context: Context, private val face: Face, private val palette:
         val markWidth = canvas.mark(w, 0f, dp(13f))
         val labelRoom = if (withChart || markWidth == 0f) column else column - markWidth - dp(8f)
         canvas.line(snapshot.label.uppercase(spanish), label(), 0f, top, dp(16f), labelRoom)
-        canvas.line(snapshot.netText, paint(face.semibold, 30f, palette.ink, spacing = -0.017f), 0f, top + dp(18f), dp(34f), column)
+        canvas.line(snapshot.hero, hero(snapshot.hero, 30f, column), 0f, top + dp(18f), dp(34f), column)
         canvas.line(snapshot.sub, paint(face.medium, 12.5f, palette.ink2), 0f, top + dp(54f), dp(18f), column)
         // Las barras parten bajo la marca, que ocupa la esquina.
         val chartTop = if (markWidth > 0) dp(19f) else 0f

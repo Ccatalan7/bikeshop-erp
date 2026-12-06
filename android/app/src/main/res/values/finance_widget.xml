@@ -5,7 +5,7 @@
      para dibujar, en su versión clara y en la oscura (values-night). -->
 <resources>
     <string name="finance_widget_name">Ingresos y gastos</string>
-    <string name="finance_widget_description">Lo que entró y lo que salió este mes y en los últimos 12, al día con el ERP.</string>
+    <string name="finance_widget_description">Lo que entró este mes y, abajo, lo de hoy, la semana o los últimos 12 meses, al día con el ERP.</string>
     <string name="finance_widget_label">Ingresos y gastos</string>
     <string name="finance_widget_empty">Abre el ERP para ver lo que entró y lo que salió</string>
 
@@ -20,4 +20,14 @@
     <color name="finance_widget_track_now">#12111417</color>
 
     <dimen name="finance_widget_radius">24dp</dimen>
+
+    <!-- El pie y su selector. El dibujo (FinanceWidget.kt) y las vistas que se
+         tocan (layout/finance_widget.xml) usan estas mismas medidas: el
+         selector va centrado 24 dp sobre el borde de abajo de las vistas, que
+         miden 48. finance_home_widget_test.dart revisa que calcen. -->
+    <dimen name="finance_widget_footer">80dp</dimen>
+    <dimen name="finance_widget_tabs_bottom">28dp</dimen>
+    <dimen name="finance_widget_tab_today">52dp</dimen>
+    <dimen name="finance_widget_tab_week">72dp</dimen>
+    <dimen name="finance_widget_tab_year">84dp</dimen>
 </resources>

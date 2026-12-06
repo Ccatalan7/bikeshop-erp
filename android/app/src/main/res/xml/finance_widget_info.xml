@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Cuatro celdas de ancho y dos de alto al agregarlo; se achica hasta una fila
-     (el mes y las barras lado a lado) y se agranda (aparece la fila de los 12
-     meses). Sin reloj propio (updatePeriodMillis=0): la app lo redibuja cuando
-     tiene datos frescos. -->
+     (el mes y las barras lado a lado) y se agranda (aparece el pie con «Hoy»,
+     «Semana» y «12 meses»). Sin reloj propio (updatePeriodMillis=0): la app lo
+     redibuja cuando tiene datos frescos, y FinanceWidget.kt se redibuja solo
+     pasada la medianoche, sin despertar el teléfono. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/finance_widget_description"
     android:initialLayout="@layout/finance_widget"

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "android-finance-widget-income-and-periods",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android"
+  ],
+  "module": "accounting",
+  "title": "El widget muestra en grande lo que entró y deja elegir hoy, semana o 12 meses",
+  "summary": "El número grande del widget era el resultado del mes y se confundía con el ingreso; ahora es lo que entró en el mes, en pesos completos como en el ERP, y abajo se elige qué período mirar.",
+  "items": [
+    "Arriba dice «Entró en diciembre» con el monto completo (por ejemplo $777.500) y debajo lo que salió.",
+    "El pie trae un selector «Hoy · Semana · 12 meses» (parte en 12 meses y cada widget recuerda lo elegido) con lo que entró, salió y quedó en ese período.",
+    "Pasada la medianoche, «Hoy» y «Semana» no muestran lo del día o la semana anteriores: quedan en «—» hasta que la app lea cifras nuevas."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidget.kt",
+      "sha256": "c9843d7b8a6823b05af4a058cd0cd5b2cd40f56a654fdcc24b7e431cd57ed78e"
+    },
+    {
+      "path": "android/app/src/main/res/layout/finance_widget.xml",
+      "sha256": "ae25c47f572ed1a21ce900ab2a6f75b44d4ef6254d00c6e998a960d505686fe3"
+    },
+    {
+      "path": "android/app/src/main/res/values/finance_widget.xml",
+      "sha256": "b5d0a20950fc93b8b6b0992838dc8148ec329946c570203eb9bb55fb50efc431"
+    },
+    {
+      "path": "android/app/src/main/res/xml/finance_widget_info.xml",
+      "sha256": "9a41387071737dd9a37cc95440929e09f6985fbfd83fd76cc345f6a0e06e8e02"
+    },
+    {
+      "path": "lib/modules/accounting/home_widget/finance_home_widget.dart",
+      "sha256": "e0c111b142f62749aee205889754b606bb5b051327339bb7ca54f19e7dcf61d0"
+    }
+  ]
+}
