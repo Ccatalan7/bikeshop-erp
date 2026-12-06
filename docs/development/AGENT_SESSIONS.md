@@ -34,6 +34,11 @@ Nada de eso rige:
      - no quedan documentos sin su asiento ni asientos sin su documento.
   3. Aplicarlo por `scripts/db/deploy_migration.sh`, con un `--verify` que
      falle antes y pase después, y releer el resultado.
+     El ensayo corre con `ON_ERROR_STOP`: si el mismo archivo lleva el
+     `--verify` de «falla antes», su error corta todo lo que sigue. Ese
+     chequeo va en un archivo aparte (2026-12-06, costó una vuelta).
+  - **El chequeo de cuadres** (`just db-accounting`) se corre antes y
+    después: cada fila es un descuadre entre el libro y los documentos.
   4. Un dato contable mal hecho se corrige con su reverso o su anulación, no
      borrándolo: el libro conserva la historia.
 - **Siguen siendo del dueño:**
