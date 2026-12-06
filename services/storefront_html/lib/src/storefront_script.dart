@@ -1103,22 +1103,69 @@ const storefrontScript = r'''
   // The phone menu's levels: a row with children opens its level over the
   // drawer and gives the focus to its «‹», which closes it and gives the
   // focus back to the row; the search closes the menu, and the menu always
-  // opens at its first level. Without scripts the links' targets do it.
+  // opens at its first level.
   var menuSheet = document.querySelector('.menu-sheet');
   function closeLevels() {
     if (!menuSheet) return;
     menuSheet.querySelectorAll('.pm-level.on').forEach(function (level) { level.classList.remove('on'); });
   }
+
+  // The levels are the same on every page of the site: they come in a file
+  // of their own (`data-levels`, `PhoneMenu`), asked once the page has
+  // loaded where the drawer can open (its button shows) or when the drawer
+  // opens, kept a year by the browser, and put after the drawer's first
+  // pane. Until 2026-12-06 every page carried them. A level's row for this
+  // page is marked as the first pane's are.
+  var levelsLoad = null;
+  function markLevels() {
+    menuSheet.querySelectorAll('.pm-level a.pm-row:not(.sheet-all):not([data-pm-open])').forEach(function (row) {
+      if (row.origin === location.origin && row.pathname === location.pathname) row.setAttribute('aria-current', 'page');
+    });
+  }
+  function loadLevels() {
+    var path = menuSheet && menuSheet.getAttribute('data-levels');
+    if (!path) return Promise.resolve();
+    if (!levelsLoad) {
+      levelsLoad = fetch(path).then(function (response) {
+        if (!response.ok) throw new Error('levels ' + response.status);
+        return response.text();
+      }).then(function (html) {
+        if (!menuSheet.hasAttribute('data-levels')) return;
+        menuSheet.removeAttribute('data-levels');
+        menuSheet.insertAdjacentHTML('beforeend', html);
+        markLevels();
+      }, function () {
+        // Asked again at the next opening.
+        levelsLoad = null;
+      });
+    }
+    return levelsLoad;
+  }
+  function openLevel(level) {
+    level.classList.add('on');
+    var first = level.querySelector('[data-pm-back]');
+    if (first) first.focus({ preventScroll: true });
+  }
+
   if (menuSheet) {
+    markLevels();
     menuSheet.addEventListener('click', function (event) {
       var open = event.target.closest('[data-pm-open]');
       if (open) {
         event.preventDefault();
-        var level = document.getElementById(open.dataset.pmOpen);
-        if (!level) return;
-        level.classList.add('on');
-        var first = level.querySelector('[data-pm-back]');
-        if (first) first.focus({ preventScroll: true });
+        var id = open.dataset.pmOpen;
+        var level = document.getElementById(id);
+        if (level) { openLevel(level); return; }
+        // A row touched before its levels arrived opens its level when they
+        // do; if they cannot come, it leads to its own page, as it does
+        // without scripts.
+        loadLevels().then(function () {
+          var box = document.getElementById('menu-toggle');
+          if (box && !box.checked) return;
+          var arrived = document.getElementById(id);
+          if (arrived) openLevel(arrived);
+          else if (open.getAttribute('href').charAt(0) !== '#') location.assign(open.href);
+        });
         return;
       }
       var back = event.target.closest('[data-pm-back]');
@@ -1133,7 +1180,21 @@ const storefrontScript = r'''
       if (event.target.closest('[data-search-open]')) closeSheets();
     });
     var menuBox = document.getElementById('menu-toggle');
-    if (menuBox) menuBox.addEventListener('change', function () { if (!menuBox.checked) closeLevels(); });
+    if (menuBox) {
+      menuBox.addEventListener('change', function () {
+        if (menuBox.checked) loadLevels(); else closeLevels();
+      });
+    }
+    if (menuSheet.hasAttribute('data-levels')) {
+      var menuButton = document.querySelector('.menu-button');
+      var whenShown = function () {
+        setTimeout(function () {
+          if (menuButton && getComputedStyle(menuButton).display !== 'none') loadLevels();
+        }, 300);
+      };
+      if (document.readyState === 'complete') whenShown();
+      else addEventListener('load', whenShown);
+    }
   }
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') closeSheets();

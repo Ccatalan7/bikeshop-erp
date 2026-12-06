@@ -947,9 +947,13 @@ Future<String> _html({
 
 /// [html] as the browser has it: each file it links under `/_a/` (the rules
 /// and scripts every page shares, `shared_files.dart`) asked of the same
-/// server and put where its tag is, as pages carried them until 2026-12-04.
-/// Each must come back whole and kept for a year.
-Future<String> _withSharedFiles(String html) async {
+/// server and put where its tag is, as pages carried them until 2026-12-04,
+/// and the phone menu's levels after the drawer's first pane
+/// ([_withMenuLevels]). Each must come back whole and kept for a year.
+Future<String> _withSharedFiles(String html) async =>
+    _withMenuLevels(await _withLinkedFiles(html));
+
+Future<String> _withLinkedFiles(String html) async {
   final tags = RegExp(
     r'<link [^>]*href="(/_a/[^"]+\.css)"[^>]*>'
     r'|<script [^>]*src="(/_a/[^"]+\.js)"[^>]*></script>',
@@ -973,6 +977,41 @@ Future<String> _withSharedFiles(String html) async {
     at = tag.end;
   }
   return (whole..write(html.substring(at))).toString();
+}
+
+/// [html] with the phone menu's levels (`data-levels`, `PhoneMenu`) asked of
+/// the same server and put after the drawer's first pane, as the store's
+/// script puts them and as pages carried them until 2026-12-06. The file is
+/// a piece of a page: HTML kept a year, never indexed.
+Future<String> _withMenuLevels(String html) async {
+  final link = RegExp(
+    r' data-levels="(/_a/menu-levels\.[0-9a-f]{16}\.html)"',
+  ).firstMatch(html);
+  if (link == null) return html;
+  final path = link.group(1)!;
+  final response = await _get(_FakeReads(), path);
+  expect(response.statusCode, 200, reason: path);
+  expect(
+    response.headers['cache-control'],
+    'public, max-age=31536000, immutable',
+    reason: path,
+  );
+  expect(response.headers['content-type'], 'text/html; charset=utf-8');
+  expect(response.headers['x-robots-tag'], 'noindex');
+  final levels = await response.readAsString();
+  final page = html.replaceRange(link.start, link.end, '');
+  final end = _closingDiv(page, page.indexOf('<div class="menu-sheet"'));
+  return page.replaceRange(end, end, levels);
+}
+
+/// Where the `<div>` that opens at [start] closes: its `</div>`.
+int _closingDiv(String html, int start) {
+  var depth = 0;
+  for (final tag in RegExp(r'<(/?)div\b[^>]*>').allMatches(html, start)) {
+    depth += tag.group(1)!.isEmpty ? 1 : -1;
+    if (depth == 0) return tag.start;
+  }
+  throw StateError('The <div> at $start never closes.');
 }
 
 void main() {
@@ -8195,18 +8234,23 @@ void main() {
       (shell['navigation'] as List).cast<Map<String, Object?>>().firstWhere(
         (row) => row['id'] == 'n7',
       )['icon'] = 'freno';
-      final html = await (await _get(
-        _FakeReads(shell: shell),
-        '/productos',
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(shell: shell),
+          '/productos',
+        )).readAsString(),
+      );
       final start = html.indexOf('class="menu-sheet"');
       final sheet = html.substring(start, html.indexOf('</header>', start));
+      // The script opens the level; without it (no levels) the row leads to
+      // its own page.
       expect(
         sheet,
         matches(
           RegExp(
             r'<a class="pm-row top" data-pm-open="pm-n4" aria-haspopup="true" '
-            r'href="#pm-n4">\s*<span>Componentes</span>',
+            r'href="/productos/categoria/componentes">\s*'
+            r'<span>Componentes</span>',
           ),
         ),
       );
@@ -8254,6 +8298,90 @@ void main() {
         ),
       );
       expect(sheet, contains('data-search-open'));
+    });
+
+    // Until 2026-12-06 every page carried the phone menu's levels after the
+    // wide menu with the same links: 56 KB (6 KB compressed) of vinabike.cl's
+    // pages, for a drawer most visits never open.
+    test('the phone menu\'s levels are one file of the site, not part of '
+        'every page; a server that did not draw the page draws the same '
+        'file from the menu', () async {
+      final reads = _FakeReads(shell: wideMenu());
+      final pages = [
+        for (final path in ['/productos', '/carrito'])
+          await (await _get(reads, path)).readAsString(),
+      ];
+      final links = [
+        for (final html in pages)
+          RegExp(
+            r'<div class="menu-sheet" aria-label="Menú" '
+            r'data-levels="(/_a/menu-levels\.[0-9a-f]{16}\.html)">',
+          ).firstMatch(html)?.group(1),
+      ];
+      // The same menu is the same file on every page.
+      expect(links.first, isNotNull);
+      expect(links.last, links.first);
+      for (final html in pages) {
+        // The drawer's first pane is the page's; the levels are not.
+        expect(html, contains('<div id="pm-root" class="pm-pane">'));
+        expect(html, contains('data-pm-open="pm-n4"'));
+        expect(html, isNot(contains('pm-pane pm-level')));
+        expect(html, isNot(contains('<p class="pm-h">')));
+      }
+      final file = await (await _get(reads, links.first!)).readAsString();
+      expect(file, startsWith('<div id="pm-n4" class="pm-pane pm-level">'));
+      expect(file, contains('<div id="pm-n5" class="pm-pane pm-level">'));
+      expect(file, contains('<div id="pm-n6" class="pm-pane pm-level">'));
+      // No page is the file's: the script marks a level's row for the page.
+      expect(file, isNot(contains('aria-current')));
+
+      // A version this server never drew (another server's page, or a menu
+      // edited since) is drawn from the menu, and kept by no one.
+      final other = links.first!.replaceFirst(
+        RegExp(r'\.[0-9a-f]{16}\.'),
+        '.0123456789abcdef.',
+      );
+      final drawn = await _get(reads, other);
+      expect(drawn.statusCode, 200);
+      expect(drawn.headers['cache-control'], 'no-store');
+      expect(drawn.headers['content-type'], 'text/html; charset=utf-8');
+      expect(drawn.headers['x-robots-tag'], 'noindex');
+      expect(await drawn.readAsString(), file);
+      for (final path in [
+        '/_a/menu-levels.0123456789abcdef.css',
+        '/_a/menu-levels.html',
+        '/_a/store.0123456789abcdef.html',
+      ]) {
+        final response = await _get(reads, path);
+        expect(response.statusCode, 404, reason: path);
+        expect(response.headers['cache-control'], 'no-store', reason: path);
+      }
+
+      // A menu without levels links no file.
+      final plain = await (await _get(
+        _FakeReads(),
+        '/productos',
+      )).readAsString();
+      expect(plain, isNot(contains('data-levels')));
+    });
+
+    test('the phone menu\'s script asks for the levels where the drawer can '
+        'open, opens a row touched before they arrive, and marks the row of '
+        'the page', () async {
+      final html = await _withSharedFiles(
+        await (await _get(_FakeReads(), '/productos')).readAsString(),
+      );
+      expect(html, contains("menuSheet.getAttribute('data-levels')"));
+      expect(html, contains("getComputedStyle(menuButton).display !== 'none'"));
+      expect(html, contains('if (menuBox.checked) loadLevels();'));
+      expect(html, contains("menuSheet.insertAdjacentHTML('beforeend', html)"));
+      expect(
+        html,
+        contains(
+          "row.pathname === location.pathname) "
+          "row.setAttribute('aria-current', 'page')",
+        ),
+      );
     });
 
     test('an item with children but no «megamenu» opens the compact list, '
@@ -9436,9 +9564,16 @@ void main() {
       }
     });
 
-    test('the draft carries the rules and scripts every page shares inline: '
-        'the canvas draws it away from the store', () async {
-      final (status, answer, _) = await draft(_FakeReads(), {
+    test('the draft carries the rules and scripts every page shares inline, '
+        'and the phone menu\'s levels: the canvas draws it away from the '
+        'store', () async {
+      final shell = _shell();
+      shell['navigation'] = [
+        ...(shell['navigation'] as List),
+        _nav('g', 'Información'),
+        _nav('g1', 'Contacto', parent: 'g'),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(shell: shell), {
         'path': '/pagina/Nosotros',
         'page': {'slug': 'nosotros', 'title': 'Nosotros'},
         'blocks': [hero('b1', 'Quiénes somos')],
@@ -9449,6 +9584,8 @@ void main() {
       expect(html, contains('.top{position:sticky;top:0;z-index:10;'));
       expect(html, contains("document.documentElement.classList.add('js')"));
       expect(html, contains(':root{--primary:'));
+      expect(html, contains('<div id="pm-g" class="pm-pane pm-level">'));
+      expect(html, isNot(contains(' data-levels="')));
     });
 
     test('without a session the body is never read', () async {

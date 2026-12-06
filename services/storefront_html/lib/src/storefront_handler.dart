@@ -24,6 +24,7 @@ import 'quote_page_view.dart';
 import 'order_summary_pdf_route.dart';
 import 'machine_turns.dart';
 import 'page_copies.dart';
+import 'phone_menu_view.dart';
 import 'quote_offer_pdf_route.dart';
 import 'claim_page_view.dart';
 import 'delivery_document_pdf_route.dart';
@@ -201,8 +202,8 @@ Handler storefrontHandler({
     if (path.startsWith(sharedFilePrefix)) {
       final known = sharedFileResponse(request, path);
       if (known != null) return known;
-      // A site's stylesheet another server drew the page with: draw them
-      // from the site's settings, as the page did.
+      // A site's stylesheet or phone menu another server drew the page
+      // with: draw them from the site's settings and menu, as the page did.
       try {
         final read = await reads.shell();
         final shell = StorefrontShell.fromJson(
@@ -210,6 +211,11 @@ Handler storefrontHandler({
           checkoutCapabilities: read.payments,
         );
         drawSiteStylesheets(WebsiteThemeRoles.resolve(shell.setting));
+        final phone = PhoneMenu(
+          shell,
+          storeUrl: shell.storeOrigin(config.storeOrigin),
+        );
+        if (phone.levels.isNotEmpty) await phone.levelsFile();
       } on Object {
         return Response(
           503,

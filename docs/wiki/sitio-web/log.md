@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-06 — corrección — [rendimiento](paginas/rendimiento.md), [rutas y navegación](paginas/rutas-y-navegacion.md)
+  y [estado](paginas/estado-y-pendientes.md#depende-del-dueño): el menú del teléfono ya no va escrito en cada página.
+  Sus 21 niveles, que repetían los enlaces del menú ancho, pasan a un archivo del sitio (`menu-levels`, `PhoneMenu`)
+  que el teléfono pide al terminar de cargar y guarda un año; cada página baja unos 5,5 KB comprimidos. Probado con el
+  servidor nuevo contra los datos reales; espera la palabra del dueño para publicarse.
 - 2026-12-05 — corrección — [checkout y pedidos](paginas/checkout-y-pedidos.md): el 400 de la cotización sin región
   que la consola muestra al abrir el pago es el «Según tu región» esperado. Comprobado en vivo con la tienda liviana
   (Cloud Run `storefront-html-00148-5d8`): carro y pago con un producto, los once archivos compartidos en 200 e

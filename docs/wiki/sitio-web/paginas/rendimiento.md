@@ -2,7 +2,7 @@
 titulo: Rendimiento y carga
 resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra contenido antes de Flutter, el borde, las imágenes y cómo se mide contra las Core Web Vitals
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
-archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
+archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
 revisado: 2026-12-04
 ---
@@ -365,6 +365,33 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   la tienda en vivo; el carro y el pago se probaron con un producto
   `[Repo]`. En vivo desde esa noche (Cloud Run `storefront-html-00148-5d8`):
   la portada llega en 44,1 KB comprimidos y las guías en 24,9 `[Prod 2026-12-05]`.
+- **El menú, una vez por página (2026-12-06).** Cada página traía el menú
+  dos veces con los mismos enlaces: el ancho (47 KB, 5,3 KB comprimidos en
+  vinabike.cl) y, más abajo, la hoja del teléfono con sus 21 niveles (56 KB,
+  6,0 KB comprimidos). El deflate no los junta: la segunda copia queda más
+  lejos que su ventana de 32 KB, así que se pagaba entera `[Prod 2026-12-06]`.
+  Los niveles son iguales en todas las páginas del sitio: `PhoneMenu`
+  (`phone_menu_view.dart`) los escribe en un archivo del sitio
+  (`menu-levels`, HTML, nombrado por su contenido como las hojas del
+  2026-12-05, con `noindex`), y la página guarda sólo el primer panel, con la
+  fila de la página marcada. El script de la tienda pide el archivo cuando la
+  página termina de cargar donde la hoja se puede abrir (se ve su botón) o al
+  abrirla, lo pone después del primer panel y marca la fila de la página
+  dentro de su nivel. Una fila tocada antes de que llegue abre su nivel
+  cuando llega; si no llega, lleva a su página. En pantalla ancha no se pide
+  nunca. El menú ancho se queda en la página porque es el que el rastreador
+  lee sin scripts. Sin JavaScript una fila con hijas lleva a su página, y un
+  grupo sin página propia («Marcas») no abre: antes abría su nivel con
+  `:target`. Si le piden un archivo que no dibujó, el servidor lo dibuja del
+  menú del sitio, igual que una hoja. Firebase Hosting lo deja pasar tal cual
+  porque el sitio de la tienda no usa `cleanUrls`: con esa opción un
+  `/_a/….html` se redirigiría sin la extensión y daría 404. El borrador del editor lleva los
+  niveles en la página. Medido el 2026-12-06 con el servidor nuevo en el Mac
+  contra los datos reales, en KB comprimidos: portada 42,9 → 37,6,
+  `/productos` 26,2 → 21,0, guías 24,1 → 18,6, pago 28,8 → 23,1, carro
+  21,1 → 15,5; el archivo pesa 4,7 y se baja una vez. Sus 21 niveles son los
+  de la tienda en vivo, idénticos salvo la marca de la página. Espera la
+  palabra del dueño para publicarse `[Repo 2026-12-06]`.
 - **La página siguiente se adelanta (2026-11-28).** Cada página lleva un
   bloque `speculationrules` (`prefetch`, `moderate`): Chrome, Edge y los
   navegadores de Android hechos sobre ellos piden la página de un enlace
@@ -471,8 +498,9 @@ igual que CI, antes de subir.
   bloques de la portada y de las páginas del editor (`homePageCss(theme)` y
   sus partes: 95 KB, 19 KB comprimidos, con el tema metido en cada regla),
   los propios del carro y del pago (23 KB) y el menú escrito dos veces,
-  ancho y teléfono (~6 KB comprimidos) `[Repo 2026-12-04]`. Siguen en
-  [estado](estado-y-pendientes.md) y en el plan de raíz (R-13).
+  ancho y teléfono (~6 KB comprimidos) `[Repo 2026-12-04]`. Los bloques, el
+  carro y el pago salieron de la página el 2026-12-05 y el menú del teléfono
+  el 2026-12-06 (arriba; plan de raíz, R-13).
 - **Una lectura que la base corta le cuesta más que una que contesta
   (2026-12-03).** Una ficha son ~200 ms de base; cortada a los 3 s de `anon`
   son 3 s, quince veces más, y encima el rastreador la pide de nuevo. Un

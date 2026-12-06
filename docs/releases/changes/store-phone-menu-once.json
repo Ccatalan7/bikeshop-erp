@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "store-phone-menu-once",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "title": "Cada página de la tienda trae el menú una sola vez",
+  "summary": "En vinabike.cl cada página traía el menú dos veces, el de pantalla ancha y el del teléfono, con los mismos enlaces. Ahora los niveles del menú del teléfono llegan aparte y quedan guardados en el navegador. El menú se ve y funciona igual.",
+  "items": [
+    "El carro pesa un 27 % menos, el pago y el catálogo un 20 %, las guías un 23 % y la portada un 12 %.",
+    "En el teléfono el menú abre sus niveles como antes: el teléfono los baja una vez y los guarda.",
+    "En el computador no cambia nada: el menú ancho sigue en la página."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/phone_menu_view.dart",
+      "sha256": "43ed827d5c93fb6777644aa5d1f250bebe536d577c17438ca3cb3f778b2549c3"
+    },
+    {
+      "path": "services/storefront_html/lib/src/site_layout.dart",
+      "sha256": "23c09a5146e3dab66b45bef8f04891bbc5fdb097e928e598143a25914965ca78"
+    },
+    {
+      "path": "services/storefront_html/lib/src/shared_files.dart",
+      "sha256": "696fd2d845540ea5eaa571ff5b30bd5670b944318c6a28916f9ca5b5dae2b853"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "7347e37ce42911920bc665c14e357807e5c0202671a1d6039c482e4207a09292"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_script.dart",
+      "sha256": "90501a98f5768137e0a3999dadd7246b5c726699bc0939c1cbae141fb18be261"
+    }
+  ]
+}

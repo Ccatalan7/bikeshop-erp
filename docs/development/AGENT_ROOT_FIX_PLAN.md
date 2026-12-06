@@ -236,8 +236,15 @@ contenido (`siteStylesheet`; no como variables: sus `@container` salen del
 tema y una variable no puede ir en la condición). Los scripts del carro y del
 pago van como archivos de siempre. Portada 63,2 → 44,2 KB comprimidos, pago
 51,8 → 29,6, guías 43,0 → 24,9, carro 27,3 → 21,7, con el mismo CSS y JS en
-el mismo orden. Queda (3): el menú escrito dos veces, ancho y teléfono
-(~6 KB comprimidos). No es brusco: viaja con la tienda.
+el mismo orden. (3) **hecho en el código el 2026-12-06, espera la palabra
+del dueño para publicarse**: el menú iba escrito dos veces, el ancho (5,3 KB
+comprimidos) y la hoja del teléfono con sus 21 niveles (6,0 KB), con los
+mismos enlaces; el deflate no junta copias más lejanas que 32 KB, así que la
+segunda se pagaba entera. Los niveles pasan a un archivo del sitio nombrado
+por su contenido (`menu-levels`, `phone_menu_view.dart`), que el teléfono pide
+al terminar de cargar y guarda; el menú ancho queda en la página porque es el
+que lee el rastreador. Carro 21,1 → 15,5 KB comprimidos, `/productos` 26,2 →
+21,0, portada 42,9 → 37,6. No es brusco: viaja con la tienda.
 
 **R-14 · `bug_reports` y el formulario «Debug» quedan sin uso (2026-12-04).**
 Sus 4 reportes sin resolver pasaron a `problem_reports` como «espera al

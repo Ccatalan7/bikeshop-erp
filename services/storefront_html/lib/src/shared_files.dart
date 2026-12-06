@@ -40,7 +40,7 @@ class SharedFile {
   /// What the file is, the same in every version: `store-menu-light`.
   final String name;
 
-  /// `css` or `js`.
+  /// `css`, `js` or, for the phone menu's levels, `html`.
   final String extension;
 
   final String text;
@@ -53,9 +53,11 @@ class SharedFile {
   /// Where a page links it: `/_a/store-menu-light.<version>.css`.
   String get path => '$sharedFilePrefix$name.$version.$extension';
 
-  String get contentType => extension == 'css'
-      ? 'text/css; charset=utf-8'
-      : 'text/javascript; charset=utf-8';
+  String get contentType => switch (extension) {
+    'css' => 'text/css; charset=utf-8',
+    'html' => 'text/html; charset=utf-8',
+    _ => 'text/javascript; charset=utf-8',
+  };
 }
 
 /// The store's stylesheet: its rules, the wide menu's when the header has
@@ -106,6 +108,27 @@ SharedFile siteStylesheet(String name, WebsiteThemeRoles theme) {
     'checkout' => checkoutPageCss(theme),
     _ => throw ArgumentError.value(name, 'name', 'not a site stylesheet'),
   };
+  return _siteFile(name, 'css', text);
+}
+
+const siteStylesheetNames = {'blocks', 'cart', 'checkout'};
+
+/// The phone menu's levels as [html] (`PhoneMenu.levelsFile`): the panes its
+/// rows open, the same on every page of a site. A file named after its
+/// content like the site's stylesheets; the script puts it in the drawer.
+SharedFile phoneMenuLevelsFile(String html) =>
+    _siteFile(phoneMenuLevelsName, 'html', html);
+
+const phoneMenuLevelsName = 'menu-levels';
+
+/// The extension of each file that changes with the site
+/// ([siteStylesheet], [phoneMenuLevelsFile]).
+final _siteFileExtensions = {
+  for (final name in siteStylesheetNames) name: 'css',
+  phoneMenuLevelsName: 'html',
+};
+
+SharedFile _siteFile(String name, String extension, String text) {
   final kept = _siteFilesByText[text];
   if (kept != null) {
     // The newest stays last: the first one out is the theme drawn longest
@@ -115,11 +138,11 @@ SharedFile siteStylesheet(String name, WebsiteThemeRoles theme) {
       ..[kept.path] = kept;
     return kept;
   }
-  final file = SharedFile._(name, 'css', text);
+  final file = SharedFile._(name, extension, text);
   _siteFilesByText[text] = file;
   _siteFiles[file.path] = file;
-  // A server keeps the last few themes it drew: a page drawn before the
-  // owner changed the theme still finds its rules for a while.
+  // A server keeps the last few themes and menus it drew: a page drawn
+  // before the owner changed one still finds its file for a while.
   while (_siteFiles.length > _keptSiteFiles) {
     final oldest = _siteFiles.values.first;
     _siteFiles.remove(oldest.path);
@@ -128,10 +151,9 @@ SharedFile siteStylesheet(String name, WebsiteThemeRoles theme) {
   return file;
 }
 
-const siteStylesheetNames = {'blocks', 'cart', 'checkout'};
-
 /// Draws every site stylesheet of [theme]: what a server that has not drawn
-/// the page does when the browser asks for one of them.
+/// the page does when the browser asks for one of them (the phone menu's
+/// levels: `PhoneMenu.levelsFile`).
 void drawSiteStylesheets(WebsiteThemeRoles theme) {
   for (final name in siteStylesheetNames) {
     siteStylesheet(name, theme);
@@ -171,22 +193,22 @@ final Map<String, SharedFile> _files = {
 /// built before the last deploy) gets today's file, kept by no one, rather
 /// than a page without its styles.
 ///
-/// A site stylesheet ([siteStylesheet]) this server has not drawn answers
-/// `null`: another server drew the page, and the caller draws the site's
-/// stylesheets ([drawSiteStylesheets]) and asks again with [drawn], which
-/// gives the one just drawn, kept by no one, when the theme changed between
-/// the two.
+/// A site's file ([siteStylesheet], [phoneMenuLevelsFile]) this server has
+/// not drawn answers `null`: another server drew the page, and the caller
+/// draws the site's files ([drawSiteStylesheets], `PhoneMenu.levelsFile`)
+/// and asks again with [drawn], which gives the one just drawn, kept by no
+/// one, when the theme or the menu changed between the two.
 Response? sharedFileResponse(
   Request request,
   String path, {
   bool drawn = false,
 }) {
   final match = RegExp(
-    r'^/_a/([a-z-]+)\.([0-9a-f]{16})\.(css|js)$',
+    r'^/_a/([a-z-]+)\.([0-9a-f]{16})\.(css|js|html)$',
   ).firstMatch(path);
   final name = match?.group(1);
-  if (match != null && siteStylesheetNames.contains(name)) {
-    if (match.group(3) != 'css') {
+  if (match != null && _siteFileExtensions.containsKey(name)) {
+    if (match.group(3) != _siteFileExtensions[name]) {
       return Response.notFound(null, headers: {'cache-control': 'no-store'});
     }
     final exact = _siteFiles[path];
@@ -220,6 +242,8 @@ Response _fileResponse(
           : 'no-store',
       'content-encoding': ?(gzipped ? 'gzip' : null),
       'vary': 'accept-encoding',
+      // A piece of every page, never a page of its own in a search.
+      'x-robots-tag': ?(file.extension == 'html' ? 'noindex' : null),
     },
   );
 }

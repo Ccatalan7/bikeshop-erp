@@ -2,7 +2,7 @@
 titulo: Rutas, redirecciones y navegación
 resumen: cada URL pública de vinabike.cl, cuáles indexa Google, las redirecciones de URL viejas, el 404 y los menús
 fuentes: [repositorio, google-search-central]
-archivos: [services/storefront_html/lib/src/storefront_script.dart, lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart]
+archivos: [services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart]
 tablas: [website_navigation, website_pages, product_categories, product_url_aliases, product_brands]
 revisado: 2026-12-04
 ---
@@ -214,8 +214,11 @@ Flutter sólo podía imitar en el navegador:
   tiene número, si no por el chat de la cuenta (`/cuenta/chats`) `[Repo]`.
 - **Teléfono**: un panel desde la derecha con el buscador arriba y el menú;
   un ítem con hijas abre su nivel encima, con «‹ atrás», «Ver todo …» y sus
-  filas con icono. En HTML son paneles hermanos (`#pm-root`, `.pm-level`) que
-  funcionan también sin JavaScript (`:target`); en Flutter,
+  filas con icono. En HTML son paneles hermanos (`#pm-root`, `.pm-level`,
+  `PhoneMenu`); desde el 2026-12-06 la página trae sólo el primero y los
+  niveles llegan en un archivo del sitio que el teléfono guarda
+  ([rendimiento](rendimiento.md)). Sin JavaScript una fila con hijas lleva a
+  su página, y un grupo sin página propia no abre; en Flutter,
   `_MobileMenuDrawer` `[Repo]`.
 - **En «Navegación»** (editor): casillas para elegir varios ítems y «Mover a…»
   con buscador (hasta el tercer nivel), «Subir/Bajar», y el ojo dice «Ocultar
