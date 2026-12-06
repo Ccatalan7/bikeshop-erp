@@ -13,8 +13,8 @@ tienda, y «necesito que los agentes de IA tomen un rol más activo y más
 autónomo, sin yo tener que estar siempre señalando las fallas, mejoras o
 nuevos features».
 
-Este archivo es el dueño de esa lista. Lo lee cualquier agente o modelo
-—Claude, Codex, el que venga— y lo deja mejor de lo que lo encontró.
+Este archivo es el dueño de esa lista. Lo lee cada sesión de Claude y cada
+modelo nuevo, y lo deja mejor de lo que lo encontró.
 
 ## 1. Cómo se usa
 
@@ -379,8 +379,9 @@ rápida quedó a medias, y las 209 facturas pagadas tienen su asiento (la
 una defensa que ya no defiende nada y cuesta un pedido por venta. Arreglo:
 un comando del servidor que guarde la venta entera —factura, líneas,
 confirmación y pagos, con su llave de idempotencia— en una transacción; con
-él se va el «por si acaso». Toca la plata: diagnóstico doble con Codex antes
-de implementar (`CLAUDE.md`), y se publica fuera de horario.
+él se va el «por si acaso». Toca la plata: se prueba como dice
+`docs/development/AGENT_SESSIONS.md` (ensayo con datos reales, cuadres antes y
+después) y se publica fuera de horario.
 
 **R-22 · Escrituras sueltas que quedan en el camino del taller
 (2026-12-06).** Visto en las ráfagas del jueves al sábado: el descuento del
@@ -403,8 +404,7 @@ deja un gasto sin líneas o sin asiento. Además, guardar uno relee la lista
 entera de gastos (`fetchExpenses(forceRefresh: true)`). 20 gastos en 60 días:
 poco volumen, pero es plata. Arreglo: que `save_expense_aggregate` también
 cree (sin versión esperada, con su llave de operación) y que la lista relea
-sólo ese gasto. Toca la contabilidad: diagnóstico doble con Codex antes de
-implementar.
+sólo ese gasto. Toca la contabilidad: se prueba igual que R-21.
 
 ### Cerrado
 
