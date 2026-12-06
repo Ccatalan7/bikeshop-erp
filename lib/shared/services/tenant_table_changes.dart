@@ -195,7 +195,6 @@ class TableChangeDispatcher {
   TableChangeDispatcher({
     required this.table,
     required this.tenantId,
-    required this.fallbackFilter,
     required this.event,
     required this.readRows,
     required this.columns,
@@ -213,9 +212,6 @@ class TableChangeDispatcher {
 
   /// The tenant of the topic; null on a person's own topic.
   final String? tenantId;
-
-  /// How the same rows are asked from `postgres_changes` on the fallback.
-  final PostgresChangeFilter fallbackFilter;
   final PostgresChangeEvent event;
 
   /// Whether the callback needs the row. A callback that only reloads what it
@@ -286,23 +282,6 @@ class TableChangeDispatcher {
   void reloadAfterGap() {
     if (_closed) return;
     _tail = _tail.then((_) => _reload(PostgresChangeEvent.update));
-  }
-
-  /// A `postgres_changes` payload from the fallback path, filtered like a
-  /// signal would have been.
-  void handleLegacy(PostgresChangePayload payload) {
-    if (_closed) return;
-    if (where.isNotEmpty) {
-      final record =
-          payload.newRecord.isNotEmpty ? payload.newRecord : payload.oldRecord;
-      // A delete under the default replica identity carries only the key:
-      // it cannot be filtered, so it is delivered.
-      final canFilter = where.keys.every(record.containsKey);
-      if (canFilter && !_matches(record)) return;
-    }
-    _tail = _tail.then((_) {
-      if (!_closed) onChange(payload);
-    });
   }
 
   Future<void> _process(
@@ -415,7 +394,6 @@ class TableChangeDispatcher {
 /// [RealtimeChannel] its owners used: it is cancelled with [unsubscribe].
 class TenantTableChangeSubscription {
   TenantTableChangeSubscription._(
-    this._client,
     this._dispatcher,
     this._ledger,
     this._onStatus,
@@ -427,9 +405,8 @@ class TenantTableChangeSubscription {
     required TableChangeDispatcher dispatcher,
     required TableChangeGapLedger ledger,
     void Function(TenantBroadcastStatus status, Object? error)? onStatus,
-  }) : this._(null, dispatcher, ledger, onStatus);
+  }) : this._(dispatcher, ledger, onStatus);
 
-  final SupabaseClient? _client;
   final TableChangeDispatcher _dispatcher;
   final TableChangeGapLedger _ledger;
   final void Function(TenantBroadcastStatus status, Object? error)? _onStatus;
@@ -440,7 +417,6 @@ class TenantTableChangeSubscription {
   static const Duration blindReloadEvery = Duration(minutes: 5);
 
   TenantBroadcastListener? _listener;
-  RealtimeChannel? _fallback;
   bool _joinedOnce = false;
   bool _sawGap = false;
   bool _closed = false;
@@ -457,19 +433,13 @@ class TenantTableChangeSubscription {
   String get table => _dispatcher.table;
   bool get isClosed => _closed;
 
-  /// Whether this listener is on the `postgres_changes` fallback.
-  bool get usesFallback => _fallback != null;
-
   Future<void> unsubscribe() async {
     if (_closed) return;
     _closed = true;
     _dispatcher.close();
     final listener = _listener;
     _listener = null;
-    final fallback = _fallback;
-    _fallback = null;
     if (listener != null) await listener.cancel();
-    if (fallback != null) await _client?.removeChannel(fallback);
   }
 
   @visibleForTesting
@@ -497,12 +467,6 @@ class TenantTableChangeSubscription {
     if (_closed) return;
     switch (status) {
       case TenantBroadcastStatus.subscribed:
-        final hadFallback = _fallback != null;
-        if (hadFallback) {
-          final fallback = _fallback!;
-          _fallback = null;
-          unawaited(_client?.removeChannel(fallback));
-        }
         final cameBack = _sawGap;
         if (!_joinedOnce && kDebugMode) {
           debugPrint(
@@ -513,20 +477,17 @@ class TenantTableChangeSubscription {
         _joinedOnce = true;
         _sawGap = false;
         _ledger.alive();
-        if (hadFallback) {
-          // The switch from the old way to the topic is not covered by
-          // either: read again.
-          _closeGap();
-          _dispatcher.reloadAfterGap();
-        } else if (cameBack || _gapOpen) {
+        if (cameBack || _gapOpen) {
           _gapOpen = true;
           _recoverGap();
         }
+      // A refused first join has no other way in. Until 2026-12-06 the table
+      // was then watched through `postgres_changes`; since 20261206081000 the
+      // publication holds only the chat, so that way hears nothing. The hub
+      // joins again on its own, and the first join asks what changed since
+      // this listener was created, like any return after a cut.
       case TenantBroadcastStatus.degraded:
         _noteGap();
-        if (!_joinedOnce && isRefusedBroadcastJoin(error)) {
-          _startFallback(error);
-        }
       case TenantBroadcastStatus.closed:
         _noteGap();
     }
@@ -585,31 +546,6 @@ class TenantTableChangeSubscription {
         if (concerned) _dispatcher.reloadAfterGap();
     }
   }
-
-  /// The server refused the first join: the database may not send to this
-  /// topic yet, or this session is not allowed in. The table is watched the
-  /// old way until a join succeeds. A topic that was joined and dropped is
-  /// the hub's to bring back; the old way would be down with the same socket.
-  void _startFallback(Object? error) {
-    final client = _client;
-    if (_closed || _joinedOnce || _fallback != null || client == null) return;
-    debugPrint(
-      '↩️ [TableChanges] ${_dispatcher.table}: el tema rechazó la entrada '
-      '($error); se escucha por postgres_changes hasta que se una',
-    );
-    _fallback = client
-        .channel(
-          'table-changes-fallback:${_dispatcher.table}:${identityHashCode(this)}',
-        )
-        .onPostgresChanges(
-          event: _dispatcher.event,
-          schema: 'public',
-          table: _dispatcher.table,
-          filter: _dispatcher.fallbackFilter,
-          callback: _dispatcher.handleLegacy,
-        )
-        .subscribe();
-  }
 }
 
 /// Listens to the rows of a table as the database says they changed.
@@ -661,11 +597,6 @@ class TenantTableChanges {
     final dispatcher = TableChangeDispatcher(
       table: table,
       tenantId: tenantId,
-      fallbackFilter: PostgresChangeFilter(
-        type: PostgresChangeFilterType.eq,
-        column: 'tenant_id',
-        value: tenantId,
-      ),
       event: event,
       readRows: readRows,
       columns: columns,
@@ -696,11 +627,6 @@ class TenantTableChanges {
     final dispatcher = TableChangeDispatcher(
       table: table,
       tenantId: null,
-      fallbackFilter: PostgresChangeFilter(
-        type: PostgresChangeFilterType.eq,
-        column: userColumn,
-        value: userId,
-      ),
       event: event,
       readRows: readRows,
       columns: columns,
@@ -719,7 +645,6 @@ class TenantTableChanges {
     void Function(TenantBroadcastStatus status, Object? error)? onStatus,
   ) async {
     final subscription = TenantTableChangeSubscription._(
-      client,
       dispatcher,
       _ledgerFor(client),
       onStatus,

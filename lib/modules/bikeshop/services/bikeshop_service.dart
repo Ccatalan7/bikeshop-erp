@@ -43,42 +43,30 @@ class _BikeMemoryTarget {
       '$systemKey|${componentSlotKey ?? '-'}|${location.dbValue}|${interventionType.dbValue}|$createsLifecycle';
 }
 
-class _BikeSystemStateTarget {
-  final String tenantId;
-  final String bikeId;
-  final String systemKey;
-  final BikeMemoryLocation location;
+/// Lo que un trabajo dice de una de sus bicis (ver
+/// [BikeshopService.planBikeMemoryForJob]).
+class _BikeMemoryPlanBike {
+  _BikeMemoryPlanBike(this.jobBike);
 
-  const _BikeSystemStateTarget({
-    required this.tenantId,
-    required this.bikeId,
-    required this.systemKey,
-    required this.location,
-  });
+  final MechanicJobBike jobBike;
+  final List<BikeObservation> observations = [];
+  final List<BikeSystemState> states = [];
+  final List<Map<String, dynamic>> items = [];
 
-  String get key => '$bikeId|$systemKey|${location.dbValue}';
+  Map<String, dynamic> toJson() => {
+        'job_bike_id': jobBike.id,
+        'bike_id': jobBike.bikeId,
+        'observations': [
+          for (final observation in observations) observation.toJson(),
+        ],
+        'states': [for (final state in states) state.toJson()],
+        'items': items,
+      };
 }
 
 class BikeshopService extends ChangeNotifier {
   final DatabaseService _db;
   final TenantService _tenantService;
-
-  static const List<String> _derivedJobObservationSources = [
-    'job_diagnosis_sync',
-  ];
-  // `job_general_item_sync` ya no se escribe (2026-10-01): sigue en estas
-  // listas para que volver a sincronizar un trabajo borre lo que se anotó
-  // desde General.
-  static const List<String> _derivedJobItemSources = [
-    'job_item_sync',
-    'job_general_item_sync',
-  ];
-  static const List<String> _derivedJobStateSources = [
-    'diagnosis_sheet',
-    'job_diagnosis_sync',
-    'job_item_sync',
-    'job_general_item_sync',
-  ];
 
   TenantTableChangeSubscription? _mechanicJobsChannel;
   TenantTableChangeSubscription? _jobBikesChannel;
@@ -1040,6 +1028,31 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
+  /// [jobId] cambió por un comando de este equipo que sí tiene recibo: se
+  /// relee ese trabajo por la misma lectura que pide el aviso de la base (que
+  /// llega en el mismo instante y se junta con ella), en vez de botar la
+  /// lista.
+  ///
+  /// **Por qué (2026-12-06).** El alta, el descuento, editar y la boleta
+  /// botaban la lista entera. En los 26 segundos que siguieron a una alta del
+  /// sábado, el Mac del taller pidió unas 66 veces garantías, insumos,
+  /// trabajos y tiempos de los 683 trabajos, para mostrar uno nuevo.
+  ///
+  /// Sin lista no hay nada que releer: se anota para una carga completa que
+  /// venga en camino, que lo pide de nuevo al publicar. Sin [jobId] se bota
+  /// la lista, como antes.
+  void _rereadJobAfterCommand(String? jobId) {
+    if (jobId == null || jobId.isEmpty) {
+      invalidateJobsCache();
+      return;
+    }
+    if (_cachedJobs == null) {
+      _jobsChangedDuringLoad.note(jobId);
+      return;
+    }
+    _refreshJobOnNotice(jobId);
+  }
+
   Future<void> _rereadJobBikesAfterWrite(
     String jobId,
     AuthorityCacheLease lease,
@@ -1419,6 +1432,14 @@ class BikeshopService extends ChangeNotifier {
   /// Lo instalado lo escribe el servidor (`sync_job_installed_bike_facts_v1`);
   /// sin [applyInstalledFacts] no se pide, porque la transición que terminó
   /// el trabajo ya lo escribió en su misma transacción (ítem 4).
+  ///
+  /// **Una sola operación (2026-12-06).** Antes se escribía desde aquí, un
+  /// pedido tras otro: se borraba lo que el trabajo había dejado en la ficha
+  /// de la bici y se volvía a escribir fila por fila, tragándose los errores
+  /// del borrado. En un trabajo con diagnóstico eran unos 51 de los 92
+  /// pedidos de un guardado, y un corte a la mitad dejaba la ficha a medias.
+  /// Ahora la app arma lo que dice el trabajo ([planBikeMemoryForJob]) y
+  /// `apply_job_bike_memory_v1` lo escribe todo o nada.
   Future<List<String>> syncBikeMemoryFromJob(
     String jobId, {
     bool swallowErrors = true,
@@ -1433,60 +1454,55 @@ class BikeshopService extends ChangeNotifier {
       if (job == null || job.id == null) return installedProblems;
       completedJob =
           {JobStatus.finalizado, JobStatus.entregado}.contains(job.status);
-      if (completedJob && applyInstalledFacts) {
-        installedProblems.addAll(await _syncInstalledBikeFacts(job));
-      }
+      final applyInstalled = completedJob && applyInstalledFacts;
 
       final jobBikes = await getJobBikes(jobId);
-      final staleTargets = await _clearDerivedBikeMemoryForJob(
-        jobId,
-        tenantId: job.tenantId,
-      );
+      final jobItems = jobBikes.isEmpty
+          ? const <MechanicJobItem>[]
+          : await getJobItems(jobId);
 
-      if (jobBikes.isEmpty) {
-        await _refreshDerivedSystemStates(staleTargets.values);
-        return installedProblems;
-      }
-
-      final jobItems = await getJobItems(jobId);
-      final itemsByJobBikeId = <String?, List<MechanicJobItem>>{};
-      for (final item in jobItems) {
-        itemsByJobBikeId.putIfAbsent(item.jobBikeId, () => []).add(item);
-      }
-      final isCompleted = {
-        JobStatus.finalizado,
-        JobStatus.entregado,
-      }.contains(job.status);
-
-      for (final jobBike in jobBikes) {
-        final bikeItems =
-            itemsByJobBikeId[jobBike.id] ?? const <MechanicJobItem>[];
-        await _syncJobBikeDiagnosisMemory(
-            job: job, jobBike: jobBike, items: bikeItems);
-
-        if (isCompleted) {
-          await _syncCompletedJobBikeItems(
+      final result = await _db.rpc(
+        'apply_job_bike_memory_v1',
+        params: {
+          'p_job_id': jobId,
+          'p_plan': planBikeMemoryForJob(
             job: job,
-            jobBike: jobBike,
-            items: bikeItems,
+            jobBikes: jobBikes,
+            items: jobItems,
+          ),
+          'p_apply_installed_facts': applyInstalled,
+        },
+      );
+      notifyListeners();
+
+      if (applyInstalled) {
+        final response = result is Map
+            ? Map<String, dynamic>.from(result)
+            : const <String, dynamic>{};
+        if (response['installed_error'] != null) {
+          if (kDebugMode) {
+            print('⚠️ [BikeshopService] Installed facts of $jobId pending: '
+                '${response['installed_error']}');
+          }
+          installedProblems.add(
+            'La ficha de la bici no se revisó contra lo instalado en '
+            '${job.jobNumber ?? 'este trabajo'}; se reintenta al guardarlo o '
+            'volver a cambiar su estado.',
+          );
+        } else {
+          installedProblems.addAll(
+            installedBikeFactProblemMessages(response['installed']),
           );
         }
       }
-
-      // Las líneas de General no entran en la memoria de ninguna bici:
-      // General es lo que el cliente compra aparte, también con una sola bici
-      // (dueño, 2026-10-01). Lo que antes se anotó desde General
-      // (`job_general_item_sync`) se borra al volver a sincronizar el trabajo.
-
-      await _refreshDerivedSystemStates(staleTargets.values);
     } catch (e) {
       if (kDebugMode) {
         print(
             '⚠️ [BikeshopService] Could not sync bike memory from job $jobId: $e');
       }
       if (!swallowErrors) rethrow;
-      // Un fallo antes del parche (leer las líneas, la memoria) tampoco
-      // aplicó lo instalado: se dice, en vez de devolver «sin problemas».
+      // Si la operación no llegó, tampoco se aplicó lo instalado: se dice, en
+      // vez de devolver «sin problemas».
       if (completedJob) {
         installedProblems.add(
           'La ficha de la bici no se revisó contra lo instalado en este '
@@ -1497,30 +1513,61 @@ class BikeshopService extends ChangeNotifier {
     return installedProblems;
   }
 
-  /// Lo que un servicio terminado dejó instalado cambia la ficha (hoy, las
-  /// perforaciones de la rueda que armó el Enrayado). La regla y la escritura
-  /// son del servidor (ítem 4, 2026-09-28): la app ya no calcula lo instalado
-  /// ni busca recibos, sólo pide reaplicarlo y cuenta lo que no entró. Una
-  /// línea de General no instala en ninguna bici (20261001195000).
-  Future<List<String>> _syncInstalledBikeFacts(MechanicJob job) async {
-    final jobId = job.id;
-    if (jobId == null) return const [];
-    try {
-      final result = await _db.rpc(
-        'sync_job_installed_bike_facts_v1',
-        params: {'p_job_id': jobId},
-      );
-      return installedBikeFactProblemMessages(result);
-    } catch (e) {
-      if (kDebugMode) {
-        print('⚠️ [BikeshopService] Installed facts of $jobId pending: $e');
-      }
-      return [
-        'La ficha de la bici no se revisó contra lo instalado en '
-            '${job.jobNumber ?? 'este trabajo'}; se reintenta al guardarlo o '
-            'volver a cambiar su estado.',
-      ];
+  /// Lo que [job] dice de cada una de sus bicis, como lo escribe
+  /// `apply_job_bike_memory_v1`: las observaciones y los estados que salen del
+  /// diagnóstico, y, si el trabajo terminó, cada línea con las partes que
+  /// tocó. No lee ni escribe nada.
+  ///
+  /// Las líneas de General no entran en la memoria de ninguna bici: General
+  /// es lo que el cliente compra aparte, también con una sola bici (dueño,
+  /// 2026-10-01). Lo que antes se anotó desde General
+  /// (`job_general_item_sync`) lo borra el servidor al volver a sincronizar.
+  @visibleForTesting
+  Map<String, dynamic> planBikeMemoryForJob({
+    required MechanicJob job,
+    required List<MechanicJobBike> jobBikes,
+    required List<MechanicJobItem> items,
+  }) {
+    // Las líneas en el orden en que se crearon. La lectura no tiene orden y
+    // la base las devuelve como las tiene guardadas, que cambia al editar
+    // una; cuando dos líneas tocan la misma pieza, la última deja la suya.
+    final ordered = [...items]..sort((a, b) {
+        final byCreation = a.createdAt.compareTo(b.createdAt);
+        return byCreation != 0
+            ? byCreation
+            : (a.id ?? '').compareTo(b.id ?? '');
+      });
+    final itemsByJobBikeId = <String?, List<MechanicJobItem>>{};
+    for (final item in ordered) {
+      itemsByJobBikeId.putIfAbsent(item.jobBikeId, () => []).add(item);
     }
+    final isCompleted = {
+      JobStatus.finalizado,
+      JobStatus.entregado,
+    }.contains(job.status);
+
+    final bikes = <Map<String, dynamic>>[];
+    for (final jobBike in jobBikes) {
+      final bikeItems =
+          itemsByJobBikeId[jobBike.id] ?? const <MechanicJobItem>[];
+      final plan = _BikeMemoryPlanBike(jobBike);
+      _planJobBikeDiagnosisMemory(
+        plan,
+        job: job,
+        jobBike: jobBike,
+        items: bikeItems,
+      );
+      if (isCompleted) {
+        _planCompletedJobBikeItems(plan, job: job, items: bikeItems);
+      }
+      bikes.add(plan.toJson());
+    }
+
+    return {
+      'job_number': job.jobNumber,
+      'performed_at': _resolveJobItemPerformedAt(job).toUtc().toIso8601String(),
+      'bikes': bikes,
+    };
   }
 
   Future<List<String>> _safeSyncBikeMemoryForJob(
@@ -1565,11 +1612,12 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<void> _syncJobBikeDiagnosisMemory({
+  void _planJobBikeDiagnosisMemory(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
     required MechanicJobBike jobBike,
     required List<MechanicJobItem> items,
-  }) async {
+  }) {
     final diagnosisSheet = jobBike.diagnosisSheet;
     final observedAt = _resolveJobBikeDiagnosisObservedAt(job, jobBike);
     final combinedText = [
@@ -1584,7 +1632,8 @@ class BikeshopService extends ChangeNotifier {
         .join(' | ');
 
     if (diagnosisSheet.hasMeaningfulData) {
-      await _syncDiagnosisSheetMemory(
+      _planDiagnosisSheetMemory(
+        plan,
         job: job,
         jobBike: jobBike,
         diagnosisSheet: diagnosisSheet,
@@ -1592,7 +1641,7 @@ class BikeshopService extends ChangeNotifier {
       );
 
       if (combinedText.isNotEmpty) {
-        await createBikeObservation(
+        plan.observations.add(
           BikeObservation(
             tenantId: job.tenantId,
             bikeId: jobBike.bikeId,
@@ -1670,10 +1719,10 @@ class BikeshopService extends ChangeNotifier {
           'technician_notes': jobBike.technicianNotes,
         },
       );
-      await createBikeObservation(observation);
+      plan.observations.add(observation);
 
       if (target.systemKey != 'general') {
-        await upsertBikeSystemState(
+        plan.states.add(
           BikeSystemState(
             tenantId: job.tenantId,
             bikeId: jobBike.bikeId,
@@ -1696,20 +1745,23 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<void> _syncDiagnosisSheetMemory({
+  void _planDiagnosisSheetMemory(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
     required MechanicJobBike jobBike,
     required MechanicJobDiagnosisSheet diagnosisSheet,
     required DateTime observedAt,
-  }) async {
-    await _syncDrivetrainDiagnosisSection(
+  }) {
+    _planDrivetrainDiagnosisSection(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
       observedAt: observedAt,
       section: diagnosisSheet.drivetrain,
     );
-    await _syncBrakeDiagnosisSection(
+    _planBrakeDiagnosisSection(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1719,7 +1771,8 @@ class BikeshopService extends ChangeNotifier {
       location: BikeMemoryLocation.front,
       section: diagnosisSheet.frontBrake,
     );
-    await _syncBrakeDiagnosisSection(
+    _planBrakeDiagnosisSection(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1731,13 +1784,14 @@ class BikeshopService extends ChangeNotifier {
     );
   }
 
-  Future<void> _syncDrivetrainDiagnosisSection({
+  void _planDrivetrainDiagnosisSection(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
     required MechanicJobBike jobBike,
     required MechanicJobDiagnosisSheet diagnosisSheet,
     required DateTime observedAt,
     required DrivetrainDiagnosisSheet section,
-  }) async {
+  }) {
     if (!section.hasMeaningfulData) return;
 
     final noteParts = <String>[];
@@ -1781,7 +1835,7 @@ class BikeshopService extends ChangeNotifier {
     }
     final summary = noteParts.join(' | ');
 
-    await createBikeObservation(
+    plan.observations.add(
       BikeObservation(
         tenantId: job.tenantId,
         bikeId: jobBike.bikeId,
@@ -1807,7 +1861,7 @@ class BikeshopService extends ChangeNotifier {
       ),
     );
 
-    await upsertBikeSystemState(
+    plan.states.add(
       BikeSystemState(
         tenantId: job.tenantId,
         bikeId: jobBike.bikeId,
@@ -1827,7 +1881,7 @@ class BikeshopService extends ChangeNotifier {
     );
 
     if (section.chainWearPercent != null) {
-      await createBikeObservation(
+      plan.observations.add(
         BikeObservation(
           tenantId: job.tenantId,
           bikeId: jobBike.bikeId,
@@ -1855,7 +1909,7 @@ class BikeshopService extends ChangeNotifier {
 
     if (section.cassetteCondition != null &&
         section.cassetteCondition!.isNotEmpty) {
-      await createBikeObservation(
+      plan.observations.add(
         BikeObservation(
           tenantId: job.tenantId,
           bikeId: jobBike.bikeId,
@@ -1885,7 +1939,8 @@ class BikeshopService extends ChangeNotifier {
       );
     }
 
-    await _createDrivetrainConditionObservation(
+    _planDrivetrainConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1896,7 +1951,8 @@ class BikeshopService extends ChangeNotifier {
       statusValue: section.chainLubricationStatus,
     );
 
-    await _createDrivetrainConditionObservation(
+    _planDrivetrainConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1907,7 +1963,8 @@ class BikeshopService extends ChangeNotifier {
       statusValue: section.chainringCondition,
     );
 
-    await _createDrivetrainConditionObservation(
+    _planDrivetrainConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1918,7 +1975,8 @@ class BikeshopService extends ChangeNotifier {
       statusValue: section.rearDerailleurCondition,
     );
 
-    await _createDrivetrainConditionObservation(
+    _planDrivetrainConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1929,7 +1987,8 @@ class BikeshopService extends ChangeNotifier {
       statusValue: section.frontDerailleurCondition,
     );
 
-    await _createDrivetrainConditionObservation(
+    _planDrivetrainConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -1941,7 +2000,8 @@ class BikeshopService extends ChangeNotifier {
     );
   }
 
-  Future<void> _syncBrakeDiagnosisSection({
+  void _planBrakeDiagnosisSection(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
     required MechanicJobBike jobBike,
     required MechanicJobDiagnosisSheet diagnosisSheet,
@@ -1950,7 +2010,7 @@ class BikeshopService extends ChangeNotifier {
     required String title,
     required BikeMemoryLocation location,
     required BrakeDiagnosisSheet section,
-  }) async {
+  }) {
     if (!section.hasMeaningfulData) return;
 
     final noteParts = <String>[];
@@ -1989,7 +2049,7 @@ class BikeshopService extends ChangeNotifier {
     }
     final summary = noteParts.join(' | ');
 
-    await createBikeObservation(
+    plan.observations.add(
       BikeObservation(
         tenantId: job.tenantId,
         bikeId: jobBike.bikeId,
@@ -2015,7 +2075,7 @@ class BikeshopService extends ChangeNotifier {
       ),
     );
 
-    await upsertBikeSystemState(
+    plan.states.add(
       BikeSystemState(
         tenantId: job.tenantId,
         bikeId: jobBike.bikeId,
@@ -2035,7 +2095,7 @@ class BikeshopService extends ChangeNotifier {
     );
 
     if (section.padWearPercent != null) {
-      await createBikeObservation(
+      plan.observations.add(
         BikeObservation(
           tenantId: job.tenantId,
           bikeId: jobBike.bikeId,
@@ -2061,7 +2121,8 @@ class BikeshopService extends ChangeNotifier {
       );
     }
 
-    await _createBrakeConditionObservation(
+    _planBrakeConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -2075,7 +2136,7 @@ class BikeshopService extends ChangeNotifier {
     );
 
     if (section.rotorThicknessMm != null) {
-      await createBikeObservation(
+      plan.observations.add(
         BikeObservation(
           tenantId: job.tenantId,
           bikeId: jobBike.bikeId,
@@ -2101,7 +2162,8 @@ class BikeshopService extends ChangeNotifier {
       );
     }
 
-    await _createBrakeConditionObservation(
+    _planBrakeConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -2114,7 +2176,8 @@ class BikeshopService extends ChangeNotifier {
       statusValue: section.rotorTruenessStatus,
     );
 
-    await _createBrakeConditionObservation(
+    _planBrakeConditionObservation(
+      plan,
       job: job,
       jobBike: jobBike,
       diagnosisSheet: diagnosisSheet,
@@ -2132,7 +2195,7 @@ class BikeshopService extends ChangeNotifier {
           .map(_diagnosisSymptomLabel)
           .whereType<String>()
           .toList();
-      await createBikeObservation(
+      plan.observations.add(
         BikeObservation(
           tenantId: job.tenantId,
           bikeId: jobBike.bikeId,
@@ -2158,7 +2221,8 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<void> _createBrakeConditionObservation({
+  void _planBrakeConditionObservation(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
     required MechanicJobBike jobBike,
     required MechanicJobDiagnosisSheet diagnosisSheet,
@@ -2169,10 +2233,10 @@ class BikeshopService extends ChangeNotifier {
     required String observationKey,
     required String title,
     required String? statusValue,
-  }) async {
+  }) {
     if (statusValue == null || statusValue.trim().isEmpty) return;
 
-    await createBikeObservation(
+    plan.observations.add(
       BikeObservation(
         tenantId: job.tenantId,
         bikeId: jobBike.bikeId,
@@ -2198,7 +2262,8 @@ class BikeshopService extends ChangeNotifier {
     );
   }
 
-  Future<void> _createDrivetrainConditionObservation({
+  void _planDrivetrainConditionObservation(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
     required MechanicJobBike jobBike,
     required MechanicJobDiagnosisSheet diagnosisSheet,
@@ -2207,10 +2272,10 @@ class BikeshopService extends ChangeNotifier {
     required String observationKey,
     required String title,
     required String? statusValue,
-  }) async {
+  }) {
     if (statusValue == null || statusValue.trim().isEmpty) return;
 
-    await createBikeObservation(
+    plan.observations.add(
       BikeObservation(
         tenantId: job.tenantId,
         bikeId: jobBike.bikeId,
@@ -2356,90 +2421,26 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<void> _syncCompletedJobBikeItems({
+  /// Cada línea de un trabajo terminado, con las partes que tocó: el
+  /// servidor escribe su intervención, la parte instalada (que reemplaza a la
+  /// que estaba) y el sistema al día (`apply_job_bike_memory_v1`).
+  void _planCompletedJobBikeItems(
+    _BikeMemoryPlanBike plan, {
     required MechanicJob job,
-    required MechanicJobBike jobBike,
     required List<MechanicJobItem> items,
-  }) async {
-    const source = 'job_item_sync';
-    final performedAt = _resolveJobItemPerformedAt(job);
-
+  }) {
     for (final item in items) {
       final targets = _inferTargetsFromItem(item);
       if (targets.isEmpty) continue;
 
-      for (final target in targets) {
-        final existingIntervention = await _findExistingDerivedIntervention(
-          jobId: job.id!,
-          bikeId: jobBike.bikeId,
-          target: target,
-          item: item,
-          source: source,
-        );
-
-        String? fromLifecycleId;
-        String? toLifecycleId;
-
-        if (target.createsLifecycle && target.componentSlotKey != null) {
-          final currentLifecycle = await _findCurrentLifecycle(
-            bikeId: jobBike.bikeId,
-            componentSlotKey: target.componentSlotKey!,
-            location: target.location,
-          );
-
-          final currentMatchesThisJob = currentLifecycle != null &&
-              currentLifecycle.jobId == job.id &&
-              currentLifecycle.productId == item.productId &&
-              currentLifecycle.serviceProductId == item.serviceProductId &&
-              currentLifecycle.componentLabel == item.productName;
-
-          if (currentLifecycle != null) {
-            fromLifecycleId = currentLifecycle.id;
-          }
-
-          if (!currentMatchesThisJob) {
-            if (currentLifecycle != null && currentLifecycle.id != null) {
-              await Supabase.instance.client
-                  .from('bike_component_lifecycles')
-                  .update({
-                    'status': BikeComponentLifecycleStatus.superseded.dbValue,
-                    'removed_at': performedAt.toUtc().toIso8601String(),
-                    'removal_reason': 'replaced',
-                  })
-                  .eq('id', currentLifecycle.id!)
-                  .eq('tenant_id', job.tenantId);
-            }
-
-            final newLifecycle = await createBikeComponentLifecycle(
-              BikeComponentLifecycle(
-                tenantId: job.tenantId,
-                bikeId: jobBike.bikeId,
-                jobId: job.id,
-                jobBikeId: jobBike.id,
-                mechanicJobItemId: item.id,
-                productId: item.productId,
-                serviceProductId: item.serviceProductId,
-                systemKey: target.systemKey,
-                componentSlotKey: target.componentSlotKey!,
-                location: target.location,
-                componentLabel: item.productName,
-                status: BikeComponentLifecycleStatus.installed,
-                installedAt: performedAt,
-                source: source,
-                notes: item.notes,
-                payload: {
-                  'job_number': job.jobNumber,
-                  'item_type': item.itemType,
-                },
-              ),
-            );
-            toLifecycleId = newLifecycle.id;
-          } else {
-            toLifecycleId = currentLifecycle.id;
-          }
-        }
-
-        final interventionPayload = {
+      plan.items.add({
+        'id': item.id,
+        'product_id': item.productId,
+        'service_product_id': item.serviceProductId,
+        'product_name': item.productName,
+        'notes': item.notes,
+        'summary': _buildInterventionSummary(item),
+        'payload': {
           'job_number': job.jobNumber,
           'item_type': item.itemType,
           'product_name': item.productName,
@@ -2447,67 +2448,25 @@ class BikeshopService extends ChangeNotifier {
           'unit_price': item.unitPrice,
           'total_price': item.totalPrice,
           'notes': item.notes,
-        };
-
-        if (existingIntervention == null) {
-          await createBikeIntervention(
-            BikeIntervention(
-              tenantId: job.tenantId,
-              bikeId: jobBike.bikeId,
-              jobId: job.id,
-              jobBikeId: jobBike.id,
-              mechanicJobItemId: item.id,
-              productId: item.productId,
-              serviceProductId: item.serviceProductId,
-              fromLifecycleId: fromLifecycleId,
-              toLifecycleId: toLifecycleId,
-              systemKey: target.systemKey,
-              componentSlotKey: target.componentSlotKey,
-              location: target.location,
-              interventionType: target.interventionType,
-              title: _buildInterventionTitle(target, item),
-              summary: _buildInterventionSummary(item),
-              performedAt: performedAt,
-              source: source,
-              payload: interventionPayload,
-            ),
-          );
-        } else if (existingIntervention.id != null) {
-          await Supabase.instance.client
-              .from('bike_interventions')
-              .update({
-                'mechanic_job_item_id': item.id,
-                'product_id': item.productId,
-                'service_product_id': item.serviceProductId,
-                'from_lifecycle_id': fromLifecycleId,
-                'to_lifecycle_id': toLifecycleId,
-                'summary': _buildInterventionSummary(item),
-                'performed_at': performedAt.toUtc().toIso8601String(),
-                'payload': interventionPayload,
-              })
-              .eq('id', existingIntervention.id!)
-              .eq('tenant_id', job.tenantId);
-        }
-
-        await upsertBikeSystemState(
-          BikeSystemState(
-            tenantId: job.tenantId,
-            bikeId: jobBike.bikeId,
-            jobId: job.id,
-            jobBikeId: jobBike.id,
-            systemKey: target.systemKey,
-            location: target.location,
-            overallStatus: BikeSystemOverallStatus.ok,
-            statusNote:
-                _truncateForStateNote(_buildInterventionTitle(target, item)),
-            lastReviewedAt: performedAt,
-            payload: {
-              'source': source,
-              'job_number': job.jobNumber,
+        },
+        'lifecycle_payload': {
+          'job_number': job.jobNumber,
+          'item_type': item.itemType,
+        },
+        'targets': [
+          for (final target in targets)
+            {
+              'system_key': target.systemKey,
+              'component_slot_key': target.componentSlotKey,
+              'location_key': target.location.dbValue,
+              'intervention_type': target.interventionType.dbValue,
+              'creates_lifecycle': target.createsLifecycle,
+              'title': _buildInterventionTitle(target, item),
+              'state_note':
+                  _truncateForStateNote(_buildInterventionTitle(target, item)),
             },
-          ),
-        );
-      }
+        ],
+      });
     }
   }
 
@@ -2542,469 +2501,6 @@ class BikeshopService extends ChangeNotifier {
         job.statusUpdatedAt ??
         job.deliveredAt ??
         job.arrivalDate;
-  }
-
-  Future<Map<String, _BikeSystemStateTarget>> _clearDerivedBikeMemoryForJob(
-    String jobId, {
-    required String tenantId,
-  }) async {
-    final targets = <String, _BikeSystemStateTarget>{};
-
-    void registerTarget({
-      String? bikeId,
-      String? systemKey,
-      String? locationKey,
-    }) {
-      if (bikeId == null || bikeId.isEmpty) return;
-      if (systemKey == null || systemKey.isEmpty) return;
-
-      final target = _BikeSystemStateTarget(
-        tenantId: tenantId,
-        bikeId: bikeId,
-        systemKey: systemKey,
-        location: BikeMemoryLocation.fromDbValue(locationKey),
-      );
-      targets[target.key] = target;
-    }
-
-    try {
-      final observationRows = await Supabase.instance.client
-          .from('bike_observations')
-          .select('id,bike_id,system_key,location_key')
-          .eq('job_id', jobId)
-          .inFilter('source', _derivedJobObservationSources);
-
-      for (final row in observationRows as List) {
-        final json = row as Map<String, dynamic>;
-        registerTarget(
-          bikeId: json['bike_id']?.toString(),
-          systemKey: json['system_key']?.toString(),
-          locationKey: json['location_key']?.toString(),
-        );
-      }
-
-      if ((observationRows as List).isNotEmpty) {
-        await Supabase.instance.client
-            .from('bike_observations')
-            .delete()
-            .eq('job_id', jobId)
-            .eq('tenant_id', tenantId)
-            .inFilter('source', _derivedJobObservationSources);
-      }
-
-      final stateRows = await Supabase.instance.client
-          .from('bike_system_states')
-          .select('id,bike_id,system_key,location_key,payload')
-          .eq('job_id', jobId);
-
-      final derivedStateIds = <String>[];
-      for (final row in stateRows as List) {
-        final json = row as Map<String, dynamic>;
-        final payload = json['payload'] is Map
-            ? Map<String, dynamic>.from(json['payload'] as Map)
-            : const <String, dynamic>{};
-        final source = payload['source']?.toString();
-        if (!_derivedJobStateSources.contains(source)) continue;
-
-        final id = json['id']?.toString();
-        if (id != null && id.isNotEmpty) {
-          derivedStateIds.add(id);
-        }
-
-        registerTarget(
-          bikeId: json['bike_id']?.toString(),
-          systemKey: json['system_key']?.toString(),
-          locationKey: json['location_key']?.toString(),
-        );
-      }
-
-      if (derivedStateIds.isNotEmpty) {
-        await Supabase.instance.client
-            .from('bike_system_states')
-            .delete()
-            .eq('tenant_id', tenantId)
-            .inFilter('id', derivedStateIds);
-      }
-
-      final interventionRows = await Supabase.instance.client
-          .from('bike_interventions')
-          .select(
-              'id,bike_id,system_key,location_key,from_lifecycle_id,to_lifecycle_id')
-          .eq('job_id', jobId)
-          .inFilter('source', _derivedJobItemSources);
-
-      final interventionIds = <String>[];
-      final previousLifecycleIds = <String>{};
-      final deletedLifecycleIds = <String>{};
-
-      for (final row in interventionRows as List) {
-        final json = row as Map<String, dynamic>;
-        final id = json['id']?.toString();
-        if (id != null && id.isNotEmpty) {
-          interventionIds.add(id);
-        }
-
-        final fromLifecycleId = json['from_lifecycle_id']?.toString();
-        if (fromLifecycleId != null && fromLifecycleId.isNotEmpty) {
-          previousLifecycleIds.add(fromLifecycleId);
-        }
-
-        final toLifecycleId = json['to_lifecycle_id']?.toString();
-        if (toLifecycleId != null && toLifecycleId.isNotEmpty) {
-          deletedLifecycleIds.add(toLifecycleId);
-        }
-
-        registerTarget(
-          bikeId: json['bike_id']?.toString(),
-          systemKey: json['system_key']?.toString(),
-          locationKey: json['location_key']?.toString(),
-        );
-      }
-
-      if (interventionIds.isNotEmpty) {
-        await Supabase.instance.client
-            .from('bike_interventions')
-            .delete()
-            .eq('tenant_id', tenantId)
-            .inFilter('id', interventionIds);
-      }
-
-      final lifecycleRows = await Supabase.instance.client
-          .from('bike_component_lifecycles')
-          .select('id,bike_id,system_key,component_slot_key,location_key')
-          .eq('job_id', jobId)
-          .inFilter('source', _derivedJobItemSources);
-
-      for (final row in lifecycleRows as List) {
-        final json = row as Map<String, dynamic>;
-        final id = json['id']?.toString();
-        if (id != null && id.isNotEmpty) {
-          deletedLifecycleIds.add(id);
-        }
-
-        registerTarget(
-          bikeId: json['bike_id']?.toString(),
-          systemKey: json['system_key']?.toString(),
-          locationKey: json['location_key']?.toString(),
-        );
-      }
-
-      if (deletedLifecycleIds.isNotEmpty) {
-        await Supabase.instance.client
-            .from('bike_component_lifecycles')
-            .delete()
-            .eq('tenant_id', tenantId)
-            .inFilter('id', deletedLifecycleIds.toList());
-      }
-
-      await _restoreSupersededLifecycles(
-        tenantId: tenantId,
-        previousLifecycleIds: previousLifecycleIds,
-        deletedLifecycleIds: deletedLifecycleIds,
-      );
-    } catch (e) {
-      if (kDebugMode) {
-        print(
-            '⚠️ [BikeshopService] Could not clear derived bike memory for job $jobId: $e');
-      }
-    }
-
-    return targets;
-  }
-
-  Future<void> _restoreSupersededLifecycles({
-    required String tenantId,
-    required Set<String> previousLifecycleIds,
-    required Set<String> deletedLifecycleIds,
-  }) async {
-    if (previousLifecycleIds.isEmpty) return;
-
-    try {
-      final previousRows = await Supabase.instance.client
-          .from('bike_component_lifecycles')
-          .select('id,bike_id,component_slot_key,location_key,status')
-          .inFilter('id', previousLifecycleIds.toList())
-          .eq('tenant_id', tenantId);
-
-      for (final row in previousRows as List) {
-        final json = row as Map<String, dynamic>;
-        final lifecycleId = json['id']?.toString();
-        if (lifecycleId == null || lifecycleId.isEmpty) continue;
-        if (deletedLifecycleIds.contains(lifecycleId)) continue;
-
-        final bikeId = json['bike_id']?.toString();
-        final componentSlotKey = json['component_slot_key']?.toString();
-        final locationKey = json['location_key']?.toString();
-
-        if (bikeId == null ||
-            bikeId.isEmpty ||
-            componentSlotKey == null ||
-            componentSlotKey.isEmpty) {
-          continue;
-        }
-
-        final installedRows = await Supabase.instance.client
-            .from('bike_component_lifecycles')
-            .select('id')
-            .eq('bike_id', bikeId)
-            .eq('component_slot_key', componentSlotKey)
-            .eq('location_key', locationKey ?? BikeMemoryLocation.none.dbValue)
-            .eq('status', BikeComponentLifecycleStatus.installed.dbValue)
-            .not('id', 'eq', lifecycleId)
-            .limit(1);
-
-        if ((installedRows as List).isNotEmpty) continue;
-
-        await Supabase.instance.client
-            .from('bike_component_lifecycles')
-            .update({
-              'status': BikeComponentLifecycleStatus.installed.dbValue,
-              'removed_at': null,
-              'removal_reason': null,
-            })
-            .eq('id', lifecycleId)
-            .eq('tenant_id', tenantId);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print(
-            '⚠️ [BikeshopService] Could not restore superseded lifecycles: $e');
-      }
-    }
-  }
-
-  Future<void> _refreshDerivedSystemStates(
-    Iterable<_BikeSystemStateTarget> targets,
-  ) async {
-    for (final target in targets) {
-      await _refreshDerivedSystemState(target);
-    }
-  }
-
-  Future<void> _refreshDerivedSystemState(
-    _BikeSystemStateTarget target,
-  ) async {
-    try {
-      final observationRows = await Supabase.instance.client
-          .from('bike_observations')
-          .select()
-          .eq('bike_id', target.bikeId)
-          .eq('system_key', target.systemKey)
-          .eq('location_key', target.location.dbValue)
-          .eq('tenant_id', target.tenantId)
-          .order('observed_at', ascending: false)
-          .order('created_at', ascending: false)
-          .limit(12);
-
-      final observations = (observationRows as List)
-          .map((row) => BikeObservation.fromJson(row as Map<String, dynamic>))
-          .toList();
-
-      final interventionRows = await Supabase.instance.client
-          .from('bike_interventions')
-          .select()
-          .eq('bike_id', target.bikeId)
-          .eq('system_key', target.systemKey)
-          .eq('location_key', target.location.dbValue)
-          .eq('tenant_id', target.tenantId)
-          .order('performed_at', ascending: false)
-          .order('created_at', ascending: false)
-          .limit(1);
-
-      final observationState =
-          _buildDerivedSystemStateFromObservations(observations);
-      final interventionState = (interventionRows as List).isNotEmpty
-          ? _buildDerivedSystemStateFromIntervention(
-              BikeIntervention.fromJson(
-                interventionRows.first,
-              ),
-            )
-          : null;
-
-      BikeSystemState? nextState;
-      if (observationState != null && interventionState != null) {
-        final observationAt = observationState.lastReviewedAt;
-        final interventionAt = interventionState.lastReviewedAt;
-        if (observationAt == null) {
-          nextState = interventionState;
-        } else if (interventionAt == null ||
-            observationAt.isAfter(interventionAt)) {
-          nextState = observationState;
-        } else {
-          nextState = interventionState;
-        }
-      } else {
-        nextState = observationState ?? interventionState;
-      }
-
-      if (nextState == null) {
-        await Supabase.instance.client
-            .from('bike_system_states')
-            .delete()
-            .eq('bike_id', target.bikeId)
-            .eq('system_key', target.systemKey)
-            .eq('location_key', target.location.dbValue)
-            .eq('tenant_id', target.tenantId);
-        return;
-      }
-
-      await upsertBikeSystemState(nextState);
-    } catch (e) {
-      if (kDebugMode) {
-        print(
-            '⚠️ [BikeshopService] Could not refresh derived state for ${target.key}: $e');
-      }
-    }
-  }
-
-  BikeSystemState? _buildDerivedSystemStateFromObservations(
-    List<BikeObservation> observations,
-  ) {
-    for (final observation in observations) {
-      final status = _deriveSystemStatusFromObservation(observation);
-      if (status == null) continue;
-
-      final noteSource = observation.summary?.trim().isNotEmpty == true
-          ? observation.summary!.trim()
-          : observation.title;
-
-      return BikeSystemState(
-        tenantId: observation.tenantId,
-        bikeId: observation.bikeId,
-        jobId: observation.jobId,
-        jobBikeId: observation.jobBikeId,
-        systemKey: observation.systemKey,
-        location: observation.location,
-        overallStatus: status,
-        statusNote: _truncateForStateNote(noteSource),
-        lastReviewedAt: observation.observedAt,
-        payload: {
-          'source': observation.source,
-          'job_number': observation.payload['job_number'],
-          'derived_from': 'observation',
-          'observation_key': observation.observationKey,
-        },
-      );
-    }
-
-    return null;
-  }
-
-  BikeSystemState _buildDerivedSystemStateFromIntervention(
-    BikeIntervention intervention,
-  ) {
-    final noteSource = intervention.summary?.trim().isNotEmpty == true
-        ? intervention.summary!.trim()
-        : intervention.title;
-
-    return BikeSystemState(
-      tenantId: intervention.tenantId,
-      bikeId: intervention.bikeId,
-      jobId: intervention.jobId,
-      jobBikeId: intervention.jobBikeId,
-      systemKey: intervention.systemKey,
-      location: intervention.location,
-      overallStatus: BikeSystemOverallStatus.ok,
-      statusNote: _truncateForStateNote(noteSource),
-      lastReviewedAt: intervention.performedAt,
-      payload: {
-        'source': intervention.source,
-        'job_number': intervention.payload['job_number'],
-        'derived_from': 'intervention',
-        'intervention_type': intervention.interventionType.dbValue,
-      },
-    );
-  }
-
-  BikeSystemOverallStatus? _deriveSystemStatusFromObservation(
-    BikeObservation observation,
-  ) {
-    final explicitStatus = observation.statusValue?.trim();
-    if (explicitStatus != null && explicitStatus.isNotEmpty) {
-      for (final status in BikeSystemOverallStatus.values) {
-        if (status.dbValue == explicitStatus) {
-          return status;
-        }
-      }
-    }
-
-    switch (observation.severity) {
-      case BikeMemorySeverity.critical:
-        return BikeSystemOverallStatus.critical;
-      case BikeMemorySeverity.warning:
-        return BikeSystemOverallStatus.attention;
-      case BikeMemorySeverity.info:
-        return BikeSystemOverallStatus.ok;
-      case null:
-        break;
-    }
-
-    if (observation.observationKind == BikeObservationKind.confirmation) {
-      return BikeSystemOverallStatus.ok;
-    }
-
-    return null;
-  }
-
-  Future<BikeIntervention?> _findExistingDerivedIntervention({
-    required String jobId,
-    required String bikeId,
-    required _BikeMemoryTarget target,
-    required MechanicJobItem item,
-    required String source,
-  }) async {
-    try {
-      var query = Supabase.instance.client
-          .from('bike_interventions')
-          .select()
-          .eq('job_id', jobId)
-          .eq('bike_id', bikeId)
-          .eq('system_key', target.systemKey)
-          .eq('location_key', target.location.dbValue)
-          .eq('source', source);
-
-      if (target.componentSlotKey != null) {
-        query = query.eq('component_slot_key', target.componentSlotKey!);
-      } else {
-        query = query.eq('title', _buildInterventionTitle(target, item));
-      }
-
-      final data = await query.limit(1);
-      if (data.isNotEmpty) {
-        return BikeIntervention.fromJson(data.first);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('⚠️ [BikeshopService] Could not fetch existing intervention: $e');
-      }
-    }
-    return null;
-  }
-
-  Future<BikeComponentLifecycle?> _findCurrentLifecycle({
-    required String bikeId,
-    required String componentSlotKey,
-    required BikeMemoryLocation location,
-  }) async {
-    try {
-      final data = await Supabase.instance.client
-          .from('bike_component_lifecycles')
-          .select()
-          .eq('bike_id', bikeId)
-          .eq('component_slot_key', componentSlotKey)
-          .eq('location_key', location.dbValue)
-          .eq('status', BikeComponentLifecycleStatus.installed.dbValue)
-          .limit(1);
-
-      if (data.isNotEmpty) {
-        return BikeComponentLifecycle.fromJson(data.first);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('⚠️ [BikeshopService] Could not fetch current lifecycle: $e');
-      }
-    }
-    return null;
   }
 
   static const Map<String, Map<BikeMemoryLocation, String>>
@@ -4228,8 +3724,11 @@ class BikeshopService extends ChangeNotifier {
         creation,
         followUps: [lines, ...followUps],
       );
-    } finally {
+    } catch (_) {
+      // Sin recibo no se sabe si el alta se escribió: la lista no queda como
+      // verdad. Con recibo, [_createdJobOf] relee sólo el trabajo nuevo.
       invalidateJobsCache();
+      rethrow;
     }
     final job = _createdJobOf(created);
     onCreated?.call(job);
@@ -4309,9 +3808,10 @@ class BikeshopService extends ChangeNotifier {
     final response = run.response;
     final job = response?['job'];
     if (run.outcome.wrote && job is Map) {
-      invalidateJobsCache();
+      final created = MechanicJob.fromJson(Map<String, dynamic>.from(job));
+      _rereadJobAfterCommand(created.id);
       if (!_isDisposed) notifyListeners();
-      return MechanicJob.fromJson(Map<String, dynamic>.from(job));
+      return created;
     }
     if (run.outcome == WorkshopCommandOutcome.offline) {
       throw JobCreationPendingException(
@@ -4343,9 +3843,10 @@ class BikeshopService extends ChangeNotifier {
     if (created is! Map) {
       throw const FormatException('Respuesta inválida del alta del trabajo');
     }
-    invalidateJobsCache();
+    final createdJob = MechanicJob.fromJson(Map<String, dynamic>.from(created));
+    _rereadJobAfterCommand(createdJob.id);
     notifyListeners();
-    return MechanicJob.fromJson(Map<String, dynamic>.from(created));
+    return createdJob;
   }
 
   Future<MechanicJob> updateJob(
@@ -4376,7 +3877,7 @@ class BikeshopService extends ChangeNotifier {
       if (syncBikeMemory) {
         await _safeSyncBikeMemoryForJob(updatedJob.id);
       }
-      invalidateJobsCache();
+      _rereadJobAfterCommand(updatedJob.id);
       notifyListeners();
       return updatedJob;
     } catch (e) {
@@ -4403,7 +3904,7 @@ class BikeshopService extends ChangeNotifier {
       {'discount_amount': discountAmount},
     );
     final updatedJob = MechanicJob.fromJson(data);
-    invalidateJobsCache();
+    _rereadJobAfterCommand(jobId);
     _debouncedNotify();
     return updatedJob;
   }
@@ -4412,7 +3913,9 @@ class BikeshopService extends ChangeNotifier {
     try {
       if (id.isEmpty) throw Exception('ID de trabajo inválido');
       await _db.delete('mechanic_jobs', id);
-      invalidateJobsCache();
+      // La base decide si se fue: la lectura que no lo encuentra (borrado o
+      // archivado) lo saca de la lista; si la base no lo dejó ir, se queda.
+      _rereadJobAfterCommand(id);
       notifyListeners();
     } catch (e) {
       if (kDebugMode) print('Error deleting job: $e');
@@ -5366,7 +4869,7 @@ class BikeshopService extends ChangeNotifier {
       );
     }
 
-    invalidateJobsCache();
+    _rereadJobAfterCommand(jobId.trim());
     _debouncedNotify();
     if (kDebugMode) print('✅ Invoice created from job: $invoiceId');
     return invoiceId;

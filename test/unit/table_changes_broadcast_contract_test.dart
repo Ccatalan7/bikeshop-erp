@@ -34,8 +34,6 @@ void main() {
     expect(
       countOf('.onPostgresChanges('),
       {
-        // El respaldo: sólo si el servidor rechaza la entrada al tema.
-        'lib/shared/services/tenant_table_changes.dart': 1,
         // El cliente de la tienda no tiene perfil de tienda y no puede unirse
         // al tema: su bandeja (3) y el estado de su conversación (1). La
         // bandeja es además el respaldo del personal ante un rechazo.
@@ -168,9 +166,61 @@ void main() {
         adapter, contains(".from(table).select(columns).inFilter('id', ids)"));
     // De a uno y en orden: un borrado no adelanta a una lectura.
     expect(adapter, contains('_tail = _tail.then('));
-    // El respaldo sólo ante un rechazo, nunca por un corte del socket.
-    expect(adapter, contains('isRefusedBroadcastJoin(error)'));
+    // Sin otro camino ante un rechazo: desde 20261206081000 la publicación
+    // sólo tiene el chat, y `postgres_changes` no oiría estas tablas.
+    expect(adapter, isNot(contains('onPostgresChanges(')));
     expect(adapter, isNot(contains('Timer(')));
+  });
+
+  test('Realtime lee el registro de cambios sólo para el chat (R-07)', () {
+    // Con una sola suscripción del chat abierta, Realtime decodificaba los
+    // cambios de las 21 tablas publicadas en cada vuelta: el 24,4 % del
+    // tiempo de la base (medido el 2026-12-06). Las tablas que la app
+    // escucha por su tema salieron de la publicación.
+    final trim = File(
+      'supabase/migrations/20261206081000_realtime_publication_chat_only.sql',
+    ).readAsStringSync();
+    for (final table in const [
+      'customers',
+      'email_push_subscriptions',
+      'mechanic_job_tasks',
+      'mechanic_jobs',
+      'online_orders',
+      'products',
+      'purchase_invoices',
+      'purchase_payments',
+      'sales_invoices',
+      'smart_purchase_list',
+      'smart_tasks',
+      'stock_adjustments',
+      'stock_movements',
+    ]) {
+      expect(trim, contains("'$table'"), reason: '$table se oye por su tema');
+    }
+    // El cliente de la tienda escucha su conversación por postgres_changes.
+    for (final chat in const [
+      'messages',
+      'message_reactions',
+      'conversations',
+      'conversation_participants',
+    ]) {
+      expect(trim, isNot(contains("'$chat'")), reason: chat);
+    }
+
+    // Volver a publicar una tabla devuelve el gasto entero.
+    for (final entity in Directory('supabase/migrations').listSync()) {
+      final name = entity.uri.pathSegments.last;
+      final stamp = RegExp(r'^(\d{14})_').firstMatch(name)?.group(1);
+      if (entity is! File || stamp == null) continue;
+      if (stamp.compareTo('20261206081000') <= 0) continue;
+      expect(
+        entity.readAsStringSync().toLowerCase(),
+        isNot(contains('alter publication supabase_realtime add')),
+        reason: '$name vuelve a publicar una tabla para postgres_changes: '
+            'que avise por su tema (20261204090000) y la app la escuche con '
+            'TenantTableChanges.',
+      );
+    }
   });
 
   test('al volver de un corte se pregunta qué cambió, no se lee todo', () {

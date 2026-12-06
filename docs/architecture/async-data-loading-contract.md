@@ -215,6 +215,18 @@ abastecimiento. La regresión vive en
 merge tenant/job, la ausencia de `_loadData` en éxito y la concurrencia de los
 lotes; la falla conserva el fallback autoritativo.
 
+**Corrección 2026-12-06 — el alta y las demás escrituras de un trabajo.**
+El alta botaba la lista dos veces (`createJobWithLines` y `_createdJobOf`), y
+editar, descontar, borrar y crear la boleta la botaban una: la tabla volvía a
+bajar los ~700 trabajos con sus garantías, insumos y tiempos para mostrar
+uno. Medido con una alta del sábado anterior: unos 66 pedidos en 26 segundos
+desde el equipo que la hizo. Ahora un comando con recibo relee sólo su
+trabajo (`_rereadJobAfterCommand`), por la misma lectura que pide el aviso de
+la base; sin lista, lo anota para la carga que venga en camino. La frontera
+segura sigue igual: un alta sin recibo y las decisiones de garantía, que
+pueden perder la respuesta después de escribir, botan la lista. La regresión
+vive en `test/unit/workshop_board_reads_contract_test.dart`.
+
 Esto protege el flujo multiusuario: un cambio de trabajos hecho desde otro
 cliente llega por el canal tenant-scoped, actualiza la fila/cache y repinta la
 tabla sin reiniciar toda la colección. Las proyecciones derivadas que no tienen
@@ -821,9 +833,13 @@ queda en el camino antiguo están en `docs/development/SUPABASE_WORKFLOW.md`
   `🔔 [WorkspaceShell] aviso del ERP al llegar: <tipo>`. Lo que la base mandó
   se lee de `realtime.messages` (tema, tabla, operación y hora) para saber
   qué debía llegar.
-- **El respaldo es para un rechazo, no para un corte.** Sólo un join
-  rechazado de entrada vuelve a `postgres_changes`; un `channelError` de red
-  lo resuelve el hub volviendo a unir el tema (regla del 2026-10-08).
+- **Una lista no tiene otro camino que su tema (2026-12-06).** Un join
+  rechazado de entrada queda como un corte desde que la lista empezó a
+  escuchar: el hub vuelve a unir el tema y la primera unión pregunta qué
+  cambió (`table_changes_since_v1`). Hasta ese día un rechazo abría
+  `postgres_changes`; desde `20261206081000` la publicación de Realtime sólo
+  tiene las tablas del chat, así que ese camino ya no oiría nada. Un
+  `channelError` de red lo resuelve el hub igual (regla del 2026-10-08).
 - **Quien no tiene perfil de tienda escucha su propio tema.** El portal del
   trabajador y el aviso de correo nuevo usan `listenForUser`, que une a
   `my-table-changes:<user_id>`.

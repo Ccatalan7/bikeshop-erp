@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "workshop-bike-record-in-one-operation",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La ficha de la bici se guarda de una sola vez",
+  "summary": "Lo que un trabajo deja en la ficha de la bici —historial, estado de cada sistema y piezas instaladas— lo escribe el servidor en una sola operación: todo o nada, y con muchos menos pedidos.",
+  "items": [
+    "Guardar un trabajo con diagnóstico escribe la ficha de la bici de una sola vez, no en 50 pedidos: ya no queda a medias si se corta internet."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "d4ea3c46c6d17db40363788ff561cbb26e1a7162d586683cb51a002d6e30cd26"
+    }
+  ]
+}

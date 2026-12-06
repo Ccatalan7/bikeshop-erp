@@ -3610,16 +3610,39 @@ Examples:
 
 Current main service anchor:
 
-- `BikeshopService.syncBikeMemoryFromJob()`
+- `BikeshopService.syncBikeMemoryFromJob()` → one call to
+  `apply_job_bike_memory_v1` (migration `20261206093000`)
 
 Important orchestration methods:
 
-- `syncBikeMemoryFromJob`
+- `syncBikeMemoryFromJob` (reads the job, its bikes and lines; sends one plan)
 - `_safeSyncBikeMemoryForJob`
-- `_clearDerivedBikeMemoryForJob`
-- `_refreshDerivedSystemStates`
+- `planBikeMemoryForJob` (pure: what the job says, no reads or writes)
 - `_inferTargetsFromItem`
 - `_withResolvedTargetMetadata`
+
+**One transaction (2026-12-06).** Until then the app wrote the kernel row by
+row: it deleted what the job had derived and wrote it again, swallowing the
+errors of the delete (about 51 of the 92 requests of a save with a diagnosed
+bike, and a connection cut left the record half written). Now the app plans
+what the job says — diagnosis observations and the job's own state updates,
+and for a finished job each line with the parts it touched (system, slot,
+side, intervention type, whether it installs a part, titles) — and
+`apply_job_bike_memory_v1` does, in one transaction and as the caller (RLS
+applies): the installed facts of a finished job in their own savepoint; the
+delete of what the job derived before, giving a replaced part back its
+«installed» status when nothing else is installed in its place; the
+observations and states in the plan's order; one intervention per part and
+side (a second line on the same part updates it), the installed part
+superseding the previous one, and the system marked ok; and the recompute of
+every emptied system from the bike's newest observation with a status or its
+newest intervention. Each row gets a created_at one microsecond after the
+previous one, because that recompute breaks ties by created_at. Lines enter
+the plan in creation order (the read has no order, and an edited line moved).
+Checked before switching: the plans of 74 real jobs applied twice in a rolled
+back transaction gave the same 846 rows, and every difference with the record
+the app had written was explained by a stale record, the first-save versus
+re-save form of the states, or the line order.
 
 ### Current orchestration principle
 

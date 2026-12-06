@@ -126,7 +126,22 @@ Brusco: por etapas y fuera de horario. Medido de nuevo el 2026-12-05, con la
 la app, sin transacción.** Medido 2026-12-04: 2 a 3 segundos
 (`syncBikeMemoryFromJob`, `_clearDerivedBikeMemoryForJob`). Arreglo: un
 comando del servidor, idealmente dentro de R-01. Es la primera etapa natural
-de R-01. Brusco.
+de R-01. Brusco. Medido de nuevo el 2026-12-06 con los guardados del sábado:
+pesa en los trabajos con la bici diagnosticada (unos 51 de 92 pedidos en los
+30 segundos de un guardado: 12 escrituras de estados de sistema, 8 de
+observaciones, 10 lecturas de intervenciones) y casi nada en una alta (4 de
+unos 120). **Hecho, espera «publica la app»** (rama
+`espera-app-realtime`; el dueño, 2026-12-06: «implementa ese arreglo
+inmediatamente»): la app arma lo que dice el trabajo
+(`planBikeMemoryForJob`, sin leer ni escribir) y
+`apply_job_bike_memory_v1` (`20261206093000`, ya aplicada) lo escribe todo o
+nada, como quien llama. Comprobado antes de cambiar: el plan de 74 trabajos
+reales aplicado dos veces en una transacción deshecha dio las mismas 846
+filas, y cada diferencia con la ficha anterior tenía causa (ficha atrasada,
+primer guardado contra re-guardado, orden de las líneas, que ahora es el de
+creación). Queda la etapa 2: pasar también las reglas del plan al servidor,
+para que el comando del guardado (R-01) y el cambio de estado escriban la
+ficha en su misma transacción.
 
 **R-03 · El tablero baja las listas enteras y las vence cada 5 minutos.**
 Medido 2026-12-04: 664 trabajos, 575 bicis y 614 bicis de trabajos, 2,3 MB,
@@ -140,14 +155,27 @@ vivos, vencer sólo tras un corte; alta quirúrgica. Dónde: `BikeshopService`
 `async-data-loading-contract.md`. Mediano; se publica fuera de horario.
 Medido tras publicar (2026-12-05, sábado de 10:30 a 15:30): la pantalla que
 sólo mira releyó el trabajo guardado 8 veces (eran 42); el tablero no bajó la
-lista entera con ningún guardado.
+lista entera con ningún guardado. Pero sí con una alta: en los 26
+segundos que siguieron a la de las 15:35, el Mac del taller pidió garantías
+25 veces, insumos 14, trabajos 14 y tiempos 13 (unos 66 pedidos de 120),
+porque el alta botaba la lista dos veces (`createJobWithLines` y
+`_createdJobOf`). **Hecho, espera «publica la app»** (rama
+`espera-app-realtime`): el alta, editar, descontar, borrar y la boleta
+releen sólo su trabajo (`_rereadJobAfterCommand`), y sólo un alta sin recibo
+bota la lista. Las garantías la siguen botando a propósito, ante un recibo
+perdido. Queda: vencer por reloj aunque haya avisos vivos, y paginar la
+historia antes del tope de 1.000 (683 trabajos el 2026-12-06 y unos 78 nuevos
+al mes: llega hacia abril de 2027).
 
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
 líneas compactas; y un equipo que sólo mira no los actualiza con un aviso,
 porque el servicio avisa «algo cambió» y no qué trabajo. Arreglo: avisar el
 trabajo que cambió y releer sus acompañantes; pedirlos sólo de los activos.
-Va con R-03.
+Va con R-03. Medido el
+2026-12-06 sobre el viernes 12-04 en horario del taller:
+`get_mechanic_job_time_metrics` 464 veces (132 s de la base), hasta 28 en
+20 segundos desde un equipo.
 
 **R-05 · Un comando escribe la misma fila seis veces.** Medido 2026-12-04:
 un guardado mandaba seis avisos del trabajo y cuatro de su bici. La base ya
@@ -165,7 +193,9 @@ cuenta llama a `zoho-oauth` y `gmail-oauth` cada minuto y medio a tres
 minutos. Es un respaldo diseñado, no un error, pero la raíz es que el correo
 nuevo debería avisarlo el servidor una vez. Arreglo: aviso de Gmail
 verificado y una sola sincronización del lado del servidor; Zoho no tiene
-aviso. Mediano.
+aviso. Mediano. Medido el
+2026-12-06 sobre el viernes 12-04 en horario del taller: `mail_counts_v2`
+518 veces, 168 s de la base.
 
 **R-09 · La mitad de los avisos de WhatsApp de Meta se procesan lejos de la
 base.** Arreglo: `?forceFunctionRegion=sa-east-1` en la dirección del
@@ -324,6 +354,68 @@ recarga el inventario y las páginas usan el taller de la sesión; pruebas en
 `tenant_scoped_queries_test.dart` y `catalog_after_write_reads_contract_test.dart`.
 Queda `getTenantId()` en dos servicios (conciliación bancaria y liquidaciones):
 cambiarlos al taller de la sesión con sus pruebas.
+
+**R-20 · La bandeja de mensajes relee la lista entera con cada aviso
+(2026-12-06).** Medido sobre el viernes 12-04 en horario del taller:
+`inbox_conversations_v1` 774 veces y `inbox_latest_messages_v1` 916 (unos
+9 minutos de la base), hasta 28 pedidos en 20 segundos desde un equipo.
+Raíz: cada aviso del tema `messaging:<taller>` —un mensaje nuevo, un
+«entregado», un «leído» de WhatsApp— llama `_scheduleConversationRefresh`
+(`chat_provider.dart`), que relee la bandeja completa (~47 kB con 41
+conversaciones) y, tras un mensaje nuevo, otra vez 700 ms después; el
+retardo de 80 ms sólo junta avisos casi simultáneos. El aviso ya dice qué
+conversación cambió (`broadcast_messaging_change`). Arreglo: releer sólo esa
+conversación y su último mensaje y dejarla en la lista (hace falta la
+variante por ids de `inbox_conversations_v1`; `inbox_latest_messages_v1` ya
+recibe ids), y dejar la lectura completa para la vuelta de un corte y la red
+de seguridad de cada cinco minutos. Dónde: `chat_provider.dart`,
+`messaging_service.dart`, una migración. Mediano; no es brusco (sólo
+lecturas), pero el chat es de clientes: con sus pruebas y verificado en la
+app antes de publicar.
+
+**R-21 · Una venta se guarda en varios pedidos sin transacción
+(2026-12-06).** La venta rápida (`quick_sale_panel.dart`) guarda la factura,
+la confirma, pide el asiento «por si acaso» y registra el pago; el punto de
+venta (`pos_service.dart`) guarda, pide el asiento y registra cada pago por
+separado; la factura (`invoice_form_page.dart`) cambia el estado y pide el
+asiento. Un corte entre la confirmación y el pago deja una factura
+confirmada sin pago aunque el cliente pagó. Medido: en 60 días ninguna venta
+rápida quedó a medias, y las 209 facturas pagadas tienen su asiento (la
+única confirmada sin asiento, `FV-01263`, es de $0): el disparador
+`handle_sales_invoice_change` asienta al confirmar en todos los caminos, y el
+«por si acaso» de la app, escrito cuando el disparador viejo no lo hacía, es
+una defensa que ya no defiende nada y cuesta un pedido por venta. Arreglo:
+un comando del servidor que guarde la venta entera —factura, líneas,
+confirmación y pagos, con su llave de idempotencia— en una transacción; con
+él se va el «por si acaso». Toca la plata: se prueba como dice
+`docs/development/AGENT_SESSIONS.md` (ensayo con datos reales, cuadres antes y
+después) y se publica fuera de horario.
+
+**R-22 · Escrituras sueltas que quedan en el camino del taller
+(2026-12-06).** Visto en las ráfagas del jueves al sábado: el descuento del
+trabajo se graba aparte después de las líneas (`updateJobDiscount`, un
+`PATCH mechanic_jobs`); «Trabajo terminado» se anota en la ficha de la bici
+después del cambio de estado (`POST bike_events`); la asistencia se marcó
+con tres inserciones seguidas (`POST attendances`). Cada una puede perderse
+sola si se corta la conexión. Arreglo: el descuento dentro del comando de
+las líneas y el evento dentro del cambio de estado (las dos van con R-01);
+la asistencia, mirar su camino antes de decidir. Cancelar un trabajo
+tampoco vuelve a escribir su ficha: las observaciones quedan con el estado
+que tenían (visto en la comparación de R-02).
+
+**R-23 · Un gasto nuevo se crea en varios pedidos (2026-12-06).** Editar
+un gasto ya es un solo comando (`save_expense_aggregate`, con la versión
+esperada), pero crearlo no: `ExpenseService.saveExpense` inserta la
+cabecera, después cada línea con su propio pedido (`_syncExpenseLines`) y,
+si va contabilizado, pide `rebuild_expense_journal_entry`. Un corte en medio
+deja un gasto sin líneas o sin asiento. Además, guardar uno relee la lista
+entera de gastos (`fetchExpenses(forceRefresh: true)`). 20 gastos en 60 días:
+poco volumen, pero es plata. Arreglo: que `save_expense_aggregate` también
+cree (sin versión esperada, con su llave de operación) y que la lista relea
+sólo ese gasto. Borrar también va en pedidos sueltos (`deleteExpense`: vínculos,
+cada pago y el gasto): el mismo comando debe borrar el gasto entero. Toca la
+contabilidad: se prueba igual que R-21. (2026-12-06: tres gastos borrados
+y recreados habían dejado su asiento vivo; reversados en 20261206160000.)
 
 ### Cerrado
 

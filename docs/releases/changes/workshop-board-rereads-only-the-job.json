@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "workshop-board-rereads-only-the-job",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El tablero del taller ya no se recarga entero al crear un trabajo",
+  "summary": "Crear, editar, descontar, borrar o facturar un trabajo ya no vuelve a bajar todos los trabajos del tablero con sus garantías, insumos y tiempos: se relee sólo ese trabajo.",
+  "items": [
+    "Al crear un trabajo, el tablero lo agrega leyendo sólo ese trabajo, en vez de volver a bajar los cerca de 700 trabajos con sus garantías, insumos y tiempos.",
+    "Editar, descontar, borrar o crear la boleta de un trabajo también relee sólo ese trabajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "d4ea3c46c6d17db40363788ff561cbb26e1a7162d586683cb51a002d6e30cd26"
+    }
+  ]
+}

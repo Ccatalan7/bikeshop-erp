@@ -264,7 +264,14 @@ void main() {
     expect(service, isNot(contains('upsertBikeProfile(')));
     // Lo instalado lo escribe el servidor al terminar el trabajo, en la misma
     // transacción (ítem 4, 2026-09-28): la app no lo calcula ni lo envía.
-    expect(service, contains("'sync_job_installed_bike_facts_v1'"));
+    // Desde el 2026-12-06 lo pide la operación que escribe la ficha de la
+    // bici (`apply_job_bike_memory_v1`), en su misma transacción.
+    final memory = File(
+      'supabase/migrations/20261206093000_apply_job_bike_memory.sql',
+    ).readAsStringSync();
+    expect(service, contains("'apply_job_bike_memory_v1'"));
+    expect(service, contains("'p_apply_installed_facts'"));
+    expect(memory, contains('sync_job_installed_bike_facts_v1(p_job_id)'));
     expect(service, contains('result.installedBikeFacts'));
     expect(service, isNot(contains("source: 'job_completion'")));
     expect(service, isNot(contains('wheelInstalledFacts(')));

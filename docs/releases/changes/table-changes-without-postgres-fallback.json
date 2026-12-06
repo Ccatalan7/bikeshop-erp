@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "table-changes-without-postgres-fallback",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/tenant_table_changes.dart",
+      "sha256": "126ac86ef884be8370bb9288482c6044bbfc448d0b19110c9d67fc3b30e62e07"
+    }
+  ]
+}
