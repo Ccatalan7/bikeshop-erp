@@ -237,8 +237,8 @@ contenido (`siteStylesheet`; no como variables: sus `@container` salen del
 tema y una variable no puede ir en la condición). Los scripts del carro y del
 pago van como archivos de siempre. Portada 63,2 → 44,2 KB comprimidos, pago
 51,8 → 29,6, guías 43,0 → 24,9, carro 27,3 → 21,7, con el mismo CSS y JS en
-el mismo orden. (3) **hecho en el código el 2026-12-06, espera la palabra
-del dueño para publicarse**: el menú iba escrito dos veces, el ancho (5,3 KB
+el mismo orden. (3) **publicado el 2026-12-06** («Sí, publica»; Cloud Run
+`storefront-html-00149-qfl`): el menú iba escrito dos veces, el ancho (5,3 KB
 comprimidos) y la hoja del teléfono con sus 21 niveles (6,0 KB), con los
 mismos enlaces; el deflate no junta copias más lejanas que 32 KB, así que la
 segunda se pagaba entera. Los niveles pasan a un archivo del sitio nombrado

@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-06 — corrección — [rendimiento](paginas/rendimiento.md) y [estado](paginas/estado-y-pendientes.md#hecho): el
+  menú del teléfono una vez por sitio, publicado con «Sí, publica» (Cloud Run `storefront-html-00149-qfl`) y comprobado en vivo.
 - 2026-12-06 — corrección — [rendimiento](paginas/rendimiento.md), [rutas y navegación](paginas/rutas-y-navegacion.md)
   y [estado](paginas/estado-y-pendientes.md#depende-del-dueño): el menú del teléfono ya no va escrito en cada página.
   Sus 21 niveles, que repetían los enlaces del menú ancho, pasan a un archivo del sitio (`menu-levels`, `PhoneMenu`)

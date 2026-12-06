@@ -390,8 +390,9 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   contra los datos reales, en KB comprimidos: portada 42,9 → 37,6,
   `/productos` 26,2 → 21,0, guías 24,1 → 18,6, pago 28,8 → 23,1, carro
   21,1 → 15,5; el archivo pesa 4,7 y se baja una vez. Sus 21 niveles son los
-  de la tienda en vivo, idénticos salvo la marca de la página. Espera la
-  palabra del dueño para publicarse `[Repo 2026-12-06]`.
+  de la tienda en vivo, idénticos salvo la marca de la página `[Repo 2026-12-06]`.
+  Publicado el 2026-12-06 a las 06:46 de Chile con «Sí, publica» (Cloud Run
+  `storefront-html-00149-qfl`) `[Prod 2026-12-06]`.
 - **La página siguiente se adelanta (2026-11-28).** Cada página lleva un
   bloque `speculationrules` (`prefetch`, `moderate`): Chrome, Edge y los
   navegadores de Android hechos sobre ellos piden la página de un enlace
