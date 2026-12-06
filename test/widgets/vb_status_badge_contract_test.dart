@@ -6,10 +6,10 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
 import 'package:vinabike_erp/shared/widgets/vb_status_badge.dart';
 
-/// `E-01 VbStatusBadge` contract.
-///
-/// Design source: project `a0fa3196-6315-4b96-bde7-7cc801e7a74e`,
-/// `GUÍA GENERAL Viñabike - Componentes` (E-01, F-01, F-02, F-04).
+/// Contrato de `VbStatusBadge` en lo que no es aspecto: el estado siempre
+/// tiene texto, informa sin ejecutar, se anuncia al lector de pantalla y toma
+/// sus colores de los roles del tema. Medidas, letra y forma son libres
+/// (`CLAUDE.md` «El diseño del ERP: sin reglas de aspecto», 2026-12-06).
 void main() {
   Widget host({
     required Widget child,
@@ -35,65 +35,8 @@ void main() {
         .decoration as BoxDecoration;
   }
 
-  group('E-01 anatomía', () {
-    testWidgets('píldora r999, padding 3/9 y texto 9.5/600', (tester) async {
-      await tester.pumpWidget(
-        host(child: const VbStatusBadge(label: 'Común')),
-      );
-
-      expect(VbStatusBadge.radius, 999);
-      expect(
-        VbStatusBadge.padding,
-        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      );
-
-      final decoration = decorationOf(tester);
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(VbStatusBadge.radius),
-      );
-
-      final padding = tester.widget<Padding>(
-        find
-            .descendant(
-              of: find.byType(VbStatusBadge),
-              matching: find.byType(Padding),
-            )
-            .first,
-      );
-      expect(padding.padding, VbStatusBadge.padding);
-
-      final text = tester.widget<Text>(find.text('Común'));
-      expect(text.style!.fontSize, 9.5);
-      expect(text.style!.fontWeight, FontWeight.w600);
-    });
-
-    testWidgets('denso baja a 8.5 con el mismo texto', (tester) async {
-      await tester.pumpWidget(
-        host(child: const VbStatusBadge(label: 'Común', dense: true)),
-      );
-      final text = tester.widget<Text>(find.text('Común'));
-      expect(text.style!.fontSize, 8.5);
-      expect(text.style!.fontWeight, FontWeight.w600);
-    });
-
-    testWidgets('sin sombra y con hairline de 1', (tester) async {
-      await tester.pumpWidget(
-        host(child: const VbStatusBadge(label: 'Común')),
-      );
-      final decoration = decorationOf(tester);
-      expect(decoration.boxShadow, anyOf(isNull, isEmpty));
-      expect((decoration.border! as Border).top.width, 1);
-    });
-
-    testWidgets('no aplica mayúsculas al texto', (tester) async {
-      await tester.pumpWidget(
-        host(child: const VbStatusBadge(label: 'Personalizado para Móvil')),
-      );
-      expect(find.text('Personalizado para Móvil'), findsOneWidget);
-    });
-
-    testWidgets('E-01 exige texto: el label vacío es un error', (tester) async {
+  group('el estado siempre tiene texto', () {
+    testWidgets('el label vacío es un error', (tester) async {
       expect(() => VbStatusBadge(label: ''), throwsAssertionError);
     });
 
@@ -104,7 +47,7 @@ void main() {
     });
   });
 
-  group('E-01 informa, no ejecuta', () {
+  group('informa, no ejecuta', () {
     testWidgets('no expone gesto ni acción de tap', (tester) async {
       await tester.pumpWidget(
         host(child: const VbStatusBadge(label: 'Común')),
@@ -159,26 +102,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('el icono decorativo usa la misma tinta que el texto',
-        (tester) async {
-      await tester.pumpWidget(
-        host(
-          child: const VbStatusBadge(
-            label: 'Heredado',
-            icon: Icons.link_rounded,
-          ),
-        ),
-      );
-      final context = tester.element(find.byType(VbStatusBadge));
-      final roles = VinabikeThemeRoles.of(context);
-      final icon = tester.widget<Icon>(find.byIcon(Icons.link_rounded));
-      expect(icon.color, roles.neutral.onContainer);
-      expect(
-        icon.color,
-        tester.widget<Text>(find.text('Heredado')).style!.color,
-      );
-    });
-
     testWidgets('semanticLabel enriquece sin cambiar el texto visible',
         (tester) async {
       final handle = tester.ensureSemantics();
@@ -199,7 +122,7 @@ void main() {
     });
   });
 
-  group('E-01 tonos desde roles · 6 presets × 2 brightness', () {
+  group('colores desde los roles del tema · 6 presets × 2 brightness', () {
     testWidgets('cada tono resuelve fondo, borde y tinta desde su rol',
         (tester) async {
       const cases = <VbStatusTone, String>{

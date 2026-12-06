@@ -13,10 +13,8 @@ class VbSubTab<T> {
 
 /// `T-04 VbSubTabs` — the universal owner for navigating between sets.
 ///
-/// Design source: project `a0fa3196-6315-4b96-bde7-7cc801e7a74e`,
-/// `GUÍA GENERAL Viñabike - Componentes` `T-04`, published through
-/// `Website Builder Responsive Authoring` `handoff-t10/spec.json`
-/// `subtabs_anatomy`:
+/// Current anatomy (free to change: `CLAUDE.md` «El diseño del ERP: sin
+/// reglas de aspecto»):
 ///
 /// > alto 32 (40 comfortable), subrayado accent 2 px sobre el hairline,
 /// > label 12/600, sin fondos por tab, sin cápsulas, sin íconos

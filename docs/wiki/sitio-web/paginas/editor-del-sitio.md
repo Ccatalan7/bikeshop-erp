@@ -430,9 +430,9 @@ de carrusel a portada partida. El dueño no había pedido cambios de aspecto
 las 02:06, guardada como «Portada: vuelve la de antes». El código se deshizo
 en b9af0495, y en eaea9861 volvió sólo el grid de productos, que el dueño pidió
 de vuelta. El carrito y el checkout nuevos siguen en vivo mientras el dueño
-los revisa. Regla en `.github/GUI_DESIGN_PRINCIPLES.md` «El sitio público no
-pasa por Design»: un cambio de aspecto que no se pidió se muestra antes y se
-publica pieza por pieza `[Prod 2026-10-24]`.
+los revisa. Desde entonces, un cambio de aspecto que no se pidió se muestra
+antes y se publica pieza por pieza `[Dueño]` `[Prod 2026-10-24]`; hoy lo dice
+`CLAUDE.md`: lo visible se propone primero en un lienzo de Claude Design.
 
 **Vista HTML (desde el 2026-10-07).** Es el lienzo con que abre el editor en
 macOS y en el ERP web desde el 2026-10-07, y en Android desde el 2026-10-08

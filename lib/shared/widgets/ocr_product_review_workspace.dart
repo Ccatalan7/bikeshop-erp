@@ -582,8 +582,8 @@ class _EmptyWorkspace extends StatelessWidget {
 }
 
 /// T-01/T-03 batch and disclosure, F-04 spacing, F-06 touch density.
-/// Values read from the canonical DesignSync component guide (cached tool result
-/// c430e08f/.../bkyc7j0gj.txt). No feature palette or independent field family.
+/// Current values, free to change. No feature palette or independent field
+/// family: colors come from the theme roles.
 class _SkuCell extends StatelessWidget {
   const _SkuCell({
     required this.line,

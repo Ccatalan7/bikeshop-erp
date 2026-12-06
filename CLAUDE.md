@@ -14,13 +14,11 @@ before the first command of a task, not to restate it.
 | Work | Read first |
 |---|---|
 | Supabase / database / SQL / pgTAP | `docs/development/AGENT_DATABASE_CONTRACT.md` |
-| Any UI or frontend | `.github/GUI_DESIGN_PRINCIPLES.md` |
-| Mobile, tablet, compact, adaptive, responsive UI | the GUI guide **and** `.github/GUI_MOBILE_DESIGN_PRINCIPLES.md` |
+| Any UI or frontend, phone and tablet included: **cómo se ve el ERP** | la sección «El diseño del ERP: sin reglas de aspecto» de abajo — no hay guías de UI |
 | Business-workflow UI | `docs/architecture/canonical-ui-surfaces.md`, and update its registry when a surface changes |
 | **Probar la app** (sesión de debug, clics, lectura de pantalla, capturas) | `docs/development/AGENT_VISUAL_WORKFLOW.md` — es el procedimiento; el runbook macOS es la referencia de cada herramienta |
 | Running, clicking and screenshotting the app | `docs/development/AGENT_MACOS_APP_CONTROL.md` |
-| Palettes, light/dark, semantic roles | `docs/architecture/appearance-palette-contract.md` |
-| **Cómo se ve el ERP** (colores, medidas, componentes) | la sección «El diseño del ERP es abierto» de abajo |
+| Light/dark and theme roles | `lib/shared/themes/` (el código es el dueño; el tema se puede rehacer) |
 | Duplicados, matching de catálogo, «¿ya existe este producto?» | `docs/architecture/product-identity-matching-contract.md` |
 | **Compatibilidad de partes** («¿calza?», estándares de bicicleta, fichas y motor de compatibilidad) | `docs/wiki/compatibilidad/index.md` y la skill `compatibilidad` |
 | **Sitio web y su editor** (vinabike.cl, tienda, editor del sitio, SEO, checkout, portal, Merchant, GA4, rendimiento) | `docs/wiki/sitio-web/index.md` y la skill `sitio-web` |
@@ -29,49 +27,54 @@ before the first command of a task, not to restate it.
 | **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |
 | Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |
 
-## El diseño del ERP es abierto (dueño, 2026-09-27)
+## El diseño del ERP: sin reglas de aspecto (dueño, 2026-12-06)
 
-«necesito que dejes abierto el diseño del ERP, no más guías que aseguran
-resultados outdated y horribles; los que estás creando con Design son mucho
-más modernos y bonitos» — el dueño, al ver una propuesta para la ficha del
-trabajo hecha en un lienzo de Claude Design.
+«todas las "reglas" antiguas de UI, sácalas TODAS» — el dueño, el mismo día
+que dijo «a mí en este momento no me gusta el UI del ERP. partió siendo
+diseñado por modelos de IA muy antiguos, y ha sido "refinado" de a poco, pero
+nunca me ha convencido. el UI de driver earnings y lifevault es mucho mejor…
+quiero que tengas libertad para crear».
 
-Corrige la regla anterior (valores sólo desde `GUÍA GENERAL Viñabike -
-Componentes` vía `DesignSync`, un único líder de diseño, compuerta de seis
-dimensiones por frame). Desde ese día el ERP sigue lo que el sitio público ya
-tenía desde el 2026-09-24:
+Corrige lo anterior. Ese día se borraron la guía general y la guía móvil de
+`.github/`, el contrato de paletas, el sistema universal de componentes, el
+contrato de traspaso de Design, el agente «líder de diseño», los scripts para
+comparar con Design y las pruebas que fijaban medidas de `GUÍA GENERAL
+Viñabike - Componentes`. Ningún documento, comentario, prueba ni pantalla
+existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
 
-- **El aspecto lo decide Claude, el agente que hace el trabajo:**
-  color, radio, sombra, borde, espaciado, tipografía, alto, contenedores y la
-  anatomía de cada control, y también la dirección visual y la composición.
-  No se leen de la guía ni con `DesignSync`, no se reportan como «ilegibles»,
-  nadie espera un `/design-login` y no hay compuerta por frame. La vara:
+- **El aspecto lo crea Claude:** color, letra, medidas, contenedores, anatomía
+  de cada control, composición y dirección visual, en escritorio, tableta y
+  teléfono. La vara la ponen las apps del dueño que sí le gustan, Driver
+  Earnings (`~/Dev/driverEarningsApp`) y LifeVault (`~/Dev/lifeVault`):
   moderno, serio y con personalidad; nunca anticuado ni «AI'ish».
-- **Proponer en un lienzo de Claude Design es bienvenido** (Artifact de tipo
-  Design) antes de un cambio grande: es lo que el dueño elogió. Se arma con
-  datos reales del negocio y después se construye en la app.
-- **Sigue valiendo el funcionamiento, no el aspecto:** retorno de navegación
-  (`ReturnNavigation.close`), el registro de superficies canónicas, estados,
-  palabras de taller, accesibilidad (contraste, foco, tamaño de toque),
-  teléfono y tableta, claro y oscuro. Los colores pasan por los roles del
-  tema (`lib/shared/themes/`, `docs/architecture/appearance-palette-contract.md`)
-  para que el oscuro funcione; cambiar el tema mismo para modernizarlo está
-  permitido. Un control compartido (`VbButton`, `VbStatusBadge`…) se mejora en
-  su dueño, no se copia suelto en un módulo.
-- **Se demuestra igual:** capturas reales de la app (escritorio y teléfono,
-  claro y oscuro) antes de darlo por listo.
+- **Lo que existe no es referencia de aspecto.** Si el dueño nombra una
+  pantalla («el gráfico del dashboard»), se toma qué muestra, no cómo se ve.
+  Una idea por gráfico: rechazó una barra que mezclaba gasto, ganancia y
+  pérdida («se confunde mucho») y, entre líneas y barras para ingresos y
+  gastos, pidió «hazlo de barras, sólo que más moderno».
+- **Lo visible se propone primero en un lienzo de Claude Design**, con datos
+  reales, abierto por Claude sin que lo pida. El código puede avanzar en
+  paralelo, pero no va delante del lienzo.
+- **Lo que no es aspecto y se mantiene**, porque evita fallas:
+  - el retorno de navegación: lo que se abre con `push` se cierra con
+    `ReturnNavigation.close` (guardia
+    `test/unit/navigation_return_contract_test.dart`);
+  - los colores pasan por los roles del tema (`lib/shared/themes/`) para que
+    el oscuro funcione; el tema mismo se puede rehacer entero;
+  - un control compartido (`VbButton`, `VbStatusBadge`…) se cambia en su
+    dueño y lo hereda todo el ERP, no se copia suelto;
+  - accesibilidad: contraste legible, foco visible, objetivo táctil de 48 en
+    pantallas táctiles, el estado nunca sólo por color, movimiento reducido;
+  - corrección: una búsqueda muestra lo que hay en el servidor, no un adelanto
+    en memoria; un comando no se manda dos veces; un error recuperable no
+    borra lo escrito; una línea no se funde con otra sin que la persona lo
+    pida.
+- **Se demuestra** con capturas reales de la app, escritorio y teléfono,
+  claro y oscuro, antes de darlo por listo.
 
-Las dos guías del repo (`.github/GUI_DESIGN_PRINCIPLES.md` y
-`.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`) quedan como contrato de
-funcionamiento; lo que prescriben del aspecto es historia, no regla. Tampoco
-son precedente los prompts antiguos, las capturas, los planes, los widgets
-existentes ni los tests de aspecto.
-
-El proyecto de Design `ERP Bikeshop UI Mockups`
-(`projectId = a0fa3196-6315-4b96-bde7-7cc801e7a74e`) queda como consulta
-opcional. Si se lee: `list_projects` devuelve `[]` por diseño y el id va
-explícito; el procedimiento está en
-`docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md`.
+`docs/architecture/canonical-ui-surfaces.md` sigue diciendo qué hace cada
+superficie de negocio y quién es su dueño; lo que diga de su aspecto no es
+regla.
 
 ## Lo mal hecho se arregla de raíz (dueño, 2026-12-04)
 

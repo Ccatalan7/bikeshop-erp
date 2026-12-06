@@ -4,9 +4,9 @@
 > **Historical business context; not UI authority.** This prompt may retain
 > useful purchase-planning behavior, but every visual, layout, navigation,
 > component, color, spacing, metric-card, modal/dialog/snackbar, responsive,
-> and platform recipe is superseded by
-> [`GUI_DESIGN_PRINCIPLES.md`](GUI_DESIGN_PRINCIPLES.md) and
-> [`GUI_MOBILE_DESIGN_PRINCIPLES.md`](GUI_MOBILE_DESIGN_PRINCIPLES.md). Do not
+> and platform recipe is superseded:
+> since 2026-12-06 there are no UI guides and the look is Claude's to create
+> (`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»). Do not
 > copy a competitor, screenshot, or old component. Choose inline, in-block,
 > pane, popover, sheet, blocking surface, or full route from the actual task;
 > none is an automatic module-wide pattern.

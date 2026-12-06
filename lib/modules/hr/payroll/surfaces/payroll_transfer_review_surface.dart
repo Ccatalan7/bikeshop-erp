@@ -662,9 +662,7 @@ class PayrollReviewTableHeader extends StatelessWidget {
 /// forcing a horizontal scroll. Rows that need judgement expand in place;
 /// the expansion is where the full evidence and controls live, so the table
 /// never hides mandatory work behind a modal.
-/// Las siete pistas de `7c` (proyecto `ERP Bikeshop UI Mockups`, página
-/// `Nóminas - Rediseño`, turno 7, frames `7c-ocr-{pacific,aubergine}`), leídas
-/// literales del archivo con `DesignSync`:
+/// Las siete pistas de la tabla de revisión:
 /// `26px 76px minmax(190px,1fr) 118px minmax(200px,1.1fr) 148px 84px`, gap 10,
 /// fila con padding `10 16`.
 const double reviewColCaret = 26;

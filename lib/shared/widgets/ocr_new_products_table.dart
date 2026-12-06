@@ -1,8 +1,7 @@
 part of 'ocr_product_review_workspace.dart';
 
 /// T-01 batch editing: one column definition owns both header and cells.
-/// I-01/S-06 use 34 px controls; F-04 supplies 12 px gutters. Values were
-/// read from the cached DesignSync GUÍA GENERAL (c430e08f/bkyc7j0gj.txt).
+/// Controls are 34 px with 12 px gutters (current values, free to change).
 class _NewProductsTable extends StatelessWidget {
   const _NewProductsTable(
       {required this.lines, required this.callbacks, required this.readOnly});

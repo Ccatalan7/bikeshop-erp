@@ -1095,10 +1095,8 @@ class _ReviewThumbnail extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback? onTap;
 
-  // DesignSync was unavailable in this task. These owner-requested review
-  // extents are explicitly unsourced until the component guide publishes an
-  // image-inspection token; the large comparison pop-over below does not depend on
-  // either value.
+  // Owner-requested review extents; the large comparison pop-over below does
+  // not depend on either value.
   static const double _compactExtent = 72;
   static const double _desktopExtent = 112;
 

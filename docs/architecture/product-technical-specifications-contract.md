@@ -542,10 +542,10 @@ reintentar; no habilita guardar un vacío ficticio.
 
 Desktop puede usar filas compactas y contexto lateral. Tablet y teléfono
 recomponen las mismas decisiones, sin perder datos, foco ni acceso a conflictos.
-Aplican las [reglas de formulario](../../.github/GUI_DESIGN_PRINCIPLES.md) y
-[guía móvil](../../.github/GUI_MOBILE_DESIGN_PRINCIPLES.md) como contrato de
-funcionamiento. El aspecto lo decide quien hace el trabajo (diseño abierto,
-2026-09-27); ya no se lee de DesignSync.
+El aspecto lo crea Claude, sin guías de UI (`CLAUDE.md`, «El diseño del ERP:
+sin reglas de aspecto», 2026-12-06); lo que sigue obligando es lo funcional:
+un error recuperable no borra lo escrito, foco visible, objetivo táctil de 48
+y el estado nunca sólo por color.
 
 **Cómo se lee la ficha (2026-10-01, tras «no entiendo nada» del dueño).**
 La ficha anterior era ilegible por cuatro causas:

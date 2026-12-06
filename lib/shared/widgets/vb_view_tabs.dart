@@ -17,8 +17,8 @@ class VbViewTab<T> {
 ///
 /// Nació en el encabezado de Correo (2026-11-06, «Para hoy 7 · Esperando 4»)
 /// y pasó acá cuando Marcas lo necesitó (2026-11-15): un conteo vive junto a su
-/// pestaña, no en un bloque de cifras sobre la lista
-/// (`.github/GUI_DESIGN_PRINCIPLES.md`, «Una propuesta parte del ERP vivo»).
+/// pestaña, no en un bloque de cifras sobre la lista (lo pidió el dueño,
+/// 2026-11-06).
 class VbViewTabs<T> extends StatelessWidget {
   const VbViewTabs({
     super.key,

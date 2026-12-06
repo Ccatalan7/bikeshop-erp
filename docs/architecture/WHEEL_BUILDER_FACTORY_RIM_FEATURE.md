@@ -299,7 +299,6 @@ final bikesData = [
 - `lib/scripts/seed_bikes_and_wheels.dart` (seed data)
 
 **Documentation:**
-- `.github/GUI_DESIGN_PRINCIPLES.md` (dropdown/overlay patterns)
 - `.github/copilot-instructions.md` (project guidelines)
 
 ---

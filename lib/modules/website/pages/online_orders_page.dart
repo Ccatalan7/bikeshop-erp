@@ -856,8 +856,8 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // A phone gets one scannable row per order, never the desktop table
-        // in horizontal scroll (GUI_MOBILE_DESIGN_PRINCIPLES, dueño
-        // 2026-10-13: «la UI móvil está tratada como la mierda»).
+        // in horizontal scroll (dueño, 2026-10-13: «la UI móvil está tratada
+        // como la mierda»).
         if (constraints.maxWidth < 600) {
           return _buildOrdersPhoneList(orders, testCount: testCount);
         }

@@ -408,8 +408,7 @@ sugerencia, sobre CC/CCO y sobre «Cerrar» respondieron `ok` y no pasó nada; u
 herramienta (toques de tipo touch) y no lo era: el clic de un mouse real se
 perdía igual. Las asas invisibles del campo nacían con una zona de
 `CopyableTextScope` del tamaño de la pantalla y ganaban la arena
-(`docs/architecture/universal-ui-component-system.md`, fila de
-`CopyableTextScope`). Si un toque válido no hace nada, se reproduce en una
+(`lib/shared/widgets/copyable_text_scope.dart`). Si un toque válido no hace nada, se reproduce en una
 prueba de widgets con la estructura real (el `CopyableTextScope.host` del
 armazón, `showDialog`, `TargetPlatformVariant.only(TargetPlatform.macOS)` y
 `kind: PointerDeviceKind.mouse`) y se mira quién gana con
@@ -909,69 +908,18 @@ se pulsa, no se reintenta `window` y no se rodea con `screencapture`. Lo que
 dibuja Flutter se prueba con `shot`; si de verdad hace falta ver una superficie
 nativa, se le dice al dueño qué permiso falta y para qué.
 
-## 3. Looking at Claude Design — never for values
+## 3. Claude Design
 
-> **Values come from `DesignSync`, not from this window.** Colour, radius,
-> shadow, border, spacing, font and height are read out of the Design file with
-> `DesignSync get_file`, which returns them literally. Reading them off a
-> capture, or estimating them, is prohibited — see
-> [`DESIGN_HANDOFF_SYNC_CONTRACT.md`](DESIGN_HANDOFF_SYNC_CONTRACT.md), which is
-> the norm this section is subordinate to.
+Since 2026-12-06 there are no UI rule documents (owner: «todas las "reglas"
+antiguas de UI, sácalas TODAS»): the ERP look is Claude's to create, and no
+value has to come from a Design file. The tools that read or compared Design
+frames (`design_window.sh`, `visual_compare.py` and the handoff contract) were
+retired that day. A visible change is still proposed first on a Claude Design
+canvas with real data and proven with real app screenshots; see `CLAUDE.md`,
+«El diseño del ERP: sin reglas de aspecto».
 
-This window is for exactly two jobs:
-
-1. **Seeing what the file API truncates.** A canvas page is capped at 256 KiB;
-   sections past the cut exist only here. Anything taken this way is marked
-   unsourced in the code until it can be read from a file.
-2. **Confirming a built result** against the design, the same way app
-   screenshots confirm a change.
-
-```bash
-scripts/dev/design_window.sh shot
-scripts/dev/design_window.sh scroll -8
-scripts/dev/design_window.sh pages       # page selector, then Esc to close
-```
-
-Design is a **window of the Claude app**, so it is raised by window name and
-captured by frame. Two absolutes:
-
-- **Never capture the full screen.** The desktop holds unrelated private
-  windows (mail, chats). Capture the Design window's frame only.
-- **Read-only.** Typing into Design's composer or sending a message is acting
-  on the owner's behalf and needs explicit permission each time.
-
-**The trap this section exists to prevent** (2026-07-30): an agent walked this
-window with `shot`/`scroll` to "see" a popover, then wrote a surface out of its
-own head — wrong shadow, wrong radius, and a shadow nested inside a clipping
-`Material` so it never painted at all. One `get_file` on the component guide
-returned the real ladder in seconds:
-`popover 0 6px 22px rgba(12,37,55,.13)`. Scrolling to look is slower *and*
-wrong.
-
-### Sending a prompt to Design (only with per-message permission)
-
-When the owner explicitly asks for a prompt to be typed and sent, paste it —
-never `osascript … keystroke` the body, which mangles anything non-ASCII.
-
-```bash
-printf '%s' "$(cat prompt.txt)" | \
-  __CF_USER_TEXT_ENCODING=0x1F6:0x8000100:0x8000100 pbcopy
-osascript -e 'tell application "System Events" to keystroke "v" using command down'
-```
-
-**The accent trap, with its real cause.** This account's
-`__CF_USER_TEXT_ENCODING` is `0x1F6:0x0:0x0` — the trailing `0x0` is
-**MacRoman**. `pbcopy` puts the correct UTF-8 bytes on the pasteboard but
-*declares* them MacRoman, so Design renders `CORRECCIÓN` as `CORRECCI√ìN` and
-`además` as `adem√°s`. `pbpaste` round-trips fine and hides the bug — the
-bytes were never wrong, only the declared flavour. Override the variable on
-the `pbcopy` call itself (`0x8000100` = UTF-8); exporting it later is too
-late. This cost a full round on 2026-07-30 and again on the T8 prompt.
-
-Two more things worth knowing: a long paste lands as a **"Pasted text"
-attachment chip**, not inline text — that is normal and Design reads it; and
-if a bad paste is already attached, remove it with the chip's `✕` before
-pasting again or the message goes out twice.
+Never type into Design's composer or send it a message: that acts on the
+owner's behalf and needs his explicit permission each time.
 
 ## 4. iOS Simulator — phone verification
 

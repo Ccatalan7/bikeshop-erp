@@ -4,8 +4,9 @@
 > **Historical product context; not UI authority.** Feature intent may remain
 > useful, but every wireframe, visual, navigation, component, color, spacing,
 > card/badge, modal/dialog/snackbar, responsive, and platform recipe below is
-> superseded by [`GUI_DESIGN_PRINCIPLES.md`](GUI_DESIGN_PRINCIPLES.md) and
-> [`GUI_MOBILE_DESIGN_PRINCIPLES.md`](GUI_MOBILE_DESIGN_PRINCIPLES.md). Do not
+> superseded:
+> since 2026-12-06 there are no UI guides and the look is Claude's to create
+> (`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»). Do not
 > copy the historical mockups or palette. Inspect current iOS and Android hosts
 > and choose inline, in-block, pane, popover, sheet, blocking surface, or full
 > route from task evidence; none is an automatic app-wide pattern.

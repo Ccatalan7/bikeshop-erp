@@ -5,26 +5,21 @@ import 'package:flutter/material.dart';
 
 import '../themes/vinabike_theme_roles.dart';
 
-/// **X-01 · `VbSurfaceState`, rama `loading`** — el esqueleto del kit
-/// compartido (`GUÍA GENERAL Viñabike · Componentes`, sección *09 Estados de
-/// superficie*: «Seis estados obligatorios por superficie. Una pantalla sin
-/// ellos no está terminada»).
+/// **`VbSurfaceState`, rama `loading`** — el esqueleto de carga compartido.
 ///
 /// **Qué resuelve.** Un `CircularProgressIndicator` centrado no ocupa el sitio
 /// de nada, así que al llegar los datos la pantalla se reconstruye entera y el
 /// control de decisión **salta**. `X-01` dibuja la silueta de lo que viene, en
 /// su posición final.
 ///
-/// **Geometría y movimiento leídos del archivo de Design con `DesignSync`, no
-/// estimados:** barra de texto `h 11` (fila) y `h 8` (rótulo de cabecera),
+/// **Geometría y movimiento actuales** (libres de cambiar: `CLAUDE.md` «El
+/// diseño del ERP: sin reglas de aspecto»): barra de texto `h 11` (fila) y `h 8` (rótulo de cabecera),
 /// `radius 4`; bloque de avatar `26×26` con `radius 7`; barrido de
 /// `linear-gradient(90deg, base, alto, base)` con tile de `300 px` y
 /// `1,1 s linear infinite`.
 ///
-/// **El color no se escribe acá.** El par `#EEF1F4 / #F7F8FA` de la guía son
-/// los roles `neutral.container` y `surfaceContainerLow`; pegarlos literales
-/// congelaría el modo claro dentro del widget, que es lo que la primera regla
-/// de la guía prohíbe (`PROHIBIDO EL HEX LITERAL EN CUALQUIER WIDGET`).
+/// **El color no se escribe acá:** sale de los roles `neutral.container` y
+/// `surfaceContainerLow`, para que el modo oscuro funcione.
 ///
 /// **Lo que este archivo NO trae, y por qué.** `X-01` define seis estados. La
 /// respuesta de `get_file` sobre la guía llega cortada en **262.144 B exactos
@@ -46,7 +41,7 @@ class VbSkeleton extends StatefulWidget {
   })  : _radius = barRadius,
         assert(height > 0);
 
-  /// Bloque cuadrado — el avatar de la fila en el ejemplo de la guía.
+  /// Bloque cuadrado, por ejemplo el avatar de una fila.
   const VbSkeleton.block({
     super.key,
     required double size,
@@ -75,11 +70,7 @@ class VbSkeleton extends StatefulWidget {
 
   /// Guía: `animation: vbShim 1.1s linear infinite`.
   ///
-  /// El frame `5k` anota «sin pulso agresivo: 1,4 s de fundido suave». Los dos
-  /// valores se leyeron con `DesignSync` y **no coinciden**. Manda el dueño del
-  /// componente compartido —la guía— porque `5k` lo compone, no lo define; la
-  /// divergencia queda declarada en el handoff en vez de resolverse en
-  /// silencio. Lo que sí cumplen los dos: es un barrido, nunca un pulso.
+  /// Es un barrido, nunca un pulso agresivo.
   static const Duration sweepPeriod = Duration(milliseconds: 1100);
 
   final double? width;

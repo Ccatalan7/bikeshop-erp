@@ -18,7 +18,7 @@ revisado: 2026-10-03
 | `docs/runbooks/ONLINE_ORDER_OPERATIONS.md` | pedidos online: evidencias, Mercado Pago, boleta, reserva de stock, correcciones, correos, Merchant |
 | `docs/development/WEB_PREVIEW.md` | cómo ver la tienda en un navegador real (`scripts/dev/web_preview.sh`) |
 | `.github/copilot-instructions.md` | «Public Store Quality Bar», «Public Store Performance & Freshness Doctrine», «HTML-first storefront evolution is allowed», «EDITOR ARCHITECTURE» |
-| `.github/GUI_DESIGN_PRINCIPLES.md` | «El sitio público no pasa por Design» (2026-09-24) y «El diseño del ERP es abierto» (2026-09-27) |
+| `CLAUDE.md` | «El diseño del ERP: sin reglas de aspecto» (2026-12-06): no hay guías de UI; ese día se borró `.github/GUI_DESIGN_PRINCIPLES.md`, que traía «El sitio público no pasa por Design» (2026-09-24) y «El diseño del ERP es abierto» (2026-09-27) |
 | `docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md` | el manual para el operador (el que abre el botón de ayuda del panel del sitio) |
 
 ## Historia (se leen para entender por qué)

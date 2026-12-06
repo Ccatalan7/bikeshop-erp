@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Guards the return contract documented in
-/// `.github/GUI_DESIGN_PRINCIPLES.md` section 6.
+/// Guards the return contract stated in `AGENTS.md` and `CLAUDE.md`
+/// («El diseño del ERP: sin reglas de aspecto»): it is behavior, not look.
 ///
 /// A routed detail is reachable from its own list, a dashboard card, a search
 /// result, a related record or another module. Closing it with

@@ -7,11 +7,10 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
 import 'package:vinabike_erp/shared/widgets/vb_segmented.dart';
 
-/// `S-04 VbSegmented` contract.
-///
-/// Design source: project `a0fa3196-6315-4b96-bde7-7cc801e7a74e`,
-/// `GUÍA GENERAL Viñabike - Componentes` (S-04, F-02, F-04, F-05, F-06, A-01),
-/// consumed through `Website Builder Responsive Authoring` t10/t11.
+/// Contrato de `VbSegmented` en lo que no es aspecto: objetivo táctil,
+/// selección con puntero y teclado, deshabilitados con su razón, semántica,
+/// movimiento reducido y colores desde los roles del tema. Medidas, radios y
+/// trazos son libres (`CLAUDE.md` «El diseño del ERP: sin reglas de aspecto»).
 void main() {
   Widget host({
     required Widget child,
@@ -63,20 +62,7 @@ void main() {
     return sized.height!;
   }
 
-  group('S-04 geometría', () {
-    testWidgets('compact 28 sobre un host de puntero >= 900', (tester) async {
-      await tester.pumpWidget(
-        host(
-          child: VbSegmented<String>(
-            options: viewportOptions(),
-            value: 'desktop',
-            onChanged: (_) {},
-          ),
-        ),
-      );
-      expect(trackHeight(tester), 28);
-    });
-
+  group('objetivo táctil y densidad', () {
     testWidgets('touch 48 bajo 900 px lógicos, sin preguntar preferencia',
         (tester) async {
       await tester.pumpWidget(
@@ -89,13 +75,23 @@ void main() {
           ),
         ),
       );
-      expect(trackHeight(tester), 48);
+      expect(trackHeight(tester), greaterThanOrEqualTo(48));
     });
 
     testWidgets('la densidad la decide el host, no el ancho de la caja local',
         (tester) async {
       // A 420 px inspector pane on a 1440 px desktop is a narrow box on a
-      // pointer host. `F-06` speaks about logical viewport width.
+      // pointer host: it keeps the desktop density.
+      await tester.pumpWidget(
+        host(
+          child: VbSegmented<String>(
+            options: viewportOptions(),
+            value: 'desktop',
+            onChanged: (_) {},
+          ),
+        ),
+      );
+      final desktop = trackHeight(tester);
       await tester.pumpWidget(
         host(
           child: SizedBox(
@@ -108,39 +104,10 @@ void main() {
           ),
         ),
       );
-      expect(trackHeight(tester), 28);
+      expect(trackHeight(tester), desktop);
     });
 
-    testWidgets('radios y trazo salen de F-04', (tester) async {
-      await tester.pumpWidget(
-        host(
-          child: VbSegmented<String>(
-            options: viewportOptions(),
-            value: 'desktop',
-            onChanged: (_) {},
-          ),
-        ),
-      );
-      expect(VbSegmentedMetrics.trackRadius, 6);
-      expect(VbSegmentedMetrics.segmentRadius, 4);
-      expect(VbSegmentedMetrics.focusRingWidth, 3);
-      expect(VbSegmentedMetrics.hairline, 1);
-
-      // `F-05`: una superficie dentro de otra no gana sombra.
-      final containers = tester.widgetList<AnimatedContainer>(
-        find.descendant(
-          of: find.byType(VbSegmented<String>),
-          matching: find.byType(AnimatedContainer),
-        ),
-      );
-      expect(containers, isNotEmpty);
-      for (final container in containers) {
-        final decoration = container.decoration as BoxDecoration?;
-        expect(decoration?.boxShadow, anyOf(isNull, isEmpty));
-      }
-    });
-
-    testWidgets('S-04 rechaza conjuntos fuera de 2–4 opciones', (tester) async {
+    testWidgets('rechaza conjuntos fuera de 2–4 opciones', (tester) async {
       expect(
         () => VbSegmented<String>(
           options: const [VbSegmentedOption<String>(value: 'a', label: 'A')],
@@ -152,7 +119,7 @@ void main() {
     });
   });
 
-  group('S-04 selección con puntero', () {
+  group('selección con puntero', () {
     testWidgets('tocar un segmento habilitado emite su valor', (tester) async {
       final emitted = <String>[];
       await tester.pumpWidget(
@@ -206,7 +173,7 @@ void main() {
     });
   });
 
-  group('S-04 teclado', () {
+  group('teclado', () {
     Future<void> pumpFocused(
       WidgetTester tester,
       List<String> emitted, {
@@ -330,7 +297,7 @@ void main() {
     });
   });
 
-  group('S-04 grupo deshabilitado', () {
+  group('grupo deshabilitado', () {
     const groupReason =
         'Selecciona un bloque para elegir la vista que quieres editar.';
 
@@ -451,7 +418,7 @@ void main() {
     });
   });
 
-  group('S-04 estado y semántica', () {
+  group('estado y semántica', () {
     testWidgets('el foco pinta el anillo desde VinabikeThemeRoles.focusRing',
         (tester) async {
       await tester.pumpWidget(
@@ -520,8 +487,7 @@ void main() {
       expect(find.byType(Tooltip), findsNothing);
     });
 
-    testWidgets('S-04 exige razón para un segmento deshabilitado',
-        (tester) async {
+    testWidgets('exige razón para un segmento deshabilitado', (tester) async {
       expect(
         () => VbSegmentedOption<String>(
           value: 'x',
@@ -615,7 +581,7 @@ void main() {
     });
   });
 
-  group('S-04 matriz de roles · 6 presets × 2 brightness', () {
+  group('matriz de roles · 6 presets × 2 brightness', () {
     testWidgets('la pista y el texto salen siempre de roles resueltos',
         (tester) async {
       for (final preset in AppearancePresets.all) {

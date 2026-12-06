@@ -4,10 +4,9 @@ import '../themes/vinabike_theme_roles.dart';
 
 /// **`A-02 · Icon button`, variante SOBRE SURFACE** — dueño único.
 ///
-/// Leído de `GUÍA GENERAL Viñabike - Componentes` (proyecto
-/// `ERP Bikeshop UI Mockups`, ficha `A-02`): **«SOBRE SURFACE — 28 / r6,
-/// glifo 16»**, con sus cinco muestras «default · hover · focus · pressed ·
-/// disabled». La variante sobre shell (32 / r7) vive en [VbShellIconButton];
+/// Medidas actuales: 28 de lado, radio 6, glifo 16, con sus estados
+/// «default · hover · focus · pressed · disabled» (libres de cambiar:
+/// `CLAUDE.md` «El diseño del ERP: sin reglas de aspecto»). La variante sobre shell (32 / r7) vive en [VbShellIconButton];
 /// ésta es la que va dentro de un panel, una hoja o un visor.
 ///
 /// Las muestras de la ficha se atan a roles en vez de pegar el hex:

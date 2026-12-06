@@ -124,7 +124,7 @@ registrada: el camino normal es el control o su servicio, y la prueba se hace
 6. **La marca viene del editor, no del código.** Colores, fuentes, logo, textos
    y contacto salen de `website_settings` y de las páginas; el mismo código sirve
    a otra empresa (multi-tenant). Nada de literales de Viñabike en la tienda
-   `[Repo: GUI_DESIGN_PRINCIPLES.md «El sitio público no pasa por Design»]`.
+   `[Dueño]` `[Repo: website-editor-contract.md]`.
 7. **Cada consulta filtra por empresa** (`tenant_id`), y lo que un visitante sin
    cuenta puede leer está acotado a columnas y funciones públicas
    ([seguridad](seguridad.md)).

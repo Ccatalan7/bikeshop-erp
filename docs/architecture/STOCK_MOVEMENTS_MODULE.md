@@ -16,10 +16,8 @@ Its business capabilities and data contracts remain useful, but any literal
 color, badge, chip, icon, dialog, panel width, table width, or navigation
 primitive described historically is non-authoritative.
 
-Current UI work must follow
-[the general GUI guide](../../.github/GUI_DESIGN_PRINCIPLES.md) and, for phone,
-tablet, compact, adaptive, or responsive work,
-[the mobile GUI guide](../../.github/GUI_MOBILE_DESIGN_PRINCIPLES.md).
+There are no UI guides since 2026-12-06: the look is Claude's to create
+(`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»).
 Select the composition from the operator's task, information relationship,
 available space, and input capabilities. A long list is evidence to evaluate
 context-preserving list-detail interaction, not an instruction to install a

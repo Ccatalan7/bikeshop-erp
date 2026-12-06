@@ -10,8 +10,7 @@ import '../services/mail_recipient_directory.dart';
 /// clientes y a quién ya se le escribió (`MailRecipientDirectory`).
 ///
 /// Las sugerencias son filas debajo del campo, en su sitio, y no un menú
-/// flotante (`.github/GUI_DESIGN_PRINCIPLES.md`, «Elegir no abre un bloque
-/// flotante»). Flechas para moverse, Enter o Tab para elegir, Esc para
+/// flotante. Flechas para moverse, Enter o Tab para elegir, Esc para
 /// cerrarlas; con el mouse o el dedo, se toca la fila. Elegir deja
 /// «dirección, » con el cursor listo para la siguiente.
 class MailRecipientField extends StatefulWidget {

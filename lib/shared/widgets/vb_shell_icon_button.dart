@@ -9,10 +9,9 @@ import 'workspace_shell_scope.dart';
 /// el target táctil invisible de 48 px. Si otro host táctil necesita `A-02`,
 /// debe usar el owner adaptativo correspondiente en vez de reutilizar éste.
 ///
-/// Leído de `GUÍA GENERAL Viñabike - Componentes` (proyecto
-/// `ERP Bikeshop UI Mockups`): «SOBRE SURFACE — 28 / r6, glifo 16» y
-/// **«SOBRE SHELL — 32 / r7»**. Regla dura de la ficha: **«Siempre tooltip +
-/// semanticLabel; un icon button sin label accesible no pasa el test»**.
+/// Medidas actuales: sobre una superficie 28 / radio 6 / glifo 16, y sobre
+/// el cromo 32 / radio 7 (libres de cambiar). Lo que no es aspecto: **siempre
+/// tooltip + semanticLabel; un icon button sin label accesible no pasa**.
 ///
 /// Existe porque las acciones del chrome venían cada una con su propia caja
 /// (32 / 28 / 26) y su propio glifo (16 / 18 / 20). Mezcladas en 200 px, eso es

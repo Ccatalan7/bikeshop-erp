@@ -91,12 +91,30 @@ void main() {
       isTrue,
     );
     for (final reviewer in const [
-      'ui-design-lead',
       'logic-cross-reviewer',
       'ui-cross-reviewer',
     ]) {
       expect(File('.claude/agents/$reviewer.md').existsSync(), isTrue);
     }
+    // 2026-12-06 · decisión del dueño: «todas las "reglas" antiguas de UI,
+    // sácalas TODAS». El aspecto lo crea Claude (CLAUDE.md «El diseño del
+    // ERP: sin reglas de aspecto»); esto impide que una guía vieja vuelva.
+    for (final retired in const [
+      '.github/GUI_DESIGN_PRINCIPLES.md',
+      '.github/GUI_MOBILE_DESIGN_PRINCIPLES.md',
+      'docs/architecture/universal-ui-component-system.md',
+      'docs/architecture/appearance-palette-contract.md',
+      'docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md',
+      '.claude/agents/ui-design-lead.md',
+      'scripts/dev/design_window.sh',
+      'scripts/dev/visual_compare.py',
+    ]) {
+      expect(File(retired).existsSync(), isFalse, reason: retired);
+    }
+    expect(
+      File('CLAUDE.md').readAsStringSync(),
+      contains('El diseño del ERP: sin reglas de aspecto'),
+    );
     // 2026-12-06 · decisión del dueño: «Voy a seguir usando exclusivamente
     // Claude… que tú puedas hacer de todo y sin preguntarle a nadie». Se
     // retiraron el reparto con Codex, el diagnóstico doble y la skill
@@ -122,7 +140,6 @@ void main() {
       '.claude/hooks/session-context.sh',
       '.claude/agents/logic-cross-reviewer.md',
       '.claude/agents/ui-cross-reviewer.md',
-      '.claude/agents/ui-design-lead.md',
     ]) {
       final text = File(path).readAsStringSync();
       for (final stale in const [

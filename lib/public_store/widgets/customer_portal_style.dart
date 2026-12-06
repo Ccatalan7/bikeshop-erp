@@ -6,9 +6,7 @@ import '../theme/public_store_surface_theme.dart';
 
 /// Lenguaje visual del portal de clientes (`/cuenta`), dirección «Sendero».
 ///
-/// El sitio público queda a criterio del agente
-/// (`.github/GUI_DESIGN_PRINCIPLES.md` «El sitio público no pasa por Design»),
-/// pero la marca es del editor: todo color, fuente y foto sale del tema del
+/// El sitio público queda a criterio del agente, pero la marca es del editor: todo color, fuente y foto sale del tema del
 /// sitio ([PublicStoreSurfaceTheme], [WebsiteResolvedTheme]), así el portal
 /// sigue lo que el dueño elige y sirve igual a otra tienda.
 ///

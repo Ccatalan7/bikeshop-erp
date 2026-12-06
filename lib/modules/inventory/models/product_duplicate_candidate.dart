@@ -47,9 +47,9 @@ enum ProductDuplicateMatchTier {
 ///
 /// The score zoo this class used to expose (`keywordScore`, `semanticScore`,
 /// `imageScore`, `metadataScore`, `aiTypeScore`…) is gone deliberately. Those
-/// numbers were rendered as `61%` next to a product name, which the GUI guide
-/// forbids — *«nunca un número que finge ser una medición»* — and which invited
-/// approving a suggestion by threshold. What the operator needs is the reason,
+/// numbers were rendered as `61%` next to a product name: a number that
+/// pretends to be a measurement, which invited approving a suggestion by
+/// threshold. What the operator needs is the reason,
 /// and what the code needs is one ordering value that is never displayed.
 class ProductDuplicateCandidate {
   const ProductDuplicateCandidate({

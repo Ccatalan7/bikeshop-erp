@@ -3977,8 +3977,8 @@ const Curve _briefingDisclosureCurve = Cubic(0.22, 1, 0.36, 1);
 /// The visible, labelled disclosure affordance.
 ///
 /// It is deliberately not a second tap target: the whole row owns the gesture.
-/// `GUI_MOBILE_DESIGN_PRINCIPLES.md` requires that the label describe what
-/// opens, because "an unlabelled chevron is not enough".
+/// The label describes what opens, because an unlabelled chevron is not
+/// enough for a screen reader.
 ///
 /// No `Tooltip` here, and that is a measured exception rather than an
 /// oversight: `Tooltip` mounts an `OverlayPortal`, this file already composes
@@ -4043,10 +4043,10 @@ class _ActivityDisclosureIndicator extends StatelessWidget {
 /// In-place disclosure body.
 ///
 /// Design `T-03 VbRowDisclosure`: opens in place, indented to the content,
-/// no shadow. It carries the sunken surface layer rather than the guide's
-/// `surfaceSelected`, because `appearance-palette-contract.md` keeps selected,
-/// expanded and applied as separate meanings and this list has no selection —
-/// which is also why there is no selected-row bar.
+/// no shadow. It carries the sunken surface layer rather than
+/// `surfaceSelected`, because selected, expanded and applied are separate
+/// meanings and this list has no selection — which is also why there is no
+/// selected-row bar.
 class _ActivityDetailBody extends StatelessWidget {
   const _ActivityDetailBody({required this.detail, required this.onOpen});
 
@@ -4898,9 +4898,8 @@ class _ActivityDetailField {
 
 /// Contents of an activity row disclosure: context plus one explicit action.
 ///
-/// Design `GUÍA GENERAL Viñabike - Componentes` · `T-03 VbRowDisclosure`:
-/// "Contiene contexto y enlaces, no un formulario". Anything that needs fields
-/// belongs in a side sheet, not here.
+/// It holds context and links, not a form: anything that needs fields belongs
+/// in its own surface, not here.
 class _ActivityDetail {
   const _ActivityDetail({
     required this.noun,

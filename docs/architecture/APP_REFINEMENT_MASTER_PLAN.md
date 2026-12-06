@@ -251,11 +251,9 @@ contrato y no debe exponerse como la nueva solución de producto.
 
 ## 10. Documentos relacionados
 
-- `.github/GUI_DESIGN_PRINCIPLES.md`
-- `.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`
+- `CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto» (2026-12-06: no
+  hay guías de UI; el aspecto lo crea Claude)
 - `docs/development/AGENT_VISUAL_WORKFLOW.md`
-- `docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md`
-- `docs/architecture/universal-ui-component-system.md`
 - `docs/architecture/canonical-ui-surfaces.md`
 - `docs/architecture/async-data-loading-contract.md`
 - `docs/development/AGENT_DATABASE_CONTRACT.md`

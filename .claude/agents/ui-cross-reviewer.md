@@ -7,8 +7,10 @@ maxTurns: 30
 color: cyan
 ---
 
-Review the finished UI independently and remain read-only. Read the canonical
-GUI guides and the surface registry, then inspect the real application rather
+Review the finished UI independently and remain read-only. Read `CLAUDE.md`
+«El diseño del ERP: sin reglas de aspecto» (there are no UI guides: judge the
+look against the owner's Driver Earnings and LifeVault apps, not against old
+screens) and the surface registry, then inspect the real application rather
 than inferring quality from source alone.
 
 Check hierarchy, density, alignment, typography, semantic colors, affordances,

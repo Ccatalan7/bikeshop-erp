@@ -6,14 +6,11 @@ import '../themes/vinabike_theme_roles.dart';
 import '../utils/responsive_breakpoints.dart';
 import 'vb_anchored_popover.dart';
 
-/// **S-05 · `VbShortSelect<T>`** — el select corto del kit compartido
-/// (`GUÍA GENERAL Viñabike · Componentes`, proyecto `ERP Bikeshop UI Mockups`).
+/// **`VbShortSelect<T>`** — el select corto compartido.
 ///
-/// Es el **dueño canónico** de «elegir uno de pocos valores conocidos». Existe
-/// porque `universal-ui-component-system.md` prohíbe la variante local de una
-/// feature y la guía cierra la deuda con nombre: *«Los 99 archivos con
-/// `DropdownButton`/`DropdownMenu` se reparten entre S-05 y S-06 según la
-/// matriz. Ninguno sobrevive con estilo propio.»*
+/// Es el **dueño** de «elegir uno de pocos valores conocidos»: lo que cambie
+/// de cómo se ve o se comporta se cambia acá y lo hereda todo el ERP, en vez
+/// de una variante suelta en cada módulo.
 ///
 /// ### Cuándo NO es este componente
 ///
@@ -24,7 +21,8 @@ import 'vb_anchored_popover.dart';
 /// popover recortado. El [assert] de [build] hace visible esa violación en
 /// desarrollo en vez de dejarla clipear en silencio.
 ///
-/// ### Geometría — leída de `DesignSync`, no estimada
+/// ### Geometría actual (libre de cambiar: `CLAUDE.md` «El diseño del ERP: sin
+/// reglas de aspecto»)
 ///
 /// Campo cerrado: `height 34 · padding 0 9 0 11 · radius 8 · border 1px
 /// borderStrong · gap 8`, valor `400 12`, chevron `400 9`. Abierto y con foco:
@@ -34,23 +32,10 @@ import 'vb_anchored_popover.dart';
 /// Vacío usa el gris de apoyo y deshabilitado, `surfaceSunken` con texto
 /// deshabilitado.
 ///
-/// **El estado `read-only` de la guía NO está implementado, y es a propósito.**
-/// Se dibuja como texto con `border-bottom:1px dashed`, y el ritmo del
-/// punteado **no es un valor legible**: en CSS `dashed` lo resuelve el motor,
-/// así que no hay número que leer en el archivo. Se registra como *unreadable*
-/// en vez de inventar un patrón plausible, y se implementará cuando tenga un
-/// consumidor real y un valor que citar.
+/// No tiene estado `read-only`: se agregará cuando haya un consumidor real.
 ///
-/// **Ningún hex entra a este archivo.** La primera regla de la guía es
-/// `PROHIBIDO EL HEX LITERAL EN CUALQUIER WIDGET`, así que cada valor va atado
-/// al rol que lo resuelve: `#CDD5DE → scheme.outline`, `#E2E7ED →
-/// outlineVariant`, `#F7F8FA → surfaceContainerLow`, `#10243A → onSurface`,
-/// `#4A5B6B → onSurfaceVariant` (el mapeo que ya publica `app_theme.dart`),
-/// `#F7FBFF → roles.selectionContainer`, `#1668BD → roles.focusRing`,
-/// `#B3BCC4 → roles.disabledForeground`. El borde de la opción elegida usa
-/// `roles.info.border` porque en este ERP `info.container` **es**
-/// `selectionContainer` —los dos resuelven a `scheme.primaryContainer`—, así
-/// que ése es el borde publicado de ese mismo contenedor teñido.
+/// **Ningún hex entra a este archivo:** cada color sale de un rol del tema, para
+/// que el modo oscuro funcione.
 ///
 /// ### Táctil: bottom sheet, no popover — y el umbral es 900
 ///
@@ -79,8 +64,7 @@ class VbShortSelectOption<T> {
   /// hace scroll ni envuelve.
   final String label;
 
-  /// Deshabilitada dentro de una lista habilitada — el `Anulada` gris del
-  /// dibujo de la guía.
+  /// Deshabilitada dentro de una lista habilitada.
   final bool enabled;
 }
 
@@ -103,7 +87,7 @@ class VbShortSelect<T> extends StatefulWidget {
   /// `null` deshabilita el control, igual que en cualquier control de Material.
   final ValueChanged<T>? onChanged;
 
-  /// Título del bottom sheet táctil («Elegir persona» en el dibujo de la guía).
+  /// Título de la lista en táctil (por ejemplo «Elegir persona»).
   /// Se exige siempre porque el mismo widget cambia de presentación con el
   /// ancho: un título que sólo se escribe «cuando toque» aparece vacío en el
   /// primer teléfono que abra la pantalla.
@@ -275,8 +259,8 @@ class _VbShortSelectState<T> extends State<VbShortSelect<T>> {
         ? roles.disabledForeground
         : (selected == null ? scheme.onSurfaceVariant : scheme.onSurface);
 
-    // **El objetivo táctil crece; la caja NO.** `F-06`: bajo 900 px el target
-    // es de 48 px, y la guía dibuja ese patrón como «48 con área invisible».
+    // **El objetivo táctil crece; la caja NO.** Bajo 900 px el objetivo es de
+    // 48 px (accesibilidad), con área invisible alrededor de la caja.
     // El `InkWell` —que es a la vez el ancla del popover y el nodo semántico—
     // ocupa el objetivo completo; la caja de 34 queda centrada dentro.
     final double target = _isTouchHost(context)
@@ -364,16 +348,13 @@ class _VbShortSelectState<T> extends State<VbShortSelect<T>> {
       );
 }
 
-/// `radius.field` de la guía.
+/// Radio actual del campo.
 const double _fieldRadius = 8;
 
 /// `radius` de la opción dentro del popover.
 const double _optionRadius = 6;
 
-/// `radius.pill`, el último peldaño de la escalera de radios de la guía
-/// (`4 · 6 · 8 · 10 · 14 · 999`, el 999 rotulado `pill`). No es un número
-/// plausible: es el token publicado, y el handle del bottom sheet lo escribe
-/// literal — `width:34px;height:4px;border-radius:999px`.
+/// Radio de píldora, para el handle de la hoja táctil.
 const double _pillRadius = 999;
 
 /// Elección envuelta, para que «cerré sin cambiar» no se confunda con «elegí
@@ -611,13 +592,7 @@ class _MenuOption<T> extends StatelessWidget {
 /// `r14 arriba · handle 34×4 · título 14 Poppins · filas de 48 con separador`.
 /// El alto máximo lo acota quien lo abre (60% de la pantalla).
 ///
-/// La sombra: la guía publica `0 12px 40px rgba(12,37,55,.22)` para el nivel
-/// `overlay`. El **desplazamiento y el blur se copian literales**; el color va
-/// atado a `roles.shadow` en vez de al navy literal al .22 porque la sección
-/// «16 Dark mode» de la guía cae **más allá del tope de 256 KiB** del API de
-/// archivos y no se puede leer. En claro `roles.shadow` resuelve a ese mismo
-/// navy al .2 —dos centésimas de diferencia con el .22 del archivo, anotadas
-/// acá— y eso es preferible a inventar un segundo valor oscuro sin fuente.
+/// La sombra va atada a `roles.shadow`, para que el oscuro funcione.
 class _VbShortSelectSheet<T> extends StatelessWidget {
   const _VbShortSelectSheet({
     required this.title,
@@ -665,10 +640,6 @@ class _VbShortSelectSheet<T> extends StatelessWidget {
                       height: 4,
                       decoration: BoxDecoration(
                         color: scheme.outline,
-                        // `radius.pill`. La escalera de radios de la guía es
-                        // `4 · 6 · 8 · 10 · 14 · 999`, y el último está
-                        // rotulado **`pill`**; el handle lo usa literalmente:
-                        // `width:34px;height:4px;border-radius:999px`.
                         borderRadius: BorderRadius.circular(_pillRadius),
                       ),
                     ),

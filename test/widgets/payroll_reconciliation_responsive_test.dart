@@ -7,7 +7,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vinabike_erp/modules/hr/payroll/theme/payroll_tokens.dart';
 import 'package:go_router/go_router.dart';
 // ignore: implementation_imports
 import 'package:google_fonts/src/google_fonts_base.dart' as gf_base;
@@ -15,17 +14,13 @@ import 'package:http/http.dart' as http;
 import 'package:vinabike_erp/modules/hr/models/payroll_statement_reconciliation.dart';
 import 'package:vinabike_erp/modules/hr/models/payroll_voucher.dart';
 import 'package:vinabike_erp/modules/hr/pages/payroll_reconciliation_page.dart';
-import 'package:vinabike_erp/modules/hr/payroll/payment_workspace/payroll_payment_workspace_controller.dart';
 import 'package:vinabike_erp/modules/hr/payroll/payment_workspace/payroll_payment_workspace_models.dart';
-import 'package:vinabike_erp/modules/hr/payroll/surfaces/payroll_reconciliation_surface.dart';
 import 'package:vinabike_erp/modules/hr/payroll/surfaces/payroll_transfer_review_surface.dart';
 import 'package:vinabike_erp/modules/hr/services/payroll_reconciliation_service.dart';
 import 'package:vinabike_erp/modules/hr/services/payroll_statement_extraction_service.dart';
 import 'package:vinabike_erp/modules/hr/widgets/payroll_money_bar.dart';
-import 'package:vinabike_erp/modules/hr/widgets/payroll_reconciliation_row.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
-import 'package:vinabike_erp/shared/widgets/vb_money_text.dart';
 
 /// Behaviour tests for the staged bank-statement reconciliation.
 ///
@@ -33,8 +28,6 @@ import 'package:vinabike_erp/shared/widgets/vb_money_text.dart';
 /// round amounts. No real statement text, account number or person appears
 /// here, and no file is ever read from disk.
 void main() {
-  const commitAndApplyLabel = 'Confirmar 1 semana y aplicar conciliación';
-
   test('web consumes PlatformFile bytes without requiring an unavailable path',
       () {
     final bytes = Uint8List.fromList(const [0x25, 0x50, 0x44, 0x46]);
@@ -163,24 +156,6 @@ void main() {
       employeeId: id,
       displayName: name,
       paymentMethod: method,
-    );
-  }
-
-  EmployeeAdvance cashAdvance({
-    required String id,
-    required double amount,
-    required DateTime paidAt,
-  }) {
-    return EmployeeAdvance(
-      id: id,
-      employeeId: 'employee-cash',
-      amount: amount,
-      amountApplied: 0,
-      paidAt: paidAt,
-      status: 'open',
-      paymentMethodId: 'method-cash',
-      paymentAccountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-      reference: 'ANTICIPO-$id',
     );
   }
 
@@ -755,35 +730,6 @@ void main() {
     }
   }
 
-  Future<void> goToStage(WidgetTester tester, String stage) async {
-    const labels = <String>[
-      'Cargar cartola',
-      'Lectura',
-      'Preparar pagos',
-    ];
-    final index = labels.indexOf(stage);
-    expect(
-      index,
-      greaterThanOrEqualTo(0),
-      reason: 'Unknown reconciliation stage: $stage',
-    );
-    await tester.tap(
-      find.byKey(ValueKey<String>('reconciliation-step-${index + 1}')),
-    );
-    await tester.pumpAndSettle();
-  }
-
-  bool stageIsEnabled(WidgetTester tester, int stageNumber) {
-    return tester
-            .widget<InkWell>(
-              find.byKey(
-                ValueKey<String>('reconciliation-step-$stageNumber'),
-              ),
-            )
-            .onTap !=
-        null;
-  }
-
   PayrollPrimaryAction primaryAction(
     WidgetTester tester,
     String label,
@@ -1242,119 +1188,6 @@ void main() {
   });
 
   testWidgets(
-      '5j p3 · la fila de propuestas usa las siete pistas de 7c y marca con '
-      'selectionRow', (tester) async {
-    // Fuente: proyecto `ERP Bikeshop UI Mockups`, página `Nóminas - Rediseño`,
-    // turno 7, frames `7c-ocr-{pacific,aubergine}`. Las pistas se leyeron
-    // literales del archivo con DesignSync:
-    // `26px 76px minmax(190px,1fr) 118px minmax(200px,1.1fr) 148px 84px`.
-    tester.view.physicalSize = const Size(1360, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    for (final expanded in <bool>[false, true]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.resolve(
-            preset: AppearancePresets.vinabike,
-            brightness: Brightness.dark,
-          ),
-          home: Scaffold(
-            body: PayrollReviewTableRow(
-              date: '11 jul',
-              description: 'TRANSF A L FUENTES',
-              amount: r'$172.875',
-              stateTag: 'CALZA',
-              stateTone: PayrollStateTone.success,
-              why: 'monto y cuenta coinciden',
-              person: 'Lucas Fuentes',
-              personDetail: 'Semana 28',
-              expectedAmount: r'$172.875',
-              decision: const SizedBox(height: 28),
-              expanded: expanded,
-              isFirst: true,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final context = tester.element(find.byType(PayrollReviewTableRow));
-      final visual = PayrollVisualTokens.of(context);
-      final box = tester
-          .widget<Container>(
-            find
-                .descendant(
-                  of: find.byType(PayrollReviewTableRow),
-                  matching: find.byType(Container),
-                )
-                .first,
-          )
-          .decoration! as BoxDecoration;
-      // 7c: la fila marcada va en `selectionRow`, NUNCA en el hundido, que es
-      // profundidad de disclosure y tiene otro dueño.
-      expect(
-        box.color,
-        expanded ? visual.surfaceSelected : null,
-        reason: 'expanded=$expanded',
-      );
-      expect(box.color, isNot(visual.surfaceSunken),
-          reason: 'expanded=$expanded');
-
-      // La razón es la SEGUNDA línea de la celda de persona, no una columna.
-      expect(find.text('monto y cuenta coinciden'), findsOneWidget);
-      expect(find.text('Lucas Fuentes'), findsOneWidget);
-    }
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('5j p3 · los rótulos de columna son los de 7c, y sólo desde 900',
-      (tester) async {
-    for (final width in const <double>[1360, 834]) {
-      tester.view.physicalSize = Size(width, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.resolve(
-            preset: AppearancePresets.vinabike,
-            brightness: Brightness.dark,
-          ),
-          home: const Scaffold(body: PayrollReviewColumnHeader()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final visible = width >= 900;
-      expect(
-        find.byKey(const ValueKey<String>('payroll-review-column-header')),
-        visible ? findsOneWidget : findsNothing,
-        reason: 'a $width',
-      );
-      // La sexta pista dejó de ser CONFIANZA el 2026-08-10: la ocupa el monto
-      // que la nómina espera, porque el contraste cartola↔nómina es lo que la
-      // etapa existe para resolver y no tenía columna.
-      for (final label in const <String>[
-        'FECHA',
-        'DESCRIPCIÓN EN LA CARTOLA',
-        'CARTOLA',
-        'PERSONA Y SEMANA',
-        'NÓMINA',
-        'QUÉ HACER',
-      ]) {
-        expect(
-          find.text(label),
-          visible ? findsOneWidget : findsNothing,
-          reason: '$label a $width',
-        );
-      }
-    }
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
       '5j p1 · un selector que no responde NO deja la etapa en «Validando el '
       'archivo…» ni esconde Cancelar', (tester) async {
     // Visto en la app viva el 2026-08-01: el panel del sistema quedó sin
@@ -1439,59 +1272,6 @@ void main() {
   });
 
   testWidgets(
-      '5j p3 · las dos columnas de dinero comparten borde derecho y ningún '
-      'rótulo se recorta', (tester) async {
-    // **Se mide, no se supone.** El contraste cartola↔nómina sólo se lee si los
-    // dos números caen en la misma rejilla que sus rótulos: un encabezado
-    // corrido, o recortado con puntos suspensivos, deja al operador sin saber
-    // cuál columna está mirando — que es exactamente el defecto que este
-    // rediseño vino a corregir.
-    final harness = recorder(prepared: draft(variance: 250));
-    await pump(tester, actions: harness.actions, size: const Size(1360, 1000));
-    await loadStatement(tester);
-
-    double rightOf(Finder finder) => tester.getRect(finder.first).right;
-    final comparison = find.byKey(
-      const ValueKey<String>(
-        'payroll-assist-candidate-line-ana-p1-l1-r1',
-      ),
-    );
-    Finder comparisonText(String value) =>
-        find.descendant(of: comparison, matching: find.text(value));
-
-    expect(
-      rightOf(find.text('CARTOLA')),
-      moreOrLessEquals(rightOf(comparisonText(r'$450.250')), epsilon: 0.5),
-    );
-    expect(
-      rightOf(find.text('NÓMINA')),
-      moreOrLessEquals(rightOf(comparisonText(r'$450.000')), epsilon: 0.5),
-    );
-    // La diferencia va bajo el monto que la nómina espera, con signo.
-    expect(
-      rightOf(comparisonText(r'+$250')),
-      moreOrLessEquals(rightOf(find.text('NÓMINA')), epsilon: 0.5),
-    );
-
-    final elided = <String>[
-      for (final element in find.byType(Text).evaluate())
-        if (element.renderObject case final RenderParagraph render
-            when render.didExceedMaxLines)
-          (element.widget as Text).data ?? '<rich>',
-    ];
-    for (final label in const <String>[
-      'FECHA',
-      'DESCRIPCIÓN EN LA CARTOLA',
-      'CARTOLA',
-      'PERSONA Y SEMANA',
-      'NÓMINA',
-      'QUÉ HACER',
-    ]) {
-      expect(elided, isNot(contains(label)));
-    }
-  });
-
-  testWidgets(
       '5j paso 3 · genera las seis capturas de HARNESS (claro/oscuro × '
       '1360/834/430)', (tester) async {
     // Mismo contrato que las de los pasos 2 y 4: **evidencia de HARNESS**, con
@@ -1566,14 +1346,4 @@ class _NeverCompletingClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     return Completer<http.StreamedResponse>().future;
   }
-}
-
-class _SensitiveExtractionFailure implements Exception {
-  const _SensitiveExtractionFailure();
-
-  static const ocrText = 'TEXTO_OCR_SECRETO_NO_LOGGEAR';
-  static const accountNumber = '0000111122223333';
-
-  @override
-  String toString() => '$ocrText cuenta $accountNumber';
 }

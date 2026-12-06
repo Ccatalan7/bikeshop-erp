@@ -26,9 +26,8 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 ///
 /// El inspector es el del producto y el consumidor es el mismo widget
 /// compartido que dibujan Edit, Preview y el público. Esta ronda no introduce
-/// ningún valor visual: no se consultó DesignSync porque no hay geometría,
-/// color ni control nuevos — sólo política declarada y un encuadre que el
-/// renderer ya tenía como `Alignment`.
+/// geometría, color ni control nuevos — sólo política declarada y un encuadre
+/// que el renderer ya tenía como `Alignment`.
 void main() {
   // ---------------------------------------------------------------- inspector
 

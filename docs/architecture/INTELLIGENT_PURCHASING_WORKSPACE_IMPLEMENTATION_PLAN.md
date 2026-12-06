@@ -1,5 +1,10 @@
 # Plan de implementación — Motor inteligente de abastecimiento y compras
 
+> **2026-12-06:** lo que este plan dice de `DesignSync`, la `GUÍA GENERAL`,
+> los frames de Design o los valores visuales «leídos» es historia, no regla.
+> Ese día el dueño mandó sacar todas las reglas de aspecto: el aspecto lo crea
+> Claude (`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»).
+
 - **Estado:** primer corte vertical, captura formal de compra local, motor de
   interpretación stock-first y workspace T23 implementados, desplegados y
   verificados en producción. La adopción operativa, el backfill revisado y la

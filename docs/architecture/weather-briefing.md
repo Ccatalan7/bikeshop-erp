@@ -139,8 +139,7 @@ anterior.
 El dueño pidió poder agregar otros («para poder agregar Seattle también»).
 Cada persona tiene su lista, hasta ocho, en `weather_places`; el local va
 siempre primero y no se quita. En la pestaña son pestañas de texto junto al
-título, y «+» abre un buscador en el mismo sitio (nada flotante: ver «Elegir
-no abre un bloque flotante» en `.github/GUI_DESIGN_PRINCIPLES.md`). El equipo
+título, y «+» abre un buscador en el mismo sitio, sin un bloque flotante. El equipo
 recuerda cuál quedó elegido.
 
 - **La función es la única puerta.** Cuerpo `{}` o

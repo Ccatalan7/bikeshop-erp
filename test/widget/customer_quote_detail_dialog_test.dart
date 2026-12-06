@@ -255,8 +255,8 @@ void main() {
   // 2026-11-02: «Enviar oferta» crashed the app with `_dependents.isEmpty`.
   // The field's controller was disposed when `showDialog` resolved, which
   // happens as `pop` starts, while the exit transition still shows the field.
-  // The dialog owns its controller now (GUI_DESIGN_PRINCIPLES: a routed sheet
-  // owns its listenables).
+  // The dialog owns its controller now (a routed sheet owns its
+  // listenables).
   testWidgets(
       'a reason typed in the dialog cancels the quote and closing it does '
       'not throw', (tester) async {

@@ -233,9 +233,8 @@ class CanonicalSupplierDetailDataSource implements SupplierDetailDataSource {
 /// una columna lateral hundida con el contacto principal, los datos de
 /// contacto y las cuentas. Nada flota en tarjetas sueltas: los grupos se
 /// separan con hairlines y títulos. La lógica —lectura canónica, revelado
-/// auditado de claves, comandos de contactos, retorno— no cambió. Los valores
-/// visuales vienen de `GUÍA GENERAL Viñabike - Componentes` (F-02, F-04, F-05,
-/// F-06, A-01, E-01, E-04, T-01, T-04, T-05) y los colores de [PurchaseTokens].
+/// auditado de claves, comandos de contactos, retorno— no cambió. Los colores
+/// salen de [PurchaseTokens].
 class SupplierDetailPage extends StatefulWidget {
   const SupplierDetailPage({
     super.key,
@@ -1382,9 +1381,8 @@ bool _sameCredentialMetadataBinding(
 // -----------------------------------------------------------------------------
 // Gramática visual
 //
-// Cada número está leído de `GUÍA GENERAL Viñabike - Componentes` (proyecto
-// `a0fa3196-6315-4b96-bde7-7cc801e7a74e`); el bloque que lo publica va en el
-// comentario. Los colores nunca se escriben: se toman de [PurchaseTokens].
+// Las medidas de esta página. Los colores nunca se escriben: se toman de
+// [PurchaseTokens].
 
 abstract final class _SupplierMetrics {
   /// `F-04` escala.

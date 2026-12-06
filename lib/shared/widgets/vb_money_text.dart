@@ -3,8 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../themes/vinabike_theme_roles.dart';
 
-/// **F-03 · `VbMoneyText`** — cifras y dinero del kit compartido
-/// (`GUÍA GENERAL Viñabike · Componentes`).
+/// **`VbMoneyText`** — cifras y dinero, compartido.
 ///
 /// Dueño canónico de **cómo se escribe una cifra de dinero** en este ERP:
 ///
@@ -18,13 +17,11 @@ import '../themes/vinabike_theme_roles.dart';
 /// - **Hasta 9 dígitos sin romper la columna, y prohibido truncar dinero con
 ///   «…»**: media cifra es peor que ninguna.
 ///
-/// **Sin overrides visuales, a propósito.** `universal-ui-component-system.md`
-/// define los componentes canónicos como implementaciones «with stable behavior
-/// and **controlled variants**», y prohíbe que acepten «arbitrary visual
-/// overrides». Una versión anterior de esta clase aceptaba `size`, `weight`,
-/// `textAlign` y `color`: con eso cada llamador podía inventar su propia manera
-/// de escribir dinero, que es justo lo que F-03 viene a cerrar. El único tamaño
-/// que la guía publica para dinero es **`700 14px`**, y es el que se usa.
+/// **Sin overrides visuales, a propósito:** un componente compartido se
+/// cambia en su dueño, no con un ajuste suelto en cada llamador. Una versión
+/// anterior aceptaba `size`, `weight`, `textAlign` y `color`, y cada llamador
+/// inventaba su propia manera de escribir dinero. El tamaño actual es
+/// `700 14px` (libre de cambiar, acá).
 ///
 /// **`inkFaint` es `VinabikeThemeRoles.neutral.accent`.** No es
 /// `onSurfaceVariant`: `PayrollVisualTokens.inkFaint` resuelve

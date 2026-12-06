@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "id": "dev-ui-rules-retired",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/erp-integrity-gate.yml",
+      "sha256": "878a62ab7b5a9cb8c2f89f78dcdc0d5a205653f90e3df304edaf4663dd3e63a5"
+    },
+    {
+      "path": "lib/modules/hr/pages/payroll_reconciliation_page.dart",
+      "sha256": "4295e38e4c7c318cf631c80252a63a64e33b246ceb529ceb82d55a2c5c2d2ea9"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payroll_redesign_page.dart",
+      "sha256": "f1f34187bac5df0cbff74ca52c5309869a532484fce34e54773b1d61506dbd03"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_history_surface.dart",
+      "sha256": "5776898ad1925405e2915386cee366109cf1ce4e77f7e26ef19a66dc8b0bea74"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_transfer_review_surface.dart",
+      "sha256": "7fb8148b52ce0d6543e67c6acabbb6a899dc362409cdd41e3542eea558482da9"
+    },
+    {
+      "path": "lib/modules/inventory/models/brand_data_draft.dart",
+      "sha256": "71d5cf12e67606770769f29f00d0b0cddaec9ad29cc3440632c720e48863f796"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_duplicate_candidate.dart",
+      "sha256": "15253142653f35ce6c3915d521112e1e59131ad31cacc725e6c9a72a48cb6286"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/brand_directory_parts.dart",
+      "sha256": "b541983c63fdcaf45040352c1085e5f7daf0aadcc16716eb8a462100c1f4b483"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_image_viewer.dart",
+      "sha256": "751a02e2d24c883cc1f51e31c0371ff37276dc84332540a9336779ec3ab1dd6b"
+    },
+    {
+      "path": "lib/modules/mail/widgets/mail_recipient_field.dart",
+      "sha256": "4c4197a1587b4f9c8e176dcebff25a14d75cded9b435c6b71dff9b7bd5f2b941"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_message_quote.dart",
+      "sha256": "ec0e1885002c54074c844f7f02fb79ecd31d730b5ab83e378a466e966b02c0cd"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/compact_chat_route.dart",
+      "sha256": "25e47047de1c00a8d2cfb7801e8ab6d2c70b616fd0e3f9e5d103d67aa5404eb1"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_surfaces.dart",
+      "sha256": "65d22e8b88abe026984586e9a7747734d5c1d968f2055da610dd3377ea0d36c1"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_detail_page.dart",
+      "sha256": "715fda39cf1a695bbaff703d15823dc2bdfbeb4785c0291bd305c903dd09308f"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_visual_language.dart",
+      "sha256": "dc389ae1bd9aa62dac91764714fda331537ee66d907ad5d4f7eff55d2c256f53"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_movement_peek.dart",
+      "sha256": "01fd48ca3ca8c8664b871ea417b8d22f52ad126f55c99629a52433ac1ff712d2"
+    },
+    {
+      "path": "lib/modules/website/models/website_block_surface_style.dart",
+      "sha256": "0aeff1b31a72b0959d57169243ad2b1fe844bbc5c5c4ad0dfe8e7fa3593aaab1"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "5a80b1e787811f30423a05bd0b78642e0e9515c0d6e51122b6eadd7bd677f1a4"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_contextual_dock.dart",
+      "sha256": "1a97b22ea32969ec491b6cbc0c6dc6c39bf775aff1ad140c83952d3b58c2f658"
+    },
+    {
+      "path": "lib/public_store/pages/product_catalog_page.dart",
+      "sha256": "af5b87d384df890b81b2ea22863aec16e44e793dc03f36e24b4bc089249c55d5"
+    },
+    {
+      "path": "lib/public_store/widgets/customer_portal_style.dart",
+      "sha256": "725289f00419fe4aca7eda1392403f10e3577fb403956144eb9532842702359a"
+    },
+    {
+      "path": "lib/public_store/widgets/mega_menu.dart",
+      "sha256": "01911a2014e38e4a2a1996933ef3a2526e39eb9badc2db2cf0e02bd41287455c"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "38144892ef364f386177be4c01ce4626d6a973e644dbdc0a01591d71ba7cacd3"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "6d10f67869acee59750689cf79922700c3aaf68aca1d52f14ae227b8c59909dc"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_candidate_picker.dart",
+      "sha256": "53ba92d1700a3d8e66c34d563340659e8097bf4c2afe46fbc2f3853d90d340c0"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_new_products_table.dart",
+      "sha256": "4c049c1978b422c2a3c6ae40f2941830b9813324f1ddfdd6255dce195e3b4eba"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_product_review_workspace.dart",
+      "sha256": "a23bf9e41583f8f4671283df87b799fd1cef7523a81b41a31ee77933786ef643"
+    },
+    {
+      "path": "lib/shared/widgets/vb_money_text.dart",
+      "sha256": "78dc18f962210c4cbd226b63db86882ba89d0dec7032e6bd556f59d61ab76ee4"
+    },
+    {
+      "path": "lib/shared/widgets/vb_notice.dart",
+      "sha256": "78a44f844efd8609964c7d7574cf5811a9ad2da2edd9b3d14e32b48a471e2ea7"
+    },
+    {
+      "path": "lib/shared/widgets/vb_shell_icon_button.dart",
+      "sha256": "a3ef3a0f0179fc4e91aa172c70fe305459e04e8813b486a46d56aabe40a6ce4b"
+    },
+    {
+      "path": "lib/shared/widgets/vb_short_select.dart",
+      "sha256": "d39586558011090d8a0d04a7a042b64a89b6263de461b6fbd9543c1523255bd7"
+    },
+    {
+      "path": "lib/shared/widgets/vb_skeleton.dart",
+      "sha256": "43a7648a090c6fa40a01d7b2fc1e72a50959ad26e77187db8e6b548806ac72c5"
+    },
+    {
+      "path": "lib/shared/widgets/vb_sub_tabs.dart",
+      "sha256": "89871641fbc30d6615b9905de28892d0293b79745886056ba3eff59f7f5f58cc"
+    },
+    {
+      "path": "lib/shared/widgets/vb_surface_icon_button.dart",
+      "sha256": "c54afeb7d534d83b9988fb61f57ef3d7fc33673001917042f6b014b65aa4c429"
+    },
+    {
+      "path": "lib/shared/widgets/vb_view_tabs.dart",
+      "sha256": "277e3eec7852b8b44b0fc36193c5f917d17d451a54889c78d519b8f69d5081d3"
+    },
+    {
+      "path": "scripts/dev/design_window.sh",
+      "sha256": "cdfeadb8536c161900c1e352bc4e8fcd0a1de02d8beaf2417c482ca153bc29b0"
+    },
+    {
+      "path": "scripts/dev/visual_compare.py",
+      "sha256": "e109c99be0d1cad3ec9daa4d629fe7e0eeb21b894f34f7dabb60f5c11359c728"
+    },
+    {
+      "path": "scripts/dev/visual_compare.test.mjs",
+      "sha256": "4bd9b139f35f25601b94e63f4fc09454070be312fe6b388be2127c8acb42da7f"
+    }
+  ]
+}

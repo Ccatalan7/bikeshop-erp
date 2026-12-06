@@ -6,15 +6,12 @@ La regla y sus límites están en `CLAUDE.md` («Claude es el único agente») y
 en `docs/development/AGENT_SESSIONS.md`.
 
 - Before making changes, read `.github/copilot-instructions.md` and follow it.
-- For any UI/frontend work, read `.github/GUI_DESIGN_PRINCIPLES.md` first and
-  follow it.
-- For shared visual tokens, component families, app palettes/themes, or
-  migration from a legacy control, also read
-  `docs/architecture/universal-ui-component-system.md`. Reuse the canonical
-  component owner and semantic role; do not add a feature-local visual variant.
-- For mobile, tablet, compact, adaptive, or responsive UI work, read and follow
-  both `.github/GUI_DESIGN_PRINCIPLES.md` and
-  `.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`.
+- **There are no UI rule documents.** How the ERP looks is Claude's to create,
+  following `CLAUDE.md` «El diseño del ERP: sin reglas de aspecto» (owner,
+  2026-12-06: «todas las "reglas" antiguas de UI, sácalas TODAS»). Only the
+  functional must-haves listed there stay: navigation return, theme roles for
+  light/dark, shared controls changed in their owner, accessibility and
+  correctness, and real screenshots as proof.
 - For business-workflow UI changes, read
   `docs/architecture/canonical-ui-surfaces.md`, update its registry when a
   surface changes, and verify the shared action on every registered routed,
@@ -22,8 +19,7 @@ en `docs/development/AGENT_SESSIONS.md`.
   surface.
 - Any routed detail, form, or editor must close through
   `ReturnNavigation.close` and be opened with `push`, never closed with
-  `context.go('<list route>')`. See the return contract in
-  `.github/GUI_DESIGN_PRINCIPLES.md` section 6; the guard is
+  `context.go('<list route>')`. The guard is
   `test/unit/navigation_return_contract_test.dart`.
 - **Para probar la app, sigue `docs/development/AGENT_VISUAL_WORKFLOW.md`.**
   Es el procedimiento completo: sesión de debug, tocar por identidad (una
@@ -47,50 +43,14 @@ en `docs/development/AGENT_SESSIONS.md`.
   same name. If the terminal handle is unavailable, do not silently kill or
   replace the live session: report it and recover control deliberately.
 - An agent can own that session end to end — start it, hot reload in 2-5 s,
-  click and type in the running app, screenshot the exact rendered frame, and
-  capture the Claude **Design** window (only to see what the file API truncates,
-  or to confirm a built result — never to read values) — with the versioned
-  tooling in
-  `scripts/dev/native_session.sh`, `scripts/dev/app_control.sh` and
-  `scripts/dev/design_window.sh`. Read
+  click and type in the running app and screenshot the exact rendered frame —
+  with the versioned tooling in `scripts/dev/native_session.sh` and
+  `scripts/dev/app_control.sh`. Read
   `docs/development/AGENT_MACOS_APP_CONTROL.md` before using them: it encodes
   the traps that otherwise cost a full round each (piping `flutter run` kills
   its key commands, `screen` needs `-p 0`, an installed old build steals the
   clicks, and the two Accessibility entries macOS requires). Phone layouts are
   verified in the iOS Simulator through the same runbook.
-- **El diseño del ERP es abierto (dueño, 2026-09-27):** «necesito que dejes
-  abierto el diseño del ERP, no más guías que aseguran resultados outdated y
-  horribles; los que estás creando con Design son mucho más modernos y
-  bonitos». Corrige la regla anterior (valores sólo desde `GUÍA GENERAL
-  Viñabike - Componentes` vía `DesignSync`, compuerta de seis dimensiones por
-  frame, un único líder de diseño). Ahora, igual que el sitio público
-  desde el 2026-09-24:
-  - El aspecto —color, radio, sombra, borde, espaciado, tipografía, alto,
-    contenedores, anatomía de cada control— y la dirección visual y la
-    composición los decide Claude, el agente que hace el trabajo. No
-    se leen de la guía ni con `DesignSync`, no se reportan como «ilegibles» y
-    nadie espera un `/design-login`. La vara: moderno, serio y con
-    personalidad; nunca anticuado ni «AI'ish».
-  - Proponer en un lienzo de Claude Design antes de un cambio grande es
-    bienvenido; se arma con datos reales y se construye en la app. Un frame o
-    lienzo es entrada, nunca requisito.
-  - El flujo, la jerarquía, las palabras y qué bloques existen salen de la
-    siguiente decisión del operador y del dominio real, lo trabaje quien lo
-    trabaje.
-  - Sigue valiendo el funcionamiento: retorno de navegación, registro de
-    superficies canónicas, estados, accesibilidad, teléfono y tableta, claro
-    y oscuro. Los colores pasan por los roles del tema para que el oscuro
-    funcione (cambiar el tema para modernizarlo está permitido) y un control
-    compartido se mejora en su dueño, no se copia suelto.
-  - Se demuestra con capturas reales de la app (escritorio y teléfono, claro y
-    oscuro) antes de darlo por listo.
-  - Las dos guías del repo quedan como contrato de funcionamiento; lo que
-    prescriben del aspecto es historia. Tampoco son precedente los prompts
-    antiguos, capturas, planes, widgets existentes ni tests de aspecto.
-  - El proyecto de Design `ERP Bikeshop UI Mockups`
-    (`projectId = a0fa3196-6315-4b96-bde7-7cc801e7a74e`) queda como consulta
-    opcional; `list_projects` devuelve `[]` por diseño, así que el id va
-    explícito (`docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md`).
 - **Cada ronda limpia lo que generó, antes de cerrar.** El Mac del dueño se
   llena una y otra vez con basura de agentes (2026-09-18: 28 GB libres de 460).
   Capturas, PDFs, renders, descargas y archivos de prueba fuera del repo van a
@@ -108,10 +68,6 @@ en `docs/development/AGENT_SESSIONS.md`.
   equivocado o mejorable, se corrige ahí en vez de rodearlo. Escribe la causa y
   no el síntoma, fecha lo que corrige algo anterior, y di el costo real cuando
   lo hubo. No documentes el relato de la sesión ni lo que ya se ve en git.
-- When repeated UI iteration reveals a reusable lesson, record the final
-  validated conditions and minimum regression in the owning GUI guide. A
-  successful pattern remains contextual; never turn it into a universal
-  module-to-widget recipe.
 - For duplicate detection, catalog matching or anything that answers «¿este
   producto ya existe?», read
   `docs/architecture/product-identity-matching-contract.md` first. It owns the

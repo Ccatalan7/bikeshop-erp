@@ -14,10 +14,8 @@ not a visual design specification. Its historical code samples and diagrams do
 not authorize literal colors, decorative icons, emoji labels, cards, chips,
 metric blocks, gradients, dimensions, or a fixed navigation surface.
 
-Current UI work must follow
-[the general GUI guide](../../.github/GUI_DESIGN_PRINCIPLES.md) and, for phone,
-tablet, compact, adaptive, or responsive work,
-[the mobile GUI guide](../../.github/GUI_MOBILE_DESIGN_PRINCIPLES.md).
+There are no UI guides since 2026-12-06: the look is Claude's to create
+(`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»).
 Select the interaction surface from the task, frequency, risk, available space,
 and actual input capabilities. Do not infer a mandatory table, card grid,
 split pane, dialog, inline editor, or full route from this architecture.

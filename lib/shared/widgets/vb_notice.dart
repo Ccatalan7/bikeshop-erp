@@ -2,25 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../themes/vinabike_theme_roles.dart';
 
-/// **E-04 · `VbNotice`** — banner / notice del kit compartido
-/// (`GUÍA GENERAL Viñabike · Componentes`, proyecto `ERP Bikeshop UI Mockups`).
+/// **`VbNotice`** — el aviso en línea compartido.
 ///
-/// Es el dueño canónico del aviso en línea. `universal-ui-component-system.md`
-/// lista «inline and persistent notices» entre las piezas P0 y nombra
-/// explícitamente los *«many local chips, notices, dialogs»* como el problema a
-/// cerrar: antes de este archivo había tres avisos distintos —uno en
-/// `public_store`, uno en `mail`, uno en `website`— y Nóminas estaba por
-/// escribir el cuarto dentro de su diálogo de confirmación.
+/// Es el dueño del aviso en línea: un cambio se hace acá y lo hereda todo el
+/// ERP, en vez de un aviso suelto por módulo. Antes de este archivo había tres
+/// avisos distintos —uno en `public_store`, uno en `mail`, uno en `website`— y
+/// Nóminas estaba por escribir el cuarto dentro de su diálogo de confirmación.
 ///
-/// **Geometría leída del archivo de Design, no estimada:** contenedor
-/// `radius 8`, `padding 12/13`, `gap 12`; insignia del glifo `radius 7` sobre
-/// `surface` con el borde del tono; título `600 12`, cuerpo `400 11.5/1.5`.
+/// **Geometría actual** (libre de cambiar: `CLAUDE.md` «El diseño del ERP: sin
+/// reglas de aspecto»): contenedor `radius 8`, `padding 12/13`, `gap 12`;
+/// insignia del glifo `radius 7` sobre `surface` con el borde del tono; título
+/// `600 12`, cuerpo `400 11.5/1.5`.
 ///
-/// **El color no se escribe acá.** Los tres pares que la guía dibuja
-/// (`#E8F2FC/#B9D6F2` informativo, `#E6F4EC/#B6DDC6` de éxito,
-/// `#FDF0DC/#F0CF95` de atención) son los roles `info`, `success` y `warning`
-/// de [VinabikeThemeRoles]; pegarlos literales congelaría el modo claro dentro
-/// del widget, que es exactamente lo que la primera regla de la guía prohíbe.
+/// **El color no se escribe acá:** sale de los roles `info`, `success` y
+/// `warning` de [VinabikeThemeRoles], para que el modo oscuro funcione.
 enum VbNoticeTone { info, success, warning, danger, neutral }
 
 class VbNotice extends StatelessWidget {

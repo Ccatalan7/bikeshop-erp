@@ -1,5 +1,10 @@
 # Plan de finalización integral de Nóminas
 
+> **2026-12-06:** lo que este plan dice de `DesignSync`, la `GUÍA GENERAL`,
+> los frames de Design o los valores visuales «leídos» es historia, no regla.
+> Ese día el dueño mandó sacar todas las reglas de aspecto: el aspecto lo crea
+> Claude (`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»).
+
 Fecha: 2026-07-30 · Autor: Claude Code (Fable 5, Effort Ultracode)
 Handoff origen: `docs/development/CLAUDE_PAYROLL_COMPLETION_HANDOFF_2026-07-30.md`
 Rama: `smartpegas1.0` · HEAD baseline: `32404d36bcae026a1560cf0080f85f6ac7cdf157`

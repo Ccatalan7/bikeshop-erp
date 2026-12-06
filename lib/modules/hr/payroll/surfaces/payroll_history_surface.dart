@@ -82,8 +82,8 @@ class _PayrollHistorySurfaceState extends State<PayrollHistorySurface> {
   /// semana**, después **qué pasó en ella**.
   ///
   /// Design no publicó Historial compacto —5l y 5m son la cola—, así que la
-  /// composición la aporta esta capa siguiendo `GUI_MOBILE_DESIGN_PRINCIPLES`:
-  /// un objetivo por pantalla y retorno explícito. Lo que **no** se hace es
+  /// composición la aporta esta capa: un objetivo por pantalla y retorno
+  /// explícito. Lo que **no** se hace es
   /// meter 30 semanas paginadas en un select: `S-05` topa en ~7 opciones y
   /// `S-06 · VbSearchableSelect` todavía no existe en este repositorio.
   bool _compactShowsWeek = false;
@@ -1025,10 +1025,8 @@ class _HistoryFigure extends StatelessWidget {
 // Libro de personas · 7b
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// El chip `Ver pago` mide 26 de alto y **radio 7** en el archivo de Design.
-/// Ese 7 no tiene token propio en `PayrollTokens` (la escalera salta de
-/// `rControl 6` a `rField 8`); se implementa el valor leído y queda anotado
-/// como hueco de la guía de componentes, no como preferencia local.
+/// El chip `Ver pago` mide 26 de alto y tiene radio 7. Ese 7 no tiene token
+/// propio en `PayrollTokens` (la escalera salta de `rControl 6` a `rField 8`).
 const double _rEvidenceChip = 7;
 const double _hEvidenceChip = 26;
 

@@ -8,10 +8,11 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
 import 'package:vinabike_erp/shared/widgets/vb_skeleton.dart';
 
-/// **X-01 · `VbSurfaceState`, rama `loading`** — contrato del esqueleto.
+/// **`VbSurfaceState`, rama `loading`** — contrato del esqueleto en lo que no
+/// es aspecto (las medidas y el ritmo del barrido son libres: `CLAUDE.md`
+/// «El diseño del ERP: sin reglas de aspecto»).
 ///
-/// Cada regla existe porque romperla devuelve el defecto que `X-01` viene a
-/// cerrar: un esqueleto que no ocupa el sitio del contenido deja que el control
+/// Cada regla existe porque romperla devuelve un defecto: un esqueleto que no ocupa el sitio del contenido deja que el control
 /// de decisión salte, uno cuyo par de colores resuelve igual se queda quieto
 /// sin que nadie lo note en claro/escritorio, y uno que anuncia por celda
 /// convierte un aviso de carga en cuarenta.
@@ -62,23 +63,6 @@ Future<Color> _centerPixel(WidgetTester tester) async {
 }
 
 void main() {
-  test('la geometría publicada es la del archivo de Design, no una estimación',
-      () {
-    // Leídas con `DesignSync` de `GUÍA GENERAL Viñabike · Componentes`, bloque
-    // `X-01`, panel «LOADING — esqueleto de la forma real».
-    expect(VbSkeleton.barHeight, 11, reason: 'guía: height:11px en fila');
-    expect(VbSkeleton.labelHeight, 8, reason: 'guía: height:8px en cabecera');
-    expect(VbSkeleton.barRadius, 4, reason: 'guía: border-radius:4px');
-    expect(VbSkeleton.blockSize, 26, reason: 'guía: avatar 26×26');
-    expect(VbSkeleton.blockRadius, 7, reason: 'guía: border-radius:7px');
-    expect(VbSkeleton.sweepTile, 300, reason: 'guía: background-size:300px');
-    expect(
-      VbSkeleton.sweepPeriod,
-      const Duration(milliseconds: 1100),
-      reason: 'guía: animation vbShim 1.1s linear infinite',
-    );
-  });
-
   testWidgets('una barra ocupa exactamente el alto que publica',
       (tester) async {
     await _pump(

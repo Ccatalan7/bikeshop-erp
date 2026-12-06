@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 /// A content reference, not an E-04 status notice. Both composer and timeline
-/// share this anatomy. Geometry: GUÍA GENERAL F-04 (8 padding/field radius,
-/// 3 reference rail); typography and colours come from the application theme.
+/// share this anatomy: 8 padding and field radius, a 3 px reference rail;
+/// typography and colours come from the application theme.
 class ChatMessageQuote extends StatelessWidget {
   const ChatMessageQuote(
       {super.key, required this.author, required this.preview, this.onCancel});

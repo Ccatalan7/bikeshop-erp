@@ -603,8 +603,8 @@ class _DockIconButton extends StatelessWidget {
 
 /// `O-01 VbMenu` · the drawer for the actions the row cannot afford.
 ///
-/// Delete lives here on purpose: `GUI_DESIGN_PRINCIPLES` §5 keeps destructive
-/// commands in a discoverable secondary location, and it still confirms.
+/// Delete lives here on purpose: a destructive command stays in a
+/// discoverable secondary location, and it still confirms.
 class _DockOverflowMenu extends StatelessWidget {
   const _DockOverflowMenu({
     required this.provider,

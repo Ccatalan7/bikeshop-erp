@@ -39,14 +39,9 @@ String supplySourcingDateLabel(DateTime? value) {
       '${two(local.hour)}:${two(local.minute)}';
 }
 
-/// Composiciones del módulo de abastecimiento — handoff-t23.
-///
-/// Ninguna de estas superficies tiene id en `GUÍA GENERAL Viñabike -
-/// Componentes`: la guía aporta la gramática visual (roles, tipografía, tabla
-/// `TB-01`, inputs `IN-02`, botones `BT-01/BT-02`, shell `SH-01`) y este
-/// archivo compone el flujo real del operador. Toda medida viene de
-/// `handoff-t23/spec.json`, que manda sobre los frames; ningún color se
-/// escribe literal.
+/// Composiciones del módulo de abastecimiento: este archivo compone el flujo
+/// real del operador. Ningún color se escribe literal; salen de los roles del
+/// tema.
 ///
 /// Reglas duras que estas superficies hacen cumplir:
 /// - ningún scrim ni bloque centrado sobre fondo atenuado;

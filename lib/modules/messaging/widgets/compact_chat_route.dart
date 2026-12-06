@@ -13,8 +13,8 @@ import '../../../shared/services/return_navigation.dart';
 /// el borde del viewport, así que el nombre del contacto y sus chips quedaban
 /// debajo del reloj, la señal y la batería del sistema.
 ///
-/// La guía móvil lo dice explícito: un hijo a pantalla completa **fuera del
-/// shell** tiene que traer su propio contrato de inset. Eso es esta clase, y no
+/// Un hijo a pantalla completa **fuera del shell** tiene que traer su propio
+/// contrato de inset. Eso es esta clase, y no
 /// un `SafeArea` suelto en `ChatWindow`: la misma ventana se compone embebida
 /// dentro del rail derecho y de la bitácora, donde el inset ya lo consumió el
 /// shell y volver a consumirlo dejaría un hueco.

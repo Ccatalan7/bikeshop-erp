@@ -859,7 +859,7 @@ class NavigationDropdownButton extends StatelessWidget {
       padding: WidgetStatePropertyAll(
         EdgeInsets.fromLTRB(16 + depth * 18, 10, 14, 10),
       ),
-      // GUI_MOBILE_DESIGN_PRINCIPLES: 48px minimum in both dimensions. This
+      // Accessibility: 48px minimum in both dimensions. This
       // dropdown is the phone/tablet path through the whole category tree, so
       // a 40px row was the smallest target on the most-used navigation.
       minimumSize: const WidgetStatePropertyAll(Size(280, 48)),

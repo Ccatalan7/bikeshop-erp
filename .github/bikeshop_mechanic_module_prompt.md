@@ -5,8 +5,9 @@
 > behavior and relationships only after reconciling them with the current
 > workshop architecture. Every visual, layout, navigation, component, color,
 > spacing, modal/dialog/snackbar, responsive, and platform recipe below is
-> superseded by [`GUI_DESIGN_PRINCIPLES.md`](GUI_DESIGN_PRINCIPLES.md) and
-> [`GUI_MOBILE_DESIGN_PRINCIPLES.md`](GUI_MOBILE_DESIGN_PRINCIPLES.md). Do not
+> superseded:
+> since 2026-12-06 there are no UI guides and the look is Claude's to create
+> (`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»). Do not
 > imitate a reference product, screenshot, or old local widget. Choose inline, in-block,
 > pane, popover, sheet, blocking surface, or full route from the actual task;
 > none is an automatic module-wide pattern.

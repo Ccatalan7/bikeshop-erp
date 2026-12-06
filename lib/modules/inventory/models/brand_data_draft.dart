@@ -31,8 +31,8 @@ enum BrandDataField {
 ///
 /// Usa las mismas reglas del formulario de la marca (nombre de al menos dos
 /// letras, sitio con su `https://`) y se guarda con el mismo comando
-/// (`BrandService.updateBrand`): la página no inventa otra forma de guardar
-/// (`.github/GUI_DESIGN_PRINCIPLES.md`, «Un dato se edita donde se lee»).
+/// (`BrandService.updateBrand`): la página no inventa otra forma de guardar.
+/// Un dato se edita donde se lee.
 class BrandDataDraft {
   BrandDataDraft(this.original)
       : _values = {

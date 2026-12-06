@@ -460,7 +460,7 @@ These are architecture regressions, not isolated visual bugs:
 ### Before implementation
 
 1. Read `.github/copilot-instructions.md`, `website-editor-contract.md`, this
-   handoff, `GUI_DESIGN_PRINCIPLES.md`, and `canonical-ui-surfaces.md`.
+   handoff, and `canonical-ui-surfaces.md`.
 2. Identify the requested result's owner, control, operation, and consumers.
 3. Trace the real route, provider/service write, persisted key/entity, editor
    control, Preview renderer, public renderer, and management workspace.
@@ -816,8 +816,7 @@ A new agent starting Website Builder work must be told to read, in order:
 1. `.github/copilot-instructions.md`
 2. `docs/architecture/website-editor-contract.md`
 3. `docs/architecture/website-builder-agent-handoff.md`
-4. `.github/GUI_DESIGN_PRINCIPLES.md`
-5. `docs/architecture/canonical-ui-surfaces.md`
+4. `docs/architecture/canonical-ui-surfaces.md`
 
 Then the agent should restate the requested feature's Owner, Control,
 Operation, Consumers, route impact, catalog impact, and verification matrix

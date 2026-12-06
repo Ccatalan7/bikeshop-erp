@@ -2,7 +2,7 @@
 titulo: Marca, tema y aspecto
 resumen: de dónde salen los colores, fuentes y logo del sitio, quién decide el aspecto y qué le gusta y qué no al dueño
 fuentes: [repositorio, referentes, instagram-y-meta]
-archivos: [lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, .github/GUI_DESIGN_PRINCIPLES.md]
+archivos: [lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, CLAUDE.md]
 tablas: [website_settings, tenants]
 revisado: 2026-11-29
 ---
@@ -46,8 +46,10 @@ en la tienda canónica). Hoy `logo_url` está vacío y se usa el siguiente
 
 - **Sitio público, desde el 2026-09-24:** el agente que hace el trabajo, sin pasar
   por Design ni esperar valores de una guía. **Todo el ERP, desde el 2026-09-27**
-  `[Dueño]` (`.github/GUI_DESIGN_PRINCIPLES.md` «El sitio público no pasa por
-  Design» y «El diseño del ERP es abierto»).
+  `[Dueño]`. **Desde el 2026-12-06 no queda ninguna guía de UI**: el dueño mandó
+  sacar todas las reglas antiguas de aspecto y el aspecto lo crea Claude, con la
+  vara de sus apps Driver Earnings y LifeVault (`CLAUDE.md`, «El diseño del ERP:
+  sin reglas de aspecto») `[Dueño]`.
 - Lo que no cambia: la marca (colores, fuentes, logo) la pone el dueño en el
   editor; el agente decide composición, jerarquía y piezas con esos valores.
 
@@ -66,8 +68,7 @@ en la tienda canónica). Hoy `logo_url` está vacío y se usa el siguiente
   de /servicios medía 413 px a 1280 de ancho y la tabla de precios quedaba
   bajo el borde. El dueño: «there's a lot of fucking space between price table
   and the top of this page… make it way more compact and optimized». Es el
-  mismo reclamo que hizo dos veces en el ERP («la lista manda», en
-  `.github/GUI_DESIGN_PRINCIPLES.md`). Una portada de página interior es una
+  mismo reclamo que hizo dos veces en el ERP («la lista manda»). Una portada de página interior es una
   franja baja, con título, texto y acción en una o dos líneas. La vara es que
   lo que la página vende (planes, productos, la lista) asome sin bajar en
   1280×720. Se mide con captura real, y también lo que va heredado encima
@@ -958,8 +959,7 @@ Sirve para una historia sin enlace. Con enlace, va por el teléfono.
   Así quedó el tablero «Ficha con tallas y colores» del lienzo «Vinabike.cl
   con vida». La primera versión, la ficha de hoy con botones agregados, al
   dueño le pareció «un poco desordenada». La segunda: «muchísimo mejor… ahora
-  casi no se nota que es IA». La diferencia fue ordenar sin borrar
-  (`.github/GUI_DESIGN_PRINCIPLES.md`, «Ordenar sin borrar»): lo secundario
+  casi no se nota que es IA». La diferencia fue ordenar sin borrar: lo secundario
   bajó de peso en vez de desaparecer. Sin quedar minimalista ni perder vida.
 - En titulares condensados en mayúscula con interlineado bajo 0,95, el acento
   de Á, É, Í, Ó y Ú choca con la línea de arriba: en «PINCHAZOS / CÁMARA» la C

@@ -16,10 +16,8 @@ Its replenishment rules, workflow states, and persistence contracts remain
 useful. Historical literals for colors, badges, chips, icons, columns, dialogs,
 route primitives, or component geometry are non-authoritative.
 
-Current UI work must follow
-[the general GUI guide](../../.github/GUI_DESIGN_PRINCIPLES.md) and, for phone,
-tablet, compact, adaptive, or responsive work,
-[the mobile GUI guide](../../.github/GUI_MOBILE_DESIGN_PRINCIPLES.md).
+There are no UI guides since 2026-12-06: the look is Claude's to create
+(`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»).
 Choose the interaction surface from the actual task, sequence, available space,
 and input capabilities using the canonical guide's decision criteria. No
 surface in this historical summary is a mandatory pattern. A long list is

@@ -1266,8 +1266,7 @@ content, style, and saved animation setting must still match Preview/public.
 
 Before editing:
 
-1. Read this contract, `.github/copilot-instructions.md`,
-   `.github/GUI_DESIGN_PRINCIPLES.md`, and
+1. Read this contract, `.github/copilot-instructions.md`, and
    `docs/architecture/canonical-ui-surfaces.md`.
 2. Trace the real route in `app_router.dart`, the live renderer, provider write,
    inspector control, public consumer, and every embedded/quick-action surface.

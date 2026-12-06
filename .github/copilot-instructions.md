@@ -168,13 +168,13 @@ ese `--ff-only` también se niega: se rehace el commit sobre el `main` nuevo
 aterriza ése. Costo: dos intentos bloqueados (Edit sobre el checkout y
 `git restore --source`) antes de dar con el camino.
 
-**2026-09-27 — contrato textual de UI en el gate:**
-`test/unit/ui_guidance_contract_test.dart` verifica frases de `AGENTS.md`.
-La apertura del diseño cambió el contrato en español, pero quedó una aserción
-con el texto inglés anterior; el gate bloqueó la publicación de `0961c23c`.
-Al cambiar instrucciones de UI, actualizar esa aserción según el contrato
-vigente y correr sólo ese test antes del push. No restaurar una regla superada
-para satisfacer una coincidencia de texto.
+**2026-09-27 — contrato textual de instrucciones en el gate:** una prueba que
+verificaba frases de `AGENTS.md` quedó con el texto inglés anterior a la
+apertura del diseño y el gate bloqueó la publicación de `0961c23c`. Al cambiar
+instrucciones, se corren las pruebas que leen esos archivos
+(`grep -rl '<archivo>' test/`) antes del push, y no se restaura una regla
+superada para satisfacer una coincidencia de texto. (Esa prueba de guías de
+UI se borró el 2026-12-06, con las guías.)
 
 **2026-10-07 — pruebas que leen el código fuente:** unas 20 pruebas de
 contrato leen el texto de `lib/` (`readLibrarySource`, `readAsStringSync`) y
@@ -235,14 +235,9 @@ cuenta como pedido.
 | Lo que aprendiste | Documento |
 |---|---|
 | Proceso general, autonomía, definición de terminado | **este archivo** |
-| Lenguaje de la UI, estados, jerarquía, composición | `.github/GUI_DESIGN_PRINCIPLES.md` |
-| Móvil, tablet, adaptativo | `.github/GUI_MOBILE_DESIGN_PRINCIPLES.md` |
-| Cómo se ve el ERP (decisiones de diseño que valen para todos los módulos) | `.github/GUI_DESIGN_PRINCIPLES.md` «El diseño del ERP es abierto» |
-| Leer un archivo de Design, si alguien decide consultarlo | `docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md` |
+| Cómo se ve el ERP, en cualquier pantalla y tamaño: no hay guías de UI; una decisión del dueño sobre el aspecto se escribe en esa sección | `CLAUDE.md` «El diseño del ERP: sin reglas de aspecto» |
 | Correr la app, clics, capturas, sesión nativa | `docs/development/AGENT_MACOS_APP_CONTROL.md` |
 | SQL, lecturas, escrituras, verificación de datos | `docs/development/AGENT_DATABASE_CONTRACT.md` |
-| Paletas, claro/oscuro, roles semánticos | `docs/architecture/appearance-palette-contract.md` |
-| Componentes compartidos y su adopción | `docs/architecture/universal-ui-component-system.md` |
 | Una superficie de negocio cambió | `docs/architecture/canonical-ui-surfaces.md` |
 | Refinamiento integral de un módulo, incluyendo correcciones/reversas | `docs/architecture/APP_REFINEMENT_MASTER_PLAN.md` |
 | Cargas asíncronas, caché, realtime y carreras de read models | `docs/architecture/async-data-loading-contract.md` |
@@ -287,52 +282,6 @@ las 21:00; el día del taller es `(col at time zone tenants.timezone)::date`.
 (`get_income_expense_*_internal`) agrupaban por día y mes UTC y un cobro de la
 noche del último día del mes caía en el mes siguiente en la barra; ahora usan
 el día y el mes del taller, y la barra calza con su detalle.
-
-### Lenguaje visual no significa layout impuesto (corrección 2026-08-09)
-
-**Superado el 2026-09-27:** el diseño del ERP es abierto (sección «El diseño
-del ERP es abierto», más abajo). Lo que sigue valiendo de esta nota es que el
-flujo y la composición de un módulo salen de la siguiente decisión real del
-operador, no de un frame.
-
-`GUÍA GENERAL Viñabike - Componentes` es la fuente del **lenguaje visual**:
-roles, tipografía, densidad, geometría y anatomía de controles. No decide la
-arquitectura de información, el orden de trabajo ni la composición de un
-módulo. Quien trabaja la pantalla diseña esas partes desde la siguiente
-decisión real del operador, el dominio, la navegación canónica y las seis
-celdas responsive. Un canvas de módulo, un screenshot o una propuesta es
-entrada opcional: nunca es un gate para empezar ni una orden de conservar su
-layout. Este límite evita repetir el fallo de OCR:
-una superficie visualmente moderna sustituyó un batch comprensible por un
-panel/accordion que ocultaba la visión conjunta y empeoraba la tarea.
-
-### «Composición» son dos cosas y sólo una es nuestra (precisión 2026-08-17)
-
-**Superado el 2026-09-27:** la «composición visual» ya no viene de Design; la
-decide quien trabaja la pantalla. Queda como lección que una pantalla se
-demuestra con su captura real, no con constantes que calzan con un `spec.json`.
-
-La corrección anterior dice que la guía no decide «la composición de un
-módulo». Esa palabra tapa dos cosas distintas, y por ese hueco se perdió un
-módulo entero:
-
-- **Composición de producto — nuestra.** Qué bloques existen, en qué orden, qué
-  decide cada paso, qué palabras y qué CTAs. Un texto o un control propuesto por
-  un frame se descarta si no sirve al objetivo, y se dice por qué.
-- **Composición visual — de Design, y no se negocia.** Que un bloque sea un
-  **panel** (superficie + borde + radio + padding) y no cuatro elementos sueltos
-  sobre el fondo; el ancho de columna y si va centrada; la escala tipográfica; el
-  espaciado entre bloques. Aunque el contenido de adentro sea otro, aunque el
-  botón diga otra cosa y aunque el bloque no exista en ningún frame, se ve con
-  esa gramática.
-
-**El costo real.** En el Asistente de compras se aseguraron las palabras
-literales del frame («Analizar», «Ejemplos», «⌘/Ctrl + Enter») y las tablas de
-medidas del `spec.json` —lo que se puede grepear y exhibir como prueba— y se
-descartó la composición visual: sin panel contenedor, columna pegada a la
-izquierda en vez de 780 centrada, y tipografía en 15-16 px donde el diseño dice
-12,5 / 11 / 10. Se declaró implementado y se discutió con el dueño sobre esa
-base. Él miró la pantalla, no se parecía, y el módulo se rehace completo.
 
 Si el aprendizaje no calza en ninguno, va acá — y si acá crece demasiado, se
 extrae a un documento propio **con su puntero desde acá**.
@@ -1310,13 +1259,12 @@ cobro, un documento):
    «encendido sólo para tu número» no es lo mismo que «los clientes ya lo
    reciben»; ayer se reportó lo primero y él entendió lo segundo.
 
-## Agent-Driven App Verification (macOS, iOS Simulator, Design)
+## Agent-Driven App Verification (macOS, iOS Simulator)
 
 The fast verification loop is the **native macOS debug session**, not the
 browser. An agent owns it end to end — start it, hot reload in 2-5 s, click and
 type in the running app, and screenshot the exact rendered frame — with
-versioned tooling. When the owner explicitly requests Design input, the same
-workflow may also inspect the separate Claude **Design** window:
+versioned tooling:
 
 - `scripts/dev/native_session.sh` — session lifecycle (`start`, `reload`,
   `restart`, `status`, `errors`, `stop`). One session at a time; it refuses to
@@ -1328,14 +1276,6 @@ workflow may also inspect the separate Claude **Design** window:
   value set successfully while changing only the accessibility proxy and
   leaving Flutter's controller empty; use `enter-text` for deterministic debug
   input and prove the rendered/controller result before submitting.
-- `scripts/dev/design_window.sh` — capture the Design window (`shot`, `scroll`,
-  `pages`). **Not a source of values**; since 2026-09-27 no ERP value has to
-  come from Design at all (see «El diseño del ERP es abierto»). Use it only to
-  look at a Design file someone chose to consult, or to confirm a built
-  result. Read-only: typing into Design or sending a message
-  there needs explicit permission, and it never captures the full screen
-  because the desktop holds unrelated private windows.
-
 `docs/development/AGENT_MACOS_APP_CONTROL.md` is mandatory reading before using
 them. It encodes the traps that each cost a full verification round: piping
 `flutter run` into `tee` silently disables its single-key commands, `screen`
@@ -1345,11 +1285,8 @@ Accessibility entries (`Claude` and the lowercase `claude` helper that actually
 runs the agent shell). Phone layouts are verified in the iOS Simulator through
 the same runbook.
 
-How the ERP looks is decided by the agent doing the work since 2026-09-27
-(«El diseño del ERP es abierto», below); workflow, hierarchy, wording and
-which blocks exist come from the operator's next decision and the real domain.
-Palette and light/dark resolution is specified in
-`docs/architecture/appearance-palette-contract.md`.
+How the ERP looks is Claude's to create: `CLAUDE.md` «El diseño del ERP: sin
+reglas de aspecto» (2026-12-06). There are no UI rule documents.
 
 The browser contract below still applies when the browser itself is the thing
 under test, or for the public store.
@@ -1619,67 +1556,20 @@ This does **not** mean other platforms are optional. Every implementation must s
 - ERP web usability, including browser constraints, responsive layout, and deploy behavior.
 - Public store web usability, including mobile storefront behavior, SEO, performance, and clean routing.
 
-## Practical Rule
+## Cross-platform rule
 
-Design and implement the best macOS desktop workflow first, then deliberately adapt it for the other supported surfaces instead of assuming the desktop UI will automatically work everywhere.
+- Provide phone and tablet behavior when the route or feature can be reached on
+  iOS, Android, ERP web, or public store web.
+- Avoid macOS-only assumptions in shared business logic, services, database
+  flows, Supabase integrations, route handling, auth/OAuth, notifications,
+  email/messaging, inventory/accounting logic, and data sync.
+- Native platform code may diverge when necessary, but shared domain behavior
+  must remain consistent across platforms.
 
-For UI/UX work:
+## El diseño del ERP
 
-- Start from the best professional desktop composition for repeated operational
-  use, taking advantage of mouse, keyboard, window space, comparison, and
-  shortcuts where the task benefits. Tables and side panels are resources, not
-  defaults.
-- Check how the same workflow behaves on Windows desktop before treating it as complete.
-- Provide responsive/mobile behavior when the route or feature can be reached on iOS, Android, ERP web, or public store web.
-- Avoid macOS-only assumptions in shared business logic, services, database flows, Supabase integrations, route handling, auth/OAuth, notifications, email/messaging, inventory/accounting logic, and data sync.
-- Native platform code may diverge when necessary, but shared domain behavior must remain consistent across platforms.
-
-## Mandatory UI guides
-
-For every UI change, read and follow
-`.github/GUI_DESIGN_PRINCIPLES.md`. For mobile, tablet, compact, adaptive, or
-responsive work, also read and follow
-`.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`.
-
-macOS desktop remains the operational priority. Phone and tablet remain
-first-class and require dedicated compositions; neither a shrunken desktop
-table nor a stretched phone card layout is responsive design. All variants
-reuse the same business rules, commands, permissions, and persistent effects.
-The two GUI guides own the detailed visual, touch, breakpoint, navigation,
-accessibility, and verification recipes; do not duplicate them here.
-
-### El diseño del ERP es abierto (dueño, 2026-09-27)
-
-«necesito que dejes abierto el diseño del ERP, no más guías que aseguran
-resultados outdated y horribles; los que estás creando con Design son mucho
-más modernos y bonitos» — el dueño, al ver una propuesta de la ficha del
-trabajo hecha en un lienzo de Claude Design.
-
-**Corrige** lo que esta sección decía: que `GUÍA GENERAL Viñabike -
-Componentes`, leída con `DesignSync`, era la fuente de todo valor visual y de
-la anatomía de cada control (bajo ids `S-05`, `O-02`, `I-01`…), que estimar
-un valor era un defecto y que un frame de Design pasaba por una compuerta de
-seis dimensiones. La excepción que el sitio público tenía desde el
-2026-09-24 pasa a ser la regla de todo el ERP:
-
-- El aspecto —valores, contenedores, anatomía de controles, dirección visual y
-  composición— lo decide Claude, el agente que hace el trabajo. Nadie
-  espera un `/design-login` ni reporta un valor como «ilegible». La vara:
-  moderno, serio y con personalidad; nunca anticuado ni «AI'ish».
-- Proponer en un lienzo de Claude Design antes de un cambio grande es
-  bienvenido, con datos reales; es entrada, no requisito.
-- Siguen valiendo el funcionamiento y la ingeniería: retorno de navegación,
-  registro de superficies canónicas, estados, accesibilidad, teléfono y
-  tableta, claro y oscuro; colores a través de los roles del tema (se puede
-  cambiar el tema para modernizarlo) y controles compartidos mejorados en su
-  dueño, no copiados sueltos.
-- Se demuestra con capturas reales de la app (escritorio y teléfono, claro y
-  oscuro).
-
-Detalle en `.github/GUI_DESIGN_PRINCIPLES.md` «El diseño del ERP es abierto».
-Las guías del repo quedan como contrato de funcionamiento; lo que dicen del
-aspecto es historia. `docs/development/DESIGN_HANDOFF_SYNC_CONTRACT.md` sólo
-explica cómo leer un archivo de Design si alguien decide consultarlo.
+Lo crea Claude, sin guías de UI: `CLAUDE.md` «El diseño del ERP: sin reglas de
+aspecto» (dueño, 2026-12-06), con lo poco que se mantiene porque evita fallas.
 
 ## UI-led refinement is full product refinement
 
@@ -1718,9 +1608,9 @@ When a task changes UI, UX, integrations, build behavior, routing, auth, notific
 3. Run or document the relevant cross-platform checks for those surfaces.
 4. If a platform cannot be tested in the current environment, say so explicitly and keep the implementation structured so that platform can be tested cleanly later.
 
-For responsive business-workflow changes, run the real-interaction and width
-matrix required by `.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`; screenshots alone
-are not completion evidence.
+For a business-workflow change that reaches the phone, use it for real at
+phone width (taps, typing, saving); a screenshot alone is not completion
+evidence.
 
 Do not mark a feature complete just because it works on macOS if the same code path obviously affects Windows, mobile, ERP web, or public store web.
 
@@ -5851,50 +5741,11 @@ Use Supabase Auth with OAuth2 (Google, GitHub, etc.) for secure login. Supports:
 
 ---
 
-# GUI Design System
-
-**📘 CRITICAL: Read `.github/GUI_DESIGN_PRINCIPLES.md` for shared design
-guidelines, and `.github/GUI_MOBILE_DESIGN_PRINCIPLES.md` for mobile, tablet,
-compact, adaptive, or responsive work.**
-
-These two files are the canonical living UI playbook. Detailed visual,
-composition, responsive, and overlay rules belong there rather than in this
-broad project guide.
-
-Required direction:
-
-- macOS desktop remains the priority operational surface; Windows desktop,
-  phone, and tablet must still receive intentional platform-appropriate
-  compositions;
-- contemporary and professional must not become either a rainbow/chip/KPI
-  circus or a sterile monochrome wall of white blocks and hard borders;
-- use theme-owned visual roles and purposeful color for hierarchy, navigation,
-  affordance, identity, selection, and status; feature code must not invent
-  literal palette choices;
-- use typography, spacing, tonal surfaces, measured depth, coherent controls,
-  and functional motion together;
-- choose inline, in-block, split, popover, sheet, modal, or routed composition
-  from the task and available capabilities. None is a universal default;
-- reuse a component only if it still passes the current guides. Historical UI,
-  existing palettes, old prompts, and aesthetic snapshot tests are not visual
-  precedent;
-- preserve exact navigation context and use the same canonical commands,
-  permissions, validation, and persistent effects on every host.
+# App shell
 
 Every ERP route uses `MainLayout` as its shell unless a documented security or
-application boundary owns another host. This does not require identical page
-composition.
-
-When a UI incident exposes a reusable failure mode, update the appropriate GUI
-guide with the final validated conditions and add the smallest behavioral
-regression test in the same task. Do not turn the successful pattern into a
-global recipe.
-
-Support:
-
-- Dark mode toggle (global)
-- Language selector (i18n)
-- Time zone sync (auto-detect or manual)
+application boundary owns another host. How each screen looks is not ruled
+here: `CLAUDE.md` «El diseño del ERP: sin reglas de aspecto».
 
 ---
 
@@ -6127,46 +5978,6 @@ debugPrint('⏭️ Superseded load dropped');  // Stale intent did not publish
 debugPrint('✅ Cached ${items.length}');   // Cache stored
 debugPrint('🗑️ Cache invalidated');        // After mutation
 ```
-
----
-
-# Space Management and Responsive UI
-
-The canonical owners are
-`.github/GUI_DESIGN_PRINCIPLES.md` and, for mobile, tablet, compact,
-adaptive, or responsive work,
-`.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`. Historical fixed widths, row
-heights, icon sizes, border recipes, widget classes, and module-to-layout
-mappings are not reusable rules.
-
-Required outcomes:
-
-- Use the available width without duplicated host gutters or arbitrary centered
-  narrow columns.
-- Size rows, columns, controls, menus, and panes from content, viewport,
-  localization, text scale, platform capabilities, and density needs.
-- A desktop table may prioritize columns, resize, or scroll when the task
-  benefits; phone normally receives a dedicated list/editor composition.
-- Make a panel resizable only when user-controlled allocation materially helps
-  the workflow. Persist a useful preference, provide sensible content-derived
-  limits, and give a subtle visual affordance a comfortably operable hit area.
-- Hover and secondary click may improve desktop efficiency but never own the
-  only path to an important command.
-- Apply the anchored-surface decision tree, coordinate-space contract, nested
-  overlay restrictions, and real-host tests from section 11 of the general GUI
-  guide. No overlay primitive or dropdown width is universal.
-- Autocomplete and search results must represent the requested server-backed
-  scope. Never filter a small preview in memory and present it as the complete
-  matching catalog.
-- Separate line items remain separate unless the business command explicitly
-  merges them; visual composition must not silently change quantities,
-  discounts, notes, identity, or ordering.
-- Validate desktop, tablet, and phone through their real hosts. A screenshot,
-  analyzer pass, or mathematically fitting rectangle is not sufficient.
-
-No split pane, table, card, drawer, modal, popover, or full route is selected
-because another module used it successfully. Choose from task continuity,
-comparison frequency, risk, input capabilities, and useful available space.
 
 ---
 
@@ -7811,32 +7622,6 @@ Sales IVA - Purchase IVA = Amount owed to tax authority
 ---
 
 **Bidirectional Cascade Delete:**
-
-# UI/UX Standards
-
-All visual, navigation, responsive, overlay, validation-feedback, and system
-state decisions follow `.github/GUI_DESIGN_PRINCIPLES.md`; mobile, tablet,
-compact, adaptive, and responsive work also follows
-`.github/GUI_MOBILE_DESIGN_PRINCIPLES.md`.
-
-- Choose calendars, timelines, lists, and their detail surfaces from the task,
-  density, viewport, and input capabilities—not from a mandatory package or
-  module-wide pattern.
-- Show recognizable domain identity instead of internal codes where that
-  improves the decision.
-- Communicate state with theme roles plus text, semantics, and structure; never
-  through a hardcoded color alone.
-- Keep validation owned by its field and preserve input after recoverable
-  failure. Transient feedback cannot replace field-level errors or
-  authoritative persisted read-back.
-- Design loading, empty, filtered-empty, partial, error, stale, offline, and
-  retry states as deliberate compositions. Select progress or skeleton
-  treatment from duration and stable structure rather than applying one widget
-  universally.
-- Prevent duplicate submission while a command is in flight and keep the
-  user's context available whenever the operation permits.
-
----
 
 # 🔐 Row Level Security (RLS) Best Practices
 

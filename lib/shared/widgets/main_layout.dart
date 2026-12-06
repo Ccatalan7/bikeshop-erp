@@ -2402,8 +2402,8 @@ class _CompactWorkspaceToolsSheetState
 
   /// Elige el destino del espacio nuevo en una hoja inferior.
   ///
-  /// O-05 de la guía de componentes: en compacto el catálogo se ofrece en una
-  /// hoja, no en el popover anclado que usa el «+» de escritorio.
+  /// En compacto el catálogo se ofrece en una hoja, no en el popover anclado
+  /// que usa el «+» de escritorio.
   Future<void> _openWorkspaceLauncher(
     BuildContext context,
     WorkspaceManager manager,
@@ -4095,8 +4095,8 @@ class _AppDrawerState extends State<AppDrawer> {
   ///
   /// El teléfono sólo tenía claro/oscuro: la paleta no se podía elegir en
   /// ningún lado. Los estados del menú lateral y el zoom NO están, y es
-  /// correcto — no hay barra que compactar, y la guía móvil fija la escala en
-  /// 1.0 bajo 900px, así que el zoom es preferencia de escritorio.
+  /// correcto — no hay barra que compactar, y la escala es 1.0 bajo 900px, así
+  /// que el zoom es preferencia de escritorio.
   void _showCompactAppearanceSheet(BuildContext hostContext) {
     Navigator.pop(hostContext);
     showModalBottomSheet<void>(

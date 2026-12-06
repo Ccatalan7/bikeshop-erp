@@ -4773,8 +4773,7 @@ class _PayrollReconciliationPageState extends State<PayrollReconciliationPage> {
         // bien: un dígito mal leído produce una fila perfectamente estructurada
         // con el monto equivocado, y `NÍTIDA` en verde invitaba a confiar en
         // ella. En una pantalla que decide dinero eso es afirmar una precisión
-        // que nadie midió — `GUI_DESIGN_PRINCIPLES.md`, «un estado se deriva
-        // del PORQUÉ, no de un número».
+        // que nadie midió: un estado se deriva del porqué, no de un número.
         label = 'CAMPOS COMPLETOS';
       }
       return (label: label, tone: tone);
@@ -6302,8 +6301,7 @@ class _SourceExpectations extends StatelessWidget {
     // El corte lo decide el **owner responsivo canónico**, no un número de
     // esta pantalla: `ResponsiveBreakpoints.phoneMaxExclusive`. Una versión
     // anterior comparaba el ancho del contenido contra un `560` explicado sólo
-    // por «se ve apretado» — un breakpoint feature-local sin dueño, que es lo
-    // que `universal-ui-component-system.md` prohíbe.
+    // por «se ve apretado»: un breakpoint feature-local sin dueño.
     final stacked = ResponsiveViewport.widthOf(context) <
         ResponsiveBreakpoints.phoneMaxExclusive;
     return Builder(
@@ -6456,9 +6454,8 @@ class _WeekImpactCard extends StatelessWidget {
           // en vez del widget `VbMoneyText`, porque necesitan dos cosas que el
           // componente canónico no ofrece **a propósito**: tachado para el
           // «antes» y el tamaño mayor de `numCard` para el «después».
-          // `universal-ui-component-system.md` prohíbe que un componente
-          // canónico acepte overrides visuales arbitrarios, y `VbMoneyText`
-          // documenta que una versión suya con `size`/`weight`/`color` fue
+          // Un control compartido se cambia en su dueño y no acepta
+          // overrides visuales sueltos, y `VbMoneyText` documenta que una versión suya con `size`/`weight`/`color` fue
           // retirada justo por eso. Agregarle parámetros para este caso sería
           // reabrir esa puerta para una sola pantalla.
           // Lo que sí es innegociable es el **formato**, y por eso se usa

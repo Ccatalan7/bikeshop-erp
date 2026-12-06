@@ -5,9 +5,9 @@
 > **Historical business context; not UI authority.** Reconcile this flow with
 > the current canonical purchase owner before implementing it. Every visual,
 > layout, navigation, component, color, spacing, badge, modal/dialog/snackbar,
-> responsive, and platform recipe below is superseded by
-> [GUI_DESIGN_PRINCIPLES.md](GUI_DESIGN_PRINCIPLES.md) and
-> [GUI_MOBILE_DESIGN_PRINCIPLES.md](GUI_MOBILE_DESIGN_PRINCIPLES.md). Do not
+> responsive, and platform recipe below is superseded:
+> since 2026-12-06 there are no UI guides and the look is Claude's to create
+> (`CLAUDE.md`, «El diseño del ERP: sin reglas de aspecto»). Do not
 > imitate another product, old screenshot, or local widget. Choose inline,
 > in-block, pane, popover, sheet, blocking surface, or full route from task
 > evidence; none is an automatic status-flow pattern.

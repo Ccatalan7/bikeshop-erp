@@ -280,8 +280,9 @@ contenedores rectos, títulos condensados en mayúsculas con etiquetas chicas
 espaciadas, base clara con **un** acento, botones rectos de 40–48 px, foto a
 sangre con el texto abajo, líneas de 1 px en vez de sombras. El primario del
 sitio (navy `#123F68` desde el 2026-09-26) es la acción; el naranjo marca «te
-necesita». Las reglas están en `.github/GUI_DESIGN_PRINCIPLES.md` «Portal de
-clientes: dirección Sendero» `[Dueño]` `[Repo]`.
+necesita». Esa dirección la eligió el dueño `[Dueño]`; desde el 2026-12-06 no
+es una regla escrita sino lo que está construido, porque el aspecto lo crea
+Claude (`CLAUDE.md`) `[Repo]`.
 
 Las fotos del portal salen del editor (`theme_customer_portal_image`,
 `theme_customer_portal_workshop_image`), no del código.

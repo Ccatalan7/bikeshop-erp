@@ -4710,8 +4710,8 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
   // El CTA táctil mide `PayrollTokens.touchMobile` = **48**, que es lo que
   // publica el dueño canónico de densidad `F-06 VbDensity`
   // (`Control/botón · TOUCH 48`). El frame 5l dibuja 50 y **no se sigue**:
-  // `universal-ui-component-system.md` §2 prohíbe que una feature revierta la
-  // cascada o conserve un override visual propio, y que una ronda anterior
+  // una feature no revierte la cascada ni conserva un override visual propio
+  // (un control compartido se cambia en su dueño), y que una ronda anterior
   // hubiera cerrado 5l contra su frame no le gana al owner. Corregido el
   // 2026-08-01, junto con la narrativa de «excepción heredada» que lo
   // justificaba — que era precisamente la forma en que un override sobrevive.

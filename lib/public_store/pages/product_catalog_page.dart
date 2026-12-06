@@ -3824,8 +3824,8 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
           behavior: HitTestBehavior.opaque,
           onTap: isCurrent ? null : () => _selectCategory(node.id),
           child: Container(
-            // GUI_MOBILE_DESIGN_PRINCIPLES: every touch target is at least
-            // 48px, and this rail is also the compact filter sheet.
+            // Accessibility: every touch target is at least 48px, and this
+            // rail is also the compact filter sheet.
             constraints: const BoxConstraints(minHeight: 48),
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(vertical: 6),

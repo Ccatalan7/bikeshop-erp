@@ -21,9 +21,7 @@ import 'website_responsive_authoring.dart';
 /// .paddingTop`). This lets an older client edit the base and round-trip the
 /// unknown override without creating a second shared authority.
 ///
-/// Authoring choices come from DesignSync project `ERP Bikeshop UI Mockups`,
-/// `Website Builder · Estilo de bloque.dc.html`, turn t19 (frames 19a-19k).
-/// Values outside these closed choices remain readable and render unchanged;
+/// Authoring choices are closed sets. Values outside these closed choices remain readable and render unchanged;
 /// opening the inspector never normalizes a historical document.
 abstract final class WebsiteBlockSurfaceFields {
   static const String legacyMapKey = 'style';

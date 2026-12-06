@@ -14,9 +14,7 @@ import '../../../shared/widgets/vb_surface_icon_button.dart';
 ///
 /// La envoltura del diálogo (insets, ancho/alto máximos y el radio 12 del
 /// recorte) es la misma que usan Archivos y el comparador de OCR para su vista
-/// previa grande. `GUÍA GENERAL` no publica un visor de imágenes, así que ese
-/// envoltorio se hereda del código existente y no de un valor de Design; los
-/// controles de adentro sí son `A-02` y el separador es el hairline `F-04`.
+/// previa grande.
 class ProductImageViewer extends StatefulWidget {
   const ProductImageViewer({
     super.key,

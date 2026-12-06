@@ -1405,7 +1405,7 @@ class _RelatedRow extends StatelessWidget {
     final type = _PeekType(tokens);
     final radius = BorderRadius.circular(8);
     // `excludeSemantics` se lleva también el tap del InkWell: el nodo trae su
-    // propia acción (GUI_DESIGN_PRINCIPLES, «Un tooltip no nombra…»).
+    // propia acción: un tooltip no le pone nombre al control.
     return Semantics(
       container: true,
       button: true,

@@ -1,42 +1,32 @@
-# Cómo un agente prueba la UI real y, cuando se pidió, la compara con Design
+# Cómo un agente prueba la UI real
 
-Este documento es **el procedimiento**, no una lista de herramientas. Si algo
-acá contradice a otro documento, gana éste para el ciclo de trabajo.
+Este documento es **el procedimiento** para probar la app real: la sesión de
+debug, tocar por identidad, leer la pantalla y capturar el frame. Si algo acá
+contradice a otro documento, gana éste para el ciclo de trabajo.
 
-**Desde el 2026-09-27 el diseño del ERP es abierto** (dueño: «no más guías
-que aseguran resultados outdated y horribles»): el aspecto lo decide el agente
-que hace el trabajo, y ningún valor tiene que salir de Design
-(`.github/GUI_DESIGN_PRINCIPLES.md` «El diseño del ERP es abierto»). De este
-documento sigue valiendo todo lo de probar la app real (sesión, tocar por
-identidad, leer y capturar). Las partes sobre frames de Design (§5, §5.b) sólo
-aplican si alguien decide usar un frame como referencia, y la compuerta de
-seis dimensiones ya no es obligatoria.
+**Desde el 2026-12-06 no hay reglas de aspecto** (dueño: «todas las "reglas"
+antiguas de UI, sácalas TODAS»). Cómo se ve el ERP lo crea Claude, con la vara
+de Driver Earnings y LifeVault: `CLAUDE.md`, «El diseño del ERP: sin reglas de
+aspecto». Ese día se retiraron también las herramientas para comparar la app
+contra frames de Design (`visual_compare.py`, `design_window.sh` y el contrato
+de traspaso), y lo que este documento decía de ellas se borró. Lo visible se
+propone primero en un lienzo de Claude Design con datos reales y se demuestra
+con capturas de la app: escritorio y teléfono, claro y oscuro.
 
 Existe porque el mismo trabajo se improvisó cinco veces con cinco resultados
 distintos, y porque cada improvisación costó una ronda: clics que caían donde
-no debían, un frame que nadie bajó, un compilador trabado leído como otra cosa.
-
-Hay dos tracks. **Toda UI** usa la app real y sus seis celdas responsive; el
-aspecto lo decide quien trabaja la pantalla (hasta el 2026-09-27: la
-`GUÍA GENERAL Viñabike - Componentes`, con Codex dueño del flujo y el layout). La comparación con un frame o canvas de módulo se agrega sólo si el
-owner pidió explícitamente una propuesta/revisión Claude/Design. No tener ese
-canvas opcional nunca bloquea el primer track.
+no debían, una captura de otra ventana, un compilador trabado leído como otra
+cosa.
 
 ---
 
-## 0. Las cuatro reglas que no se negocian
+## 0. Las dos reglas que no se negocian
 
-1. **Retirada el 2026-09-27.** Decía que todo valor visual se leía de Design
-   con `DesignSync` y que uno ilegible se reportaba. Ahora el aspecto lo decide
-   el agente que hace el trabajo.
-2. **Si se usa un frame de Design como referencia, se mide sobre el PNG
-   publicado**, no sobre una captura de la ventana de Design ni sobre un
-   compuesto.
-3. **Se toca por identidad.** La app corre contra **producción**: un clic que
+1. **Se toca por identidad.** La app corre contra **producción**: un clic que
    cae donde no debe escribe de verdad. Una coordenada se admite sólo para un
    objetivo sin identidad, tomada del `shot` actual y usada de inmediato;
    **nunca se reutiliza** después de navegar, redimensionar o reiniciar.
-4. **Estructura de `read`, apariencia de `shot`.** Si un botón está
+2. **Estructura de `read`, apariencia de `shot`.** Si un botón está
    deshabilitado o una fila seleccionada, eso se lee de la semántica. Deducirlo
    del color es inventar.
 
@@ -439,77 +429,6 @@ Anchos útiles: **430** (compacto/teléfono) · **880** (tablet) · **1180**
 (sidebar expandido) · **1672** (escritorio). Devuelve la ventana a como estaba
 al terminar. Para gestos táctiles reales y safe areas de verdad, el Simulador
 de iOS; para verificar sólo la composición del breakpoint, redimensionar basta.
-
----
-
-## 3. Traer un frame de Design
-
-`DesignSync` es una herramienta MCP: la llama el agente, no un script.
-
-```
-DesignSync list_files  projectId=<uuid>
-DesignSync get_file    projectId=<uuid> path=handoff-t9/frames/7a-pacific-p2.png
-```
-
-Un `get_file` grande **no entra al contexto**: la herramienta lo deja en disco y
-sólo muestra un preview de 2 KB. Ese archivo se convierte en el real con:
-
-```bash
-scripts/dev/visual_compare.py decode <ruta-del-resultado>.txt frames/
-```
-
-Sirve igual para PNG (base64) y para `spec.json` / `CHANGELOG.md` (texto). Un
-canvas de 260 KB cuesta 2 KB de contexto: **no existe el argumento de que mirar
-sale caro.**
-
-**Antes de implementar un frame, lee el `CHANGELOG.md` de su turno.** Ahí está
-qué reemplaza a qué, y las correcciones a turnos anteriores. El número de
-carpeta y el número de turno **no coinciden** (`handoff-t9` es el turno 7 de la
-página de Nóminas), así que la carpeta se descubre con `list_files`, no se
-adivina.
-
-La ventana de Design (`design_window.sh`) es para **dos cosas solamente**: ver
-lo que el API entrega truncado, y confirmar un resultado construido. Nunca para
-leer valores.
-
-### El tope de 192 KiB: un frame puede llegar cortado sin decirlo
-
-`get_file` corta la respuesta en 256 KiB, que después de decodificar el base64
-son **exactamente 196.608 bytes = 192 KiB clavados**. No hay aviso: el archivo
-se escribe, y simplemente no decodifica.
-
-Se reconoce por los dos síntomas **juntos**:
-
-```bash
-ls -l frames/          # 196608 exacto  →  vino cortado
-```
-
-y el lector de imágenes lo rechaza. Los que sí bajan enteros están por debajo
-(`5d.png` 150.868, `7a-*` ~119.400).
-
-El `CHANGELOG` del turno 5 lo dice sin nombrarlo: los frames anchos van en
-bandas `-p1`/`-p2` «porque un solo PNG superaba los 200 KB». `5c` y `5h` se
-publicaron como archivo único y caían justo encima del tope — **hasta que
-Design los republicó en bandas**, que es lo que el propio `CHANGELOG` registra
-en su sección «Republicado después del turno 5» (comprobado el 2026-08-01:
-`5c-p1.png` baja en 104.760 bytes y decodifica).
-
-> **Antes de heredar un bloqueo, reverifícalo en su fuente.** Ese caso quedó
-> declarado como «bloqueado esperando permiso del dueño» durante un día
-> completo mientras el archivo ya estaba publicado. El CHANGELOG del turno se
-> lee antes de implementar; lo que faltaba era volver a leerlo antes de
-> **repetir un bloqueo**. Un impedimento que depende de un tercero caduca solo,
-> y nadie le mira la fecha de vencimiento.
-
-Qué hacer, en este orden:
-
-1. `list_files` por si existe una variante en bandas (`-p1`, `-p2`).
-2. Si no existe, **pedirle a Design que lo republique en bandas** — permiso del
-   dueño por mensaje.
-3. Mientras tanto se puede recuperar la parte que sí llegó, recortando en el
-   último chunk PNG completo y cerrando con `IEND`: dio el 97% del alto de 5h y
-   el 89% de 5c, que alcanzó para implementar. **Lo que no se alcanzó a ver se
-   declara** — nunca se rellena con lo plausible.
 
 ---
 
@@ -1055,18 +974,6 @@ con aserciones de copy, nunca con la imagen.
 El generador va **`opt-in`** por variable de entorno y **fuera de la batería**:
 es herramienta de evidencia, no regresión — pero verde, como cualquier otra.
 
-### Comparar una banda del frame contra la app
-
-Los frames anchos vienen en bandas (`-p1`, `-p2`). La app hay que ponerla en el
-mismo estado que la banda —fila abierta, scope correcto— **antes** de capturar,
-si no comparas dos cosas distintas.
-
-```bash
-scripts/dev/app_control.sh tap --key payroll-row-action-tap-Lucas   # abrir la fila
-scripts/dev/app_control.sh shot app.png
-scripts/dev/visual_compare.py side frames/7a-pacific-p2.png app.png cmp.png
-```
-
 ### Ciclo tras editar código
 
 ```bash
@@ -1079,60 +986,18 @@ vuelve al Inicio: hay que volver a navegar antes de juzgar lo que se ve.**
 
 ---
 
-## 4. Comparar Design contra la app
+## 4. Medir la app y no duplicar superficies
 
-### Visual
+### Medir la app: pregúntale al árbol, no recortes la captura
 
-```bash
-scripts/dev/app_control.sh shot app.png
-scripts/dev/visual_compare.py side frames/5a-p1.png app.png comparacion.png
-```
-
-Deja las dos imágenes lado a lado, a la misma altura, en un solo PNG que se
-abre de una mirada. Declara el factor de escala que aplicó y **acota el
-compuesto para que el lector de imágenes pueda abrirlo**.
-
-**El compuesto es para MIRAR, jamás para medir.** Escala una de las dos
-imágenes: cualquier número sacado de ahí está mal.
-
-### Métrica
-
-```bash
-scripts/dev/visual_compare.py columns frames/5a-p1.png --band 284 297
-```
-
-Da los bordes de columna de una banda horizontal, por corridas de píxel oscuro,
-con la distancia entre columnas. Legítimo sobre un frame publicado; prohibido
-sobre una captura de la ventana de Design o sobre un compuesto.
-
-Sirve para lo que el `spec.json` no dice o dice mal: el 31/07 el spec de 5a
-declaraba 7 columnas y su propio frame dibujaba 8. **Ante una diferencia entre
-spec y frame, gana el frame** — lo dice la regla del propio turno.
-
-**Para medir LA APP, no recortes la captura: pregúntale al árbol.** `find`
-devuelve el rectángulo real (`centro x,y` + `ancho×alto`) del nodo vivo, y eso
-es la medida buena. El 2026-08-02 se intentó recortar un PNG con `sips` para
-mirar de cerca una banda del header y **`sips -c` recorta SIEMPRE desde el
+`find` devuelve el rectángulo real (`centro x,y` + `ancho×alto`) del nodo vivo,
+y eso es la medida buena. El 2026-08-02 se intentó recortar un PNG con `sips`
+para mirar de cerca una banda del header y **`sips -c` recorta SIEMPRE desde el
 centro; `--cropOffset` lo ignora en silencio** y devuelve un recorte de otra
 parte de la pantalla, sin error y sin aviso. Dos intentos perdidos, y el riesgo
 real no es perderlos: es **describir la zona equivocada creyendo que es el
 header**. El cromo móvil se cerró midiendo con `find` —`nav 56 + borde 1 +
 alcance 48`— en un solo comando.
-
-### Código
-
-Design publica los snippets `.dart` de cada turno junto a sus frames
-(`handoff-t5/payroll_queue_surface.dart`, etc.). Se bajan igual que un PNG y se
-comparan contra los nuestros:
-
-```bash
-scripts/dev/visual_compare.py decode <resultado>.txt /tmp/design/
-diff -u lib/modules/hr/payroll/surfaces/payroll_queue_surface.dart /tmp/design/payroll_queue_surface.dart | head -80
-```
-
-**El snippet es referencia, no algo para copiar y pegar**: no conoce el dominio,
-los servicios ni los estados reales. Sirve para ver qué estructura y qué nombres
-propuso Design, no para reemplazar el archivo.
 
 ### Antes de escribir una superficie, revisa si ya existe
 
@@ -1144,57 +1009,38 @@ grep -rn "NombreDelWidget" lib/ test/ | grep -v "<archivo donde se declara>"
 ```
 
 Si sólo aparece su propia declaración, está muerto. Decide: instalarlo o
-borrarlo. Dejarlo es lo que hace creer que un frame ya está implementado.
+borrarlo. Dejarlo es lo que hace creer que una pantalla ya está implementada.
 
 ---
 
-## 5. El ciclo de un frame, de principio a fin
+## 5. El ciclo de una pantalla, de principio a fin
 
-1. `list_files` → ubicar la carpeta del turno. Leer su `CHANGELOG.md`.
-2. `get_file` del PNG → `visual_compare.py decode` → **mirarlo**.
-3. Levantar/verificar la sesión (`status`, y `doctor` si no responde).
-4. Navegar con `tap --label` / `tap --key`. Para un objetivo sin identidad,
+1. Proponerla en un lienzo de Claude Design con datos reales, abierto por
+   Claude sin que el dueño lo pida (`CLAUDE.md`). El código puede avanzar en
+   paralelo, pero no va delante del lienzo.
+2. Levantar o verificar la sesión (`status`, y `doctor` si no responde).
+3. Navegar con `tap --label` / `tap --key`. Para un objetivo sin identidad,
    usar una coordenada del `shot` actual una sola vez; nunca reutilizarla.
-5. `read` para el estado, `shot` para la apariencia.
-6. `visual_compare.py side` → listar las diferencias, una por una.
-7. **Evaluar el frame contra el negocio real** (§5.b sirve de lista de
-   preguntas; desde el 2026-09-27 ya no es una compuerta obligatoria): que lo
-   que dibuja exista acá, que las palabras sean las de un taller chileno y que
-   navegue como el resto del ERP.
-8. Implementar. Analyzer + formato + la batería del módulo en verde.
-9. Verificar en las **tres vistas**: claro, oscuro y compacto. Una superficie
-   sólo en claro-escritorio **no está entregada**.
-10. Escribir en el ledger del plan **al cerrar el frame**, no al final.
-
-Si una ronda Claude/Design fue solicitada y su handoff prometía oscuro o
-compacto, se reporta el artefacto faltante. Sin esa ronda opcional, Claude deriva
-la composición responsive desde la guía móvil, los roles canónicos y la app
-real; no inventa valores visuales.
+4. `read` para el estado, `shot` para la apariencia.
+5. **Evaluar la propuesta contra el negocio real** (§5.b): que lo que dibuja
+   exista acá, que las palabras sean las de un taller chileno y que navegue
+   como el resto del ERP.
+6. Implementar. Analyzer + formato + la batería del módulo en verde.
+7. Verificar en las **seis celdas**: claro y oscuro, en escritorio, tablet y
+   teléfono. Una superficie sólo en claro-escritorio **no está entregada**.
+8. Mostrarle al dueño las capturas reales, no una descripción.
 
 ---
 
-## 5.b La compuerta de criterio: un frame NO se acepta a ciegas
+## 5.b Seis preguntas antes de construir lo que dibuja un lienzo
 
-**Desde el 2026-09-27 es una lista de preguntas útil, no una compuerta
-obligatoria**, y la columna «de la guía canónica» ya no manda: el aspecto lo
-decide quien trabaja la pantalla.
+Un lienzo, sea de Claude o de quien sea, es una propuesta sobre el aspecto y
+una hipótesis sobre todo lo demás: el dominio, los servicios, cómo navega el
+resto del ERP y cómo se habla en Chile. Implementar sin evaluar produce dos
+daños que ya ocurrieron: una pantalla preciosa que afirma algo falso, y un ERP
+donde cada módulo navega distinto.
 
-Design es experto **en diseño**, no en este negocio. No conoce el dominio, ni
-los servicios, ni cómo navega el resto del ERP, ni cómo se habla en Chile. Un
-frame es una **propuesta muy buena sobre el aspecto**, y una hipótesis sobre
-todo lo demás.
-
-> **De la guía canónica:** paleta, tipografía, superficies, bordes, radios,
-> sombras, elevación y anatomía de chips, botones, tablas e inputs.
->
-> **De quien trabaja la pantalla:** flujo, jerarquía, estados de producto, layout, que funcione,
-> que se entienda, que se pueda navegar y que las palabras sean correctas — en
-> escritorio, tablet y móvil.
-
-Implementar sin evaluar produce dos daños que ya ocurrieron: una pantalla
-preciosa que afirma algo falso, y un ERP donde cada módulo navega distinto.
-
-### Las seis dimensiones. Se responden por escrito, por frame
+### Las seis preguntas. Se responden por escrito, por pantalla
 
 | # | Pregunta | Se resuelve mirando |
 |---|---|---|
@@ -1203,7 +1049,7 @@ preciosa que afirma algo falso, y un ERP donde cada módulo navega distinto.
 | 3 | **¿La funcionalidad es posible?** ¿El backend expone esto, o es capacidad nueva? | los servicios y RPC reales |
 | 4 | **¿La navegación calza con el ERP?** ¿Rutas, retorno, superficies canónicas? | `canonical-ui-surfaces.md` y el contrato de retorno |
 | 5 | **¿El layout aguanta las SEIS CELDAS?** Son **dos ejes**, no una lista: brillo (claro · oscuro) **×** host (escritorio · tablet · móvil/compacto). Se responden las seis, deliberadamente, con los recursos que este ERP ya usa | la app corriendo en cada celda |
-| 6 | **¿Rompe armonía con otros módulos?** ¿Reinventa un control que ya es canónico? | `universal-ui-component-system.md`, la guía de componentes |
+| 6 | **¿Reinventa un control compartido?** Un control compartido se cambia en su dueño y lo hereda todo el ERP; no se copia suelto | `lib/shared/widgets/` y quién lo usa |
 
 > **Precisión del dueño, 2026-08-01.** La dimensión 5 decía «las tres vistas»
 > —claro, oscuro, compacto—, y una corrección intermedia las listó como «cinco
@@ -1221,32 +1067,12 @@ preciosa que afirma algo falso, y un ERP donde cada módulo navega distinto.
 > *oscuro en móvil*… Escritorio y tablet se responden **deliberadamente**, no se
 > dan por supuestos porque este ERP haya nacido en escritorio.
 >
-> Y el criterio que gobierna las seis dimensiones, con todas sus letras: **un
-> frame de Design es una propuesta sobre el ASPECTO, no una orden sobre el
-> producto.** La app, el repositorio y los datos reales son la fuente de
-> funcionalidad, UX, lenguaje y reglas; `DesignSync` sigue siendo la fuente
-> literal de cada valor visual.
-
-> **Precisión del dueño, 2026-08-17. Qué significa «el aspecto», y cómo se
-> demuestra.** «De la guía canónica: … anatomía de chips, botones, tablas e
-> inputs» no se agota en el control suelto. También son aspecto, y se copian
-> exactos: la **contención** (que un bloque sea un panel con superficie, borde,
-> radio y padding, no elementos sueltos sobre el fondo), el **ancho y centrado de
-> la columna**, la **escala tipográfica** y el **espaciado entre bloques** —
-> aunque el contenido y las palabras de adentro sean nuestros, y aunque ese
-> bloque no exista en ningún frame. «Layout» del lado nuestro significa **qué
-> bloques hay y en qué orden**, nunca cómo se ven.
->
-> Y la compuerta **no se cierra con constantes**: se cierra con evidencia
-> pareada, el frame real de la app junto al de Design en la misma celda. El
-> Asistente de compras tenía todas las medidas del `spec.json` correctas en el
-> código y no se parecía; se declaró implementado sobre esa base y hubo que
-> rehacerlo. Ver `DESIGN_HANDOFF_SYNC_CONTRACT.md`, corrección 2026-08-17.
+> La app, el repositorio y los datos reales son la fuente de funcionalidad,
+> UX, lenguaje y reglas; una propuesta dibujada no lo es.
 
 ### Qué hacer con cada resultado
 
-- **Calza** → se adopta la gramática visual; la composición se adopta sólo si
-  también supera las seis dimensiones.
+- **Calza** → se construye.
 - **No aplica acá** → se descarta, y **se dice por qué**. Ejemplos ya
   resueltos: un rail vertical de iniciales cuando la app ya tiene su menú; un
   control de orden para cinco filas, que es adorno —ése debe ser el orden por
@@ -1265,7 +1091,7 @@ preciosa que afirma algo falso, y un ERP donde cada módulo navega distinto.
 
 ### Cómo se registra
 
-En el ledger del plan, al cerrar el frame, **separado explícitamente**:
+En el ledger del plan, al cerrar la pantalla, **separado explícitamente**:
 
 ```
 De 5f se copia:  el desglose rotulado, la nota de que esta confirmación ES el
@@ -1625,25 +1451,13 @@ flutter test <suite> --plain-name "<la prueba>"   # tiene que salir ROJO
 > único que distingue una prueba de un adorno. Y si la mutación no la enrojece,
 > arregla el **fixture** —que el escenario ocurra— antes de tocar la aserción.
 
-### Un frame puede traer una palabra que un turno posterior ya derogó
-
-`5j-paso4` (turno 5) rotula **`Total a imputar`**. El `CHANGELOG` del **turno 7**
-lista, bajo «Decisiones de producto respetadas (ya en la app)», «"Imputar" →
-"Aplicar"». El frame no está mal: está **desactualizado**, y nadie lo va a
-reetiquetar.
-
-> **La regla:** antes de copiar una palabra de un frame, busca esa palabra en los
-> `CHANGELOG` de los turnos **posteriores**. Una decisión de producto ya tomada
-> gana sobre el frame que la precede, y el contrato de sincronía nombra
-> «imputar» y «ganado» justamente como los casos que Code debe corregir.
-
 ### Prometer y detenerse
 
 Cerré un turno diciendo «sigo ahora mismo, no me detengo» y terminé el turno.
 
 > **La regla:** si dices que sigues, sigue. Y si el trabajo es largo, el ledger
-> se escribe **al cerrar cada frame**, no al final: es lo único que sobrevive si
-> el chat se acaba.
+> se escribe **al cerrar cada pantalla**, no al final: es lo único que sobrevive
+> si el chat se acaba.
 
 ### Un control declarado y nunca pasado no aparece en ninguna captura
 
@@ -1664,21 +1478,6 @@ Los tres son ausencias, y una ausencia no se ve.
 > **El corolario para las pruebas:** una prueba sobre el widget suelto no ve
 > nada de esto, porque el widget siempre estuvo bien. La que muerde es la que
 > monta la pantalla real y afirma que el control llegó.
-
-### El `spec.json` manda sobre los frames, y lo dice él mismo
-
-**2026-08-19.** `handoff-t23/spec.json` lleva escrito: «Ante discrepancia entre
-un frame y este spec, **manda el spec**». Leerlo entero cerró tres huecos que
-mirar los frames no resolvía —el stepper del pie del inspector, los asteriscos
-de obligatoriedad, la nota de la línea del plan— y **corrigió una decisión ya
-tomada**: yo había colapsado el inspector al mínimo del panel razonando que a
-cero sería indistinguible de cerrar, y el spec dice «riel de 28px», que es
-justo lo que distingue las dos cosas.
-
-> **La regla:** los frames son la evidencia de aspecto; el `spec.json` es el
-> contrato. Antes de decidir una geometría o un comportamiento por lo que se ve
-> en una imagen, se busca en `blocks`, `geometry` y `resize` del spec. Y cuesta
-> una sola llamada: entra completo, no está por sobre el cap.
 
 ### Dos agentes no caben en una sesión de debug
 

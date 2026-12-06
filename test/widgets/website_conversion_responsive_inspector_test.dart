@@ -25,8 +25,7 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 /// Las tres familias cierran compartidas, así que lo que hay que demostrar es
 /// lo contrario de un override: que el inspector no ofrece ninguno, que la
 /// tienda compone por ancho y que el pie de página sigue teniendo un solo
-/// dueño. Esta ronda no introduce ningún valor visual, así que no se consultó
-/// DesignSync.
+/// dueño. Esta ronda no introduce ningún valor visual.
 void main() {
   WebsiteEditModeProvider providerFor(
     String type,

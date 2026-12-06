@@ -255,7 +255,7 @@ leído con `DesignSync`. El 2026-09-24 eso no fue posible: en la sesión no
 interactiva `DesignSync get_project` sobre `a0fa3196-…` respondió «needs
 design-system authorization, and /design-login cannot run in this
 non-interactive session», y no queda copia local de la guía
-(`DESIGN_HANDOFF_SYNC_CONTRACT.md`). Ningún valor de la instantánea está
+(el contrato de traspaso de Design, retirado el 2026-12-06). Ningún valor de la instantánea está
 acreditado en Design:
 
 - **Espejo de la tienda** (copiados del código Flutter, que tampoco acredita
@@ -269,8 +269,8 @@ acreditado en Design:
   proporciones de las líneas) y el tono secundario `--ip-secondary`.
 
 **Superado el mismo día:** el dueño sacó el sitio público de esa regla
-(«the designs on the website can be open to the agent criteria»; ver
-`.github/GUI_DESIGN_PRINCIPLES.md` «El sitio público no pasa por Design»). Los valores de la instantánea quedan como
+(«the designs on the website can be open to the agent criteria»), y el
+2026-12-06 sacó todas las reglas de aspecto (`CLAUDE.md`). Los valores de la instantánea quedan como
 decisión del agente; lo que sigue es el registro de por qué son éstos.
 
 **Decisión del dueño, 2026-09-24:** publicar con estos valores sin esperar

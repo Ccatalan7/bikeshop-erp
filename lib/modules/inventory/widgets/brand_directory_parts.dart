@@ -5,8 +5,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/brand_directory.dart';
 
 /// Las piezas que comparten la lista, las tarjetas y la página de una marca:
-/// dos vistas de lo mismo se dibujan con las mismas piezas
-/// (`.github/GUI_DESIGN_PRINCIPLES.md`, 2026-11-08).
+/// dos vistas de lo mismo se dibujan con las mismas piezas.
 
 /// «124 productos · 44 con stock».
 String brandStockLine(BrandDirectoryEntry entry) {
@@ -45,7 +44,8 @@ class BrandSupplierLine extends StatelessWidget {
               'Sin proveedor',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: fontSize, color: roles.faintForeground),
+              style:
+                  TextStyle(fontSize: fontSize, color: roles.faintForeground),
             ),
           ),
         ],
@@ -56,7 +56,8 @@ class BrandSupplierLine extends StatelessWidget {
       label: [
         'Proveedor ${supplier.name}',
         if (supplier.official) 'representante oficial',
-        if (others > 0) 'y ${brandPlural(others, 'proveedor', 'proveedores')} más',
+        if (others > 0)
+          'y ${brandPlural(others, 'proveedor', 'proveedores')} más',
       ].join(', '),
       excludeSemantics: true,
       child: Row(
