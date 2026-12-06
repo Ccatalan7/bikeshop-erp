@@ -404,7 +404,10 @@ deja un gasto sin líneas o sin asiento. Además, guardar uno relee la lista
 entera de gastos (`fetchExpenses(forceRefresh: true)`). 20 gastos en 60 días:
 poco volumen, pero es plata. Arreglo: que `save_expense_aggregate` también
 cree (sin versión esperada, con su llave de operación) y que la lista relea
-sólo ese gasto. Toca la contabilidad: se prueba igual que R-21.
+sólo ese gasto. Borrar también va en pedidos sueltos (`deleteExpense`: vínculos,
+cada pago y el gasto): el mismo comando debe borrar el gasto entero. Toca la
+contabilidad: se prueba igual que R-21. (2026-12-06: tres gastos borrados
+y recreados habían dejado su asiento vivo; reversados en 20261206160000.)
 
 ### Cerrado
 
