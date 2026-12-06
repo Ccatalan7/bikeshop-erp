@@ -144,6 +144,10 @@ void main() {
         .toSet();
     expect(fonts, isNotEmpty);
     expect(widget, contains('flutter_assets/assets/fonts/'));
+    // La marca de la esquina es la misma imagen de la app, sin copia.
+    expect(widget, contains('flutter_assets/assets/images/loading_logo.png'));
+    expect(File('assets/images/loading_logo.png').existsSync(), isTrue);
+    expect(pubspec, contains('- assets/images/'));
     for (final font in fonts) {
       expect(pubspec, contains('assets/fonts/$font'));
     }

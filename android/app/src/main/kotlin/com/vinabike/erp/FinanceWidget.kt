@@ -8,9 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
@@ -297,13 +300,17 @@ private fun sizeDp(context: Context, manager: AppWidgetManager, id: Int): Pair<I
 }
 
 /**
- * Barlow, la letra de la app: se lee del mismo archivo que usa Flutter
- * (pubspec.yaml, `assets/fonts/`), así no hay una copia aparte para el widget.
+ * Barlow, la letra de la app, y la marca «VB» con la llave: se leen de los
+ * mismos archivos que usa Flutter (pubspec.yaml, `assets/fonts/` y
+ * `assets/images/loading_logo.png`), así no hay copias aparte para el widget.
  */
 private class Face(context: Context) {
     val medium: Typeface = load(context, "Barlow-Medium.ttf", Typeface.NORMAL)
     val semibold: Typeface = load(context, "Barlow-SemiBold.ttf", Typeface.BOLD)
     val bold: Typeface = load(context, "Barlow-Bold.ttf", Typeface.BOLD)
+
+    /** La marca recortada a su contorno (el archivo trae aire alrededor), o null si no se pudo leer. */
+    val mark: Bitmap? = loadMark(context)
 
     companion object {
         @Volatile
@@ -316,6 +323,32 @@ private class Face(context: Context) {
             Typeface.createFromAsset(context.assets, "flutter_assets/assets/fonts/$file")
         } catch (_: Exception) {
             Typeface.defaultFromStyle(fallback)
+        }
+
+        private fun loadMark(context: Context): Bitmap? = try {
+            context.assets.open("flutter_assets/assets/images/loading_logo.png").use { stream ->
+                val full = BitmapFactory.decodeStream(stream) ?: return null
+                var left = full.width
+                var top = full.height
+                var right = -1
+                var bottom = -1
+                val row = IntArray(full.width)
+                for (y in 0 until full.height) {
+                    full.getPixels(row, 0, full.width, 0, y, full.width, 1)
+                    for (x in row.indices) {
+                        if ((row[x] ushr 24) > 16) {
+                            if (x < left) left = x
+                            if (x > right) right = x
+                            if (y < top) top = y
+                            if (y > bottom) bottom = y
+                        }
+                    }
+                }
+                if (right < left || bottom < top) null
+                else Bitmap.createBitmap(full, left, top, right - left + 1, bottom - top + 1)
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 }
@@ -352,8 +385,8 @@ private fun palette(context: Context, night: Boolean): Palette {
 
 /**
  * Dibuja el widget en dp fijos, como el lienzo «Widget Vinabike»: una fila
- * con el mes y la hora, la cifra grande, el detalle del mes con la leyenda, las
- * barras, y la fila de los 12 meses cuando hay alto.
+ * con el mes, la hora y la marca en la esquina, la cifra grande, el detalle
+ * del mes con la leyenda, las barras, y la fila de los 12 meses cuando hay alto.
  */
 private class Pen(context: Context, private val face: Face, private val palette: Palette) {
     private val density = context.resources.displayMetrics.density
@@ -381,6 +414,27 @@ private class Pen(context: Context, private val face: Face, private val palette:
 
     private fun label() = paint(face.semibold, 11.5f, palette.ink3, spacing = 0.11f)
 
+    /**
+     * La marca «VB» de un solo color, apoyada en la esquina de arriba a la
+     * derecha; devuelve el ancho que ocupó (0 si no hay marca). Se achica por
+     * mitades antes del tamaño final para que la llave no salga dentada.
+     */
+    private fun Canvas.mark(right: Float, top: Float, height: Float): Float {
+        val source = face.mark ?: return 0f
+        val tall = max(1, height.roundToInt())
+        val wide = max(1, (height * source.width / source.height).roundToInt())
+        var step = source
+        while (step.width / 2 >= wide && step.height / 2 >= tall) {
+            step = Bitmap.createScaledBitmap(step, step.width / 2, step.height / 2, true)
+        }
+        val fitted = Bitmap.createScaledBitmap(step, wide, tall, true)
+        val tint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(palette.ink3, PorterDuff.Mode.SRC_IN)
+        }
+        drawBitmap(fitted, right - wide, top, tint)
+        return wide.toFloat()
+    }
+
     /** Una línea de texto centrada en una franja de alto [box]; se corta con «…» si no cabe en [room]. */
     private fun Canvas.line(text: String, paint: TextPaint, x: Float, top: Float, box: Float, room: Float) {
         val metrics = paint.fontMetrics
@@ -391,11 +445,17 @@ private class Pen(context: Context, private val face: Face, private val palette:
 
     fun card(canvas: Canvas, width: Int, height: Int, heightDp: Int, snapshot: FinanceSnapshot) {
         val w = width.toFloat()
-        val time = paint(face.medium, 11.5f, palette.ink3, align = Paint.Align.RIGHT)
+        // Arriba: el mes y la hora en que se armó a la izquierda; la marca en la esquina.
+        val markWidth = canvas.mark(w, dp(0.5f), dp(15f))
+        val room = if (markWidth > 0) w - markWidth - dp(12f) else w
+        val month = snapshot.label.uppercase(spanish)
+        val monthPaint = label()
+        canvas.line(month, monthPaint, 0f, 0f, dp(16f), room)
         val stamp = updated(snapshot)
-        val stampWidth = time.measureText(stamp)
-        canvas.line(stamp, time, w, 0f, dp(16f), w)
-        canvas.line(snapshot.label.uppercase(spanish), label(), 0f, 0f, dp(16f), w - stampWidth - dp(12f))
+        if (stamp.isNotEmpty()) {
+            val x = monthPaint.measureText(month) + dp(6f)
+            canvas.line("· $stamp", paint(face.medium, 11.5f, palette.ink3), x, 0f, dp(16f), room - x)
+        }
 
         val hero = paint(face.semibold, 36f, palette.ink, spacing = -0.017f)
         canvas.line(snapshot.netText, hero, 0f, dp(16f), dp(40f), w)
@@ -459,14 +519,20 @@ private class Pen(context: Context, private val face: Face, private val palette:
         val withChart = chartWidth >= dp(60f)
         val column = if (withChart) w - gutter - chartWidth else w
         val top = (height - dp(72f)) / 2
-        canvas.line(snapshot.label.uppercase(spanish), label(), 0f, top, dp(16f), column)
+        val markWidth = canvas.mark(w, 0f, dp(13f))
+        val labelRoom = if (withChart || markWidth == 0f) column else column - markWidth - dp(8f)
+        canvas.line(snapshot.label.uppercase(spanish), label(), 0f, top, dp(16f), labelRoom)
         canvas.line(snapshot.netText, paint(face.semibold, 30f, palette.ink, spacing = -0.017f), 0f, top + dp(18f), dp(34f), column)
         canvas.line(snapshot.sub, paint(face.medium, 12.5f, palette.ink2), 0f, top + dp(54f), dp(18f), column)
-        if (withChart) bars(canvas, RectF(w - chartWidth, 0f, w, height.toFloat()), snapshot.months)
+        // Las barras parten bajo la marca, que ocupa la esquina.
+        val chartTop = if (markWidth > 0) dp(19f) else 0f
+        if (withChart) bars(canvas, RectF(w - chartWidth, chartTop, w, height.toFloat()), snapshot.months)
     }
 
     fun empty(canvas: Canvas, width: Int, height: Int, oneRow: Boolean) {
-        canvas.line(emptyLabel.uppercase(spanish), label(), 0f, 0f, dp(16f), width.toFloat())
+        val markWidth = canvas.mark(width.toFloat(), dp(0.5f), dp(if (oneRow) 13f else 15f))
+        val room = if (markWidth > 0) width - markWidth - dp(12f) else width.toFloat()
+        canvas.line(emptyLabel.uppercase(spanish), label(), 0f, 0f, dp(16f), room)
         val text = paint(face.medium, if (oneRow) 13f else 15f, palette.ink2)
         val layout = StaticLayout.Builder.obtain(emptyText, 0, emptyText.length, text, width)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)

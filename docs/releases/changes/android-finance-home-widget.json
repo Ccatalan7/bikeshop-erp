@@ -10,7 +10,7 @@
   "title": "Widget de ingresos y gastos para la pantalla de inicio",
   "summary": "En Android se puede poner en la pantalla de inicio un widget con lo que entró y lo que salió este mes, y los últimos 12 meses en barras. Tocarlo abre el Inicio del ERP.",
   "items": [
-    "Se agrega desde los widgets del teléfono («Ingresos y gastos») y muestra el resultado del mes, lo que entró y lo que salió.",
+    "Se agrega desde los widgets del teléfono («Ingresos y gastos»): muestra el resultado del mes, lo que entró y lo que salió, con la marca VB en una esquina.",
     "Se puede dejar en una fila o agrandar: con más alto suma lo que entró, salió y quedó en 12 meses. Sigue el modo claro u oscuro.",
     "Se pone al día cuando la app lee cifras nuevas y muestra a qué hora; al cerrar la sesión o sin acceso a contabilidad queda vacío."
   ],
@@ -25,7 +25,7 @@
     },
     {
       "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidget.kt",
-      "sha256": "7a9757c40ea134570cc6e8ec671a5792470e40b86b644acc0b7a5f9e207ef144"
+      "sha256": "203e3e8eee0d36365e67c28c42f130e564e43f2cdecdf9a65c73b413438fd00d"
     },
     {
       "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
