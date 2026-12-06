@@ -19,7 +19,7 @@
   "evidence": [
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "07acb184c438674bcc78e0d0c42d26969ed7126577e4fccffffd7bfe1ffed94f"
+      "sha256": "d4ea3c46c6d17db40363788ff561cbb26e1a7162d586683cb51a002d6e30cd26"
     }
   ]
 }

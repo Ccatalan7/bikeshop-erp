@@ -129,7 +129,18 @@ de R-01. Brusco. Medido de nuevo el 2026-12-06 con los guardados del sábado:
 pesa en los trabajos con la bici diagnosticada (unos 51 de 92 pedidos en los
 30 segundos de un guardado: 12 escrituras de estados de sistema, 8 de
 observaciones, 10 lecturas de intervenciones) y casi nada en una alta (4 de
-unos 120).
+unos 120). **Hecho, espera «publica la app»** (rama
+`espera-app-realtime`; el dueño, 2026-12-06: «implementa ese arreglo
+inmediatamente»): la app arma lo que dice el trabajo
+(`planBikeMemoryForJob`, sin leer ni escribir) y
+`apply_job_bike_memory_v1` (`20261206093000`, ya aplicada) lo escribe todo o
+nada, como quien llama. Comprobado antes de cambiar: el plan de 74 trabajos
+reales aplicado dos veces en una transacción deshecha dio las mismas 846
+filas, y cada diferencia con la ficha anterior tenía causa (ficha atrasada,
+primer guardado contra re-guardado, orden de las líneas, que ahora es el de
+creación). Queda la etapa 2: pasar también las reglas del plan al servidor,
+para que el comando del guardado (R-01) y el cambio de estado escriban la
+ficha en su misma transacción.
 
 **R-03 · El tablero baja las listas enteras y las vence cada 5 minutos.**
 Medido 2026-12-04: 664 trabajos, 575 bicis y 614 bicis de trabajos, 2,3 MB,
