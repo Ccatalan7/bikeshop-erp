@@ -644,6 +644,10 @@ también la documentación que vive en esas rutas: un README bajo `scripts/`
 pide su registro interno. El 2026-10-29 uno se commiteó sin registro y la
 validación del rango habría parado la siguiente publicación de Mac, Windows y
 Android; lo atajó otra sesión (`0818f3fe`).
+Volvió a pasar el 2026-12-06 con `scripts/db/accounting_integrity.sql`: el
+`--check-index` se había corrido antes de ese commit, y lo atajó
+`prepare_erp_update.sh` (registro `accounting-integrity-check.json`). El chequeo
+se corre después del último commit, no antes.
 Un cambio sólo de `supabase/` (migraciones, Edge Functions) o de `web/` no
 lleva registro propio: uno que sólo cite esas rutas falla con «Documentation
 or tests alone cannot establish a shipped behavior», aunque no sea
