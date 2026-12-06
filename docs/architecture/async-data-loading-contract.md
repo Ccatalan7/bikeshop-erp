@@ -821,9 +821,13 @@ queda en el camino antiguo están en `docs/development/SUPABASE_WORKFLOW.md`
   `🔔 [WorkspaceShell] aviso del ERP al llegar: <tipo>`. Lo que la base mandó
   se lee de `realtime.messages` (tema, tabla, operación y hora) para saber
   qué debía llegar.
-- **El respaldo es para un rechazo, no para un corte.** Sólo un join
-  rechazado de entrada vuelve a `postgres_changes`; un `channelError` de red
-  lo resuelve el hub volviendo a unir el tema (regla del 2026-10-08).
+- **Una lista no tiene otro camino que su tema (2026-12-06).** Un join
+  rechazado de entrada queda como un corte desde que la lista empezó a
+  escuchar: el hub vuelve a unir el tema y la primera unión pregunta qué
+  cambió (`table_changes_since_v1`). Hasta ese día un rechazo abría
+  `postgres_changes`; desde `20261206081000` la publicación de Realtime sólo
+  tiene las tablas del chat, así que ese camino ya no oiría nada. Un
+  `channelError` de red lo resuelve el hub igual (regla del 2026-10-08).
 - **Quien no tiene perfil de tienda escucha su propio tema.** El portal del
   trabajador y el aviso de correo nuevo usan `listenForUser`, que une a
   `my-table-changes:<user_id>`.

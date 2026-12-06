@@ -48,11 +48,6 @@ void main() {
     final dispatcher = TableChangeDispatcher(
       table: 'customers',
       tenantId: ownTopic ? null : tenantId,
-      fallbackFilter: const PostgresChangeFilter(
-        type: PostgresChangeFilterType.eq,
-        column: 'tenant_id',
-        value: tenantId,
-      ),
       event: event,
       readRows: readRows,
       columns: '*',
@@ -94,8 +89,7 @@ void main() {
     expect(t.delivered.single.oldRecord, {'id': 'a'});
   });
 
-  test('una fila que esta sesión no puede leer se queda en silencio',
-      () async {
+  test('una fila que esta sesión no puede leer se queda en silencio', () async {
     final t = build();
     t.dispatcher.handle(signal('insert', [
       {'id': 'a'},
@@ -251,43 +245,6 @@ void main() {
     expect(t.reloads, ['reload']);
   });
 
-  test('el camino antiguo pasa por el mismo filtro de ruta', () async {
-    final t = build(where: {'user_id': 'u1'});
-    PostgresChangePayload legacy(
-      PostgresChangeEvent event,
-      Map<String, dynamic> newRecord,
-      Map<String, dynamic> oldRecord,
-    ) =>
-        PostgresChangePayload(
-          schema: 'public',
-          table: 'customers',
-          commitTimestamp: DateTime.utc(2026, 12, 4),
-          eventType: event,
-          newRecord: newRecord,
-          oldRecord: oldRecord,
-          errors: null,
-        );
-
-    t.dispatcher.handleLegacy(
-      legacy(PostgresChangeEvent.update, {'id': 'a', 'user_id': 'u1'}, {}),
-    );
-    t.dispatcher.handleLegacy(
-      legacy(PostgresChangeEvent.update, {'id': 'b', 'user_id': 'u2'}, {}),
-    );
-    // Un borrado sin identidad completa trae sólo la llave: no se puede
-    // filtrar y se entrega.
-    t.dispatcher.handleLegacy(
-      legacy(PostgresChangeEvent.delete, {}, {'id': 'c'}),
-    );
-    await t.dispatcher.settled;
-
-    expect(
-      [for (final p in t.delivered) p.newRecord['id'] ?? p.oldRecord['id']],
-      ['a', 'c'],
-    );
-    expect(t.reads, isEmpty, reason: 'the old path already carries the row');
-  });
-
   test('en el tema propio de una persona no se inventa una tienda', () async {
     final t = build(
       ownTopic: true,
@@ -408,15 +365,60 @@ void main() {
       expect(t.reloads, ['reload']);
     });
 
-    test('un cambio de otra tabla no hace leer nada', () async {
-      final t = build();
+    test(
+        'una primera entrada rechazada no abre otro camino: al entrar pregunta '
+        'qué cambió desde que empezó a escuchar', () async {
+      // Hasta el 2026-12-06 un rechazo abría `postgres_changes`; desde
+      // 20261206081000 ese camino sólo oye el chat.
       final l = ledgerWith(
         (since) => since == null
             ? told()
             : told(changes: [
                 signal('update', [
                   {'id': 'a'},
-                ], table: 'sales_invoices'),
+                ]),
+              ]),
+      );
+      // Otro oyente ya trajo la hora de la base.
+      TenantTableChangeSubscription.detached(
+        dispatcher: build().dispatcher,
+        ledger: l.ledger,
+      ).debugStatus(TenantBroadcastStatus.subscribed);
+      await pumpEventQueue();
+      final since = l.ledger.seen;
+      expect(since, isNotNull);
+
+      final t = build();
+      final subscription = TenantTableChangeSubscription.detached(
+        dispatcher: t.dispatcher,
+        ledger: l.ledger,
+      );
+      subscription.debugStatus(
+        TenantBroadcastStatus.degraded,
+        'Unauthorized: You do not have permissions to read from this '
+        'Channel topic',
+      );
+      await pumpEventQueue();
+      expect(t.reloads, isEmpty);
+
+      await comeBack(subscription);
+
+      expect(l.asked.last, since);
+      expect(t.reloads, ['reload']);
+    });
+
+    test('un cambio de otra tabla no hace leer nada', () async {
+      final t = build();
+      final l = ledgerWith(
+        (since) => since == null
+            ? told()
+            : told(changes: [
+                signal(
+                    'update',
+                    [
+                      {'id': 'a'},
+                    ],
+                    table: 'sales_invoices'),
               ]),
       );
       final subscription = await cut(t.dispatcher, l.ledger);
@@ -429,7 +431,8 @@ void main() {
         () async {
       final t = build();
       final l = ledgerWith(
-        (since) => since == null ? told() : told(changes: [signal('update', null)]),
+        (since) =>
+            since == null ? told() : told(changes: [signal('update', null)]),
       );
       final subscription = await cut(t.dispatcher, l.ledger);
       await comeBack(subscription);
@@ -519,9 +522,12 @@ void main() {
 
       // Un aviso de otra tabla prueba que el tema volvió.
       down = false;
-      subscription.debugSignal(signal('update', [
-        {'id': 'z'},
-      ], table: 'sales_invoices'));
+      subscription.debugSignal(signal(
+          'update',
+          [
+            {'id': 'z'},
+          ],
+          table: 'sales_invoices'));
       await subscription.recovering;
       await pumpEventQueue();
 
@@ -530,8 +536,7 @@ void main() {
       expect(t.reloads, ['reload']);
     });
 
-    test('cuando no se puede saber se lee todo, y no en cada vuelta',
-        () async {
+    test('cuando no se puede saber se lee todo, y no en cada vuelta', () async {
       final t = build();
       final l = ledgerWith(
         (since) => since == null ? told() : told(complete: false),
@@ -600,7 +605,8 @@ void main() {
     test('después de cerrar no se pregunta ni se lee', () async {
       final t = build();
       final l = ledgerWith(
-        (since) => since == null ? told() : told(changes: [signal('update', null)]),
+        (since) =>
+            since == null ? told() : told(changes: [signal('update', null)]),
       );
       final subscription = await cut(t.dispatcher, l.ledger);
       await subscription.unsubscribe();

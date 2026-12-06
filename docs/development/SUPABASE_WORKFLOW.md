@@ -656,9 +656,11 @@ Queda en `postgres_changes`, y la prueba de contrato cuenta cada sitio:
 - El cliente de la tienda: su bandeja (tres suscripciones), el estado de su
   conversación (una) y los dos `.stream()` de su conversación abierta. No
   tiene `user_profiles`, así que no puede unirse a ningún tema de la tienda.
-- El respaldo de `TenantTableChanges`: una suscripción por tabla, sólo si el
-  servidor **rechaza** la entrada al tema (`isRefusedBroadcastJoin`). Un corte
-  del socket no cambia de transporte; es la regla del 2026-10-08.
+
+`TenantTableChanges` tuvo un respaldo por `postgres_changes` cuando el
+servidor rechazaba la entrada al tema; salió el 2026-12-06, junto con las
+tablas de la publicación (abajo). Un rechazo queda como un corte y se repara
+igual: el hub vuelve a unir el tema y se pregunta qué cambió.
 
 **Cómo se usa.** `TenantTableChanges.instance.listen(...)` recibe la tabla, el
 filtro (`where`), y `onChange` con el mismo `PostgresChangePayload` que
@@ -698,6 +700,7 @@ portal; el sondeo existe mientras uno lo tenga abierto, y desaparece el día
 que ese cliente tenga un tema propio. La condición para sacar las demás era
 que ningún equipo siguiera en una versión anterior a la 1.0.72: la versión con
 la que guarda cada equipo está en `workshop_command_attempts.app_version`.
+Volver a publicar una tabla hace fallar el contrato.
 
 **Probado antes de publicar** en la sesión de debug contra producción: la
 cuenta de prueba pasó de 12 suscripciones `postgres_changes` a cero, con el
