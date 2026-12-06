@@ -2,8 +2,8 @@
 
 Este wiki es el conocimiento experto sobre **vinabike.cl y el editor del sitio
 del ERP**: cómo está armado de punta a punta, por qué, qué dice el oficio (Google,
-web.dev, Flutter, Merchant, GA4) y qué falta. Lo escriben y lo mantienen los
-agentes (Claude o Codex); el dueño lo lee cuando quiere. Sigue el patrón «LLM
+web.dev, Flutter, Merchant, GA4) y qué falta. Lo escribe y lo mantiene Claude,
+el único agente del repositorio; el dueño lo lee cuando quiere. Sigue el patrón «LLM
 Wiki» de Andrej Karpathy, igual que el
 [wiki de compatibilidad](../compatibilidad/README.md). Empieza por
 [index.md](index.md).
@@ -120,15 +120,15 @@ producción).
 Igual que el wiki de compatibilidad, en cuatro capas:
 
 1. **Al empezar cada sesión de Claude**, `.claude/hooks/session-context.sh` dice
-   que el sitio y el editor pasan por la skill `sitio-web`. Codex lo lee en
-   `AGENTS.md`; los dos lo tienen en la tabla de rutas de `CLAUDE.md`.
+   que el sitio y el editor pasan por la skill `sitio-web`, y la tabla de
+   rutas de `CLAUDE.md` lo repite.
 2. **Cuando el pedido trata del sitio** (tienda, SEO, editor, checkout,
    Merchant…), el hook `.claude/hooks/site_wiki_router.py` (UserPromptSubmit)
    recuerda usar la skill, una vez por sesión.
 3. **Cuando se edita la tienda, el editor, el generador, `web/`, `firebase.json`
    o una función del sitio**, el mismo hook (PostToolUse) recuerda actualizar la
    página y correr el lint, una vez por sesión.
-4. **En cada publicación** (gate de CI, para Claude y Codex por igual),
+4. **En cada publicación** (gate de CI),
    `test/unit/site_wiki_contract_test.dart` falla si aparece una ruta pública, un
    evento de GA4, una pantalla de administración del sitio o una función del
    sitio que el wiki no nombra, o si una página no está en el índice.

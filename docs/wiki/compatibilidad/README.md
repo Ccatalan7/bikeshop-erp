@@ -2,7 +2,7 @@
 
 Este wiki es el conocimiento de compatibilidad de partes de bicicleta del
 taller: qué calza con qué, por qué, con qué condiciones y dónde lo guarda
-Vinabike. Lo escriben y lo mantienen los agentes (Claude o Codex); el dueño lo
+Vinabike. Lo escribe y lo mantiene Claude, el único agente del repositorio; el dueño lo
 lee cuando quiere. Sigue el patrón «LLM Wiki» de Andrej Karpathy
 (`gist.github.com/karpathy/442a6bf555914893e9891c11519de94f`), adaptado a este
 repositorio. Empieza por [index.md](index.md).
@@ -94,9 +94,9 @@ El dueño preguntó cómo evitar que esto quede «como una carpeta paralela que 
 olvidada». Hay cuatro capas, de la más suave a la que no se puede saltar:
 
 1. **Al empezar cada sesión de Claude**, `.claude/hooks/session-context.sh` dice
-   que la compatibilidad pasa por la skill `compatibilidad`. Codex lo lee en
-   `AGENTS.md`; los dos lo tienen en la tabla de rutas de `CLAUDE.md` y en el
-   protocolo de investigación del Master Schema.
+   que la compatibilidad pasa por la skill `compatibilidad`; también lo dicen
+   la tabla de rutas de `CLAUDE.md` y el protocolo de investigación del Master
+   Schema.
 2. **Cuando el pedido trata de compatibilidad**, el hook
    `.claude/hooks/compat_wiki_router.py` (UserPromptSubmit) le recuerda a Claude
    usar la skill, una vez por sesión. La skill misma se invoca sola por su
@@ -104,7 +104,7 @@ olvidada». Hay cuatro capas, de la más suave a la que no se puede saltar:
 3. **Cuando se edita el motor, la ficha de la bici, las fichas o el Master
    Schema**, el mismo hook (PostToolUse) recuerda actualizar la página y correr el
    lint, una vez por sesión.
-4. **En cada publicación** (gate de CI, para Claude y Codex por igual),
+4. **En cada publicación** (gate de CI),
    `test/unit/compatibility_wiki_contract_test.dart` falla si el motor juzga una
    familia o lee un campo de la bici que el wiki no nombra, o si una página no
    está en el índice. Ésta es la que no depende de la memoria de nadie.

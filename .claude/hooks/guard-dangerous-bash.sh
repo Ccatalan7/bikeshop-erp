@@ -102,7 +102,7 @@ if command_matches "$hosted_query_command" &&
 fi
 
 if command_matches "${command_position}[^[:space:];|&()]*scripts/db/production_validation\\.sh[[:space:]]+refresh([[:space:]]|$)"; then
-  deny "Refreshing the production-derived database cache is an external read with operational impact; hand it back to Codex."
+  deny "Refreshing the production-derived database cache is an external read with operational impact; it stays with the owner."
 fi
 
 # 2026-11-04 · `dart format <directorio>` reescribió 55 pruebas ajenas en un

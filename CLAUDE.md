@@ -26,6 +26,8 @@ before the first command of a task, not to restate it.
 | **Sitio web y su editor** (vinabike.cl, tienda, editor del sitio, SEO, checkout, portal, Merchant, GA4, rendimiento) | `docs/wiki/sitio-web/index.md` y la skill `sitio-web` |
 | Bike workshop architecture | `BIKE_WORKSHOP_MASTER_SCHEMA.md`, updated in the same task when behavior/schema/data-flow changes |
 | **Rendimiento, guardados, avisos, caché, listas, funciones; o cualquier cosa mal hecha de raíz que encuentres** | `docs/development/AGENT_ROOT_FIX_PLAN.md` — el registro vivo, la regla de horario y la revisión periódica |
+| **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |
+| Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |
 
 ## El diseño del ERP es abierto (dueño, 2026-09-27)
 
@@ -35,11 +37,11 @@ más modernos y bonitos» — el dueño, al ver una propuesta para la ficha del
 trabajo hecha en un lienzo de Claude Design.
 
 Corrige la regla anterior (valores sólo desde `GUÍA GENERAL Viñabike -
-Componentes` vía `DesignSync`, Codex como único líder de diseño, compuerta de
-seis dimensiones por frame). Desde ese día el ERP sigue lo que el sitio
-público ya tenía desde el 2026-09-24:
+Componentes` vía `DesignSync`, un único líder de diseño, compuerta de seis
+dimensiones por frame). Desde ese día el ERP sigue lo que el sitio público ya
+tenía desde el 2026-09-24:
 
-- **El aspecto lo decide el agente que hace el trabajo, Claude o Codex:**
+- **El aspecto lo decide Claude, el agente que hace el trabajo:**
   color, radio, sombra, borde, espaciado, tipografía, alto, contenedores y la
   anatomía de cada control, y también la dirección visual y la composición.
   No se leen de la guía ni con `DesignSync`, no se reportan como «ilegibles»,
@@ -132,55 +134,69 @@ siguiente lo lea.
 
 No escribas el relato de la sesión, ni lo que ya se ve en el código o en git.
 
+## Claude es el único agente (dueño, 2026-12-06)
+
+«Voy a seguir usando exclusivamente Claude. Entonces cambia todas esas
+reglas… necesito hacerte a ti súper independiente. Que tú puedas hacer de
+todo y sin preguntarle a nadie… Sobre todo hacer arreglos que incluyan cosas
+de contabilidad, plata y todo eso, porque Codex estaba dejando la cagada.»
+— el dueño.
+
+Corrige todo lo anterior que repartía el trabajo con Codex: Codex dueño del
+producto, del diseño y de la integración, el diagnóstico doble, la skill
+`cross-review`, el SQL que se le entregaba a Codex y el chequeo de modelo y
+esfuerzo antes de cada envío. Desde ese día:
+
+- **Claude decide y hace todo**: producto, diseño, código, base, migraciones,
+  datos, contabilidad, inventario, plata, seguridad e integración final. No
+  hay otro agente al que pedirle permiso ni esperar una revisión.
+- **Un arreglo de contabilidad o plata no pide permiso: pide prueba.**
+  - Se reproduce con los datos reales.
+  - Se ensaya en `begin … rollback` contra producción, comparando cuadres y
+    saldos antes y después.
+  - Se aplica con su `--verify` y se relee.
+  - Lo contable mal hecho se corrige con su reverso o su anulación, no
+    borrándolo.
+
+  El procedimiento está en `docs/development/AGENT_SESSIONS.md`.
+- **Una tarea de implementar, arreglar, terminar o publicar incluye su rollout
+  productivo normal, y Claude lo corre** (dueño, 2026-08-09, precisado el
+  2026-08-20).
+  - Las migraciones van por `scripts/db/deploy_migration.sh`, con
+    `VINABIKE_DB_WRITE_CONFIRM=production` y su `--verify`. El hook no las
+    deniega.
+  - Lo que se reporta es el read-back, no una pregunta.
+  - Un análisis o diagnóstico pedido como tal sigue siendo sólo lectura.
+- **Siguen siendo del dueño:**
+  - publicar la app o la tienda: necesita su palabra, salvo el arreglo de un
+    problema que reportó su coworker;
+  - mover plata de verdad: pagos, transferencias y cobros;
+  - escribirle a un cliente en su nombre;
+  - borrar algo sin vuelta atrás.
+- **Lo anterior que menciona a Codex es historia:** si un plan, un handoff o
+  un comentario le asigna algo a Codex, ahora lo hace Claude.
+
 ## Working agreements
 
-- This repository accepts collaborative Claude work only from **Code** mode
-  with **Fable 5** (preferred) or **Opus 5**. Use **Effort: Ultracode** when
-  workflows/subagents are enabled; use **Effort: xhigh** while the owner has
-  them suspended. This is not a quality downgrade: Anthropic defines
-  Ultracode as `xhigh` plus automatic workflow orchestration, so the two modes
-  cannot truthfully coexist with a zero-subagent rule. Before the first prompt,
-  and again after switching chats, verify the visible model, effort,
-  `bikeshop-erp` repository and intended chat title/URL immediately before
-  Send.
 - Never print credential values, full connection strings, or credential-bearing
   commands. Check presence only.
 - Multi-tenant: every tenant-scoped query filters `tenant_id`. A missing filter
   is a defect, not a style issue.
 - Run the affected tests yourself and report real output. A local pass is not a
   production deployment.
-- When the owner explicitly requests collaboration with Codex, follow
-  `docs/development/CODEX_CLAUDE_COLLABORATION.md`. Claude remains an
-  independent reviewer; Codex retains product/layout ownership. Do not silently
-  agree with Codex: test its assumptions and report evidence. Never edit the
-  same files concurrently with another agent.
-- The dual-diagnosis gate is for P0/P1 findings and seams involving financial
-  integrity, security, tenant isolation, concurrency, navigation ownership or
-  another broad invariant. Local visual/mechanical defects are corrected by
-  the active lead and bundled into the next block checkpoint; do not stop a
-  feature for one review session per control.
-- Invoke the `cross-review` skill at a coherent feature/block boundary, not
-  after every widget. While subagents are suspended, Claude and Codex perform
-  that review directly in the existing primary sessions; do not launch the
-  `ui-design-lead`, `logic-cross-reviewer` or `ui-cross-reviewer` agents.
-- **Sin techo de herramientas** remains the general project rule, but the owner
-  suspended Workflow, agent teams and subagents for the current Payroll
-  migration after repeated stalls. The current user settings enforce that
-  suspension. Work sequentially in one session until the owner lifts it.
-  Browser, Computer Use, DesignSync and the native debug tooling remain
-  available.
-  **Corrección del dueño, 2026-08-09, precisada el 2026-08-20:** una tarea de
-  implementar, arreglar, terminar, ship o deploy incluye el rollout productivo
-  normal, no destructivo y ya revisado, y **Claude lo corre**. Migraciones
-  in-scope van por `scripts/db/deploy_migration.sh` con
-  `VINABIKE_DB_WRITE_CONFIRM=production` y su archivo `--verify`; el hook no las
-  deniega —verificado corriendo, no leyendo, el 2026-08-20—. No se le entrega el
-  SQL a Codex ni se le devuelve al dueño una confirmación rutinaria, y no se
-  conserva un `no production writes` de un subtask anterior después de una
-  instrucción posterior de terminar. Lo que se reporta es el read-back. Análisis,
-  diagnóstico, draft y `local-only` siguen read-only mientras sean la
-  instrucción vigente. Reparaciones destructivas, rotación de credenciales,
-  targets ambiguos, publicación más amplia y cambios ajenos al alcance sí
-  requieren una decisión explícita. Antes de mover `origin` se comprueba que
-  Codex no esté publicando desde este mismo checkout —árbol limpio, sin procesos
-  de gate y `HEAD == origin`—.
+- **La revisión es propia.** Antes de cerrar un bloque se relee el diff contra
+  los contratos que toca y se corren las pruebas afectadas. Un hallazgo grave
+  (plata, seguridad, aislamiento entre talleres, concurrencia) se cierra con
+  tres cosas: su reproducción, su prueba de regresión y el read-back en
+  producción.
+- **Puede haber varias sesiones de Claude en este checkout a la vez.**
+  - No se edita un archivo que otra sesión tiene sin commitear.
+  - Se commitea con `git commit --only`.
+  - Antes de empujar `main`, se comprueba que no quede un commit ajeno
+    esperando su propio despliegue.
+
+  El detalle está en `docs/development/AGENT_SESSIONS.md`.
+- **Sin techo de herramientas.** Subagentes, equipos y Workflows siguen apagados
+  en la configuración del usuario desde el 2026-08-01, porque se estancaban.
+  Se trabaja en una sola sesión hasta que el dueño los vuelva a prender.
+  Browser, Computer Use y la sesión de debug nativa siguen disponibles.

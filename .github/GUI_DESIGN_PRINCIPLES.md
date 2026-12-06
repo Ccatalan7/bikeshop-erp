@@ -15,7 +15,7 @@ compartido salía de `GUÍA GENERAL Viñabike - Componentes` bajo su id
 
 Desde ese día, en todo el ERP (y en el sitio público, que ya lo tenía):
 
-- **El aspecto lo decide el agente que hace el trabajo, Claude o Codex:**
+- **El aspecto lo decide Claude, el agente que hace el trabajo:**
   valores, contenedores, anatomía de los controles, dirección visual y
   composición. No se leen con `DesignSync`, no se reportan como «ilegibles»,
   nadie espera un `/design-login` y no hay compuerta por frame de Design.
@@ -429,9 +429,8 @@ En ese alcance:
   Design. Tampoco se exige un componente de `GUÍA GENERAL` ni la compuerta de
   seis dimensiones por frame: no hay frame que evaluar. Si un frame de Design
   sirvió de inspiración, se nombra.
-- La dirección visual y la composición las lleva el agente que trabaja en el
-  sitio (Claude o Codex), sin esperar que Codex lidere ni pedir una propuesta
-  aparte.
+- La dirección visual y la composición las lleva Claude, el agente que
+  trabaja en el sitio, sin pedir una propuesta aparte.
 - La marca sigue siendo del editor. Los colores y las fuentes que el dueño
   elige en el editor web (`website_settings`, vía el tema de la tienda) mandan
   en el color de marca y la tipografía; el resto lo decide el agente. Un literal
@@ -505,7 +504,8 @@ tiene los dos valores y los rechaza en todo `lib/`.
 
 ### Visual grammar and product composition are different owners
 
-The component guide answers **how a control looks and behaves**. Codex answers
+The component guide answers **how a control looks and behaves**. The agent
+doing the work answers
 **what the operator needs now, what comes next, why the action belongs here,
 and how much space that decision deserves**. Start module design from the
 operator's task and preserve any proven legacy workflow; replace its container

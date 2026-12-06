@@ -1,6 +1,6 @@
 ---
 name: ui-cross-reviewer
-description: Use after UI implementation by Claude or Codex. Independently reviews the running app across responsive states and reports visual or interaction regressions without editing.
+description: Use after UI implementation. Independently reviews the running app across responsive states and reports visual or interaction regressions without editing.
 tools: Read, Grep, Glob
 model: inherit
 maxTurns: 30

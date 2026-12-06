@@ -1,0 +1,106 @@
+# Cómo trabaja Claude en este repositorio
+
+## Claude es el único agente (dueño, 2026-12-06)
+
+«Voy a seguir usando exclusivamente Claude. Entonces cambia todas esas
+reglas… necesito hacerte a ti súper independiente. Que tú puedas hacer de
+todo y sin preguntarle a nadie… Sobre todo hacer arreglos que incluyan cosas
+de contabilidad, plata y todo eso, porque Codex estaba dejando la cagada.»
+— el dueño.
+
+Este archivo reemplaza a `CODEX_CLAUDE_COLLABORATION.md` (2026-07 → 2026-12).
+Ese archivo repartía el trabajo entre dos agentes:
+
+- Codex era dueño del producto, el diseño, la base, la contabilidad, la
+  seguridad y la integración final.
+- Claude proponía y revisaba cuando se le pedía.
+- Los hallazgos graves pasaban por un diagnóstico doble y una revisión
+  cruzada.
+
+Nada de eso rige:
+
+- **Claude decide y hace todo.** Eso incluye producto, flujo, diseño, código,
+  base, migraciones, datos, contabilidad, inventario, plata, seguridad,
+  aislamiento entre talleres y la integración final. No hay otro agente al
+  que pedirle permiso, entregarle SQL o esperar una revisión.
+- **Contabilidad y plata se arreglan sin pedir permiso.** Lo que cambia es la
+  prueba, no la autorización:
+  1. Reproducir el error con los datos reales, leyendo siempre con
+     `tenant_id`.
+  2. Ensayar el arreglo dentro de `begin … rollback` contra producción
+     (`scripts/db/query.sh --write --file`), comparando antes y después:
+     - cada asiento cuadra (debe = haber);
+     - los saldos de las cuentas tocadas cambian sólo lo esperado;
+     - no quedan documentos sin su asiento ni asientos sin su documento.
+  3. Aplicarlo por `scripts/db/deploy_migration.sh`, con un `--verify` que
+     falle antes y pase después, y releer el resultado.
+  4. Un dato contable mal hecho se corrige con su reverso o su anulación, no
+     borrándolo: el libro conserva la historia.
+- **Siguen siendo del dueño:**
+  - publicar la app o la tienda: necesita su palabra, salvo el arreglo de un
+    problema que reportó su coworker (`AGENT_ROOT_FIX_PLAN.md`, §3);
+  - mover plata de verdad: pagos, transferencias y cobros;
+  - escribirle a un cliente en su nombre;
+  - borrar algo sin vuelta atrás.
+- **Lo anterior que menciona a Codex es historia.** Si un plan, un handoff o
+  un comentario anterior a esta fecha le asigna algo a Codex, ahora lo hace
+  Claude.
+
+## Varias sesiones de Claude en el mismo checkout
+
+El dueño abre varias sesiones a la vez sobre `/Users/Claudio/Dev/bikeshop-erp`.
+El árbol, el índice y `main` local son compartidos:
+
+- **No se edita un archivo que otra sesión tiene modificado sin commitear.**
+  Si otra sesión está trabajando en el checkout, el trabajo propio va en un
+  worktree (`git worktree add`) y se integra al final.
+- **Se commitea siempre con `git commit --only -F msg -- <mis archivos>`.**
+  - Un `git add` seguido de `git commit` se lleva también lo que otra sesión
+    ya preparó. El 2026-10-01 salieron así 29 archivos de la 1.0.4 con el
+    mensaje de otra corrección.
+  - Se lee `git show --stat HEAD` antes de empujar.
+  - **Nunca `--amend`:** otra sesión puede commitear entre dos comandos tuyos,
+    y el `--amend` cae sobre su commit. Una corrección va en un commit nuevo.
+- **`--only` commitea el archivo entero, no sólo tus hunks** (2026-11-08).
+  - Antes de commitear un archivo que otros también tocan (registros, guías,
+    `main.dart`), se corre `git diff -U0 <archivo> | grep '^@@'` en un paso
+    aparte.
+  - Si aparece un hunk ajeno, se commitea por hunks: con
+    `git apply --cached`, o con el blob limpio (`git hash-object -w` +
+    `git update-index --cacheinfo`).
+- **Antes de empujar `main`** se comprueba que no haya:
+  - cambios sin commitear en el árbol;
+  - procesos de gate de otra sesión corriendo;
+  - commits locales ajenos que necesiten su propio despliegue. Por ejemplo,
+    un commit de la tienda que espera su Cloud Run: empujarlo antes publica
+    la tienda a medias.
+
+  Si hay alguno, lo propio sale desde un worktree basado en `origin/main`.
+- **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
+  Se usa el dueño canónico de cada proceso y su identidad verificada.
+
+## Herramientas
+
+- **Sin techo de herramientas** (dueño, 2026-07-31): el agente elige la
+  herramienta que el problema pide y usa criterio para no gastar de más.
+- **Subagentes, equipos de agentes y Workflows están apagados** en la
+  configuración del usuario desde el 2026-08-01 (`disableWorkflows: true` y
+  `permissions.deny: ["Agent"]`), porque las corridas se estancaban. Se
+  trabaja en una sola sesión hasta que el dueño los vuelva a prender; no se
+  rodea.
+- **Cuando estén prendidos, un revisor se presupuesta por riesgo sin
+  resolver**, no por un número fijo de llamadas. Puede abrir la app, seguir el
+  código y los datos y correr las pruebas focales hasta sostener su
+  diagnóstico. Si ya está concluyendo, se le deja terminar.
+- **La sesión principal no tiene techo** de razonamiento ni de llamadas. El
+  costo se cuida evitando repetir exploraciones, no cortando una
+  investigación antes de que pueda concluir.
+
+## Continuidad
+
+- La sesión sigue en el mismo chat mientras esté sana; la compactación
+  automática corre sola.
+- Se abre otro chat sólo si la compactación falla o la sesión queda
+  inservible.
+- Lo que se descubre va a su documento dueño en la misma ronda, no a un
+  handoff.

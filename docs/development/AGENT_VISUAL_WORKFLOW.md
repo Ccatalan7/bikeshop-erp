@@ -1167,7 +1167,7 @@ borrarlo. Dejarlo es lo que hace creer que un frame ya está implementado.
 10. Escribir en el ledger del plan **al cerrar el frame**, no al final.
 
 Si una ronda Claude/Design fue solicitada y su handoff prometía oscuro o
-compacto, se reporta el artefacto faltante. Sin esa ronda opcional, Codex deriva
+compacto, se reporta el artefacto faltante. Sin esa ronda opcional, Claude deriva
 la composición responsive desde la guía móvil, los roles canónicos y la app
 real; no inventa valores visuales.
 
@@ -1187,7 +1187,7 @@ todo lo demás.
 > **De la guía canónica:** paleta, tipografía, superficies, bordes, radios,
 > sombras, elevación y anatomía de chips, botones, tablas e inputs.
 >
-> **De Codex:** flujo, jerarquía, estados de producto, layout, que funcione,
+> **De quien trabaja la pantalla:** flujo, jerarquía, estados de producto, layout, que funcione,
 > que se entienda, que se pueda navegar y que las palabras sean correctas — en
 > escritorio, tablet y móvil.
 
@@ -1234,7 +1234,7 @@ preciosa que afirma algo falso, y un ERP donde cada módulo navega distinto.
 > radio y padding, no elementos sueltos sobre el fondo), el **ancho y centrado de
 > la columna**, la **escala tipográfica** y el **espaciado entre bloques** —
 > aunque el contenido y las palabras de adentro sean nuestros, y aunque ese
-> bloque no exista en ningún frame. «Layout» del lado de Codex significa **qué
+> bloque no exista en ningún frame. «Layout» del lado nuestro significa **qué
 > bloques hay y en qué orden**, nunca cómo se ven.
 >
 > Y la compuerta **no se cierra con constantes**: se cierra con evidencia
@@ -1808,21 +1808,26 @@ Se construye el candidato contra **esa** base, no contra la que uno supone.
 **Corrección del dueño, 2026-08-09:** implementar, arreglar, terminar, ship o
 deploy incluye los efectos normales, no destructivos y revisados necesarios
 para que el resultado quede activo: migraciones, funciones, despliegue,
-read-back y smoke. Claude los entrega a Codex si su guard no le permite
-ejecutarlos; ninguno de los dos vuelve al dueño por una confirmación rutinaria.
+read-back y smoke. Claude los corre por su camino canónico y no vuelve al
+dueño por una confirmación rutinaria.
 Un `local-only`, `draft` o `no production writes` limita sólo el subtask mientras
 sea la instrucción vigente y no sobrevive a una orden posterior de terminar.
 
-Sí vuelven al dueño una reparación destructiva, rotación de credenciales,
-target ambiguo, publicación materialmente más amplia, mensaje enviado en su
-nombre o expansión ajena al resultado pedido.
+Sí vuelven al dueño publicar la app o la tienda, mover plata de verdad, un
+mensaje enviado en su nombre y borrar algo sin vuelta atrás (`CLAUDE.md`,
+«Claude es el único agente», 2026-12-06). Antes de esa fecha también volvían
+la reparación destructiva, la rotación de credenciales, un target ambiguo y la
+expansión ajena al resultado pedido; hoy Claude los resuelve con evidencia.
 
 ### El guard mecánico mide capacidad, no permiso
 
 Son dos cosas distintas: el hook decide qué proceso puede ejecutar una acción;
 el alcance vigente decide si el resultado incluye esa acción. Un deploy
-in-scope denegado a Claude se enruta a Codex; no se transforma en trabajo del
-dueño ni en un módulo local incompleto.
+in-scope que el hook le niega a Claude va por su camino canónico
+(`scripts/db/deploy_migration.sh`, `scripts/supabase_cli.sh functions deploy`,
+los publicadores de `scripts/`); no se transforma en trabajo del dueño ni en un
+módulo local incompleto. Si no hay camino canónico, se construye o se reporta
+con la evidencia; el guard no se rodea.
 
 | | Hoy el hook `.claude/hooks/guard-dangerous-bash.sh` |
 |---|---|
@@ -1830,10 +1835,11 @@ dueño ni en un módulo local incompleto.
 | **Sigue denegando** | `git rebase` · `restore` de alcance abierto · `supabase db\|migration` · `firebase deploy` · `supabase functions deploy` · `scripts/deploy.sh` · `production_validation.sh refresh` |
 
 La tabla describe capacidad de Claude, no una exigencia de segunda
-confirmación. Antes de mover `origin` se comprueba que Codex no esté publicando
-desde este checkout (§ el bloque de arranque del handoff de Nóminas). El guard
-no se rodea: un efecto normal in-scope se entrega a Codex con la evidencia; sólo
-los casos excepcionales definidos arriba se entregan al dueño.
+confirmación. Antes de mover `origin` se comprueba que otra sesión no esté
+publicando desde este checkout ni haya dejado un commit esperando su propio
+despliegue (`docs/development/AGENT_SESSIONS.md`). El guard no se rodea: un
+efecto normal in-scope va por su camino canónico; sólo los casos de arriba
+vuelven al dueño.
 
 ### Publicar: dos targets, un solo workflow
 

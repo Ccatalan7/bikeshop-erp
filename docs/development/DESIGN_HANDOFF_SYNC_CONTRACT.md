@@ -297,7 +297,7 @@ the limit before choosing.
 
 ## A module composes the guide; a dedicated canvas is optional
 
-The guide holds the **shared vocabulary**. Codex composes that vocabulary from
+The guide holds the **shared vocabulary**. Claude composes that vocabulary from
 the operator's workflow, domain truth, navigation and responsive hosts. A
 dedicated module page can be useful reference material, but it is not required
 before implementation and does not own the workflow or layout.
@@ -308,7 +308,7 @@ before implementation and does not own the workflow or layout.
   the guide, and it applies everywhere. Do not fork a module-local variant.
 
 The next handoff requirements apply **only when the owner explicitly requested
-a module-specific Claude/Design proposal**. Without that request, Codex does not
+a module-specific Claude/Design proposal**. Without that request, Claude does not
 stop for a missing module canvas or `handoff-t<N>`: it composes the canonical
 guide, responsive guides and running application directly, and still verifies
 light/dark plus desktop/tablet/phone.
@@ -333,7 +333,7 @@ color, para que se vea qué cambia con la paleta y qué no.
 **La base visual del oscuro y del compacto también la entrega Design cuando
 existe ese handoff solicitado.** La división no cambia por cambiar de
 brightness o de ancho: la guía sigue mandando superficies, bordes, sombras,
-tinte y anatomía de controles; Codex sigue poseyendo jerarquía, composición,
+tinte y anatomía de controles; Claude sigue poseyendo jerarquía, composición,
 criterio, lógica, UX y palabras. Lo que
 está prohibido es lo mismo de siempre: derivar el oscuro invirtiendo el claro,
 o inventar la composición móvil comprimiendo la de escritorio. Si el frame no
@@ -407,16 +407,16 @@ such in the code, at the line, so the next reader can replace it.
 ## Division of judgement (unchanged by this contract)
 
 The canonical guide owns the **visual grammar**: palette, type, surfaces,
-borders, radii, shadows and shared component anatomy. Codex owns **workflow,
+borders, radii, shadows and shared component anatomy. Claude owns **workflow,
 hierarchy, states, layout adaptation, information architecture, wording, UX
 and logic**: it may reorganise blocks, pick a better control for the data,
 and must correct copy that does not fit the domain (for example the module
 never says "imputar" or "ganado" where they are wrong), reporting each
 deliberate deviation in the handoff.
 
-See [`CODEX_CLAUDE_COLLABORATION.md`](CODEX_CLAUDE_COLLABORATION.md) for the
-review gate and [`../architecture/appearance-palette-contract.md`](../architecture/appearance-palette-contract.md)
-for how palettes/brightness resolve.
+See [`../architecture/appearance-palette-contract.md`](../architecture/appearance-palette-contract.md)
+for how palettes/brightness resolve. Since 2026-09-27 the ERP's look is open
+(`.github/GUI_DESIGN_PRINCIPLES.md`), so this division is history for the ERP.
 
 ## `fontFamily: '<nombre>'` sobre un rol ya resuelto vuelve a colarse (2026-08-18)
 

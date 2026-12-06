@@ -1,7 +1,7 @@
 # Agent Database Contract
 
-Single entry point for every agent (Claude Code, Codex, Copilot, Antigravity)
-doing Supabase/database work in this repository. Read this before the first
+Single entry point for Claude Code — the only agent since 2026-12-06 — doing
+Supabase/database work in this repository. Read this before the first
 database command of a task.
 
 This file routes. It does not duplicate policy.

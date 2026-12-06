@@ -13,8 +13,8 @@ tienda, y «necesito que los agentes de IA tomen un rol más activo y más
 autónomo, sin yo tener que estar siempre señalando las fallas, mejoras o
 nuevos features».
 
-Este archivo es el dueño de esa lista. Lo lee cualquier agente o modelo
-—Claude, Codex, el que venga— y lo deja mejor de lo que lo encontró.
+Este archivo es el dueño de esa lista. Lo lee cada sesión de Claude y cada
+modelo nuevo, y lo deja mejor de lo que lo encontró.
 
 ## 1. Cómo se usa
 

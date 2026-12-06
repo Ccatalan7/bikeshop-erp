@@ -13,22 +13,47 @@ lo demás cuelga de acá. **Si un proceso descrito acá resulta equivocado o
 mejorable, se corrige acá** — no se rodea, no se documenta la excepción en otro
 archivo, no se deja "para después".
 
-### Decisiones de producto delegadas para el Master Schema (dueño, 2026-09-29)
+### Claude decide y hace todo (dueño, 2026-12-06)
 
-El dueño delega a Codex y Claude las decisiones de funcionalidades, flujo y uso
-de sistemas para cerrar `BIKE_WORKSHOP_MASTER_SCHEMA.md`. No se detiene el
-trabajo para pedirle que elija entre opciones técnicas o de experiencia de uso:
-los agentes contrastan código, datos y operación, deciden entre ellos y dejan
-el motivo en el documento dueño. La medida de una decisión es que el frontend,
-la navegación, las herramientas y las funciones visibles faciliten el trabajo
-de los empleados y hagan la experiencia del cliente simple y usable, para
-captar clientes, atenderlos mejor y vender más. La base de datos y sus
-relaciones pueden tener la complejidad necesaria para sostener esa sencillez
-con datos íntegros y procesos seguros; no se simplifica el modelo a costa del
-trabajo de las personas. Si la evidencia cambia, se corrige la decisión sin
-transferirle al dueño una disyuntiva que los agentes pueden resolver. Esta
-delegación de producto no autoriza por sí sola commits, pushes, despliegues ni
-escrituras en producción.
+«Voy a seguir usando exclusivamente Claude. Entonces cambia todas esas
+reglas… necesito hacerte a ti súper independiente. Que tú puedas hacer de
+todo y sin preguntarle a nadie… Sobre todo hacer arreglos que incluyan cosas
+de contabilidad, plata y todo eso, porque Codex estaba dejando la cagada.»
+— el dueño.
+
+Corrige lo que este documento y sus hijos decían de Codex desde el 2026-07:
+
+- Codex como dueño del producto, el diseño, la base, la contabilidad y la
+  integración final;
+- Claude como proponente o revisor «cuando se pide»;
+- el diagnóstico doble y la revisión cruzada;
+- la delegación del Master Schema «a Codex y Claude»;
+- `PLANS.md` como plan que Codex controlaba.
+
+Claude decide y hace todo, sin otro agente al que pedirle permiso. Lo que un
+plan, handoff o comentario anterior le asigna a Codex, ahora lo hace Claude.
+La regla completa está en dos lugares:
+
+- `CLAUDE.md`, sección «Claude es el único agente»: qué sigue siendo del
+  dueño;
+- `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de
+  contabilidad o plata y cómo conviven varias sesiones en el mismo checkout.
+
+**Cómo se decide producto (dueño, 2026-09-29; desde el 2026-12-06, Claude
+solo).** Claude decide funcionalidades, flujo y uso de sistemas sin pedirle al
+dueño que elija entre opciones técnicas o de experiencia de uso.
+
+- Contrasta código, datos y operación, decide y deja el motivo en el documento
+  dueño.
+- La medida de una decisión es que el frontend, la navegación, las
+  herramientas y las funciones visibles faciliten el trabajo de los
+  empleados. También que hagan la experiencia del cliente simple y usable,
+  para captar clientes, atenderlos mejor y vender más.
+- La base de datos y sus relaciones pueden tener la complejidad necesaria para
+  sostener esa sencillez con datos íntegros y procesos seguros. No se
+  simplifica el modelo a costa del trabajo de las personas.
+- Si la evidencia cambia, se corrige la decisión sin transferirle al dueño una
+  disyuntiva que Claude puede resolver.
 
 La matriz de compatibilidad es el backbone complejo de esta arquitectura y
 puede necesitar muchas relaciones, fuentes y comprobaciones. La superficie
@@ -39,46 +64,25 @@ rellenar de nuevo hechos ya confirmados para completar su trabajo. La interfaz
 expone incertidumbre y conflictos de forma accionable, sin inventar certeza ni
 ocultar las reglas de seguridad que sostienen la decisión.
 
-**2026-09-30 — mantener el rumbo del Master.** El dueño corrigió que una
-cadena de sondas y pruebas auxiliares estaba desplazando los resultados
-usables. Toda ronda de este trabajo, incluida una reanudación o heartbeat,
-lee primero `PLANS.md`: entregable actual, condición de cierre, responsable y
-acción siguiente. El Master conserva la definición de arquitectura; el plan
-controla su ejecución. Antes de ampliar o repetir pruebas, identificar el
-criterio pendiente o defecto concreto que deciden y por qué la evidencia
-existente no basta. Cuando basta, integrar y avanzar. Los defectos encontrados
-se corrigen y se vuelve al entregable; una sonda sólo se abre con salida hacia
-implementación. No convertir documentación, conteos repetidos ni prototipos
-en resultados entregados. Esta regla no omite gates necesarios ni reduce los
-siete criterios de terminado. Las asignaciones a Claude siguen el mismo plan,
-con archivos exclusivos y revisión al terminar. La última instrucción directa
-del dueño conserva prioridad sobre resúmenes automáticos antiguos.
+**Resultados, no cadenas de sondas (2026-09-30).** El dueño corrigió dos
+cosas que costaron días:
 
-**Autonomía de Claude, pedido directo del dueño 2026-09-30:** en este cierre
-Claude tiene libertad para implementar su corte, ejecutar consultas guardadas
-y elegir/correr pruebas focales con criterio. No es sólo un proponente ni
-espera permisos rutinarios de Codex o del humano. Codex coordina integración,
-archivos exclusivos y turnos DB; ambos usan los entregables de `PLANS.md`.
-Una descarga dirigida desde el registro oficial necesaria para un recorrido
-local autorizado no es una descarga rutinaria. Mantener los límites de datos,
-producción y publicación; autorización técnica Full access no los revoca.
+- una cadena de sondas y pruebas auxiliares estaba desplazando los resultados
+  usables;
+- hallazgos laterales que él no pidió se habían vuelto entregables (adjuntos →
+  motor de restauración → migración de archivos).
 
-**2026-09-30 — explicar la ampliación del alcance del Master.** El dueño
-reclamó que los agentes habían desplazado la matriz de compatibilidad y el
-backbone con respaldos y archivos. La cadena empezó en adjuntos del guardado
-del trabajo; una incompatibilidad de restauración abrió un motor completo, y
-un inventario de URLs públicas abrió migración de archivos heredados. Esos
-hallazgos fueron convertidos por los agentes en C2/C3 de `PLANS.md`, incluso
-en su «Resultado que quiere el dueño». Eso no era evidencia de un pedido del
-dueño. **Clarificación posterior del mismo dueño:** «si ya empezaron con eso
-termínenlo» y «mantén el plan que habían generado». Su reclamo no cancelaba
-C2/C3: Codex interpretó mal la pregunta y debe mantener C1–C5. Se conservan
-despliegues/fuentes y se integra la recuperación completa y los consumidores
-privados ya iniciados, sin más cadenas de prototipos. La ficha → diagnóstico
-→ asistentes → compatibilidad → ejecución → memoria → historial sigue siendo
-el núcleo del objetivo. Un defecto lateral se informa por su relación
-concreta; no abre por sí solo otro entregable obligatorio. El costo fue días
-de trabajo lateral y una cancelación errónea que el dueño tuvo que corregir.
+Desde entonces:
+
+- Antes de ampliar o repetir pruebas, se nombra el criterio pendiente o el
+  defecto concreto que deciden, y por qué la evidencia existente no basta.
+  Cuando basta, se integra y se avanza.
+- Un hallazgo lateral se anota en `docs/development/AGENT_ROOT_FIX_PLAN.md` y
+  se arregla si cabe, sin volverse por sí solo otro entregable.
+- No se presentan como resultado entregado la documentación, los conteos
+  repetidos ni los prototipos.
+- La última instrucción directa del dueño manda sobre los resúmenes
+  automáticos antiguos.
 
 Desde el 2026-09-29, un cierre FINALIZADO/ENTREGADO con un repuesto marcado
 incompatible o sin bici/rueda inequívoca se rechaza de forma atómica y señala
@@ -243,7 +247,7 @@ cuenta como pedido.
 | Refinamiento integral de un módulo, incluyendo correcciones/reversas | `docs/architecture/APP_REFINEMENT_MASTER_PLAN.md` |
 | Cargas asíncronas, caché, realtime y carreras de read models | `docs/architecture/async-data-loading-contract.md` |
 | Que un guardado no se pierda: tiempos, reintentos, bandeja «Cambios sin guardar», borradores de formularios | `docs/architecture/write-durability-contract.md` |
-| Colaboración entre agentes | `docs/development/CODEX_CLAUDE_COLLABORATION.md` |
+| Cómo trabaja Claude (único agente), cómo se prueba un arreglo de plata, varias sesiones en el mismo checkout | `docs/development/AGENT_SESSIONS.md` |
 | Identidad de producto, duplicados, matching de catálogo | `docs/architecture/product-identity-matching-contract.md` |
 | Mecánica de bicicleta y compatibilidad de partes (oficio, normas, mapa al sistema) | `docs/wiki/compatibilidad/` (índice, páginas por tema, fuentes y `log.md`; método en su `README.md`) |
 | Sitio público y editor del sitio: mapa de dueños, SEO, datos estructurados, Merchant, GA4, rendimiento, estado y pendientes | `docs/wiki/sitio-web/` (índice, páginas por tema, fuentes y `log.md`; método en su `README.md`) |
@@ -294,11 +298,11 @@ operador, no de un frame.
 `GUÍA GENERAL Viñabike - Componentes` es la fuente del **lenguaje visual**:
 roles, tipografía, densidad, geometría y anatomía de controles. No decide la
 arquitectura de información, el orden de trabajo ni la composición de un
-módulo. Codex diseña esas partes desde la siguiente decisión real del operador,
-el dominio, la navegación canónica y las seis celdas responsive. Un canvas de
-módulo, un screenshot o una propuesta de Claude es entrada opcional y se usa
-sólo cuando el dueño lo pide explícitamente; nunca es un gate para empezar ni
-una orden de conservar su layout. Este límite evita repetir el fallo de OCR:
+módulo. Quien trabaja la pantalla diseña esas partes desde la siguiente
+decisión real del operador, el dominio, la navegación canónica y las seis
+celdas responsive. Un canvas de módulo, un screenshot o una propuesta es
+entrada opcional: nunca es un gate para empezar ni una orden de conservar su
+layout. Este límite evita repetir el fallo de OCR:
 una superficie visualmente moderna sustituyó un batch comprensible por un
 panel/accordion que ocultaba la visión conjunta y empeoraba la tarea.
 
@@ -1350,11 +1354,11 @@ Palette and light/dark resolution is specified in
 The browser contract below still applies when the browser itself is the thing
 under test, or for the public store.
 
-## Codex Browser Testing Contract (CRITICAL)
+## Browser Testing Contract (CRITICAL)
 
-For local ERP journeys, use Codex's in-app Browser by default. Use Chrome only
-when the user explicitly requests it or the workflow requires an existing
-Chrome profile, login, or extension.
+For local ERP journeys, use Claude's built-in browser pane by default. Use
+Chrome (Claude in Chrome) only when the owner explicitly requests it or the
+workflow requires his existing Chrome profile, login, or extension.
 
 ### One binding, one tab, one Flutter server
 
@@ -1659,7 +1663,7 @@ seis dimensiones. La excepción que el sitio público tenía desde el
 2026-09-24 pasa a ser la regla de todo el ERP:
 
 - El aspecto —valores, contenedores, anatomía de controles, dirección visual y
-  composición— lo decide el agente que hace el trabajo, Claude o Codex. Nadie
+  composición— lo decide Claude, el agente que hace el trabajo. Nadie
   espera un `/design-login` ni reporta un valor como «ilegible». La vara:
   moderno, serio y con personalidad; nunca anticuado ni «AI'ish».
 - Proponer en un lienzo de Claude Design antes de un cambio grande es

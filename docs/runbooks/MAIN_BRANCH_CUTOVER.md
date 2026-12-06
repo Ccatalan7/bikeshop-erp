@@ -238,7 +238,7 @@ y no reemplaza las políticas existentes:
 - [macOS desktop distribution](../MACOS_DESKTOP_DISTRIBUTION.md)
 - [Windows desktop distribution](../WINDOWS_DESKTOP_DISTRIBUTION.md)
 - [Android direct distribution](../ANDROID_DIRECT_DISTRIBUTION.md)
-- [Codex/Claude collaboration](../development/CODEX_CLAUDE_COLLABORATION.md)
+- [Cómo trabaja Claude y varias sesiones en el checkout](../development/AGENT_SESSIONS.md)
 - [Agent database contract](../development/AGENT_DATABASE_CONTRACT.md)
 - [Repository agent instructions](../../.github/copilot-instructions.md)
 

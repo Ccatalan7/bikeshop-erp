@@ -97,16 +97,46 @@ void main() {
     ]) {
       expect(File('.claude/agents/$reviewer.md').existsSync(), isTrue);
     }
-    expect(File('.claude/skills/cross-review/SKILL.md').existsSync(), isTrue);
-    final collaboration = File(
-      'docs/development/CODEX_CLAUDE_COLLABORATION.md',
-    ).readAsStringSync();
-    expect(collaboration, contains('Dual diagnosis gate'));
-    expect(collaboration, contains('budget by'));
+    // 2026-12-06 · decisión del dueño: «Voy a seguir usando exclusivamente
+    // Claude… que tú puedas hacer de todo y sin preguntarle a nadie». Se
+    // retiraron el reparto con Codex, el diagnóstico doble y la skill
+    // `cross-review`; esto impide que una regla vieja vuelva a pedirlos.
+    expect(File('.claude/skills/cross-review/SKILL.md').existsSync(), isFalse);
     expect(
-      collaboration,
-      contains('unresolved risk rather than a small fixed tool count'),
+      File('docs/development/CODEX_CLAUDE_COLLABORATION.md').existsSync(),
+      isFalse,
     );
+    expect(Directory('.agents').existsSync(), isFalse);
+    final sessions = File(
+      'docs/development/AGENT_SESSIONS.md',
+    ).readAsStringSync();
+    expect(sessions, contains('Claude es el único agente'));
+    expect(sessions, contains('se arreglan sin pedir permiso'));
+    expect(sessions, contains('begin … rollback'));
+    expect(sessions, contains('su reverso o su anulación'));
+    expect(sessions, contains('git commit --only'));
+    expect(sessions, contains('por riesgo sin'));
+    for (final path in const [
+      'CLAUDE.md',
+      'AGENTS.md',
+      '.claude/hooks/session-context.sh',
+      '.claude/agents/logic-cross-reviewer.md',
+      '.claude/agents/ui-cross-reviewer.md',
+      '.claude/agents/ui-design-lead.md',
+    ]) {
+      final text = File(path).readAsStringSync();
+      for (final stale in const [
+        'CODEX_CLAUDE_COLLABORATION',
+        'dual-diagnosis',
+        'Dual diagnosis',
+        'cross-review skill',
+        'Claude o Codex',
+        'Claude or Codex',
+        'Fable 5',
+      ]) {
+        expect(text, isNot(contains(stale)), reason: '$path: $stale');
+      }
+    }
   });
 
   test('ordinary read-only repository commands remain available', () async {

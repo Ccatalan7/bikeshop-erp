@@ -1,4 +1,9 @@
-# Codex Agent Instructions (Repo-Wide)
+# Agent Instructions (Repo-Wide)
+
+Claude es el único agente de este repositorio desde el 2026-12-06: decide y
+hace todo, contabilidad y plata incluidas, sin otro agente ni revisión doble.
+La regla y sus límites están en `CLAUDE.md` («Claude es el único agente») y
+en `docs/development/AGENT_SESSIONS.md`.
 
 - Before making changes, read `.github/copilot-instructions.md` and follow it.
 - For any UI/frontend work, read `.github/GUI_DESIGN_PRINCIPLES.md` first and
@@ -58,11 +63,11 @@
   horribles; los que estás creando con Design son mucho más modernos y
   bonitos». Corrige la regla anterior (valores sólo desde `GUÍA GENERAL
   Viñabike - Componentes` vía `DesignSync`, compuerta de seis dimensiones por
-  frame, Codex como único líder de diseño). Ahora, igual que el sitio público
+  frame, un único líder de diseño). Ahora, igual que el sitio público
   desde el 2026-09-24:
   - El aspecto —color, radio, sombra, borde, espaciado, tipografía, alto,
     contenedores, anatomía de cada control— y la dirección visual y la
-    composición los decide el agente que hace el trabajo, Claude o Codex. No
+    composición los decide Claude, el agente que hace el trabajo. No
     se leen de la guía ni con `DesignSync`, no se reportan como «ilegibles» y
     nadie espera un `/design-login`. La vara: moderno, serio y con
     personalidad; nunca anticuado ni «AI'ish».
@@ -157,18 +162,7 @@
   It is the single entry point for every agent and points to the two
   authoritative documents. Do not restate database policy or command paths in
   this file.
-- For non-trivial Codex/Claude collaboration, read
-  `docs/development/CODEX_CLAUDE_COLLABORATION.md`. Collaboration is opt-in;
-  Codex remains the product/layout owner and leads contracts, data integrity,
-  concurrency, security and final integration. When Claude is explicitly
-  requested, it supplies an independent proposal/review and never edits the
-  same files concurrently.
-- Every Claude collaboration session must visibly use **Code** mode for this
-  repository and **Fable 5** (preferred) or **Opus 5**. Use
-  **Effort: Ultracode** only while dynamic workflows/subagents are enabled.
-  Anthropic defines Ultracode as `xhigh` plus automatic workflow orchestration;
-  when the owner suspends workflows/subagents (as in the current Payroll
-  migration), **Effort: xhigh** is the accepted maximum and is required instead.
-  Re-check the visible selectors and intended chat title or URL after changing
-  chats and immediately before Send; see the collaboration guide for the exact
-  preflight.
+- Several Claude sessions may work in this checkout at the same time. Read
+  `docs/development/AGENT_SESSIONS.md` before committing or pushing from the
+  shared tree: commit with `git commit --only`, never `--amend`, and do not
+  push `main` while another session's commit still waits for its own deploy.
