@@ -9,7 +9,7 @@
     "android",
     "web"
   ],
-  "module": "website",
+  "module": "general",
   "title": "Catálogo de la tienda responde al tiro al marcar productos",
   "summary": "Marcar un producto para vender en la web ya no vuelve a cargar todo el inventario del ERP: cada clic responde antes y la base trabaja mucho menos.",
   "items": [
