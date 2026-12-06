@@ -49,6 +49,7 @@ import 'modules/inventory/services/inventory_service.dart' as module_inventory;
 import 'modules/inventory/services/brand_service.dart';
 import 'modules/inventory/services/stock_movements_service.dart';
 import 'modules/crm/services/customer_service.dart';
+import 'modules/accounting/home_widget/finance_home_widget.dart';
 import 'modules/accounting/services/accounting_service.dart';
 import 'modules/accounting/services/financial_projection_refresh_coordinator.dart';
 import 'modules/accounting/services/financial_projection_realtime_transport.dart';
@@ -996,7 +997,10 @@ class VinabikeApp extends StatelessWidget {
                       key: context
                           .read<SmartScreenshotService>()
                           .captureBoundaryKey,
-                      child: child ?? const SizedBox.shrink(),
+                      // Ingresos y gastos en la pantalla de inicio (Android).
+                      child: FinanceHomeWidgetSync(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),

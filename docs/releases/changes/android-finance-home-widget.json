@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "android-finance-home-widget",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android"
+  ],
+  "module": "accounting",
+  "title": "Widget de ingresos y gastos para la pantalla de inicio",
+  "summary": "En Android se puede poner en la pantalla de inicio un widget con lo que entró y lo que salió este mes, y los últimos 12 meses en barras. Tocarlo abre el Inicio del ERP.",
+  "items": [
+    "Se agrega desde los widgets del teléfono («Ingresos y gastos») y muestra el resultado del mes, lo que entró y lo que salió.",
+    "Se puede dejar en una fila o agrandar: con más alto suma lo que entró, salió y quedó en 12 meses. Sigue el modo claro u oscuro.",
+    "Se pone al día cuando la app lee cifras nuevas y muestra a qué hora; al cerrar la sesión o sin acceso a contabilidad queda vacío."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/home_widget/finance_home_widget.dart",
+      "sha256": "83b0e8b4098c57982c028e02d83f86a5dc36731c66232219cc63fcc6801b0537"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "b472d7bd3f8dde8cb0259f83fa227649f88f6201f64438b1c79043e9874be6e6"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidget.kt",
+      "sha256": "7a9757c40ea134570cc6e8ec671a5792470e40b86b644acc0b7a5f9e207ef144"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "31268ab7fa7a58e7d9a3b5de32d39df1245beb48491ebb8765f48108c6bde176"
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "2dbe81813c690b1bb0866a7c0086038968e7efab009b0b2e002a656a1e1f3f72"
+    },
+    {
+      "path": "android/app/src/main/res/xml/finance_widget_info.xml",
+      "sha256": "105a3a95a026e053cb881951b4f384bdec0f55499bf62bed76f463c678c58063"
+    },
+    {
+      "path": "android/app/src/main/res/layout/finance_widget.xml",
+      "sha256": "044ae4ff332811cf72d435d45489896a287bbeb1694c27804ad139a25f1d4275"
+    },
+    {
+      "path": "android/app/src/main/res/layout/finance_widget_preview.xml",
+      "sha256": "fa54b554128e4e5c8faffbfd86200499c6df63e478ca3baabfd743775d57e834"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/finance_widget_background.xml",
+      "sha256": "ee9724cb9877952069b066a3dab722a454a5ef06ab639fe8d9c2df92e947517a"
+    },
+    {
+      "path": "android/app/src/main/res/values/finance_widget.xml",
+      "sha256": "ccdea94d876d02c0f4bc8916f6ef3ffce69e058f2bb89b50ff3d18f21566c8c6"
+    },
+    {
+      "path": "android/app/src/main/res/values-night/finance_widget.xml",
+      "sha256": "56869d2324c11ed4a3d5259a1546b49e34f6b702de78be65f13537dc07858a84"
+    },
+    {
+      "path": "android/app/src/main/res/values-v31/finance_widget.xml",
+      "sha256": "afddcf16b179c1b5acad3940d2466f56b5b1274611501b27405cd68354a24730"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El widget de ingresos y gastos (FinanceWidget.kt). Los textos con datos
+     los manda la app; éstos son los fijos y los de antes del primer envío.
+     Los colores son los únicos del widget: FinanceWidget.kt los lee de acá
+     para dibujar, en su versión clara y en la oscura (values-night). -->
+<resources>
+    <string name="finance_widget_name">Ingresos y gastos</string>
+    <string name="finance_widget_description">Lo que entró y lo que salió este mes y en los últimos 12, al día con el ERP.</string>
+    <string name="finance_widget_label">Ingresos y gastos</string>
+    <string name="finance_widget_empty">Abre el ERP para ver lo que entró y lo que salió</string>
+
+    <color name="finance_widget_surface">#FFFFFF</color>
+    <color name="finance_widget_ink">#111417</color>
+    <color name="finance_widget_ink_2">#4D5660</color>
+    <color name="finance_widget_ink_3">#6F7882</color>
+    <color name="finance_widget_rule">#14111417</color>
+    <color name="finance_widget_in">#0E9A68</color>
+    <color name="finance_widget_out">#8792A0</color>
+    <color name="finance_widget_track">#09111417</color>
+    <color name="finance_widget_track_now">#12111417</color>
+
+    <dimen name="finance_widget_radius">24dp</dimen>
+</resources>

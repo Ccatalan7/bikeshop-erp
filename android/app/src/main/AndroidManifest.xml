@@ -168,6 +168,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Ingresos y gastos en la pantalla de inicio (FinanceWidget.kt). -->
+        <receiver
+            android:name=".FinanceWidget"
+            android:exported="false"
+            android:label="@string/finance_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/finance_widget_info" />
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cuatro celdas de ancho y dos de alto al agregarlo; se achica hasta una fila
+     (el mes y las barras lado a lado) y se agranda (aparece la fila de los 12
+     meses). Sin reloj propio (updatePeriodMillis=0): la app lo redibuja cuando
+     tiene datos frescos. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/finance_widget_description"
+    android:initialLayout="@layout/finance_widget"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="60dp"
+    android:previewLayout="@layout/finance_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo que muestra el selector de widgets (Android 12+): una imagen con cifras
+     de ejemplo, en claro (drawable-nodpi) y en oscuro (drawable-night-nodpi). -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter"
+    android:src="@drawable/finance_widget_preview" />

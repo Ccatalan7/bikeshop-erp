@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="finance_widget_surface">#121619</color>
+    <color name="finance_widget_ink">#F2F4F5</color>
+    <color name="finance_widget_ink_2">#A7B0B9</color>
+    <color name="finance_widget_ink_3">#78818B</color>
+    <color name="finance_widget_rule">#14FFFFFF</color>
+    <color name="finance_widget_in">#3DDC97</color>
+    <color name="finance_widget_out">#71819B</color>
+    <color name="finance_widget_track">#0CFFFFFF</color>
+    <color name="finance_widget_track_now">#17FFFFFF</color>
+</resources>

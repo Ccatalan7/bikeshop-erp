@@ -1161,6 +1161,41 @@ Trampas que costaron una vuelta cada una:
   falla en CI. Lo que dependa del sistema anfitrión se fija en la prueba
   (`debugCanShareFilesOverride`).
 
+### Un widget de la pantalla de inicio (2026-12-06)
+
+El widget de ingresos y gastos (`FinanceWidget.kt`) se probó con la entrada
+desechable de siempre: un `build/preview/*.dart` que le pasa cifras por el
+canal y le pide a la pantalla de inicio agregarlo (`requestPinAppWidget`; la
+hoja del sistema se acepta tocando «Add to home screen», que se ubica con
+`uiautomator dump`). Lo que costó una vuelta:
+
+- **La pantalla de inicio no aplica una letra propia a los textos de un
+  widget.** `android:fontFamily="@font/…"` en el XML del widget compila, pero
+  el lanzador dibuja Roboto regular y pierde también el peso. Si el diseño
+  depende de la letra, el contenido se dibuja en un `Bitmap` con la Barlow que
+  ya trae la app (`flutter_assets/assets/fonts/…` por `AssetManager`, sin
+  copiarla a `res/font`) y TalkBack lee la descripción de la imagen.
+- **Claro y oscuro sin la app:** desde Android 12,
+  `RemoteViews.setIcon(id, "setImageIcon", claro, oscuro)` deja las dos
+  versiones al lanzador y él elige al cambiar de tema. Medido: cero avisos al
+  widget durante dos cambios (`logcat`, «notify widget update»).
+- **`cmd uimode night yes|no` tarda en llegar al widget:** una captura a los
+  5 s mostró la plantilla inicial sin datos y pareció una falla del widget. Se
+  espera unos 20 s antes de capturar.
+- **`am force-stop` deja el widget gris con el ícono de la app** en Android 16
+  (paquete detenido) hasta abrir la app otra vez: no sirve para simular «app
+  cerrada». `am kill` lo bloquea el hook; para el cambio de tema no hace falta,
+  porque el lanzador no llama a la app.
+- **`uiautomator dump` puede devolver el archivo de la vez anterior** si el
+  volcado falla callado: se borra `/sdcard/ui.xml` antes de volcar. Y no ve
+  los botones de una pantalla Flutter sin semántica: ahí se ubica el toque con
+  una captura.
+- **Achicar o agrandar:** mantener apretado (`input motionevent DOWN`, 1,7 s,
+  `UP`) muestra el marco; el punto de abajo se arrastra con `DOWN`, varios
+  `MOVE` y `UP`. Sacar un widget arrastrándolo a «Remove» no resultó con
+  `motionevent`; para tener una pantalla de inicio limpia (fondo del lienzo),
+  `adb uninstall com.vinabike.erp` saca sus widgets.
+
 ### Con sesión, contra el stack local (2026-09-30)
 
 `scripts/e2e/run_android_local_journey.sh --journey task-form|workshop` es el

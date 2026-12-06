@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
     private val incomingShareChannelName = "com.vinabike.erp/incoming_share"
     private val mediaCompressorChannelName = "com.vinabike.erp/media_compressor"
     private val publicDownloadsChannelName = "com.vinabike.erp/public_downloads"
+    private val homeWidgetChannelName = "com.vinabike.erp/home_widget"
     private var videoCompressor: VideoCompressor? = null
     private var pendingInstallerPath: String? = null
     private var incomingShareChannel: MethodChannel? = null
@@ -28,6 +29,7 @@ class MainActivity : FlutterActivity() {
         configureIncomingShare(flutterEngine)
         configureMediaCompressor(flutterEngine)
         configurePublicDownloads(flutterEngine)
+        configureHomeWidget(flutterEngine)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -333,5 +335,24 @@ class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         startActivity(intent)
+    }
+
+    /** El widget de ingresos y gastos: la app le pasa lo que muestra (FinanceWidget.kt). */
+    private fun configureHomeWidget(flutterEngine: FlutterEngine) {
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            homeWidgetChannelName,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> {
+                    FinanceWidget.show(applicationContext, call.arguments as? String)
+                    result.success(null)
+                }
+
+                "canPin" -> result.success(FinanceWidget.canPin(applicationContext))
+                "pin" -> result.success(FinanceWidget.pin(applicationContext))
+                else -> result.notImplemented()
+            }
+        }
     }
 }
