@@ -9,6 +9,7 @@ import 'package:jaspr/server.dart';
 import 'package:shelf/shelf.dart' show Middleware;
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_query.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
@@ -198,7 +199,24 @@ Handler storefrontHandler({
     }
     if (path == '/healthz') return Response.ok('ok');
     if (path.startsWith(sharedFilePrefix)) {
-      return sharedFileResponse(request, path);
+      final known = sharedFileResponse(request, path);
+      if (known != null) return known;
+      // A site's stylesheet another server drew the page with: draw them
+      // from the site's settings, as the page did.
+      try {
+        final read = await reads.shell();
+        final shell = StorefrontShell.fromJson(
+          read.shell,
+          checkoutCapabilities: read.payments,
+        );
+        drawSiteStylesheets(WebsiteThemeRoles.resolve(shell.setting));
+      } on Object {
+        return Response(
+          503,
+          headers: {'cache-control': 'no-store', 'retry-after': '5'},
+        );
+      }
+      return sharedFileResponse(request, path, drawn: true)!;
     }
     // What a browser or a crawler asks without reading the page's icons.
     if (path == '/favicon.ico') {

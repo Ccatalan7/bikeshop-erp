@@ -21,12 +21,11 @@ import 'package:vinabike_public_core/shared/utils/chilean_utils.dart';
 
 import 'css_values.dart';
 import 'material_icons.dart';
-import 'places_script.dart';
-
 import 'portal_chat_script.dart';
 import 'portal_page_css.dart';
 import 'portal_page_script.dart';
 import 'public_reads.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 
 part 'portal_chat_view.dart';
@@ -148,7 +147,8 @@ Component portalPageDocument(PageContext page, PortalPage which) {
     ],
     pageScripts: [
       // The address form's search (4b) shares the checkout's Places client.
-      if (which == PortalPage.addresses) script(content: placesScript),
+      if (which == PortalPage.addresses)
+        sharedScriptTag(page, sharedPageScript('places-script')),
       script(content: portalPageScript),
       if (which == PortalPage.chats) script(content: portalChatScript),
     ],

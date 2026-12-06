@@ -1042,7 +1042,18 @@ void main() {
   // through the menu.
   group('the files every page shares', () {
     Future<(String, List<String>, List<String>)> linked(String path) async {
-      final html = await (await _get(_FakeReads(), path)).readAsString();
+      // The home needs its page; without one `/` is the store's 404.
+      final reads = path == '/'
+          ? _FakeReads(
+              homeRow: const {
+                'id': 'home',
+                'slug': 'inicio',
+                'is_published': true,
+                'website_blocks': <Map<String, dynamic>>[],
+              },
+            )
+          : _FakeReads();
+      final html = await (await _get(reads, path)).readAsString();
       List<String> found(String pattern) => [
         for (final m in RegExp(pattern).allMatches(html)) m.group(1)!,
       ];
@@ -1055,13 +1066,23 @@ void main() {
 
     test('a page links the store\'s rules and scripts, keeps the theme\'s '
         'values and its own, and the browser keeps each file a year', () async {
+      // Since 2026-12-05 the home's blocks and the cart's rules and script
+      // are files too: the rules of the site's theme, the script the same
+      // everywhere.
+      const siteSheets = {'/': 'blocks', '/carrito': 'cart'};
+      const pageScripts = {'/carrito': 'cart-script'};
       for (final path in ['/', '/productos', _canonical(), '/carrito']) {
         final (html, sheets, scripts) = await linked(path);
-        expect(sheets, hasLength(1), reason: path);
-        expect(sheets.single, matches(r'^/_a/store\.[0-9a-f]{16}\.css$'));
+        expect(sheets, [
+          matches(r'^/_a/store\.[0-9a-f]{16}\.css$'),
+          if (siteSheets[path] case final name?)
+            matches('^/_a/$name\\.[0-9a-f]{16}\\.css\$'),
+        ], reason: path);
         expect(scripts, [
           matches(r'^/_a/store-script\.[0-9a-f]{16}\.js$'),
           matches(r'^/_a/search-script\.[0-9a-f]{16}\.js$'),
+          if (pageScripts[path] case final name?)
+            matches('^/_a/$name\\.[0-9a-f]{16}\\.js\$'),
         ], reason: path);
         // The theme's values, which change from one site to another.
         expect(html, contains(':root{--primary:'), reason: path);
@@ -1069,8 +1090,12 @@ void main() {
         expect(html, isNot(contains('.top{position:sticky')), reason: path);
         expect(html, isNot(contains("classList.add('js')")), reason: path);
         // The stylesheet comes before the page's own rules, which may
-        // override it; the scripts before the page's, which use them.
-        expect(html.indexOf(sheets.single), lessThan(html.indexOf('<style')));
+        // override it; the site's after the theme's values, which it reads;
+        // the scripts before the page's, which use them.
+        expect(html.indexOf(sheets.first), lessThan(html.indexOf('<style')));
+        if (sheets.length > 1) {
+          expect(html.indexOf('<style'), lessThan(html.indexOf(sheets.last)));
+        }
         expect(
           html.indexOf('document.body.dataset.tenant'),
           lessThan(html.indexOf(scripts.first)),
@@ -1080,10 +1105,11 @@ void main() {
         ).allMatches(html).fold<int>(0, (sum, m) => sum + m.group(2)!.length);
         // What a click through the catalog brings besides the page itself:
         // about 1.8 KB here, with the measurement's script up to 6 KB. The
-        // cart and the checkout still carry their own rules (23 KB).
-        if (path != '/carrito') {
-          expect(inline, lessThan(8 * 1024), reason: path);
-        }
+        // home's blocks (95 KB) and the cart's rules and script (21 KB)
+        // were inline until 2026-12-05.
+        // The home keeps its blocks' small scripts (carousel, brands,
+        // reviews) in the page.
+        expect(inline, lessThan((path == '/' ? 16 : 8) * 1024), reason: path);
       }
       final (_, sheets, scripts) = await linked('/productos');
       for (final path in [...sheets, ...scripts]) {
@@ -1110,6 +1136,49 @@ void main() {
         expect(utf8.decode(gzip.decode(bytes)), text);
         expect(bytes.length, lessThan(text.length ~/ 3), reason: path);
       }
+    });
+
+    test('a site\'s stylesheet another server drew the page with is drawn '
+        'from the site\'s settings; a theme changed in between gets '
+        'today\'s, kept by no one', () async {
+      final (_, sheets, _) = await linked('/');
+      final blocks = sheets.last;
+      expect(blocks, matches(r'^/_a/blocks\.[0-9a-f]{16}\.css$'));
+      // A version this server never drew: another server's page, or a theme
+      // changed since. The rules come from the settings, not from nothing.
+      final other = blocks.replaceFirst(
+        RegExp(r'\.[0-9a-f]{16}\.'),
+        '.0123456789abcdef.',
+      );
+      final drawn = await _get(_FakeReads(), other);
+      expect(drawn.statusCode, 200);
+      expect(drawn.headers['cache-control'], 'no-store');
+      expect(drawn.headers['content-type'], 'text/css; charset=utf-8');
+      expect(
+        await drawn.readAsString(),
+        await (await _get(_FakeReads(), blocks)).readAsString(),
+      );
+      for (final path in [
+        '/_a/blocks.0123456789abcdef.js',
+        '/_a/cart.css',
+        '/_a/cart-script.0123456789abcdef.css',
+      ]) {
+        final response = await _get(_FakeReads(), path);
+        expect(response.statusCode, 404, reason: path);
+        expect(response.headers['cache-control'], 'no-store', reason: path);
+      }
+    });
+
+    test('the checkout links its three scripts in the order they ran, after '
+        'the shared ones', () async {
+      final (html, sheets, scripts) = await linked('/checkout');
+      expect(sheets.last, matches(r'^/_a/checkout\.[0-9a-f]{16}\.css$'));
+      expect(scripts.skip(2).toList(), [
+        matches(r'^/_a/checkout-records-script\.[0-9a-f]{16}\.js$'),
+        matches(r'^/_a/places-script\.[0-9a-f]{16}\.js$'),
+        matches(r'^/_a/checkout-script\.[0-9a-f]{16}\.js$'),
+      ]);
+      expect(html, isNot(contains('window.vinabikeCheckoutRecords')));
     });
 
     test('a version the server no longer has gets today\'s file, kept by no '
@@ -1334,10 +1403,9 @@ void main() {
   test(
     'the shipping quote goes with the cart\'s lines (20261121120000)',
     () async {
-      final checkoutHtml = await (await _get(
-        _FakeReads(),
-        '/checkout',
-      )).readAsString();
+      final checkoutHtml = await _withSharedFiles(
+        await (await _get(_FakeReads(), '/checkout')).readAsString(),
+      );
       expect(checkoutHtml, contains('p_lines: shipLines()'));
       expect(checkoutHtml, contains('gross: it.subtotal'));
       final quoteHtml = await (await _get(
@@ -4849,7 +4917,7 @@ void main() {
         _FakeReads(editorPages: {...pages, 'ruta': route}),
         '/guias/ruta',
       );
-      final html = await response.readAsString();
+      final html = await _withSharedFiles(await response.readAsString());
       expect(response.statusCode, 200);
       expect(response.headers['x-storefront-uncovered'], isNull);
       // The reader picks the start with radio buttons: it works without the
@@ -5297,7 +5365,7 @@ void main() {
         ),
         '/pagina/arriendo',
       );
-      final html = await response.readAsString();
+      final html = await _withSharedFiles(await response.readAsString());
       final preview = Platform.environment['CTA_PREVIEW_OUT'];
       if (preview != null) File(preview).writeAsStringSync(html);
       expect(response.headers['x-storefront-fallback'], isNull);
@@ -5353,7 +5421,7 @@ void main() {
         '/pagina/arriendo',
       );
       expect(response.headers['x-storefront-fallback'], isNull);
-      final html = await response.readAsString();
+      final html = await _withSharedFiles(await response.readAsString());
       // Painted once around the text, which takes the padding set.
       expect(
         html,
@@ -5765,7 +5833,7 @@ void main() {
         },
       );
       final response = await _get(reads, '/pagina/taller');
-      final html = await response.readAsString();
+      final html = await _withSharedFiles(await response.readAsString());
       final preview = Platform.environment['SECTIONS_PREVIEW_OUT'];
       if (preview != null) File(preview).writeAsStringSync(html);
 
@@ -7287,7 +7355,7 @@ void main() {
       'the page is the frame, never indexed; its script asks for the lines',
       () async {
         final response = await _get(_FakeReads(), '/carrito');
-        final html = await response.readAsString();
+        final html = await _withSharedFiles(await response.readAsString());
 
         expect(response.statusCode, 200);
         expect(html, contains('<meta name="robots" content="noindex,follow"'));
@@ -10032,7 +10100,9 @@ void main() {
     test('the profile and addresses frames send their forms to the server; '
         'only the addresses page loads the Places client', () async {
       for (final path in ['/cuenta/perfil', '/cuenta/direcciones']) {
-        final html = await (await _get(_FakeReads(), path)).readAsString();
+        final html = await _withSharedFiles(
+          await (await _get(_FakeReads(), path)).readAsString(),
+        );
         expect(
           html,
           contains('data-action-url="/cuenta/accion"'),
@@ -13419,10 +13489,12 @@ void main() {
     };
 
     test('the newest photos cover the block, each in its three places', () async {
-      final html = await (await _get(
-        _FakeReads(homeRow: home(collage), shell: collageShell()),
-        '/',
-      )).readAsString();
+      final html = await _withSharedFiles(
+        await (await _get(
+          _FakeReads(homeRow: home(collage), shell: collageShell()),
+          '/',
+        )).readAsString(),
+      );
       expect(
         html,
         contains('<section class="clg" aria-labelledby="clg-gl-collage">'),

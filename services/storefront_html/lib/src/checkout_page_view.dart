@@ -9,11 +9,8 @@ import 'package:vinabike_public_core/public_store/models/public_shipping_promise
 import 'package:vinabike_public_core/shared/utils/chilean_utils.dart';
 
 import 'cart_page_model.dart';
-import 'checkout_page_css.dart';
-import 'checkout_page_script.dart';
-import 'checkout_records_script.dart';
 import 'material_icons.dart';
-import 'places_script.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 
 /// Where the checkout asks for the visitor's lines
@@ -83,7 +80,7 @@ Component checkoutPageDocument(CheckoutPageData data) {
       description: 'Finaliza tu compra en ${page.shell.storeName}.',
       canonicalUrl: '${page.storeUrl}/checkout',
       indexable: false,
-      styles: checkoutPageCss(theme),
+      siteStyles: [siteStylesheet('checkout', theme)],
     ),
     content: [
       div(
@@ -186,9 +183,12 @@ Component checkoutPageDocument(CheckoutPageData data) {
       ),
     ],
     pageScripts: [
-      script(content: checkoutRecordsScript),
-      script(content: placesScript),
-      script(content: checkoutPageScript),
+      for (final name in const [
+        'checkout-records-script',
+        'places-script',
+        'checkout-script',
+      ])
+        sharedScriptTag(page, sharedPageScript(name)),
     ],
   );
 }

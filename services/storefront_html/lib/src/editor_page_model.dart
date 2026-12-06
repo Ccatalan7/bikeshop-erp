@@ -11,6 +11,7 @@ import 'block_product_picks.dart';
 import 'guide_page.dart';
 import 'home_page_model.dart';
 import 'public_reads.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 import 'website_blocks_view.dart';
 import 'website_carousel_view.dart';
@@ -210,8 +211,9 @@ class EditorPageModel {
               imageUrl: imageUrl,
             ),
         ],
+        siteStyles: [siteStylesheet('blocks', theme)],
         styles:
-            '${homePageCss(theme)}\n${editorPageEmptyCss(theme)}'
+            '${editorPageEmptyCss(theme)}'
             '${isGuide ? '\n${guidePageCss(theme)}\n${guideLeadCss(homeBands)}' : ''}',
         overlayHeader: floating.isNotEmpty,
         overlayHeaderMedia: mediaOf(floating),

@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-05 — corrección — [rendimiento](paginas/rendimiento.md) y [estado](paginas/estado-y-pendientes.md#depende-del-dueño):
+  las reglas de los bloques de la portada, el editor y las guías, y las del carro y el pago, como una hoja por sitio
+  nombrada por su contenido; los scripts del carro y el pago como archivos. Publicada esa noche con «Publica ambas».
 - 2026-12-05 — arreglo — [medición](paginas/medicion.md) y [consolas](fuentes/consolas-google.md#el-informe-cada-dos-días):
   «Presencia en internet» pasó a ser Sitio Web › Reportes, en el menú, con la revisión cada dos días arriba, el camino
   hasta la compra en personas por período (`web_presence_funnel`), las páginas de entrada por canal

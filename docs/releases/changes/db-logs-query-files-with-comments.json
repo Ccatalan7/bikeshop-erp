@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "db-logs-query-files-with-comments",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/hosted_logs.sh",
+      "sha256": "cb0acaf44517642792be0ddf138fcad3625d9c966f8dc52b52a47de3428520e4"
+    }
+  ]
+}

@@ -7,10 +7,10 @@ import 'package:vinabike_public_core/shared/models/public_product_visibility_pol
 import 'block_composition.dart';
 import 'block_product_picks.dart';
 import 'public_reads.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 import 'website_blocks_view.dart';
 import 'website_carousel_view.dart';
-import 'website_page_css.dart';
 
 /// The home's blocks span the window (`PublicHomePage` composes at the
 /// window's width), so visibility and data change at the same widths:
@@ -134,7 +134,7 @@ class HomePageModel {
         canonicalUrl: page.storeUrl,
         indexable: true,
         imageUrl: shell.setting('seo_og_image', shell.setting('logo_url')),
-        styles: homePageCss(theme),
+        siteStyles: [siteStylesheet('blocks', theme)],
         overlayHeader: true,
         preloadImage: switch (_firstSlideImage(rows)) {
           final src? => (src: src, srcset: null, sizes: null),
