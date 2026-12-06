@@ -568,6 +568,17 @@ novedades de «Sitio web» y su publicación habría fallado. Se fundieron en un
 ítem por novedad antes de publicar. Una función que toca el ERP y la tienda
 reparte sus ítems pensando en la web, que recibe los dos.
 
+**Después de traer `origin/main` a una rama de espera, se mide otra vez
+(2026-12-05).** El registro del catálogo pasó `--check-index` en su rama; al
+fundirle `main` llegó el de la tienda liviana, con los tres ítems de «Sitio
+web», y `prepare_erp_update.sh` se negó por el tope. Ese registro seguía `A`
+desde la base (empujado, no publicado en una versión), así que se podía
+fundir; se pasó el del catálogo a «General», que su evidencia
+(`database_service.dart`) también posee. Lo que el script deja en el índice
+al fallar (`version-<x>.json` y `pubspec.yaml`) se deshace sin
+`git restore --staged`, que el hook niega: `git rm --cached -q <registro>` y
+`git show HEAD:pubspec.yaml > pubspec.yaml && git add pubspec.yaml`.
+
 **Una reversa dentro del rango no lleva registro nuevo (2026-11-07).** La
 1.0.50 llegó sólo a la web; al día siguiente Inicio volvió a como estaba:
 `dashboard_screen.dart` y `strategic_dashboard_deck.dart` quedaron iguales

@@ -318,9 +318,8 @@ vender en la web y el equipo hizo unos 1.700 pedidos, 25 recargas de los
 los avisos de `products` (relee la fila cambiada y recarga sola si el cambio
 fue grande), y `DatabaseService.selectWithPagination` resolvía el taller con
 `getTenantId()`, que va a la base cada vez, en vez del taller de la sesión.
-**Hecho, espera «publica la app»** en la rama local `espera-app-guardado`
-(carpeta `../bikeshop-erp-espera`): el catálogo ya no recarga el inventario y
-las páginas usan el taller de la sesión; pruebas en
+**Publicado en la 1.0.78** (2026-12-05, «Publica ambas»): el catálogo ya no
+recarga el inventario y las páginas usan el taller de la sesión; pruebas en
 `tenant_scoped_queries_test.dart` y `catalog_after_write_reads_contract_test.dart`.
 Queda `getTenantId()` en dos servicios (conciliación bancaria y liquidaciones):
 cambiarlos al taller de la sesión con sus pruebas.
