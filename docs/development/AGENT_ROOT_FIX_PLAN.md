@@ -116,7 +116,10 @@ Arreglo: que el comando de guardado (`save_mechanic_job_lines_v1` y sus
 continuaciones) haga en una transacción lo que hoy pide la app después, y la
 app espere una respuesta. Dónde: `lib/modules/bikeshop/pages/mechanic_job_form_page.dart`
 (el guardado), `bikeshop_service.dart`, `write-durability-contract.md`.
-Brusco: por etapas y fuera de horario.
+Brusco: por etapas y fuera de horario. Medido de nuevo el 2026-12-05, con la
+1.0.73 en el taller: los dos guardados del día fueron 35 y 43 pedidos en 1,7 y
+2,4 s desde el equipo que guardó (seis y doce escrituras; el 2026-12-04 eran
+163 en diez segundos).
 
 **R-02 · Cada guardado rehace la memoria de la bici con unos 20 pedidos desde
 la app, sin transacción.** Medido 2026-12-04: 2 a 3 segundos
@@ -134,7 +137,9 @@ de la API (1.000) cortaría la lista **sin avisar** el día que haya más de
 vivos, vencer sólo tras un corte; alta quirúrgica. Dónde: `BikeshopService`
 (`getJobs`, `getBikes`, `getAllJobBikes`), `pegas_table_page.dart`,
 `async-data-loading-contract.md`. Mediano; se publica fuera de horario.
-Pendiente de medir tras publicar: un guardado real del taller.
+Medido tras publicar (2026-12-05, sábado de 10:30 a 15:30): la pantalla que
+sólo mira releyó el trabajo guardado 8 veces (eran 42); el tablero no bajó la
+lista entera con ningún guardado.
 
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
@@ -289,7 +294,61 @@ el 2026-12-04. El asistente busca por palabras y por ficha técnica, y Claude
 no tiene huellas propias. Reemplazarla pide otro proveedor de huellas: es
 decisión del dueño, no se hace solo.
 
+**R-18 · La reconstrucción diaria de la tienda se cae si el stock cambia
+mientras lee (2026-12-05).** El sábado a las 13:48 de Chile «Storefront
+diario» abortó con «Las fuentes del sitio cambiaron durante la lectura SEO»
+y vinabike.cl no se refrescó en seis horas; la preparación de la 1.0.77 se
+negó hasta reintentarla (`check_storefront_publication_health.mjs`). Medido:
+1 de las últimas 100 corridas (desde el 2026-11-04), en horario del taller.
+Raíz: PostgREST no da una sola foto de la base para el build, así que
+`fetchConsistentSeoOwnerSourceSnapshot` lee todo dos veces y aborta si
+difieren; una venta entre las dos lecturas basta. Arreglo: una función de
+lectura que devuelva en una sola sentencia (una sola foto) lo que hoy se pide
+por partes, y el generador la lee una vez. Reintentar la doble lectura sería
+una defensa, no el arreglo. Dónde: `scripts/generate_product_seo_snapshots.dart`
+(la doble lectura y `assertSeoOwnerSourceSnapshotIsCurrent`), una migración
+nueva. No es brusco, pero publica la tienda: pide su palabra.
+
+**R-19 · Un clic en «Catálogo de la tienda» releía el inventario entero
+(2026-12-05).** Medido: de 13:12 a 13:20 alguien marcó 34 productos para
+vender en la web y el equipo hizo unos 1.700 pedidos, 25 recargas de los
+~1.200 productos (todas las columnas, en páginas de 80) y 600 lecturas de
+`user_profiles`, una por página. Raíz: `_clearCaches` del catálogo llamaba
+`InventoryService.refresh()` tras cada escritura, aunque la lista ya sigue
+los avisos de `products` (relee la fila cambiada y recarga sola si el cambio
+fue grande), y `DatabaseService.selectWithPagination` resolvía el taller con
+`getTenantId()`, que va a la base cada vez, en vez del taller de la sesión.
+**Hecho, espera «publica la app»** en la rama local `espera-app-guardado`
+(carpeta `../bikeshop-erp-espera`): el catálogo ya no recarga el inventario y
+las páginas usan el taller de la sesión; pruebas en
+`tenant_scoped_queries_test.dart` y `catalog_after_write_reads_contract_test.dart`.
+Queda `getTenantId()` en dos servicios (conciliación bancaria y liquidaciones):
+cambiarlos al taller de la sesión con sus pruebas.
+
 ### Cerrado
+
+- 2026-12-05 · Una parte de la revisión de integridad que se colgaba no
+  dejaba rastro: GitHub la cortaba a los 45 minutos y el registro de
+  `flutter test --machine`, en un temporal que se borra al salir, se perdía
+  antes del resumen. Así se cayó la publicación de Mac y Android de la 1.0.76
+  sin que fallara ninguna prueba (la misma parte tardó 17 minutos en la
+  revisión de la web) → `run_flutter_test_gate.sh` corre la suite en segundo
+  plano y, al recibir la señal del corte, nombra las pruebas que empezaron y
+  no terminaron, con archivo y línea. Probado cortándola con SIGTERM y SIGINT
+  sobre un `flutter` que se cuelga a propósito. Lo que sigue: la próxima vez
+  que una parte se corte, arreglar la prueba que nombre.
+
+- 2026-12-05 · El asistente contestaba de una vez al final: la app mostraba
+  una barra gris hasta tener la respuesta entera, medio minuto sin saber qué
+  pasaba cuando buscaba en internet (parte del «super bumpy», el dueño) →
+  el gateway contesta por partes cuando la app lo pide
+  (`x-vinabike-ai-stream: 1`): qué está haciendo, en palabras del taller, y
+  el texto mientras Claude lo escribe; al final, la misma respuesta de
+  siempre, que es lo único que se guarda. Medido en vivo con «busca en
+  internet la presión para un 29x2.4 tubeless…» (Opus, US$0,14):
+  «Pensando…» 4 s, «Buscando en internet…» 11 s, «Pensando…» 8 s y el texto
+  escrito en unos 2 s; Supabase no retiene el texto en el camino. Lo que más
+  demora es que el modelo lea lo encontrado, no que escriba.
 
 - 2026-12-05 · El asistente no se sentía como un asistente: a «¿quién es
   Messi?» revisaba primero los clientes del ERP y ofrecía buscar en vez de

@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "website-reports-in-the-menu",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Reportes del sitio en el menú",
+  "summary": "Sitio Web › Reportes junta lo que dicen Google, Analytics y Merchant de la tienda, con la revisión de cada dos días arriba, y se mantiene al día sin pedirlo.",
+  "items": [
+    "Arriba, lo que vio la revisión de cada dos días y lo que haría; debajo, clics, visitas, quiénes llegaron a pagar y las compras pagadas.",
+    "De dónde llega la gente (Google, ChatGPT, Instagram) y a qué páginas entra, y el camino hasta la compra en personas.",
+    "Lo que dicen Search Console y Merchant Center, con el día en que se leyó."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/presence/website_presence_page.dart",
+      "sha256": "ec13e23862e9b55b6ff6e1ce9bf4cbeec92f96bdccea9e02ec90f93c4ae05347"
+    },
+    {
+      "path": "lib/modules/website/presence/reports_sections.dart",
+      "sha256": "e37f169e40fd44a9d9e8dd41d710150899bd23546a4bcc86bfa1989cbf89b2c8"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_controller.dart",
+      "sha256": "a1c4265b10bbcdb139176a5ab88947780aaa0394b2a4f38c9addd6b3620d33db"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_service.dart",
+      "sha256": "2dd16b8e0f4c6ec523dc4e29f62914e96343c2d0872f52009150c8235ddf8757"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_models.dart",
+      "sha256": "91f8089f0a97560c1d81c867dfae714f55be05b96f6da12ab492445cd1615d97"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_sections.dart",
+      "sha256": "6f11f87489e7c4d9ca057597663b15f2d354b1081238260f6123b53074bb28da"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "f0de3e78692cf89cdce1b8d1c642e3a663b3def243c7214d810525b90f9f74db"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "6caa560b7f04bc02b55b0ca3f277caf797d0ebb7471e96e581fcbaf7fb0f4b95"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "28d83ce88b8c1220bf2bd6c72cb5452d86598226f0d869dd070cfdb7e5b6ea5c"
+    },
+    {
+      "path": "lib/modules/website/pages/website_management_page.dart",
+      "sha256": "2d4e2069d5913aa9ba92a1a16f58fa959f2097e6934cfee7fdd9a829f5911ae4"
+    }
+  ]
+}

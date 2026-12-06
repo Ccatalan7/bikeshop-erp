@@ -33,6 +33,7 @@ import type {
 } from "./tool_executor.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
 import {
+  type AgentProviderObserver,
   AgentProviderRouter,
   CREDIT_EXHAUSTED_REASON,
   providerAttemptErrorCode,
@@ -40,6 +41,12 @@ import {
   SPEND_LIMIT_REASON,
 } from "./providers/provider.ts";
 import type { AgentPricingCatalog } from "./pricing.ts";
+import {
+  type AgentRunEvents,
+  agentToolStatusLabel,
+  safeRunEvents,
+  THINKING_STATUS,
+} from "./run_events.ts";
 import {
   type PublicResearchEvidenceCompleteness,
   type PublicResearchEvidencePosition,
@@ -181,6 +188,9 @@ export interface AgentRuntimeOptions {
   pricingCatalog: AgentPricingCatalog;
   supportsResultLists?: boolean;
   supportsStructuredClarifications?: boolean;
+  /// Quien quiere ver la respuesta armarse (la app con el texto por partes).
+  /// Sin esto la corrida es exactamente la de antes.
+  events?: AgentRunEvents;
 }
 
 export async function executeAgentRun(
@@ -191,6 +201,7 @@ export async function executeAgentRun(
 ): Promise<AgentGatewayResponse> {
   const hasher = await AgentRuntimeHasher.create(options.auditHmacKey);
   const requestHash = await hasher.hashJson(request as unknown as JsonObject);
+  const events = safeRunEvents(options.events);
   let lease: AgentRunLease | null = null;
   let finalized = false;
   try {
@@ -376,6 +387,7 @@ export async function executeAgentRun(
         maxOutputTokens: providerOutputTokens,
         continuationToken,
       };
+      events?.status(THINKING_STATUS);
       const generated = await generateWithOneRetry({
         provider,
         providerRequest,
@@ -385,6 +397,13 @@ export async function executeAgentRun(
         pricingCatalog: options.pricingCatalog,
         firstAttemptNo: nextProviderAttemptNo,
         signal,
+        events,
+        // El texto se muestra mientras se escribe sólo si puede ser la
+        // respuesta: no cuando el turno debe llamar una herramienta, ni
+        // cuando la respuesta la arma el servidor (evidencia técnica de
+        // internet o el aviso de una herramienta que falló).
+        streamText: requiredToolName === undefined && !groundedTerminal &&
+          !lastCapabilityFailureCode,
       });
       nextProviderAttemptNo = generated.nextAttemptNo;
       lastProviderAttemptNo = generated.attemptNo;
@@ -736,8 +755,14 @@ export async function executeAgentRun(
         (candidate) => candidate.name === INVENTORY_SEARCH_TOOL_NAME,
       ).length;
 
+      // Lo que el modelo escribió antes de pedir herramientas no es la
+      // respuesta: se borra de la pantalla y se dice qué se está revisando.
+      events?.reset();
       for (const call of turnCalls) {
         throwIfAborted(signal);
+        if (!rejectedToolCallIds.has(call.id)) {
+          events?.status(agentToolStatusLabel(call.name));
+        }
         const startedAt = new Date().toISOString();
         const providerCallHash = await hasher.hashText(call.id);
         const argumentsHash = await hasher.hashJson(call.arguments);
@@ -1966,9 +1991,15 @@ async function generateWithOneRetry(input: {
   pricingCatalog: AgentPricingCatalog;
   firstAttemptNo: number;
   signal: AbortSignal;
+  events?: AgentRunEvents;
+  streamText?: boolean;
 }): Promise<
   { turn: AgentProviderTurn; attemptNo: number; nextAttemptNo: number }
 > {
+  const events = input.events;
+  const observer: AgentProviderObserver | undefined = events && input.streamText
+    ? { onTextDelta: (delta) => events.text(delta) }
+    : undefined;
   let attemptNo = input.firstAttemptNo;
   let requestHash: string;
   try {
@@ -1985,8 +2016,14 @@ async function generateWithOneRetry(input: {
   for (let retry = 0; retry < 2; retry++, attemptNo++) {
     const startedAt = new Date().toISOString();
     let turn: AgentProviderTurn;
+    // Un reintento vuelve a escribir desde cero.
+    events?.reset();
     try {
-      turn = await input.provider.generate(input.providerRequest, input.signal);
+      turn = await input.provider.generate(
+        input.providerRequest,
+        input.signal,
+        observer,
+      );
     } catch (error) {
       const completedAt = new Date().toISOString();
       const providerError = error instanceof ProviderError ? error : null;

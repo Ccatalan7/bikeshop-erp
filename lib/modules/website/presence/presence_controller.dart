@@ -9,9 +9,9 @@ import 'presence_service.dart';
 /// What the chart draws.
 enum PresenceMetric {
   clicks('Clics'),
-  impressions('Vistas'),
+  impressions('Apariciones'),
   position('Posición'),
-  visits('Visitas desde Google');
+  visits('Visitas');
 
   const PresenceMetric(this.label);
 
@@ -54,11 +54,14 @@ class PresenceController extends ChangeNotifier {
   List<SearchDay> _searchDays = const [];
   List<IndexDay> _indexDays = const [];
   List<TrafficRow> _traffic = const [];
-  List<EventRow> _events = const [];
   List<PresenceTerm> _queries = const [];
   List<PresenceTerm> _pages = const [];
   List<PresenceNote> _notes = const [];
   List<PresenceRun> _runs = const [];
+  List<FunnelCount> _funnelCounts = const [];
+  List<LandingRow> _landing = const [];
+  List<PresenceReading> _readings = const [];
+  List<DateTime> _paidOrders = const [];
   PresenceSettings _settings = const PresenceSettings();
   bool _loading = false;
   bool _refreshing = false;
@@ -174,21 +177,124 @@ class PresenceController extends ChangeNotifier {
     return null;
   }
 
-  /// Funnel counts of the period and the one before, by event name.
-  Map<String, (int, int)> get funnel {
-    final current = trafficRange;
-    final previous = trafficPreviousRange;
-    final totals = <String, (int, int)>{};
-    for (final row in _events) {
-      final (now, before) = totals[row.name] ?? (0, 0);
-      if (_within(row.day, current)) {
-        totals[row.name] = (now + row.count, before);
-      } else if (_within(row.day, previous)) {
-        totals[row.name] = (now, before + row.count);
+  /// Visits of every channel in the period and the one before.
+  int get visits => channels.fold(0, (sum, c) => sum + c.sessions);
+  int get previousVisits =>
+      channels.fold(0, (sum, c) => sum + c.previousSessions);
+
+  /// The way to a purchase in people for the chosen period, each step next
+  /// to the same window before it; empty until the collector has run.
+  List<FunnelStep> get funnelSteps {
+    final now = <String, FunnelCount>{};
+    final before = <String, FunnelCount>{};
+    for (final count in _funnelCounts) {
+      if (count.periodDays != _period.days) continue;
+      (count.current ? now : before)[count.event] = count;
+    }
+    if (now.isEmpty) return const [];
+    return [
+      for (final (event, label) in presenceFunnel)
+        FunnelStep(
+          event: event,
+          label: label,
+          users: now[event]?.users ?? 0,
+          previousUsers: before[event]?.users ?? 0,
+          events: now[event]?.events ?? 0,
+        ),
+    ];
+  }
+
+  /// People who touched WhatsApp, the phone or the map in the period.
+  FunnelStep? get contactStep {
+    FunnelCount? now;
+    FunnelCount? before;
+    for (final count in _funnelCounts) {
+      if (count.periodDays != _period.days || count.event != 'contact') {
+        continue;
+      }
+      if (count.current) {
+        now = count;
+      } else {
+        before = count;
       }
     }
-    return totals;
+    if (now == null) return null;
+    return FunnelStep(
+      event: 'contact',
+      label: 'Tocaron WhatsApp, teléfono o el mapa',
+      users: now.users,
+      previousUsers: before?.users ?? 0,
+      events: now.events,
+    );
   }
+
+  /// The days the funnel counts: the period ends yesterday, the last whole
+  /// day in Analytics.
+  ({DateTime from, DateTime to})? get funnelRange {
+    for (final count in _funnelCounts) {
+      if (count.periodDays == _period.days && count.current) {
+        return (from: count.from, to: count.to);
+      }
+    }
+    return null;
+  }
+
+  /// Where the visits of one channel landed in the period, most first.
+  List<(String, int)> pagesFor(String channel) {
+    final range = trafficRange;
+    final byPage = <String, int>{};
+    for (final row in _landing) {
+      if (row.channel != channel || !_within(row.day, range)) continue;
+      byPage[row.page] = (byPage[row.page] ?? 0) + row.sessions;
+    }
+    final list = [
+      for (final entry in byPage.entries)
+        if (entry.value > 0) (entry.key, entry.value)
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return list;
+  }
+
+  bool get hasLanding => _landing.isNotEmpty;
+
+  /// The latest reading of one console (`search_console` or `merchant`),
+  /// in the order the review wrote it.
+  List<PresenceReading> readingsFor(String source) {
+    DateTime? latest;
+    for (final reading in _readings) {
+      if (reading.source != source) continue;
+      if (latest == null || reading.day.isAfter(latest)) latest = reading.day;
+    }
+    if (latest == null) return const [];
+    return [
+      for (final reading in _readings)
+        if (reading.source == source && reading.day == latest) reading
+    ]..sort((a, b) => a.sort.compareTo(b.sort));
+  }
+
+  /// The analysis of the review every two days: the newest one it left.
+  PresenceNote? get latestAnalysis {
+    for (final note in _notes) {
+      if (note.kind == PresenceNoteKind.analysis &&
+          reviewSources.contains(note.source)) {
+        return note;
+      }
+    }
+    return null;
+  }
+
+  /// The sources of the review every two days (weekly until 2026-12-05).
+  static const reviewSources = {'analisis-google', 'analisis-semanal'};
+
+  /// Paid web orders placed inside [range], and the last one ever.
+  int paidOrdersIn(({DateTime from, DateTime to})? range) {
+    if (range == null) return 0;
+    final end = range.to.add(const Duration(days: 1));
+    return _paidOrders
+        .where((at) => !at.isBefore(range.from) && at.isBefore(end))
+        .length;
+  }
+
+  DateTime? get lastPaidOrder => _paidOrders.firstOrNull;
 
   /// One value per day of the period for the chart; null where there is
   /// nothing to draw (no impressions for the position, no Analytics).
@@ -198,11 +304,10 @@ class PresenceController extends ChangeNotifier {
     final range = currentRange;
     if (range == null) return const [];
     if (metric == PresenceMetric.visits) {
+      // Every channel, like the «Visitas al sitio» figure that opens it.
       final byDay = <DateTime, int>{};
       for (final row in _traffic) {
-        if (row.channel == 'Organic Search') {
-          byDay[row.day] = (byDay[row.day] ?? 0) + row.sessions;
-        }
+        byDay[row.day] = (byDay[row.day] ?? 0) + row.sessions;
       }
       return [
         for (var d = range.from;
@@ -354,7 +459,35 @@ class PresenceController extends ChangeNotifier {
     // block waiting, not the page.
     unawaited(_loadTerms());
     unawaited(_loadTraffic());
+    unawaited(_loadReadings());
   }
+
+  /// The console readings and the paid web orders: a failure leaves their
+  /// blocks with their own notice, never the page.
+  Future<void> _loadReadings() async {
+    final tenantId = _tenantId;
+    if (tenantId == null) return;
+    try {
+      final results = await Future.wait<Object>([
+        _read(() => _service.readings(tenantId)),
+        _read(() => _service.paidOrders(tenantId)),
+      ]);
+      if (_disposed) return;
+      _readings = results[0] as List<PresenceReading>;
+      _paidOrders = results[1] as List<DateTime>;
+      _readingsError = null;
+    } catch (error) {
+      if (_disposed) return;
+      _readingsError = '$error';
+    }
+    _readingsLoaded = true;
+    notifyListeners();
+  }
+
+  bool _readingsLoaded = false;
+  String? _readingsError;
+  bool get readingsLoaded => _readingsLoaded;
+  String? get readingsError => _readingsError;
 
   bool _termsLoading = false;
   bool _trafficLoading = false;
@@ -405,11 +538,13 @@ class PresenceController extends ChangeNotifier {
     try {
       final results = await Future.wait<Object>([
         _read(() => _service.traffic(tenantId, scope, from)),
-        _read(() => _service.events(tenantId, scope, from)),
+        _read(() => _service.funnel(tenantId, scope)),
+        _read(() => _service.landing(tenantId, scope, from)),
       ]);
       if (_disposed || scope != _scope) return;
       _traffic = results[0] as List<TrafficRow>;
-      _events = results[1] as List<EventRow>;
+      _funnelCounts = results[1] as List<FunnelCount>;
+      _landing = results[2] as List<LandingRow>;
     } catch (error) {
       if (_disposed || scope != _scope) return;
       _trafficError = '$error';

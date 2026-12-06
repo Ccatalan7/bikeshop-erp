@@ -8,15 +8,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/website/presence/presence_controller.dart';
 import 'package:vinabike_erp/modules/website/presence/presence_models.dart';
 import 'package:vinabike_erp/modules/website/presence/presence_service.dart';
+import 'package:vinabike_erp/modules/website/presence/reports_sections.dart';
 import 'package:vinabike_erp/modules/website/presence/website_presence_page.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
-/// «Presencia en internet» (2026-10-14) with rows shaped like the
-/// `web_presence_*` tables: every block draws on desktop and phone, light and
-/// dark; the period compares whole halves ending on Search Console's last
-/// day; Analytics without access says what to do instead of an empty chart.
+/// «Reportes» (Sitio Web › Reportes, 2026-12-05; «Presencia en internet»
+/// since 2026-10-14) with rows shaped like the `web_presence_*` tables: every
+/// block draws on desktop and phone, light and dark; the period compares
+/// whole halves ending on Search Console's last day; Analytics without access
+/// says what to do instead of an empty chart; the way to a purchase is in
+/// people; the review every two days and the consoles' readings show as read.
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('es');
@@ -108,11 +111,15 @@ void main() {
         expect(error, isNull,
             reason: error is FlutterError ? error.toStringDeep() : '$error');
         for (final title in [
+          'Clics desde Google',
           'Día a día',
           'Lo que la gente busca',
           'Páginas que aparecen',
           'Páginas en Google',
-          'Visitas al sitio',
+          'Lo que dice la consola',
+          'De dónde llegan',
+          'El camino hasta la compra',
+          'Cuenta suspendida por «Información engañosa»',
           'Bitácora',
         ]) {
           final target = find.text(title);
@@ -134,9 +141,8 @@ void main() {
     expect(controller.current.clicks, 56);
     expect(controller.previous.clicks, 28);
     expect(controller.current.position, closeTo(8, 0.001));
-    // 56 against 28: doubled; position 12 → 8 climbs four places.
+    // 56 against 28: doubled.
     expect(find.text('▲ 100 %'), findsWidgets);
-    expect(find.text('▲ 4,0 lugares'), findsOneWidget);
     expect(service.termCalls.last.$2, end);
     expect(service.termCalls.last.$1, end.subtract(const Duration(days: 27)));
 
@@ -200,23 +206,73 @@ void main() {
     expect(notice, findsOneWidget);
     expect(
         find.text('cuenta@proyecto.iam.gserviceaccount.com'), findsOneWidget);
-    expect(find.text('falta acceso'), findsOneWidget);
+    // One notice across the page, not one per Analytics block.
+    expect(find.text('El camino hasta la compra'), findsNothing);
+    expect(find.text('Analytics sin datos aún'), findsOneWidget);
   });
 
-  testWidgets('visits by channel and the funnel read Analytics',
+  testWidgets('visits by channel and the way to a purchase read Analytics',
       (tester) async {
     build(withTraffic: true);
     await pump(tester, size: const Size(1600, 1000));
     final organic = controller.organic!;
     expect(organic.sessions, 28 * 6);
     expect(organic.previousSessions, 28 * 3);
-    final funnel = controller.funnel;
-    expect(funnel['purchase'], (2, 0));
-    final row = find.text('Búsqueda orgánica');
+    expect(controller.visits, 28 * 8);
+    final steps = controller.funnelSteps;
+    expect(steps.first.label, 'Entraron al sitio');
+    expect(steps.first.users, 490);
+    expect(steps.last.label, 'Pagaron');
+    expect(steps.last.users, 0);
+    expect(controller.contactStep!.users, 24);
+    final row = find.text('Google y otros buscadores');
     await tester.scrollUntilVisible(row, 300,
         scrollable: find.byType(Scrollable).first);
     expect(row, findsOneWidget);
-    expect(find.text('Compraron'), findsOneWidget);
+    expect(find.text('Pagaron'), findsOneWidget);
+    // 246 opened a product and 14 added it to the cart: the warning goes on
+    // the cart, where the share of the step before is the lowest.
+    expect(find.text('aquí se van casi todos'), findsOneWidget);
+
+    // A source opens in place the pages its visits landed on.
+    expect(find.text('/guias/en-bici-a-lo-vasquez'), findsNothing);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('/guias/en-bici-a-lo-vasquez'), findsOneWidget);
+    expect(find.text('Portada'), findsOneWidget);
+  });
+
+  testWidgets('the review every two days and the consoles show as read',
+      (tester) async {
+    build(withTraffic: true);
+    service.review = true;
+    await pump(tester, size: const Size(1600, 1000));
+    // The band shows it at the top; the log lists it too, on its day.
+    expect(
+        find.descendant(
+            of: find.byType(ReportsAnalysisBand),
+            matching: find.text('Google trae más gente, pero nadie paga')),
+        findsOneWidget);
+    expect(find.text('Lo que veo'), findsOneWidget);
+    expect(find.text('Lo que haría'), findsOneWidget);
+    expect(find.text('227 clics desde Google en 4 semanas.'), findsOneWidget);
+    expect(find.text('Revisar el último paso del pago.'), findsOneWidget);
+    final speed = find.text('Velocidad en celular');
+    await tester.scrollUntilVisible(speed, 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('120 rápidas · 0 lentas'), findsOneWidget);
+    final merchant = find.text('Clics a la tienda online');
+    await tester.scrollUntilVisible(merchant, 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('248'), findsOneWidget);
+    expect(find.text('▲ 52 %'), findsOneWidget);
+  });
+
+  test('a review note splits what it saw from what it would do', () {
+    final parts = AnalysisParts.of(
+        '• Lo primero.\nUna línea suelta.\n→ Hacer esto.\n-> Y esto.\n');
+    expect(parts.seen, ['Lo primero.', 'Una línea suelta.']);
+    expect(parts.todo, ['Hacer esto.', 'Y esto.']);
   });
 
   testWidgets('a coverage state opens its addresses', (tester) async {
@@ -262,6 +318,7 @@ class _FakePresenceService extends PresenceService {
   final String Function(int back) day;
   final termCalls = <(DateTime, DateTime)>[];
   final hangOnce = <String>{};
+  bool review = false;
 
   Future<T> _maybeHang<T>(String name, Future<T> Function() answer) =>
       hangOnce.remove(name) ? Completer<T>().future : answer();
@@ -319,18 +376,108 @@ class _FakePresenceService extends PresenceService {
   }
 
   @override
-  Future<List<EventRow>> events(
+  Future<List<FunnelCount>> funnel(String tenantId, PresenceScope scope) async {
+    if (!withTraffic) return const [];
+    FunnelCount row(String event, int users, bool current) =>
+        FunnelCount.fromRow({
+          'period_days': 28,
+          'window_kind': current ? 'actual' : 'anterior',
+          'event_name': event,
+          'users': users,
+          'events': users + users ~/ 2,
+          'from_day': day(current ? 27 : 55),
+          'to_day': day(current ? 0 : 28),
+        });
+    return [
+      for (final (event, now, before) in [
+        ('session_start', 490, 277),
+        ('view_item_list', 399, 249),
+        ('view_item', 246, 172),
+        ('add_to_cart', 14, 6),
+        ('view_cart', 8, 3),
+        ('begin_checkout', 7, 2),
+        ('add_shipping_info', 4, 2),
+        ('add_payment_info', 3, 1),
+        ('purchase', 0, 1),
+        ('contact', 24, 17),
+      ]) ...[
+        row(event, now, true),
+        row(event, before, false),
+      ],
+    ];
+  }
+
+  @override
+  Future<List<LandingRow>> landing(
       String tenantId, PresenceScope scope, DateTime from) async {
     if (!withTraffic) return const [];
     return [
-      EventRow.fromRow(
-          {'day': day(3), 'event_name': 'view_item', 'event_count': 40}),
-      EventRow.fromRow(
-          {'day': day(3), 'event_name': 'purchase', 'event_count': 2}),
-      EventRow.fromRow(
-          {'day': day(40), 'event_name': 'view_item', 'event_count': 20}),
+      LandingRow.fromRow({
+        'day': day(2),
+        'channel': 'Organic Search',
+        'landing_page': '/guias/en-bici-a-lo-vasquez',
+        'sessions': 5,
+      }),
+      LandingRow.fromRow({
+        'day': day(3),
+        'channel': 'Organic Search',
+        'landing_page': '/',
+        'sessions': 3,
+      }),
+      LandingRow.fromRow({
+        'day': day(3),
+        'channel': 'Direct',
+        'landing_page': '/servicios',
+        'sessions': 2,
+      }),
     ];
   }
+
+  @override
+  Future<List<PresenceReading>> readings(String tenantId) async => [
+        PresenceReading.fromRow({
+          'day': day(0),
+          'source': 'search_console',
+          'key': 'velocidad',
+          'label': 'Velocidad en celular',
+          'detail': '120 rápidas · 0 lentas',
+          'tone': 'ok',
+          'sort': 1,
+        }),
+        PresenceReading.fromRow({
+          'day': day(0),
+          'source': 'merchant',
+          'key': 'estado',
+          'label': 'Cuenta suspendida por «Información engañosa»',
+          'detail': 'Google no acepta más revisiones.',
+          'tone': 'danger',
+          'sort': 1,
+        }),
+        PresenceReading.fromRow({
+          'day': day(0),
+          'source': 'merchant',
+          'key': 'clics_tienda',
+          'label': 'Clics a la tienda online',
+          'figure': '248',
+          'change_pct': 52.1,
+          'tone': 'neutral',
+          'sort': 2,
+        }),
+        // An older reading of the same console stays out of the page.
+        PresenceReading.fromRow({
+          'day': day(9),
+          'source': 'merchant',
+          'key': 'clics_tienda',
+          'label': 'Clics a la tienda online',
+          'figure': '190',
+          'tone': 'neutral',
+          'sort': 2,
+        }),
+      ];
+
+  @override
+  Future<List<DateTime>> paidOrders(String tenantId) async =>
+      [DateTime.parse('${day(20)}T15:00:00')];
 
   @override
   Future<List<PresenceTerm>> terms(
@@ -406,6 +553,17 @@ class _FakePresenceService extends PresenceService {
           'body': 'Análisis semanal.',
           'source': 'analisis',
         }),
+        if (review)
+          PresenceNote.fromRow({
+            'id': 'n3',
+            'kind': 'analisis',
+            'day': day(1),
+            'title': 'Google trae más gente, pero nadie paga',
+            'body': '• 227 clics desde Google en 4 semanas.\n'
+                '• Nadie pagó.\n'
+                '→ Revisar el último paso del pago.',
+            'source': 'analisis-google',
+          }),
       ];
 
   @override

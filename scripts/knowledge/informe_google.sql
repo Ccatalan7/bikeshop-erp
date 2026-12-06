@@ -132,6 +132,43 @@ cobertura as (
   select v.periodo, v.vistas as vistas_total,
          (select coalesce(sum(impressions), 0) from q where q.periodo = v.periodo) as vistas_con_busqueda
     from ventanas v),
+-- «destacadas»: los 7 días que terminan en el último día de Search Console
+-- contra los 7 anteriores; la fila 0 es todo el sitio y siguen las 5 páginas
+-- con más clics. Así se ve qué movió la semana (la guía de Lo Vásquez trajo 30
+-- de los 85 clics del 28-nov al 4-dic) sin sumar a mano.
+sem7(periodo, desde, hasta) as (
+  select 'ahora', u.dia - 6, u.dia from ultimo u
+  union all
+  select 'antes', u.dia - 13, u.dia - 7 from ultimo u),
+pg7 as (
+  select s.periodo, regexp_replace(split_part(x.term, '?', 1), '^https?://[^/]+', '') as path,
+         x.clicks, x.impressions, x.position
+    from sem7 s, t, public.web_presence_search_terms x
+   where x.tenant_id = t.id and x.kind = 'page' and x.day between s.desde and s.hasta),
+pg7agg as (
+  select case when path = '' then '/' else path end as pagina,
+         coalesce(sum(clicks) filter (where periodo = 'ahora'), 0) as clics,
+         coalesce(sum(impressions) filter (where periodo = 'ahora'), 0) as vistas,
+         round(sum(position * impressions) filter (where periodo = 'ahora') / nullif(sum(impressions) filter (where periodo = 'ahora'), 0), 1) as posicion,
+         coalesce(sum(clicks) filter (where periodo = 'antes'), 0) as clics_antes,
+         coalesce(sum(impressions) filter (where periodo = 'antes'), 0) as vistas_antes
+    from pg7 group by 1),
+destacadas as (
+  select 0::bigint as orden, '(todo el sitio)'::text as pagina,
+         coalesce(sum(d.clicks) filter (where s.periodo = 'ahora'), 0) as clics,
+         coalesce(sum(d.impressions) filter (where s.periodo = 'ahora'), 0) as vistas,
+         round(sum(d.position * d.impressions) filter (where s.periodo = 'ahora') / nullif(sum(d.impressions) filter (where s.periodo = 'ahora'), 0), 1) as posicion,
+         coalesce(sum(d.clicks) filter (where s.periodo = 'antes'), 0) as clics_antes,
+         coalesce(sum(d.impressions) filter (where s.periodo = 'antes'), 0) as vistas_antes,
+         (select desde::text from sem7 where periodo = 'ahora') as desde,
+         (select hasta::text from sem7 where periodo = 'ahora') as hasta
+    from sem7 s join daily d on d.day between s.desde and s.hasta
+  union all
+  select row_number() over (order by p.clics desc, p.vistas desc, p.pagina), p.pagina, p.clics, p.vistas, p.posicion,
+         p.clics_antes, p.vistas_antes,
+         (select desde::text from sem7 where periodo = 'ahora'), (select hasta::text from sem7 where periodo = 'ahora')
+    from (select g.pagina, g.clics, g.vistas, g.posicion, g.clics_antes, g.vistas_antes
+            from pg7agg g order by g.clics desc, g.vistas desc, g.pagina limit 5) p),
 pedidos as (
   select i.product_sku as sku, o.created_at::date::text as fecha, o.total::numeric as monto,
          o.order_number as pedido, i.product_name as producto
@@ -163,5 +200,6 @@ select json_build_object(
                  else 'Contacto, envíos y otras' end)
                order by array_position(array['portada', 'fichas', 'categorias', 'servicios_guias', 'otras'], p.tipo)) from paginas p),
   'cobertura', (select json_agg(row_to_json(c) order by c.periodo desc) from cobertura c),
+  'destacadas', (select json_agg(row_to_json(d) order by d.orden) from destacadas d),
   'pedidos', (select json_agg(row_to_json(p)) from pedidos p)
 )::text as doc;

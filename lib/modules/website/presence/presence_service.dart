@@ -71,19 +71,61 @@ class PresenceService {
     return [for (final row in rows) TrafficRow.fromRow(row)];
   }
 
-  Future<List<EventRow>> events(
+  /// The way to a purchase in people, every period and window of the scope.
+  Future<List<FunnelCount>> funnel(String tenantId, PresenceScope scope) async {
+    final rows = await _client
+        .from('web_presence_funnel')
+        .select(
+            'period_days,window_kind,event_name,users,events,from_day,to_day')
+        .eq('tenant_id', tenantId)
+        .eq('scope', scope.key)
+        .limit(500);
+    return [for (final row in rows) FunnelCount.fromRow(row)];
+  }
+
+  /// Visits by day, channel and landing page since [from].
+  Future<List<LandingRow>> landing(
       String tenantId, PresenceScope scope, DateTime from) async {
     final rows = await _all(
       (start, end) => _client
-          .from('web_presence_events_daily')
-          .select('day,event_name,event_count')
+          .from('web_presence_landing_daily')
+          .select('day,channel,landing_page,sessions')
           .eq('tenant_id', tenantId)
           .eq('scope', scope.key)
           .gte('day', _date(from))
           .order('day', ascending: true)
           .range(start, end),
     );
-    return [for (final row in rows) EventRow.fromRow(row)];
+    return [for (final row in rows) LandingRow.fromRow(row)];
+  }
+
+  /// The latest console readings: the newest first, enough rows to hold the
+  /// last reading of every source.
+  Future<List<PresenceReading>> readings(String tenantId) async {
+    final rows = await _client
+        .from('web_presence_readings')
+        .select('day,source,key,label,figure,detail,change_pct,tone,sort')
+        .eq('tenant_id', tenantId)
+        .order('day', ascending: false)
+        .order('sort', ascending: true)
+        .limit(200);
+    return [for (final row in rows) PresenceReading.fromRow(row)];
+  }
+
+  /// When each paid web order was placed, the newest first.
+  Future<List<DateTime>> paidOrders(String tenantId) async {
+    final rows = await _client
+        .from('online_orders')
+        .select('created_at')
+        .eq('tenant_id', tenantId)
+        .eq('payment_status', 'paid')
+        .order('created_at', ascending: false)
+        .limit(500);
+    return [
+      for (final row in rows)
+        if (DateTime.tryParse('${row['created_at']}') case final at?)
+          at.toLocal(),
+    ];
   }
 
   Future<List<PresenceTerm>> terms(

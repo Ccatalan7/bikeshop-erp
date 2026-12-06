@@ -107,6 +107,51 @@ export function releaseReport({ tenantId, worker }, reportId, reason) {
   );
 }
 
+/**
+ * Abre un reporte que llegó por WhatsApp, ya en revisión a nombre de esta
+ * sesión (20261205110000): el vigilante de siempre no lo toma dos veces.
+ */
+export function openWhatsAppReport({ tenantId, worker }, reporterId, kind, title, statement, leaseMinutes) {
+  return callReportFunction(
+    `select private.problem_report_open_from_whatsapp_v1(${uuidLiteral(tenantId)}, ` +
+      `${uuidLiteral(reporterId)}, ${literal(kind)}, ${literal(title)}, ${literal(statement)}, ` +
+      `${literal(worker)}, ${Number(leaseMinutes)}) as report`,
+  );
+}
+
+// La sesión necesita una cuenta de Claude: la ficha de larga duración del
+// llavero (`claude setup-token`, guardada como «Vinabike Claude Code token»)
+// o el inicio de sesión de la CLI (`claude auth login`). Sin ninguna, no se
+// lanza nada: lo que espera, espera sin gastar intentos.
+export function claudeToken() {
+  try {
+    return execFileSync("security", [
+      "find-generic-password", "-s", "Vinabike Claude Code token", "-a", "claude", "-w",
+    ], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "";
+  }
+}
+
+export function claudeAuthReady(claudeBin) {
+  if (process.env.CLAUDE_CODE_OAUTH_TOKEN || claudeToken()) return true;
+  try {
+    const status = JSON.parse(execFileSync(claudeBin, ["auth", "status"], {
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 30_000,
+    }).toString());
+    return status?.loggedIn === true;
+  } catch {
+    return false;
+  }
+}
+
+export function claudeTokenEnv() {
+  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) return {};
+  const token = claudeToken();
+  return token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {};
+}
+
 /** Los reportes que este equipo dejó en revisión (al partir, ninguno es suyo de verdad). */
 export function reportsLeftInReview({ tenantId, worker }) {
   const rows = callReportFunction(

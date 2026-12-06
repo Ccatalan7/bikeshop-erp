@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "integrity-gate-names-a-hung-test",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/run_flutter_test_gate.sh",
+      "sha256": "581dc4e045a2d969b4a691f4cc5eb60ee3ae64e5a4fc9891248328209a0192a9"
+    }
+  ]
+}

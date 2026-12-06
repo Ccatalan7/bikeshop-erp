@@ -166,20 +166,6 @@ class TrafficRow {
   final double keyEvents;
 }
 
-class EventRow {
-  const EventRow({required this.day, required this.name, required this.count});
-
-  factory EventRow.fromRow(Map<String, dynamic> row) => EventRow(
-        day: _day(row['day']),
-        name: '${row['event_name'] ?? ''}',
-        count: _int(row['event_count']),
-      );
-
-  final DateTime day;
-  final String name;
-  final int count;
-}
-
 /// A query or a page of the period next to the period before it.
 class PresenceTerm {
   const PresenceTerm({
@@ -386,11 +372,169 @@ String channelLabel(String channel) => switch (channel) {
       _ => channel,
     };
 
-/// The store funnel, in the order a buyer walks it.
+/// The channels in the words of the shop, for «De dónde llegan».
+String channelSourceLabel(String channel) => switch (channel) {
+      'Organic Search' => 'Google y otros buscadores',
+      'Direct' => 'Directo',
+      'AI Assistant' => 'ChatGPT y otras IA',
+      'Organic Social' => 'Instagram y otras redes',
+      'Referral' => 'Otros sitios',
+      'Unassigned' => 'Sin origen',
+      _ => channelLabel(channel),
+    };
+
+/// The way to a purchase, in the order a buyer walks it, in people
+/// (`web_presence_funnel`). The cart view is collected but not a step: the
+/// checkout opens from the cart drawer without it, so in Chile it counted
+/// fewer people than the step after it (5 against 6, 2026-12-05).
 const presenceFunnel = <(String, String)>[
-  ('view_item_list', 'Vieron un listado'),
+  ('session_start', 'Entraron al sitio'),
+  ('view_item_list', 'Vieron un listado de productos'),
   ('view_item', 'Abrieron un producto'),
-  ('add_to_cart', 'Agregaron al carro'),
+  ('add_to_cart', 'Agregaron algo al carro'),
   ('begin_checkout', 'Empezaron a pagar'),
-  ('purchase', 'Compraron'),
+  ('add_shipping_info', 'Eligieron el despacho'),
+  ('add_payment_info', 'Eligieron cómo pagar'),
+  ('purchase', 'Pagaron'),
 ];
+
+/// People and times of one funnel event in one fixed window.
+class FunnelCount {
+  const FunnelCount({
+    required this.periodDays,
+    required this.current,
+    required this.event,
+    required this.users,
+    required this.events,
+    required this.from,
+    required this.to,
+  });
+
+  factory FunnelCount.fromRow(Map<String, dynamic> row) => FunnelCount(
+        periodDays: _int(row['period_days']),
+        current: row['window_kind'] == 'actual',
+        event: '${row['event_name'] ?? ''}',
+        users: _int(row['users']),
+        events: _int(row['events']),
+        from: _day(row['from_day']),
+        to: _day(row['to_day']),
+      );
+
+  final int periodDays;
+  final bool current;
+  final String event;
+  final int users;
+  final int events;
+  final DateTime from;
+  final DateTime to;
+}
+
+/// One step of the way to a purchase in the chosen period.
+class FunnelStep {
+  const FunnelStep({
+    required this.event,
+    required this.label,
+    required this.users,
+    required this.previousUsers,
+    required this.events,
+  });
+
+  final String event;
+  final String label;
+  final int users;
+  final int previousUsers;
+  final int events;
+}
+
+/// Visits of one day that started on one page, by channel.
+class LandingRow {
+  const LandingRow({
+    required this.day,
+    required this.channel,
+    required this.page,
+    required this.sessions,
+  });
+
+  factory LandingRow.fromRow(Map<String, dynamic> row) => LandingRow(
+        day: _day(row['day']),
+        channel: '${row['channel'] ?? ''}',
+        page: '${row['landing_page'] ?? ''}',
+        sessions: _int(row['sessions']),
+      );
+
+  final DateTime day;
+  final String channel;
+  final String page;
+  final int sessions;
+}
+
+enum ReadingTone { ok, warning, danger, neutral }
+
+/// What the review every two days read in a console that has no API
+/// (`web_presence_readings`): Search Console's reports and Merchant Center.
+class PresenceReading {
+  const PresenceReading({
+    required this.day,
+    required this.source,
+    required this.key,
+    required this.label,
+    required this.figure,
+    required this.detail,
+    required this.changePct,
+    required this.tone,
+    required this.sort,
+  });
+
+  factory PresenceReading.fromRow(Map<String, dynamic> row) => PresenceReading(
+        day: _day(row['day']),
+        source: '${row['source'] ?? ''}',
+        key: '${row['key'] ?? ''}',
+        label: '${row['label'] ?? ''}',
+        figure: row['figure'] as String?,
+        detail: row['detail'] as String?,
+        changePct: _double(row['change_pct']),
+        tone: switch (row['tone']) {
+          'ok' => ReadingTone.ok,
+          'warning' => ReadingTone.warning,
+          'danger' => ReadingTone.danger,
+          _ => ReadingTone.neutral,
+        },
+        sort: _int(row['sort']),
+      );
+
+  final DateTime day;
+  final String source;
+  final String key;
+  final String label;
+  final String? figure;
+  final String? detail;
+  final double? changePct;
+  final ReadingTone tone;
+  final int sort;
+}
+
+/// The analysis the review every two days leaves (`web_presence_notes`,
+/// kind `analisis`): lines that start with «•» are what it saw and lines
+/// that start with «→» are what it would do; any other line is part of what
+/// it saw.
+class AnalysisParts {
+  const AnalysisParts({required this.seen, required this.todo});
+
+  factory AnalysisParts.of(String body) {
+    final seen = <String>[];
+    final todo = <String>[];
+    for (final raw in body.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('→') || line.startsWith('->')) {
+        todo.add(line.replaceFirst(RegExp(r'^(→|->)\s*'), ''));
+      } else {
+        seen.add(line.replaceFirst(RegExp(r'^[•\-*]\s*'), ''));
+      }
+    }
+    return AnalysisParts(seen: seen, todo: todo);
+  }
+
+  final List<String> seen;
+  final List<String> todo;
+}

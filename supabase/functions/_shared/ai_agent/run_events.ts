@@ -1,0 +1,77 @@
+/// Lo que la respuesta va contando mientras se arma (2026-12-05).
+///
+/// El dueño: «no se siente como usar cualquier agente de IA». Hasta ese día la
+/// app esperaba en silencio hasta la respuesta entera —a veces medio minuto
+/// con una búsqueda en internet—. Ahora el servidor cuenta qué está haciendo y
+/// manda el texto a medida que el modelo lo escribe. Nada de esto se guarda ni
+/// manda sobre la respuesta: la respuesta final, la misma de siempre, la
+/// reemplaza entera al llegar.
+export interface AgentRunEvents {
+  /// Qué está haciendo ahora, en palabras del taller.
+  status(label: string): void;
+  /// Un trozo del texto que el modelo está escribiendo.
+  text(delta: string): void;
+  /// El texto mandado hasta aquí ya no sirve: un reintento, o un turno que
+  /// terminó pidiendo herramientas en vez de contestar.
+  reset(): void;
+}
+
+export const THINKING_STATUS = "Pensando…";
+const DEFAULT_TOOL_STATUS = "Revisando el ERP…";
+
+/// Qué decir mientras corre cada herramienta. Lo escribe el servidor, nunca
+/// el modelo: es texto fijo, sin datos de nadie.
+const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
+  research_public_web: "Buscando en internet…",
+  search_inventory: "Revisando el inventario…",
+  inspect_inventory_schema: "Revisando el inventario…",
+  find_inventory_risks: "Revisando el inventario…",
+  analyze_sales_period: "Revisando las ventas…",
+  search_sales_invoices: "Revisando las ventas…",
+  analyze_cash_and_receivables: "Revisando la caja y lo por cobrar…",
+  search_purchase_invoices: "Revisando compras y gastos…",
+  list_recent_expenses: "Revisando compras y gastos…",
+  search_customers: "Buscando clientes…",
+  search_suppliers: "Buscando proveedores…",
+  search_workshop_jobs: "Revisando el taller…",
+  get_workshop_job_context: "Revisando el taller…",
+  inspect_diagnosis_schema: "Revisando el taller…",
+  search_tasks: "Revisando las tareas…",
+  search_conversations: "Revisando las conversaciones…",
+  get_business_snapshot: "Revisando el negocio…",
+  list_attention_items: "Revisando el negocio…",
+  rank_purchase_suppliers: "Comparando proveedores…",
+  rank_purchase_candidates: "Comparando proveedores…",
+  rank_basket_suppliers: "Comparando proveedores…",
+  build_purchase_scenarios: "Comparando proveedores…",
+  prepare_supply_request: "Preparando el pedido…",
+  prepare_task: "Preparando la tarea…",
+  prepare_customer_contact: "Preparando el mensaje…",
+  prepare_workshop_item: "Preparando el trabajo…",
+  prepare_diagnosis_update: "Preparando el diagnóstico…",
+  prepare_problem_report: "Preparando el reporte…",
+});
+
+export function agentToolStatusLabel(toolName: string): string {
+  return TOOL_STATUS[toolName] ?? DEFAULT_TOOL_STATUS;
+}
+
+/// Un aviso nunca puede romper la respuesta: si quien escucha falla, se deja
+/// de avisar y la respuesta sigue.
+export function safeRunEvents(events: AgentRunEvents | undefined): AgentRunEvents | undefined {
+  if (!events) return undefined;
+  let broken = false;
+  const guard = (send: () => void) => {
+    if (broken) return;
+    try {
+      send();
+    } catch (_) {
+      broken = true;
+    }
+  };
+  return {
+    status: (label) => guard(() => events.status(label)),
+    text: (delta) => guard(() => events.text(delta)),
+    reset: () => guard(() => events.reset()),
+  };
+}

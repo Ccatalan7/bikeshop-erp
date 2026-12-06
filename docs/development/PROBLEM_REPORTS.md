@@ -142,6 +142,55 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
 - **Probar sin tomar nada:** `VINABIKE_REPORTS_DRY_RUN=1` con
   `VINABIKE_REPORTS_TENANT_ID` en el entorno.
 
+## El puente de WhatsApp
+
+El dueño, 2026-12-05, antes de explicarle a su coworker el «Reportar un
+problema»: «dejemos seteado que tú puedas ver mi WhatsApp, por si mi
+coworker mañana tiene algún problema le puedas responder y solucionarlo,
+sólo por este primer día». Por WhatsApp no se contesta: escribir desde la
+cuenta del dueño un texto de Claude pide su sí en cada mensaje. Lo que llega
+por WhatsApp entra como reporte y la respuesta sale por el ERP, igual que
+cualquier otra.
+
+- **Qué hace** `scripts/reports/whatsapp_bridge.mjs` (sin IA): cada 30 s mira,
+  en sólo lectura, la base local de WhatsApp del Mac (`ChatStorage.sqlite`
+  del contenedor `group.net.whatsapp.WhatsApp.shared`) y sólo el chat de una
+  persona. Cuando esa persona lleva dos minutos sin escribir, lanza
+  `claude -p` con sus mensajes: las fotos copiadas a `.tmp/reports/whatsapp/`
+  para que la sesión las vea; audios y videos sólo se nombran. La sesión
+  decide: si no es del ERP no hace nada; si lo es, `report.mjs open-whatsapp`
+  lo abre ya en revisión a su nombre
+  (`private.problem_report_open_from_whatsapp_v1`, `20261205110000`, pgTAP
+  `problem_reports_whatsapp.sql`) y sigue como cualquier reporte. Si termina
+  sin `finish`, el puente lo suelta y lo toma el vigilante.
+- **No se mete** en lo que el dueño ya contestó en ese chat ni en lo anterior
+  a su instalación. Atiende una tanda a la vez; nunca dos puentes a la vez.
+- **Prepararlo, correrlo y sacarlo:** `bash scripts/reports/whatsapp_bridge.sh
+  setup --tenant … --reporter <cuenta del ERP> --contact-jid
+  <número>@s.whatsapp.net --name … --until <fecha ISO en UTC>`; después `run`
+  como comando de fondo de una sesión de Claude Code; `remove` lo saca. El
+  chat y la cuenta quedan en `~/.config/vinabike/whatsapp-bridge.env` (0600),
+  nunca en el repositorio. Al llegar el plazo termina solo y manda a la
+  Papelera ese archivo, las fotos y su estado.
+- **Por qué no es un LaunchAgent:** macOS sólo deja leer los datos de otra
+  app a quien tenga ese permiso. Medido el 2026-12-05: el LaunchAgent y el
+  Terminal de la app de Claude reciben «authorization denied»; la shell de
+  una sesión de Claude Code lee, porque el permiso lo tiene la CLI
+  (`claude.app`, que la app de Claude lanza desligada de sí misma con su
+  `disclaimer`). Dárselo a `node` lo abriría para cualquier script. Por eso el
+  puente vive lo que vive esa sesión: si se cierra la app de Claude, se apaga.
+- **Entorno limpio:** `run` le pasa al puente el entorno del vigilante
+  (`env -i`), no el de la sesión que lo lanza: una sesión de Claude Code
+  tiene unas 40 variables propias (su id, su socket, `ANTHROPIC_BASE_URL`)
+  que las sesiones del puente heredarían.
+- **Probar sin despertar a nadie:** `VINABIKE_REPORTS_DRY_RUN=1` y `--once`,
+  con `VINABIKE_WHATSAPP_DB` y `VINABIKE_WHATSAPP_STATE_DIR` apuntando a una
+  base de mentira con las tres tablas (`ZWACHATSESSION`, `ZWAMESSAGE`,
+  `ZWAMEDIAITEM`): anota qué leería la sesión. La función de la base se
+  prueba en producción dentro de `begin … rollback` (`query.sh --write
+  --format csv`; el formato `json` sólo admite un `select`).
+- **Usado** el sábado 2026-12-05 para el coworker, hasta las 23:59 de Chile.
+
 ## Trampas medidas
 
 - **Una página nueva sin `MainLayout` abre igual, pero sin menú.** El

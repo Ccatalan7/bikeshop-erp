@@ -5,7 +5,20 @@ export type AgentProviderId = "anthropic" | "gemini" | "openai";
 export interface AgentModelProvider {
   readonly id: AgentProviderId;
   modelFor(role: LogicalModelRole): string;
-  generate(request: AgentProviderRequest, signal: AbortSignal): Promise<AgentProviderTurn>;
+  /// Con `observer`, el proveedor que sabe hacerlo entrega el texto a medida
+  /// que el modelo lo escribe; el turno que devuelve es el mismo de siempre y
+  /// sigue siendo lo único que cuenta. Un proveedor que no sabe lo ignora.
+  generate(
+    request: AgentProviderRequest,
+    signal: AbortSignal,
+    observer?: AgentProviderObserver,
+  ): Promise<AgentProviderTurn>;
+}
+
+/// Lo que el proveedor cuenta mientras el modelo escribe (2026-12-05: el dueño
+/// pidió ver la respuesta escribiéndose, como en cualquier asistente).
+export interface AgentProviderObserver {
+  onTextDelta(delta: string): void;
 }
 
 /// Los dos motivos con que un proveedor dice «se detuvo por plata» (ver

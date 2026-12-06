@@ -2,7 +2,7 @@
 titulo: Medición (GA4, píxel de Meta y consolas)
 resumen: qué eventos manda la tienda a Google Analytics, con qué datos, qué falta del embudo recomendado, cómo leer las consolas y el seguimiento diario de la presencia en Google dentro del ERP
 fuentes: [ga4, consolas-google, repositorio, web-dev]
-archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
+archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, lib/modules/website/presence/reports_sections.dart, supabase/migrations/20261205143700_web_presence_reports.sql, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
 tablas: [website_settings, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs, web_presence_items_daily]
 revisado: 2026-11-30
 ---
@@ -131,10 +131,10 @@ lista al medio de pago. `ga4_commerce_events.dart` (Flutter) no los manda: la
 app ya no dibuja esas páginas a un cliente `[Repo]`. Al ver los informes, un
 evento nuevo tarda ~24 h en aparecer.
 
-**El embudo del ERP suma veces, no personas (2026-11-11).** La recolección
-guarda seis eventos (`view_item_list`, `view_item`, `add_to_cart`,
-`begin_checkout`, `purchase`, `contact`) y Presencia en internet suma sus
-veces. Del 14-oct al 10-nov, «agregaron al carro» sumó 13 veces de 6 personas,
+**El embudo del ERP sumaba veces, no personas (2026-11-11; arreglado el
+2026-12-05, ver «Reportes» abajo).** La recolección guardaba seis eventos
+(`view_item_list`, `view_item`, `add_to_cart`, `begin_checkout`, `purchase`,
+`contact`) y Presencia en internet sumaba sus veces. Del 14-oct al 10-nov, «agregaron al carro» sumó 13 veces de 6 personas,
 y sólo 2 abrieron el carro (`view_cart`, que no se recolecta): el paso del
 carro al pago no se ve en el ERP. Las personas por evento salen de la columna
 «Usuarios totales» del informe Eventos de GA4 `[Consola 2026-11-11]`
@@ -231,7 +231,7 @@ El código existe (`meta_pixel_service.dart`: `ViewContent`, `AddToCart`,
 (2026-10-03) `[Prod]`. Si se activa, no duplicar eventos ni mandar datos
 personales.
 
-## Presencia en internet: las cifras de Google en el ERP (2026-10-14)
+## Reportes: las cifras de Google en el ERP (2026-10-14; «Reportes» desde el 2026-12-05)
 
 El dueño pidió seguir «todas esas métricas» dentro del ERP y analizarlas cada
 cierto tiempo contra lo que vamos cambiando `[Dueño 2026-10-14]`. Desde ese día
@@ -247,20 +247,68 @@ no hay que entrar a las consolas para saber cómo vamos:
   secreto del job vive en Vault (`web_presence_collect_secret`) y en la
   función (`WEB_PRESENCE_COLLECT_SECRET`), nunca en el texto del job. Todo es
   gratis: las dos APIs de Google no cobran y la función corre en el plan.
-- **Dónde se ve:** `Sitio Web › Presencia en internet` (`/website/presence`):
-  seis cifras del período contra el anterior del mismo largo, el gráfico día
-  a día con los cambios del registro marcados debajo, consultas y páginas con
-  los lugares ganados, la indexación del sitemap por estado (cada estado abre
-  sus direcciones), visitas por canal y el embudo, y la bitácora. «Actualizar»
-  pide una recolección en el momento.
+- **Dónde se ve:** `Sitio Web › Reportes` (`/website/reportes`; hasta el
+  2026-12-05 «Presencia en internet» en `/website/presence`, que ahora lleva
+  ahí y que sólo se abría desde el Dashboard del sitio). El dueño, ese día:
+  «Podemos crear un nuevo submódulo ahí en el módulo de sitio web, que sea de
+  reportes? Y que esté toda la estadística de analytics, console y merchant?
+  Así no tengo que estar pidiéndotela a cada rato». De arriba abajo:
+  - el período a la vista (7 y 28 días, 3, 6 y 12 meses) con la línea de
+    cuándo es cada cifra;
+  - «Lo que vi»: la última nota `analisis` de la revisión cada dos días
+    (`source` `analisis-google`, o `analisis-semanal` antes), con lo que vio
+    (líneas que empiezan con «•») y lo que haría (líneas con «→»); muestra
+    cuatro líneas, dos en el teléfono, y el resto se abre en su lugar;
+  - una franja de cinco cifras: clics y apariciones en Google, visitas,
+    personas que llegaron a pagar y compras pagadas en la web (éstas salen de
+    `online_orders`, no de Analytics);
+  - Google: el gráfico día a día con los cambios marcados, búsquedas y páginas
+    con los lugares ganados, la indexación del sitemap por estado y «Lo que
+    dice la consola»;
+  - Visitas (sólo Chile o todo el sitio): de dónde llegan, por canal en
+    palabras del taller, y cada canal abre en su lugar sus páginas de entrada;
+    y el camino hasta la compra en personas, con el paso donde se van casi
+    todos en ámbar y una línea cuando la base tiene compras pagadas que
+    Analytics no contó;
+  - Merchant: el estado de la cuenta y sus cifras, como se leyeron;
+  - la bitácora. «Actualizar» pide una recolección en el momento.
 - **Lo que se recolecta:** Search Console guarda 16 meses; la primera carga
   trajo desde el 2025-07-23 (448 días, 5.521 filas de consultas y 10.463 de
   páginas, en 57 s). Cada día se vuelven a pedir los últimos 4 días porque
   Google los corrige.
-- **El análisis periódico:** la tarea `vinabike-presencia-semanal` (lunes en
-  la mañana de Chile) lee estas tablas, relaciona los movimientos con los
-  cambios de la semana y deja su nota `analisis` en `web_presence_notes`, que
-  la bitácora del portal muestra.
+- **El análisis periódico:** la tarea `vinabike-presencia-semanal` corre cada
+  dos días desde el 2026-12-05 (antes, los lunes; el nombre quedó). Lee las
+  consolas que no tienen API, guarda esas lecturas en la base
+  (`web_presence_record_readings_v1`), deja su nota `analisis` («Lo que vi» de
+  Reportes) y le avisa al teléfono al dueño. Procedimiento:
+  [consolas](../fuentes/consolas-google.md#el-informe-cada-dos-días). El
+  informe aparte «Viñabike en Google» (un artifact) dejó de actualizarse ese
+  mismo día: todo lo suyo quedó en Reportes.
+- **El camino hasta la compra en personas (2026-12-05).** `collect` pide a
+  Analytics, para cada período de la pantalla y el anterior del mismo largo
+  (terminando ayer, el último día entero), las personas y las veces de
+  `session_start`, `view_item_list`, `view_item`, `add_to_cart`, `view_cart`,
+  `begin_checkout`, `add_shipping_info`, `add_payment_info`, `purchase` y
+  `contact`, y las guarda en `web_presence_funnel`; un paso sin nadie se guarda
+  en 0 para no dejar la cifra anterior. Las personas no se suman día a día:
+  por eso se pide el período entero. La primera recolección dio para el sitio,
+  del 7-nov al 4-dic, 490 → 399 → 246 → 14 → 7 → 4 → 3 → 0, idéntico a lo que
+  se leyó a mano en GA4 esa mañana `[Prod 2026-12-05]`. `view_cart` se guarda
+  pero no es paso: el pago se abre desde el carro lateral sin él, y en Chile
+  contó 5 personas contra 6 del paso siguiente.
+- **Las páginas de entrada por canal (2026-12-05):** `collect` guarda en
+  `web_presence_landing_daily` las visitas por día, canal y página de entrada
+  (`landingPage`), en los dos alcances; la primera carga trajo 3.524 filas
+  desde el 1-nov-2025. Con eso «ChatGPT y otras IA» dice a qué páginas llega
+  su gente sin abrir GA4. Analytics ya agrupa ChatGPT como canal propio
+  («AI Assistant»).
+- **Lo que sólo se lee en las consolas (2026-12-05):** velocidad en celular,
+  datos de producto, enlaces, sanciones, funciones de IA y todo Merchant no
+  tienen API (o la de Merchant no da los clics orgánicos): la revisión de cada
+  dos días los lee y los guarda con
+  `web_presence_record_readings_v1(subdominio, día, lecturas)`, que reemplaza
+  las del mismo día y fuente. La página muestra la última lectura de cada
+  consola con su fecha.
 - **Analytics conectado el 2026-10-23:** el dueño agregó la cuenta de
   servicio como Lector (Viewer) de la propiedad 498064152, sin aviso por
   correo: una cuenta de servicio no tiene buzón. Lector basta para leer
@@ -316,8 +364,10 @@ Viñabike (`/u/2`); trampas y mediciones archivadas en la
 
 ## Tareas programadas
 
-- `vinabike-presencia-semanal` (lunes 05:30 hora del Mac, 09:30 de Chile,
-  desde el 2026-10-19): análisis semanal de la presencia en internet (arriba).
+- `vinabike-presencia-semanal` (cada dos días a las 03:30 hora del Mac, 08:30
+  de Chile en verano, desde el 2026-12-05; antes, lunes 05:30 desde el
+  2026-10-19): Search Console, Analytics y Merchant, el informe «Viñabike en
+  Google» y el aviso al dueño (arriba).
 - `vinabike-store-ready-review` (8-oct-2026, 10:00 local, ya corrió) leyó
   `store_ready` por tramo y recomendó la tienda HTML ([rendimiento](rendimiento.md)).
 
@@ -332,7 +382,10 @@ Viñabike (`/u/2`); trampas y mediciones archivadas en la
   WEB-26-00022 el 2026-11-11). Desde entonces esa vuelta trae su propio acceso
   ([checkout](checkout-y-pedidos.md), paso 5), pero una compra cuyo comprador
   no vuelve al sitio sigue sin medirse: contrastar con los pedidos de la base
-  `[GA4 2026-11-15]` `[Repo]`.
+  `[GA4 2026-11-15]` `[Repo]`. Desde el 2026-12-05 Sitio Web › Reportes lo
+  hace solo: «Compras en la web» cuenta los pedidos pagados de la base y, bajo
+  el embudo, una línea dice cuántos tiene la web y cuántos contó Analytics en
+  las mismas fechas (del 7-nov al 4-dic: 1 y 0) `[Prod 2026-12-05]`.
 - **La portada mandaba `view_item` de un producto que nadie abrió (cerrado el
   2026-11-24).** `viewProduct()` de `storefront_script.dart` corre en toda
   página y medía el primer `[data-product-id]` que encontraba. En una ficha es
@@ -380,8 +433,13 @@ Viñabike (`/u/2`); trampas y mediciones archivadas en la
   `supabase/functions/_shared/google_service_account.ts` (token de la cuenta
   de servicio), `supabase/migrations/20261014150000_web_presence.sql` (tablas,
   `web_presence_terms_v1`, `web_presence_save_settings_v1`,
-  `invoke_web_presence_collect` y los dos jobs), `lib/modules/website/presence/`
-  (portal) y `test/widgets/website_presence_page_test.dart`.
+  `invoke_web_presence_collect` y los dos jobs),
+  `supabase/migrations/20261205143700_web_presence_reports.sql` (el camino a la
+  compra, las páginas de entrada, las lecturas de consola y
+  `web_presence_record_readings_v1`, con su prueba
+  `supabase/tests/web_presence_reports.sql`), `lib/modules/website/presence/`
+  (Reportes: `website_presence_page.dart` y los bloques nuevos en
+  `reports_sections.dart`) y `test/widgets/website_presence_page_test.dart`.
 
 - Eventos: `ga4_commerce_events.dart` (y `ga4_bridge_web.dart` que llama a `gtag`).
 - Promociones: `carouselSlidePromotion` de `website_carousel_view.dart` (los

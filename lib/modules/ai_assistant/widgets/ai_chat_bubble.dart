@@ -80,6 +80,10 @@ class _AIChatPanelState extends State<AIChatPanel> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _inputFocus = FocusNode(debugLabel: 'ai-assistant-input');
   final ScrollController _scrollController = ScrollController();
+
+  /// Largo del borrador ya dibujado: si crece y la persona está abajo, la
+  /// lista la sigue mientras se escribe.
+  int _followedDraftLength = 0;
   final SpeechToText _speechToText = SpeechToText();
 
   bool _isListening = false;
@@ -621,6 +625,22 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
   }
 
+  /// Mientras la respuesta se escribe, la lista baja con ella, salvo que la
+  /// persona haya subido a leer algo anterior.
+  void _followLiveTurn(AIAssistantSessionService session) {
+    final length = session.isSending ? session.turnDraft.length : 0;
+    if (length == _followedDraftLength) return;
+    _followedDraftLength = length;
+    if (length == 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (position.maxScrollExtent - position.pixels < 160) {
+        _scrollController.jumpTo(position.maxScrollExtent);
+      }
+    });
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -638,6 +658,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
     final theme = Theme.of(context);
     final session = context.watch<AIAssistantSessionService>();
     final transcript = session.transcript;
+    _followLiveTurn(session);
 
     return Container(
       width: widget.embedded ? double.infinity : 400,
@@ -698,8 +719,16 @@ class _AIChatPanelState extends State<AIChatPanel> {
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              itemCount: transcript.length,
+              // La pregunta en curso es una burbuja más al final: dice qué se
+              // está revisando y, después, la respuesta mientras se escribe.
+              itemCount: transcript.length + (session.isSending ? 1 : 0),
               itemBuilder: (context, index) {
+                if (index == transcript.length) {
+                  return _LiveAssistantTurn(
+                    status: session.turnStatus,
+                    draft: session.turnDraft,
+                  );
+                }
                 final msg = transcript[index];
                 final isUser = msg.role == AIAssistantTranscriptRole.user;
                 final bubbleColor = isUser
@@ -766,11 +795,6 @@ class _AIChatPanelState extends State<AIChatPanel> {
               },
             ),
           ),
-          if (session.isSending)
-            const Padding(
-              padding: EdgeInsets.all(8.0),
-              child: LinearProgressIndicator(),
-            ),
           if (_isListening)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -888,6 +912,128 @@ class _AIChatPanelState extends State<AIChatPanel> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// La respuesta mientras se arma (2026-12-05): primero qué está haciendo
+/// («Buscando en internet…»), después el texto a medida que se escribe, con
+/// el mismo dibujo que tendrá la respuesta final para que el reemplazo no
+/// salte.
+class _LiveAssistantTurn extends StatelessWidget {
+  const _LiveAssistantTurn({required this.status, required this.draft});
+
+  final String? status;
+  final String draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final writing = draft.trim().isNotEmpty;
+    final label = status ?? 'Pensando…';
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      alignment: Alignment.centerLeft,
+      child: Container(
+        key: const ValueKey<String>('ai-chat-live-turn'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: const BoxConstraints(maxWidth: 400),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: writing
+            ? MarkdownBody(data: draft)
+            : Semantics(
+                liveRegion: true,
+                label: label,
+                excludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _WorkingDots(color: scheme.primary),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        label,
+                        key: const ValueKey<String>('ai-chat-live-status'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Tres puntos que laten mientras el asistente trabaja. Con movimiento
+/// reducido quedan quietos.
+class _WorkingDots extends StatefulWidget {
+  const _WorkingDots({required this.color});
+
+  final Color color;
+
+  @override
+  State<_WorkingDots> createState() => _WorkingDotsState();
+}
+
+class _WorkingDotsState extends State<_WorkingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List<Widget>.generate(3, (dot) {
+            // Cada punto sube y baja un tercio de ciclo después del anterior.
+            final phase = (_controller.value - dot / 3) % 1;
+            final pulse = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+            return Padding(
+              padding: EdgeInsets.only(left: dot == 0 ? 0 : 4),
+              child: Opacity(
+                opacity: 0.35 + 0.65 * pulse,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: widget.color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

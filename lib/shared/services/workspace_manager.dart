@@ -401,7 +401,7 @@ String getRouteTitle(String path) {
     '/website/settings': 'Configuración del sitio',
     '/website/integrations': 'Integraciones',
     '/website/seo': 'SEO',
-    '/website/presence': 'Presencia en internet',
+    '/website/reportes': 'Reportes del sitio',
 
     // Mail: los dos modos son el mismo Correo (2026-11-07).
     '/mail': 'Correo',

@@ -6,7 +6,21 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 
 - 2026-12-05 — corrección — [rendimiento](paginas/rendimiento.md) y [estado](paginas/estado-y-pendientes.md#depende-del-dueño):
   las reglas de los bloques de la portada, el editor y las guías, y las del carro y el pago, como una hoja por sitio
-  nombrada por su contenido; los scripts del carro y el pago como archivos. Espera «publica la tienda».
+  nombrada por su contenido; los scripts del carro y el pago como archivos. Publicada esa noche con «Publica ambas».
+- 2026-12-05 — arreglo — [medición](paginas/medicion.md) y [consolas](fuentes/consolas-google.md#el-informe-cada-dos-días):
+  «Presencia en internet» pasó a ser Sitio Web › Reportes, en el menú, con la revisión cada dos días arriba, el camino
+  hasta la compra en personas por período (`web_presence_funnel`), las páginas de entrada por canal
+  (`web_presence_landing_daily`) y lo que dicen Search Console y Merchant (`web_presence_readings`, que guarda la
+  revisión con `web_presence_record_readings_v1`). Analytics ya no se lee a mano y el informe aparte dejó de
+  actualizarse.
+- 2026-12-05 — consulta archivada — [consolas](fuentes/consolas-google.md) y [medición](paginas/medicion.md):
+  Search Console, Analytics y Merchant releídos a pedido del dueño. La guía «En bici a Lo Vásquez» trajo 30 de los
+  85 clics de la semana 28-nov→4-dic y diciembre arranca en 12,75 clics al día; 3 personas llegaron a elegir cómo
+  pagar en 4 semanas y ninguna pagó; Merchant sigue suspendido. El informe «Viñabike en Google» quedó con cifras que
+  siguen solas a los datos, la semana página por página (`destacadas`) y un armado con
+  `armar_informe_google.py`; la tarea `vinabike-presencia-semanal` pasó a cada dos días con el procedimiento
+  «El informe cada dos días».
+
 - 2026-12-05 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md),
   [mapa del sistema](paginas/mapa-del-sistema.md) y [estado](paginas/estado-y-pendientes.md#hecho): 25 productos
   cargaban su foto desde el servidor de AliExpress (creados al leer una factura). La base copia ahora toda foto de

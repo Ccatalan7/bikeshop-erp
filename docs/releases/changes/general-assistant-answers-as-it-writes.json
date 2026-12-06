@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "general-assistant-answers-as-it-writes",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "El asistente responde en vivo",
+  "summary": "Mientras trabaja, el asistente dice qué está haciendo, como «Buscando en internet…» o «Revisando las ventas…», y la respuesta aparece a medida que se escribe, en vez de esperar con una barra hasta tenerla entera.",
+  "items": [
+    "Mientras piensa o revisa algo, el asistente dice qué está haciendo, por ejemplo «Buscando en internet…» o «Revisando el inventario…».",
+    "La respuesta aparece a medida que se escribe, en vez de llegar entera al final."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "73483ce84cc637c6113f73107d0f2b0c55ae2e2478102fb23cca0a5aea7eedd4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "a1cc6abd39a1bf1eba69cf6e6c85eaf87d82f8fa0fb00b458a2e736b31ff824b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "91315767ccc6550d3f2c9c0ba0956cba331e1d1075dd7786dfe8c5051e6e9ae2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "c4e50a58109e4adae997eee1115b5210557c98f6f4596600d7d509dbc732ce6e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_turn_engine.dart",
+      "sha256": "2da5f6f69c5af49d14bc8b445a4edcc90813b1650e36b8862f0e4f21b28d7d17"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_turn_contracts.dart",
+      "sha256": "96ac166ee08cb02bd68cf716c16cc2643836e2dfe8612970b29d1fc43e8e2d0c"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "148ad99e47e3fa1889d1e44186e7c91248067ff6579fe4b85288ce0c3c82cf88"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "6f39263177718099426dcadee62690af226c2fb17cd025d83a823d36920bd689"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/providers/anthropic_stream.ts",
+      "sha256": "639c2d733a942961c555c7c4f935267a241b40a9cfc7334e3e80bf9878a92818"
+    }
+  ]
+}

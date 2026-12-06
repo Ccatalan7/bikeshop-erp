@@ -8,7 +8,7 @@ import type {
 } from "./contracts.ts";
 import { cardsForToolResult } from "./cards.ts";
 import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
-import { AgentProviderRouter } from "./providers/provider.ts";
+import { type AgentProviderObserver, AgentProviderRouter } from "./providers/provider.ts";
 import { ProviderError } from "./providers/provider.ts";
 import { type AgentRunLease, type AgentRunStore, RunBeginError } from "./run_store.ts";
 import {
@@ -7705,4 +7705,243 @@ Deno.test("outside report mode the report tool is never offered", async () => {
     auditHmacKey: hmacKey,
     pricingCatalog,
   }, new AbortController().signal);
+});
+
+// ---------------------------------------------------------------------------
+// La respuesta por partes (2026-12-05): lo que la app ve mientras se arma.
+
+type RecordedRunEvent =
+  | { kind: "status"; label: string }
+  | { kind: "text"; delta: string }
+  | { kind: "reset" };
+
+function recordingEvents(recorded: RecordedRunEvent[]) {
+  return {
+    status: (label: string) => recorded.push({ kind: "status", label }),
+    text: (delta: string) => recorded.push({ kind: "text", delta }),
+    reset: () => recorded.push({ kind: "reset" }),
+  };
+}
+
+function observingRouter(
+  generate: (
+    request: AgentProviderRequest,
+    signal: AbortSignal,
+    observer: AgentProviderObserver | undefined,
+  ) => Promise<AgentProviderTurn>,
+) {
+  return new AgentProviderRouter({
+    providers: [{ id: "openai", modelFor: () => "gpt-test-exact", generate }],
+    routes: {
+      fast: { provider: "openai" },
+      deep: { provider: "openai" },
+      vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
+    },
+  });
+}
+
+function inventoryExecutor(): AgentToolExecutor {
+  return {
+    execute() {
+      const result = {
+        authorityTenantId: tenantId,
+        asOf: "2026-08-11T12:00:00Z",
+        status: "success" as const,
+        items: [{ entityId: contextJobId, name: "Cadena 10v", sku: "CAD-10", stock: 2 }],
+        resultCount: 1,
+        hasMore: false,
+        totalMatches: 1,
+      };
+      const outputText = JSON.stringify(result);
+      return Promise.resolve({
+        result,
+        outputText,
+        outputBytes: new TextEncoder().encode(outputText).byteLength,
+        succeeded: true,
+      });
+    },
+    workshopViewContext() {
+      return Promise.reject(new Error("unexpected view context"));
+    },
+  };
+}
+
+const inventoryCall: AgentToolCall = {
+  id: "call-1",
+  name: "search_inventory",
+  arguments: {
+    query: "cadena",
+    category: null,
+    availability: "any",
+    presentation: "answer",
+    sort: { field: "relevance", direction: "desc" },
+    limit: 10,
+    selectionMode: "all_matches",
+    operationalPredicates: [],
+    technicalPredicates: [],
+  },
+};
+
+Deno.test("la corrida cuenta qué hace y manda el texto mientras se escribe", async () => {
+  const recorded: RecordedRunEvent[] = [];
+  const observers: Array<AgentProviderObserver | undefined> = [];
+  const response = await executeAgentRun(request(), authority, {
+    providerRouter: observingRouter((_providerRequest, _signal, observer) => {
+      observers.push(observer);
+      if (observers.length === 1) {
+        observer?.onTextDelta("Revisaré inventario");
+        return Promise.resolve({
+          text: "Revisaré inventario",
+          toolCalls: [inventoryCall],
+          usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
+          finishReason: "tool_calls",
+          continuationToken: "opaque-request-local-token",
+        });
+      }
+      observer?.onTextDelta("Hay 2 ");
+      observer?.onTextDelta("cadenas disponibles.");
+      return Promise.resolve(finalTurn("Hay 2 cadenas disponibles."));
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: inventoryExecutor(),
+    runStore: new TestRunStore(),
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+    events: recordingEvents(recorded),
+  }, new AbortController().signal);
+
+  assert(observers.every((observer) => observer !== undefined), "both turns may become the answer");
+  assertEquals(recorded, [
+    { kind: "status", label: "Pensando…" },
+    { kind: "reset" },
+    { kind: "text", delta: "Revisaré inventario" },
+    // Lo escrito antes de pedir herramientas se borra y se dice qué se revisa.
+    { kind: "reset" },
+    { kind: "status", label: "Revisando el inventario…" },
+    { kind: "status", label: "Pensando…" },
+    { kind: "reset" },
+    { kind: "text", delta: "Hay 2 " },
+    { kind: "text", delta: "cadenas disponibles." },
+  ], "the app sees what the run is doing, in order");
+  assertEquals(response.text, "Hay 2 cadenas disponibles.", "the final answer is the same as always");
+});
+
+Deno.test("sin nadie mirando, la corrida es la de siempre", async () => {
+  const observers: Array<AgentProviderObserver | undefined> = [];
+  const response = await executeAgentRun(request(), authority, {
+    providerRouter: observingRouter((_providerRequest, _signal, observer) => {
+      observers.push(observer);
+      return Promise.resolve(finalTurn("Listo"));
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: inventoryExecutor(),
+    runStore: new TestRunStore(),
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+  }, new AbortController().signal);
+  assertEquals(observers, [undefined], "the provider is never asked to stream");
+  assertEquals(response.text, "Listo", "same answer");
+});
+
+Deno.test("un turno obligado a una herramienta no muestra texto", async () => {
+  const question = "Busca en internet cuál es la presión recomendada para un neumático 29x2.4";
+  const recorded: RecordedRunEvent[] = [];
+  const observers: Array<AgentProviderObserver | undefined> = [];
+  const requiredTools: Array<string | undefined> = [];
+  const executor: AgentToolExecutor = {
+    execute() {
+      const result = {
+        authorityTenantId: tenantId,
+        asOf: "2026-08-12T12:00:00Z",
+        status: "success" as const,
+        items: [{
+          title: "Guía de presión",
+          url: "https://example.com/presion",
+          snippet: "Entre 20 y 30 psi según el peso.",
+        }],
+        resultCount: 1,
+        hasMore: false,
+        totalMatches: 1,
+      };
+      const outputText = JSON.stringify(result);
+      return Promise.resolve({
+        result,
+        outputText,
+        outputBytes: new TextEncoder().encode(outputText).byteLength,
+        succeeded: true,
+      });
+    },
+    workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+  };
+  const response = await executeAgentRun(
+    { ...request(), message: question },
+    authority,
+    {
+      providerRouter: observingRouter((providerRequest, _signal, observer) => {
+        observers.push(observer);
+        requiredTools.push(providerRequest.requiredToolName);
+        if (observers.length === 1) {
+          return Promise.resolve<AgentProviderTurn>({
+            text: "",
+            toolCalls: [{
+              id: "research-1",
+              name: "research_public_web",
+              arguments: { topic: "presión neumático 29x2.4" },
+            }],
+            usage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 },
+            finishReason: "tool_calls",
+            continuationToken: "opaque-research",
+          });
+        }
+        observer?.onTextDelta("Entre 20 y 30 psi.");
+        return Promise.resolve(finalTurn("Entre 20 y 30 psi."));
+      }),
+      toolRegistry: createDefaultAgentToolRegistry({ publicResearch: true }),
+      toolExecutor: executor,
+      runStore: new TestRunStore(),
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+      events: recordingEvents(recorded),
+    },
+    new AbortController().signal,
+  );
+  assertEquals(requiredTools, ["research_public_web", undefined], "research was forced first");
+  assertEquals(observers[0], undefined, "the forced turn cannot be the answer");
+  assert(observers[1] !== undefined, "the answer turn streams");
+  assert(
+    recorded.some((event) => event.kind === "status" && event.label === "Buscando en internet…"),
+    "the app says it is searching the internet",
+  );
+  assert(response.text.startsWith("Entre 20 y 30 psi."), "the final answer keeps its citations after the text");
+});
+
+Deno.test("si quien escucha falla, la respuesta sigue", async () => {
+  let calls = 0;
+  const response = await executeAgentRun(request(), authority, {
+    providerRouter: observingRouter((_providerRequest, _signal, observer) => {
+      observer?.onTextDelta("Listo");
+      return Promise.resolve(finalTurn("Listo"));
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: inventoryExecutor(),
+    runStore: new TestRunStore(),
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+    events: {
+      status: () => {
+        calls++;
+        throw new Error("app closed");
+      },
+      text: () => {
+        calls++;
+      },
+      reset: () => {
+        calls++;
+      },
+    },
+  }, new AbortController().signal);
+  assertEquals(calls, 1, "a broken listener is not called again");
+  assertEquals(response.text, "Listo", "the answer is unaffected");
 });

@@ -21,7 +21,8 @@ class GatewayAIAssistantTurnEngine
     implements
         AIAssistantTurnEngine,
         AIAssistantApprovalTurnEngine,
-        AIAssistantModelCatalog {
+        AIAssistantModelCatalog,
+        AIAssistantTurnProgressSource {
   GatewayAIAssistantTurnEngine({
     AIAgentGatewayClient? client,
     String Function()? idFactory,
@@ -39,6 +40,14 @@ class GatewayAIAssistantTurnEngine
   String? _approvalReplayActionId;
   String? _approvalReplaySignature;
   int _generation = 0;
+
+  /// Lo que cuenta el turno en curso (2026-12-05). Un evento de un turno ya
+  /// reemplazado ([resetChat]) no se publica.
+  final StreamController<AIAssistantTurnProgress> _progress =
+      StreamController<AIAssistantTurnProgress>.broadcast();
+
+  @override
+  Stream<AIAssistantTurnProgress> get turnProgress => _progress.stream;
 
   @override
   Future<AIAssistantResponse> sendMessage(
@@ -115,6 +124,15 @@ class GatewayAIAssistantTurnEngine
       final response = await _client.complete(
         request,
         abortTrigger: abort.future,
+        // Por partes sólo si alguien mira: sin panel escuchando, la
+        // respuesta llega entera como siempre.
+        onProgress: _progress.hasListener
+            ? (progress) {
+                if (generation == _generation && !_progress.isClosed) {
+                  _progress.add(progress);
+                }
+              }
+            : null,
       );
       if (generation != _generation) {
         throw const AIAgentGatewayException(code: 'request_aborted');

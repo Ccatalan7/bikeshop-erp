@@ -30,6 +30,21 @@ read back. Local source and provider tests are not evidence that production can 
   public RPC, and purge remains owner/scheduler-only.
 - Provider continuations, thinking/signatures and raw tool payloads remain request-local. The ledger
   stores canonical visible messages, terminal cards, usage/cost and HMAC receipts only.
+- The answer may be streamed (since 2026-12-05). A client that sends `x-vinabike-ai-stream: 1`
+  receives `text/event-stream` with `status` (`{label}`, fixed server-owned text per tool),
+  `text` (`{delta}`), `reset`, and then exactly one terminal event: `result` (the same
+  `AgentGatewayResponse` body as the JSON form) or `error` (`{error, code, status}`, the mapping the
+  JSON form would return with that HTTP status). Session, body and permission failures happen before
+  the stream opens and keep their HTTP status. Streamed text is display-only: the durable answer,
+  ledger and cost are identical to the JSON form. Text is streamed only for turns whose text can
+  become the answer — never a turn required to call a tool, nor one whose answer the server renders
+  (grounded technical evidence, a failed tool). Claude is called with `stream: true` only when a
+  listener exists; the message is rebuilt from the events and passes the same normalizer, and a
+  mid-stream `overloaded_error`/`api_error` is retried once like its HTTP form. Closing the stream
+  cancels the run like a dropped JSON request; a keep-alive comment goes out every 10 s.
+- Deploy the gateway before any client that sends the stream header: the browser's CORS preflight
+  rejects an unknown header, so a web build asking for the stream against an older gateway fails the
+  whole question, not only the streaming.
 - Provider usage is normalized according to each provider's billing semantics before it reaches
   pricing or quota checks. In particular, Gemini `toolUsePromptTokenCount` is input and
   `thoughtsTokenCount` is billable output; omitting either makes a valid thinking-model response

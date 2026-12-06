@@ -1,5 +1,6 @@
 import {
   type AgentGatewayRequest,
+  type AgentGatewayResponse,
   type AgentReportContext,
   agentReportPlatforms,
   type LogicalModelRole,
@@ -29,6 +30,7 @@ import {
   ProviderError,
 } from "../_shared/ai_agent/providers/provider.ts";
 import { AgentRuntimeError, executeAgentRun } from "../_shared/ai_agent/runtime.ts";
+import type { AgentRunEvents } from "../_shared/ai_agent/run_events.ts";
 import { type AgentRunStore, createSupabaseAgentRunStore } from "../_shared/ai_agent/run_store.ts";
 import {
   type AgentToolExecutor,
@@ -52,6 +54,12 @@ const DEFAULT_MAX_REQUEST_BYTES = 32 * 1024;
 const DEFAULT_TIMEOUT_MS = 90_000;
 const RESULT_LISTS_CAPABILITY_HEADER = "x-vinabike-ai-result-lists";
 const STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER = "x-vinabike-ai-structured-clarifications";
+/// La app que sabe leer la respuesta por partes lo pide con este encabezado
+/// (2026-12-05). Sin él, la respuesta es el JSON entero de siempre.
+const STREAM_CAPABILITY_HEADER = "x-vinabike-ai-stream";
+/// Un comentario cada tanto para que ningún intermediario cierre la conexión
+/// mientras corre una herramienta lenta.
+const STREAM_KEEPALIVE_MS = 10_000;
 
 type EnvReader = (name: string) => string | undefined;
 
@@ -128,6 +136,13 @@ export async function handler(
   else {request.signal.addEventListener("abort", abortFromClient, {
       once: true,
     });}
+  const release = () => {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+    request.signal.removeEventListener("abort", abortFromClient);
+  };
+  // La respuesta por partes sigue viva después de `return`: suelta el plazo y
+  // el aviso de desconexión recién cuando termina.
+  let streaming = false;
 
   try {
     if (request.signal.aborted) {
@@ -142,34 +157,144 @@ export async function handler(
         new DOMException("AI gateway deadline exceeded", "TimeoutError"),
       );
     }, timeoutMs);
-    const result = await completeGatewayTurn(
+    // Sesión, cuerpo y permisos se resuelven antes de abrir nada: un rechazo
+    // sigue saliendo con su estado HTTP, igual en las dos formas.
+    const prepared = await prepareGatewayTurn(
       request,
       options,
       controller.signal,
     );
-    return json(
+    if (prepared.kind === "done") {
+      return json(
+        request,
+        allowedOrigins,
+        200,
+        prepared.result as Record<string, unknown>,
+      );
+    }
+    if (request.headers.get(STREAM_CAPABILITY_HEADER) !== "1") {
+      const result = await prepared.run();
+      return json(
+        request,
+        allowedOrigins,
+        200,
+        result as unknown as Record<string, unknown>,
+      );
+    }
+    streaming = true;
+    return streamGatewayRun(
       request,
       allowedOrigins,
-      200,
-      result as unknown as Record<string, unknown>,
+      prepared.run,
+      controller,
+      release,
     );
   } catch (error) {
+    streaming = false;
     const safe = safeGatewayError(error);
     return json(request, allowedOrigins, safe.status, {
       error: safe.publicMessage,
       code: safe.code,
     });
   } finally {
-    if (timeoutId !== undefined) clearTimeout(timeoutId);
-    request.signal.removeEventListener("abort", abortFromClient);
+    if (!streaming) release();
   }
 }
 
-async function completeGatewayTurn(
+type PreparedGatewayTurn =
+  | { kind: "done"; result: unknown }
+  | {
+    kind: "run";
+    run(events?: AgentRunEvents): Promise<AgentGatewayResponse>;
+  };
+
+/// La respuesta por partes (`text/event-stream`). Cada evento es una línea
+/// `event:` con su `data:` en JSON:
+///
+/// - `status` `{label}`: qué está haciendo, en palabras del taller.
+/// - `text` `{delta}`: un trozo del texto que se está escribiendo.
+/// - `reset` `{}`: el texto mandado hasta ahí ya no sirve.
+/// - `result`: la respuesta final, idéntica al JSON de la forma entera.
+/// - `error` `{error, code, status}`: lo mismo que la forma entera habría
+///   devuelto con ese estado HTTP.
+///
+/// Siempre termina con `result` o `error`. Si la app cierra la conexión, la
+/// corrida se cancela igual que cuando se corta la forma entera.
+function streamGatewayRun(
+  request: Request,
+  origins: ReadonlySet<string>,
+  run: (events: AgentRunEvents) => Promise<AgentGatewayResponse>,
+  controller: AbortController,
+  release: () => void,
+): Response {
+  const encoder = new TextEncoder();
+  let closed = false;
+  let keepAlive: ReturnType<typeof setInterval> | undefined;
+  const body = new ReadableStream<Uint8Array>({
+    start(stream) {
+      const write = (chunk: string) => {
+        if (closed) return;
+        try {
+          stream.enqueue(encoder.encode(chunk));
+        } catch (_) {
+          closed = true;
+        }
+      };
+      const send = (event: string, data: unknown) =>
+        write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      keepAlive = setInterval(() => write(": sigue\n\n"), STREAM_KEEPALIVE_MS);
+      run({
+        status: (label) => send("status", { label }),
+        text: (delta) => send("text", { delta }),
+        reset: () => send("reset", {}),
+      }).then(
+        (result) => send("result", result),
+        (error) => {
+          const safe = safeGatewayError(error);
+          send("error", {
+            error: safe.publicMessage,
+            code: safe.code,
+            status: safe.status,
+          });
+        },
+      ).finally(() => {
+        clearInterval(keepAlive);
+        release();
+        if (closed) return;
+        closed = true;
+        try {
+          stream.close();
+        } catch (_) {
+          // La app ya cerró.
+        }
+      });
+    },
+    cancel() {
+      closed = true;
+      clearInterval(keepAlive);
+      if (!controller.signal.aborted) {
+        controller.abort(
+          new DOMException("Assistant stream was closed", "AbortError"),
+        );
+      }
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      ...corsHeaders(request, origins),
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+
+async function prepareGatewayTurn(
   request: Request,
   options: AgentGatewayOptions,
   signal: AbortSignal,
-) {
+): Promise<PreparedGatewayTurn> {
   // Validate the caller session before constructing any request-scoped
   // transport. The production transport intentionally rejects a missing
   // bearer header at construction time; doing this first preserves the public
@@ -196,7 +321,10 @@ async function completeGatewayTurn(
     signal,
   );
   if (isRecord(body) && body.operation === "models") {
-    return describeAssistantModels(body, options.providerRouter);
+    return {
+      kind: "done",
+      result: describeAssistantModels(body, options.providerRouter),
+    };
   }
   if (isRecord(body) && body.operation === "approval_action") {
     const action = parseApprovalActionRequest(body);
@@ -207,14 +335,32 @@ async function completeGatewayTurn(
         "Approval could not be completed",
       );
     }
-    return await services.approvalActionExecutor.apply(
-      action,
-      authority,
-      signal,
-    );
+    return {
+      kind: "done",
+      result: await services.approvalActionExecutor.apply(
+        action,
+        authority,
+        signal,
+      ),
+    };
   }
   const parsed = parseGatewayRequest(body);
-  return await executeAgentRun(parsed, authority, {
+  return {
+    kind: "run",
+    run: (events) => runAgent(parsed, authority, services, request, options, signal, events),
+  };
+}
+
+function runAgent(
+  parsed: AgentGatewayRequest,
+  authority: Awaited<ReturnType<typeof resolveAgentAuthority>>,
+  services: AgentRequestServices,
+  request: Request,
+  options: AgentGatewayOptions,
+  signal: AbortSignal,
+  events: AgentRunEvents | undefined,
+): Promise<AgentGatewayResponse> {
+  return executeAgentRun(parsed, authority, {
     providerRouter: options.providerRouter,
     toolRegistry: options.toolRegistry ?? createDefaultAgentToolRegistry(),
     toolExecutor: services.toolExecutor,
@@ -226,6 +372,7 @@ async function completeGatewayTurn(
     supportsResultLists: request.headers.get(RESULT_LISTS_CAPABILITY_HEADER) === "1",
     supportsStructuredClarifications:
       request.headers.get(STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER) === "1",
+    events,
   }, signal);
 }
 
@@ -711,7 +858,7 @@ function corsHeaders(
 ): HeadersInit {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}`,
+      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}`,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

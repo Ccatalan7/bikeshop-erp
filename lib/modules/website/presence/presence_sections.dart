@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
-import 'presence_chart.dart';
-import 'presence_controller.dart';
 import 'presence_models.dart';
 
 final _int = NumberFormat.decimalPattern('es_CL');
@@ -173,96 +170,6 @@ class PresenceDelta extends StatelessWidget {
   }
 }
 
-/// One headline figure of the period with its change and its little line.
-class PresenceFigure extends StatelessWidget {
-  const PresenceFigure({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.delta,
-    this.caption,
-    this.spark = const [],
-    this.sparkColor,
-    this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final Widget delta;
-  final String? caption;
-  final List<double?> spark;
-  final Color? sparkColor;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final body = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Scaled down, not cut, when two figures share a phone row.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              label.toUpperCase(),
-              maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                fontFeatures: _tabular,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          // The change and its caption on two lines: on a phone two figures
-          // share the row and «▲ 4,0 lugares» alone fills the tile.
-          delta,
-          const SizedBox(height: 2),
-          Text(
-            caption ?? '',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 28,
-            child: PresenceSparkline(
-                values: spark, color: sparkColor ?? scheme.primary),
-          ),
-        ],
-      ),
-    );
-    return Material(
-      color: scheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? body : InkWell(onTap: onTap, child: body),
-    );
-  }
-}
-
 enum TermSort { clicks, impressions, climbed }
 
 /// Queries or pages of the period against the period before.
@@ -304,7 +211,9 @@ class _PresenceTermsBlockState extends State<PresenceTermsBlock> {
     final query = uri.hasQuery ? '?${uri.query}' : '';
     // The store's own https addresses as paths; anything else (http://,
     // www., another host) whole, because that difference is the finding.
-    if (uri.scheme == 'https' && uri.host == widget.host) return '$path$query';
+    if (uri.scheme == 'https' && uri.host == widget.host) {
+      return path == '/' && query.isEmpty ? 'Portada' : '$path$query';
+    }
     return '${uri.scheme}://${uri.host}$path$query';
   }
 
@@ -333,7 +242,8 @@ class _PresenceTermsBlockState extends State<PresenceTermsBlock> {
         style: const ButtonStyle(visualDensity: VisualDensity.compact),
         segments: const [
           ButtonSegment(value: TermSort.clicks, label: Text('Clics')),
-          ButtonSegment(value: TermSort.impressions, label: Text('Vistas')),
+          ButtonSegment(
+              value: TermSort.impressions, label: Text('Apariciones')),
           ButtonSegment(value: TermSort.climbed, label: Text('Subieron')),
         ],
         selected: {_sort},
@@ -361,7 +271,7 @@ class _PresenceTermsBlockState extends State<PresenceTermsBlock> {
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 _sort == TermSort.climbed
-                    ? 'Nada subió con al menos 5 vistas en el período.'
+                    ? 'Nada subió con al menos 5 apariciones en el período.'
                     : 'Google no informó búsquedas en este período.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium
@@ -410,7 +320,7 @@ class _TermHeader extends StatelessWidget {
         children: [
           Expanded(child: Text(pages ? 'PÁGINA' : 'BÚSQUEDA', style: style)),
           cell('CLICS', 56),
-          cell('VISTAS', 72),
+          cell('APARICIONES', 96),
           cell('POSICIÓN', 72),
           cell('LUGARES', 84),
         ],
@@ -453,7 +363,7 @@ class _TermRow extends StatelessWidget {
               Text(_int.format(term.clicks),
                   style: number?.copyWith(fontWeight: FontWeight.w700)),
               56),
-          cell(Text(_int.format(term.impressions), style: number), 72),
+          cell(Text(_int.format(term.impressions), style: number), 96),
           cell(
               Text(term.position == null ? '—' : _one.format(term.position),
                   style: number),
@@ -501,7 +411,7 @@ class _TermTile extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  '${_count(term.clicks, 'clic', 'clics')} · ${_count(term.impressions, 'vista', 'vistas')} · '
+                  '${_count(term.clicks, 'clic', 'clics')} · ${_count(term.impressions, 'aparición', 'apariciones')} · '
                   'pos. ${term.position == null ? '—' : _one.format(term.position)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -693,278 +603,6 @@ class PresenceIndexBlock extends StatelessWidget {
 }
 
 /// Visits from Analytics by channel and the store funnel.
-class PresenceTrafficBlock extends StatelessWidget {
-  const PresenceTrafficBlock({
-    super.key,
-    required this.controller,
-    required this.onConnect,
-  });
-
-  final PresenceController controller;
-  final VoidCallback onConnect;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    final c = controller;
-    final scopeSelector = SegmentedButton<PresenceScope>(
-      showSelectedIcon: false,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      segments: [
-        for (final scope in PresenceScope.values)
-          ButtonSegment(value: scope, label: Text(scope.label)),
-      ],
-      selected: {c.scope},
-      onSelectionChanged: (value) => c.setScope(value.first),
-    );
-
-    if (c.settings.ga4PropertyId == null) {
-      return PresenceBlock(
-        title: 'Visitas al sitio',
-        subtitle: 'Google Analytics',
-        child: VbNotice(
-          tone: VbNoticeTone.info,
-          title: 'Analytics no está conectado',
-          body:
-              'Indica el número de la propiedad de Google Analytics 4 para ver las visitas, '
-              'los canales y el embudo de compra junto a las búsquedas.',
-          action: FilledButton.tonal(
-              onPressed: onConnect, child: const Text('Conectar')),
-        ),
-      );
-    }
-
-    if (c.trafficError != null && !c.hasTraffic) {
-      return PresenceBlock(
-        title: 'Visitas al sitio',
-        subtitle: 'Google Analytics',
-        child: VbNotice(
-          tone: VbNoticeTone.warning,
-          title: 'No se pudieron leer las visitas',
-          body: c.trafficError,
-          bodyMaxLines: 2,
-          action: TextButton(
-              onPressed: c.retryTraffic, child: const Text('Reintentar')),
-        ),
-      );
-    }
-
-    if (c.trafficLoading && !c.hasTraffic) {
-      return const PresenceBlock(
-        title: 'Visitas al sitio',
-        subtitle: 'Google Analytics',
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-        ),
-      );
-    }
-
-    if (!c.analyticsNoAccess && !c.hasTraffic) {
-      return PresenceBlock(
-        title: 'Visitas al sitio',
-        subtitle: 'Google Analytics · propiedad ${c.settings.ga4PropertyId}',
-        child: const VbNotice(
-          tone: VbNoticeTone.info,
-          title: 'Aún no hay visitas guardadas',
-          body:
-              'Llegan con la próxima recolección (todos los días a las 06:23) o al '
-              'pulsar «Actualizar».',
-        ),
-      );
-    }
-
-    if (c.analyticsNoAccess && !c.hasTraffic) {
-      final account = '${c.analyticsState?['account'] ?? ''}';
-      return PresenceBlock(
-        title: 'Visitas al sitio',
-        subtitle: 'Google Analytics · propiedad ${c.settings.ga4PropertyId}',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const VbNotice(
-              tone: VbNoticeTone.warning,
-              title: 'Analytics todavía no deja leer las visitas',
-              body:
-                  'En Analytics › Administrar › Gestión de acceso a la propiedad, agrega esta '
-                  'cuenta con el rol Lector. Las cifras llegan con la recolección siguiente.',
-            ),
-            if (account.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      account,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(fontFamily: 'monospace'),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Copiar la cuenta',
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: account));
-                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                        const SnackBar(content: Text('Cuenta copiada')),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    final channels = c.channels;
-    final total = channels.fold<int>(0, (sum, ch) => sum + ch.sessions);
-    final previousTotal =
-        channels.fold<int>(0, (sum, ch) => sum + ch.previousSessions);
-    final funnel = c.funnel;
-    final top = channels.isEmpty ? 1 : channels.first.sessions;
-    final range = c.trafficRange;
-
-    return PresenceBlock(
-      title: 'Visitas al sitio',
-      subtitle: range == null
-          ? 'Google Analytics'
-          : 'Google Analytics · ${_dayShort.format(range.from)} – ${_dayShort.format(range.to)}',
-      trailing: scopeSelector,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _int.format(total),
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                  fontFeatures: _tabular,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Text('visitas',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
-              ),
-              const SizedBox(width: 10),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: PresenceDelta.count(total, previousTotal),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          for (final channel in channels.take(8))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          channelLabel(channel.channel),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: channel.channel == 'Organic Search'
-                                ? FontWeight.w700
-                                : null,
-                          ),
-                        ),
-                      ),
-                      if (channel.engagement != null)
-                        Text(
-                          '${_int.format((channel.engagement! * 100).round())} % con interés  ',
-                          style: theme.textTheme.labelSmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      Text(
-                        _int.format(channel.sessions),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: _tabular,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 58,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: PresenceDelta.count(
-                              channel.sessions, channel.previousSessions,
-                              compact: true),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: top == 0 ? 0 : channel.sessions / top,
-                      minHeight: 5,
-                      backgroundColor: scheme.surfaceContainerHighest,
-                      color: channel.channel == 'Organic Search'
-                          ? roles.success.accent
-                          : scheme.primary.withValues(alpha: 0.55),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 16),
-          Text(
-            'EMBUDO DE LA TIENDA',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final (event, label) in presenceFunnel)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(child: Text(label)),
-                  Text(
-                    _int.format(funnel[event]?.$1 ?? 0),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: _tabular,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 58,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: PresenceDelta.count(
-                          funnel[event]?.$1 ?? 0, funnel[event]?.$2 ?? 0,
-                          compact: true),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// What we changed on the site and what each analysis concluded.
 class PresenceLogBlock extends StatefulWidget {
   const PresenceLogBlock({super.key, required this.notes});

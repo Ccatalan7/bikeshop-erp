@@ -1329,3 +1329,196 @@ Deno.test("production output budget accepts 8192 and rejects 8193 at startup", (
   }
   assert(rejected, "8193 fails before serving requests");
 });
+
+// ---------------------------------------------------------------------------
+// La respuesta por partes (2026-12-05).
+
+function streamingRequest(value: unknown, signal?: AbortSignal) {
+  return new Request(endpoint, {
+    method: "POST",
+    headers: {
+      origin,
+      authorization: "Bearer opaque-jwt",
+      "content-type": "application/json",
+      "x-vinabike-ai-stream": "1",
+    },
+    body: JSON.stringify(value),
+    signal,
+  });
+}
+
+function parseServerSentEvents(raw: string): Array<{ event: string; data: unknown }> {
+  return raw.split("\n\n").flatMap((block) => {
+    const lines = block.split("\n").filter((line) => line && !line.startsWith(":"));
+    const event = lines.find((line) => line.startsWith("event: "))?.slice(7);
+    const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
+    return event && data ? [{ event, data: JSON.parse(data) as unknown }] : [];
+  });
+}
+
+function streamingRouter(generate: AgentModelProvider["generate"]) {
+  return new AgentProviderRouter({
+    providers: [{ id: "openai", modelFor: () => "test-model", generate }],
+    routes: {
+      fast: { provider: "openai" },
+      deep: { provider: "openai" },
+      vision: { provider: "openai" },
+      light: { provider: "openai" },
+      frontier: { provider: "openai" },
+    },
+  });
+}
+
+Deno.test("CORS preflight permits asking for the streamed answer", async () => {
+  const response = await handler(
+    new Request(endpoint, { method: "OPTIONS", headers: { origin } }),
+    options().value,
+  );
+  assert(
+    response.headers.get("access-control-allow-headers")?.includes("x-vinabike-ai-stream"),
+    "web clients may ask for the streamed answer",
+  );
+});
+
+Deno.test("la respuesta por partes cuenta, escribe y termina con la misma respuesta", async () => {
+  const setup = options();
+  setup.value.providerRouter = streamingRouter((_request, _signal, observer) => {
+    observer?.onTextDelta("Respuesta ");
+    observer?.onTextDelta("verificada");
+    return Promise.resolve({
+      text: "Respuesta verificada",
+      toolCalls: [],
+      usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+      finishReason: "stop",
+    });
+  });
+  const response = await handler(streamingRequest(body()), setup.value);
+  assertEquals(response.status, 200, "the stream opens");
+  assertEquals(
+    response.headers.get("content-type"),
+    "text/event-stream; charset=utf-8",
+    "server-sent events",
+  );
+  assertEquals(response.headers.get("access-control-allow-origin"), origin, "CORS still applies");
+  const raw = await response.text();
+  assertEquals(parseServerSentEvents(raw), [
+    { event: "status", data: { label: "Pensando…" } },
+    { event: "reset", data: {} },
+    { event: "text", data: { delta: "Respuesta " } },
+    { event: "text", data: { delta: "verificada" } },
+    {
+      event: "result",
+      data: {
+        version: 1,
+        threadId,
+        runId,
+        text: "Respuesta verificada",
+        cards: [],
+        status: "completed",
+      },
+    },
+  ], "status, text, then the exact v1 response");
+  assert(!raw.includes("openai"), "provider id stays private");
+});
+
+Deno.test("sin pedirla, la respuesta sigue siendo el JSON entero", async () => {
+  const setup = options();
+  let observed: unknown = "unset";
+  setup.value.providerRouter = streamingRouter((_request, _signal, observer) => {
+    observed = observer;
+    return Promise.resolve({
+      text: "Respuesta verificada",
+      toolCalls: [],
+      usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+      finishReason: "stop",
+    });
+  });
+  const response = await handler(httpRequest(body()), setup.value);
+  assertEquals(response.headers.get("content-type"), "application/json", "whole JSON");
+  assertEquals((await response.json()).text, "Respuesta verificada", "same answer");
+  assertEquals(observed, undefined, "nobody asks the provider to stream");
+});
+
+Deno.test("un rechazo antes de empezar sale con su estado HTTP aunque se pida por partes", async () => {
+  const setup = options();
+  const response = await handler(
+    new Request(endpoint, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", "x-vinabike-ai-stream": "1" },
+      body: JSON.stringify(body()),
+    }),
+    setup.value,
+  );
+  assertEquals(response.status, 401, "the session boundary keeps its status");
+  assertEquals((await response.json()).code, "invalid_session", "and its JSON body");
+  const duplicate = options();
+  duplicate.store.lease = {
+    ...duplicate.store.lease,
+    runDisposition: "in_progress",
+    replayed: true,
+    leaseToken: null,
+    fenceToken: null,
+  };
+  const conflict = await handler(streamingRequest(body()), duplicate.value);
+  const events = parseServerSentEvents(await conflict.text());
+  assertEquals(events, [{
+    event: "error",
+    data: {
+      error: "Assistant request is already running",
+      code: "run_in_progress",
+      status: 409,
+    },
+  }], "a run-level failure is the same error, carried as the last event");
+});
+
+Deno.test("un error del proveedor por partes llega saneado", async () => {
+  const setup = options();
+  setup.value.providerRouter = streamingRouter((_request, _signal, observer) => {
+    observer?.onTextDelta("Hola");
+    return Promise.reject(
+      new ProviderError("provider_rejected", 401, false, "authentication_error"),
+    );
+  });
+  const raw = await (await handler(streamingRequest(body()), setup.value)).text();
+  const events = parseServerSentEvents(raw);
+  assertEquals(events.at(-1), {
+    event: "error",
+    data: {
+      error: "AI provider is temporarily unavailable",
+      code: "provider_rejected",
+      status: 502,
+    },
+  }, "fixed code and message");
+  assert(!raw.includes("401") && !raw.includes("authentication_error"), "upstream detail hidden");
+});
+
+Deno.test("si la app cierra la respuesta por partes, la corrida se cancela", async () => {
+  const setup = options();
+  let providerAborted = false;
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => markStarted = resolve);
+  setup.value.providerRouter = streamingRouter((_request, signal) => {
+    markStarted();
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => {
+        providerAborted = true;
+        reject(new ProviderError("provider_unavailable", 503, false));
+      }, { once: true });
+    });
+  });
+  const completions: string[] = [];
+  const complete = setup.store.complete.bind(setup.store);
+  setup.store.complete = (input) => {
+    completions.push(input.status);
+    return complete(input);
+  };
+  const response = await handler(streamingRequest(body()), setup.value);
+  const reader = response.body!.getReader();
+  await started;
+  await reader.cancel();
+  for (let tick = 0; tick < 50 && completions.length === 0; tick++) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  assert(providerAborted, "the provider call is aborted");
+  assertEquals(completions, ["cancelled"], "the run is closed as cancelled");
+});
