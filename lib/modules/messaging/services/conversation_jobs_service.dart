@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../bikeshop/models/job_stage.dart';
 import '../../bikeshop/services/chat_review_service.dart' show chatReviewMoney;
 import '../../bikeshop/services/job_approval_service.dart';
+import 'conversation_job_events.dart';
 
 /// Un trabajo del chat, como lo devuelve `conversation_jobs_v1` (B2.1): el
 /// número, el estado con su etapa, la bici, la aprobación vigente, el total,
@@ -269,6 +270,22 @@ class ConversationJobsService {
   final SupabaseClient? _client;
 
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
+
+  /// Los hechos de los trabajos del chat (`conversation_job_events_v1`,
+  /// B2.3): los 300 más nuevos, en el orden en que pasaron.
+  Future<List<ConversationJobEvent>> eventsForConversation(
+    String conversationId,
+  ) async {
+    final rows = await _supabase.rpc(
+      'conversation_job_events_v1',
+      params: {'p_conversation_id': conversationId},
+    );
+    if (rows is! List) return const [];
+    return [
+      for (final row in rows)
+        if (ConversationJobEvent.fromMap(row) case final event?) event,
+    ];
+  }
 
   Future<List<ConversationJob>> forConversation(String conversationId) async {
     final rows = await _supabase.rpc(

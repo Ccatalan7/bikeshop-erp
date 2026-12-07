@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'conversation_job_events.dart';
 import 'conversation_jobs_service.dart';
 
 /// Los trabajos de un chat abierto (B2.2): los lee al abrirlo, los vuelve a
@@ -23,12 +24,15 @@ class ConversationJobsController extends ChangeNotifier {
   static final Map<String, String> _selectionByConversation = {};
 
   List<ConversationJob> _jobs = const [];
+  List<ConversationJobEvent> _events = const [];
+  int _eventsVersion = 0;
   bool _loaded = false;
   bool _disposed = false;
   int _request = 0;
   Timer? _refreshTimer;
 
   List<ConversationJob> get jobs => _jobs;
+  List<ConversationJobEvent> get events => _events;
   bool get loaded => _loaded;
 
   ConversationJob? get focus => conversationFocusJob(
@@ -38,16 +42,47 @@ class ConversationJobsController extends ChangeNotifier {
 
   Future<void> load() async {
     final request = ++_request;
+    // Las dos lecturas van juntas; si los hechos fallan, la franja igual
+    // aparece (y al revés).
+    final jobsRead = _service.forConversation(conversationId);
+    final eventsRead = _service.eventsForConversation(conversationId);
     try {
-      final jobs = await _service.forConversation(conversationId);
+      final jobs = await jobsRead;
       if (_disposed || request != _request) return;
       _jobs = List.unmodifiable(jobs);
     } catch (error) {
       debugPrint('Conversation jobs read failed: $error');
       if (_disposed || request != _request) return;
     }
+    try {
+      final events = await eventsRead;
+      if (_disposed || request != _request) return;
+      _events = List.unmodifiable(events);
+      _eventsVersion++;
+    } catch (error) {
+      debugPrint('Conversation job events read failed: $error');
+      if (_disposed || request != _request) return;
+    }
     _loaded = true;
     notifyListeners();
+  }
+
+  String? _placedKey;
+  Map<String, List<ConversationJobEvent>> _placed = const {};
+
+  /// Los hechos repartidos entre los mensajes cargados, recalculados sólo si
+  /// cambian los mensajes o los hechos.
+  Map<String, List<ConversationJobEvent>> placedEvents(
+    List<({String id, DateTime at})> messages,
+  ) {
+    final key = messages.isEmpty
+        ? '0:$_eventsVersion'
+        : '${messages.length}:${messages.first.id}:${messages.last.id}'
+            ':$_eventsVersion';
+    if (key == _placedKey) return _placed;
+    _placedKey = key;
+    _placed = placeConversationJobEvents(events: _events, messages: messages);
+    return _placed;
   }
 
   /// Una relectura que junta los avisos seguidos (varios mensajes llegan

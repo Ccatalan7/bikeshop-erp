@@ -4817,6 +4817,24 @@ devuelve a `pending`.
   chat del formulario del trabajo no la lleva (`showJobStrip: false`).
   «Vincular chat» lee el nombre del vínculo actual del trabajo o la factura
   mismos cuando no están en lo cargado: deja de mostrar «Trabajo ce919e58».
+- **Los hechos en la conversación (B2.3, 20261207120000).**
+  `conversation_job_events_v1(p_conversation_id, p_since)` devuelve los hechos
+  de los mismos trabajos de `conversation_jobs_v1`: presupuesto enviado
+  (`workshop_customer_notices`, `quote_ready` enviado, con el monto de la
+  tarjeta), aprobado o cambio aprobado y aprobación deshecha
+  (`mechanic_job_approvals`, con canal y monto) y cambio de estado
+  (`mechanic_job_timeline`, con el nombre del estado del taller). Los 300 más
+  nuevos, en el orden en que pasaron; sólo lee. La app
+  (`placeConversationJobEvents`) pone cada uno después del último mensaje que
+  llegó antes que él y lo dibuja como una línea centrada
+  (`ConversationJobEventLine`): no es un mensaje, el cliente no lo ve y no
+  cuenta como no leído. Con más de un trabajo en el chat, la línea dice de
+  cuál, y si el hecho es de otro día que el mensaje que lo precede, lleva
+  el día. Una aprobación rellenada desde el historial y después deshecha
+  (`evidence.backfill` con `undone_at`) fue una reconstrucción equivocada y
+  no da línea (20261207121000). Como `workshop_customer_notices` no existe
+  en la base local, la función se crea dentro de un guardia y su pgTAP corre
+  en la forma de producción.
 
 ### Modos y qué registra solo (20261203010000)
 

@@ -204,7 +204,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B2.3**.
+Primer bloque pendiente: **B3.1**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -299,6 +299,30 @@ Primer bloque pendiente: **B2.3**.
     prueba contra producción en escritorio y teléfono, claro y oscuro, sin
     abrir chats con mensajes sin leer;
   - volver atrás: revertir el commit de B2.2 y publicar; la base queda igual.
+- 2026-12-07 · B2.3, los hechos del trabajo en la conversación, en la versión
+  1.0.84:
+  - `20261207120000_conversation_job_events.sql`: `conversation_job_events_v1`
+    lee el presupuesto enviado, las aprobaciones (y las deshechas) y los
+    cambios de estado de los trabajos del chat; sólo lee;
+  - la app los pone como una línea centrada después del último mensaje
+    anterior: «Presupuesto enviado · $43.000 · 12:33», «Aprobado · WhatsApp ·
+    $43.000 · 12:36», «Estado: Terminado · 15:48»; no son mensajes; un hecho
+    de otro día que el mensaje anterior lleva el día;
+  - leída en producción, la conversación de PG-00743 traía también el relleno
+    de B1.1 con la hora equivocada y su corrección («Aprobado» a las 12:32 y
+    «Aprobación deshecha» hoy a las 03:56): `20261207121000` deja fuera una
+    aprobación rellenada y deshecha (1 de 12), antes de publicar. Releída
+    después: PG-00743 trae cuatro hechos (presupuesto 12:33, aprobado 12:36,
+    COMENZAR 14:49, Terminado 15:48), en 19 ms;
+  - pruebas: `conversation_job_events.sql` en la forma de producción,
+    `conversation_job_events_test.dart` y
+    `conversation_job_event_line_test.dart` (claro, oscuro y teléfono);
+  - volver atrás: revertir el commit de B2.3 y publicar, y después
+    `rollback_20261207121000_conversation_job_events_skip_corrected_backfill.sql`
+    y `rollback_20261207120000_conversation_job_events.sql`, en ese orden.
+
+  Con B2.3 cierra la etapa 2: quien lee el chat ve el trabajo, su estado,
+  lo aprobado y lo que pasó, sin abrir otra pantalla.
 
 ## 5. Decisiones del dueño que faltan
 

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "messaging-job-facts-in-the-chat",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Lo que pasa en el trabajo queda en el chat",
+  "summary": "El chat con un cliente muestra, entre sus mensajes, cuándo se envió el presupuesto, cuándo y por dónde se aprobó y cada cambio de estado del trabajo.",
+  "items": [
+    "Una línea por hecho, en la hora del taller: presupuesto enviado, aprobado con su canal y monto, aprobación deshecha y estado nuevo.",
+    "Cada línea queda justo después del último mensaje anterior, así se lee lo que se habló y lo que se hizo en orden.",
+    "Las líneas no son mensajes: el cliente no las ve y no cuentan como no leídas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/services/conversation_job_events.dart",
+      "sha256": "d6c76bcc829ef83612b42309ce88850ffc44e816e1f699dbe7fa10f5545e02c7"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_event_line.dart",
+      "sha256": "aab76fb269b74b6c9e45b219779346c223c32890f9d669d2dc7e330f818b4a9e"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_service.dart",
+      "sha256": "a6b9aae65961d6755fc49e117bd85a7175743bdc2fc62d361b094f41d3e72801"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_controller.dart",
+      "sha256": "7617579b8fa26864cd73740f4e8cae6c2b830106a57c17d4bc21850232e41553"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "0ca4b1f922e85c8fed952c00d39de3b1a390c96e6c819c02c688b5006a9c9534"
+    }
+  ]
+}

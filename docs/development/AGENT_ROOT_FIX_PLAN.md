@@ -592,8 +592,10 @@ rediseñado», tablero «El mismo chat, con el trabajo arriba».
 Avance (2026-12-07): B2.1, la lectura, está en producción
 (`conversation_jobs_v1`, `20261207110000`). B2.2, la franja con el menú de
 estado de la tabla y el menú del chat, sale en la 1.0.83; el nombre del
-vínculo se lee del trabajo. Falta B2.3: las líneas del trabajo en la
-conversación.
+vínculo se lee del trabajo. B2.3, las líneas del trabajo en la
+conversación, sale en la 1.0.84 con `conversation_job_events_v1`
+(`20261207120000`). Con eso R-27 queda arreglado; se cierra cuando el taller
+lo use una semana sin reclamos.
 
 **R-28 · Lecturas de trabajos sin filtro de taller (2026-12-07).** Medido
 al leer `BikeshopService.getJobById` para la franja del chat (B2.2): busca

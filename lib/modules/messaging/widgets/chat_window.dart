@@ -68,9 +68,11 @@ import '../../../shared/utils/file_share.dart';
 import '../../../shared/services/media_compressor.dart';
 import '../../../shared/utils/purchase_document_pdf_generator.dart';
 import '../models/conversation_context_hint.dart';
+import '../services/conversation_job_events.dart';
 import '../services/conversation_jobs_controller.dart';
 import '../services/conversation_jobs_service.dart';
 import 'conversation_job_actions.dart';
+import 'conversation_job_event_line.dart';
 import 'conversation_job_strip.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
@@ -1451,6 +1453,31 @@ class _ChatWindowState extends State<ChatWindow> {
             queryParameters: {'tab': 'products', 'claude': item.id},
           ).toString(),
         );
+  }
+
+  /// Lo que pasó en el trabajo después de [message] y antes del siguiente
+  /// (B2.3): presupuesto enviado, aprobado y cambios de estado.
+  List<Widget> _buildConversationJobEventLines(
+    Message message,
+    List<Message> channelMessages,
+  ) {
+    final controller = _conversationJobs;
+    if (controller == null || controller.events.isEmpty) return const [];
+    final placed = controller.placedEvents([
+      for (final candidate in channelMessages)
+        (id: candidate.id, at: candidate.createdAt),
+    ]);
+    final events = placed[message.id];
+    if (events == null || events.isEmpty) return const [];
+    final withJobNumber = controller.jobs.length > 1;
+    return [
+      for (final event in events)
+        ConversationJobEventLine(
+          event: event,
+          withJobNumber: withJobNumber,
+          withDate: conversationJobEventOnAnotherDay(event, message.createdAt),
+        ),
+    ];
   }
 
   List<Widget> _buildChatReviewNotes(Message message) {
@@ -4593,6 +4620,7 @@ class _ChatWindowState extends State<ChatWindow> {
       children: [
         _buildMessageBubble(context, message, channelMessages),
         ..._buildChatReviewNotes(message),
+        ..._buildConversationJobEventLines(message, channelMessages),
         if (canOpenThread || replyCount > 0)
           Padding(
             padding: const EdgeInsets.only(left: 38, bottom: 4),
