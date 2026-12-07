@@ -23,6 +23,13 @@ const bool kWorkshopTestJobsSelectable = kDebugMode;
 /// closed quotation, paid sale and completed warranty records do not qualify.
 /// A test fixture never qualifies unless [includeTestFixtures]; then it is
 /// judged by the same rules as real work.
+///
+/// La base tiene esta misma regla en `workshop_active_jobs_internal_v1`
+/// (`20261206234000`): con ella el asistente cuenta y busca «trabajos
+/// activos». El 2026-12-06 contaba con una regla propia y le dijo al dueño 17
+/// con 14 en esta tabla. Si esta regla cambia, la de la base cambia en la
+/// misma tarea, con su caso en `supabase/tests/ai_assistant_business_snapshot.sql`
+/// (R-24 de `docs/development/AGENT_ROOT_FIX_PLAN.md`).
 bool isMechanicJobOperationallyActive(
   MechanicJob job, {
   Invoice? invoice,
