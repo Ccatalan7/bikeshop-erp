@@ -434,6 +434,14 @@ regla de «abierto»: `assistant_query_workshop_jobs_v2` (la fija todavía
 `supabase/tests/ai_assistant_filtered_operational_reads.sql`) y
 `assistant_search_workshop_jobs_v1`. Se borran con su prueba, como la v1 del
 resumen (`20261206235000`).
+La inspección del 2026-12-07 encontró dos copias más en la app, también con
+su regla propia: el resumen rápido del asistente (`_isActiveJob` en
+`ai_service.dart`: 27 activos contra 14 de la tabla con los datos de esa
+noche) y el filtro «Activos» del diálogo de asignar una conversación. En la
+misma rama se juntaron «Sin pagar» y «Por cobrar», que tenían el mismo mal:
+24 trabajos anulados aparecían «sin pagar». Las dos copias de «activo» y la
+de «lo que se debe» llaman ahora a la política de visibilidad, en la rama
+local `inspeccion-2026-12-07`, que espera publicarse.
 
 **R-25 · La aprobación del cliente vive en cuatro lugares y cada camino
 escribe uno (2026-12-06).** Medido ese día con los 14 trabajos activos y

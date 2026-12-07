@@ -170,3 +170,85 @@ opinión. Al prepararla, con los 14 trabajos activos, salió esto:
   memoria de la bici se escriben solos desde ahí.
 - **La tabla de trabajos tiene 28 disparadores,** cada uno con una regla
   pegada encima. El rediseño los reemplaza por comandos en la base.
+
+### 2026-12-07 · Taller · plata del trabajo (tarea nocturna)
+
+Medido de madrugada, con 667 trabajos vivos y 625 con factura.
+
+Lo que calza:
+- Las marcas «facturado» y «pagado» del trabajo calzan con su factura en
+  todos los casos.
+- El total del trabajo es igual al total de su factura en todos los casos.
+- Ninguna factura anulada tiene asiento vivo ni pagos.
+
+Encontrado:
+- **«Sin pagar» de Trabajos mostraba 32 trabajos reales y sólo 3 debían
+  algo.** 24 eran trabajos anulados, porque su factura anulada cuenta como
+  «facturada y no pagada»; 5 eran garantías en $0. El filtro «Sin pagar» del
+  diálogo de asignar una conversación tenía la misma regla.
+- **«Por cobrar» de los totales de Trabajos era 7,5 veces lo debido** en ese
+  filtro. Restaba lo pagado del total de todo el alcance, así que:
+  - sumaba las facturas de los trabajos anulados;
+  - un pago de más en un trabajo descontaba la deuda de otro.
+
+  La tarjeta del teléfono hacía la misma cuenta por trabajo.
+- **«Activo» seguía copiado en dos lugares más de la app,** después de R-24:
+  - El resumen rápido del asistente (`_isActiveJob` en `ai_service.dart`),
+    que contesta «dame un resumen de los trabajos activos» con los trabajos
+    que tiene la app. Con los datos de esa noche contaba 27 contra 14 de la
+    tabla: no cierra los presupuestos sueltos rechazados o vencidos ni las
+    ventas pagadas, y cuenta los de prueba si nadie los filtró antes.
+  - El filtro «Activos» del diálogo de asignar una conversación.
+- **«Pagado» se decide de tres formas en la app:**
+  - por el estado de la factura;
+  - por lo abonado contra el total, en las ventas;
+  - por la marca del trabajo, en el asistente.
+
+  Hoy dan lo mismo.
+- **«Facturado» incluye un borrador.** Un trabajo con su presupuesto como
+  borrador de factura cuenta como «facturado», y la tabla de activos lo
+  muestra como cobrado a medias. Lo es en lo operativo: PG-00747 se entregó
+  el domingo con la factura en borrador y nadie la emitió ni la cobró. Pero
+  no está en la contabilidad: un borrador no se asienta, así que no aparece
+  en las cuentas por cobrar.
+- **Dos facturas emitidas con saldo:**
+  - PG-00414 está terminada y sin retirar desde junio, sin un pago.
+  - PG-00688 tiene un abono de la mitad desde noviembre.
+
+  Las dos están en «Trabajos activos».
+- **FV-00326 y FV-00391** (PG-00196 y PG-00236) tienen pagos mayores que su
+  total. Ya esperan la respuesta del coworker (las cuatro preguntas del
+  2026-12-06): no se tocaron.
+- **Ya registrado en R-26:** los dos nombres para un mismo estado de factura
+  (`cancelado`/`cancelled`, `enviado`/`sent`) y el asiento que se borra en vez
+  de reversarse. Esta noche se midió quién lee cada nombre:
+  - `create_sales_invoice_journal_entry` sólo reconoce `cancelled`;
+  - `chat_review_job_card_internal` sólo traduce `paid` y `draft`.
+
+  Hoy no causan daño, porque ningún camino le pasa una factura `cancelado` a
+  la primera.
+
+Arreglado esa noche, en la rama local `inspeccion-2026-12-07` (dos commits,
+sin publicar: espera la palabra del dueño):
+- `mechanicJobAmountOwed` e `isMechanicJobAwaitingPayment` son la única
+  regla de lo que debe un trabajo. La usan:
+  - «Sin pagar» y su chip;
+  - «Por cobrar» de los totales;
+  - la tarjeta del teléfono;
+  - el diálogo de asignar.
+
+  No deben nada un trabajo o una factura anulados, una propuesta, lo ya
+  pagado ni una garantía en $0. Un pago de más no descuenta la deuda de otro.
+- El resumen del asistente y el «Activos» del diálogo usan
+  `isMechanicJobOperationallyActive`, la misma regla que la tabla y la base.
+- Las pruebas nuevas pasan, junto con las 306 que leen esos archivos. La
+  nota de versión es `workshop-unpaid-and-active-one-rule`. Falta la captura
+  en la app, al publicar.
+
+Propuestas:
+1. **Que «Entregado» pida la factura emitida o un «se cobra después»
+   explícito.** PG-00747 se entregó con un borrador, y el borrador no entra en
+   la contabilidad. Va con la puerta de Terminado del rediseño (R-25/R-26).
+2. **Una vista «Por cobrar del taller»** que muestre, junto a cada trabajo que
+   debe, desde cuándo. PG-00414 lleva seis meses debiendo y sólo se ve
+   mezclada en «Activos». Sale de `mechanicJobAmountOwed`, sin regla nueva.
