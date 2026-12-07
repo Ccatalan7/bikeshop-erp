@@ -872,7 +872,13 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
    (`mechanic_job_workshop_entries`, `was_quotation and
    entered_without_approval`, por semana) y cuántos cambios de estado fueron
    hacia atrás o reaperturas (`mechanic_job_stage_moves`). Primera medida,
-   2026-12-07: 54 de 61 en seis semanas.
+   2026-12-07: 54 de 61 en seis semanas. Desde B4.1 cada fila trae
+   `needs_reason` y `stage_rules_mode`: se cuentan los cambios que habrían
+   pedido motivo esa semana (`needs_reason`, por `move_kind`) y se leen uno
+   por uno. Si después de la semana en sombra (desde el 2026-12-07) no hay
+   uno que la regla habría preguntado sin razón, se enciende con
+   `job_stage_rules_set_mode_v1('on')` como el administrador del taller y se
+   anota en el registro del plan del ciclo del trabajo. Primera: 8 de 88.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
 6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).

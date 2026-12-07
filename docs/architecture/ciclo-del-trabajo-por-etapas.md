@@ -207,7 +207,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.1**.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.2**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -416,6 +416,32 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     `rollback_20261207150000_mechanic_job_line_stock.sql`, en ese orden.
 
   Con B3.4 queda la etapa 3 salvo B3.3, que espera las plantillas.
+- 2026-12-07 · B4.1, la etapa congelada y el interruptor, aplicado y
+  verificado (08:45 de Chile):
+  - `20261207160000_job_stage_rules_shadow.sql`: cada cambio de estado
+    guarda su etapa de origen y destino, su clase, si la regla pide motivo
+    (atrás entre etapas, cancelar o reabrir, como en el lienzo) y el modo de
+    la regla; el disparador nunca frena un cambio. Las 1.083 filas de antes
+    quedaron clasificadas;
+  - el interruptor `company_settings.job_stage_rules_mode` (sin fila:
+    `shadow`), con `job_stage_rules_mode_v1` y `job_stage_rules_set_mode_v1`;
+  - releída en producción como una sesión del taller: el modo es `shadow`;
+    90 días con 487 hacia adelante, 117 libres, 21 hacia atrás, 17
+    cancelaciones y 5 reaperturas (las 43 piden motivo); la última semana, 8
+    de 88;
+  - la semana en sombra corre desde el 2026-12-07 y se lee en la revisión
+    semanal del plan de raíz; el motivo en pantalla es de B4.2 y sale
+    encendido sólo con `on`;
+  - pruebas: `job_stage_rules_shadow.sql` 27/27 en local y en la forma de
+    producción, con `mechanic_job_lifecycle_ledger.sql` 12/12 (arrastraba
+    la identidad del arranque del taller como autor del trabajo: arreglada
+    la prueba), `job_status_stages.sql`, caminos de aprobación, Claude en
+    los chats y las lecturas del chat. Las dos de restaurar fallan igual con
+    y sin la migración: la forma de producción no trae `vault` ni el bucket
+    de fotos;
+  - volver atrás: `rollback_20261207160000_job_stage_rules_shadow.sql`
+    (quita el disparador y el interruptor; las columnas se quedan con lo que
+    congelaron).
 
 ## 5. Decisiones del dueño que faltan
 

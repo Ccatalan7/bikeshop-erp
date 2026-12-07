@@ -4681,8 +4681,21 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   decidir: es la medida en sombra. En los 90 días hasta el 2026-12-07 contó
   647 cambios: 487 hacia adelante, 117 libres, 21 hacia atrás, 5 reaperturas y
   17 cancelaciones.
-- La etapa se lee del estado de hoy, no del momento del cambio. Congelarla en
-  el registro, como la fase y las marcas, es el bloque B4.1.
+- **La etapa congelada y el interruptor (B4.1, 20261207160000).** Cada fila
+  del registro guarda, el día del cambio, `from_stage`, `to_stage`,
+  `move_kind`, `needs_reason` (la regla pide motivo: atrás entre etapas,
+  cancelar o reabrir) y `stage_rules_mode`. Las pone el disparador
+  `trg_mechanic_job_status_transitions_freeze_stage` antes de insertar; nunca
+  falla (si algo sale mal, la fila queda sin etapa y el cambio pasa) y una
+  fila que ya trae su etapa, como una restauración, la conserva. Las 1.083
+  filas anteriores se rellenaron con la etapa de sus estados al 2026-12-07.
+  La vista lee lo congelado y suma `needs_reason` y `stage_rules_mode`.
+  El interruptor es `company_settings.job_stage_rules_mode` por taller
+  (`off`, `shadow` u `on`; sin fila, `shadow`), lo lee la app con
+  `job_stage_rules_mode_v1()` y lo cambia quien edita la configuración con
+  `job_stage_rules_set_mode_v1`, sin publicar. En sombra nada se muestra y
+  la semana se lee en la revisión del plan de raíz: la primera, al
+  2026-12-07, 8 de 88 cambios habrían pedido motivo (43 en 90 días).
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
