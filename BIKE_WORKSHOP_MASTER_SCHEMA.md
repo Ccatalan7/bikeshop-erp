@@ -4403,7 +4403,13 @@ de nombres compuestos.
   escribe `customers.email`, que es de donde sale el aviso por correo. Por eso
   WhatsApp es el canal de todo cliente con celular y el correo el de quien
   tiene cuenta; `no_email` es lo normal y no pide nada al taller. Un flujo
-  nuevo no debe exigir correo en el mesón.
+  nuevo no debe exigir correo en el mesón. Sin celular no sale ningún
+  WhatsApp (`no_mobile`: 27 avisos en los 30 días hasta el 2026-12-07, todos
+  de clientes con el teléfono vacío). Desde B6.3 la tabla dice «Sin celular»
+  en un trabajo en Recepción cuyo cliente no tiene un celular chileno
+  (`jobRowShowsMissingMobile`, con la misma regla que
+  `normalize_whatsapp_phone`), cuando todavía se le puede pedir; no frena
+  nada.
 - **Las tablas del taller no escriben avisos: sólo dicen que pasó algo.**
   `process_workshop_customer_notices_v1` mira lo pasado en las últimas 12
   horas y nunca antes de `company_settings.workshop_notices_started_at` (la

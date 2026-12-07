@@ -211,7 +211,11 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
 - B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
   enciende `on`, ensayado antes contra los cuadres.
 - B5.3 está hecho.
-- Mientras, sigue **B6.1**.
+- B6.1 está escrito; se aplica después de las 19:00, porque cambia la
+  pasada que manda todos los avisos del taller.
+- B6.3 está hecho. «Puede retirarla» (B6.1) y los recordatorios (B6.2)
+  esperan sus plantillas de Meta, que manda el dueño, como B3.3.
+- Sigue **B6.4**.
 - B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una
   versión cada uno; el calendario (lo que faltaba de B4.2) sale con B4.3.
 
@@ -535,6 +539,22 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     de prueba contra producción, la tabla con la cola en escritorio claro y
     la lista del teléfono en oscuro, sólo filtrando;
   - volver atrás: revertir el commit y publicar; no toca la base.
+- 2026-12-07 · B6.3, «Sin celular» en Recepción, en la app:
+  - medido: los 27 avisos omitidos por `no_mobile` en 30 días eran de 11
+    clientes, todos con el teléfono vacío; hoy ningún trabajo activo está
+    así, así que la marca aparecerá en las recepciones nuevas;
+  - en la tabla, un trabajo en Recepción cuyo cliente no recibe el WhatsApp
+    del taller dice «Sin celular» en la celda Cliente (con el número, si hay
+    uno que no es celular) y junto al nombre en la tarjeta del teléfono.
+    Tocar al cliente abre su ficha, donde se agrega el número. No frena
+    nada;
+  - la regla (`customer_notice_reach.dart`) repite
+    `normalize_whatsapp_phone` y el `^569` de la base, no la de la tienda,
+    que con ocho dígitos agrega sólo «56»;
+  - probado con `customer_notice_reach_test` (8 de 8) y en la app sobre las
+    dos filas reales de Recepción, con un cambio local que ignoraba el
+    teléfono sólo para la captura (escritorio y teléfono, claro y oscuro);
+  - volver atrás: revertir el commit; no toca la base.
 - 2026-12-07 · Lo que faltaba de B4.2, el calendario:
   - el estado de un trabajo en el calendario abre el mismo `JobStatusManager`
     que la tabla. Dentro de Trabajos es el menú de la tabla, anclado; en
