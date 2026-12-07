@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "version-1-0-81",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "pubspec.yaml",
+      "sha256": "ad7ace9c843d045f1bc49bc7e7d7998b157e7e1549b34bf39e23e8f7ed488f54"
+    }
+  ]
+}
