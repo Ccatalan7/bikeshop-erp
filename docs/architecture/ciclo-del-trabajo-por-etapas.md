@@ -641,6 +641,24 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     la cadena por una KMC de 8 velocidades. El total del trabajo queda en
     $40.000.».
 
+- **Las tres plantillas de la etapa 6** (propuestas el 2026-12-07, en la voz
+  aprobada de `taller_lista_v4`; tampoco se mandan sin su palabra):
+  - `taller_puede_retirar_v1`, para Retiro sin servicio (B6.1): «Hola {{1}},
+    tu {{2}} ya está disponible para el retiro, cuando te acomode. Puedes
+    pasar {{3}}. Si quieres retomar el presupuesto o coordinar el retiro,
+    avísanos por aquí.», con «Ver mi trabajo». Ejemplo: «Hola Camila, tu Trek
+    Marlin 7 ya está disponible para el retiro, cuando te acomode. Puedes
+    pasar de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a
+    15:30. …»;
+  - `taller_presupuesto_recordatorio_v1`, a los 2 días sin respuesta (B6.2):
+    «Hola {{1}}, te escribimos por el presupuesto de tu {{2}} que te enviamos
+    hace unos días. Si tienes dudas o quieres ajustar algo, lo conversamos
+    por aquí.», con «Aprobar» y «Tengo una consulta» (los mismos botones y
+    el mismo comando del presupuesto);
+  - `taller_retiro_recordatorio_v1`, bici sin retirar a los 3, 10 y 30 días
+    (B6.2): «Hola {{1}}, tu {{2}} sigue lista y esperándote en el taller.
+    Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos por
+    aquí.», con «Ver mi trabajo».
 - ¿Se cobra la revisión cuando el cliente no aprueba? Propuesta: no, salvo
   que se marque en el trabajo.
 - Los días de los recordatorios. Propuesta:
