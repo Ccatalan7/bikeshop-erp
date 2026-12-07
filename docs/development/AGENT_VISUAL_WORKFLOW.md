@@ -161,6 +161,10 @@ Se borró en el acto y no se usó. La regla:
   es contenido privado que se coló en el contexto.
 - Para verificar la app, el camino es `shot` (va por el VM service y **no puede**
   capturar otra aplicación), con la app traída al frente primero.
+- Si `shot` responde `Connection refused`, la app quedó sin VM: es un huérfano.
+  No se prueba `window`. El 2026-12-06 se hizo así, y devolvió la ventana de
+  Claude con la conversación del dueño. Al huérfano se le cierra la ventana
+  (§1; ese día `quit` no bastó) y se arranca la sesión.
 
 ### Traer la app al frente: `open -a`, no `set frontmost`
 
