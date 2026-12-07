@@ -35,6 +35,42 @@ Medido con la misma pregunta en la app: la respuesta abre con «Tienes 17
 trabajos abiertos, ninguno urgente, y 12 están esperando que el cliente
 apruebe», agrupa en cinco líneas y muestra sólo las dos tarjetas que nombra.
 
+**Corregido la misma tarde: esas cifras eran falsas.** «donde chucha hay 17
+trabajos weon? la tabla que mas usamos nosotros, es la tabla de trabajos
+activos… y menos 12 con aprobacion pendiente» — el dueño. Su tabla mostraba
+14. El resumen (`assistant_get_business_snapshot_v1`) contaba con una regla
+propia: sin fecha de término ni de entrega y por nombre de estado. Así:
+- contaba dos trabajos de prueba;
+- dejaba fuera los terminados que esperan retiro y los entregados sin pagar;
+- su «esperando aprobación» era `requires_approval` sin
+  `approved_by_customer`, que el taller nunca marca: casi todo presupuesto.
+
+El costo: una respuesta que se veía mejor y decía algo falso, dada por buena
+sin compararla con la pantalla que el dueño usa.
+
+- `workshop_active_jobs_internal_v1` (`20261206234000`) es
+  `isMechanicJobOperationallyActive` en SQL, con lo que la franja de la tabla
+  necesita. `supabase/tests/ai_assistant_business_snapshot.sql` fija cada
+  rama; si la regla de la app cambia, cambia ahí en la misma tarea (R-24 de
+  `AGENT_ROOT_FIX_PLAN.md`).
+- `assistant_get_business_snapshot_v2` trae la franja de la tabla —activos,
+  bicicletas, ítems, garantías, presupuestos, cotizaciones, ventas; total,
+  pagado, por cobrar, presupuestado y cotizado— y ya no trae «esperando
+  aprobación». Cada fuente trae sólo sus cifras: antes las tres llevaban las
+  mismas claves rellenas con null. La plata llega sólo con `ai.read.sales`.
+  La v1 se borró en `20261206235000`.
+- `search_workshop_jobs` acepta `status: active`, exactamente la tabla; el
+  modelo lo usa para «activos», «abiertos» o «en el taller».
+- `list_attention_items` elige lo atrasado o del día entre esos mismos
+  trabajos (`20261206234500`): tenía la misma regla propia del resumen viejo.
+
+Ensayado en producción con el usuario del dueño: 14 activos, 12 bicicletas,
+8 presupuestos y 2 cotizaciones, y la plata igual a la franja.
+
+**La regla que queda:** una cifra que el dueño también ve en una pantalla se
+calcula con la regla de esa pantalla y se compara, cifra por cifra, con lo
+que ella muestra antes de darla por buena.
+
 ## Resultado buscado
 
 El Asistente IA de Viñabike debe resolver trabajo operativo real usando las

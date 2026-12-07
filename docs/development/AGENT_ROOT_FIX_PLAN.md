@@ -416,6 +416,20 @@ cada pago y el gasto): el mismo comando debe borrar el gasto entero. Toca la
 contabilidad: se prueba igual que R-21. (2026-12-06: tres gastos borrados
 y recreados habían dejado su asiento vivo; reversados en 20261206160000.)
 
+**R-24 · «Trabajos activos» vive en dos copias: la app y la base
+(2026-12-06).** La tabla de trabajos decide qué trabajo está activo en Dart
+(`isMechanicJobOperationallyActive`). El asistente contaba con una tercera
+regla propia en SQL y le dijo al dueño 17 trabajos «abiertos» con 14 en su
+tabla, y su lista de «atención» usaba la misma regla. Arreglado ese día:
+el resumen, la búsqueda y la lista de atención del asistente cuentan con
+`workshop_active_jobs_internal_v1`, la misma regla escrita en SQL, fijada caso
+por caso por `supabase/tests/ai_assistant_business_snapshot.sql`. Quedan dos
+copias que una persona tiene que cambiar juntas. Arreglo de raíz: que la
+tabla, la bandeja de tareas y el selector de trabajos pidan la lista de
+activos a la base y la regla de Dart desaparezca. Toca la carga de la tabla,
+que hoy trae todos los trabajos y filtra en la app: va junto con la carga de
+listas de este registro. No es brusco si sale detrás de una versión.
+
 ### Cerrado
 
 - 2026-12-06 · R-07: Realtime decodificaba los cambios de 21 tablas cada

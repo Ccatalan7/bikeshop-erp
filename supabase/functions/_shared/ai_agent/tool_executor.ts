@@ -295,22 +295,11 @@ const toolContracts = {
     fields: ["source", "reason", "title", "detail", "priorityRank", "dueAt"],
   },
   get_business_snapshot: {
-    rpc: "assistant_get_business_snapshot_v1",
+    rpc: "assistant_get_business_snapshot_v2",
     parameters: (args: JsonObject) => ({ p_horizon: args.horizon }),
-    fields: [
-      "source",
-      "sourceStatus",
-      "horizon",
-      "openCount",
-      "overdueCount",
-      "dueInHorizonCount",
-      "urgentCount",
-      "awaitingApprovalCount",
-      "assignedToMeCount",
-      "trackedItemCount",
-      "lowStockCount",
-      "outOfStockCount",
-    ],
+    // Cada fuente trae sus propias claves: las valida
+    // validateBusinessSnapshotEnvelope, no la lista común.
+    fields: [],
     maxItems: 3,
   },
   search_workshop_jobs: {
@@ -764,6 +753,8 @@ export function createSupabaseAgentToolExecutor(
           : requestedLimit ?? ("maxItems" in contract ? contract.maxItems : 10);
         const result = call.name === "analyze_cash_and_receivables"
           ? validateCashAndReceivablesEnvelope(value, authority, call.arguments)
+          : call.name === "get_business_snapshot"
+          ? validateBusinessSnapshotEnvelope(value, authority, call.arguments)
           : call.name === "build_purchase_scenarios"
           ? validatePurchaseScenarioEnvelope(value, authority, call.arguments)
           : call.name === "prepare_supply_request"
@@ -779,7 +770,6 @@ export function createSupabaseAgentToolExecutor(
             call.name === "inspect_inventory_schema",
             call.name === "prepare_problem_report" ? ["evidence"] : [],
           );
-        if (call.name === "get_business_snapshot") validateBusinessSnapshot(result, call.arguments);
         const normalized = call.name === "search_inventory"
           ? inventorySearchWithoutDroppedFilter(result, call.arguments)
           : result;
@@ -1894,7 +1884,7 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
       !["any", "today", "tomorrow", "week", "overdue"].includes(String(parameters.p_horizon)) ||
       !["any", "urgent", "high", "normal", "low"].includes(String(parameters.p_priority)) ||
       (toolName === "search_workshop_jobs" &&
-        !["any", "open", "completed", "delivered", "cancelled"].includes(
+        !["any", "active", "open", "completed", "delivered", "cancelled"].includes(
           String(parameters.p_status),
         )) ||
       (toolName === "search_tasks" &&
@@ -2332,69 +2322,92 @@ function sameTechnicalPredicates(actual: unknown, expected: unknown): boolean {
   });
 }
 
-const snapshotMetricFields = [
-  "openCount",
-  "overdueCount",
-  "dueInHorizonCount",
-  "urgentCount",
-  "awaitingApprovalCount",
-  "assignedToMeCount",
-  "trackedItemCount",
-  "lowStockCount",
-  "outOfStockCount",
+/// **El resumen del negocio: cada fuente con sus propias cifras.**
+///
+/// El taller cuenta como la tabla «Trabajos activos» del ERP y trae su misma
+/// franja (assistant_get_business_snapshot_v2). Antes las tres fuentes traían
+/// las mismas claves rellenas con null y el taller contaba con otra regla: el
+/// 2026-12-06 el asistente le dijo al dueño 17 «abiertos» y 12 «esperando
+/// aprobación» con 14 en su tabla («donde chucha hay 17 trabajos weon?»).
+///
+/// La plata del taller (total, pagado, por cobrar, presupuestado y cotizado)
+/// llega sólo a quien puede ver ventas; para los demás viene en null.
+const snapshotCountFields = {
+  workshop_jobs: [
+    "activeCount",
+    "bicycleCount",
+    "itemCount",
+    "warrantyCount",
+    "budgetCount",
+    "quotationCount",
+    "saleCount",
+    "overdueCount",
+    "dueInHorizonCount",
+    "urgentCount",
+  ],
+  tasks: ["openCount", "overdueCount", "dueInHorizonCount", "urgentCount", "assignedToMeCount"],
+  inventory: ["trackedItemCount", "lowStockCount", "outOfStockCount"],
+} as const;
+
+const snapshotWorkshopMoneyFields = [
+  "totalAmount",
+  "paidAmount",
+  "outstandingAmount",
+  "budgetAmount",
+  "quotationAmount",
 ] as const;
 
-function validateBusinessSnapshot(result: AgentToolResultEnvelope, args: JsonObject): void {
+function validateBusinessSnapshotEnvelope(
+  value: unknown,
+  authority: AgentAuthority,
+  args: JsonObject,
+): AgentToolResultEnvelope {
+  const envelope = validateEnvelopeBase(value, authority, 3);
+  const sources = Object.keys(snapshotCountFields) as Array<keyof typeof snapshotCountFields>;
   if (
-    result.status !== "success" || result.resultCount !== 3 || result.items.length !== 3 ||
-    result.hasMore ||
-    JSON.stringify(result.items.map((item) => item.source)) !==
-      JSON.stringify(["workshop_jobs", "tasks", "inventory"])
+    envelope.status !== "success" || envelope.items.length !== 3 || envelope.hasMore ||
+    envelope.items.some((item, index) => !isRecord(item) || item.source !== sources[index])
   ) throw new Error("invalid business snapshot");
-  for (const item of result.items) {
+  const seesMoney = authority.capabilities.includes("ai.read.sales");
+  for (const item of envelope.items) {
+    const source = item.source as keyof typeof snapshotCountFields;
+    const counts: readonly string[] = snapshotCountFields[source];
+    const money: readonly string[] = source === "workshop_jobs" ? snapshotWorkshopMoneyFields : [];
     if (
+      !hasExactKeys(item, ["source", "sourceStatus", "horizon", ...counts, ...money]) ||
       item.horizon !== args.horizon ||
       !["success", "verifiedEmpty", "unavailable"].includes(String(item.sourceStatus))
     ) throw new Error("invalid business snapshot");
-    for (const field of snapshotMetricFields) {
-      const value = item[field];
-      if (value !== null && (!Number.isSafeInteger(value) || (value as number) < 0)) {
-        throw new Error("invalid business snapshot");
-      }
-      if (item.sourceStatus === "unavailable" && value !== null) {
+    if (item.sourceStatus === "unavailable") {
+      if ([...counts, ...money].some((field) => item[field] !== null)) {
         throw new Error("invalid unavailable snapshot");
       }
+      continue;
     }
-    const numericFields = item.source === "workshop_jobs"
-      ? new Set([
-        "openCount",
-        "overdueCount",
-        "dueInHorizonCount",
-        "urgentCount",
-        "awaitingApprovalCount",
-      ])
-      : item.source === "tasks"
-      ? new Set([
-        "openCount",
-        "overdueCount",
-        "dueInHorizonCount",
-        "urgentCount",
-        "assignedToMeCount",
-      ])
-      : new Set(["trackedItemCount", "lowStockCount", "outOfStockCount"]);
-    if (
-      item.sourceStatus !== "unavailable" &&
-      snapshotMetricFields.some((field) => numericFields.has(field) !== (item[field] !== null))
-    ) throw new Error("invalid snapshot projection");
+    for (const field of counts) {
+      const count = item[field];
+      if (!Number.isSafeInteger(count) || (count as number) < 0) {
+        throw new Error("invalid business snapshot");
+      }
+    }
+    for (const field of money) {
+      const amount = item[field];
+      if (
+        seesMoney
+          ? !Number.isSafeInteger(amount) || (amount as number) < 0
+          : amount !== null
+      ) throw new Error("invalid snapshot money");
+    }
     if (
       item.sourceStatus === "verifiedEmpty" &&
-      [...numericFields].some((field) => item[field] !== 0)
+      [...counts, ...(seesMoney ? money : [])].some((field) => item[field] !== 0)
     ) throw new Error("invalid verified-empty snapshot");
-    const primaryCount = item.source === "inventory" ? item.trackedItemCount : item.openCount;
-    if (item.sourceStatus === "success" && (typeof primaryCount !== "number" || primaryCount < 1)) {
+    const primaryCount = item[counts[0]];
+    if (item.sourceStatus === "success" && (primaryCount as number) < 1) {
       throw new Error("invalid successful snapshot");
     }
   }
+  return envelope;
 }
 
 /// **Un filtro que la fuente dejó caer significa cero, no una caída.**
