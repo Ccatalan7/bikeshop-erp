@@ -1219,7 +1219,13 @@ const conversationsSchema: StrictJsonSchema = {
 };
 
 const workshopQuerySchema: StrictJsonSchema = filteredSearchSchema({
-  status: ["any", "open", "completed", "delivered", "cancelled"],
+  status: ["any", "active", "open", "completed", "delivered", "cancelled"],
+  // «active» es la tabla «Trabajos activos» del ERP, la que más usa el taller
+  // (dueño, 2026-12-06). Los demás separan por etapa e incluyen lo que esa
+  // tabla no muestra: open dejaba fuera los terminados que esperan retiro y
+  // los entregados sin pagar, y contaba los de prueba.
+  statusDescription:
+    "active = exactamente los trabajos de la tabla «Trabajos activos» del ERP: lo que el dueño llama trabajos activos, abiertos, pendientes o en el taller. Úsalo salvo que pida una etapa. open, completed, delivered y cancelled separan por etapa e incluyen trabajos que esa tabla no muestra.",
   includeAssignee: false,
 });
 
@@ -1390,7 +1396,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "get_business_snapshot",
-      "Resume métricas operacionales de taller, tareas e inventario para hoy, mañana o los próximos siete días.",
+      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount). La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Para «cuántos trabajos hay» o «resumen de los trabajos» da esas cifras tal como vienen; nunca cuentes trabajos por tu cuenta.",
       businessSnapshotSchema,
       operationalRead,
     ),
@@ -1545,6 +1551,7 @@ function closedSearchSchema(extra: Readonly<Record<string, readonly string[]>>):
 
 function filteredSearchSchema(options: {
   status: readonly string[];
+  statusDescription?: string;
   includeAssignee: boolean;
 }): StrictJsonSchema {
   const properties: Record<string, StrictJsonSchema> = {
@@ -1562,7 +1569,7 @@ function filteredSearchSchema(options: {
     status: {
       type: "string",
       enum: options.status,
-      description: "Estado cerrado del registro.",
+      description: options.statusDescription ?? "Estado cerrado del registro.",
     },
     priority: {
       type: "string",

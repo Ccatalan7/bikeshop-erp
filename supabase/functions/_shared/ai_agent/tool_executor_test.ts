@@ -45,52 +45,63 @@ function envelope(items: JsonObject[] = []) {
   };
 }
 
+/// Las tres fuentes del resumen, vacías salvo lo que se pise.
+function businessSnapshotItems(
+  horizon: string,
+  workshop: JsonObject,
+  { money = true }: { money?: boolean } = {},
+): JsonObject[] {
+  const amount = money ? 0 : null;
+  return [
+    {
+      source: "workshop_jobs",
+      sourceStatus: "verifiedEmpty",
+      horizon,
+      activeCount: 0,
+      bicycleCount: 0,
+      itemCount: 0,
+      warrantyCount: 0,
+      budgetCount: 0,
+      quotationCount: 0,
+      saleCount: 0,
+      totalAmount: amount,
+      paidAmount: amount,
+      outstandingAmount: amount,
+      budgetAmount: amount,
+      quotationAmount: amount,
+      overdueCount: 0,
+      dueInHorizonCount: 0,
+      urgentCount: 0,
+      ...workshop,
+    },
+    {
+      source: "tasks",
+      sourceStatus: "verifiedEmpty",
+      horizon,
+      openCount: 0,
+      overdueCount: 0,
+      dueInHorizonCount: 0,
+      urgentCount: 0,
+      assignedToMeCount: 0,
+    },
+    {
+      source: "inventory",
+      sourceStatus: "verifiedEmpty",
+      horizon,
+      trackedItemCount: 0,
+      lowStockCount: 0,
+      outOfStockCount: 0,
+    },
+  ];
+}
+
 Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async () => {
   const calls: Array<{ name: string; parameters: JsonObject }> = [];
   const client: AgentRpcClient = {
     rpc(name, parameters) {
       calls.push({ name, parameters });
-      if (name === "assistant_get_business_snapshot_v1") {
-        const base = {
-          sourceStatus: "verifiedEmpty",
-          horizon: "next_7_days",
-          openCount: null,
-          overdueCount: null,
-          dueInHorizonCount: null,
-          urgentCount: null,
-          awaitingApprovalCount: null,
-          assignedToMeCount: null,
-          trackedItemCount: null,
-          lowStockCount: null,
-          outOfStockCount: null,
-        };
-        return Promise.resolve(envelope([
-          {
-            ...base,
-            source: "workshop_jobs",
-            openCount: 0,
-            overdueCount: 0,
-            dueInHorizonCount: 0,
-            urgentCount: 0,
-            awaitingApprovalCount: 0,
-          },
-          {
-            ...base,
-            source: "tasks",
-            openCount: 0,
-            overdueCount: 0,
-            dueInHorizonCount: 0,
-            urgentCount: 0,
-            assignedToMeCount: 0,
-          },
-          {
-            ...base,
-            source: "inventory",
-            trackedItemCount: 0,
-            lowStockCount: 0,
-            outOfStockCount: 0,
-          },
-        ]));
+      if (name === "assistant_get_business_snapshot_v2") {
+        return Promise.resolve(envelope(businessSnapshotItems("next_7_days", {})));
       }
       if (name === "assistant_analyze_cash_and_receivables_v2") {
         return Promise.resolve(envelope([{
@@ -202,7 +213,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   assertEquals(calls.map((call) => call.name), [
     "assistant_search_inventory_v7",
     "assistant_list_attention_items_v1",
-    "assistant_get_business_snapshot_v1",
+    "assistant_get_business_snapshot_v2",
     "assistant_query_workshop_jobs_v3",
     "assistant_query_tasks_v2",
     "assistant_search_customers_v1",
@@ -3371,4 +3382,141 @@ Deno.test("prepare_problem_report carries the server's report context and measur
   }, authority, new AbortController().signal, { ...context, reportContext });
   assertEquals(tooLong.succeeded, false, "60 characters with accents can pass 64 bytes: refused");
   assertEquals(captured, null, "the oversized draft never reaches the database");
+});
+
+// El dueño, 2026-12-06: «donde chucha hay 17 trabajos weon? la tabla que mas
+// usamos nosotros, es la tabla de trabajos activos». El resumen del taller trae
+// la franja de esa tabla y nada que el taller no use («esperando aprobación»).
+const tableStrip: JsonObject = {
+  sourceStatus: "success",
+  activeCount: 14,
+  bicycleCount: 12,
+  budgetCount: 8,
+  quotationCount: 2,
+  totalAmount: 128000,
+  paidAmount: 42000,
+  outstandingAmount: 86000,
+  budgetAmount: 272000,
+  quotationAmount: 140000,
+};
+
+async function runSnapshot(
+  items: JsonObject[],
+  caller: AgentAuthority = authority,
+) {
+  const executor = createSupabaseAgentToolExecutor({
+    rpc: (name) => {
+      assertEquals(name, "assistant_get_business_snapshot_v2", "snapshot reads the table rule");
+      return Promise.resolve({ ...envelope(items), status: "success" });
+    },
+  });
+  return await executor.execute(
+    { id: "1", name: "get_business_snapshot", arguments: { horizon: "today" } },
+    caller,
+    new AbortController().signal,
+  );
+}
+
+Deno.test("business snapshot hands the model the jobs table strip as is", async () => {
+  const execution = await runSnapshot(businessSnapshotItems("today", tableStrip));
+  assertEquals(execution.succeeded, true, "the table strip is a valid snapshot");
+  const workshop = JSON.parse(execution.outputText).items[0];
+  assertEquals(
+    [workshop.activeCount, workshop.bicycleCount, workshop.budgetCount, workshop.quotationCount],
+    [14, 12, 8, 2],
+    "counts arrive exactly as the table shows them",
+  );
+  assertEquals(workshop.outstandingAmount, 86000, "por cobrar arrives as is");
+  assertEquals(
+    execution.outputText.includes("awaitingApproval"),
+    false,
+    "nothing the shop does not track",
+  );
+  assertEquals(execution.outputText.includes("openCount\":14"), false, "no second job count");
+});
+
+Deno.test("business snapshot rejects the old shape padded with nulls", async () => {
+  const [workshop, tasks, inventory] = businessSnapshotItems("today", tableStrip);
+  const execution = await runSnapshot([
+    { ...workshop, awaitingApprovalCount: 12 },
+    tasks,
+    inventory,
+  ]);
+  assertEquals(execution.succeeded, false, "an extra workshop key is never trusted");
+  assertEquals(execution.failureCode, "tool_source_unavailable", "failure code is closed");
+});
+
+Deno.test("business snapshot money follows the caller's sales capability", async () => {
+  const mechanic: AgentAuthority = {
+    ...authority,
+    role: "mechanic",
+    capabilities: ["ai.read.operational"],
+  };
+  const withoutMoney = businessSnapshotItems("today", {
+    ...tableStrip,
+    totalAmount: null,
+    paidAmount: null,
+    outstandingAmount: null,
+    budgetAmount: null,
+    quotationAmount: null,
+  }, { money: false });
+  assertEquals(
+    (await runSnapshot(withoutMoney, mechanic)).succeeded,
+    true,
+    "a caller without sales gets counts only",
+  );
+  assertEquals(
+    (await runSnapshot(businessSnapshotItems("today", tableStrip), mechanic)).succeeded,
+    false,
+    "money never reaches a caller without sales",
+  );
+  assertEquals(
+    (await runSnapshot(withoutMoney)).succeeded,
+    false,
+    "a sales caller never gets a snapshot silently missing its money",
+  );
+});
+
+Deno.test("workshop job search accepts the jobs table scope", async () => {
+  const calls: JsonObject[] = [];
+  const executor = createSupabaseAgentToolExecutor({
+    rpc: (_name, parameters) => {
+      calls.push(parameters);
+      return Promise.resolve(envelope());
+    },
+  });
+  const execution = await executor.execute(
+    {
+      id: "1",
+      name: "search_workshop_jobs",
+      arguments: { query: null, horizon: "any", status: "active", priority: "any", limit: 10 },
+    },
+    authority,
+    new AbortController().signal,
+  );
+  assertEquals(execution.succeeded, true, "active is a closed status");
+  assertEquals(calls[0].p_status, "active", "the table scope reaches the database");
+  const registry = createDefaultAgentToolRegistry();
+  const search = registry.advertisedFor(authority)
+    .find((tool) => tool.name === "search_workshop_jobs");
+  const status = search?.parameters.properties?.status;
+  if (!status) throw new Error("search_workshop_jobs has a status");
+  assertEquals(status.enum?.includes("active"), true, "the model can ask for it");
+  assertEquals(
+    String(status.description).includes("Trabajos activos"),
+    true,
+    "the model knows active is the table",
+  );
+});
+
+// 2026-12-06: con la franja correcta, el asistente dijo «Ventas: total
+// $128.000, pagado $42.000 y por cobrar $86.000». En la tabla eso es Total,
+// Pagado y Por cobrar de los trabajos; «ventas» son otra cosa.
+Deno.test("the snapshot names the table's money with the table's words", () => {
+  const snapshot = createDefaultAgentToolRegistry().advertisedFor(authority)
+    .find((tool) => tool.name === "get_business_snapshot");
+  const description = String(snapshot?.description);
+  for (const words of ["Trabajos activos", "Total, Pagado y Por cobrar", "no son ventas"]) {
+    assertEquals(description.includes(words), true, `the description says «${words}»`);
+  }
 });
