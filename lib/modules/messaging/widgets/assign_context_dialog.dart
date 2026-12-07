@@ -916,8 +916,6 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   }
 
   bool _jobMatchesStatusFilter(MechanicJob job, String statusFilter) {
-    final isInvoiced = _isJobInvoicedEffective(job);
-    final isPaid = _isJobPaidEffective(job);
     final isDelivered = _isJobDelivered(job);
     final isFinishedWarranty = _isFinishedWarrantyJob(job);
     final jobPhase = _jobPhase(job);
@@ -940,7 +938,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
       case 'warranty_completed':
         return isFinishedWarranty;
       case 'unpaid':
-        return isInvoiced && !isPaid;
+        return isMechanicJobAwaitingPayment(job, invoice: _invoiceForJob(job));
       case 'all':
       default:
         return true;

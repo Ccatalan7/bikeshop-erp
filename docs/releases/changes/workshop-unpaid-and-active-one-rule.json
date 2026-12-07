@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "workshop",
+  "id": "workshop-unpaid-and-active-one-rule",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "«Sin pagar» y «Por cobrar» muestran sólo lo que se debe",
+  "summary": "En Trabajos, «Sin pagar» deja de listar trabajos anulados y garantías en $0, y «Por cobrar» suma sólo el saldo de cada trabajo; el asistente cuenta los trabajos activos igual que la tabla.",
+  "items": [
+    "El filtro «Sin pagar» de Trabajos muestra sólo los trabajos que todavía le deben algo al taller: ya no aparecen los trabajos anulados ni las garantías en $0.",
+    "«Por cobrar» en los totales de Trabajos y en la tarjeta del teléfono es la suma de lo que debe cada trabajo: un trabajo anulado no suma y un pago de más en un trabajo no descuenta la deuda de otro.",
+    "El resumen de «trabajos activos» del asistente y el filtro «Activos» al asignar una conversación a un trabajo cuentan los mismos trabajos que la tabla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart",
+      "sha256": "74726132a82b3138b6d42a6bc8c7b066f92118e789b0fedf7bcc16818560d082"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "b3eb3a9a5821383b6516d67c426f415a83bc1328a9f0d6f5ae10d10057842f8e"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/assign_context_dialog.dart",
+      "sha256": "2be113797d0fb620cbbd384b6bb7faea70fc5098b05409199cfd21264ec91921"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "db5f53ed2af010634c4db937612aeea81aaf9f1c1f71fde4fefdcd8f701ab9d0"
+    }
+  ]
+}
