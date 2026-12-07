@@ -1810,6 +1810,7 @@ On macOS, it is generally safe to clear these when space is tight, with the trad
 - unavailable or erased simulator data through `xcrun simctl delete unavailable` or `xcrun simctl erase all`
 - CocoaPods, Homebrew, npm, pub, pip, and Gradle caches
 - editor workspace caches such as VS Code/Cursor/Antigravity `workspaceStorage`, `CachedData`, `Cache`, `Code Cache`, old logs, and crash reports
+- `~/Library/Caches/Codex`, the Codex app's browser cache: the owner uses only Claude since 2026-12-06 (1.2 GB that day). The `ChatGPT for Chrome` host that runs from `~/.codex/plugins` is a separate Chrome extension; leave it.
 - downloaded installers in `~/Downloads` such as old `.dmg`, `.pkg`, `.zip`, and app installer files
 - unused Docker images through normal prune commands
 - agent probe artifacts in `/private/tmp`, especially `vinabike-*` PDFs, build
