@@ -4656,6 +4656,34 @@ entiende qué se acordó, después mira qué dice el ERP sobre eso, y sólo si
 falta, lo deja. Cada acción lleva `payload.erp`: el dato del ERP que demuestra
 que sigue pendiente, y la app lo muestra como «En el ERP: …».
 
+### Las etapas de los estados (20261207070000)
+
+Es el primer bloque del plan del ciclo del trabajo
+(`docs/architecture/ciclo-del-trabajo-por-etapas.md`). Los estados son de los
+coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
+`job_statuses.stage`:
+
+| Etapa | Valor | Estados |
+|---|---|---|
+| Recepción | `recepcion` | Pendiente, Diagnóstico, Garantía, Desglosar |
+| Con el cliente | `con_cliente` | Presupuesto, Contactar, Esperando Aprobación |
+| En el taller | `taller` | COMENZAR, En Curso, En Pausa, REPUESTOS, Probado |
+| Para retirar | `para_retirar` | Terminado, Retiro sin servicio |
+| Cerrado | `cerrado` | Entregado, Cancelado |
+
+- `job_status_default_stage(code)` es el mapa por código. El disparador
+  `trg_job_statuses_default_stage` se lo pone a un estado nuevo que no trae
+  etapa. Un código desconocido queda sin etapa, y sin etapa nada frena.
+- La vista `mechanic_job_stage_moves` (`security_invoker`) clasifica cada
+  fila de `mechanic_job_status_transitions` con
+  `job_stage_move_kind`: `inicio`, `libre`, `adelante`, `atras`,
+  `cancelacion`, `reapertura` o `sin_etapa`. Todavía nada la lee para
+  decidir: es la medida en sombra. En los 90 días hasta el 2026-12-07 contó
+  647 cambios: 487 hacia adelante, 117 libres, 21 hacia atrás, 5 reaperturas y
+  17 cancelaciones.
+- La etapa se lee del estado de hoy, no del momento del cambio. Congelarla en
+  el registro, como la fase y las marcas, es el bloque B4.1.
+
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
 - Con el sí del cliente, el equipo **mueve el trabajo al estado de partida**

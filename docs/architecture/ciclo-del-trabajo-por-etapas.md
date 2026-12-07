@@ -1,0 +1,218 @@
+# Plan del ciclo del trabajo, por etapas
+
+Estado: activo, desde el 2026-12-06.
+Diseño: lienzo de Claude Design «Ciclo del trabajo, rediseñado» y recorrido
+«Del mesón a la entrega».
+Raíz: R-25, R-26 y R-27 de `docs/development/AGENT_ROOT_FIX_PLAN.md`.
+Arquitectura del taller: `BIKE_WORKSHOP_MASTER_SCHEMA.md`.
+
+El dueño pidió rediseñar entero el ciclo del trabajo, no parcharlo. Lo pidió
+«conectado al lado contable… al lado de trabajo… al lado de diagnóstico de las
+bicicletas». Este archivo es el plan escrito y el registro de su ejecución.
+Al cerrar una ronda se anota aquí qué quedó probado y cuál es el primer bloque
+pendiente. Una corrección puntual no crea otro plan: se verifica y el trabajo
+vuelve aquí.
+
+## 1. Cuando esté terminado
+
+- La aprobación del cliente es un solo hecho, con su prueba: quién, cuándo,
+  por dónde y por cuánto. La escriben igual:
+  - el botón de WhatsApp;
+  - un «aceptado» escrito;
+  - el mesón;
+  - el teléfono;
+  - la autorización del taller.
+- Aprobar no congela nada. Un cambio después de la aprobación muestra
+  «Aprobado · Actual · diferencia». Quien atiende elige «Pedir aprobación»,
+  «Notificar» o «Registrar aprobación»; no hay monto fijo.
+- Los 16 estados de los coworkers se quedan, ordenados en cinco etapas:
+  - Recepción;
+  - Con el cliente;
+  - En el taller;
+  - Para retirar;
+  - Cerrado.
+
+  Dentro de una etapa se mueven libres. Para pasar adelante, una puerta hace
+  lo que corresponde. Para volver atrás entre etapas se pide un motivo, que
+  queda anotado.
+- Terminado confirma la factura: salen del stock los repuestos y queda el
+  asiento. Cancelado la anula con su reverso. Entregado deja pagado o escrito
+  lo que se debe.
+- El chat de WhatsApp muestra el trabajo del que se habla y cambia su estado
+  ahí mismo. Lo que pasa en el trabajo queda como una línea en la
+  conversación.
+- Los avisos salen solos en cada etapa, con botones que usan el mismo comando
+  que el ERP.
+
+## 2. Reglas de ejecución
+
+- **Riguroso, nunca rígido** (`CLAUDE.md`). Ninguna regla detiene un trabajo:
+  avisa y ofrece el arreglo en un toque. Una regla nueva:
+  - nunca deshace lo escrito;
+  - nunca esconde datos;
+  - parte en sombra;
+  - tiene un interruptor que la apaga sin publicar la app.
+
+  El único candado es el documento contable confirmado.
+- **Los estados son de los coworkers.** No se borran ni se renombran.
+  Desglosar se oculta (nadie lo usa desde agosto).
+- **Cambio mínimo en lo que usan hoy.** La tabla, el formulario y el chat
+  cambian sólo en lo numerado del lienzo. La pantalla habla con etiquetas,
+  cifras y estados.
+- **Lo contable se prueba antes:**
+  - se ensaya en `begin … rollback` contra producción;
+  - se cuadra antes y después;
+  - lo mal hecho se corrige con su reverso, nunca borrándolo.
+- **Horario.** Un cambio que se nota en el taller se aplica fuera del horario
+  en Chile: lunes a viernes de 10:30 a 19:00 y sábado de 10:30 a 15:30.
+- **Lo que pide la palabra del dueño:**
+  - publicar la app;
+  - enviar plantillas nuevas de WhatsApp a Meta;
+  - las decisiones de la sección 5.
+- **Cada bloque cierra completo:**
+  - prueba pgTAP o de Dart;
+  - migración con su `--verify` y read-back en producción;
+  - Master Schema al día y, si cambia una pantalla,
+    `canonical-ui-surfaces.md` y su registro de cambios.
+
+## 3. Etapas y bloques
+
+### Etapa 0 · Las etapas por dentro (nada visible)
+
+- **B0.1 La etapa de cada estado.** Columna `job_statuses.stage`, llenada
+  por el código del estado en todos los talleres. Un estado nuevo con código
+  conocido la recibe solo; uno desconocido queda sin etapa y nunca se frena.
+  Además, la vista `mechanic_job_stage_moves` clasifica cada cambio del
+  registro: inicio, libre, adelante, atrás, cancelación o reapertura.
+- **B0.2 La sombra.** Lectura semanal de esa vista: qué cambios habrían
+  pedido motivo, y qué trabajos entraron al taller sin aprobación. Es la
+  medida antes de mostrar cualquier regla.
+
+Pasa si la vista cuenta lo mismo que el registro, cambio por cambio.
+
+### Etapa 1 · La aprobación en un solo lugar (R-25)
+
+- **B1.1 El hecho y su comando.** Es aditivo:
+  - tabla `mechanic_job_approvals`, con canal, monto, foto de las líneas,
+    prueba (mensaje o nota de Claude) y quien la registró;
+  - comando `register_mechanic_job_approval_v1`;
+  - lectura del estado de aprobación;
+  - relleno desde el historial y los eventos del botón.
+- **B1.2 Todos los caminos escriben por el comando:**
+  - el botón de WhatsApp;
+  - la nota de Claude (`quote_approval`);
+  - el enlace del cliente;
+  - el mesón.
+
+  El evento `approved` del historial lo escribe sólo el comando.
+- **B1.3 Aprobar deja de congelar.** Los guardias de líneas y bicis dejan de
+  mirar `quotation_status = approved`. Queda el candado de la factura
+  confirmada. Sin «Reabrir y agregar».
+- **B1.4 En la app:**
+  - la tarjeta «Aprobación» del formulario;
+  - el bloque «Sin aprobación · Registrar aprobación ▾» del menú de estado,
+    con en persona, por teléfono y autorización del taller.
+
+  Se publica con la palabra del dueño.
+
+Pasa si cada aprobación de la semana aparece una sola vez y en todos lados
+igual.
+
+### Etapa 2 · El chat con el trabajo (R-27)
+
+- **B2.1** La lectura de los trabajos abiertos de una conversación, desde
+  `conversation_contexts`. El nombre del vínculo se lee del trabajo, no de la
+  página cargada: así deja de verse «Trabajo ce919e58».
+- **B2.2** La franja:
+  - número;
+  - estado con el menú de la tabla;
+  - aprobado y saldo;
+  - una acción según la etapa.
+
+  Además, el menú del chat con cuatro acciones.
+- **B2.3** Los hechos del trabajo como líneas en la conversación:
+  presupuesto enviado, aprobado y estado.
+
+Pasa si quien lee el chat sabe el estado y lo aprobado sin abrir otra
+pantalla.
+
+### Etapa 3 · Los cambios después de la aprobación
+
+- **B3.1** El estado de aprobación de cada línea (aprobada, por aprobar, «no
+  aceptó») y la foto de lo aprobado.
+- **B3.2** La barra «Aprobado · Actual · diferencia» con sus tres acciones.
+  El botón lleno es el último usado con ese cliente.
+- **B3.3** Dos plantillas nuevas para Meta: pedir aprobación de un cambio y
+  notificar un cambio. Las aprueba el dueño.
+- **B3.4** Los repuestos apartados siguen a las líneas: un reemplazo suelta
+  el anterior y aparta el nuevo.
+
+Pasa si cada cambio de la semana queda con su decisión y su prueba, sin
+reabrir nada.
+
+### Etapa 4 · Los estados por etapas
+
+- **B4.1** Una semana en sombra con lo de B0.2, y con interruptor. El
+  registro congela también la etapa de cada cambio.
+- **B4.2** En la tabla, el formulario y el teléfono:
+  - el menú agrupado por etapa;
+  - el motivo en un toque al volver;
+  - «Deshacer» por unos minutos;
+  - reabrir con motivo y aviso al dueño;
+  - la columna Etapa;
+  - Desglosar oculto.
+- **B4.3** La cola «Revisar», con los trabajos que hoy no calzan con su
+  etapa, uno por uno.
+
+Pasa si ningún trabajo nuevo queda en un estado imposible, y cuando la cola
+queda vacía.
+
+### Etapa 5 · Las puertas contables (R-26)
+
+- **B5.1** Terminado confirma la factura. Si algo no cuadra, pasa igual y la
+  factura queda en «Revisar».
+- **B5.2** Las otras puertas:
+  - Cancelado anula con su reverso;
+  - Entregado deja pagado o escrito lo que se debe;
+  - la bici se mueve sólo con «Recibir» y «La vinieron a buscar».
+- **B5.3** Un solo nombre por estado de factura. Sale el código muerto de los
+  disparadores.
+
+Pasa si los cuadres dan igual antes y después, y si ningún trabajo terminado
+queda sin factura fuera de «Revisar».
+
+### Etapa 6 · Lo automático
+
+- **B6.1** «Lista para retiro» al pasar a Terminado (hoy sale en Probado), y
+  «Puede retirarla» en Retiro sin servicio.
+- **B6.2** Los recordatorios: presupuesto sin respuesta y bici sin retirar.
+- **B6.3** «Sin celular» en Recepción: en 30 días no salieron 27 avisos por
+  eso.
+- **B6.4** La pausa y la vuelta por repuesto, y el diagnóstico desde las
+  líneas.
+
+Pasa si nadie tiene que acordarse de avisar ni de recordar.
+
+## 4. Registro
+
+Primer bloque pendiente: **B1.1**. B0.2 se cierra junto con él, porque
+saber qué trabajo entró al taller sin aprobación necesita el hecho de la
+aprobación.
+
+- 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
+  con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
+  días hasta ese día contaron 647 cambios: 487 hacia adelante, 117 libres,
+  21 hacia atrás, 5 reaperturas y 17 cancelaciones.
+
+## 5. Decisiones del dueño que faltan
+
+- ¿Se cobra la revisión cuando el cliente no aprueba? Propuesta: no, salvo
+  que se marque en el trabajo.
+- Los días de los recordatorios. Propuesta:
+  - presupuesto sin respuesta, a los 2 días;
+  - bici sin retirar, a los 3, 10 y 30 días.
+- Garantía: pasa a ser un tipo de trabajo, y su estado puede quedar como
+  etiqueta en Recepción.
+- Lo que sólo sabe el coworker:
+  - qué pasó con los 7 trabajos de «Revisar»;
+  - si PG-00658 y PG-00414 siguen en el local.
