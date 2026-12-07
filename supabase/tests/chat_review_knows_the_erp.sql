@@ -648,6 +648,10 @@ insert into public.mechanic_job_items(tenant_id, job_id, product_name, item_type
   quantity, unit_price, total_price, location_key)
 values ('9f032900-0000-4000-8000-000000000001', '9f032900-0000-4000-8000-000000000219',
   'Ajuste de frenos', 'service', 1, 12000, 12000, 'none');
+-- The button path writes the approval first (20261207090000).
+select public.mechanic_job_register_messaging_approval_internal(
+  '9f032900-0000-4000-8000-000000000219', 'whatsapp_button', '12000',
+  '{}'::jsonb, 'whatsapp-button:wamid.KNOW-TAPPED');
 select public.transition_mechanic_job_quotation(
   '9f032900-0000-4000-8000-000000000219', 'approved', 'Aprobado con el botón',
   '9f032900-0000-4000-8000-0000000009c1');

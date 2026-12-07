@@ -4705,7 +4705,7 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
 Es el bloque B1.1 del plan del ciclo del trabajo. «Aprobado» dejó de ser una
 casilla: `mechanic_job_approvals` guarda cada sí del cliente con:
 - el canal: `whatsapp_button`, `whatsapp_text`, `in_person`, `phone`,
-  `workshop` o `customer_link`;
+  `workshop`, `customer_link` o `erp` (desde B1.2);
 - el monto aprobado y la foto del trabajo
   (`mechanic_job_quotation_content_snapshot`);
 - la prueba (mensaje, tarjeta o nota de Claude) y quién la registró.
@@ -4733,8 +4733,39 @@ Aprobar no mueve el estado ni toca `quotation_status`: no congela nada.
     (corregido en 20261207083000 con la hora del último mensaje).
 
   «Aprobar y facturar» no es un sí del cliente y no se rellenó.
-- Ningún camino escribe aquí todavía y nada lo lee para decidir: eso es B1.2.
-  Hasta entonces, la regla de dominio de la sección siguiente sigue vigente.
+- **Los caminos (B1.2, 20261207090000).** Todo lo que aprueba escribe por el
+  comando, y la línea `approved` del historial la escribe sólo él
+  (`handle_mechanic_job_change` dejó de escribir «Customer approved the
+  work», que salía sobre todo al facturar):
+  - el botón de WhatsApp (`apply_whatsapp_job_action`) anota `whatsapp_button`
+    con el monto de la tarjeta, antes de cerrar la cotización;
+  - el enlace del cliente (`respond_to_action_request`) anota `customer_link`;
+  - el sí escrito que aplica la revisión de Claude anota `whatsapp_text`, con
+    la hora del mensaje, el monto de la última tarjeta anterior y las palabras
+    del cliente como nota; deshacer la nota deshace ese hecho; el adicional
+    aceptado por escrito (`lines_added`) anota un cambio (`scope = change`)
+    con el total de hoy;
+  - el «Aprobada» del ERP (`transition_mechanic_job_quotation` sin canal)
+    anota `erp` («En el ERP») si ninguna aprobación vigente cubre el total.
+    No se llama «En persona»: en 180 días hubo 208 y 126 fueron el paso de
+    «Facturar» a menos de 5 segundos de la factura.
+
+  Los caminos de mensajería marcan el trabajo en la transacción
+  (`app.mechanic_job_approval_by_caller`) para que la cotización no anote otro
+  «En el ERP»; el mismo monto por dos caminos es una sola aprobación; otro
+  total es un cambio. Un rechazo no deshace lo ya aprobado: la lectura muestra
+  lo aprobado y la diferencia. Si el hecho no se pudo anotar, el sí sigue su
+  camino (aviso `mechanic_job_approval_not_recorded`) y el hueco lo cuenta la
+  sombra.
+- **Autor del historial.** `mechanic_job_timeline.created_by` apuntaba a
+  `customers` y ninguna de las 11.934 líneas lo usaba; desde 20261207090000
+  apunta a `auth.users`. Con la llave vieja, la aprobación que registraba un
+  coworker fallaba.
+- **La sombra (B0.2).** `mechanic_job_workshop_entries` da la primera entrada
+  de cada trabajo al taller, si venía de un presupuesto (`was_quotation`) y la
+  aprobación vigente en ese momento. Se lee; no decide nada. Primera medida
+  (2026-12-07, seis semanas): de 61 presupuestos que entraron al taller, 54 lo
+  hicieron sin una aprobación registrada.
 
 ### Modos y qué registra solo (20261203010000)
 

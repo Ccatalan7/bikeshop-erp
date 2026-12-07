@@ -188,6 +188,17 @@ Varias suites antiguas (`mechanic_job_archive`,
 abortan en local por esta causa, no por el cambio que estés probando: verifica
 la preexistencia con teardown/reaplicación antes de atribuirte la falla.
 
+**Un comando que guarda «quién» se prueba con una persona de verdad
+(2026-12-07).** Las 22 pruebas de la aprobación (B1.1) pasaban con el autor
+vacío: `auth.uid()` era nulo en la fixture. La primera prueba que la registró
+como un coworker, con la forma de producción, falló: el autor del historial
+(`mechanic_job_timeline.created_by`) apuntaba a `customers`, y ninguna de las
+11.934 líneas lo había usado. Una columna de actor se prueba con
+`request.jwt.claims` de un usuario del taller con su `user_profiles`, y un
+comando que escribe en tablas viejas se corre también con
+`scripts/db/test_production_shape.sh`: las llaves de la base local no son
+las de producción.
+
 Run the full legacy-fixture gate only when `core_schema.sql` or an included
 fixture input changed, or at a deliberate checkpoint:
 

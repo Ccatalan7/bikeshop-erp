@@ -65,10 +65,17 @@ vuelve aquí.
   - lo mal hecho se corrige con su reverso, nunca borrándolo.
 - **Horario.** Un cambio que se nota en el taller se aplica fuera del horario
   en Chile: lunes a viernes de 10:30 a 19:00 y sábado de 10:30 a 15:30.
-- **Lo que pide la palabra del dueño:**
-  - publicar la app;
+- **Publicar.** Cada bloque que cambia la app se publica al cerrarlo: el
+  dueño dio su palabra para todos («anda haciendo release en cada bloque,
+  tienes permiso para hacerlos todos, no pares», 2026-12-07).
+- **Lo que sigue pidiendo la palabra del dueño:**
   - enviar plantillas nuevas de WhatsApp a Meta;
   - las decisiones de la sección 5.
+- **Cómo se vuelve atrás.** Cada migración que reemplaza funciones deja las
+  definiciones de producción anteriores, tal cual, en
+  `supabase/manual_checks/recovery/rollback_<versión>_*.sql`: se copian a una
+  migración nueva y se despliegan con su `--verify`. Un commit por bloque, con
+  su registro abajo.
 - **Cada bloque cierra completo:**
   - prueba pgTAP o de Dart;
   - migración con su `--verify` y read-back en producción;
@@ -113,7 +120,7 @@ Pasa si la vista cuenta lo mismo que el registro, cambio por cambio.
   - el bloque «Sin aprobación · Registrar aprobación ▾» del menú de estado,
     con en persona, por teléfono y autorización del taller.
 
-  Se publica con la palabra del dueño.
+  Se publica al cerrarlo.
 
 Pasa si cada aprobación de la semana aparece una sola vez y en todos lados
 igual.
@@ -195,9 +202,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B1.2**. B0.2 se cierra con B1.2: cuando los
-caminos escriban la aprobación, la sombra puede decir qué trabajo entró al
-taller sin ella.
+Primer bloque pendiente: **B1.3**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -210,6 +215,23 @@ taller sin ella.
     PG-00743;
   - `20261207083000_fix_written_approval_backfill.sql` corrige la hora y el
     monto de esa última.
+- 2026-12-07 · B1.2 y B0.2 aplicados y verificados:
+  - `20261207090000_approval_paths_write_the_fact.sql`: el botón, el enlace
+    del cliente, el sí escrito de Claude (y deshacerlo) y el adicional
+    aceptado por escrito anotan la aprobación por el comando; el «Aprobada»
+    del ERP queda como «En el ERP»; la línea «aprobado» del historial la
+    escribe sólo el comando;
+  - la prueba con la forma de producción encontró que el autor del historial
+    apuntaba a `customers`: la aprobación de un coworker habría fallado. Se
+    arregló en la misma migración;
+  - pruebas: `mechanic_job_approval_paths.sql` 19/19 en local y en la forma
+    de producción; `chat_review_act.sql` 61/61 y `chat_review_knows_the_erp.sql`
+    52/52 en la forma de producción, más las 8 suites que tocan esos caminos;
+  - volver atrás: `supabase/manual_checks/recovery/rollback_20261207090000_approval_paths.sql`;
+  - la sombra `mechanic_job_workshop_entries`, primera medida (seis semanas
+    al 2026-12-07): de 61 presupuestos que entraron al taller, 54 lo hicieron
+    sin una aprobación registrada; 6 la traían del botón y 1 escrita. Se lee
+    cada semana en la revisión del plan de raíz.
 
 ## 5. Decisiones del dueño que faltan
 

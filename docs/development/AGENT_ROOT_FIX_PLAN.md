@@ -508,10 +508,13 @@ Arreglo: un solo comando de aprobación en la base.
   ahí sale el stock y se asienta, y después se corrige con su reverso.
 - Las cuatro columnas pasan a leerse de ese hecho.
 
-Avance (2026-12-07): B1.1 del plan escrito
+Avance (2026-12-07): B1.1 y B1.2 del plan escrito
 (`docs/architecture/ciclo-del-trabajo-por-etapas.md`). El hecho
 `mechanic_job_approvals` y su comando quedaron en producción, con los 11 sí
-reales rellenados. Falta B1.2: que los caminos escriban por él.
+reales rellenados, y desde `20261207090000` todos los caminos escriben por
+él: el botón, el enlace del cliente, el sí escrito de Claude y el
+«Aprobada» del ERP («En el ERP»). La línea «aprobado» del historial la
+escribe sólo el comando. Falta B1.3: que aprobar deje de congelar.
 
 Es la etapa 2 del rediseño del ciclo del trabajo que el dueño pidió ese día:
 lienzo de Claude Design «Ciclo del trabajo, rediseñado». No se parcha la
@@ -584,6 +587,13 @@ vínculo se lee del trabajo mismo. Está en el lienzo «Ciclo del trabajo,
 rediseñado», tablero «El mismo chat, con el trabajo arriba».
 
 ### Cerrado
+
+- 2026-12-07 · El autor del historial del trabajo
+  (`mechanic_job_timeline.created_by`) apuntaba a `customers`: ninguna de
+  las 11.934 líneas lo usaba, y la primera que lo usó (una aprobación
+  registrada por un coworker, B1.2) habría fallado. Lo encontró la prueba con
+  la forma de producción; las de la base local pasaban porque el autor iba
+  vacío. → `20261207090000` la apunta a `auth.users`.
 
 - 2026-12-06 · R-07: Realtime decodificaba los cambios de 21 tablas cada
   vez que sondeaba, aunque la app ya oía 17 por su tema. Con una sola
@@ -806,7 +816,13 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
 4. **El ERP:** lo que la gente hizo esa semana y dónde tropezó: guardados
    pendientes en bandeja, comandos rechazados, tareas vencidas, errores de
    las funciones que usa. La app sólo se abre si hace falta ver algo, y sólo
-   se navega.
+   se navega. Además, la sombra del ciclo del trabajo (B0.2 de
+   `docs/architecture/ciclo-del-trabajo-por-etapas.md`): cuántos
+   presupuestos entraron al taller sin aprobación registrada
+   (`mechanic_job_workshop_entries`, `was_quotation and
+   entered_without_approval`, por semana) y cuántos cambios de estado fueron
+   hacia atrás o reaperturas (`mechanic_job_stage_moves`). Primera medida,
+   2026-12-07: 54 de 61 en seis semanas.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
 6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).

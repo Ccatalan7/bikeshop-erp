@@ -48,7 +48,7 @@ begin
 
     if OLD.diagnosis is distinct from NEW.diagnosis and NEW.diagnosis is not null then perform public.log_mechanic_job_timeline(NEW.id,'diagnosis_added',null,null,'Diagnosis updated'); end if;
     if OLD.assigned_to is distinct from NEW.assigned_to then perform public.log_mechanic_job_timeline(NEW.id,'assigned',OLD.assigned_technician_name,NEW.assigned_technician_name,'Technician assigned'); end if;
-    if OLD.approved_by_customer <> NEW.approved_by_customer and NEW.approved_by_customer then perform public.log_mechanic_job_timeline(NEW.id,'approved',null,null,'Customer approved the work'); end if;
+    -- La línea «aprobado» del historial la escribe sólo el comando de la aprobación (B1.2, R-25).
     if OLD.is_invoiced <> NEW.is_invoiced and NEW.is_invoiced then perform public.log_mechanic_job_timeline(NEW.id,'invoiced',null,NEW.invoice_id::text,'Job invoiced'); v_should_delete_journal := true; end if;
     return NEW;
   elsif TG_OP = 'DELETE' then

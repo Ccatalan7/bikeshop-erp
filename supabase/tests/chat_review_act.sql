@@ -12,7 +12,7 @@
 -- a quotation the customer had approved with the button), and nothing repeats
 -- in a later review. All data is synthetic and rolled back.
 begin;
-select plan(58);
+select plan(61);
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
@@ -154,7 +154,12 @@ select is((public.chat_review_approved_status_internal(
   'a shop that never chose a start status has none');
 
 -- The customer approved one quotation with the button, and nobody moved it.
+-- The button path writes the approval first (20261207090000), then closes
+-- the quotation.
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select public.mechanic_job_register_messaging_approval_internal(
+  '9f032800-0000-4000-8000-000000000219', 'whatsapp_button', '12000',
+  '{}'::jsonb, 'whatsapp-button:wamid.ACT-BUTTON');
 select public.transition_mechanic_job_quotation(
   '9f032800-0000-4000-8000-000000000219', 'approved', 'Aprobado con el botón',
   '9f032800-0000-4000-8000-0000000009b1');
@@ -292,8 +297,16 @@ select is((select count(*)::int from public.mechanic_job_timeline
             where job_id in ('9f032800-0000-4000-8000-000000000215',
                              '9f032800-0000-4000-8000-000000000218')
               and event_type = 'approved'
-              and description = 'El cliente aprobó por escrito en WhatsApp: «aprobado entonces»'),
+              and description = 'Aprobado · WhatsApp escrito · $80.000 · «aprobado entonces»'),
   1, 'the yes is in the waiting job''s history with the customer''s words, and nowhere else');
+select is((select approval.channel || ':' || approval.scope || ':'
+                  || (approval.approved_at = message.created_at)::text
+             from public.mechanic_job_approvals approval
+             join public.messages message
+               on message.id = '9f032800-0000-4000-8000-000000000402'
+            where approval.job_id = '9f032800-0000-4000-8000-000000000215'),
+  'whatsapp_text:quote:true',
+  'the written yes is the job''s approval, at the time the customer wrote it (20261207090000)');
 select is((select (result->>'total')::numeric::text || ':' || (result->>'moved_to')
                   || ':' || (before->>'status')
              from public.chat_review_actions
@@ -402,6 +415,13 @@ select is((select public.chat_review_action_command_v1(
 select is((select status || ':' || quotation_status
              from public.mechanic_jobs where id = '9f032800-0000-4000-8000-000000000215'),
   'ESPERANDO_APROBACION:pending', 'and the job waits for approval again');
+select is((select (approval.undone_at is not null)::text || ':'
+                  || (select count(*)::text from public.mechanic_job_timeline line
+                       where line.job_id = approval.job_id
+                         and line.event_type = 'approval_undone')
+             from public.mechanic_job_approvals approval
+            where approval.job_id = '9f032800-0000-4000-8000-000000000215'),
+  'true:1', 'and its approval is undone, with one line in the history');
 -- A job that never started and waits somewhere else is moved by a person.
 select is((select public.chat_review_action_command_v1(
     '9f032800-0000-4000-8000-000000000001',
@@ -511,6 +531,11 @@ select is((select public.chat_review_action_command_v1(
         and action.kind = 'task' and job.job_number = 'ACT-BUTTON'),
     'reopen_for_lines')->'item'->'job'->>'quotation_status'),
   'pending', 'an approved quotation is reopened to take the extra');
+-- The mechanic saves the extra's line.
+insert into public.mechanic_job_items(tenant_id, job_id, product_name, item_type, quantity,
+  unit_price, total_price, location_key)
+values ('9f032800-0000-4000-8000-000000000001', '9f032800-0000-4000-8000-000000000219',
+  'Pastillas de freno', 'service', 1, 15000, 15000, 'none');
 select is((select public.chat_review_action_command_v1(
     '9f032800-0000-4000-8000-000000000001',
     (select action.id from public.chat_review_actions action
@@ -519,6 +544,12 @@ select is((select public.chat_review_action_command_v1(
         and action.kind = 'task' and job.job_number = 'ACT-BUTTON'),
     'lines_added')->'item'->'job'->>'quotation_status'),
   'approved', 'and is approved again once the mechanic saved the lines');
+select is((select string_agg(channel || ':' || scope, ',' order by created_at)
+             from public.mechanic_job_approvals
+            where job_id = '9f032800-0000-4000-8000-000000000219'
+              and undone_at is null),
+  'whatsapp_button:quote,whatsapp_text:change',
+  'the extra the customer accepted in writing is an approved change, and nothing reads «En el ERP»');
 select is((select array_agg(coalesce(from_quotation_status, '-') || '>' || to_quotation_status
                             || ':' || left(reason, 20) order by occurred_at)::text
              from public.mechanic_job_mode_events
