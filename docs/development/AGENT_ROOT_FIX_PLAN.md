@@ -626,6 +626,14 @@ Una tarea programada del equipo del dueño (`vinabike-revision-de-raiz`,
 semanal, de madrugada en Chile) abre una sesión que sigue esta sección. Se
 puede correr a mano pidiéndole a un agente «haz la revisión de raíz».
 
+Esta revisión no compara si una misma cosa se decide igual en todas partes, y
+el 2026-12-06 el dueño encontró solo lo que ella no vio: dos reglas de
+«trabajo activo» y el asistente contando 17 con 14 en su tabla. Eso lo busca
+la **inspección nocturna** (`vinabike-inspeccion-del-erp`, de domingo a
+viernes, `docs/development/INSPECCION_DEL_ERP.md`). Toma un área por noche,
+empezando por el taller, mide las contradicciones con datos reales y arregla
+lo que cabe.
+
 **Límites de una revisión sin nadie mirando:** sólo lee. Pocas consultas y
 de a una (una revisión de más ya dejó a la base sin responder). No publica,
 no escribe en producción, no manda nada a clientes ni proveedores, no toca
