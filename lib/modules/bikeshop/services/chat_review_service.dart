@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/tenant_service.dart';
+import 'job_approval_service.dart' show JobApprovalChannel;
 
 /// Cómo trabaja Claude en los chats de WhatsApp de un taller
 /// (`company_settings.chat_review_mode`, 20261203010000).
@@ -141,6 +142,7 @@ class ChatReviewItem {
     this.approvedTotal,
     this.movedToName,
     this.byButton = false,
+    this.alreadyChannelLabel,
     this.skipReason,
     this.undoNote,
     this.jobId,
@@ -213,6 +215,17 @@ class ChatReviewItem {
   /// El cliente ya había aprobado con el botón de WhatsApp: lo que hizo
   /// Claude fue sacar el trabajo de la espera.
   final bool byButton;
+
+  /// El sí ya estaba registrado por otro canal (en persona, por teléfono…):
+  /// Claude sólo sacó el trabajo de la espera (20261207090000).
+  final String? alreadyChannelLabel;
+
+  /// El sí ya constaba antes de esta nota, por el canal que fuera.
+  bool get alreadyApproved => byButton || alreadyChannelLabel != null;
+
+  String get _alreadyApprovedBy => byButton
+      ? 'el cliente aprobó con el botón'
+      : 'ya estaba aprobado · ${alreadyChannelLabel ?? ''}';
   final String? skipReason;
   final String? undoNote;
   final String? jobId;
@@ -270,6 +283,10 @@ class ChatReviewItem {
       approvedTotal: _number(result['total']),
       movedToName: _text(result['moved_to_name']) ?? _text(result['moved_to']),
       byButton: result['by_button'] == true,
+      alreadyChannelLabel: JobApprovalChannel.fromCode(
+            _text(result['already_channel']),
+          )?.label ??
+          _text(result['already_channel']),
       skipReason: _text(result['skip_reason']),
       undoNote: _text(result['undo_note']),
       jobId: _text(job['id']),
@@ -397,8 +414,8 @@ class ChatReviewItem {
       };
     }
     return switch (kind) {
-      ChatReviewKind.quoteApproval => byButton && movedToName != null
-          ? 'Pasó el trabajo a $movedToName: el cliente aprobó con el botón'
+      ChatReviewKind.quoteApproval => alreadyApproved && movedToName != null
+          ? 'Pasó el trabajo a $movedToName: $_alreadyApprovedBy'
           : quoteTotal == null
               ? 'Registró el sí al presupuesto'
               : 'Registró el sí al presupuesto · ${chatReviewMoney(quoteTotal!)}',
@@ -419,8 +436,8 @@ class ChatReviewItem {
       };
     }
     return switch (kind) {
-      ChatReviewKind.quoteApproval => byButton && movedToName != null
-          ? 'pasó el trabajo a $movedToName: el cliente aprobó con el botón'
+      ChatReviewKind.quoteApproval => alreadyApproved && movedToName != null
+          ? 'pasó el trabajo a $movedToName: $_alreadyApprovedBy'
           : movedToName == null
               ? 'registró $subject'
               : 'registró $subject y pasó el trabajo a $movedToName',
@@ -455,7 +472,7 @@ class ChatReviewItem {
         messageMoment,
         if (kind == ChatReviewKind.quoteApproval &&
             isApplied &&
-            !byButton &&
+            !alreadyApproved &&
             movedToName != null)
           'el trabajo pasó a $movedToName',
       ].join(' · ');

@@ -24,6 +24,8 @@ import '../../../shared/widgets/interactive_table_field.dart';
 import '../../../shared/widgets/modern_context_menu.dart';
 import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/services/whatsapp_service.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
@@ -39,6 +41,8 @@ import '../../settings/services/appearance_service.dart';
 import '../../../shared/services/image_service.dart';
 import '../../ai_assistant/services/ai_assistant_context_service.dart';
 import '../services/bikeshop_service.dart';
+import '../services/job_approval_service.dart';
+import '../widgets/job_approval_block.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/workshop_command_outbox.dart';
@@ -367,6 +371,11 @@ class _PegasTablePageState extends State<PegasTablePage>
   Map<String, String> _productImages = {};
   Map<String, List<MechanicJobBike>> _jobBikesMap = {}; // Multi-bike support
   Map<String, JobSupplyAttention> _supplyAttentionByJob = const {};
+
+  /// La aprobación vigente de cada trabajo (B1.4): sale de
+  /// `mechanic_job_approvals` en la misma tanda que los trabajos.
+  Map<String, JobApproval> _approvalsByJob = const {};
+  final JobApprovalService _jobApprovalService = JobApprovalService();
 
   // Expanded rows (multi-bike display)
   final Set<String> _expandedJobIds = {};
@@ -975,11 +984,15 @@ class _PegasTablePageState extends State<PegasTablePage>
         visible: true,
         sortable: true,
       ),
+      // El nombre entero del estado y la aprobación debajo (B1.4, cambio 1
+      // del lienzo «Ciclo del trabajo»): «ESPERANDO APROBACIÓN» y «Aprobado ·
+      // WhatsApp escrito» caben sin cortarse. El mínimo también manda sobre
+      // un ancho guardado más angosto.
       ColumnConfig(
         id: 'state',
         label: 'Estado',
-        width: 140,
-        minWidth: 120,
+        width: 192,
+        minWidth: 184,
         visible: true,
         sortable: true,
       ),
@@ -1302,6 +1315,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         _loadCompactJobItemSummaries(jobs),
         _loadJobSupplyAttentionSummaries(jobs),
         _loadPendingWarrantyOutcomes(),
+        _loadJobApprovals(),
       ]);
       final jobItemsMap =
           companionResults[0] as Map<String, List<MechanicJobItem>>;
@@ -1309,6 +1323,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           companionResults[1] as Map<String, JobSupplyAttention>;
       final pendingWarrantyOutcomes =
           companionResults[2] as Map<String, WarrantyOutcome>;
+      final approvalsByJob = companionResults[3] as Map<String, JobApproval>;
 
       final customerMap = _buildCustomerMap(customers);
       final bikeMap = _buildBikeMap(bikes);
@@ -1330,6 +1345,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           _jobItemsMap = jobItemsMap;
           _supplyAttentionByJob = supplyAttentionByJob;
           _pendingWarrantyOutcomes = pendingWarrantyOutcomes;
+          _approvalsByJob = approvalsByJob;
           _isLoading = false;
         });
         _applyFiltersAndSort();
@@ -1402,6 +1418,56 @@ class _PegasTablePageState extends State<PegasTablePage>
       debugPrint('Could not load compact job item summaries: $error');
       return const {};
     }
+  }
+
+  /// Una sola lectura de las aprobaciones vigentes del taller. Si falla, la
+  /// tabla se muestra igual, sin la línea de la aprobación.
+  Future<Map<String, JobApproval>> _loadJobApprovals() async {
+    try {
+      return await _jobApprovalService.activeByJob();
+    } catch (error) {
+      debugPrint('Could not load job approvals: $error');
+      return const {};
+    }
+  }
+
+  Future<void> _refreshJobApprovals() async {
+    final approvals = await _loadJobApprovals();
+    if (!mounted) return;
+    setState(() => _approvalsByJob = approvals);
+  }
+
+  static const _closedForApprovalCodes = {
+    'ENTREGADO',
+    'CANCELADO',
+    'RETIRO_SIN_SERVICIO',
+  };
+
+  bool _isClosedForApproval(MechanicJob job) => _closedForApprovalCodes
+      .contains((job.customStatus?.code ?? job.status.dbValue).toUpperCase());
+
+  /// La segunda línea del estado (B1.4): `Aprobado · WhatsApp`, `Sin
+  /// aprobación`, `Sin presupuesto`. Un presupuesto rechazado o vencido
+  /// sigue diciendo su estado, y un trabajo cerrado o ya facturado sin
+  /// aprobación registrada no dice nada.
+  String? _approvalMetaFor(MechanicJob job) {
+    final approval = job.id == null ? null : _approvalsByJob[job.id!];
+    if (approval != null) return approval.compactHeadline;
+    if (!job.isQuotationWorkflow ||
+        job.quotationStatus == QuotationStatus.rejected ||
+        job.quotationStatus == QuotationStatus.expired ||
+        job.quotationStatus == QuotationStatus.approved ||
+        _isClosedForApproval(job)) {
+      return null;
+    }
+    return job.totalCost <= 0 ? 'Sin presupuesto' : 'Sin aprobación';
+  }
+
+  IconData _approvalMetaIcon(MechanicJob job) {
+    final approval = job.id == null ? null : _approvalsByJob[job.id!];
+    return approval == null
+        ? Icons.pending_actions_outlined
+        : Icons.verified_outlined;
   }
 
   Future<Map<String, JobSupplyAttention>> _loadJobSupplyAttentionSummaries(
@@ -5775,11 +5841,13 @@ class _PegasTablePageState extends State<PegasTablePage>
     } else if (job.isStandaloneQuotation) {
       label = job.statusDisplayName;
       color = _proposalStatusColor(job);
+      metaText = _approvalMetaFor(job);
       onTap = () => _showStatusMenu(job);
     } else {
       label = job.statusDisplayName;
       color = _operationalStatusColor(job);
       metaText = supplyMetaText ??
+          _approvalMetaFor(job) ??
           (job.isServiceBudget
               ? job.proposalStatusDisplayName
               : _serviceWarrantyMeta(job));
@@ -7895,8 +7963,9 @@ class _PegasTablePageState extends State<PegasTablePage>
               ? bikeStatus.colorValue
               : _operationalStatusColor(job);
           final statusName = bikeStatus?.name ?? job.statusDisplayName;
-          final proposalMeta =
-              job.isServiceBudget ? job.proposalStatusDisplayName : null;
+          final approvalMeta = _approvalMetaFor(job);
+          final proposalMeta = approvalMeta ??
+              (job.isServiceBudget ? job.proposalStatusDisplayName : null);
           return LayoutBuilder(
             builder: (context, constraints) {
               final chipWidth =
@@ -7909,9 +7978,11 @@ class _PegasTablePageState extends State<PegasTablePage>
                   accentColor: statusColor,
                   timestamp: jobBike.updatedAt,
                   metaText: proposalMeta ?? _serviceWarrantyMeta(job),
-                  metaIcon: proposalMeta == null
-                      ? Icons.shield_outlined
-                      : Icons.request_quote_outlined,
+                  metaIcon: approvalMeta != null
+                      ? _approvalMetaIcon(job)
+                      : proposalMeta == null
+                          ? Icons.shield_outlined
+                          : Icons.request_quote_outlined,
                   onTap: () => _showBikeStatusMenu(job, jobBike),
                   maxWidth: chipWidth,
                 ),
@@ -7926,8 +7997,9 @@ class _PegasTablePageState extends State<PegasTablePage>
             : _operationalStatusColor(job);
         final statusName = job.statusDisplayName;
         final statusUpdatedAt = job.statusUpdatedAt;
-        final proposalMeta =
-            job.isServiceBudget ? job.proposalStatusDisplayName : null;
+        final approvalMeta = _approvalMetaFor(job);
+        final proposalMeta = approvalMeta ??
+            (job.isServiceBudget ? job.proposalStatusDisplayName : null);
         final supplyAttention =
             job.id == null ? null : _supplyAttentionByJob[job.id!];
         final requiresSupplyCapture = supplyAttention?.requiresCapture == true;
@@ -7971,9 +8043,11 @@ class _PegasTablePageState extends State<PegasTablePage>
                       _serviceWarrantyMeta(job),
                   metaIcon: supplyMetaText != null
                       ? Icons.inventory_2_outlined
-                      : proposalMeta == null
-                          ? Icons.shield_outlined
-                          : Icons.request_quote_outlined,
+                      : approvalMeta != null
+                          ? _approvalMetaIcon(job)
+                          : proposalMeta == null
+                              ? Icons.shield_outlined
+                              : Icons.request_quote_outlined,
                   onTap: job.isSaleWorkflow
                       ? null
                       : () => _showStatusMenu(job, anchorContext: chipContext),
@@ -11518,6 +11592,19 @@ class _PegasTablePageState extends State<PegasTablePage>
         status,
         statusManagerContext: dialogContext,
       ),
+      approval: job.id == null ? null : _approvalsByJob[job.id!],
+      onRegisterApproval: (channel) {
+        Navigator.pop(dialogContext);
+        unawaited(_registerApproval(job, channel));
+      },
+      onUndoApproval: (approval) {
+        Navigator.pop(dialogContext);
+        unawaited(_undoApproval(job, approval));
+      },
+      onSendQuote: () {
+        Navigator.pop(dialogContext);
+        unawaited(_sendJobQuote(job));
+      },
       onSupplyNeedCreated: (need) => _recordSupplyNeedCreated(job, need),
       onSupplyNeedUpdated: (need) {
         unawaited(_refreshSupplyAttention(job.id));
@@ -11745,6 +11832,100 @@ class _PegasTablePageState extends State<PegasTablePage>
         _pendingQuotationTransitionAttempts[job.id!] = attempt;
         await _submitQuotationTransition(job, attempt);
       },
+    );
+  }
+
+  /// «Registrar aprobación ▾» (B1.4): en persona, por teléfono o como
+  /// autorización del taller. Deja el presupuesto aprobado para facturar y
+  /// no congela nada.
+  Future<void> _registerApproval(
+    MechanicJob job,
+    JobApprovalChannel channel,
+  ) async {
+    final jobId = job.id;
+    if (jobId == null || jobId.isEmpty) return;
+    _startLocalOperation();
+    try {
+      final approval = await _jobApprovalService.register(
+        jobId: jobId,
+        channel: channel,
+        operationKey: const Uuid().v4(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _approvalsByJob = {..._approvalsByJob, jobId: approval};
+      });
+      _showReplacingQuotationSnackBar(
+        SnackBar(
+          content: Text('${job.jobNumber ?? 'Trabajo'} · ${approval.headline}'),
+          backgroundColor: VinabikeThemeRoles.of(context).success.accent,
+        ),
+      );
+      unawaited(_loadData(surfaceErrors: false));
+    } catch (error) {
+      if (!mounted) return;
+      _showReplacingQuotationSnackBar(
+        SnackBar(
+          content: Text(JobApprovalService.describeError(error)),
+          backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+        ),
+      );
+    } finally {
+      _endLocalOperation();
+    }
+  }
+
+  Future<void> _undoApproval(MechanicJob job, JobApproval approval) async {
+    final reason = await showJobApprovalUndoDialog(
+      context,
+      jobNumber: job.jobNumber ?? 'Trabajo',
+      approval: approval,
+    );
+    if (reason == null || !mounted) return;
+    _startLocalOperation();
+    try {
+      await _jobApprovalService.undo(
+        approvalId: approval.id,
+        reason: reason.isEmpty ? null : reason,
+      );
+      await _refreshJobApprovals();
+      if (!mounted) return;
+      _showReplacingQuotationSnackBar(
+        SnackBar(
+          content: Text('${job.jobNumber ?? 'Trabajo'} · Aprobación deshecha'),
+        ),
+      );
+      unawaited(_loadData(surfaceErrors: false));
+    } catch (error) {
+      if (!mounted) return;
+      _showReplacingQuotationSnackBar(
+        SnackBar(
+          content: Text(JobApprovalService.describeError(error)),
+          backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+        ),
+      );
+    } finally {
+      _endLocalOperation();
+    }
+  }
+
+  /// «Enviar presupuesto»: el mismo envío que sale solo al pasar a «Esperando
+  /// aprobación» (`send_job_quote_v1`), al celular de la ficha del cliente.
+  Future<void> _sendJobQuote(MechanicJob job) async {
+    final jobId = job.id;
+    if (jobId == null || jobId.isEmpty) return;
+    final result = await WhatsAppService().sendJobQuote(jobId: jobId);
+    if (!mounted) return;
+    _showReplacingQuotationSnackBar(
+      SnackBar(
+        content: Text(
+          result.sent
+              ? result.sentMessageFor(job.jobNumber)
+              : result.message ?? JobQuoteSendResult.fallbackMessage,
+        ),
+        backgroundColor:
+            result.sent ? VinabikeThemeRoles.of(context).success.accent : null,
+      ),
     );
   }
 
@@ -14207,6 +14388,12 @@ class _StatusManagerDialog extends StatefulWidget {
   final ValueChanged<SupplyNeed>? onSupplyNeedUpdated;
   final Future<void> Function(WarrantyOutcome)? onWarrantyOutcomeSelected;
   final Future<void> Function(QuotationStatus)? onQuotationStatusSelected;
+
+  /// La aprobación vigente del trabajo y sus acciones (B1.4).
+  final JobApproval? approval;
+  final ValueChanged<JobApprovalChannel>? onRegisterApproval;
+  final ValueChanged<JobApproval>? onUndoApproval;
+  final VoidCallback? onSendQuote;
   final bool warrantyPaymentReviewRequired;
 
   /// La decisión de garantía que sigue en la bandeja del equipo: se muestra
@@ -14230,6 +14417,10 @@ class _StatusManagerDialog extends StatefulWidget {
     this.onSupplyNeedUpdated,
     this.onWarrantyOutcomeSelected,
     this.onQuotationStatusSelected,
+    this.approval,
+    this.onRegisterApproval,
+    this.onUndoApproval,
+    this.onSendQuote,
     this.warrantyPaymentReviewRequired = false,
     this.pendingWarrantyOutcome,
     this.asPopover = false,
@@ -14577,8 +14768,31 @@ class _StatusManagerDialogState extends State<_StatusManagerDialog> {
                 children: [
                   if (widget.job.jobType == JobType.warranty)
                     _buildWarrantyOutcomeSection(),
-                  if (widget.job.isQuotationWorkflow)
-                    _buildQuotationStatusSection(),
+                  // La aprobación arriba del menú (B1.4): el estado y su
+                  // acción en un solo lugar, sin congelar nada.
+                  if (widget.job.isQuotationWorkflow || widget.approval != null)
+                    JobApprovalBlock(
+                      job: widget.job,
+                      approval: widget.approval,
+                      density: widget.asPopover ? VbDensity.compact : null,
+                      onRegister: widget.job.isQuotationWorkflow
+                          ? widget.onRegisterApproval
+                          : null,
+                      onUndo: widget.onUndoApproval,
+                      onSendQuote: widget.job.isQuotationWorkflow
+                          ? widget.onSendQuote
+                          : null,
+                      onReject: widget.onQuotationStatusSelected == null
+                          ? null
+                          : () => widget.onQuotationStatusSelected!(
+                                QuotationStatus.rejected,
+                              ),
+                      onReopen: widget.onQuotationStatusSelected == null
+                          ? null
+                          : () => widget.onQuotationStatusSelected!(
+                                QuotationStatus.pending,
+                              ),
+                    ),
                   if (widget.job.jobType == JobType.warranty ||
                       widget.job.isServiceBudget)
                     const Divider(height: 16),
@@ -14831,123 +15045,6 @@ class _StatusManagerDialogState extends State<_StatusManagerDialog> {
                             color: isSelected
                                 ? color
                                 : isBlockedByPayment
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuotationStatusSection() {
-    final stored = widget.job.quotationStatus ?? QuotationStatus.pending;
-    final current = widget.job.effectiveQuotationStatus;
-    final isExpiredByDate =
-        stored == QuotationStatus.pending && current == QuotationStatus.expired;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            widget.job.isServiceBudget
-                ? 'Estado del Presupuesto'
-                : 'Estado de la Cotización',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ),
-        if (isExpiredByDate) ...[
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.orange.shade200),
-            ),
-            child: Text(
-              'La propuesta venció por fecha, pero sigue guardada como Pendiente. Para reactivarla, abre la ficha y extiende “Válido hasta”; no se registrará una transición ficticia.',
-              style: TextStyle(
-                color: Colors.orange.shade900,
-                fontSize: 11,
-                height: 1.25,
-              ),
-            ),
-          ),
-        ],
-        Row(
-          children: QuotationStatus.values.map((qStatus) {
-            final isSelected = qStatus == current;
-            final isDisabled = qStatus == stored || qStatus == current;
-            final Color color = switch (qStatus) {
-              QuotationStatus.approved => Colors.green,
-              QuotationStatus.rejected => Colors.red,
-              QuotationStatus.expired => Colors.grey,
-              QuotationStatus.pending => Colors.orange,
-            };
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: widget.onQuotationStatusSelected != null && !isDisabled
-                      ? () => widget.onQuotationStatusSelected!(qStatus)
-                      : null,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? color.withValues(alpha: 0.15)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected ? color : Colors.grey.shade300,
-                        width: isSelected ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isSelected
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          size: 16,
-                          color: isSelected
-                              ? color
-                              : isDisabled
-                                  ? Colors.grey.shade300
-                                  : Colors.grey,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          qStatus.displayName,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: isSelected
-                                ? color
-                                : isDisabled
                                     ? Colors.grey.shade400
                                     : Colors.grey.shade600,
                           ),

@@ -197,9 +197,13 @@ class ChatReviewNote extends StatelessWidget {
           TextSpan(text: '$who escribió '),
           quote,
           TextSpan(
-            text: item.byButton && item.movedToName != null
-                ? ' ($stamp) y ya había aprobado con el botón. Claude pasó '
-                    'el trabajo a ${item.movedToName}.'
+            text: item.alreadyApproved && item.movedToName != null
+                ? item.byButton
+                    ? ' ($stamp) y ya había aprobado con el botón. Claude pasó '
+                        'el trabajo a ${item.movedToName}.'
+                    : ' ($stamp); ya estaba aprobado · '
+                        '${item.alreadyChannelLabel}. Claude pasó el trabajo a '
+                        '${item.movedToName}.'
                 : item.movedToName == null
                     ? ' ($stamp). Lo registró Claude.'
                     : ' ($stamp). Lo registró Claude y pasó el trabajo a '

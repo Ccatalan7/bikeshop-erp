@@ -62,23 +62,22 @@ void main() {
     });
 
     test(
-        'stored proposal decisions lock content but clock expiry alone does not',
-        () {
-      final approved = MechanicJob.fromJson({
-        ..._baseJobJson(jobType: 'quotation', bikeId: 'bike-1'),
-        'workflow_kind': 'quotation',
-        'intake_kind': 'bike',
-        'quotation_status': 'approved',
-      });
-      final overduePending = MechanicJob.fromJson({
-        ..._baseJobJson(jobType: 'quotation', bikeId: 'bike-1'),
-        'workflow_kind': 'quotation',
-        'intake_kind': 'bike',
-        'quotation_status': 'pending',
-        'quotation_valid_until': '2020-01-01T00:00:00Z',
-      });
+        'a rejected or expired proposal locks its content; an approved one and '
+        'clock expiry alone do not (B1.3)', () {
+      MechanicJob proposal(String status, {String? validUntil}) =>
+          MechanicJob.fromJson({
+            ..._baseJobJson(jobType: 'quotation', bikeId: 'bike-1'),
+            'workflow_kind': 'quotation',
+            'intake_kind': 'bike',
+            'quotation_status': status,
+            if (validUntil != null) 'quotation_valid_until': validUntil,
+          });
+      final overduePending =
+          proposal('pending', validUntil: '2020-01-01T00:00:00Z');
 
-      expect(approved.hasFinalProposalDecision, isTrue);
+      expect(proposal('approved').hasFinalProposalDecision, isFalse);
+      expect(proposal('rejected').hasFinalProposalDecision, isTrue);
+      expect(proposal('expired').hasFinalProposalDecision, isTrue);
       expect(overduePending.effectiveQuotationStatus, QuotationStatus.expired);
       expect(overduePending.hasFinalProposalDecision, isFalse);
     });

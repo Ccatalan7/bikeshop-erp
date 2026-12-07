@@ -4776,6 +4776,12 @@ devuelve a `pending`.
   hecho; un presupuesto sin líneas no se aprueba, pero el sí queda anotado.
   Un adicional aceptado por escrito (`lines_added`) es un cambio sólo si ya
   hay una aprobación vigente.
+- **En la app (B1.4, 1.0.82).** `JobApprovalService` lee las aprobaciones
+  vigentes del taller en una sola consulta y registra y deshace por los
+  comandos `_v1`; `JobApprovalBlock` las muestra arriba del menú de estado y en
+  la sección «Presupuesto» del formulario, y la tabla las pone bajo el estado.
+  `MechanicJob.hasFinalProposalDecision` dejó de contar lo aprobado: sólo un
+  presupuesto rechazado o vencido es de sólo lectura.
 - **Autor del historial.** `mechanic_job_timeline.created_by` apuntaba a
   `customers` y ninguna de las 11.934 líneas lo usaba; desde 20261207090000
   apunta a `auth.users`. Con la llave vieja, la aprobación que registraba un

@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/vb_button.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
+import '../models/bikeshop_models.dart';
+import '../services/chat_review_service.dart' show chatReviewMoney;
+import '../services/job_approval_service.dart';
+
+/// La aprobación del trabajo en un bloque (B1.4 del plan del ciclo del
+/// trabajo): arriba del menú de estado de la tabla y en el formulario.
+///
+/// Dice el estado con etiquetas y cifras, no con frases: «Sin aprobación ·
+/// Presupuesto $50.000», «Aprobado · WhatsApp · jue 04-12, 12:36 · $43.000».
+/// Aprobar no congela nada (B1.3): si el total cambió, la diferencia va a la
+/// vista y quien atiende decide.
+class JobApprovalBlock extends StatelessWidget {
+  const JobApprovalBlock({
+    super.key,
+    required this.job,
+    required this.approval,
+    this.onRegister,
+    this.onUndo,
+    this.onSendQuote,
+    this.onReject,
+    this.onReopen,
+    this.busy = false,
+    this.density,
+  });
+
+  final MechanicJob job;
+  final JobApproval? approval;
+
+  /// «Registrar aprobación ▾»: en persona, por teléfono o autorización del
+  /// taller.
+  final ValueChanged<JobApprovalChannel>? onRegister;
+  final ValueChanged<JobApproval>? onUndo;
+  final VoidCallback? onSendQuote;
+
+  /// «No aceptó», con su motivo.
+  final VoidCallback? onReject;
+
+  /// Un presupuesto rechazado o vencido se reabre con motivo.
+  final VoidCallback? onReopen;
+  final bool busy;
+  final VbDensity? density;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final roles = VinabikeThemeRoles.of(context);
+    final current = approval;
+    final rejected = job.quotationStatus == QuotationStatus.rejected;
+    final expired = job.quotationStatus == QuotationStatus.expired;
+    final legacyApproved =
+        current == null && job.quotationStatus == QuotationStatus.approved;
+
+    final VinabikeSemanticTone tone;
+    final String headline;
+    final String? detail;
+    String? note;
+    String? pending;
+    if (current != null) {
+      tone = roles.success;
+      headline = current.headline;
+      detail = jobApprovalDetail(current);
+      note = current.channel == JobApprovalChannel.erp ? null : current.note;
+      final difference = current.differenceAgainst(job.totalCost);
+      if (difference != null && difference.abs() >= 1) {
+        pending = difference > 0
+            ? '+${chatReviewMoney(difference)} sin aprobar'
+            : '${chatReviewMoney(difference)} bajo lo aprobado';
+      }
+    } else if (rejected) {
+      tone = roles.danger;
+      headline = 'No aceptó';
+      detail = '${job.proposalDocumentLabel} ${chatReviewMoney(job.totalCost)}';
+    } else if (expired) {
+      tone = roles.neutral;
+      headline =
+          job.isServiceBudget ? 'Presupuesto vencido' : 'Cotización vencida';
+      detail = chatReviewMoney(job.totalCost);
+    } else if (legacyApproved) {
+      tone = roles.success;
+      headline = 'Aprobado';
+      detail = chatReviewMoney(job.totalCost);
+    } else {
+      tone = roles.warning;
+      headline = job.totalCost <= 0 ? 'Sin presupuesto' : 'Sin aprobación';
+      detail = job.totalCost <= 0
+          ? null
+          : '${job.proposalDocumentLabel} ${chatReviewMoney(job.totalCost)}';
+    }
+
+    final actions = <Widget>[
+      if (current != null && onUndo != null)
+        VbButton(
+          label: 'Deshacer',
+          variant: VbButtonVariant.text,
+          density: density,
+          busy: busy,
+          onPressed: busy ? null : () => onUndo!(current),
+        ),
+      if ((rejected || expired) && onReopen != null)
+        VbButton(
+          label: 'Reabrir',
+          variant: VbButtonVariant.secondary,
+          density: density,
+          busy: busy,
+          onPressed: busy ? null : onReopen,
+        ),
+      if (current == null &&
+          !rejected &&
+          !expired &&
+          !legacyApproved &&
+          job.totalCost > 0 &&
+          onSendQuote != null)
+        VbButton(
+          label: 'Enviar presupuesto',
+          icon: Icons.send_outlined,
+          variant: VbButtonVariant.secondary,
+          density: density,
+          onPressed: busy ? null : onSendQuote,
+        ),
+      if (current == null && !rejected && onRegister != null)
+        _RegisterMenu(
+          density: density,
+          busy: busy,
+          onRegister: onRegister!,
+          onReject: legacyApproved || expired ? null : onReject,
+        ),
+    ];
+
+    return Semantics(
+      container: true,
+      label: [
+        headline,
+        if (detail != null) detail,
+        if (pending != null) pending
+      ].join(' · '),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: tone.container,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: tone.border),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            ExcludeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        current != null || legacyApproved
+                            ? Icons.verified_outlined
+                            : rejected
+                                ? Icons.block_outlined
+                                : Icons.pending_actions_outlined,
+                        size: 16,
+                        color: tone.accent,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        headline,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: tone.onContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (detail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: tone.onContainer,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                  if (note != null) ...[
+                    const SizedBox(height: 2),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 360),
+                      child: Text(
+                        note,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (pending != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      pending,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: roles.warning.onContainer,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (actions.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RegisterMenu extends StatelessWidget {
+  const _RegisterMenu({
+    required this.onRegister,
+    required this.busy,
+    this.onReject,
+    this.density,
+  });
+
+  final ValueChanged<JobApprovalChannel> onRegister;
+  final VoidCallback? onReject;
+  final bool busy;
+  final VbDensity? density;
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        for (final channel in JobApprovalChannel.registrable)
+          MenuItemButton(
+            leadingIcon: Icon(switch (channel) {
+              JobApprovalChannel.inPerson => Icons.storefront_outlined,
+              JobApprovalChannel.phone => Icons.call_outlined,
+              _ => Icons.handyman_outlined,
+            }),
+            onPressed: () => onRegister(channel),
+            child: Text(channel.label),
+          ),
+        if (onReject != null) ...[
+          const Divider(height: 8),
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.block_outlined),
+            onPressed: onReject,
+            child: const Text('No aceptó…'),
+          ),
+        ],
+      ],
+      builder: (context, controller, _) => VbButton(
+        label: 'Registrar aprobación',
+        icon: Icons.expand_more,
+        density: density,
+        busy: busy,
+        onPressed: busy
+            ? null
+            : () => controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+}
+
+/// «Deshacer aprobación»: el motivo es opcional. Devuelve nulo si se canceló.
+Future<String?> showJobApprovalUndoDialog(
+  BuildContext context, {
+  required String jobNumber,
+  required JobApproval approval,
+}) async {
+  final controller = TextEditingController();
+  final result = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text('Deshacer aprobación · $jobNumber'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${approval.headline} · ${jobApprovalDetail(approval)}',
+              style: Theme.of(dialogContext).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Motivo',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+          child: const Text('Deshacer'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  return result;
+}

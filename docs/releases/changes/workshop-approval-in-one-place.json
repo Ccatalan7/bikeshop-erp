@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "workshop-approval-in-one-place",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Aprobación del presupuesto en un solo lugar",
+  "summary": "Cada trabajo dice si el cliente aprobó, por dónde y cuánto, y el sí se registra en un toque desde el estado o el formulario. Un presupuesto aprobado se sigue editando y muestra lo que falta aprobar.",
+  "items": [
+    "Bajo el estado de cada trabajo se lee «Aprobado · WhatsApp», «Sin aprobación» o «Sin presupuesto».",
+    "«Registrar aprobación» anota el sí en persona, por teléfono o como autorización del taller, y se puede deshacer.",
+    "Un presupuesto aprobado ya no queda de solo lectura: sus líneas se editan y se ve la diferencia con lo aprobado."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/job_approval_service.dart",
+      "sha256": "9853e5e3449ccaaa2c3b386da453079bb37f54fc802d3d5004df6c49408683ba"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "0d988e88234043b316c4bab420df62591624b3b2b230fdea203eea3043ac03b8"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "18cb65adc6209033638b66ab5fb2194f808ca3f7f59c659ce8695bd1d04bf61e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "a11c26c5ee57c3de746393f88ced0f524874bd5a9b4f2383448142f15de7f618"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "e3188dd3d139afff740f1d7243691e8cd7e0960c9ae046f02aa724f783ab9294"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "d1a222c4ac4e24bce47bb73ac112f1c92db7eacab2eb3476f63fcca1a4acc807"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_note.dart",
+      "sha256": "1265851a0de1ab850ac9ff3c4dde12fd742bea1316dcb72cf6ee5ce3e4baad81"
+    }
+  ]
+}

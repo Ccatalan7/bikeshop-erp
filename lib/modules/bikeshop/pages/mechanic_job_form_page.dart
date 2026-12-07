@@ -28,6 +28,7 @@ import '../../../shared/services/inventory_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/services/whatsapp_service.dart';
 import '../../tasks/models/smart_task_service_note.dart';
 import '../../tasks/models/task_model.dart';
 import '../../tasks/services/task_service.dart';
@@ -50,6 +51,8 @@ import '../services/workshop_command_notices.dart';
 import '../services/job_attachments.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/chat_review_service.dart';
+import '../services/job_approval_service.dart';
+import '../widgets/job_approval_block.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_command_outbox.dart';
@@ -1888,6 +1891,12 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   String? _exactWarrantySourceLoadError;
   bool _warrantyClaimLoadCompleted = false;
   QuotationStatus? _quotationStatus = QuotationStatus.pending;
+
+  /// La aprobación vigente del trabajo (B1.4), leída de
+  /// `mechanic_job_approvals` al abrirlo.
+  JobApproval? _jobApproval;
+  bool _jobApprovalBusy = false;
+  final JobApprovalService _jobApprovalService = JobApprovalService();
   DateTime? _quotationValidUntil = DateTime.now().add(const Duration(days: 30));
 
   bool get _isServiceBudget =>
@@ -3095,6 +3104,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
         }
       }
 
+      if (job.isQuotationWorkflow) unawaited(_loadJobApproval(job.id));
       if (mounted) {
         for (final previousTab in _bikeTabs) {
           if (!loadedBikeTabs.contains(previousTab)) {
@@ -18751,13 +18761,6 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   Widget _buildQuotationSection() {
     final theme = Theme.of(context);
-    final status = _effectiveQuotationStatus;
-    final statusColor = switch (status) {
-      QuotationStatus.pending => const Color(0xFFD97706),
-      QuotationStatus.approved => const Color(0xFF059669),
-      QuotationStatus.rejected => const Color(0xFFDC2626),
-      QuotationStatus.expired => const Color(0xFF64748B),
-    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -18777,7 +18780,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             const SizedBox(width: 4),
             Tooltip(
               message:
-                  'Mientras esté pendiente no crea factura, pago, salida de stock ni asiento contable. El estado se cambia desde el chip Estado de la tabla.',
+                  'Sin factura, pago, salida de stock ni asiento contable hasta facturarlo.',
               child: Icon(
                 Icons.info_outline,
                 size: 17,
@@ -18787,33 +18790,24 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ],
         ),
         const SizedBox(height: 10),
+        // La aprobación en un solo lugar (B1.4): reemplaza el «Estado:
+        // Pendiente» del presupuesto. Un trabajo nuevo la tiene al guardarse.
+        if (_existingJob != null) ...[
+          JobApprovalBlock(
+            job: _existingJob!,
+            approval: _jobApproval,
+            busy: _jobApprovalBusy,
+            onRegister: _registerJobApproval,
+            onUndo: _undoJobApproval,
+            onSendQuote: _sendJobQuoteFromForm,
+          ),
+          const SizedBox(height: 10),
+        ],
         Wrap(
           spacing: 10,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Tooltip(
-              message:
-                  'Cambiar desde la columna Estado de la tabla de trabajos.',
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: statusColor.withValues(alpha: 0.38),
-                  ),
-                ),
-                child: Text(
-                  'Estado: ${status.displayName}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: statusColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
             OutlinedButton.icon(
               onPressed: _isFinalQuotationReadOnly
                   ? null
@@ -18847,9 +18841,108 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             ),
           ],
         ),
-        if (!_isFinalQuotationReadOnly)
+        if (!_isFinalQuotationReadOnly && _jobApproval == null)
           ..._buildChatReviewFormNotes(ChatReviewKind.quoteApproval),
       ],
+    );
+  }
+
+  Future<void> _loadJobApproval(String? jobId) async {
+    if (jobId == null || jobId.isEmpty) return;
+    try {
+      final approval = await _jobApprovalService.activeForJob(jobId);
+      if (!mounted || widget.jobId != jobId) return;
+      setState(() => _jobApproval = approval);
+    } catch (error) {
+      debugPrint('Could not load the job approval: $error');
+    }
+  }
+
+  /// «Registrar aprobación ▾» del formulario: el mismo comando que la tabla.
+  Future<void> _registerJobApproval(JobApprovalChannel channel) async {
+    final job = _existingJob;
+    final jobId = job?.id;
+    if (job == null || jobId == null || _jobApprovalBusy) return;
+    setState(() => _jobApprovalBusy = true);
+    try {
+      final approval = await _jobApprovalService.register(
+        jobId: jobId,
+        channel: channel,
+        operationKey: const Uuid().v4(),
+      );
+      if (!mounted) return;
+      setState(() => _jobApproval = approval);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${job.jobNumber ?? 'Trabajo'} · ${approval.headline}'),
+          backgroundColor: VinabikeThemeRoles.of(context).success.accent,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(JobApprovalService.describeError(error)),
+          backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _jobApprovalBusy = false);
+    }
+  }
+
+  Future<void> _undoJobApproval(JobApproval approval) async {
+    final job = _existingJob;
+    if (job == null || _jobApprovalBusy) return;
+    final reason = await showJobApprovalUndoDialog(
+      context,
+      jobNumber: job.jobNumber ?? 'Trabajo',
+      approval: approval,
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _jobApprovalBusy = true);
+    try {
+      await _jobApprovalService.undo(
+        approvalId: approval.id,
+        reason: reason.isEmpty ? null : reason,
+      );
+      if (!mounted) return;
+      await _loadJobApproval(job.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${job.jobNumber ?? 'Trabajo'} · Aprobación deshecha'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(JobApprovalService.describeError(error)),
+          backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _jobApprovalBusy = false);
+    }
+  }
+
+  Future<void> _sendJobQuoteFromForm() async {
+    final job = _existingJob;
+    final jobId = job?.id;
+    if (job == null || jobId == null) return;
+    final result = await WhatsAppService().sendJobQuote(jobId: jobId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.sent
+              ? result.sentMessageFor(job.jobNumber)
+              : result.message ?? JobQuoteSendResult.fallbackMessage,
+        ),
+        backgroundColor:
+            result.sent ? VinabikeThemeRoles.of(context).success.accent : null,
+      ),
     );
   }
 

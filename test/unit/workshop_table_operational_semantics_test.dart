@@ -132,19 +132,20 @@ void main() {
 
   test('derived proposal expiry is not offered as a fake pending transition',
       () {
+    // Since B1.4 the status menu shows the approval block. «Reabrir» is
+    // offered only for a STORED rejected or expired proposal; a date-derived
+    // expiry stays «Sin aprobación», and registering the yes approves it as a
+    // late, reasoned approval in the database (20261207100000). It never
+    // records pending->pending.
+    final block = File(
+      'lib/modules/bikeshop/widgets/job_approval_block.dart',
+    ).readAsStringSync();
     expect(
-      table,
-      contains(
-        'stored == QuotationStatus.pending && current == QuotationStatus.expired',
-      ),
+      block,
+      contains('final expired = job.quotationStatus == QuotationStatus.expired;'),
     );
-    expect(table, contains('final isDisabled = qStatus == stored ||'));
-    expect(
-      table,
-      contains('abre la ficha y extiende “Válido hasta”'),
-      reason:
-          'A date-derived expiry is resolved by extending validity, not by recording pending->pending.',
-    );
+    expect(block, isNot(contains('effectiveQuotationStatus')));
+    expect(table, contains('JobApprovalBlock('));
   });
 
   test('counts and object labels reflect physical intake truth', () {

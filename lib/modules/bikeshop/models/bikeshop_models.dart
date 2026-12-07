@@ -57,7 +57,6 @@ double? normalizeDiagnosisWearPercent(dynamic value) {
 // BIKE MODEL
 // ============================================================
 
-
 class Bike {
   final String? id;
   final String tenantId;
@@ -3668,15 +3667,20 @@ class MechanicJob {
   /// Historical rows may still use `unspecified`; new rows use `none`.
   bool get isStandaloneQuotation => isQuotationWorkflow && !isServiceBudget;
 
-  /// Whether the stored proposal decision has left its editable pending state.
+  /// Whether the stored proposal was turned down and must be reopened, with a
+  /// reason, before its content changes.
   ///
-  /// This intentionally uses the persisted status rather than the clock-derived
-  /// effective expiry: an overdue pending proposal may still be edited or have
-  /// its validity extended, while approved/rejected/explicitly-expired content
-  /// is protected by the database snapshot guards.
+  /// An approved proposal stays editable (B1.3, 20261207100000): the approval
+  /// is its own fact with its snapshot (`mechanic_job_approvals`), and the
+  /// difference against today's total stays visible. Only a rejected or an
+  /// explicitly expired proposal is protected by the database guards. This
+  /// uses the persisted status rather than the clock-derived expiry: an
+  /// overdue pending proposal may still be edited or have its validity
+  /// extended.
   bool get hasFinalProposalDecision =>
       isQuotationWorkflow &&
-      (quotationStatus ?? QuotationStatus.pending) != QuotationStatus.pending;
+      (quotationStatus == QuotationStatus.rejected ||
+          quotationStatus == QuotationStatus.expired);
 
   /// Customer-facing name for the same non-posting workflow in its two
   /// operational contexts.
@@ -4912,7 +4916,8 @@ enum TimelineEventType {
   invoiced,
   paid,
   completed,
-  delivered;
+  delivered,
+  approvalUndone;
 
   String get displayName {
     switch (this) {
@@ -4942,6 +4947,8 @@ enum TimelineEventType {
         return 'Completado';
       case TimelineEventType.delivered:
         return 'Entregado';
+      case TimelineEventType.approvalUndone:
+        return 'Aprobación deshecha';
     }
   }
 

@@ -514,7 +514,10 @@ Avance (2026-12-07): B1.1 y B1.2 del plan escrito
 reales rellenados, y desde `20261207090000` todos los caminos escriben por
 él: el botón, el enlace del cliente, el sí escrito de Claude y el
 «Aprobada» del ERP («En el ERP»). La línea «aprobado» del historial la
-escribe sólo el comando. Falta B1.3: que aprobar deje de congelar.
+escribe sólo el comando. B1.3 (`20261207100000`) soltó el candado: aprobar
+ya no congela, y el sí registrado abre la factura. B1.4 (1.0.82) lo muestra en
+la tabla, el menú de estado y el formulario. Lo que sigue del rediseño es la
+etapa 2 (el chat con el trabajo, R-27).
 
 Es la etapa 2 del rediseño del ciclo del trabajo que el dueño pidió ese día:
 lienzo de Claude Design «Ciclo del trabajo, rediseñado». No se parcha la

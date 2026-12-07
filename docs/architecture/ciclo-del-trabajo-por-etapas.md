@@ -202,7 +202,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B1.4** (con la parte de la app de B1.3).
+Primer bloque pendiente: **B2.1**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -247,6 +247,24 @@ Primer bloque pendiente: **B1.4** (con la parte de la app de B1.3).
   - la app de hoy sigue mostrando de sólo lectura un presupuesto aprobado:
     eso cambia con B1.4;
   - volver atrás: `supabase/manual_checks/recovery/rollback_20261207100000_approval_stops_freezing.sql`.
+- 2026-12-07 · B1.4 y la app de B1.3, en la versión 1.0.82:
+  - la tabla, la lista del teléfono y el detalle por bici dicen bajo el estado
+    «Aprobado · WhatsApp», «Sin aprobación» o «Sin presupuesto», leídos de
+    `mechanic_job_approvals` en una sola lectura por taller;
+  - el menú de estado y el formulario traen el bloque de la aprobación:
+    «Enviar presupuesto», «Registrar aprobación ▾» (en persona, por teléfono,
+    autorización del taller, «No aceptó…»), «Deshacer» con motivo opcional, y
+    «+$X sin aprobar» cuando el total cambió;
+  - un presupuesto aprobado deja de ser «Solo lectura»
+    (`hasFinalProposalDecision` mira sólo rechazado o vencido);
+  - la columna Estado pasa a 192 px para el nombre entero (el cambio 1 del
+    lienzo); el resto de ese cambio, la columna Etapa, es de B4.2;
+  - «Vencer» a mano salió del menú: nadie lo usó en 180 días y el vencimiento
+    por fecha sigue;
+  - pruebas: `job_approval_service_test.dart` y `job_approval_block_test.dart`
+    (claro y oscuro), más las 34 que leen esos archivos; capturas de la app de
+    prueba contra producción en escritorio y teléfono, claro y oscuro;
+  - volver atrás: revertir el commit de B1.4 y publicar; la base queda igual.
 
 ## 5. Decisiones del dueño que faltan
 
