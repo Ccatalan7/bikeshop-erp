@@ -9,7 +9,9 @@ import '../services/job_approval_service.dart';
 import '../widgets/job_approval_block.dart';
 import '../services/job_status_service.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import '../models/job_status_stage_groups.dart';
+import '../widgets/job_stage_move_reason_panel.dart';
 import '../widgets/warranty_decision_pending_notice.dart';
 import '../widgets/job_supply_needs_panel.dart';
 import '../../purchases/models/intelligent_purchasing_models.dart';
@@ -22,13 +24,23 @@ import '../../purchases/models/intelligent_purchasing_models.dart';
 // editarlos, ordenarlos o borrarlos es de «Estados personalizados»
 // (`/taller/estados`), a un toque desde el pie. Quien lo abre decide qué
 // hace cada acción con los callbacks: el menú no guarda nada por su cuenta.
+// Con la regla de las etapas encendida (`on`), volver atrás entre etapas,
+// cancelar o reabrir pide antes el motivo, en el mismo menú (B4.2).
 
 class JobStatusManager extends StatefulWidget {
   final MechanicJob job;
   final List<MechanicJobBike> jobBikes;
   final JobSupplyAttention? supplyAttention;
   final JobStatusService jobStatusService;
-  final Future<bool> Function(JobStatusCustom) onStatusSelected;
+
+  /// Cambia el estado. [JobStageMoveReason] viene cuando la regla de las
+  /// etapas pidió el motivo; si no, es nulo.
+  final Future<bool> Function(
+      JobStatusCustom status, JobStageMoveReason? reason) onStatusSelected;
+
+  /// El menú del estado de una bici en un trabajo de varias no pregunta el
+  /// motivo: ese estado no es el del trabajo.
+  final bool asksStageMoveReason;
   final ValueChanged<String>? onSupplyNeedResolve;
   final ValueChanged<SupplyNeed>? onSupplyNeedCreated;
   final ValueChanged<SupplyNeed>? onSupplyNeedUpdated;
@@ -59,6 +71,7 @@ class JobStatusManager extends StatefulWidget {
     this.supplyAttention,
     required this.jobStatusService,
     required this.onStatusSelected,
+    this.asksStageMoveReason = true,
     this.onSupplyNeedResolve,
     this.onSupplyNeedCreated,
     this.onSupplyNeedUpdated,
@@ -81,6 +94,10 @@ class JobStatusManager extends StatefulWidget {
 
 class _JobStatusManagerState extends State<JobStatusManager> {
   bool _isChangingStatus = false;
+
+  /// El estado elegido que espera su motivo, y la clase del cambio.
+  JobStatusCustom? _reasonTarget;
+  JobStageMoveKind? _reasonKind;
   bool _isCapturingSupplyNeed = false;
   bool _supplyCaptureHasOpened = false;
   bool _supplyPanelStartsCreating = true;
@@ -138,15 +155,59 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     widget.onSupplyNeedUpdated?.call(need);
   }
 
-  Future<void> _selectStatus(JobStatusCustom status) async {
+  /// La clase del cambio a [status] cuando la regla de las etapas está
+  /// encendida y pide motivo: volver atrás entre etapas, cancelar o reabrir.
+  /// Nula si no pregunta.
+  JobStageMoveKind? _moveKindNeedingReason(JobStatusCustom status) {
+    if (!widget.asksStageMoveReason) return null;
+    final service = widget.jobStatusService;
+    final currentId = widget.job.statusId ?? widget.job.customStatus?.id;
+    final current = currentId == null
+        ? null
+        : service.getStatusById(currentId) ?? widget.job.customStatus;
+    return jobStageMoveNeedingReason(
+      mode: service.stageRulesMode,
+      fromStatusId: currentId,
+      fromStage: current?.stage,
+      toStatusId: status.id,
+      toStage: status.stage,
+      toCode: status.code,
+    );
+  }
+
+  void _closeReasonStep() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _reasonTarget = null;
+      _reasonKind = null;
+    });
+  }
+
+  Future<void> _selectStatus(
+    JobStatusCustom status, {
+    JobStageMoveReason? reason,
+  }) async {
     if (_isChangingStatus) return;
+    if (reason == null) {
+      final kind = _moveKindNeedingReason(status);
+      if (kind != null) {
+        FocusScope.of(context).unfocus();
+        setState(() {
+          _reasonTarget = status;
+          _reasonKind = kind;
+        });
+        return;
+      }
+    }
     setState(() => _isChangingStatus = true);
-    final succeeded = await widget.onStatusSelected(status);
+    final succeeded = await widget.onStatusSelected(status, reason);
     if (!mounted) return;
     if (!succeeded) {
       setState(() => _isChangingStatus = false);
       return;
     }
+    _reasonTarget = null;
+    _reasonKind = null;
 
     final currentAttention = _localSupplyAttention;
     final activeNeeds = currentAttention?.activeNeedCount ?? 0;
@@ -234,41 +295,73 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                 widget.job.customStatus?.promptsSupplyNeedCapture == true ||
                 activeSupplyNeedCount > 0;
 
-        final dialogTitle = Row(
-          children: [
-            if (_isCapturingSupplyNeed)
-              IconButton(
-                key: const ValueKey('supply-need-back-to-statuses'),
-                icon: const Icon(
-                  Icons.arrow_back,
-                  size: 20,
-                  semanticLabel: 'Volver a estados',
-                ),
-                tooltip: 'Volver a estados',
-                constraints: BoxConstraints.tight(const Size(48, 48)),
-                onPressed: () {
-                  FocusScope.of(context).unfocus();
-                  setState(() => _isCapturingSupplyNeed = false);
-                },
-              ),
-            Expanded(
-              child: Text(_isCapturingSupplyNeed
-                  ? 'Repuestos del trabajo'
-                  : widget.job.isStandaloneQuotation
-                      ? 'Gestionar ${widget.job.proposalDocumentLabelLower}'
-                      : widget.job.isServiceBudget
-                          ? 'Estado operativo y presupuesto'
-                          : 'Cambiar Estado'),
-            ),
-            if (_isCapturingSupplyNeed)
-              IconButton(
-                icon: const Icon(Icons.close, size: 20),
-                tooltip: 'Cerrar',
-                constraints: BoxConstraints.tight(const Size(48, 48)),
-                onPressed: () => Navigator.pop(context),
-              ),
-          ],
-        );
+        final reasonTarget = _reasonTarget;
+        final reasonKind = _reasonKind;
+        final asksReason = reasonTarget != null &&
+            reasonKind != null &&
+            !_isCapturingSupplyNeed;
+        final jobNumber = widget.job.jobNumber?.trim() ?? '';
+        final currentStatus = currentStatusId == null
+            ? null
+            : widget.jobStatusService.getStatusById(currentStatusId) ??
+                widget.job.customStatus;
+
+        final dialogTitle = asksReason
+            ? Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      [
+                        jobStageMoveTitle(reasonKind, reasonTarget.name),
+                        if (jobNumber.isNotEmpty) jobNumber,
+                      ].join(' · '),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('job-stage-move-reason-cancel'),
+                    onPressed: _isChangingStatus ? null : _closeReasonStep,
+                    style: TextButton.styleFrom(
+                      minimumSize: Size(0, usesCompactLayout ? 48 : 36),
+                    ),
+                    child: const Text('Cancelar'),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  if (_isCapturingSupplyNeed)
+                    IconButton(
+                      key: const ValueKey('supply-need-back-to-statuses'),
+                      icon: const Icon(
+                        Icons.arrow_back,
+                        size: 20,
+                        semanticLabel: 'Volver a estados',
+                      ),
+                      tooltip: 'Volver a estados',
+                      constraints: BoxConstraints.tight(const Size(48, 48)),
+                      onPressed: () {
+                        FocusScope.of(context).unfocus();
+                        setState(() => _isCapturingSupplyNeed = false);
+                      },
+                    ),
+                  Expanded(
+                    child: Text(_isCapturingSupplyNeed
+                        ? 'Repuestos del trabajo'
+                        : widget.job.isStandaloneQuotation
+                            ? 'Gestionar ${widget.job.proposalDocumentLabelLower}'
+                            : widget.job.isServiceBudget
+                                ? 'Estado operativo y presupuesto'
+                                : 'Cambiar Estado'),
+                  ),
+                  if (_isCapturingSupplyNeed)
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      tooltip: 'Cerrar',
+                      constraints: BoxConstraints.tight(const Size(48, 48)),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                ],
+              );
 
         final statusContent = Column(
           mainAxisSize: MainAxisSize.min,
@@ -322,27 +415,40 @@ class _JobStatusManagerState extends State<JobStatusManager> {
           onNeedUpdated: _supplyNeedUpdated,
           onResolve: (need) => widget.onSupplyNeedResolve?.call(need.id),
         );
-        final activeContent = !_supplyCaptureHasOpened
-            ? statusContent
-            : Stack(
-                fit: StackFit.loose,
-                children: [
-                  Offstage(
-                    offstage: _isCapturingSupplyNeed,
-                    child: statusContent,
-                  ),
-                  Offstage(
-                    offstage: !_isCapturingSupplyNeed,
-                    child: supplyContent,
-                  ),
-                ],
-              );
+        final reasonContent = asksReason
+            ? JobStageMoveReasonPanel(
+                key: ValueKey('job-stage-move-reason-${reasonTarget.id}'),
+                kind: reasonKind,
+                statusName: reasonTarget.name,
+                fromStage: currentStatus?.stage,
+                toStage: reasonTarget.stage,
+                busy: _isChangingStatus,
+                onConfirm: (reason) =>
+                    _selectStatus(reasonTarget, reason: reason),
+              )
+            : null;
+        final activeContent = reasonContent ??
+            (!_supplyCaptureHasOpened
+                ? statusContent
+                : Stack(
+                    fit: StackFit.loose,
+                    children: [
+                      Offstage(
+                        offstage: _isCapturingSupplyNeed,
+                        child: statusContent,
+                      ),
+                      Offstage(
+                        offstage: !_isCapturingSupplyNeed,
+                        child: supplyContent,
+                      ),
+                    ],
+                  ));
         final dialogContent = SizedBox(
           width: usesCompactLayout ? double.maxFinite : 360,
           child: activeContent,
         );
 
-        final dialogActions = _isCapturingSupplyNeed
+        final dialogActions = _isCapturingSupplyNeed || asksReason
             ? const <Widget>[]
             : [
                 TextButton(
@@ -579,6 +685,16 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     if (usesCompactLayout) {
       return ListView(
         key: const ValueKey('workshop-status-compact-list'),
+        shrinkWrap: true,
+        children: children,
+      );
+    }
+    // El diálogo centrado de escritorio (el menú por bici, un formulario sin
+    // ancla) le da a la lista una altura fija: se desplaza ella. El menú
+    // anclado se desplaza entero, y ahí la lista es una columna.
+    if (!widget.asPopover) {
+      return ListView(
+        key: const ValueKey('workshop-status-stage-list'),
         shrinkWrap: true,
         children: children,
       );

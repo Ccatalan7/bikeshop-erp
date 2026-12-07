@@ -79,8 +79,10 @@ import '../../../shared/services/image_service.dart'; // Add ImageService import
 import '../services/job_status_service.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
 import '../widgets/job_status_manager.dart';
+import '../widgets/job_status_undo_snackbar.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../messaging/services/messaging_service.dart';
 import '../../messaging/widgets/entity_chat_sidebar.dart';
@@ -19301,9 +19303,13 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   }
 
   /// El estado se cambia por el mismo comando que en la tabla
-  /// (`transition_mechanic_job_status`, por la bandeja). Con cambios sin
-  /// guardar no se cambia: el cambio de estado lee lo guardado.
-  Future<bool> _changeJobStatusFromForm(JobStatusCustom status) async {
+  /// (`transition_mechanic_job_status_v2`, por la bandeja), con el motivo si
+  /// la regla de las etapas lo pidió y «Deshacer» en la franja (B4.2). Con
+  /// cambios sin guardar no se cambia: el cambio de estado lee lo guardado.
+  Future<bool> _changeJobStatusFromForm(
+    JobStatusCustom status,
+    JobStageMoveReason? reason,
+  ) async {
     final job = _existingJob;
     final jobId = job?.id;
     final statusId = status.id;
@@ -19323,7 +19329,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final bikeshopService = context.read<BikeshopService>();
     setState(() => _jobStatusChanging = true);
     try {
-      final updated = await bikeshopService.transitionJobStatus(
+      final change = await bikeshopService.changeJobStatus(
         jobId,
         statusId,
         operationKey: const Uuid().v4(),
@@ -19331,18 +19337,20 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           if (mounted) showBikeFactProblems(context, problems);
         },
         targetStatus: status,
+        reason: reason,
       );
+      final updated = change.job;
       if (!mounted) return true;
       setState(() {
         _existingJob = updated;
         _selectedStatus = updated.status;
         _selectedCustomStatus = status;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${job.jobNumber ?? 'Trabajo'} · ${status.name}'),
-          duration: const Duration(seconds: 2),
-        ),
+      showJobStatusChangedSnackBar(
+        context,
+        change: change,
+        statusName: status.name,
+        onUndo: () => _undoJobStatusChangeFromForm(change),
       );
       // Un cambio de estado pone fechas y toca la factura: el formulario se
       // vuelve a leer, sin nada sin guardar que perder.
@@ -19374,6 +19382,50 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         );
       }
       return false;
+    } finally {
+      if (mounted) setState(() => _jobStatusChanging = false);
+    }
+  }
+
+  /// «Deshacer» de la franja del cambio de estado (B4.2).
+  Future<void> _undoJobStatusChangeFromForm(JobStatusChange change) async {
+    if (!mounted || _jobStatusChanging) return;
+    final bikeshopService = context.read<BikeshopService>();
+    final previous =
+        context.read<JobStatusService>().getStatusById(change.fromStatusId);
+    setState(() => _jobStatusChanging = true);
+    try {
+      final undone = await undoJobStatusChange(
+        bikeshopService,
+        change,
+        previousStatus: previous,
+        onBikeFactProblems: (problems) {
+          if (mounted) showBikeFactProblems(context, problems);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _existingJob = undone.job;
+        _selectedStatus = undone.job.status;
+        _selectedCustomStatus = previous ?? _selectedCustomStatus;
+      });
+      if (previous != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Estado: ${previous.name}'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      unawaited(_reloadAfterChatReview());
+    } on MechanicJobStatusTransitionPending catch (pending) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$pending')),
+        );
+      }
+    } catch (error) {
+      if (mounted) showJobStatusUndoFailed(context, error);
     } finally {
       if (mounted) setState(() => _jobStatusChanging = false);
     }

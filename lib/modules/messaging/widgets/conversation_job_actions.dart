@@ -10,6 +10,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
+import '../../bikeshop/models/job_stage.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/job_approval_service.dart';
 import '../../bikeshop/services/job_completion_blocked.dart';
@@ -21,6 +22,7 @@ import '../../bikeshop/widgets/job_approval_block.dart'
     show showJobApprovalUndoDialog;
 import '../../bikeshop/widgets/job_completion_blocked_dialog.dart';
 import '../../bikeshop/widgets/job_status_manager.dart';
+import '../../bikeshop/widgets/job_status_undo_snackbar.dart';
 import '../services/conversation_jobs_service.dart';
 import 'chat_context_panel.dart' show showChatContextPreview;
 
@@ -151,11 +153,12 @@ Future<void> openConversationJobStatus({
         jobBikes: bikes,
         jobStatusService: statusService,
         approval: approval,
-        onStatusSelected: (status) => _changeConversationJobStatus(
+        onStatusSelected: (status, reason) => _changeConversationJobStatus(
           context: context,
           managerContext: hostContext,
           job: current,
           status: status,
+          reason: reason,
           onChanged: onChanged,
         ),
         onRegisterApproval: (channel) {
@@ -208,12 +211,14 @@ Future<void> openConversationJobStatus({
 
 /// El cambio de estado por el mismo comando de la tabla, con sus mismas
 /// respuestas: respaldado en la cola, terminado frenado por las líneas, o el
-/// error tal cual.
+/// error tal cual. Con el motivo si la regla lo pidió, y «Deshacer» en la
+/// franja (B4.2).
 Future<bool> _changeConversationJobStatus({
   required BuildContext context,
   required BuildContext managerContext,
   required MechanicJob job,
   required JobStatusCustom status,
+  required JobStageMoveReason? reason,
   required VoidCallback onChanged,
 }) async {
   final jobId = job.id;
@@ -222,8 +227,9 @@ Future<bool> _changeConversationJobStatus({
   if (statusId == job.statusId) return true;
   final bikeshop = context.read<BikeshopService>();
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final statusService = context.read<JobStatusService>();
   try {
-    await bikeshop.transitionJobStatus(
+    final change = await bikeshop.changeJobStatus(
       jobId,
       statusId,
       operationKey: const Uuid().v4(),
@@ -231,13 +237,49 @@ Future<bool> _changeConversationJobStatus({
         if (context.mounted) showBikeFactProblems(context, problems);
       },
       targetStatus: status,
+      reason: reason,
     );
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text('${job.jobNumber ?? 'Trabajo'} · ${status.name}'),
-        duration: const Duration(seconds: 1),
-      ),
-    );
+    if (context.mounted) {
+      showJobStatusChangedSnackBar(
+        context,
+        change: change,
+        statusName: '${job.jobNumber ?? 'Trabajo'} · ${status.name}',
+        onUndo: () async {
+          final previous = statusService.getStatusById(change.fromStatusId);
+          try {
+            await undoJobStatusChange(
+              bikeshop,
+              change,
+              previousStatus: previous,
+            );
+            if (previous != null) {
+              messenger?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Estado: ${job.jobNumber ?? 'Trabajo'} · ${previous.name}',
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          } on MechanicJobStatusTransitionPending catch (pending) {
+            messenger?.showSnackBar(SnackBar(content: Text('$pending')));
+          } catch (error) {
+            messenger?.showSnackBar(
+              SnackBar(
+                content: Text(
+                  error is JobStatusUndoExpired
+                      ? '$error'
+                      : 'No se deshizo · $error',
+                ),
+              ),
+            );
+          } finally {
+            onChanged();
+          }
+        },
+      );
+    }
     onChanged();
     return true;
   } on MechanicJobStatusTransitionPending catch (pending) {

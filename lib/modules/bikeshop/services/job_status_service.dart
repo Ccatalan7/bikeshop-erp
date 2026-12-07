@@ -16,6 +16,7 @@ class JobStatusService extends ChangeNotifier {
   List<JobStatusCustom> _statuses = [];
   bool _isLoading = false;
   String? _error;
+  JobStageRulesMode _stageRulesMode = JobStageRulesMode.shadow;
 
   TenantTableChangeSubscription? _statusesChannel;
   bool _isDisposed = false;
@@ -31,6 +32,12 @@ class JobStatusService extends ChangeNotifier {
       _statuses.where((s) => s.isActive).toList();
   bool get isLoading => _isLoading;
   String? get error => _error;
+
+  /// El interruptor de la regla de las etapas (B4.1), leído junto con la
+  /// lista: el menú pide el motivo de volver atrás, cancelar o reabrir sólo
+  /// con `on`. Si no se puede leer queda el último (al partir, sombra), que
+  /// nunca pregunta.
+  JobStageRulesMode get stageRulesMode => _stageRulesMode;
 
   /// Get statuses grouped by phase
   Map<StatusPhase, List<JobStatusCustom>> get statusesByPhase {
@@ -97,12 +104,14 @@ class JobStatusService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final mode = _readStageRulesMode();
       final data = await _db.select(
         'job_statuses',
         orderBy: 'sort_order',
       );
 
       _statuses = data.map((json) => JobStatusCustom.fromJson(json)).toList();
+      _stageRulesMode = await mode ?? _stageRulesMode;
       _error = null;
 
       // Auto-configure triggers for default statuses if they haven't been configured yet
@@ -113,6 +122,16 @@ class JobStatusService extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<JobStageRulesMode?> _readStageRulesMode() async {
+    try {
+      final value = await _db.rpc('job_stage_rules_mode_v1');
+      return value == null ? null : JobStageRulesMode.fromCode(value);
+    } catch (e) {
+      debugPrint('⚠️ No se leyó el modo de la regla de las etapas: $e');
+      return null;
     }
   }
 

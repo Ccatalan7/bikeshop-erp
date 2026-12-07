@@ -15,18 +15,40 @@ class MechanicJobStatusTransitionRequest {
     required String jobId,
     required String statusId,
     required String operationKey,
+    String? reasonCode,
+    String? reasonNote,
+    String? undoesTransitionId,
   })  : jobId = _required(jobId, 'jobId'),
         statusId = _required(statusId, 'statusId'),
-        operationKey = _required(operationKey, 'operationKey');
+        operationKey = _required(operationKey, 'operationKey'),
+        reasonCode = _optional(reasonCode),
+        reasonNote = _optional(reasonNote),
+        undoesTransitionId = _optional(undoesTransitionId);
 
   final String jobId;
   final String statusId;
   final String operationKey;
 
+  /// El motivo de volver atrás, cancelar o reabrir (B4.2): lo congela el
+  /// registro del cambio. Nulo cuando no se pidió.
+  final String? reasonCode;
+  final String? reasonNote;
+
+  /// La fila del registro que este cambio deshace («Deshacer», B4.2): la
+  /// base sólo la acepta si sigue siendo el último cambio y tiene menos de
+  /// diez minutos.
+  final String? undoesTransitionId;
+
+  /// Los parámetros de `transition_mechanic_job_status_v2`. Lo que no se
+  /// pidió no viaja: un comando sin motivo es igual al de antes de B4.2.
   Map<String, dynamic> toRpcParams() => {
         'p_job_id': jobId,
         'p_status_id': statusId,
         'p_operation_key': operationKey,
+        if (reasonCode != null) 'p_reason_code': reasonCode,
+        if (reasonNote != null) 'p_reason_note': reasonNote,
+        if (undoesTransitionId != null)
+          'p_undoes_transition_id': undoesTransitionId,
       };
 
   bool matchesReceipt(Object? raw) {
@@ -70,6 +92,11 @@ class MechanicJobStatusTransitionRequest {
     return null;
   }
 
+  static String? _optional(String? value) {
+    final normalized = value?.trim();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
+
   static String _required(String value, String name) {
     final normalized = value.trim();
     if (normalized.isEmpty) {
@@ -110,6 +137,20 @@ class MechanicJobStatusTransitionResult {
         ? Map<String, dynamic>.from(nested)
         : Map<String, dynamic>.from(receipt);
     return response['changed'] as bool;
+  }
+
+  /// La fila del registro (`mechanic_job_status_transitions`) que dejó este
+  /// cambio, para deshacerlo (B4.2). La devuelve
+  /// `transition_mechanic_job_status_v2`; un comprobante releído no la trae.
+  String? get transitionId {
+    final value = receipt['transition_id']?.toString().trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  /// El estado de antes del cambio, según el comprobante.
+  String? get fromStatusId {
+    final value = receipt['from_status_id']?.toString().trim();
+    return value == null || value.isEmpty ? null : value;
   }
 
   /// Lo que el servidor escribió en la ficha al terminar el trabajo, y lo que
