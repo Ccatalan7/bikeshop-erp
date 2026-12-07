@@ -207,7 +207,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.2**.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); sigue **B3.4**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -362,6 +362,30 @@ Primer bloque pendiente: **B3.2**.
   - volver atrás: revertir el commit de B3.1 y publicar; después
     `rollback_20261207130000_mechanic_job_line_approvals.sql`. El arreglo de
     la puerta no se vuelve atrás (su archivo dice por qué).
+- 2026-12-07 · B3.2, el sí a un cambio, en la versión 1.0.86:
+  - `20261207140000_register_change_approval.sql`:
+    `register_mechanic_job_approval_v1` anota un cambio (`scope = change`) si
+    ya hay un sí vigente, con el total de hoy y la foto de las líneas de hoy;
+    antes, con una aprobación vigente, la app no ofrecía registrar otra y un
+    cambio aprobado en el mesón no tenía dónde quedar;
+  - en la app, la barra «Aprobado $X · Actual $Y · +$Z» arriba de las
+    líneas, sólo cuando lo de hoy supera lo aprobado (con lo que se está
+    escribiendo), con «Registrar aprobación ▾» (en persona, por teléfono,
+    autorización del taller); el bloque del menú de estado ofrece el mismo
+    menú cuando dice «+$X sin aprobar». `JobApprovalRegisterMenu` pasó a ser
+    el dueño de ese menú. Con cambios sin guardar, registrar el sí pide
+    guardar primero: aprobaría lo guardado y no lo que se ve;
+  - «Pedir aprobación» y «Notificar» esperan sus plantillas (B3.3); el botón
+    lleno es hoy «Registrar aprobación», el único;
+  - pruebas: `mechanic_job_change_approval.sql` 11/11 en local y en la forma
+    de producción, junto con las de aprobaciones, caminos, congelar, líneas,
+    hechos del chat, lectura del chat, modos (162/162) y revisión de Claude
+    (61/61); `job_approval_difference_bar_test.dart` (claro, oscuro y
+    teléfono) y `job_approval_block_test.dart`; en la app de prueba contra
+    producción, PG-00743 con un eje agregado sin guardar muestra «Aprobado
+    $43.000 · Actual $45.990 · +$2.990» (descartado; la base sigue igual);
+  - volver atrás: revertir el commit de B3.2 y publicar; después
+    `rollback_20261207140000_register_change_approval.sql`.
 
 ## 5. Decisiones del dueño que faltan
 

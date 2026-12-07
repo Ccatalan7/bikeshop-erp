@@ -60,6 +60,9 @@ class JobApprovalBlock extends StatelessWidget {
     final String? detail;
     String? note;
     String? pending;
+    // Lo de hoy supera lo aprobado: el sí a ese cambio se registra igual que
+    // el primero (B3.2); la base lo anota como cambio.
+    var increase = false;
     if (current != null) {
       tone = roles.success;
       headline = current.headline;
@@ -67,6 +70,7 @@ class JobApprovalBlock extends StatelessWidget {
       note = current.channel == JobApprovalChannel.erp ? null : current.note;
       final difference = current.differenceAgainst(job.totalCost);
       if (difference != null && difference.abs() >= 1) {
+        increase = difference > 0;
         pending = difference > 0
             ? '+${chatReviewMoney(difference)} sin aprobar'
             : '${chatReviewMoney(difference)} bajo lo aprobado';
@@ -122,12 +126,15 @@ class JobApprovalBlock extends StatelessWidget {
           density: density,
           onPressed: busy ? null : onSendQuote,
         ),
-      if (current == null && !rejected && onRegister != null)
-        _RegisterMenu(
+      if ((current == null || increase) && !rejected && onRegister != null)
+        JobApprovalRegisterMenu(
           density: density,
           busy: busy,
           onRegister: onRegister!,
-          onReject: legacyApproved || expired ? null : onReject,
+          // «No aceptó…» rechaza el presupuesto entero; lo que no acepta de un
+          // cambio se marca en su línea (B3.1).
+          onReject:
+              current != null || legacyApproved || expired ? null : onReject,
         ),
     ];
 
@@ -231,8 +238,12 @@ class JobApprovalBlock extends StatelessWidget {
   }
 }
 
-class _RegisterMenu extends StatelessWidget {
-  const _RegisterMenu({
+/// «Registrar aprobación ▾»: en persona, por teléfono o autorización del
+/// taller, y «No aceptó…» si se pasa [onReject]. Lo usan el bloque de la
+/// aprobación y la barra «Aprobado · Actual» del formulario.
+class JobApprovalRegisterMenu extends StatelessWidget {
+  const JobApprovalRegisterMenu({
+    super.key,
     required this.onRegister,
     required this.busy,
     this.onReject,

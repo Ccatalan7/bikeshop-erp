@@ -4865,6 +4865,18 @@ devuelve a `pending`.
   tareas, ficha y el candado de la factura pagada). La ficha de la bici
   todavía no muestra lo recomendado que no se aceptó: queda con su bici para
   B6.4.
+- **El sí a un cambio, desde el ERP (B3.2, 20261207140000).**
+  `register_mechanic_job_approval_v1` anota un cambio (`scope = change`) si
+  ya hay una aprobación vigente, y el presupuesto si no. El monto es el
+  total de hoy y la foto cubre las líneas de hoy, así que cada línea vuelve a
+  quedar aprobada; deshacer el cambio devuelve el mando a la aprobación
+  anterior. En la app, el formulario pone arriba de las líneas la barra
+  «Aprobado $X · Actual $Y · +$Z» cuando lo de hoy (con lo que se está
+  escribiendo) supera lo aprobado, con «Registrar aprobación ▾»; el bloque de
+  la aprobación del menú de estado (tabla y chat) ofrece el mismo menú
+  cuando hay «+$X sin aprobar». Con cambios sin guardar, registrar el sí
+  pide guardar primero: aprobaría lo guardado, no lo que se ve. «Pedir
+  aprobación» y «Notificar» llegan con sus plantillas (B3.3).
 
 ### Modos y qué registra solo (20261203010000)
 

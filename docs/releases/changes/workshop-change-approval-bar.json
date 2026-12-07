@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "workshop-change-approval-bar",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El sí a un cambio en un toque",
+  "summary": "Cuando un trabajo aprobado sube de precio, el formulario muestra lo aprobado, lo de hoy y la diferencia, y el sí del cliente a ese cambio se registra ahí mismo.",
+  "items": [
+    "Arriba de las líneas: «Aprobado $28.000 · Actual $40.000 · +$12.000», sólo cuando lo de hoy supera lo aprobado.",
+    "«Registrar aprobación» anota el sí al cambio en persona, por teléfono o como autorización del taller, y las líneas vuelven a quedar aprobadas.",
+    "El menú de estado de la tabla y del chat ofrece lo mismo cuando hay algo sin aprobar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_difference_bar.dart",
+      "sha256": "59df919afc8daedf5eef7832b2238ebdb97cd305c5c3cc80363d0c45144068f8"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "230d5c469fe884db53329494812557cd2b6dbe1bb4ebc9dad70cb768645b1742"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "a22cbcff7c388d333e559c5dba2bc8cb5a99a6de3c1d20f66326890e57cfae26"
+    }
+  ]
+}

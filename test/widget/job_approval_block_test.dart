@@ -66,7 +66,8 @@ void main() {
     expect(chosen, JobApprovalChannel.phone);
   });
 
-  testWidgets('approved: channel, date, amount and what is not approved yet',
+  testWidgets(
+      'approved: channel, date, amount, what is not approved yet, and its sí',
       (tester) async {
     final approval = JobApproval.fromMap({
       'id': 'a1',
@@ -92,10 +93,36 @@ void main() {
     expect(find.textContaining('\$38.000'), findsOneWidget);
     expect(find.text('«aceptado»'), findsOneWidget);
     expect(find.text('+\$12.000 sin aprobar'), findsOneWidget);
-    expect(find.text('Registrar aprobación'), findsNothing);
     expect(find.text('Enviar presupuesto'), findsNothing);
     await tester.tap(find.text('Deshacer'));
     expect(undone, approval);
+    // Lo que subió después del sí se registra con el mismo menú (B3.2); no
+    // ofrece «No aceptó…», que rechaza el presupuesto entero.
+    await tester.tap(find.text('Registrar aprobación'));
+    await tester.pumpAndSettle();
+    expect(find.text('En persona'), findsOneWidget);
+    expect(find.text('No aceptó…'), findsNothing);
+  });
+
+  testWidgets('approved with nothing new: only «Deshacer»', (tester) async {
+    final approval = JobApproval.fromMap({
+      'id': 'a2',
+      'job_id': 'job-1',
+      'channel': 'in_person',
+      'approved_total': 50000,
+      'approved_at': '2026-12-04T15:36:00Z',
+    })!;
+    await _pump(
+      tester,
+      JobApprovalBlock(
+        job: _proposal(status: 'approved', total: 50000),
+        approval: approval,
+        onRegister: (_) {},
+        onUndo: (_) {},
+      ),
+    );
+    expect(find.text('Aprobado · En persona'), findsOneWidget);
+    expect(find.text('Registrar aprobación'), findsNothing);
   });
 
   testWidgets('rejected: «No aceptó» and «Reabrir», nothing to register',

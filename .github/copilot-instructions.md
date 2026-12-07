@@ -1772,7 +1772,12 @@ These are safe to remove when disk space is low because they are regenerated fro
   línea por llamada), `core-schema-inputs.sha256` lo usa `ensure_local.sh` para
   saber si reconstruir la base local y `preflight_projects.json` lo escribe
   `preflight.sh`. Un `find -newermt` mandó los tres a la Papelera junto con 53
-  probes; se devolvieron con su fecha intacta.
+  probes; se devolvieron con su fecha intacta. **Tampoco el registro de una
+  prueba que sigue corriendo** (2026-12-07): `production-shape-<hora>.log` lo
+  escribe `test_production_shape.sh` mientras dura, y moverlo a la Papelera
+  le quitó la cuenta de errores de la restauración a una corrida en curso
+  («pg_restore errors: ,»). Antes de mover, `pgrep -f test_production_shape`
+  y `pgrep -f "supabase_cli.sh test"`; si hay una, se deja el más nuevo.
 - **`.dart_tool/flutter_build/` grows like `build/test_cache/`** (2026-10-07):
   one hashed folder per build configuration ever compiled (web, macOS
   debug, release, test…), never pruned — 58 folders, 7.6 GB, of which two

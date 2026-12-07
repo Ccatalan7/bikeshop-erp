@@ -54,6 +54,7 @@ import '../services/chat_review_service.dart';
 import '../services/job_approval_service.dart';
 import '../services/job_line_approvals.dart';
 import '../widgets/job_approval_block.dart';
+import '../widgets/job_approval_difference_bar.dart';
 import '../widgets/job_declined_lines.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/mechanic_job_warranty_command_coordinator.dart';
@@ -19020,6 +19021,18 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final job = _existingJob;
     final jobId = job?.id;
     if (job == null || jobId == null || _jobApprovalBusy) return;
+    // El sí cubre lo guardado: con cambios sin guardar aprobaría otra cosa
+    // que lo que se ve.
+    if (_inlineDraftHasUnsavedChanges) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Guarda o descarta primero lo que cambiaste en este trabajo.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _jobApprovalBusy = true);
     try {
       final approval = await _jobApprovalService.register(
@@ -19217,13 +19230,38 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   }
 
   Widget _buildPartsSection() {
+    final bar = _buildApprovalDifferenceBar();
     final declined = _buildDeclinedJobLines();
     final section = _buildPartsLines();
-    if (declined == null) return section;
+    if (bar == null && declined == null) return section;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      children: [section, const SizedBox(height: 12), declined],
+      children: [
+        if (bar != null) ...[bar, const SizedBox(height: 12)],
+        section,
+        if (declined != null) ...[const SizedBox(height: 12), declined],
+      ],
+    );
+  }
+
+  /// «Aprobado · Actual · +$X» arriba de las líneas (B3.2): lo de hoy, con
+  /// lo que se está escribiendo, contra lo aprobado.
+  Widget? _buildApprovalDifferenceBar() {
+    final approval = _jobApproval;
+    if (approval == null ||
+        _existingJob?.isQuotationWorkflow != true ||
+        !JobApprovalDifferenceBar.shows(
+          approvedTotal: approval.approvedTotal,
+          currentTotal: _total,
+        )) {
+      return null;
+    }
+    return JobApprovalDifferenceBar(
+      approvedTotal: approval.approvedTotal!,
+      currentTotal: _total,
+      busy: _jobApprovalBusy,
+      onRegister: _isCommercialSnapshotLocked ? null : _registerJobApproval,
     );
   }
 
