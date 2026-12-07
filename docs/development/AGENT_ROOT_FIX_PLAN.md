@@ -498,6 +498,45 @@ revisión de WhatsApp por separado. Brusco: cambia cómo se aprueba en el
 taller, así que va por etapas y fuera de horario. Los casos de hoy se
 resuelven en la cola «Revisar una vez» del mismo rediseño.
 
+**R-26 · El estado del trabajo y su factura se escriben desde disparadores
+sueltos, no desde un comando por paso (2026-12-06).** Medido al preparar
+los estados por etapas del rediseño, con el código vivo de la base.
+- `handle_mechanic_job_change` (disparador después de cada cambio en
+  `mechanic_jobs`) marca «consumir stock», «reponer stock», «crear asiento»
+  y «borrar asiento», pero nunca usa esas marcas. También pone fechas en
+  `NEW` después del cambio, donde ya no tienen efecto. El stock y el asiento
+  de un trabajo salen sólo de su factura.
+- El mismo disparador escribe el estado de la factura. Si el trabajo pasa a
+  ENTREGADO, la factura en borrador queda `enviado`; si pasa a CANCELADO, la
+  que no está pagada queda `cancelado`. Por eso hay dos nombres para lo
+  mismo: `cancelado` (24 facturas) y `cancelled` (17), `enviado` (1) y
+  `sent` (4).
+- `handle_sales_invoice_change`: cuando una factura confirmada o pagada
+  vuelve a borrador o se anula, borra su asiento y marca sus pagos como
+  borrados, en vez de reversarlos. Hay un pago marcado así en una factura
+  anulada (2026-07-16); falta ver si vino de este camino.
+- `mark_whatsapp_job_quote_sent` cambia el estado sin pasar por
+  `transition_mechanic_job_status`. Nadie la llama.
+
+Raíz: cada efecto vive en un disparador distinto, y el estado del trabajo y
+el de la factura se escriben el uno al otro.
+
+Arreglo: va dentro del rediseño, en los estados por etapas que el dueño
+pidió el mismo día. Sus palabras: «los coworkers crearon esos estatuses…
+deberían ser más guiados, por etapas»; «no todos los back and forth son
+completamente libres… algunos tendrán que ser registrados y justificados».
+- Cada puerta entre etapas es un comando: confirma la factura o la anula
+  con su reverso.
+- Cada estado de factura tiene un solo nombre, y los datos que ya existen se
+  renombran.
+- Se borran el código muerto y la función sin uso.
+- Lo contable se ensaya en `begin … rollback` contra producción, cuadrando
+  antes y después.
+
+Medido el mismo día: en 90 días hubo 647 cambios de estado. 115 fueron
+dentro de una misma etapa, 489 hacia adelante, 26 hacia atrás entre etapas
+y 17 cancelaciones.
+
 ### Cerrado
 
 - 2026-12-06 · R-07: Realtime decodificaba los cambios de 21 tablas cada
