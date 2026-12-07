@@ -14015,6 +14015,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       bikes: bikesMap,
       onRefreshNeeded: _loadData,
       onStatusChangeRequested: _changeStatusFromCalendar,
+      onStatusMenuRequested: (job, anchorContext) =>
+          _showStatusMenu(job, anchorContext: anchorContext),
       useCompactLayout: ResponsiveViewport.usesCompactShell(context),
       session: _calendarSession,
     );
@@ -14022,9 +14024,11 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   Future<bool> _changeStatusFromCalendar(
     MechanicJob job,
-    JobStatusCustom status,
-  ) async {
-    final succeeded = await _updateJobToCustomStatus(job, status);
+    JobStatusCustom status, {
+    JobStageMoveReason? reason,
+  }) async {
+    final succeeded =
+        await _updateJobToCustomStatus(job, status, reason: reason);
     if (!succeeded || !mounted || !status.promptsSupplyNeedCapture) {
       return succeeded;
     }

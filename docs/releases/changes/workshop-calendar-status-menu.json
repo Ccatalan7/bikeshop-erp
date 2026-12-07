@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "workshop-calendar-status-menu",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El calendario cambia el estado como la tabla",
+  "summary": "En el calendario de Trabajos, el estado de un trabajo se cambia con el mismo menú de la tabla, en vez de una lista suelta de estados.",
+  "items": [
+    "El estado en el calendario abre el menú de la tabla, por etapas y con «Deshacer», y el detalle del trabajo ya no se corta en un panel angosto."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_calendar_widget.dart",
+      "sha256": "249df026079f521369f8c54ea2216fe7fdfb12fe6c37eb417181d40a569854e1"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "13cb16dab2e597f553f756e835e9cbfc83f1668e01a96a3498b4e04079d5c245"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/smart_job_details_editor.dart",
+      "sha256": "1b849414a77e91c96ac364b5995fcbd79a80ec8bd94ab48c957d82b8c1870d5d"
+    },
+    {
+      "path": "test/widgets/pegas_calendar_responsive_test.dart",
+      "sha256": "fbf3bd2bb9d234c306284af8acfe6e27e3db82f104f0e28db5d0b75c285add54"
+    }
+  ]
+}

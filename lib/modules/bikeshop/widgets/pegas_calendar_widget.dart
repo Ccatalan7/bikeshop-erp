@@ -20,8 +20,13 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../sales/widgets/sales_invoice_editor.dart'; // Import Invoice Editor
 import '../widgets/tasks_tab_view.dart'; // Import Tasks Tab
 import 'smart_job_details_editor.dart'; // Import Smart Editor
+import '../../../shared/utils/responsive_viewport.dart';
+import '../../../shared/widgets/vb_anchored_popover.dart';
+import '../models/job_stage.dart';
 import 'bike_fact_problems_snackbar.dart';
 import 'job_completion_blocked_dialog.dart';
+import 'job_status_manager.dart';
+import 'job_status_undo_snackbar.dart';
 
 /// Parent-owned calendar browsing context.
 ///
@@ -48,8 +53,18 @@ class PegasCalendarWidget extends StatefulWidget {
 
   /// Callback when data needs to be refreshed (for external data mode)
   final VoidCallback? onRefreshNeeded;
-  final Future<bool> Function(MechanicJob, JobStatusCustom)?
-      onStatusChangeRequested;
+  final Future<bool> Function(
+    MechanicJob job,
+    JobStatusCustom status, {
+    JobStageMoveReason? reason,
+  })? onStatusChangeRequested;
+
+  /// Abre el menú del estado de quien hospeda el calendario (la tabla del
+  /// taller), anclado al control que se tocó: el mismo menú por etapas, con
+  /// el motivo, «Deshacer», repuestos y garantía. Sin él, el calendario abre
+  /// el menú compartido por su cuenta.
+  final void Function(MechanicJob job, BuildContext anchorContext)?
+      onStatusMenuRequested;
   final bool? useCompactLayout;
   final PegasCalendarSession? session;
 
@@ -60,6 +75,7 @@ class PegasCalendarWidget extends StatefulWidget {
     this.bikes,
     this.onRefreshNeeded,
     this.onStatusChangeRequested,
+    this.onStatusMenuRequested,
     this.useCompactLayout,
     this.session,
   });
@@ -1360,22 +1376,22 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
 
           // TABS
           TabBar(
-            labelColor: const Color(0xFF1A3A5C), // VinaBike Navy
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: const Color(0xFFE65100), // VinaBike Orange
+            // Roles del tema: el azul marino fijo no se leía en oscuro.
+            labelColor: Theme.of(context).colorScheme.primary,
+            unselectedLabelColor:
+                Theme.of(context).colorScheme.onSurfaceVariant,
+            indicatorColor: Theme.of(context).colorScheme.primary,
+            // En el panel angosto del calendario «Presupuesto» no cabía: la
+            // etiqueta se achica en vez de cortarse.
+            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
             tabs: [
-              const Tab(text: 'Info', icon: Icon(Icons.info_outline, size: 18)),
-              const Tab(text: 'Tareas', icon: Icon(Icons.checklist, size: 18)),
-              Tab(
-                text: job.isQuotationWorkflow
-                    ? job.proposalDocumentLabel
-                    : 'Factura',
-                icon: Icon(
-                  job.isQuotationWorkflow
-                      ? Icons.request_quote_outlined
-                      : Icons.receipt_long,
-                  size: 18,
-                ),
+              _detailTab('Info', Icons.info_outline),
+              _detailTab('Tareas', Icons.checklist),
+              _detailTab(
+                job.isQuotationWorkflow ? job.proposalDocumentLabel : 'Factura',
+                job.isQuotationWorkflow
+                    ? Icons.request_quote_outlined
+                    : Icons.receipt_long,
               ),
             ],
           ),
@@ -1500,166 +1516,140 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       ),
       child: Column(
         children: [
+          // Los chips se acomodan en dos líneas cuando el panel es angosto; el
+          // número del trabajo queda a la derecha.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // A standalone quotation has only a commercial lifecycle. A
-              // service budget keeps the normal workshop status control below
-              // and receives a separate commercial chip beside it.
-              if (job.isStandaloneQuotation)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: statusColor, width: 1.5),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // A standalone quotation has only a commercial lifecycle. A
+                    // service budget keeps the normal workshop status control below
+                    // and receives a separate commercial chip beside it.
+                    if (job.isStandaloneQuotation)
                       Container(
-                        width: 8,
-                        height: 8,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: statusColor,
-                          shape: BoxShape.circle,
+                          color: statusColor.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: statusColor, width: 1.5),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        statusText.toUpperCase(),
-                        style: TextStyle(
-                          color: statusColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                PopupMenuButton<JobStatusCustom>(
-                  onSelected: (newStatus) => _changeJobStatus(job, newStatus),
-                  itemBuilder: (ctx) {
-                    final jobStatusService = ctx.read<JobStatusService>();
-                    return jobStatusService.statuses.map((status) {
-                      final isSelected = job.statusId == status.id;
-                      return PopupMenuItem<JobStatusCustom>(
-                        value: status,
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              width: 10,
-                              height: 10,
+                              width: 8,
+                              height: 8,
                               decoration: BoxDecoration(
-                                color: status.colorValue,
+                                color: statusColor,
                                 shape: BoxShape.circle,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                status.name,
-                                style: TextStyle(
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  color: isSelected ? status.colorValue : null,
-                                ),
+                            Text(
+                              statusText.toUpperCase(),
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
                               ),
                             ),
                           ],
                         ),
-                      );
-                    }).toList();
-                  },
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor, width: 1.5),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
+                      )
+                    else
+                      _statusMenuTrigger(
+                        job: job,
+                        key: const ValueKey('workshop-calendar-status'),
+                        radius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: statusColor,
-                            shape: BoxShape.circle,
+                            color: statusColor.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: statusColor, width: 1.5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: statusColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                statusText.toUpperCase(),
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_drop_down,
+                                  size: 18, color: statusColor),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          statusText.toUpperCase(),
+                      ),
+                    if (job.isServiceBudget)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: proposalStatusColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: proposalStatusColor.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          job.proposalStatusDisplayName,
                           style: TextStyle(
-                            color: statusColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                            color: proposalStatusColor,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.arrow_drop_down,
-                            size: 18, color: statusColor),
-                      ],
-                    ),
-                  ),
-                ),
-              if (job.isServiceBudget)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: proposalStatusColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: proposalStatusColor.withValues(alpha: 0.55),
                       ),
-                    ),
-                    child: Text(
-                      job.proposalStatusDisplayName,
-                      style: TextStyle(
-                        color: proposalStatusColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 10,
+                    if (serviceWarrantyText != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.shield_outlined,
+                              size: 12, color: Color(0xFF047857)),
+                          const SizedBox(width: 3),
+                          Text(
+                            serviceWarrantyText,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                ),
-              if (serviceWarrantyText != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8.0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.shield_outlined,
-                          size: 12, color: Color(0xFF047857)),
-                      const SizedBox(width: 3),
+                    if (!job.isStandaloneQuotation &&
+                        job.statusUpdatedAt != null)
                       Text(
-                        serviceWarrantyText,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF047857),
-                        ),
+                        _formatStatusTimestamp(job.statusUpdatedAt!),
+                        style:
+                            TextStyle(fontSize: 9, color: Colors.grey.shade500),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-              if (!job.isStandaloneQuotation && job.statusUpdatedAt != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8.0),
-                  child: Text(
-                    _formatStatusTimestamp(job.statusUpdatedAt!),
-                    style: TextStyle(fontSize: 9, color: Colors.grey.shade500),
-                  ),
-                ),
-              const Spacer(),
+              ),
+              const SizedBox(width: 8),
               // JOB ID
               Text(
                 job.jobNumber ?? 'Sin #',
@@ -1748,43 +1738,10 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
 
     final statusControl = job.isStandaloneQuotation
         ? statusContent
-        : PopupMenuButton<JobStatusCustom>(
+        : _statusMenuTrigger(
+            job: job,
             key: const ValueKey('workshop-calendar-compact-status'),
-            tooltip: 'Cambiar estado',
-            onSelected: (newStatus) => _changeJobStatus(job, newStatus),
-            itemBuilder: (ctx) {
-              final jobStatusService = ctx.read<JobStatusService>();
-              return jobStatusService.statuses.map((status) {
-                final isSelected = job.statusId == status.id;
-                return PopupMenuItem<JobStatusCustom>(
-                  value: status,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: status.colorValue,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          status.name,
-                          style: TextStyle(
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: isSelected ? status.colorValue : null,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList();
-            },
+            radius: BorderRadius.circular(10),
             child: statusContent,
           );
 
@@ -2602,50 +2559,118 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
     }
   }
 
-  /// Callback when a new status is selected from the popup menu
-  Future<void> _changeJobStatus(
-      MechanicJob job, JobStatusCustom newStatus) async {
-    if (newStatus.id == job.statusId) return;
+  Widget _detailTab(String label, IconData icon) => Tab(
+        icon: Icon(icon, size: 18),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1),
+        ),
+      );
+
+  /// El control del estado del calendario: abre el menú compartido.
+  Widget _statusMenuTrigger({
+    required MechanicJob job,
+    required Key key,
+    required BorderRadius radius,
+    required Widget child,
+  }) {
+    return Builder(
+      builder: (anchorContext) => Tooltip(
+        message: 'Cambiar estado',
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            key: key,
+            borderRadius: radius,
+            onTap: () => _openStatusMenu(job, anchorContext),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// El estado se cambia en el mismo menú que la tabla (B4.2): por etapas,
+  /// con el motivo cuando la regla lo pide y con «Deshacer».
+  void _openStatusMenu(MechanicJob job, BuildContext anchorContext) {
+    if (job.isSaleWorkflow) return;
+    final hostMenu = widget.onStatusMenuRequested;
+    if (hostMenu != null) {
+      hostMenu(job, anchorContext);
+      return;
+    }
+    final jobStatusService = context.read<JobStatusService>();
+    Widget menu({bool asPopover = false}) => JobStatusManager(
+          job: job,
+          jobStatusService: jobStatusService,
+          asPopover: asPopover,
+          onStatusSelected: (status, reason) =>
+              _changeJobStatus(job, status, reason: reason),
+        );
+    final compact =
+        widget.useCompactLayout ?? ResponsiveViewport.usesCompactShell(context);
+    if (!compact && anchorContext.mounted) {
+      showVbAnchoredPopover<void>(
+        anchorContext: anchorContext,
+        builder: (_) => menu(asPopover: true),
+      );
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (_) => menu(),
+    );
+  }
+
+  void _applyUpdatedJob(MechanicJob updatedJob) {
+    if (!mounted) return;
+    if (_useExternalData) {
+      setState(() => _selectedJob = updatedJob);
+      return;
+    }
+    final jobs = List<MechanicJob>.from(_internalJobs);
+    final index = jobs.indexWhere((item) => item.id == updatedJob.id);
+    if (index >= 0) jobs[index] = updatedJob;
+    setState(() {
+      _internalJobs = jobs;
+      _selectedJob = updatedJob;
+    });
+  }
+
+  /// Cambia el estado: lo escribe quien hospeda el calendario o, sin él, el
+  /// comando del estado, con la franja «Estado: X · Deshacer».
+  Future<bool> _changeJobStatus(
+    MechanicJob job,
+    JobStatusCustom newStatus, {
+    JobStageMoveReason? reason,
+  }) async {
+    if (newStatus.id == job.statusId) return true;
 
     final parentWriter = widget.onStatusChangeRequested;
     if (parentWriter != null) {
-      await parentWriter(job, newStatus);
-      return;
+      return parentWriter(job, newStatus, reason: reason);
     }
 
     try {
-      final updatedJob =
-          await context.read<BikeshopService>().transitionJobStatus(
-                job.id!,
-                newStatus.id!,
-                operationKey: const Uuid().v4(),
-                onBikeFactProblems: (problems) =>
-                    showBikeFactProblems(context, problems),
-                targetStatus: newStatus,
-              );
-      if (_useExternalData) {
-        if (mounted) setState(() => _selectedJob = updatedJob);
-      } else {
-        final jobs = List<MechanicJob>.from(_internalJobs);
-        final index = jobs.indexWhere((item) => item.id == updatedJob.id);
-        if (index >= 0) {
-          jobs[index] = updatedJob;
-        }
-        if (mounted) {
-          setState(() {
-            _internalJobs = jobs;
-            _selectedJob = updatedJob;
-          });
-        }
-      }
+      final change = await context.read<BikeshopService>().changeJobStatus(
+            job.id!,
+            newStatus.id!,
+            operationKey: const Uuid().v4(),
+            onBikeFactProblems: (problems) =>
+                showBikeFactProblems(context, problems),
+            targetStatus: newStatus,
+            reason: reason,
+          );
+      _applyUpdatedJob(change.job);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Estado cambiado a ${newStatus.name}'),
-            backgroundColor: newStatus.colorValue,
-          ),
+        showJobStatusChangedSnackBar(
+          context,
+          change: change,
+          statusName: newStatus.name,
+          onUndo: () => _undoJobStatusChange(change),
         );
       }
+      return true;
     } on MechanicJobStatusTransitionPending catch (pending) {
       // Respaldado con su llave: se aplica solo, en la cola del trabajo.
       if (mounted) {
@@ -2653,6 +2678,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
           SnackBar(content: Text('$pending')),
         );
       }
+      return false;
     } on JobCompletionBlockedException catch (blocked) {
       if (mounted) {
         await showJobCompletionBlocked(
@@ -2662,6 +2688,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
           onReviewLines: () => unawaited(_reviewBlockedJobLines(job)),
         );
       }
+      return false;
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2671,6 +2698,41 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
           ),
         );
       }
+      return false;
+    }
+  }
+
+  /// «Deshacer» de la franja: vuelve al estado de antes por el mismo comando,
+  /// sin pedir motivo.
+  Future<void> _undoJobStatusChange(JobStatusChange change) async {
+    if (!mounted) return;
+    final previous =
+        context.read<JobStatusService>().getStatusById(change.fromStatusId);
+    try {
+      final undone = await undoJobStatusChange(
+        context.read<BikeshopService>(),
+        change,
+        previousStatus: previous,
+        onBikeFactProblems: (problems) =>
+            showBikeFactProblems(context, problems),
+      );
+      _applyUpdatedJob(undone.job);
+      if (mounted && previous != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Estado: ${previous.name}'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } on MechanicJobStatusTransitionPending catch (pending) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$pending')),
+        );
+      }
+    } catch (error) {
+      if (mounted) showJobStatusUndoFailed(context, error);
     }
   }
 

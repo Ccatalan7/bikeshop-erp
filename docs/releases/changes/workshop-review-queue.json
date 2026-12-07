@@ -23,7 +23,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "7976c82138e569fc2b87dfe6c057966d3b93321800c9b01d68d23dd1754d0c51"
+      "sha256": "13cb16dab2e597f553f756e835e9cbfc83f1668e01a96a3498b4e04079d5c245"
     },
     {
       "path": "lib/shared/widgets/operational_status_badge.dart",

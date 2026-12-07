@@ -213,7 +213,7 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
 - B5.3 está hecho.
 - Mientras, sigue **B6.1**.
 - B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una
-  versión cada uno.
+  versión cada uno; el calendario (lo que faltaba de B4.2) sale con B4.3.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -535,6 +535,19 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     de prueba contra producción, la tabla con la cola en escritorio claro y
     la lista del teléfono en oscuro, sólo filtrando;
   - volver atrás: revertir el commit y publicar; no toca la base.
+- 2026-12-07 · Lo que faltaba de B4.2, el calendario:
+  - el estado de un trabajo en el calendario abre el mismo `JobStatusManager`
+    que la tabla. Dentro de Trabajos es el menú de la tabla, anclado; en
+    `/taller/calendario`, el calendario lo abre solo, con el motivo y
+    «Deshacer». Antes eran dos listas planas de estados, sin etapas ni
+    motivo;
+  - de paso, el detalle del calendario ya no se corta en un panel angosto:
+    la cabecera se desbordaba 160 px y «Diagnóstico» 4 px;
+  - la pestaña elegida usa los roles del tema, porque el azul fijo no se
+    leía en oscuro;
+  - probado en la app (escritorio, teléfono y oscuro, sin guardar) y con
+    `pegas_calendar_responsive_test` (8 de 8);
+  - volver atrás: revertir el commit; no toca la base.
 - 2026-12-07 · B5.1 y B5.2 en sombra (las puertas contables), en la base:
   - `20261207180000_job_accounting_gates_shadow.sql`: al pasar a Terminado,
     Cancelado o Entregado, el registro anota qué habría hecho la puerta con

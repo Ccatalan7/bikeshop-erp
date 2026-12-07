@@ -20,6 +20,8 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
     bool? useCompactLayout,
     PegasCalendarSession? session,
+    void Function(MechanicJob job, BuildContext anchorContext)?
+        onStatusMenuRequested,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -41,6 +43,7 @@ void main() {
               bikes: const <String, Bike>{},
               useCompactLayout: useCompactLayout,
               session: session,
+              onStatusMenuRequested: onStatusMenuRequested,
             ),
           ),
         ),
@@ -278,6 +281,48 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       semantics.dispose();
+    },
+  );
+
+  testWidgets(
+    'the calendar state opens the host status menu, not a flat list',
+    (tester) async {
+      final today = DateTime.now();
+      final selectedDay = DateTime(today.year, today.month, today.day, 12);
+      final job = MechanicJob(
+        id: 'calendar-job-2',
+        tenantId: 'tenant-1',
+        customerId: 'customer-1',
+        jobNumber: 'PG-CAL-2',
+        diagnosticDeadline: selectedDay,
+        arrivalDate: selectedDay,
+        clientRequest: 'Cambio de cadena',
+      );
+      final opened = <String?>[];
+
+      await pumpCalendar(
+        tester,
+        const Size(384, 824),
+        jobs: <MechanicJob>[job],
+        onStatusMenuRequested: (job, anchorContext) {
+          expect(anchorContext.mounted, isTrue);
+          opened.add(job.id);
+        },
+      );
+      await tester.tap(find.text('PG-CAL-2'));
+      await tester.pump();
+      await tester.pump();
+
+      final status =
+          find.byKey(const ValueKey('workshop-calendar-compact-status'));
+      expect(status, findsOneWidget);
+      expect(tester.getSize(status).height, greaterThanOrEqualTo(48));
+      await tester.tap(status);
+      await tester.pump();
+
+      expect(opened, <String?>['calendar-job-2']);
+      expect(find.byType(PopupMenuItem<JobStatusCustom>), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }
