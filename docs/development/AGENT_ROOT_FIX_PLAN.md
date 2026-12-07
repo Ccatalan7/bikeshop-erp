@@ -564,6 +564,23 @@ Medido el mismo día: en 90 días hubo 647 cambios de estado. 115 fueron
 dentro de una misma etapa, 489 hacia adelante, 26 hacia atrás entre etapas
 y 17 cancelaciones.
 
+Avance del 2026-12-07 (aplicado en producción a las 10:03 y 10:04):
+- **Hecho (B5.3, `20261207190000`):** un solo nombre por estado de
+  factura. El traductor `a00_sales_invoices_status_one_name` deja el nombre
+  canónico y los 25 viejos se renombraron (41 `cancelled`, 5 `sent`), con el
+  libro y el stock iguales antes y después.
+  `handle_mechanic_job_change` quedó sin las cuatro marcas muertas y sin
+  tocar `NEW` en su paso AFTER. Al cancelar ya no anula una factura
+  confirmada: lo hacía desde dentro de su disparador, y el de la factura se
+  saltaba la devolución de stock y el reverso (profundidad > 1). Ninguna de
+  las 41 anuladas tiene asiento, así que no dejó daño.
+- **En sombra (B5.1 y B5.2, `20261207180000`):** las puertas anotan lo que
+  harían. El comando de verdad se enciende después de la semana en sombra.
+- **Abierto:**
+  - el borrado del asiento en `handle_sales_invoice_change`, que debería ser
+    un reverso;
+  - `mark_whatsapp_job_quote_sent`, que nadie llama.
+
 **R-27 · El chat de WhatsApp no muestra el trabajo del que se habla
 (2026-12-06).** Medido al diseñar el chat del rediseño, con la app de debug
 contra producción y con la base.
@@ -635,6 +652,31 @@ Arreglo: el diálogo dueño de su campo, como `showJobReasonDialog` de
 suelta en su propio `dispose`, cuando la ruta ya se fue), y una prueba de
 contrato que falle si una función suelta un controlador después de
 `showDialog`. Un bloque propio, módulo por módulo, con la suite completa.
+
+**R-30 · Cinco suites de facturas no pasan en ninguna parte (2026-12-07).**
+Medido al probar B5.3. Fallan igual con o sin el cambio, en la copia de la
+forma de producción y en la base local:
+- `invoice_inventory_edit_integrity` (22 errores de 24);
+- `posted_document_journal_evidence` (9 de 14);
+- `posted_invoice_purge_authorization`;
+- `restore_backup_replay_reposts_invoice`;
+- `invoice_payment_trace_upsert_context`.
+
+Raíz:
+- siembran compras o gastos con un proveedor que no resuelve como
+  contraparte del taller de prueba, y la guardia de procedencia
+  (`validate_supplier_journal_provenance`, «Canonical journal source is
+  missing or outside tenant») rechaza su asiento;
+- además, dos leen `vault.secrets`, que la copia no trae.
+
+El primer error aborta la transacción y arrastra el resto de la suite. Son
+datos de prueba anteriores a la guardia, no una falla del código. Mientras
+estén así, esas suites no cuidan nada: un cambio en la factura que rompa la
+edición, la purga o la reposición no lo nota ninguna prueba.
+
+Arreglo: que cada suite siembre su proveedor como contraparte (como las de
+`journal_provenance_*`) y no dependa de `vault.secrets`. Un bloque propio,
+sin horario: sólo toca pruebas.
 
 ### Cerrado
 

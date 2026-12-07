@@ -4733,6 +4733,30 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   «Retiro sin servicio» no espera ni el sí ni la factura. Al 2026-12-07
   fueron 7 de 14 activos. Cada uno se arregla con el comando que ya existe
   (la aprobación, la factura o el estado); la regla no frena nada.
+- **Las puertas contables, en sombra (B5.1 y B5.2, 20261207180000).** Al
+  pasar a Terminado (`FINALIZADO`), Cancelado o Entregado, la fila del
+  registro anota `accounting_gate`, `accounting_gate_action`,
+  `accounting_gate_invoice_status` y `accounting_gate_mode`: lo que la puerta
+  habría hecho con la factura, leída **antes** del cambio. Terminado:
+  `confirmar` un borrador, `convertir` un presupuesto con el sí (el hecho de
+  `mechanic_job_approvals` o la casilla), `revisar_sin_si`, `crear`,
+  `ya_confirmada` o `nada`. Cancelado: `anular` (con su reverso),
+  `descartar_borrador` o `nada`. Entregado: `deuda_escrita` (confirmada con
+  saldo), `revisar_borrador`, `revisar_sin_factura` o `nada`. La lectura
+  previa la deja `trg_mechanic_jobs_capture_accounting_gate` (antes de la
+  actualización del trabajo) en `vinabike.accounting_gate_<trabajo>` y la usa
+  `trg_mechanic_job_status_transitions_accounting_gate`; una fila restaurada
+  de antes no se clasifica. Nada mueve factura, stock ni asiento. El
+  interruptor es `company_settings.job_accounting_gates_mode`
+  (`job_accounting_gates_mode_v1` / `_set_mode_v1`; sin fila, `shadow`).
+- **El disparador viejo** `handle_mechanic_job_change` (después de
+  actualizar el trabajo): al entregar pasa un borrador a `sent`, y al cancelar
+  anula sólo lo no contabilizado (borrador o enviada). Hasta B5.3
+  (20261207190000) escribía `enviado` y `cancelado`, y anulaba también una
+  factura confirmada desde dentro de su disparador, donde el de la factura se
+  saltaba la devolución de stock y el reverso. Una factura tiene un solo
+  nombre por estado: `sales_invoice_status_canonical` y el disparador
+  `a00_sales_invoices_status_one_name` traducen cualquier sinónimo.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 

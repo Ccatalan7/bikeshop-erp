@@ -207,7 +207,13 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B5.1**. B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una versión cada uno.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta).
+- B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
+  enciende `on`, ensayado antes contra los cuadres.
+- B5.3 está hecho.
+- Mientras, sigue **B6.1**.
+- B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una
+  versión cada uno.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -529,6 +535,61 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     de prueba contra producción, la tabla con la cola en escritorio claro y
     la lista del teléfono en oscuro, sólo filtrando;
   - volver atrás: revertir el commit y publicar; no toca la base.
+- 2026-12-07 · B5.1 y B5.2 en sombra (las puertas contables), en la base:
+  - `20261207180000_job_accounting_gates_shadow.sql`: al pasar a Terminado,
+    Cancelado o Entregado, el registro anota qué habría hecho la puerta con
+    la factura, leída antes del cambio, sin hacerlo; con su interruptor
+    `job_accounting_gates_mode` (sin fila, `shadow`). La conversión lee el
+    hecho de la aprobación, no sólo la casilla;
+  - medido antes, en 90 días de pasos a Terminado: 124 servicios terminaron
+    pagados, 7 presupuestos quedaron sin factura (5 sin el sí, 2 aprobados)
+    y hay un borrador;
+  - hallado al probar: el disparador viejo `handle_mechanic_job_change` ya
+    toca la factura después del cambio. Al entregar pasa un borrador a
+    `enviado`; al cancelar la deja en `cancelado`, cambiando sólo el estado.
+    Por eso la puerta se lee antes. Es lo que B5.3 unifica y saca;
+  - el chequeo de cuadres (`just db-accounting`) da los tres casos que
+    esperan al coworker (FV-00326, FV-00391, PG-00006 y el asiento AS-01303
+    del gasto de AliExpress); ninguno viene de una cancelación;
+  - el modo `on` todavía no hace nada distinto: actuará cuando la semana en
+    sombra diga qué pasa y se ensaye contra los cuadres en `begin …
+    rollback`;
+  - aplicado el 2026-12-07 a las 10:03 con su verificación (4 de 4); leído
+    como personal, el modo es `shadow`;
+  - volver atrás:
+    `rollback_20261207180000_job_accounting_gates_shadow.sql` (quita los dos
+    disparadores y las funciones; las columnas se quedan con lo anotado; no
+    hay reverso contable porque nada se movió).
+- 2026-12-07 · B5.3, un solo nombre por estado de factura, en la base:
+  - `20261207190000_invoice_status_one_name.sql`: el traductor
+    `a00_sales_invoices_status_one_name` deja el nombre canónico (draft,
+    sent, confirmed, paid, overdue, cancelled) cualquiera sea el que llegue,
+    sin rechazar nunca; los datos viejos quedaron canónicos (24 `cancelado`
+    y 1 `enviado`), con los disparadores de la factura apagados sólo durante
+    ese cambio;
+  - por qué: para la contabilidad los dos nombres eran iguales (no
+    contabilizados), pero cada consulta tenía que acordarse de los dos y
+    varias sólo miraban `cancelled` (`create_sales_invoice_journal_entry`,
+    `assistant_query_workshop_jobs_v3`, `redeem_chat_review`);
+  - `handle_mechanic_job_change` sin su código muerto (cuatro marcas que
+    calculaba y nunca usaba, y asignaciones a NEW en su paso AFTER) y con los
+    nombres canónicos. Al cancelar un trabajo ya no anula una factura
+    contabilizada: lo hacía desde dentro de su disparador y el de la factura
+    se saltaba la devolución de stock y el reverso (profundidad > 1). En los
+    datos no pasó: ninguna de las 41 anuladas tiene asiento. Una confirmada
+    de un trabajo cancelado queda confirmada hasta anularla con su reverso
+    (en Ventas, o la puerta de Cancelado cuando se encienda);
+  - ensayado en producción dentro de `begin … rollback`: 41 anuladas y 5
+    enviadas, ningún trabajo tocado, y el libro y el stock iguales (8.425
+    líneas y 3.212 movimientos, contando todos los talleres);
+  - aplicado el 2026-12-07 a las 10:04 con su verificación (4 de 4). Antes y
+    después, sólo Viñabike: 8.422 líneas, debe = haber = $116.260.296,97,
+    3.209 movimientos de stock, y los mismos tres casos del chequeo de
+    cuadres. Leído como personal: `cancelled` 41, `sent` 5, ningún nombre
+    viejo;
+  - volver atrás: `rollback_20261207190000_invoice_status_one_name.sql`
+    (devuelve el disparador viejo tal como estaba; los nombres canónicos se
+    quedan, porque eran equivalentes).
 
 ## 5. Decisiones del dueño que faltan
 

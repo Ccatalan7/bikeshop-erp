@@ -2600,6 +2600,17 @@ diciembre es hábil». Se vuelve a pasar la migración que siembra con otro
 `--apply` antes de la nueva (`--apply …030000.sql --apply …040000.sql`); una
 migración idempotente lo soporta.
 
+## Una suite que falla en la copia: compararla primero sin el cambio (2026-12-07)
+
+Antes de culpar a la migración nueva, se corre la misma suite sin su
+`--apply`. Con `--reuse` cuesta un minuto. Si da los mismos conteos (`ok`,
+errores, plan), la falla es de la suite, no del cambio.
+
+Al probar B5.3, cinco suites de facturas fallaron así con y sin la
+migración: sus datos de prueba son anteriores a la guardia de procedencia de
+asientos, y dos leen `vault.secrets`, que la copia no trae. La causa y el
+arreglo pendiente están en R-30 de `AGENT_ROOT_FIX_PLAN.md`.
+
 ## La copia de la forma se reutiliza, y trae las palabras compartidas (2026-12-04)
 
 Dos cosas que hacían que las pruebas del catálogo no se pudieran correr en

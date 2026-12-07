@@ -218,8 +218,8 @@ select results_eq(
   $$,
   $$
     values
-      ('99719000-0000-4000-8000-000000000030'::uuid, 'enviado'::text),
-      ('99719000-0000-4000-8000-000000000031'::uuid, 'enviado'::text)
+      ('99719000-0000-4000-8000-000000000030'::uuid, 'sent'::text),
+      ('99719000-0000-4000-8000-000000000031'::uuid, 'sent'::text)
   $$,
   'service and component delivery still synchronize their invoice status'
 );
@@ -381,7 +381,7 @@ language plpgsql
 as $$
 begin
   update public.sales_invoices
-  set status = 'enviado', updated_at = clock_timestamp()
+  set status = 'sent', updated_at = clock_timestamp()
   where id = NEW.invoice_id;
   return NEW;
 end;
@@ -400,7 +400,7 @@ select is(
   (select status
    from public.sales_invoices
    where id = '99719000-0000-4000-8000-000000000032'),
-  'enviado',
+  'sent',
   'the unrelated nested update reaches the covered-warranty invoice'
 );
 
