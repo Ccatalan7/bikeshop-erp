@@ -107,6 +107,59 @@ void main() {
       expect(response.text, isNot(contains('PG-CANCELLED')));
     });
 
+    test('closes rejected standalone quotations and paid sales like the table',
+        () async {
+      // 2026-12-07: este resumen tenía su propia regla de «activo» y, con los
+      // datos de esa noche, contaba 27 trabajos activos contra 14 en la
+      // tabla. Un presupuesto suelto rechazado y una venta pagada no son
+      // trabajo abierto en la tabla ni en la base.
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final service = AIAssistantService();
+
+      final response = await service.sendMessage(
+        authority: _authority,
+        'dame un resumen de los trabajos activos',
+        jobs: [
+          MechanicJob(
+            id: 'job-open',
+            tenantId: 'tenant',
+            jobNumber: 'PG-OPEN',
+            customerId: 'customer-open',
+            arrivalDate: today,
+            status: JobStatus.enCurso,
+          ),
+          MechanicJob(
+            id: 'job-rejected-quote',
+            tenantId: 'tenant',
+            jobNumber: 'PG-REJECTED',
+            customerId: 'customer-rejected',
+            arrivalDate: today,
+            status: JobStatus.enCurso,
+            workflowKind: JobWorkflowKind.quotation,
+            intakeKind: JobIntakeKind.unspecified,
+            quotationStatus: QuotationStatus.rejected,
+          ),
+          MechanicJob(
+            id: 'job-paid-sale',
+            tenantId: 'tenant',
+            jobNumber: 'PG-SALE',
+            customerId: 'customer-sale',
+            arrivalDate: today,
+            status: JobStatus.pendiente,
+            workflowKind: JobWorkflowKind.sale,
+            isInvoiced: true,
+            isPaid: true,
+          ),
+        ],
+      );
+
+      expect(response.text, contains('Tienes 1 trabajo activo.'));
+      expect(response.text, contains('PG-OPEN'));
+      expect(response.text, isNot(contains('PG-REJECTED')));
+      expect(response.text, isNot(contains('PG-SALE')));
+    });
+
     test('does not fall back to cached jobs for an empty current view',
         () async {
       final service = AIAssistantService();

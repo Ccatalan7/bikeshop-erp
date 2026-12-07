@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
+import '../../bikeshop/services/mechanic_job_visibility_policy.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
 import '../../sales/models/sales_models.dart';
@@ -923,10 +924,13 @@ class _AssignContextDialogState extends State<AssignContextDialog>
 
     switch (statusFilter) {
       case 'active':
-        if (job.status == JobStatus.cancelado) return false;
-        if (isDelivered && isInvoiced && isPaid) return false;
-        if (isFinishedWarranty) return false;
-        return true;
+        // La regla de la tabla de Trabajos, no una copia (2026-12-07).
+        return isMechanicJobOperationallyActive(
+          job,
+          invoice: _invoiceForJob(job),
+          customerName: _customersById[job.customerId]?.name,
+          includeTestFixtures: kWorkshopTestJobsSelectable,
+        );
       case 'completed':
         return jobPhase == StatusPhase.complete &&
             !isDelivered &&
