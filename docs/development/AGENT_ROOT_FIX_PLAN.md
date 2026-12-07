@@ -429,6 +429,11 @@ tabla, la bandeja de tareas y el selector de trabajos pidan la lista de
 activos a la base y la regla de Dart desaparezca. Toca la carga de la tabla,
 que hoy trae todos los trabajos y filtra en la app: va junto con la carga de
 listas de este registro. No es brusco si sale detrás de una versión.
+Quedan vivas, sin que el gateway las llame, dos lecturas viejas con su propia
+regla de «abierto»: `assistant_query_workshop_jobs_v2` (la fija todavía
+`supabase/tests/ai_assistant_filtered_operational_reads.sql`) y
+`assistant_search_workshop_jobs_v1`. Se borran con su prueba, como la v1 del
+resumen (`20261206235000`).
 
 ### Cerrado
 
