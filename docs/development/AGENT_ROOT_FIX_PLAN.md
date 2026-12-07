@@ -508,6 +508,11 @@ Arreglo: un solo comando de aprobación en la base.
   ahí sale el stock y se asienta, y después se corrige con su reverso.
 - Las cuatro columnas pasan a leerse de ese hecho.
 
+Avance (2026-12-07): B1.1 del plan escrito
+(`docs/architecture/ciclo-del-trabajo-por-etapas.md`). El hecho
+`mechanic_job_approvals` y su comando quedaron en producción, con los 11 sí
+reales rellenados. Falta B1.2: que los caminos escriban por él.
+
 Es la etapa 2 del rediseño del ciclo del trabajo que el dueño pidió ese día:
 lienzo de Claude Design «Ciclo del trabajo, rediseñado». No se parcha la
 revisión de WhatsApp por separado. Brusco: cambia cómo se aprueba en el

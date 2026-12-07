@@ -195,14 +195,21 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B1.1**. B0.2 se cierra junto con él, porque
-saber qué trabajo entró al taller sin aprobación necesita el hecho de la
-aprobación.
+Primer bloque pendiente: **B1.2**. B0.2 se cierra con B1.2: cuando los
+caminos escriban la aprobación, la sombra puede decir qué trabajo entró al
+taller sin ella.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
   días hasta ese día contaron 647 cambios: 487 hacia adelante, 117 libres,
   21 hacia atrás, 5 reaperturas y 17 cancelaciones.
+- 2026-12-07 · B1.1 aplicado y verificado:
+  - `20261207080000_mechanic_job_approvals.sql`, con pgTAP
+    `supabase/tests/mechanic_job_approvals.sql` (22/22 en local);
+  - se rellenaron 11 aprobaciones reales: 10 del botón y el «aceptado» de
+    PG-00743;
+  - `20261207083000_fix_written_approval_backfill.sql` corrige la hora y el
+    monto de esa última.
 
 ## 5. Decisiones del dueño que faltan
 

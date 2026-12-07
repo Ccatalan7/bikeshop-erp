@@ -4700,6 +4700,42 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
 - El 96 % de las líneas de los trabajos son productos o servicios del
   catálogo: un adicional acordado por chat casi siempre existe ahí.
 
+### La aprobación como hecho (20261207080000)
+
+Es el bloque B1.1 del plan del ciclo del trabajo. «Aprobado» dejó de ser una
+casilla: `mechanic_job_approvals` guarda cada sí del cliente con:
+- el canal: `whatsapp_button`, `whatsapp_text`, `in_person`, `phone`,
+  `workshop` o `customer_link`;
+- el monto aprobado y la foto del trabajo
+  (`mechanic_job_quotation_content_snapshot`);
+- la prueba (mensaje, tarjeta o nota de Claude) y quién la registró.
+
+Aprobar no mueve el estado ni toca `quotation_status`: no congela nada.
+
+- **Comandos.** `register_mechanic_job_approval_internal` lo llaman los
+  caminos de la base y no tiene permiso para `authenticated`.
+  `register_mechanic_job_approval_v1` es el del ERP: en persona, por teléfono,
+  un «aceptado» que leyó la persona o la autorización del taller. El botón de
+  WhatsApp y el enlace del cliente sólo entran por sus caminos. Cada
+  aprobación deja una línea `approved` en el historial, con el canal y el
+  monto.
+- **Deshacer.** Una aprobación no se edita (`trg_mechanic_job_approvals_guard`).
+  Se deshace una vez con `undo_mechanic_job_approval_v1`, que deja
+  `approval_undone` en el historial, y se registra otra.
+- **Lectura.** `mechanic_job_approval_states_v1(job_ids)` da la última
+  aprobación vigente de cada trabajo contra su total de hoy, con los permisos
+  de quien lee.
+- **Relleno.** Se rellenaron sólo los sí reales:
+  - los 10 del botón de WhatsApp desde el 2026-07-16, con el monto de la
+    tarjeta que vio el cliente; tres tarjetas sólo traían el PDF y quedaron
+    sin monto;
+  - el «aceptado» escrito de PG-00743, que aplicó la revisión de Claude
+    (corregido en 20261207083000 con la hora del último mensaje).
+
+  «Aprobar y facturar» no es un sí del cliente y no se rellenó.
+- Ningún camino escribe aquí todavía y nada lo lee para decidir: eso es B1.2.
+  Hasta entonces, la regla de dominio de la sección siguiente sigue vigente.
+
 ### Modos y qué registra solo (20261203010000)
 
 `company_settings.chat_review_mode`: `act` (registra solo lo claro), `shadow`
