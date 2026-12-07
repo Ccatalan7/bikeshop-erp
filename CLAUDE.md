@@ -59,6 +59,11 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   pantalla: la claridad sale del orden, el énfasis y la agrupación, y una
   instrucción corta va sólo donde hace falta. Lo que se le escribe al cliente
   sí es conversación.
+- **Lo que se agrega para ayudar es estratégico y preciso** (dueño,
+  2026-12-06: «que al final algo que pretenda ayudar termine siendo lo
+  suficientemente complejo para que no lo ocupen»). Va una franja o una
+  acción en el lugar justo, no un tablero; lo que no se va a usar no se
+  agrega.
 - **Lo visible se propone primero en un lienzo de Claude Design**, con datos
   reales, abierto por Claude sin que lo pida. El código puede avanzar en
   paralelo, pero no va delante del lienzo.
@@ -94,6 +99,24 @@ pidiendo la palabra del dueño, salvo el arreglo de un problema que reportó su
 coworker, que se publica solo (dueño, 2026-12-04; compuertas en §3 de ese
 archivo). El dueño quiere agentes que encuentren las
 fallas y las mejoras sin que él las señale: ese archivo dice cómo.
+
+## Riguroso, nunca rígido (dueño, 2026-12-06)
+
+«Queremos ser más rigurosos en algunas cosas, pero nunca lograr la completa
+rigidez… ese tipo de cosas nos paran los trabajos, y eso no puede volver a
+ocurrir» — el dueño. Lo dijo recordando el motor de compatibilidad, apagado
+el 2026-11-30 porque rechazaba el cierre de trabajos reales.
+
+- Una regla avisa y ofrece el arreglo en un toque; nunca detiene un trabajo.
+  Si no se resuelve ahí, el trabajo pasa igual y queda marcado para revisar.
+- Una regla guarda y marca: nunca deshace lo que alguien escribió ni pierde
+  el detalle de lo que falló.
+- Una regla no esconde datos.
+- Una regla nueva parte en sombra: anota lo que habría frenado, con los
+  trabajos reales. Además tiene un interruptor que la apaga sin publicar la
+  app.
+- El único candado es el documento contable confirmado (factura, pago), y
+  se corrige con su reverso.
 
 ## Database work in one line
 

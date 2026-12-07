@@ -553,6 +553,31 @@ Medido el mismo día: en 90 días hubo 647 cambios de estado. 115 fueron
 dentro de una misma etapa, 489 hacia adelante, 26 hacia atrás entre etapas
 y 17 cancelaciones.
 
+**R-27 · El chat de WhatsApp no muestra el trabajo del que se habla
+(2026-12-06).** Medido al diseñar el chat del rediseño, con la app de debug
+contra producción y con la base.
+- En 30 días hubo 62 chats de WhatsApp con clientes, y todos tienen un
+  trabajo en `conversation_contexts`; 6 tienen más de uno. Aun así el
+  contexto principal es el cliente: el botón de información dice «Vinculado
+  a: Cliente» y no muestra el estado, la aprobación ni el saldo.
+- «Vincular chat» arma el nombre del vínculo actual sólo con la página
+  cargada, que son los activos. Un trabajo terminado cae a `_shortId` y se ve
+  como «Trabajo ce919e58» (`_fallbackSelectedLabel` en
+  `assign_context_dialog.dart`).
+- En PG-00743 el aviso «lista para retiro» salió 70 minutos después de que
+  el taller escribiera «está lista» en el chat, porque el estado se cambia en
+  otra pantalla. El «aceptado» del cliente quedó sólo en el historial (R-25).
+
+Raíz: el chat lee sólo su contexto principal, y los trabajos vinculados
+quedan como datos de búsqueda.
+
+Arreglo: la franja del trabajo del rediseño. El chat lee sus trabajos
+abiertos desde `conversation_contexts` y muestra el estado, la aprobación y
+el saldo. El estado se cambia ahí con el mismo comando de la tabla. Lo que
+pasa en el trabajo queda como una línea en la conversación, y el nombre del
+vínculo se lee del trabajo mismo. Está en el lienzo «Ciclo del trabajo,
+rediseñado», tablero «El mismo chat, con el trabajo arriba».
+
 ### Cerrado
 
 - 2026-12-06 · R-07: Realtime decodificaba los cambios de 21 tablas cada
