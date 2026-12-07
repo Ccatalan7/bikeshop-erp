@@ -52,7 +52,9 @@ import '../services/job_attachments.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/chat_review_service.dart';
 import '../services/job_approval_service.dart';
+import '../services/job_line_approvals.dart';
 import '../widgets/job_approval_block.dart';
+import '../widgets/job_declined_lines.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_command_outbox.dart';
@@ -1896,6 +1898,14 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   /// `mechanic_job_approvals` al abrirlo.
   JobApproval? _jobApproval;
   bool _jobApprovalBusy = false;
+
+  /// Cada línea frente a la aprobación y lo que el cliente no aceptó (B3.1).
+  final JobLineApprovalService _jobLineApprovalService =
+      JobLineApprovalService();
+  JobLineApprovals _jobLineApprovals = JobLineApprovals.empty;
+
+  /// La línea que se está sacando, o lo no aceptado que se está devolviendo.
+  String? _jobLineApprovalBusyId;
   final JobApprovalService _jobApprovalService = JobApprovalService();
   DateTime? _quotationValidUntil = DateTime.now().add(const Duration(days: 30));
 
@@ -9522,6 +9532,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       // Un trabajo terminado pudo cambiar la ficha al guardar: se vuelve a
       // leer qué escribió cada línea.
       unawaited(_loadPartChangeWriters());
+      // Una línea nueva o cambiada después del sí queda por aprobar (B3.1).
+      if (_existingJob?.isQuotationWorkflow == true) {
+        unawaited(_loadJobLineApprovals(widget.jobId));
+      }
     }
 
     _forgetWrittenPromotions(save.promotions, save.bikeIds);
@@ -18849,6 +18863,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   Future<void> _loadJobApproval(String? jobId) async {
     if (jobId == null || jobId.isEmpty) return;
+    final lines = _loadJobLineApprovals(jobId);
     try {
       final approval = await _jobApprovalService.activeForJob(jobId);
       if (!mounted || widget.jobId != jobId) return;
@@ -18856,6 +18871,148 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     } catch (error) {
       debugPrint('Could not load the job approval: $error');
     }
+    await lines;
+  }
+
+  /// Las líneas frente a la aprobación, en una lectura. Si falla, las líneas
+  /// no dicen nada de la aprobación: nunca se inventa un estado.
+  Future<void> _loadJobLineApprovals(String? jobId) async {
+    if (jobId == null || jobId.isEmpty) return;
+    try {
+      final lines = await _jobLineApprovalService.forJob(jobId);
+      if (!mounted || widget.jobId != jobId) return;
+      setState(() => _jobLineApprovals = lines);
+    } catch (error) {
+      debugPrint('Could not load the job line approvals: $error');
+    }
+  }
+
+  JobLineApprovalStatus _jobLineApprovalStatusOf(JobPartItem item) =>
+      _jobLineApprovals.statusOf(
+        itemId: item.id,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        productId: item.product?.id,
+        hasApproval: _jobApproval != null,
+      );
+
+  /// «No aceptó…» va en una línea guardada de un presupuesto, sin aprobar
+  /// todavía (antes del sí o agregada después), y nunca en una protegida.
+  bool _canDeclineJobLine(JobPartItem item, JobLineApprovalStatus status) =>
+      _existingJob?.isQuotationWorkflow == true &&
+      !_isCommercialSnapshotLocked &&
+      _seenLineVersions.containsKey(item.id) &&
+      (status == JobLineApprovalStatus.none ||
+          status == JobLineApprovalStatus.pending);
+
+  /// La línea sale del trabajo por su comando y el formulario se vuelve a
+  /// leer. Con cambios sin guardar no se hace: se pisarían.
+  Future<void> _declineJobLine(JobPartItem item) async {
+    final job = _existingJob;
+    if (job == null || _jobLineApprovalBusyId != null) return;
+    if (_inlineDraftHasUnsavedChanges) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Guarda o descarta primero lo que cambiaste en este trabajo.',
+          ),
+        ),
+      );
+      return;
+    }
+    final note = await showJobLineDeclineDialog(
+      context,
+      lineName: item.displayName,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+    );
+    if (note == null || !mounted) return;
+    setState(() => _jobLineApprovalBusyId = item.id);
+    try {
+      await _jobLineApprovalService.decline(
+        itemId: item.id,
+        seenVersion: _seenLineVersions[item.id],
+        note: note.isEmpty ? null : note,
+        operationKey: const Uuid().v4(),
+      );
+      if (!mounted) return;
+      await _reloadAfterChatReview();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${job.jobNumber ?? 'Trabajo'} · No aceptó · ${item.displayName}',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(JobLineApprovalService.describeError(error)),
+          backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _jobLineApprovalBusyId = null);
+    }
+  }
+
+  /// «Deshacer» en lo que no aceptó: la línea vuelve con su mismo id.
+  Future<void> _restoreDeclinedJobLine(JobLineApproval line) async {
+    final job = _existingJob;
+    final declinedId = line.declinedId;
+    if (job == null || declinedId == null || _jobLineApprovalBusyId != null) {
+      return;
+    }
+    if (_inlineDraftHasUnsavedChanges) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Guarda o descarta primero lo que cambiaste en este trabajo.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => _jobLineApprovalBusyId = declinedId);
+    try {
+      await _jobLineApprovalService.restore(
+        declinedId: declinedId,
+        operationKey: const Uuid().v4(),
+      );
+      if (!mounted) return;
+      await _reloadAfterChatReview();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${job.jobNumber ?? 'Trabajo'} · Volvió al trabajo · '
+            '${line.productName}',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(JobLineApprovalService.describeError(error)),
+          backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _jobLineApprovalBusyId = null);
+    }
+  }
+
+  Widget? _buildDeclinedJobLines() {
+    final declined = _jobLineApprovals.declined;
+    if (declined.isEmpty) return null;
+    return JobDeclinedLines(
+      lines: declined,
+      busyId: _jobLineApprovalBusyId,
+      onRestore: _isCommercialSnapshotLocked ? null : _restoreDeclinedJobLine,
+    );
   }
 
   /// «Registrar aprobación ▾» del formulario: el mismo comando que la tabla.
@@ -18872,6 +19029,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       );
       if (!mounted) return;
       setState(() => _jobApproval = approval);
+      unawaited(_loadJobLineApprovals(jobId));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${job.jobNumber ?? 'Trabajo'} · ${approval.headline}'),
@@ -19059,6 +19217,17 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   }
 
   Widget _buildPartsSection() {
+    final declined = _buildDeclinedJobLines();
+    final section = _buildPartsLines();
+    if (declined == null) return section;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [section, const SizedBox(height: 12), declined],
+    );
+  }
+
+  Widget _buildPartsLines() {
     final theme = Theme.of(context);
     _currentLineWork = _lineWorkByItem();
 
@@ -19270,6 +19439,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   }) {
     final previousIndex = neighbors.previous;
     final nextIndex = neighbors.next;
+    final approvalStatus = _jobLineApprovalStatusOf(item);
     void swapWith(int? other) {
       if (other == null) return;
       setState(() {
@@ -19313,6 +19483,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       work: _currentLineWork[item.id],
       onOpenTask: _openLineTask,
       assignTargets: _assignTargetsFor(item),
+      approvalStatus: approvalStatus,
+      approvalLine: _jobLineApprovals.lines[item.id],
+      onDecline: _canDeclineJobLine(item, approvalStatus)
+          ? () => _declineJobLine(item)
+          : null,
       onChoosePartWheel: (location) => _choosePartWheel(itemIndex, location),
       onChanged: (newItem) {
         // Otro repuesto no hereda el cambio que se confirmó para el anterior.
@@ -20780,6 +20955,15 @@ class _PartItemRow extends StatefulWidget {
   /// mientras la línea está en «Configurar».
   final List<JobLineMoveTarget> assignTargets;
 
+  /// La línea frente a la aprobación vigente (B3.1): «aprobado» en sus
+  /// datos, o «Por aprobar» si entró o cambió después del sí.
+  final JobLineApprovalStatus approvalStatus;
+  final JobLineApproval? approvalLine;
+
+  /// «No aceptó…»: la línea sale del trabajo y queda como recomendada. Nula
+  /// en una línea aprobada, sin guardar o protegida.
+  final VoidCallback? onDecline;
+
   const _PartItemRow({
     super.key,
     required this.item,
@@ -20815,6 +20999,9 @@ class _PartItemRow extends StatefulWidget {
     this.work,
     this.onOpenTask,
     this.assignTargets = const [],
+    this.approvalStatus = JobLineApprovalStatus.none,
+    this.approvalLine,
+    this.onDecline,
   });
 
   @override
@@ -20867,7 +21054,7 @@ class _PartItemRowState extends State<_PartItemRow> {
       price: _buildPriceField(theme, item, mobileLayout: false),
       total: _buildTotalText(theme, item),
       actions: _lineActions(item, mobileLayout: false),
-      semanticLabel: 'Línea ${widget.index}, ${_lineLabel(item)}',
+      semanticLabel: _semanticLabel(item),
       highlighted: widget.highlighted,
       onTap: widget.onTap,
       expandedChild: widget.configurationPanel,
@@ -20891,13 +21078,27 @@ class _PartItemRowState extends State<_PartItemRow> {
         child: _buildTotalText(theme, item, mobileLayout: true),
       ),
       actions: _lineActions(item, mobileLayout: true),
-      semanticLabel: 'Línea ${widget.index}, ${_lineLabel(item)}',
+      semanticLabel: _semanticLabel(item),
       highlighted: widget.highlighted,
       onTap: widget.onTap,
     );
   }
 
   bool _editingDescription = false;
+
+  String _semanticLabel(JobPartItem item) => [
+        'Línea ${widget.index}, ${_lineLabel(item)}',
+        if (widget.approvalStatus == JobLineApprovalStatus.approved)
+          'aprobado'
+        else if (_approvalChipLabel != null)
+          _approvalChipLabel!,
+      ].join(', ');
+
+  String? get _approvalChipLabel => jobLineApprovalChipLabel(
+        widget.approvalStatus,
+        line: widget.approvalLine,
+        settled: widget.locked,
+      );
 
   String _lineLabel(JobPartItem item) => item.displayName.trim().isEmpty
       ? (item.isServiceItem ? 'Servicio sin nombre' : 'Producto sin nombre')
@@ -20970,6 +21171,7 @@ class _PartItemRowState extends State<_PartItemRow> {
       if (sku != null && sku.isNotEmpty) sku,
       if (item.product?.isSet == true) 'Juego completo',
       if (item.product?.isSetComponent == true) 'Pieza de juego',
+      if (widget.approvalStatus == JobLineApprovalStatus.approved) 'aprobado',
     ];
     return parts.join(' · ');
   }
@@ -21027,13 +21229,21 @@ class _PartItemRowState extends State<_PartItemRow> {
         label: 'Bajar',
         onSelected: widget.isLast ? null : widget.onMoveDown,
       ),
+      if (widget.onDecline != null)
+        JobLineAction(
+          key: ValueKey('${prefix}_decline_${item.id}'),
+          icon: Icons.block_outlined,
+          label: 'No aceptó…',
+          onSelected: widget.onDecline,
+          startsGroup: true,
+        ),
       JobLineAction(
         key: ValueKey('${prefix}_delete_${item.id}'),
         icon: Icons.delete_outline,
         label: 'Quitar del trabajo',
         onSelected: widget.onRemove,
         danger: true,
-        startsGroup: true,
+        startsGroup: widget.onDecline == null,
       ),
     ];
   }
@@ -21096,7 +21306,22 @@ class _PartItemRowState extends State<_PartItemRow> {
     // Dos datos que no calzan por lo mismo (una maza que no se raya en la
     // rueda) se dicen una vez.
     final shownLabels = <String>{};
+    final approvalChip = _approvalChipLabel;
     final chips = <Widget>[
+      // Lo que espera el sí del cliente, antes que cualquier otro dato.
+      if (approvalChip != null)
+        JobLineChip(
+          key: ValueKey(
+            '${mobileLayout ? 'mobile' : 'desktop'}_part_approval_${item.id}',
+          ),
+          icon: Icons.pending_actions_outlined,
+          label: approvalChip,
+          // Cobrado, ya no es una tarea: se dice sin color de aviso.
+          tone:
+              widget.locked ? JobLineChipTone.neutral : JobLineChipTone.warning,
+          maxLines: mobileLayout ? 2 : 1,
+          minHeight: chipVisibleHeight,
+        ),
       if (choosesWheel &&
           widget.locked &&
           item.location != BikeMemoryLocation.none)

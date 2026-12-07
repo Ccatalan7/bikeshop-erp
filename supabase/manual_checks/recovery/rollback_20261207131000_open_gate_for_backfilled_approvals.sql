@@ -1,0 +1,14 @@
+-- Vuelve atrás 20261207131000: la cotización de PG-00731 y PG-00743 vuelve a
+-- 'pending' por su comando, con motivo. No se recomienda: deja el sí anotado
+-- con la cotización pendiente, y al cobrar el trabajo la conversión la pide
+-- aprobada. Sólo si la apertura misma resultó equivocada.
+--
+-- Correr con una sesión del taller (transition_mechanic_job_quotation anota
+-- quién lo hizo):
+--   select public.transition_mechanic_job_quotation(
+--     (select id from public.mechanic_jobs where job_number = 'PG-00731'),
+--     'pending', 'Vuelve atrás 20261207131000', gen_random_uuid());
+--   select public.transition_mechanic_job_quotation(
+--     (select id from public.mechanic_jobs where job_number = 'PG-00743'),
+--     'pending', 'Vuelve atrás 20261207131000', gen_random_uuid());
+select 1;

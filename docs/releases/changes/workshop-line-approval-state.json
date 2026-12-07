@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "workshop-line-approval-state",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Cada línea dice si está aprobada",
+  "summary": "En un presupuesto aprobado, cada línea dice «aprobado» o «Por aprobar», y lo que el cliente no aceptó sale del trabajo sin borrarse.",
+  "items": [
+    "Una línea agregada o cambiada después del sí dice «Por aprobar», con el monto aprobado si cambió; vuelve a «aprobado» al dejarla como estaba.",
+    "«No aceptó…» en el menú de una línea por aprobar la saca del trabajo: no se cobra y queda abajo como no aceptada, con su motivo.",
+    "Lo no aceptado vuelve al trabajo con «Deshacer»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/job_line_approvals.dart",
+      "sha256": "4c3c4284e01da941196ad3dc02aa919e0c7fbace8f0728805b56b63fb0a5f40d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_declined_lines.dart",
+      "sha256": "680c9b1668b4649864c5e52513a124ae1fc04a20b66d1a2c4785a41dfa93bcd7"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "1e5923d14f112d82c470cbc06a627e62d400b95cb87ba50a2a93bf4ae6172981"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "87c6210a27969d63b211a5663d45010b2c9f99ad5b6487b7f74d4e3ece465511"
+    }
+  ]
+}

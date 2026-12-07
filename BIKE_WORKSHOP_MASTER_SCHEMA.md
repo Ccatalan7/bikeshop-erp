@@ -4738,7 +4738,14 @@ devuelve a `pending`.
   - el «aceptado» escrito de PG-00743, que aplicó la revisión de Claude
     (corregido en 20261207083000 con la hora del último mensaje).
 
-  «Aprobar y facturar» no es un sí del cliente y no se rellenó.
+  «Aprobar y facturar» no es un sí del cliente y no se rellenó. El relleno
+  no abrió la puerta de facturar que B1.3 abre al registrar: dos
+  presupuestos con bici que el taller había reabierto antes de B1.3 quedaron
+  con el sí anotado y la cotización `pending`, y al cobrarlos la conversión a
+  servicio la pedía aprobada sin un toque que lo destrabara.
+  20261207131000 abrió esa puerta por `mechanic_job_approval_open_gate_internal`
+  en todo presupuesto vigente con un sí anotado y la cotización pendiente
+  (PG-00731 y PG-00743), sin anotar otro sí.
 - **Los caminos (B1.2, 20261207090000).** Todo lo que aprueba escribe por el
   comando, y la línea `approved` del historial la escribe sólo él
   (`handle_mechanic_job_change` dejó de escribir «Customer approved the
@@ -4835,6 +4842,29 @@ devuelve a `pending`.
   no da línea (20261207121000). Como `workshop_customer_notices` no existe
   en la base local, la función se crea dentro de un guardia y su pgTAP corre
   en la forma de producción.
+- **Cada línea frente a la aprobación (B3.1, 20261207130000).**
+  `mechanic_job_line_approvals_v1(p_job_id)` compara las líneas con la foto
+  de la aprobación vigente más nueva (`snapshot.items`, por id): `approved`
+  si está con la misma cantidad, precio y producto; `changed` si está con
+  otros (trae lo aprobado); `pending` si entró después; `removed` lo aprobado
+  que ya no está, y `declined` lo que no aceptó. Las 11 aprobaciones
+  rellenadas desde el historial no tienen foto (`{}`, a propósito: el
+  contenido de entonces no se puede reconstruir); ahí manda la hora (`basis
+  = time`): lo creado antes del sí, aprobado. Al 2026-12-07 ninguna
+  aprobación de producción tenía foto porque todas eran rellenos; la primera
+  registrada en vivo la trae (`register_mechanic_job_approval_internal`).
+  «No aceptó» (`decline_mechanic_job_line_v1`, interno
+  `decline_mechanic_job_line_internal` con canal para el botón de B3.3) saca
+  la línea del trabajo y la guarda entera en `mechanic_job_declined_items`,
+  con su bici (la de su `job_bike_id`, o la del trabajo), la aprobación
+  vigente, el motivo y quién; deja `line_declined` en el historial.
+  `restore_mechanic_job_declined_line_v1` la devuelve con su mismo id (en
+  General si su bici ya no está en el trabajo) y deja `line_restored`. Los
+  dos usan la llave de operación y el `updated_at` visto, y borran e insertan
+  por los mismos disparadores del guardado del formulario (totales, factura,
+  tareas, ficha y el candado de la factura pagada). La ficha de la bici
+  todavía no muestra lo recomendado que no se aceptó: queda con su bici para
+  B6.4.
 
 ### Modos y qué registra solo (20261203010000)
 

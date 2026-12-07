@@ -617,6 +617,25 @@ prueba de contrato falla si una lectura de `mechanic_jobs` en `lib/` no
 filtra `tenant_id`. Va en un bloque propio con la suite completa, no a mitad
 de una publicación.
 
+**R-29 · Diálogos que sueltan su campo antes de cerrarse (2026-12-07).**
+Medido al probar «No aceptó…» de B3.1: un diálogo que crea su
+`TextEditingController` en la función que lo abre y lo suelta (`dispose`)
+apenas vuelve `showDialog` lo suelta mientras el diálogo todavía se está
+cerrando; la animación de salida vuelve a dibujar el campo con el
+controlador ya suelto. En depuración y en las pruebas falla («used after
+being disposed») y el diseño se rompe; en la versión publicada no se ve
+porque esa comprobación no corre. El de «Deshacer aprobación» (B1.4) lo
+tenía y se arregló en B3.1. Una búsqueda en `lib/` encontró 33 casos con la
+misma forma en el ERP y la tienda (contraseñas y usuarios de RR.HH. y
+Configuración, motivos de notas de crédito y devoluciones, productos,
+planillas, pedidos en línea, el chat y el ingreso de la tienda).
+
+Arreglo: el diálogo dueño de su campo, como `showJobReasonDialog` de
+`job_approval_block.dart` (un `StatefulWidget` que crea el controlador y lo
+suelta en su propio `dispose`, cuando la ruta ya se fue), y una prueba de
+contrato que falle si una función suelta un controlador después de
+`showDialog`. Un bloque propio, módulo por módulo, con la suite completa.
+
 ### Cerrado
 
 - 2026-12-07 · El autor del historial del trabajo

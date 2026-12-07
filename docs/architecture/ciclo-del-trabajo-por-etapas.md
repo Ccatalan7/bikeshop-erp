@@ -179,7 +179,9 @@ queda vacía.
 ### Etapa 5 · Las puertas contables (R-26)
 
 - **B5.1** Terminado confirma la factura. Si algo no cuadra, pasa igual y la
-  factura queda en «Revisar».
+  factura queda en «Revisar». La conversión a servicio lee el hecho de la
+  aprobación, no la casilla `quotation_status` (hallado en B3.1: un sí
+  anotado con la cotización pendiente frenaba el cobro).
 - **B5.2** Las otras puertas:
   - Cancelado anula con su reverso;
   - Entregado deja pagado o escrito lo que se debe;
@@ -198,13 +200,14 @@ queda sin factura fuera de «Revisar».
 - **B6.3** «Sin celular» en Recepción: en 30 días no salieron 27 avisos por
   eso.
 - **B6.4** La pausa y la vuelta por repuesto, y el diagnóstico desde las
-  líneas.
+  líneas. La ficha de la bici muestra lo recomendado que el cliente no
+  aceptó (`mechanic_job_declined_items` ya lo guarda con su bici desde B3.1).
 
 Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.1**.
+Primer bloque pendiente: **B3.2**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -323,6 +326,42 @@ Primer bloque pendiente: **B3.1**.
 
   Con B2.3 cierra la etapa 2: quien lee el chat ve el trabajo, su estado,
   lo aprobado y lo que pasó, sin abrir otra pantalla.
+- 2026-12-07 · B3.1, cada línea frente a la aprobación, en la versión 1.0.85:
+  - `20261207130000_mechanic_job_line_approvals.sql`:
+    `mechanic_job_line_approvals_v1` compara cada línea con la foto de la
+    aprobación vigente (aprobada, cambió, por aprobar, quitada) y trae lo que
+    no aceptó; `decline_mechanic_job_line_v1` saca la línea del trabajo y la
+    guarda entera en `mechanic_job_declined_items`, con su bici;
+    `restore_mechanic_job_declined_line_v1` la devuelve con su mismo id;
+  - la foto vacía de todas las aprobaciones de producción no era un error:
+    las 12 eran rellenos de B1.1, que no tienen foto a propósito; la lectura
+    usa la hora en esos casos, y la primera aprobación registrada en vivo
+    trae su foto (lo prueba `mechanic_job_approvals.sql`);
+  - leída en producción: 11 trabajos aprobados; en 3 entraron repuestos
+    después del sí (dos ejes; una cadena; caliper y disco), los tres ya
+    entregados y cobrados, donde la línea dice «Sin aprobar» en gris; 2,5 ms;
+  - en la app, el formulario dice «aprobado» en los datos de cada línea
+    aprobada y «Por aprobar» en ámbar (con «aprobado $X» si cambió) en la que
+    entró o cambió después del sí, comparando lo que se está escribiendo;
+    «No aceptó…» en el menú de una línea guardada sin aprobar, y el bloque
+    «No aceptó» con «Deshacer» bajo las líneas. El diálogo de motivo pasó a
+    `showJobReasonDialog`, que suelta su campo al terminar de cerrarse (el de
+    «Deshacer aprobación» lo soltaba antes y fallaba al cerrar);
+  - hallado de paso y arreglado: el relleno de B1.1 no abrió la puerta de
+    facturar, y PG-00731 y PG-00743 tenían el sí anotado con la cotización
+    pendiente; al cobrarlos, la conversión a servicio la habría pedido
+    aprobada sin un toque que lo destrabara. `20261207131000` la abrió como
+    al registrar el sí (ensayado en `begin … rollback`, verificado y
+    releído: las dos aprobadas, un solo sí cada una);
+  - pruebas: `mechanic_job_line_approvals.sql` 31/31 en local y en la forma
+    de producción, `job_line_approvals_test.dart`,
+    `job_declined_lines_test.dart` (claro, oscuro y teléfono) y
+    `job_approval_block_test.dart`; en la app de prueba contra producción,
+    PG-00731 con sus cuatro líneas aprobadas y una línea agregada sin guardar
+    con «Por aprobar» (descartada; la base sigue igual);
+  - volver atrás: revertir el commit de B3.1 y publicar; después
+    `rollback_20261207130000_mechanic_job_line_approvals.sql`. El arreglo de
+    la puerta no se vuelve atrás (su archivo dice por qué).
 
 ## 5. Decisiones del dueño que faltan
 

@@ -285,12 +285,69 @@ Future<String?> showJobApprovalUndoDialog(
   BuildContext context, {
   required String jobNumber,
   required JobApproval approval,
-}) async {
-  final controller = TextEditingController();
-  final result = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text('Deshacer aprobación · $jobNumber'),
+}) =>
+    showJobReasonDialog(
+      context,
+      title: 'Deshacer aprobación · $jobNumber',
+      detail: '${approval.headline} · ${jobApprovalDetail(approval)}',
+      confirmLabel: 'Deshacer',
+    );
+
+/// Un diálogo con un motivo opcional: devuelve nulo si se canceló y el texto
+/// (quizás vacío) si se confirmó. El campo vive en el diálogo y se suelta
+/// cuando el diálogo termina de cerrarse: soltarlo al volver de
+/// `showDialog` lo dejaba usado mientras se cerraba (B3.1, 2026-12-07).
+Future<String?> showJobReasonDialog(
+  BuildContext context, {
+  required String title,
+  required String detail,
+  required String confirmLabel,
+  Key? fieldKey,
+  Key? confirmKey,
+}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _JobReasonDialog(
+        title: title,
+        detail: detail,
+        confirmLabel: confirmLabel,
+        fieldKey: fieldKey,
+        confirmKey: confirmKey,
+      ),
+    );
+
+class _JobReasonDialog extends StatefulWidget {
+  const _JobReasonDialog({
+    required this.title,
+    required this.detail,
+    required this.confirmLabel,
+    this.fieldKey,
+    this.confirmKey,
+  });
+
+  final String title;
+  final String detail;
+  final String confirmLabel;
+  final Key? fieldKey;
+  final Key? confirmKey;
+
+  @override
+  State<_JobReasonDialog> createState() => _JobReasonDialogState();
+}
+
+class _JobReasonDialogState extends State<_JobReasonDialog> {
+  final TextEditingController _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -298,12 +355,15 @@ Future<String?> showJobApprovalUndoDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${approval.headline} · ${jobApprovalDetail(approval)}',
-              style: Theme.of(dialogContext).textTheme.bodyMedium,
+              widget.detail,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: controller,
+              key: widget.fieldKey,
+              controller: _reason,
               autofocus: true,
               maxLines: 2,
               decoration: const InputDecoration(
@@ -316,16 +376,15 @@ Future<String?> showJobApprovalUndoDialog(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-          child: const Text('Deshacer'),
+          key: widget.confirmKey,
+          onPressed: () => Navigator.pop(context, _reason.text.trim()),
+          child: Text(widget.confirmLabel),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  return result;
+    );
+  }
 }
