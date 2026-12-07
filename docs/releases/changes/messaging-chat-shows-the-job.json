@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "messaging-chat-shows-the-job",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "El chat muestra el trabajo del que se habla",
+  "summary": "Cada chat con un cliente lleva arriba su trabajo, con el estado, lo aprobado y el saldo, y el estado se cambia ahí mismo sin abrir otra pantalla.",
+  "items": [
+    "Arriba de cada chat con un cliente se ve su trabajo: número, bici, estado con su etapa, lo aprobado y el saldo.",
+    "El estado se cambia ahí con el mismo menú de la tabla, y el chat ofrece «Cobrar» o «Enviar presupuesto» según la etapa.",
+    "Con más de un trabajo, el número abre la lista. «Vincular chat» muestra el trabajo por su nombre y la pestaña Clientes del teléfono ya no se corta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_strip.dart",
+      "sha256": "e0fd7309cdc6234cca5231227ed289498bd13b97116ef747544d27e057cf02d9"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_service.dart",
+      "sha256": "25ddeed9ce7560f62b669a059f696c7b5181ae3fb1f31ae06187cf81284995ea"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_controller.dart",
+      "sha256": "bb328bc96ddc3142830acafeaebb96a4205a4a30fad8ca216d2556fc711930d5"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
+      "sha256": "59f471ba8074ec98811be84cca728b1031730a1a9c728791d51b0db14e9df555"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "b93442f8e140a2452bb95c3fdbbd2bd11ab594b5ed5c9f52d5c3ae00969b3933"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/assign_context_dialog.dart",
+      "sha256": "bff49c757b93dfbcdc070d01c9102ecedf2a3ba5b97b9db3b77c626e7b8b6edd"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/entity_chat_sidebar.dart",
+      "sha256": "5b20c346a771310e7941f730a5d35afecfbb9e43cca9b6a822f689ddb27b9cc6"
+    },
+    {
+      "path": "lib/modules/messaging/pages/employee_chat_page.dart",
+      "sha256": "8d44582ca07c81d48f9cdb74cee83c18c12386a4620555cb5da5b815152cd9f3"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_manager.dart",
+      "sha256": "826ce167891c6229775fb17d2df0336b68a457d6de807f773abd7a7595bc89c8"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "212efe74143debbb26aa6a00fd8a3e169c8c2f95d92a10df0033054584cd41d1"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "df89c5e6ef4cd4c8594934ce9c4a0b283d276a7a12ff4c3b8f66e03fa4453ad8"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_stage.dart",
+      "sha256": "948827d5851452318f69431d0ccb8926630f22ab27badd8250d0f5caadcb0a05"
+    }
+  ]
+}

@@ -2106,13 +2106,18 @@ class JobStatusCustom {
   int get hashCode => id.hashCode;
 
   /// Converts hex color string to Flutter Color
-  Color get colorValue {
-    try {
-      final hex = color.replaceAll('#', '');
-      return Color(int.parse('FF$hex', radix: 16));
-    } catch (_) {
-      return const Color(0xFF6B7280); // Default gray
-    }
+  Color get colorValue => jobStatusColorFromHex(color);
+}
+
+/// El color de un estado del taller (`job_statuses.color`, `#84CC16`). Uno
+/// ilegible o vacío queda gris, nunca rompe la pantalla. Lo usan la tabla y
+/// la franja del chat (B2.2).
+Color jobStatusColorFromHex(String? color) {
+  try {
+    final hex = (color ?? '').replaceAll('#', '').trim();
+    return Color(int.parse('FF$hex', radix: 16));
+  } catch (_) {
+    return const Color(0xFF6B7280); // Default gray
   }
 }
 

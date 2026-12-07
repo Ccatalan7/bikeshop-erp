@@ -29,6 +29,8 @@ void _expectLiteralTouchHeight(
 
 void main() {
   late String table;
+  // El menú de estado de la tabla vive en su propio archivo desde B2.2.
+  late String statusMenu;
   late String detail;
   late String jobForm;
   late String invoiceEditor;
@@ -37,6 +39,9 @@ void main() {
   setUpAll(() {
     table = File(
       'lib/modules/bikeshop/pages/pegas_table_page.dart',
+    ).readAsStringSync();
+    statusMenu = File(
+      'lib/modules/bikeshop/widgets/job_status_manager.dart',
     ).readAsStringSync();
     detail = File(
       'lib/modules/bikeshop/widgets/pega_detail_view.dart',
@@ -1093,7 +1098,7 @@ void main() {
 
   test('mobile status selector separates selection from management', () {
     final statusManager = _section(
-      table,
+      statusMenu,
       'Widget _buildStatusList(',
       'class _StatusListItem',
     );

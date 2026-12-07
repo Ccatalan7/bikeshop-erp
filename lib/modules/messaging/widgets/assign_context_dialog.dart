@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../shared/utils/chilean_utils.dart';
@@ -120,6 +122,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
           _syncJobFilterToSelectedJob();
           _isLoading = false;
         });
+        unawaited(_resolveSelectedLabelFromServer());
       }
     } catch (e) {
       debugPrint('Error loading entities: $e');
@@ -1083,6 +1086,33 @@ class _AssignContextDialogState extends State<AssignContextDialog>
     }
 
     _selectedLabel = _fallbackSelectedLabel();
+  }
+
+  /// El vínculo actual puede no estar en lo cargado (un trabajo entregado,
+  /// una factura vieja): su nombre se lee del registro mismo, no se muestra
+  /// su id («Trabajo ce919e58», R-27).
+  Future<void> _resolveSelectedLabelFromServer() async {
+    final type = _selectedType;
+    final id = _selectedId;
+    if (type == null || id == null) return;
+    if (_selectedLabel != _fallbackSelectedLabel()) return;
+    String? label;
+    try {
+      if (type == 'job') {
+        final job = await Provider.of<BikeshopService>(context, listen: false)
+            .getJobById(id, includeOperationalProjections: false);
+        if (job != null) label = _jobSelectionLabel(job);
+      } else if (type == 'invoice') {
+        final invoice = await Provider.of<SalesService>(context, listen: false)
+            .fetchInvoice(id);
+        if (invoice != null) label = _invoiceSelectionLabel(invoice);
+      }
+    } catch (error) {
+      debugPrint('Linked context label read failed: $error');
+    }
+    if (!mounted || label == null) return;
+    if (_selectedType != type || _selectedId != id) return;
+    setState(() => _selectedLabel = label);
   }
 
   String _fallbackSelectedLabel() {

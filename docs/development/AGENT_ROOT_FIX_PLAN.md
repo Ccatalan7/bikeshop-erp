@@ -590,8 +590,30 @@ vínculo se lee del trabajo mismo. Está en el lienzo «Ciclo del trabajo,
 rediseñado», tablero «El mismo chat, con el trabajo arriba».
 
 Avance (2026-12-07): B2.1, la lectura, está en producción
-(`conversation_jobs_v1`, `20261207110000`). Falta la franja (B2.2) y las
-líneas del trabajo en la conversación (B2.3).
+(`conversation_jobs_v1`, `20261207110000`). B2.2, la franja con el menú de
+estado de la tabla y el menú del chat, sale en la 1.0.83; el nombre del
+vínculo se lee del trabajo. Falta B2.3: las líneas del trabajo en la
+conversación.
+
+**R-28 · Lecturas de trabajos sin filtro de taller (2026-12-07).** Medido
+al leer `BikeshopService.getJobById` para la franja del chat (B2.2): busca
+el trabajo sólo por `id`. De las lecturas de `mechanic_jobs` en `lib/`, 7 no
+filtran `tenant_id`:
+- 3 en `bikeshop_service.dart` (entre ellas `getJobById`);
+- 3 en ventas (`sales_service.dart`, `invoice_form_page.dart`,
+  `sales_invoice_editor.dart`);
+- 1 en la cuenta del cliente de la tienda (`customer_account_service.dart`).
+
+Hoy no se filtra nada ajeno: RLS lo impide y cada usuario tiene un solo
+taller (0 con más de un perfil activo). Pero la regla del repo es que cada
+lectura por taller lleve su filtro, y un usuario con dos talleres leería por
+`id` sin saber de cuál.
+
+Arreglo: cada una filtra con el taller de su dueño (`workshopCommandScope()`
+o `TenantService().getTenantId()`; la de la tienda, con su cliente), y una
+prueba de contrato falla si una lectura de `mechanic_jobs` en `lib/` no
+filtra `tenant_id`. Va en un bloque propio con la suite completa, no a mitad
+de una publicación.
 
 ### Cerrado
 

@@ -645,6 +645,15 @@ scripts/dev/app_control.sh tap --label "Nóminas" --index 0
    `read` de un segundo después la muestre como `[botón]`. Comprueba con `read`
    antes de concluir que no está.
 
+### Mirar un chat sin marcarlo leído (2026-12-07)
+
+Abrir un chat en la app de prueba lo marca leído **para todo el equipo**: la
+app corre contra producción y el contador «sin leer» del coworker se apaga.
+Para mirar la franja del trabajo (B2.2) se eligió un chat cuyo último mensaje
+era nuestro (Juan Segel, Alvaro Barbosa) y se dejó sin abrir el que tenía «1
+sin leer». En la lista, un chat fuera de pantalla no es tocable: se hace
+`scroll` en píxeles del frame hasta que `find --label` lo encuentre.
+
 ### Abrir «Configurar» de una línea de servicio sin aplicar nada (2026-09-27, rehecho con G3)
 
 Para capturar la configuración de un servicio sobre un trabajo real (la app

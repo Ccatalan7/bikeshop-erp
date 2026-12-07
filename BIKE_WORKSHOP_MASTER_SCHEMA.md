@@ -4806,6 +4806,17 @@ devuelve a `pending`.
   existe; si no, el total del trabajo, pagado entero sólo con `is_paid`. Es
   `security invoker` y filtra el chat por `user_tenant_id()`: cada tabla
   responde con su RLS. La lee la franja del chat (B2.2).
+- **En la app (B2.2, 1.0.83).** `ConversationJobsService` lee
+  `conversation_jobs_v1` y `ConversationJobsController` la guarda por chat;
+  `ConversationJobStrip` la muestra arriba de `ChatWindow` en los chats con
+  clientes. El estado abre el menú de la tabla, que salió de
+  `pegas_table_page.dart` a `JobStatusManager` (`job_status_manager.dart`):
+  un solo dueño para la tabla y el chat, con los mismos comandos de estado,
+  aprobación, presupuesto y repuestos. «Cobrar» abre el pago de la factura y
+  «Enviar presupuesto» usa `send_job_quote_v1` con el número del chat. El
+  chat del formulario del trabajo no la lleva (`showJobStrip: false`).
+  «Vincular chat» lee el nombre del vínculo actual del trabajo o la factura
+  mismos cuando no están en lo cargado: deja de mostrar «Trabajo ce919e58».
 
 ### Modos y qué registra solo (20261203010000)
 

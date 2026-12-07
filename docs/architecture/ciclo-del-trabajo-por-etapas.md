@@ -204,7 +204,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B2.2**.
+Primer bloque pendiente: **B2.3**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -279,6 +279,26 @@ Primer bloque pendiente: **B2.2**.
   - el nombre del vínculo pasó a B2.2, que es la app;
   - volver atrás: `supabase/manual_checks/recovery/rollback_20261207110000_conversation_jobs_read.sql`
     (sólo después de quitarla de la app).
+- 2026-12-07 · B2.2, la franja del chat, en la versión 1.0.83:
+  - arriba de cada chat con un cliente: número y bici, el estado con su
+    etapa, «Aprobado $X · Saldo $X» y una acción según la etapa («Cobrar» con
+    factura y saldo al retirar; «Enviar presupuesto» antes del sí, sólo por
+    WhatsApp);
+  - el estado abre el mismo menú de la tabla: `JobStatusManager` salió de
+    `pegas_table_page.dart` a su propio archivo, un solo dueño para los dos;
+  - con más de un trabajo, el número abre la lista; el menú del chat suma
+    Ver trabajo, Cambiar trabajo, Enviar presupuesto y QR de la cuenta;
+  - «Vincular chat» lee del servidor el nombre del vínculo actual: deja de
+    verse «Trabajo ce919e58»;
+  - el chat del formulario del trabajo queda igual, sin franja;
+  - de paso: la pestaña «Clientes» del teléfono se cortaba por 13 px a 400 px
+    de ancho; ahora lleva lo pendiente en el ícono, como las otras;
+  - pruebas: `conversation_jobs_service_test.dart` y
+    `conversation_job_strip_test.dart` (claro, oscuro y teléfono), las cinco
+    que leían el menú en la tabla, y la suite completa; capturas de la app de
+    prueba contra producción en escritorio y teléfono, claro y oscuro, sin
+    abrir chats con mensajes sin leer;
+  - volver atrás: revertir el commit de B2.2 y publicar; la base queda igual.
 
 ## 5. Decisiones del dueño que faltan
 

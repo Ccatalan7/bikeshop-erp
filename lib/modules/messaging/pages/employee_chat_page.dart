@@ -21,6 +21,7 @@ import '../../messaging/widgets/conversation_tile.dart';
 import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../settings/services/appearance_service.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 
 // Track last handled deep link with timestamp to prevent rapid re-processing
 String? _lastHandledConversationId;
@@ -395,19 +396,17 @@ class _EmployeeChatPageState extends State<EmployeeChatPage>
           unselectedLabelColor: colorScheme.onSurfaceVariant,
           indicatorColor: colorScheme.primary,
           tabs: [
+            // La misma anatomía de las otras pestañas, con lo pendiente en el
+            // ícono: en fila no cabía a 400 px (se cortaba por 13).
             Tab(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.support_agent),
-                  const SizedBox(width: 8),
-                  const Text('Clientes'),
-                  if (pendingCount > 0) ...[
-                    const SizedBox(width: 8),
-                    _buildBadge(pendingCount),
-                  ],
-                ],
+              icon: Badge(
+                isLabelVisible: pendingCount > 0,
+                label: Text('$pendingCount'),
+                backgroundColor: VinabikeThemeRoles.of(context).warning.accent,
+                textColor: VinabikeThemeRoles.of(context).warning.onAccent,
+                child: const Icon(Icons.support_agent),
               ),
+              text: 'Clientes',
             ),
             const Tab(
               icon: Icon(Icons.storefront_outlined),

@@ -10,10 +10,15 @@ void main() {
   late String visits;
   late String operationalBadge;
   late String visibilityPolicy;
+  // El menú de estado de la tabla vive en su propio archivo desde B2.2.
+  late String statusMenu;
 
   setUpAll(() {
     table = File(
       'lib/modules/bikeshop/pages/pegas_table_page.dart',
+    ).readAsStringSync();
+    statusMenu = File(
+      'lib/modules/bikeshop/widgets/job_status_manager.dart',
     ).readAsStringSync();
     form = File(
       'lib/modules/bikeshop/pages/mechanic_job_form_page.dart',
@@ -39,13 +44,13 @@ void main() {
     expect(table, contains('job.proposalStatusDisplayName'));
     expect(table, contains('_operationalStatusColor(job)'));
     expect(
-      table,
+      statusMenu,
       contains("? 'Estado operativo y presupuesto'"),
       reason:
           'The same status dialog must expose both independent axes for a bike-backed budget.',
     );
     expect(
-      table,
+      statusMenu,
       contains('if (!widget.job.isStandaloneQuotation)'),
       reason:
           'A service budget remains eligible for the operational status list.',
@@ -145,7 +150,7 @@ void main() {
       contains('final expired = job.quotationStatus == QuotationStatus.expired;'),
     );
     expect(block, isNot(contains('effectiveQuotationStatus')));
-    expect(table, contains('JobApprovalBlock('));
+    expect(statusMenu, contains('JobApprovalBlock('));
   });
 
   test('counts and object labels reflect physical intake truth', () {

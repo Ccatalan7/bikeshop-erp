@@ -40,9 +40,12 @@ void main() {
     supplyService = File(
       'lib/modules/purchases/services/intelligent_purchasing_service.dart',
     ).readAsStringSync();
-    jobs = File(
+    // El menú de estado salió de la tabla a su propio archivo (B2.2), para
+    // que el chat lo abra igual: la superficie de Trabajos son los dos.
+    jobs = [
       'lib/modules/bikeshop/pages/pegas_table_page.dart',
-    ).readAsStringSync();
+      'lib/modules/bikeshop/widgets/job_status_manager.dart',
+    ].map((path) => File(path).readAsStringSync()).join('\n');
     calendar = File(
       'lib/modules/bikeshop/widgets/pegas_calendar_widget.dart',
     ).readAsStringSync();

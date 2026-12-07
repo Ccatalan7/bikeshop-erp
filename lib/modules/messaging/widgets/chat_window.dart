@@ -68,6 +68,10 @@ import '../../../shared/utils/file_share.dart';
 import '../../../shared/services/media_compressor.dart';
 import '../../../shared/utils/purchase_document_pdf_generator.dart';
 import '../models/conversation_context_hint.dart';
+import '../services/conversation_jobs_controller.dart';
+import '../services/conversation_jobs_service.dart';
+import 'conversation_job_actions.dart';
+import 'conversation_job_strip.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
@@ -206,6 +210,13 @@ class ChatWindow extends StatefulWidget {
   /// el real; las pruebas pasan uno propio.
   final ChatReviewService? chatReviewService;
 
+  /// La lectura de los trabajos del chat (B2.2); las pruebas la cambian.
+  final ConversationJobsService? conversationJobsService;
+
+  /// La franja del trabajo arriba del chat (B2.2). El chat dentro del
+  /// formulario del trabajo no la lleva: ya está en el trabajo.
+  final bool showJobStrip;
+
   /// Quien aloja el chat dentro del formulario de un trabajo agrega ahí mismo
   /// las líneas de un adicional, en vez de abrir el trabajo otra vez.
   final ValueChanged<ChatReviewItem>? onAddChatReviewLines;
@@ -230,6 +241,8 @@ class ChatWindow extends StatefulWidget {
     this.whatsAppDocumentTemplateLoader,
     this.whatsAppDocumentTemplateCreator,
     this.chatReviewService,
+    this.conversationJobsService,
+    this.showJobStrip = true,
     this.onAddChatReviewLines,
     this.onChatReviewChanged,
   });
@@ -1195,6 +1208,7 @@ class _ChatWindowState extends State<ChatWindow> {
       _loadMessages();
       _applyPendingDraft();
       _syncChatReviewNotes();
+      _syncConversationJobs();
     } else if (oldWidget.initialThreadRootMessageId !=
         widget.initialThreadRootMessageId) {
       _activeThreadRootMessageId =
@@ -1219,6 +1233,7 @@ class _ChatWindowState extends State<ChatWindow> {
     _syncServiceWindowTicker();
     _messageController.addListener(_onTextChanged);
     _syncChatReviewNotes();
+    _syncConversationJobs();
   }
 
   ChatReviewNotesController? _chatReviewNotes;
@@ -1244,6 +1259,162 @@ class _ChatWindowState extends State<ChatWindow> {
 
   void _onChatReviewNotesChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// Los trabajos del chat para la franja (B2.2, R-27). Sólo en los chats
+  /// con clientes: no en proveedores, equipo ni canales de tareas.
+  ConversationJobsController? _conversationJobs;
+  String? _conversationJobsSignature;
+  bool _conversationJobStatusOpening = false;
+  bool _conversationJobActionBusy = false;
+
+  void _syncConversationJobs() {
+    _conversationJobs
+      ?..removeListener(_onConversationJobsChanged)
+      ..dispose();
+    _conversationJobs = null;
+    _conversationJobsSignature = null;
+    final conversation = widget.conversation;
+    if (!widget.showJobStrip ||
+        !conversation.isSupport ||
+        conversation.isSupplierConversation ||
+        conversation.isTaskThread) {
+      return;
+    }
+    final controller = ConversationJobsController(
+      conversationId: conversation.id,
+      service: widget.conversationJobsService,
+    )..addListener(_onConversationJobsChanged);
+    _conversationJobs = controller;
+    unawaited(controller.load());
+  }
+
+  void _onConversationJobsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _reloadConversationJobs() {
+    unawaited(_conversationJobs?.load());
+  }
+
+  /// Un mensaje nuevo puede ser el aviso de un cambio del trabajo: la franja
+  /// se vuelve a leer, juntando los que llegan seguidos.
+  void _noteConversationJobsMessages(List<Message> messages) {
+    final controller = _conversationJobs;
+    if (controller == null) return;
+    final signature = messages.isEmpty
+        ? '0'
+        : '${messages.length}:${messages.first.id}:${messages.last.id}';
+    final previous = _conversationJobsSignature;
+    _conversationJobsSignature = signature;
+    if (previous != null && previous != signature) controller.refreshSoon();
+  }
+
+  Widget _buildConversationJobStrip(ConversationJobsController controller) {
+    final job = controller.focus!;
+    return ConversationJobStrip(
+      job: job,
+      jobs: controller.jobs,
+      compact: widget.compact,
+      canSendQuote: _isWhatsAppConversation,
+      statusBusy: _conversationJobStatusOpening,
+      actionBusy: _conversationJobActionBusy,
+      onPickJob: (picked) => controller.select(picked.jobId),
+      onOpenJob: () => unawaited(openConversationJob(context, job)),
+      onStatusTap: (anchor) =>
+          unawaited(_openConversationJobStatus(job, anchor)),
+      onAction: (action) => unawaited(_runConversationJobAction(job, action)),
+    );
+  }
+
+  Future<void> _openConversationJobStatus(
+    ConversationJob job,
+    BuildContext anchor,
+  ) async {
+    if (_conversationJobStatusOpening) return;
+    setState(() => _conversationJobStatusOpening = true);
+    try {
+      await openConversationJobStatus(
+        context: context,
+        anchorContext: anchor,
+        job: job,
+        conversationId: widget.conversation.id,
+        onChanged: _reloadConversationJobs,
+        onMenuOpening: () {
+          if (mounted) setState(() => _conversationJobStatusOpening = false);
+        },
+      );
+    } finally {
+      if (mounted && _conversationJobStatusOpening) {
+        setState(() => _conversationJobStatusOpening = false);
+      }
+    }
+  }
+
+  Future<void> _runConversationJobAction(
+    ConversationJob job,
+    ConversationJobAction action,
+  ) async {
+    if (_conversationJobActionBusy) return;
+    setState(() => _conversationJobActionBusy = true);
+    try {
+      switch (action) {
+        case ConversationJobAction.collect:
+          await collectConversationJob(
+            context,
+            job,
+            onChanged: _reloadConversationJobs,
+          );
+        case ConversationJobAction.sendQuote:
+          await sendConversationJobQuote(
+            context,
+            job,
+            conversationId: widget.conversation.id,
+            onChanged: _reloadConversationJobs,
+          );
+      }
+    } finally {
+      if (mounted) setState(() => _conversationJobActionBusy = false);
+    }
+  }
+
+  /// Las acciones del trabajo en el menú del chat: ver, cambiar, enviar el
+  /// presupuesto y el QR de la cuenta.
+  List<({String value, String label, IconData icon})> _conversationJobMenuItems(
+    ConversationJob job,
+  ) {
+    return [
+      (value: 'job_open', label: 'Ver trabajo', icon: Icons.build_outlined),
+      (value: 'link', label: 'Cambiar trabajo', icon: Icons.swap_horiz),
+      if (_isWhatsAppConversation && job.quoteCanBeSent)
+        (
+          value: 'job_quote',
+          label: 'Enviar presupuesto',
+          icon: Icons.request_quote_outlined,
+        ),
+      if (job.customerName != null)
+        (value: 'job_qr', label: 'QR de la cuenta', icon: Icons.qr_code_2),
+    ];
+  }
+
+  void _runConversationJobMenuItem(String value, ConversationJob job) {
+    switch (value) {
+      case 'job_open':
+        unawaited(openConversationJob(context, job));
+      case 'link':
+        unawaited(_showAssignContextDialog(context));
+      case 'job_quote':
+        unawaited(
+          sendConversationJobQuote(
+            context,
+            job,
+            conversationId: widget.conversation.id,
+            onChanged: _reloadConversationJobs,
+          ),
+        );
+      case 'job_qr':
+        unawaited(showConversationJobAccountQr(context, job));
+    }
   }
 
   Future<void> _runChatReviewCommand(
@@ -1307,6 +1478,9 @@ class _ChatWindowState extends State<ChatWindow> {
   void dispose() {
     _chatReviewNotes
       ?..removeListener(_onChatReviewNotesChanged)
+      ..dispose();
+    _conversationJobs
+      ?..removeListener(_onConversationJobsChanged)
       ..dispose();
     _composerFocusTimer?.cancel();
     _saveComposerDraft(widget.conversation.id);
@@ -4726,6 +4900,7 @@ class _ChatWindowState extends State<ChatWindow> {
     final messages =
         chatProvider.messagesForConversation(widget.conversation.id);
     _schedulePendingAttachmentReconciliation(messages);
+    _noteConversationJobsMessages(messages);
     final isLoading =
         chatProvider.isConversationLoading(widget.conversation.id);
     final streamError = chatProvider.messageStreamErrorForConversation(
@@ -4761,6 +4936,8 @@ class _ChatWindowState extends State<ChatWindow> {
           if (_selectedMessages.isEmpty || !widget.compact)
             _buildHeader(context, chatProvider),
           if (_selectedMessages.isNotEmpty) _buildMessageSelectionToolbar(),
+          if (_conversationJobs?.focus != null)
+            _buildConversationJobStrip(_conversationJobs!),
           if (pendingDraft != null) _buildPreparedHandoffBanner(pendingDraft),
 
           // Pending Chat Request Banner (for employees reviewing customer requests)
@@ -5081,6 +5258,7 @@ class _ChatWindowState extends State<ChatWindow> {
     final jobContextColor = _headerJobContextColor(conversation);
     final hasJobContext = conversation.effectiveContextType == 'job' &&
         conversation.effectiveContextId != null;
+    final conversationJob = _conversationJobs?.focus;
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -5124,10 +5302,23 @@ class _ChatWindowState extends State<ChatWindow> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            _buildHeaderContextSummary(
-                              conversation,
-                              fallback: subtitle,
-                            ),
+                            // Con la franja, el trabajo ya está debajo.
+                            if (conversationJob != null)
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              )
+                            else
+                              _buildHeaderContextSummary(
+                                conversation,
+                                fallback: subtitle,
+                              ),
                           ],
                         ),
                       ),
@@ -5169,6 +5360,26 @@ class _ChatWindowState extends State<ChatWindow> {
               tooltip: 'Mostrar detalles',
               onPressed: _openCurrentContext,
             ),
+          if (!widget.compact && conversationJob != null)
+            MenuAnchor(
+              menuChildren: [
+                for (final item in _conversationJobMenuItems(conversationJob))
+                  MenuItemButton(
+                    key: ValueKey('chat-job-menu-${item.value}'),
+                    leadingIcon: Icon(item.icon, size: 18),
+                    onPressed: () => _runConversationJobMenuItem(
+                        item.value, conversationJob),
+                    child: Text(item.label),
+                  ),
+              ],
+              builder: (context, controller, _) => IconButton(
+                key: const ValueKey('chat-job-menu'),
+                icon: const Icon(Icons.more_horiz),
+                tooltip: 'Trabajo ${conversationJob.numberLabel}',
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+              ),
+            ),
           if (!widget.compact && !conversation.isSupplierConversation)
             if (!conversation.isTaskThread)
               IconButton(
@@ -5190,6 +5401,11 @@ class _ChatWindowState extends State<ChatWindow> {
               key: const ValueKey('chat-options'),
               tooltip: 'Opciones del chat',
               onSelected: (action) {
+                if (conversationJob != null &&
+                    (action.startsWith('job_') || action == 'link')) {
+                  _runConversationJobMenuItem(action, conversationJob);
+                  return;
+                }
                 switch (action) {
                   case 'info':
                     _toggleChatInfoPanel();
@@ -5206,12 +5422,18 @@ class _ChatWindowState extends State<ChatWindow> {
                 }
               },
               itemBuilder: (_) => [
+                // El trabajo primero, en el orden del lienzo; «Cambiar
+                // trabajo» es el mismo «Vincular» de antes.
+                if (conversationJob != null)
+                  for (final item in _conversationJobMenuItems(conversationJob))
+                    PopupMenuItem(value: item.value, child: Text(item.label)),
                 const PopupMenuItem(
                     value: 'info', child: Text('Información del chat')),
                 if (hasSupportedContextPanel && _canOpenCurrentContext)
                   const PopupMenuItem(
                       value: 'context', child: Text('Mostrar detalles')),
-                if (!conversation.isSupplierConversation &&
+                if (conversationJob == null &&
+                    !conversation.isSupplierConversation &&
                     !conversation.isTaskThread)
                   PopupMenuItem(
                       value: 'link',
@@ -8212,7 +8434,7 @@ class _ChatWindowState extends State<ChatWindow> {
     );
   }
 
-  void _showAssignContextDialog(BuildContext context) {
+  Future<void> _showAssignContextDialog(BuildContext context) async {
     if (widget.conversation.isSupplierConversation) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -8223,7 +8445,7 @@ class _ChatWindowState extends State<ChatWindow> {
       );
       return;
     }
-    showDialog(
+    final linked = await showDialog<bool>(
       context: context,
       builder: (ctx) => AssignContextDialog(
         conversationId: widget.conversation.id,
@@ -8231,6 +8453,11 @@ class _ChatWindowState extends State<ChatWindow> {
         currentContextId: _effectiveContextId,
       ),
     );
+    // El vínculo nuevo manda sobre lo elegido en la franja.
+    if (linked == true) {
+      _conversationJobs?.clearSelection();
+      _reloadConversationJobs();
+    }
   }
 
   Future<void> _openWhatsAppConversationForCurrentContext(

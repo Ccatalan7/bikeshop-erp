@@ -851,6 +851,9 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
         Expanded(
           child: ChatWindow(
             conversation: activeConv,
+            // Dentro del formulario del trabajo, la franja repetiría el
+            // trabajo que ya está abierto (B2.2).
+            showJobStrip: widget.entityType != 'job',
             onAddChatReviewLines: widget.onAddChatReviewLines,
             onChatReviewChanged: widget.onChatReviewChanged,
             headerActions: [

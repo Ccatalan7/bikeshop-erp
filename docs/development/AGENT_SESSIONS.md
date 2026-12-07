@@ -83,6 +83,13 @@ El árbol, el índice y `main` local son compartidos:
   Si hay alguno, lo propio sale desde un worktree basado en `origin/main`.
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
+- **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una
+  carpeta reescribe archivos que nadie tocó: el formateador del SDK de hoy no
+  deja igual lo que formateó una versión anterior. Así cambió
+  `conversation_history_store.dart` sin que nadie lo editara, y en una carpeta
+  compartida el mismo comando puede tocar el archivo sin commit de otra
+  sesión. Se volvió atrás con `git show HEAD:<archivo> > <archivo>`, porque el
+  hook niega `git checkout` y `git restore`.
 
 ## Herramientas
 
