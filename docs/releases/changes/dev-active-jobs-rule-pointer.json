@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "dev-active-jobs-rule-pointer",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart",
+      "sha256": "231b0200e916c57b7b95445315efedf908c31ea7dbfb7b0503499d16c0a8d284"
+    }
+  ]
+}
