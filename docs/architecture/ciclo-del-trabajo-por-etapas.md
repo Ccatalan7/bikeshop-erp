@@ -207,7 +207,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.3**. B3.4 y B4.2 esperan publicarse fuera del horario del taller.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B5.1**. B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una versión cada uno.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -502,6 +502,33 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
   - volver atrás: revertir el commit de la app y publicar; la base, con
     `rollback_20261207170000_job_stage_move_reason_and_undo.sql`, que deja
     la segunda versión como paso directo a la primera.
+- 2026-12-07 · B4.3, la cola «Revisar una vez», en la app (sale en su propia
+  versión, después de B4.2):
+  - como en el lienzo (cambio 5 de la tabla): la píldora «Revisar una vez ·
+    N» junto a «Estado ▾» (en el teléfono, bajo la franja de mando) muestra
+    sólo los trabajos que no calzan con su etapa, y la segunda línea del
+    estado dice qué falta: «Revisar: sin el sí», «Revisar: sin factura»,
+    «Revisar: borrador» o «Revisar: ¿la retiraron?». Sin ninguno, la
+    píldora no aparece;
+  - la regla es de la app y corre sobre los mismos trabajos de «Activos»
+    que la tabla ya cargó: una regla aparte en SQL habría contado otro
+    universo (medido: 24 trabajos no cerrados en la base contra 14 activos
+    en la tabla);
+  - medida en producción el 2026-12-07: 7 de 14 activos. Sin el sí,
+    PG-00744, PG-00735 y PG-00721; sin factura, PG-00743; borrador,
+    PG-00747; más de 30 días para retirar, PG-00658 (Retiro sin servicio)
+    y PG-00414. PG-00731, que el lienzo tenía con el sí borrado, ya está
+    aprobado;
+  - hallado al medir: la factura anulada de PG-00518 dice `cancelado` y no
+    `cancelled`; es lo de B5.3 (un solo nombre por estado de factura);
+  - cada uno se arregla con lo que la fila ya tiene: «Registrar aprobación
+    ▾» del menú de estado, el chip de la factura o «Entregado». La cola se
+    vacía sola a medida que se arreglan;
+  - pruebas: `job_review_finding_test.dart` (los siete casos y los que
+    calzan) y las 176 que leen la tabla y la insignia de estado; en la app
+    de prueba contra producción, la tabla con la cola en escritorio claro y
+    la lista del teléfono en oscuro, sólo filtrando;
+  - volver atrás: revertir el commit y publicar; no toca la base.
 
 ## 5. Decisiones del dueño que faltan
 

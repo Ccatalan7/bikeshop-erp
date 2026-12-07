@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "workshop-review-queue",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Revisar una vez",
+  "summary": "La tabla de trabajos junta los que no calzan con su etapa y dice qué le falta a cada uno: el sí del cliente, la factura o el retiro.",
+  "items": [
+    "La píldora «Revisar una vez», junto a «Estado», muestra sólo los trabajos que no calzan con su etapa; sin ninguno, no aparece.",
+    "La segunda línea del estado dice qué falta: «sin el sí», «sin factura», «borrador» o «¿la retiraron?» tras 30 días."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_review_finding.dart",
+      "sha256": "e00ca4f663018133717e3edb43f80a9aa15638cb7493754b20c5b6a95dc2415f"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "7976c82138e569fc2b87dfe6c057966d3b93321800c9b01d68d23dd1754d0c51"
+    },
+    {
+      "path": "lib/shared/widgets/operational_status_badge.dart",
+      "sha256": "fe115368cfc6e4b31102593bc604040838955f65a4e13158f4fcdfea209a4e8b"
+    }
+  ]
+}

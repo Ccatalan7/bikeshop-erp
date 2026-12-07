@@ -4724,6 +4724,15 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   preguntan: con la regla en `on`, el registro los marca. La vuelta atrás
   deja la segunda versión como paso directo a la primera, para no frenar a
   una app que ya la llama.
+- **La cola «Revisar una vez» (B4.3).** Es de la app y no lee nada nuevo:
+  `jobReviewFindingFor` mira, en los trabajos del alcance de la tabla, la
+  etapa del estado, la aprobación vigente (`mechanic_job_approvals` sin
+  `undone_at`), la factura y los días en el estado. Un presupuesto en el
+  taller o terminado sin el sí, terminado o entregado sin factura, entregado
+  con la factura en borrador y treinta días para retirar son los hallazgos;
+  «Retiro sin servicio» no espera ni el sí ni la factura. Al 2026-12-07
+  fueron 7 de 14 activos. Cada uno se arregla con el comando que ya existe
+  (la aprobación, la factura o el estado); la regla no frena nada.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
