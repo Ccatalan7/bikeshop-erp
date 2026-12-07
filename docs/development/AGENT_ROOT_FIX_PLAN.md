@@ -589,6 +589,10 @@ pasa en el trabajo queda como una línea en la conversación, y el nombre del
 vínculo se lee del trabajo mismo. Está en el lienzo «Ciclo del trabajo,
 rediseñado», tablero «El mismo chat, con el trabajo arriba».
 
+Avance (2026-12-07): B2.1, la lectura, está en producción
+(`conversation_jobs_v1`, `20261207110000`). Falta la franja (B2.2) y las
+líneas del trabajo en la conversación (B2.3).
+
 ### Cerrado
 
 - 2026-12-07 · El autor del historial del trabajo

@@ -4791,6 +4791,21 @@ devuelve a `pending`.
   aprobación vigente en ese momento. Se lee; no decide nada. Primera medida
   (2026-12-07, seis semanas): de 61 presupuestos que entraron al taller, 54 lo
   hicieron sin una aprobación registrada.
+- **El chat con sus trabajos (B2.1, 20261207110000).**
+  `conversation_jobs_v1(p_conversation_id)` devuelve en una lectura los
+  trabajos de un chat:
+  - los vinculados en `conversation_contexts`, en cualquier etapa;
+  - los abiertos del cliente del chat que no están vinculados (el
+    2026-12-07 eran 4, de un solo cliente).
+
+  El cliente del chat es su vínculo principal; si no, el de
+  `whatsapp_conversation_bindings`; si el principal es un trabajo, el de ese
+  trabajo. Cada fila trae el número, el estado con su etapa, la bici (marca y
+  modelo; si no hay, el sujeto), el cliente y la aprobación vigente. También
+  trae el total, lo pagado y el saldo con la regla de la tabla: la factura si
+  existe; si no, el total del trabajo, pagado entero sólo con `is_paid`. Es
+  `security invoker` y filtra el chat por `user_tenant_id()`: cada tabla
+  responde con su RLS. La lee la franja del chat (B2.2).
 
 ### Modos y qué registra solo (20261203010000)
 

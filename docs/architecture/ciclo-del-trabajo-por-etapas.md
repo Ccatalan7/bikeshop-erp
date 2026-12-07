@@ -127,16 +127,18 @@ igual.
 
 ### Etapa 2 · El chat con el trabajo (R-27)
 
-- **B2.1** La lectura de los trabajos abiertos de una conversación, desde
-  `conversation_contexts`. El nombre del vínculo se lee del trabajo, no de la
-  página cargada: así deja de verse «Trabajo ce919e58».
+- **B2.1** La lectura de los trabajos de una conversación, desde
+  `conversation_contexts` y los abiertos de su cliente, con estado, etapa,
+  aprobación y saldo. Sólo la base.
 - **B2.2** La franja:
   - número;
   - estado con el menú de la tabla;
   - aprobado y saldo;
   - una acción según la etapa.
 
-  Además, el menú del chat con cuatro acciones.
+  Además, el menú del chat con cuatro acciones. El nombre del vínculo se lee
+  del trabajo, no de la página cargada: así deja de verse «Trabajo
+  ce919e58». Se publica al cerrarlo.
 - **B2.3** Los hechos del trabajo como líneas en la conversación:
   presupuesto enviado, aprobado y estado.
 
@@ -202,7 +204,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B2.1**.
+Primer bloque pendiente: **B2.2**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -265,6 +267,18 @@ Primer bloque pendiente: **B2.1**.
     (claro y oscuro), más las 34 que leen esos archivos; capturas de la app de
     prueba contra producción en escritorio y teléfono, claro y oscuro;
   - volver atrás: revertir el commit de B1.4 y publicar; la base queda igual.
+- 2026-12-07 · B2.1 aplicado y verificado (06:30 de Chile):
+  - `20261207110000_conversation_jobs_read.sql`: `conversation_jobs_v1` lee
+    en un viaje los trabajos de un chat, los vinculados y los abiertos de su
+    cliente, con estado, etapa, bici, cliente, aprobación vigente y saldo;
+  - pruebas: `conversation_jobs_read.sql` 17/17 en local y en la forma de
+    producción;
+  - leída en producción como una sesión del taller: el chat de PG-00743 trae
+    «Terminado · para_retirar», el sí escrito y el saldo igual a lo
+    aprobado, como en el lienzo; un chat de tres trabajos trae los tres; 13 ms;
+  - el nombre del vínculo pasó a B2.2, que es la app;
+  - volver atrás: `supabase/manual_checks/recovery/rollback_20261207110000_conversation_jobs_read.sql`
+    (sólo después de quitarla de la app).
 
 ## 5. Decisiones del dueño que faltan
 
