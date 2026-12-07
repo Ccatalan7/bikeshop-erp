@@ -4687,10 +4687,13 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
 - Con el sí del cliente, el equipo **mueve el trabajo al estado de partida**
-  (COMENZAR). El presupuesto sigue `quotation_status = 'pending'` durante el
-  trabajo y se aprueba, convierte y factura en un solo paso al final. Un
-  trabajo en COMENZAR o más allá ya tiene su sí reflejado, aunque
-  `approved_by_customer` siga en falso.
+  (COMENZAR). Hasta el 2026-12-07 el presupuesto seguía
+  `quotation_status = 'pending'` durante el trabajo y se aprobaba, convertía
+  y facturaba en un solo paso al final, porque aprobar congelaba las líneas.
+  Desde B1.3 (20261207100000) aprobar no congela: el sí registrado deja el
+  presupuesto aprobado y las líneas se siguen editando (ver «La aprobación
+  como hecho»). Un trabajo en COMENZAR o más allá sin aprobación registrada
+  es lo que cuenta la sombra `mechanic_job_workshop_entries`.
 - Los pagos viven en la factura del trabajo (`mechanic_jobs.invoice_id` →
   `sales_invoices`, `sales_payments` con `deleted_at`). Un trabajo sin factura
   todavía no puede recibir un pago: un comprobante que llega antes queda como
@@ -4710,7 +4713,10 @@ casilla: `mechanic_job_approvals` guarda cada sí del cliente con:
   (`mechanic_job_quotation_content_snapshot`);
 - la prueba (mensaje, tarjeta o nota de Claude) y quién la registró.
 
-Aprobar no mueve el estado ni toca `quotation_status`: no congela nada.
+Aprobar no mueve el estado ni congela nada. Desde B1.3 (20261207100000) el
+sí registrado desde el ERP o por la revisión de Claude deja el presupuesto
+`approved` (la puerta de facturar), y deshacer la última aprobación vigente lo
+devuelve a `pending`.
 
 - **Comandos.** `register_mechanic_job_approval_internal` lo llaman los
   caminos de la base y no tiene permiso para `authenticated`.
@@ -4757,6 +4763,19 @@ Aprobar no mueve el estado ni toca `quotation_status`: no congela nada.
   lo aprobado y la diferencia. Si el hecho no se pudo anotar, el sí sigue su
   camino (aviso `mechanic_job_approval_not_recorded`) y el hueco lo cuenta la
   sombra.
+- **Aprobar no congela (B1.3, 20261207100000).** Los guardias
+  `guard_final_quotation_item_mutation`, `guard_final_service_budget_bike_graph`
+  y `guard_canonical_mechanic_job_mode_transition` congelan sólo un
+  presupuesto `rejected` o `expired`, que se reabre con motivo. Un presupuesto
+  aprobado sigue aceptando líneas, bicis, diagnóstico y totales; la
+  aprobación guarda su foto y `mechanic_job_approval_states_v1` muestra la
+  diferencia. Facturar como venta ya no rechaza un presupuesto que cambió
+  después de aprobarse: pasa, y el evento lo anota
+  (`changed_after_approval`). `mechanic_job_approval_open_gate_internal` y
+  `mechanic_job_approval_close_gate_internal` llevan `quotation_status` con el
+  hecho; un presupuesto sin líneas no se aprueba, pero el sí queda anotado.
+  Un adicional aceptado por escrito (`lines_added`) es un cambio sólo si ya
+  hay una aprobación vigente.
 - **Autor del historial.** `mechanic_job_timeline.created_by` apuntaba a
   `customers` y ninguna de las 11.934 líneas lo usaba; desde 20261207090000
   apunta a `auth.users`. Con la llave vieja, la aprobación que registraba un
@@ -4777,9 +4796,9 @@ Aprobar no mueve el estado ni toca `quotation_status`: no congela nada.
   trabajo en un estado de espera (`chat_review_waiting_statuses`, hoy
   ESPERANDO_APROBACION y CONTACTAR). Pasa al estado de partida
   (`chat_review_approved_status`, hoy COMENZAR) por
-  `transition_mechanic_job_status` y deja en la historia las palabras del
-  cliente. No cierra el presupuesto, que congelaría las líneas hasta
-  facturar, ni le escribe al cliente. Un trabajo que no ha partido pero está
+  `transition_mechanic_job_status` y anota la aprobación (`whatsapp_text`,
+  con las palabras del cliente). Desde B1.3 también deja el presupuesto
+  aprobado, que ya no congela las líneas. No le escribe al cliente. Un trabajo que no ha partido pero está
   fuera de la lista de espera (DIAGNOSTICO, PENDIENTE) queda «Por revisar» y
   se mueve cuando una persona aplica.
 - **La entrega acordada**, con `alta` o `media`, en un trabajo abierto y con

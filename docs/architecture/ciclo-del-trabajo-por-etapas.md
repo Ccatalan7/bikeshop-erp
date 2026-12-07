@@ -202,7 +202,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B1.3**.
+Primer bloque pendiente: **B1.4** (con la parte de la app de B1.3).
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -232,6 +232,21 @@ Primer bloque pendiente: **B1.3**.
     al 2026-12-07): de 61 presupuestos que entraron al taller, 54 lo hicieron
     sin una aprobación registrada; 6 la traían del botón y 1 escrita. Se lee
     cada semana en la revisión del plan de raíz.
+- 2026-12-07 · B1.3, la base, aplicado y verificado (05:45 de Chile):
+  - `20261207100000_approval_stops_freezing.sql`: los guardias de líneas,
+    bicis y contenido congelan sólo lo rechazado o vencido; facturar como
+    venta no frena un presupuesto cambiado después de aprobar; registrar el
+    sí desde el ERP o por Claude deja el presupuesto aprobado, y deshacer la
+    última aprobación lo devuelve a pendiente;
+  - un adicional aceptado por chat cuenta como cambio sólo si ya había una
+    aprobación vigente: si no, no aprueba el presupuesto entero;
+  - pruebas: `mechanic_job_approval_freeze.sql` 13/13 en local y en la forma
+    de producción; `mechanic_job_mode_redesign.sql` 162/162 (sus cinco
+    afirmaciones de congelar pasaron a decir lo contrario o a lo rechazado),
+    `chat_review_act.sql` 61/61 y las otras suites de los caminos;
+  - la app de hoy sigue mostrando de sólo lectura un presupuesto aprobado:
+    eso cambia con B1.4;
+  - volver atrás: `supabase/manual_checks/recovery/rollback_20261207100000_approval_stops_freezing.sql`.
 
 ## 5. Decisiones del dueño que faltan
 

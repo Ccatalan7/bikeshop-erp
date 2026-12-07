@@ -284,11 +284,12 @@ select is((select state from public.chat_review_actions
             where tenant_id = '9f032800-0000-4000-8000-000000000001' and kind = 'task' and job_id is null),
   'proposed', 'a low-confidence task is not created on its own');
 
--- 3. The written yes: the job leaves the wait, the quotation stays open.
+-- 3. The written yes: the job leaves the wait and its quotation is approved.
+--    Approving no longer freezes the job (20261207100000, B1.3).
 select is((select status || ':' || quotation_status || ':' || approved_by_customer::text
              from public.mechanic_jobs where id = '9f032800-0000-4000-8000-000000000215'),
-  'COMENZAR:pending:false',
-  'the waiting job moves to the shop''s start status and its quotation is not closed');
+  'COMENZAR:approved:true',
+  'the waiting job moves to the shop''s start status and its quotation is approved');
 select is((select count(*)::int from public.mechanic_job_status_transitions
             where job_id = '9f032800-0000-4000-8000-000000000215'
               and from_status = 'ESPERANDO_APROBACION' and to_status = 'COMENZAR'),

@@ -542,30 +542,35 @@ select is(
    where operation_key = '99616000-0000-4000-8000-000000000202'),
   'the approval event stores a reproducible snapshot hash'
 );
-select throws_ok(
+-- Approving no longer freezes (20261207100000, B1.3): the approval keeps its
+-- own snapshot. Each change is put back so the conversion below is unchanged.
+select lives_ok(
   $$update public.mechanic_job_items
     set unit_price = 9500, total_price = 9500
     where id = '99616000-0000-4000-8000-000000000081'$$,
-  '23514',
-  'Los ítems de una cotización decidida son inmutables; reábrela antes de editarlos.',
-  'approved quotation lines cannot drift before conversion'
+  'an approved quotation line can change before conversion'
 );
-select throws_ok(
+update public.mechanic_job_items
+   set unit_price = 9000, total_price = 9000
+ where id = '99616000-0000-4000-8000-000000000081';
+select lives_ok(
   $$update public.mechanic_job_items
     set job_id = '99616000-0000-4000-8000-000000000077'
     where id = '99616000-0000-4000-8000-000000000081'$$,
-  '23514',
-  'Los ítems de una cotización decidida son inmutables; reábrela antes de editarlos.',
-  'an approved line cannot escape immutability by being reparented'
+  'an approved line can move to another open proposal'
 );
-select throws_ok(
+update public.mechanic_job_items
+   set job_id = '99616000-0000-4000-8000-000000000071'
+ where id = '99616000-0000-4000-8000-000000000081';
+select lives_ok(
   $$update public.mechanic_jobs
     set discount_amount = 500
     where id = '99616000-0000-4000-8000-000000000071'$$,
-  '23514',
-  'La cotización decidida es inmutable; reábrela antes de editarla.',
-  'approved quotation commercial fields cannot drift before conversion'
+  'approved quotation commercial fields can change before conversion'
 );
+update public.mechanic_jobs
+   set discount_amount = 0
+ where id = '99616000-0000-4000-8000-000000000071';
 select throws_ok(
   $$update public.mechanic_jobs
     set job_type = 'service'
@@ -912,23 +917,25 @@ select is(
   'the service budget uses the same audited approval command'
 );
 
-select throws_ok(
+select lives_ok(
   $$update public.mechanic_job_bikes
       set diagnosis = 'Mutación posterior a la aprobación'
     where id = '99616000-0000-4000-8000-000000000091'$$,
-  '23514',
-  'Las bicicletas y fichas de un presupuesto decidido son inmutables; reabre la propuesta mediante el comando auditado.',
-  'an approved service budget protects its bicycle ficha and diagnosis'
+  'an approved service budget keeps its bicycle ficha editable (B1.3)'
 );
+update public.mechanic_job_bikes
+   set diagnosis = 'Diagnóstico por bicicleta conservado'
+ where id = '99616000-0000-4000-8000-000000000091';
 
-select throws_ok(
+select lives_ok(
   $$update public.mechanic_job_items
       set job_bike_id = '99616000-0000-4000-8000-000000000091'
     where id = '99616000-0000-4000-8000-000000000094'$$,
-  '23514',
-  'Los ítems de una cotización decidida son inmutables; reábrela antes de editarlos.',
-  'approved service-budget attribution cannot be changed outside the audited conversion command'
+  'approved service-budget attribution can change before conversion (B1.3)'
 );
+update public.mechanic_job_items
+   set job_bike_id = null
+ where id = '99616000-0000-4000-8000-000000000094';
 
 create temporary table mode_service_budget_conversion as
 select public.convert_mechanic_job_to_billable(
@@ -1574,7 +1581,7 @@ select throws_ok(
       'Quoted Part', 'MODE-PART', 'product', 1, 9000
     )$$,
   '23514',
-  'Los ítems de una cotización decidida son inmutables; reábrela antes de editarlos.',
+  'Los ítems de una cotización rechazada o vencida no se editan; reábrela antes de cambiarlos.',
   'a rejected quotation cannot gain lines without reopening'
 );
 select throws_ok(
@@ -1582,7 +1589,7 @@ select throws_ok(
     set client_request = 'Cambio posterior al rechazo'
     where id = '99616000-0000-4000-8000-000000000073'$$,
   '23514',
-  'La cotización decidida es inmutable; reábrela antes de editarla.',
+  'La cotización rechazada o vencida no se edita; reábrela antes de cambiarla.',
   'a rejected quotation cannot drift through job fields either'
 );
 select is(
