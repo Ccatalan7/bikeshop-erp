@@ -140,7 +140,10 @@ El dueño pidió ese día un rediseño entero del ciclo del trabajo, no parches:
 «cómo están definidas cada una de las cosas… cómo están interconectadas…
 como con cinta adhesiva pegada». La propuesta está en el lienzo de Claude
 Design «Ciclo del trabajo, rediseñado»: tres carriles (la bici, el trabajo y
-la plata), un comando por botón con sus puertas y seis etapas. Espera su
+la contabilidad), un comando por botón con sus puertas y seis etapas. El
+tercero se llamaba «la plata» hasta que el dueño lo corrigió ese mismo día:
+«no es estrictamente temas de plata… sobre todo temas de descuento de
+stock». Espera su
 opinión. Al prepararla, con los 14 trabajos activos, salió esto:
 
 - **La aprobación del cliente vive en cuatro lugares y cada camino escribe
@@ -150,10 +153,15 @@ opinión. Al prepararla, con los 14 trabajos activos, salió esto:
     presupuesto pendiente y la marca de aprobado en falso. Después se marcó
     «Terminado» sin factura. Es el caso del dueño: «trabajos terminados con
     la factura recién como presupuesto».
-  - PG-00731: el historial registró la aprobación el 1-dic y hoy la marca
-    está en falso. Algo la devolvió; la causa no está confirmada.
-  - La marca de aprobado por bici está en falso en las siete bicis activas
-    que se miraron, también en las de trabajos aprobados.
+  - PG-00731: el cliente aprobó con el botón de WhatsApp el 1-dic, y diez
+    minutos después una persona reabrió el presupuesto, con «1» como
+    motivo, para cambiar una línea. Aprobar congela las líneas, y reabrir
+    pone la marca en falso: sólo el historial guarda el sí. Desde julio, el
+    botón aprobó 10 presupuestos y 3 hubo que reabrirlos. (Corrige el mismo
+    día «la causa no está confirmada».)
+  - La marca de aprobado por bici no la escribe ninguna pantalla: está en
+    falso en las 617 bicis que han pasado por trabajos, no sólo en las siete
+    activas que se miraron primero.
 - **El diagnóstico no está conectado con el presupuesto.** La ficha de
   diagnóstico de PG-00743 dice «sin revisar» en 7 de sus 8 sistemas, frenos
   incluidos, aunque el presupuesto le cambia las pastillas. Ninguna de las

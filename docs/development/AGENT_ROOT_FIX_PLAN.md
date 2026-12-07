@@ -436,27 +436,60 @@ regla de «abierto»: `assistant_query_workshop_jobs_v2` (la fija todavía
 resumen (`20261206235000`).
 
 **R-25 · La aprobación del cliente vive en cuatro lugares y cada camino
-escribe uno (2026-12-06).** Medido ese día con los 14 trabajos activos. Los
-cuatro lugares son:
-- el historial (`mechanic_job_timeline`, evento `approved`);
-- la marca del trabajo (`mechanic_jobs.approved_by_customer` y `approved_at`);
-- la marca de cada bici (`mechanic_job_bikes.approved_by_customer`);
-- el estado del presupuesto (`mechanic_jobs.quotation_status`).
+escribe uno (2026-12-06).** Medido ese día con los 14 trabajos activos y
+releído el mismo día contra el código y la base. Los cuatro lugares y quién
+los escribe:
+- el historial (`mechanic_job_timeline`, evento `approved`): lo anotan el
+  disparador, cuando cambia la marca del trabajo, y la revisión de WhatsApp.
+  Sólo cuenta: nada lo lee para decidir;
+- la marca del trabajo (`mechanic_jobs.approved_by_customer` y
+  `approved_at`): la escriben `transition_mechanic_job_quotation`, que usa el
+  botón «Aprobar presupuesto» de WhatsApp, y la conversión al facturar. La
+  leen «Enviar presupuesto» (`send_job_quote_v1`) y el aviso de presupuesto
+  listo;
+- la marca de cada bici (`mechanic_job_bikes.approved_by_customer`): no la
+  escribe ninguna pantalla y está en falso en las 617 filas;
+- el estado del presupuesto (`mechanic_jobs.quotation_status`): aprobado,
+  congela las líneas y las bicis (`guard_final_quotation_item_mutation`,
+  `guard_final_service_budget_bike_graph`). Por eso el taller lo deja
+  pendiente hasta facturar.
 
 La revisión de WhatsApp (acción `quote_approval`,
 `20261203030000_claude_chat_review_knows_the_erp.sql`) mueve el estado y
-anota el historial, pero no toca la marca ni el presupuesto. Así quedó un
-trabajo «Terminado» con el presupuesto pendiente y sin factura. En otro, el
-disparador anotó la aprobación y hoy la marca está en falso. La causa no
-está confirmada: un guardado con el valor viejo, o la copia por bici.
+anota el historial, pero a propósito no toca la marca ni el presupuesto,
+para no congelar el trabajo. Así quedó un trabajo «Terminado» con el
+presupuesto pendiente y sin factura.
 
-Raíz: no hay un comando de aprobación. Cada pantalla y cada proceso escribe
-la columna que conoce, y `mechanic_jobs` acumula 28 disparadores que reparan
-efectos sueltos.
+En otro, el cliente aprobó con el botón y diez minutos después una persona
+reabrió el presupuesto, con «1» como motivo, para cambiar una línea.
+Reabrir pone la marca en falso, y sólo el historial guarda el sí. Desde el
+2026-07-16 el botón aprobó 10 presupuestos, y 3 hubo que reabrirlos.
+
+Corregido el mismo día: decía que la causa no estaba confirmada («un
+guardado con el valor viejo, o la copia por bici»). Ninguna de las dos es
+posible: el formulario no escribe la aprobación, porque
+`mechanic_job_form_persistence_policy.dart` la protege, y la marca por bici
+nunca se escribe.
+
+Raíz: «aprobado» mezcla dos cosas, el sí del cliente y el candado de los
+precios, y no hay un comando de aprobación. Cada pantalla y cada proceso
+escribe la columna que conoce, y `mechanic_jobs` acumula 28 disparadores que
+reparan efectos sueltos.
 
 Arreglo: un solo comando de aprobación en la base.
 - Lo usan el botón, la revisión de WhatsApp y el enlace del cliente.
-- Deja el hecho con su prueba: quién, cuándo, por dónde y el mensaje.
+- Deja el hecho con su prueba: quién, cuándo, por dónde, el mensaje y el
+  monto aprobado.
+- No congela nada. El dueño, ese día: «nunca esto es tan rígido, nunca…
+  casi siempre después va a cambiar algo». Las líneas se cambian hasta
+  Terminado, sin reabrir, y cada cambio se compara con lo aprobado:
+  - si baja o queda igual, se le avisa al cliente;
+  - si sube dentro del tope que fije el dueño, se sigue y se le avisa;
+  - si pasa el tope, se pide el sí sólo por el cambio y lo demás sigue;
+  - si el cliente dice que no, la línea queda «recomendado, no aceptó».
+- Los repuestos apartados siguen a las líneas: un reemplazo suelta el
+  anterior y aparta el nuevo. El único candado es la factura de Terminado:
+  ahí sale el stock y se asienta, y después se corrige con su reverso.
 - Las cuatro columnas pasan a leerse de ese hecho.
 
 Es la etapa 2 del rediseño del ciclo del trabajo que el dueño pidió ese día:
