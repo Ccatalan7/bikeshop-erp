@@ -57,11 +57,11 @@ import '../services/delivery_document_policy.dart';
 import '../models/bikeshop_models.dart';
 import '../widgets/customer_account_qr_dialog.dart';
 import '../widgets/job_status_manager.dart';
+import '../widgets/job_stage_indicator.dart';
 import '../widgets/delivery_document_dialog.dart';
 import '../widgets/pega_detail_view.dart';
 import '../widgets/pegas_calendar_widget.dart';
 import '../widgets/deadline_cell.dart';
-import '../widgets/job_time_metrics_widget.dart';
 import '../widgets/smart_job_details_editor.dart';
 import '../widgets/pegas_tasks_widget.dart';
 import '../widgets/tasks_tab_view.dart';
@@ -993,9 +993,13 @@ class _PegasTablePageState extends State<PegasTablePage>
         visible: true,
         sortable: true,
       ),
+      // La etapa del trabajo en vez de Flujo (B4.2, cambio 2 del lienzo
+      // «Ciclo del trabajo»): las cinco etapas del menú, en el mismo orden.
+      // El id sigue siendo 'kpi' para que cada tabla guardada conserve el
+      // lugar, el ancho y si la mostraba.
       ColumnConfig(
         id: 'kpi',
-        label: 'Flujo',
+        label: 'Etapa',
         width: 132,
         minWidth: 120,
         visible: true,
@@ -7484,7 +7488,11 @@ class _PegasTablePageState extends State<PegasTablePage>
         );
 
       case 'kpi':
-        return CompactJobTimeMetrics(job: job);
+        return JobStageIndicator(
+          stage: (job.customStatus ??
+                  _jobStatusService.getStatusById(job.statusId))
+              ?.stage,
+        );
 
       case 'id':
         return const Text('-');

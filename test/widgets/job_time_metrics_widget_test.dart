@@ -27,27 +27,7 @@ void main() {
     ),
   );
 
-  testWidgets('compact workshop flow fits the table column', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.resolve(
-        preset: AppearancePresets.vinabike,
-        brightness: Brightness.light,
-      ),
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 132,
-            child: CompactJobTimeMetrics(job: job),
-          ),
-        ),
-      ),
-    ));
-
-    expect(tester.takeException(), isNull);
-    expect(find.byType(CompactJobTimeMetrics), findsOneWidget);
-    expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
-  });
-
+  // La tabla ya no muestra los tiempos: su columna pasó a ser «Etapa» (B4.2).
   testWidgets('detail timeline remains readable on a narrow host',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

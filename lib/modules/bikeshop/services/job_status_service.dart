@@ -6,6 +6,7 @@ import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 
 /// Service for managing custom job statuses (Notion-style)
 class JobStatusService extends ChangeNotifier {
@@ -186,6 +187,7 @@ class JobStatusService extends ChangeNotifier {
     bool triggersCompletion = false,
     bool triggersDelivery = false,
     bool promptsSupplyNeedCapture = false,
+    JobStage? stage,
   }) async {
     try {
       final tenantId = await _tenantService.getTenantId();
@@ -209,6 +211,7 @@ class JobStatusService extends ChangeNotifier {
         triggersCompletion: triggersCompletion,
         triggersDelivery: triggersDelivery,
         promptsSupplyNeedCapture: false,
+        stage: stage,
       );
 
       final result = await _db.insert('job_statuses', status.toJson());

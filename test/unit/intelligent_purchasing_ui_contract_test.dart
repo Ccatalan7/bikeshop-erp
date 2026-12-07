@@ -10,6 +10,7 @@ void main() {
   late String planSurface;
   late String jobs;
   late String calendar;
+  late String statusesPage;
   late String jobNeeds;
   late String needCapture;
   late String supplyModels;
@@ -48,6 +49,9 @@ void main() {
     ].map((path) => File(path).readAsStringSync()).join('\n');
     calendar = File(
       'lib/modules/bikeshop/widgets/pegas_calendar_widget.dart',
+    ).readAsStringSync();
+    statusesPage = File(
+      'lib/modules/bikeshop/pages/job_statuses_page.dart',
     ).readAsStringSync();
     jobNeeds = File(
       'lib/modules/bikeshop/widgets/job_supply_needs_panel.dart',
@@ -195,11 +199,15 @@ void main() {
     expect(jobs, contains('_supplyCaptureHasOpened'));
     expect(jobs, contains('Offstage('));
     expect(jobs, contains("'Repuestos sin definir'"));
-    expect(jobs, contains("'Solicitar captura de repuestos'"));
+    // Desde B4.2 el interruptor se edita en «Estados personalizados», con el
+    // resto del estado: el menú sólo elige.
+    expect(statusesPage, contains("'Solicitar captura de repuestos'"));
+    expect(statusesPage,
+        contains('promptsSupplyNeedCapture: promptsSupplyNeedCapture'));
     expect(jobs, contains('final succeeded = await widget.onStatusSelected'));
     final selectStatus = jobs.substring(
       jobs.indexOf('Future<void> _selectStatus'),
-      jobs.indexOf('Future<void> _saveStatus'),
+      jobs.indexOf('void _openStatusSettings'),
     );
     expect(
       selectStatus.indexOf('final succeeded = await widget.onStatusSelected'),

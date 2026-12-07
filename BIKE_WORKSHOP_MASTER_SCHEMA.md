@@ -4696,6 +4696,13 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   `job_stage_rules_set_mode_v1`, sin publicar. En sombra nada se muestra y
   la semana se lee en la revisión del plan de raíz: la primera, al
   2026-12-07, 8 de 88 cambios habrían pedido motivo (43 en 90 días).
+- **En la app (B4.2).** El menú de estado agrupa por etapa
+  (`groupJobStatusesByStage`; los estados conocidos en el orden del trabajo,
+  los propios del taller después), la tabla muestra la columna `Etapa` en el
+  lugar de `Flujo` y el formulario cambia el estado con el mismo menú y el
+  mismo comando (`transition_mechanic_job_status`, por la bandeja). La etapa
+  de un estado se elige en «Estados personalizados»; `JobStageMoveKind` es el
+  espejo de `job_stage_move_kind` para la app.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
