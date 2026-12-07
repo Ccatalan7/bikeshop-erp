@@ -128,6 +128,21 @@ partir llega como un solo nombre y la herramienta termina callada.
   el estado de `pg_dump`. Desde ese día el script se detiene con el estado de
   `pg_dump` (`PIPESTATUS[0]`) y lo dice: se vuelve a correr.
 
+**La copia es de cuando empezó, y `--reuse` vuelve a copiar si producción
+avanzó (2026-12-06).** Dos migraciones aplicadas a producción durante la copia
+no quedaron en ella. El pgTAP falló en la que no iba en `--apply`: probaba el
+cuerpo viejo. Y como producción ya tenía migraciones más nuevas que la
+plantilla, el `--reuse` siguiente copió de nuevo, otros ~13 minutos.
+- Toda migración que el pgTAP necesita va en `--apply`, aunque ya esté en
+  producción.
+- Se aplica a producción después de la corrida, no durante: además de la
+  regla de arriba, cada aplicación vuelve vieja la plantilla.
+
+**Un archivo de `query.sh --file` termina su última sentencia con `;`
+(2026-12-06).** La lectura le agrega `rollback;` al final, y sin el punto y
+coma la base lee «…order by x rollback» y responde «syntax error at or near
+"rollback"».
+
 ### Production completion is part of database ownership
 
 Standing owner authorization recorded on 2026-07-29: when an implementation
