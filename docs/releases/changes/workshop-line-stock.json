@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "workshop-line-stock",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Cada repuesto dice su stock",
+  "summary": "En el formulario del trabajo, cada repuesto de un trabajo que sigue adelante dice si quedó apartado, y cualquier repuesto avisa si no alcanza el stock o si otro trabajo en curso pide el mismo.",
+  "items": [
+    "«Apartado · stock 6» en un repuesto aprobado, de un servicio o de un trabajo que ya está en el taller, con stock para él.",
+    "Un aviso si no alcanza: «Sin stock», «Stock 1 · también en PG-00744» o «Stock 1 · falta 1». Un presupuesto rechazado o sin respuesta no cuenta.",
+    "Nada se bloquea: el mesón sigue vendiendo y el stock sale con la factura, como siempre."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/job_line_stock.dart",
+      "sha256": "cd94b10a4c7faac46e74a116d2fe8efc5c802cf55276c2c5ad62731257e5e2bf"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "1a22ca439836f542b87def6f74b618ab39fcf65cd4e63f84cbdef548b81c2bbd"
+    }
+  ]
+}
