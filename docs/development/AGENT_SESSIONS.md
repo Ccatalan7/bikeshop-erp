@@ -63,6 +63,9 @@ El árbol, el índice y `main` local son compartidos:
   - Un `git add` seguido de `git commit` se lleva también lo que otra sesión
     ya preparó. El 2026-10-01 salieron así 29 archivos de la 1.0.4 con el
     mensaje de otra corrección.
+  - Un archivo **nuevo** no existe para `--only` hasta que se le hace `git
+    add` (sin el add responde «pathspec … did not match»). Se agrega sólo
+    ese archivo y después va en la lista de `--only` (2026-12-07).
   - Se lee `git show --stat HEAD` antes de empujar.
   - **Nunca `--amend`:** otra sesión puede commitear entre dos comandos tuyos,
     y el `--amend` cae sobre su commit. Una corrección va en un commit nuevo.

@@ -1071,6 +1071,17 @@ como autor y la llave a `auth.users` falla con el id de la tienda. Los
 nace además con ajustes por defecto (`site_title`…): los de la prueba van con
 `on conflict (tenant_id, key) do update`.
 
+Lo mismo con un trabajo (2026-12-07): `set_mechanic_job_created_by` llena
+`mechanic_jobs.created_by` con `auth.uid()`, que era el id de la tienda, y la
+llave falló. Tras crear las tiendas se limpian los dos,
+`request.jwt.claims` y `request.jwt.claim.sub`, antes de sembrar trabajos.
+
+Una suite que pasa en la forma de producción y falla en la base local suele
+ser la base local atrasada: no aplica sola las migraciones nuevas. El
+2026-12-07 `mechanic_job_lifecycle_ledger.sql` falló 2 de 12 en local con los
+disparadores nuevos apagados y pasó 12 de 12 en la forma de producción. Manda
+la forma de producción (`scripts/db/test_production_shape.sh`).
+
 ## Cloud sessions: the wrapper cannot reach production, the Supabase MCP can
 
 **2026-09-15, decisión del dueño.** A Claude Code session running in the
