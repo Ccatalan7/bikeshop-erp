@@ -491,9 +491,17 @@ Arreglo: un solo comando de aprobación en la base.
 - No congela nada. El dueño, ese día: «nunca esto es tan rígido, nunca…
   casi siempre después va a cambiar algo». Las líneas se cambian hasta
   Terminado, sin reabrir, y cada cambio se compara con lo aprobado:
-  - si baja o queda igual, se le avisa al cliente;
-  - si sube dentro del tope que fije el dueño, se sigue y se le avisa;
-  - si pasa el tope, se pide el sí sólo por el cambio y lo demás sigue;
+  - si baja o queda igual, no se pregunta nada: va en el aviso de «listo»;
+  - si sube, no lo decide un monto fijo sino quien atiende, con tres
+    botones: pedirle el sí sólo por el cambio (esa línea espera, lo demás
+    sigue), avisarle y seguir, o «Ya lo hablamos», con su nombre. Sale
+    primero lo que se eligió la última vez con ese cliente; si nadie elige,
+    se pregunta una vez al pasar a Terminado. Corrige el tope fijo que
+    proponía esta entrada; el dueño, el mismo día: «eso depende más del ojo
+    de los coworkers… lo importante es que el flujo tenga los componentes
+    suficientes para adaptarse a eso»;
+  - empezar sin el sí también es de quien atiende: «Aprobó en persona»,
+    «Aprobó por teléfono» o «Lo decido yo», con su nombre;
   - si el cliente dice que no, la línea queda «recomendado, no aceptó».
 - Los repuestos apartados siguen a las líneas: un reemplazo suelta el
   anterior y aparta el nuevo. El único candado es la factura de Terminado:
