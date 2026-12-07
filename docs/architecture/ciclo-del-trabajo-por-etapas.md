@@ -207,7 +207,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); sigue **B3.4**.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.2**.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -386,8 +386,79 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     $43.000 · Actual $45.990 · +$2.990» (descartado; la base sigue igual);
   - volver atrás: revertir el commit de B3.2 y publicar; después
     `rollback_20261207140000_register_change_approval.sql`.
+- 2026-12-07 · B3.4, el stock de cada repuesto, en la versión 1.0.87:
+  - `20261207150000_mechanic_job_line_stock.sql`:
+    `mechanic_job_line_stock_v1` da por línea de repuesto el stock de hoy,
+    lo que apartan los otros trabajos, los pedidos web y lo que queda. Es una
+    lectura: `workshop_inventory_commitments` cuenta en la guardia de saldo
+    del producto y frenaría una venta del mesón, así que no se escribe;
+  - leída en producción, contaba como pedido todo trabajo abierto: un
+    presupuesto rechazado en julio le quitaba la única unidad a un trabajo
+    de octubre («también en» el rechazado), y dos presupuestos pendientes en
+    recepción se avisaban entre sí. `20261207151000` cuenta sólo los que
+    siguen adelante (un servicio; un presupuesto en el taller o para
+    retirar, aunque el sí no esté anotado; uno con el sí) y agrega
+    `job_holds`. Releída: 8 trabajos con 21 repuestos; 9 líneas de 4
+    trabajos apartan; 2 sin stock (las del rechazado), 0 donde no alcanza y
+    3 compartidas; otro taller no lee nada; 0,3 s por todos;
+  - en la app, cada repuesto que aparta (el aprobado, o uno sin aprobación
+    de por medio en un trabajo que sigue adelante) dice «Apartado · stock
+    N»; si no alcanza, «Sin stock», «Stock N · también en PG-…», «pedido
+    web» o «falta/faltan N». Una línea por aprobar o cambiada todavía no
+    aparta;
+  - pruebas: `mechanic_job_line_stock.sql` 15/15 en local y en la forma de
+    producción, y `job_line_stock_test.dart`; en la app de prueba contra
+    producción, PG-00743 (aprobado) y PG-00744 (en el taller sin el sí
+    anotado) con «Apartado · stock N» en cada repuesto, en escritorio claro
+    y teléfono oscuro, sin guardar;
+  - volver atrás: revertir el commit de B3.4 y publicar; después
+    `rollback_20261207151000_mechanic_job_line_stock_holds.sql` y
+    `rollback_20261207150000_mechanic_job_line_stock.sql`, en ese orden.
+
+  Con B3.4 queda la etapa 3 salvo B3.3, que espera las plantillas.
+- 2026-12-07 · B4.1, la etapa congelada y el interruptor, aplicado y
+  verificado (08:45 de Chile):
+  - `20261207160000_job_stage_rules_shadow.sql`: cada cambio de estado
+    guarda su etapa de origen y destino, su clase, si la regla pide motivo
+    (atrás entre etapas, cancelar o reabrir, como en el lienzo) y el modo de
+    la regla; el disparador nunca frena un cambio. Las 1.083 filas de antes
+    quedaron clasificadas;
+  - el interruptor `company_settings.job_stage_rules_mode` (sin fila:
+    `shadow`), con `job_stage_rules_mode_v1` y `job_stage_rules_set_mode_v1`;
+  - releída en producción como una sesión del taller: el modo es `shadow`;
+    90 días con 487 hacia adelante, 117 libres, 21 hacia atrás, 17
+    cancelaciones y 5 reaperturas (las 43 piden motivo); la última semana, 8
+    de 88;
+  - la semana en sombra corre desde el 2026-12-07 y se lee en la revisión
+    semanal del plan de raíz; el motivo en pantalla es de B4.2 y sale
+    encendido sólo con `on`;
+  - pruebas: `job_stage_rules_shadow.sql` 27/27 en local y en la forma de
+    producción, con `mechanic_job_lifecycle_ledger.sql` 12/12 (arrastraba
+    la identidad del arranque del taller como autor del trabajo: arreglada
+    la prueba), `job_status_stages.sql`, caminos de aprobación, Claude en
+    los chats y las lecturas del chat. Las dos de restaurar fallan igual con
+    y sin la migración: la forma de producción no trae `vault` ni el bucket
+    de fotos;
+  - volver atrás: `rollback_20261207160000_job_stage_rules_shadow.sql`
+    (quita el disparador y el interruptor; las columnas se quedan con lo que
+    congelaron).
 
 ## 5. Decisiones del dueño que faltan
+
+- **B3.3, las dos plantillas para Meta** (propuestas el 2026-12-07, en la voz
+  de las plantillas del taller; no se mandan sin su palabra):
+  - `taller_cambio_aprobacion_v1`: «Hola {{1}}, {{2}} en tu {{3}}.
+    Agregarlo al trabajo cuesta {{4}}. ¿Lo hacemos?», con «Sí, háganlo»,
+    «No, gracias» y «Tengo una consulta». Ejemplo: «Hola Renato, al sacar la
+    rueda vimos el eje trasero quebrado en tu Scott Aspect 960. Agregarlo al
+    trabajo cuesta $12.000. ¿Lo hacemos?». «Sí, háganlo» registra el sí al
+    cambio (`whatsapp_button`, `scope = change`); «No, gracias» deja las
+    líneas por aprobar como no aceptadas (B3.1).
+  - `taller_cambio_aviso_v1`: «Hola {{1}}, te contamos que en tu {{2}}
+    {{3}}. El total del trabajo queda en {{4}}.», con «Tengo una consulta».
+    Ejemplo: «Hola Renato, te contamos que en tu Scott Aspect 960 cambiamos
+    la cadena por una KMC de 8 velocidades. El total del trabajo queda en
+    $40.000.».
 
 - ¿Se cobra la revisión cuando el cliente no aprueba? Propuesta: no, salvo
   que se marque en el trabajo.

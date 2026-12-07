@@ -4681,8 +4681,21 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   decidir: es la medida en sombra. En los 90 días hasta el 2026-12-07 contó
   647 cambios: 487 hacia adelante, 117 libres, 21 hacia atrás, 5 reaperturas y
   17 cancelaciones.
-- La etapa se lee del estado de hoy, no del momento del cambio. Congelarla en
-  el registro, como la fase y las marcas, es el bloque B4.1.
+- **La etapa congelada y el interruptor (B4.1, 20261207160000).** Cada fila
+  del registro guarda, el día del cambio, `from_stage`, `to_stage`,
+  `move_kind`, `needs_reason` (la regla pide motivo: atrás entre etapas,
+  cancelar o reabrir) y `stage_rules_mode`. Las pone el disparador
+  `trg_mechanic_job_status_transitions_freeze_stage` antes de insertar; nunca
+  falla (si algo sale mal, la fila queda sin etapa y el cambio pasa) y una
+  fila que ya trae su etapa, como una restauración, la conserva. Las 1.083
+  filas anteriores se rellenaron con la etapa de sus estados al 2026-12-07.
+  La vista lee lo congelado y suma `needs_reason` y `stage_rules_mode`.
+  El interruptor es `company_settings.job_stage_rules_mode` por taller
+  (`off`, `shadow` u `on`; sin fila, `shadow`), lo lee la app con
+  `job_stage_rules_mode_v1()` y lo cambia quien edita la configuración con
+  `job_stage_rules_set_mode_v1`, sin publicar. En sombra nada se muestra y
+  la semana se lee en la revisión del plan de raíz: la primera, al
+  2026-12-07, 8 de 88 cambios habrían pedido motivo (43 en 90 días).
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
@@ -4877,6 +4890,31 @@ devuelve a `pending`.
   cuando hay «+$X sin aprobar». Con cambios sin guardar, registrar el sí
   pide guardar primero: aprobaría lo guardado, no lo que se ve. «Pedir
   aprobación» y «Notificar» llegan con sus plantillas (B3.3).
+- **El stock de cada repuesto (B3.4, 20261207150000 y 20261207151000).**
+  `mechanic_job_line_stock_v1(p_job_id)` da, por línea de repuesto de
+  catálogo con stock (no servicios ni juegos), el stock de hoy, lo que
+  apartan los otros trabajos que siguen adelante con sus números, los
+  pedidos web apartados, lo que queda para esta línea y `job_holds` (si este
+  trabajo aparta los suyos). Aparta un trabajo abierto (sin factura y fuera
+  de «Cerrado») que es un servicio, una garantía o una venta; un presupuesto
+  en el taller o para retirar, aunque el sí no esté anotado; o un
+  presupuesto con el sí (aprobación vigente o casilla aprobada). Un
+  presupuesto rechazado o vencido nunca aparta, y uno pendiente en
+  recepción o con el cliente todavía no: la primera versión los contaba, y
+  en producción un rechazado de julio le quitaba la única unidad a un
+  trabajo de octubre. Se cuenta por trabajo: una línea agregada después del
+  sí ya cuenta para los demás. Es una lectura: no escribe en
+  `workshop_inventory_commitments`, que cuenta en
+  `guard_product_reserved_inventory_balance` y frenaría una venta del mesón,
+  y nunca se usó (0 filas al 2026-12-07). Como se calcula, un reemplazo
+  suelta el repuesto anterior y toma el nuevo solo. El formulario dice
+  «Apartado · stock 6» en una línea que aparta (`jobLineHoldsStock`: la
+  aprobada, o una sin aprobación de por medio en un trabajo que sigue
+  adelante) con stock para ella, y un aviso si no alcanza («Sin stock»,
+  «Stock 1 · también en PG-00744», «Stock 1 · falta 1», «pedido web»); un
+  trabajo con factura ya sacó su stock y no se lee. Medido el 2026-12-07:
+  15 productos pedidos por trabajos abiertos, 3 con más pedido que stock y 4
+  pedidos por dos trabajos.
 
 ### Modos y qué registra solo (20261203010000)
 

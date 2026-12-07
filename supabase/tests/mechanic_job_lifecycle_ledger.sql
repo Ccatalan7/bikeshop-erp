@@ -10,6 +10,10 @@ select plan(12);
 
 insert into public.tenants(id,shop_name)
 values('99820000-0000-4000-8000-000000000001','Transitions Test');
+-- Crear el taller deja una identidad puesta en la sesión, y el alta del
+-- trabajo la tomaría como su autor (created_by): se limpia.
+select set_config('request.jwt.claims','{}',true);
+select set_config('request.jwt.claim.sub','',true);
 
 insert into public.job_statuses(id,tenant_id,name,code,phase,sort_order,triggers_start,triggers_completion,triggers_delivery)
 values

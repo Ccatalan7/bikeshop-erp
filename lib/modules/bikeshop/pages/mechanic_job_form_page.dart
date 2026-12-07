@@ -53,6 +53,7 @@ import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/chat_review_service.dart';
 import '../services/job_approval_service.dart';
 import '../services/job_line_approvals.dart';
+import '../services/job_line_stock.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_approval_difference_bar.dart';
 import '../widgets/job_declined_lines.dart';
@@ -1907,6 +1908,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
 
   /// La línea que se está sacando, o lo no aceptado que se está devolviendo.
   String? _jobLineApprovalBusyId;
+
+  /// El stock de cada repuesto y lo que piden los demás (B3.4). Sólo lee.
+  final JobLineStockService _jobLineStockService = JobLineStockService();
+  Map<String, JobLineStock> _jobLineStock = const {};
   final JobApprovalService _jobApprovalService = JobApprovalService();
   DateTime? _quotationValidUntil = DateTime.now().add(const Duration(days: 30));
 
@@ -3116,6 +3121,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       }
 
       if (job.isQuotationWorkflow) unawaited(_loadJobApproval(job.id));
+      unawaited(_loadJobLineStock(job.id));
       if (mounted) {
         for (final previousTab in _bikeTabs) {
           if (!loadedBikeTabs.contains(previousTab)) {
@@ -9537,6 +9543,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       if (_existingJob?.isQuotationWorkflow == true) {
         unawaited(_loadJobLineApprovals(widget.jobId));
       }
+      // Y su stock se vuelve a leer (B3.4).
+      unawaited(_loadJobLineStock(widget.jobId));
     }
 
     _forgetWrittenPromotions(save.promotions, save.bikeIds);
@@ -18888,6 +18896,44 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
   }
 
+  /// El stock de cada repuesto, en una lectura. Un trabajo con factura ya
+  /// sacó su stock: ahí no se lee.
+  Future<void> _loadJobLineStock(String? jobId) async {
+    if (jobId == null || jobId.isEmpty) return;
+    if (_existingJob?.invoiceId != null) {
+      if (_jobLineStock.isNotEmpty && mounted) {
+        setState(() => _jobLineStock = const {});
+      }
+      return;
+    }
+    try {
+      final stock = await _jobLineStockService.forJob(jobId);
+      if (!mounted || widget.jobId != jobId) return;
+      setState(() => _jobLineStock = stock);
+    } catch (error) {
+      debugPrint('Could not load the job line stock: $error');
+    }
+  }
+
+  /// Lo que se dice del stock de una línea: «Apartado · stock 6» si aparta
+  /// su repuesto y alcanza, o un aviso si no alcanza. Una línea cambiada sin
+  /// guardar todavía no tiene su lectura: no dice nada.
+  JobLineStockLabel? _jobLineStockLabelOf(
+    JobPartItem item,
+    JobLineApprovalStatus approvalStatus,
+  ) {
+    final stock = _jobLineStock[item.id];
+    if (stock == null ||
+        stock.quantity != item.quantity ||
+        _seenLineVersions[item.id] == null) {
+      return null;
+    }
+    return jobLineStockLabel(
+      stock,
+      held: jobLineHoldsStock(stock, approvalStatus),
+    );
+  }
+
   JobLineApprovalStatus _jobLineApprovalStatusOf(JobPartItem item) =>
       _jobLineApprovals.statusOf(
         itemId: item.id,
@@ -19523,6 +19569,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       assignTargets: _assignTargetsFor(item),
       approvalStatus: approvalStatus,
       approvalLine: _jobLineApprovals.lines[item.id],
+      stockLabel: _jobLineStockLabelOf(item, approvalStatus),
       onDecline: _canDeclineJobLine(item, approvalStatus)
           ? () => _declineJobLine(item)
           : null,
@@ -21002,6 +21049,9 @@ class _PartItemRow extends StatefulWidget {
   /// en una línea aprobada, sin guardar o protegida.
   final VoidCallback? onDecline;
 
+  /// El stock del repuesto (B3.4): «Apartado · stock 6» o un aviso.
+  final JobLineStockLabel? stockLabel;
+
   const _PartItemRow({
     super.key,
     required this.item,
@@ -21040,6 +21090,7 @@ class _PartItemRow extends StatefulWidget {
     this.approvalStatus = JobLineApprovalStatus.none,
     this.approvalLine,
     this.onDecline,
+    this.stockLabel,
   });
 
   @override
@@ -21357,6 +21408,22 @@ class _PartItemRowState extends State<_PartItemRow> {
           // Cobrado, ya no es una tarea: se dice sin color de aviso.
           tone:
               widget.locked ? JobLineChipTone.neutral : JobLineChipTone.warning,
+          maxLines: mobileLayout ? 2 : 1,
+          minHeight: chipVisibleHeight,
+        ),
+      // El stock: apartado para esta bici, o lo que falta (B3.4).
+      if (widget.stockLabel != null)
+        JobLineChip(
+          key: ValueKey(
+            '${mobileLayout ? 'mobile' : 'desktop'}_part_stock_${item.id}',
+          ),
+          icon: widget.stockLabel!.warning
+              ? Icons.inventory_2_outlined
+              : Icons.check_circle_outline,
+          label: widget.stockLabel!.label,
+          tone: widget.stockLabel!.warning
+              ? JobLineChipTone.warning
+              : JobLineChipTone.success,
           maxLines: mobileLayout ? 2 : 1,
           minHeight: chipVisibleHeight,
         ),
