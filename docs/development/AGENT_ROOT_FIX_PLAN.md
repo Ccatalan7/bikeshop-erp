@@ -493,15 +493,15 @@ Arreglo: un solo comando de aprobación en la base.
   Terminado, sin reabrir, y cada cambio se compara con lo aprobado:
   - si baja o queda igual, no se pregunta nada: va en el aviso de «listo»;
   - si sube, no lo decide un monto fijo sino quien atiende, con tres
-    botones: pedirle el sí sólo por el cambio (esa línea espera, lo demás
-    sigue), avisarle y seguir, o «Ya lo hablamos», con su nombre. Sale
-    primero lo que se eligió la última vez con ese cliente; si nadie elige,
+    botones: «Pedir aprobación» sólo por el cambio (esa línea espera, lo
+    demás sigue), «Notificar» o «Registrar aprobación», con su nombre. Va
+    marcado lo que se eligió la última vez con ese cliente; si nadie elige,
     se pregunta una vez al pasar a Terminado. Corrige el tope fijo que
     proponía esta entrada; el dueño, el mismo día: «eso depende más del ojo
     de los coworkers… lo importante es que el flujo tenga los componentes
     suficientes para adaptarse a eso»;
-  - empezar sin el sí también es de quien atiende: «Aprobó en persona»,
-    «Aprobó por teléfono» o «Lo decido yo», con su nombre;
+  - empezar sin el sí también es de quien atiende: «Registrar aprobación»
+    en persona, por teléfono o como autorización del taller, con su nombre;
   - si el cliente dice que no, la línea queda «recomendado, no aceptó».
 - Los repuestos apartados siguen a las líneas: un reemplazo suelta el
   anterior y aparta el nuevo. El único candado es la factura de Terminado:

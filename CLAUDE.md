@@ -52,6 +52,13 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   Una idea por gráfico: rechazó una barra que mezclaba gasto, ganancia y
   pérdida («se confunde mucho») y, entre líneas y barras para ingresos y
   gastos, pidió «hazlo de barras, sólo que más moderno».
+- **El programa habla con etiquetas, cifras y estados, no con frases**
+  (dueño, 2026-12-06: «sobreexplicaciones robóticas… como si le estuviera
+  explicando a un niño de 5 años… los programas no funcionan así»). Nada de
+  narrar lo que va a pasar, preguntarle a la persona ni tutearla desde la
+  pantalla: la claridad sale del orden, el énfasis y la agrupación, y una
+  instrucción corta va sólo donde hace falta. Lo que se le escribe al cliente
+  sí es conversación.
 - **Lo visible se propone primero en un lienzo de Claude Design**, con datos
   reales, abierto por Claude sin que lo pida. El código puede avanzar en
   paralelo, pero no va delante del lienzo.
