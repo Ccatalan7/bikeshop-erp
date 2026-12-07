@@ -103,18 +103,21 @@ Encontrado y medido (2026-12-06):
   `isMechanicJobCurrentlyDelivered` en la app y
   `mechanic_job_resolves_delivery` en la base, pero la mayoría de los lugares
   no los usan.
-- **PG-00658 sigue en «Trabajos activos» con la bici ya retirada.** Está en
-  «Retiro sin servicio» desde el 3 de noviembre. Ese estado es de fase
-  terminada, pero no marca entrega, así que la tabla, el directorio de
-  bicicletas y el asistente creen que la bici sigue en el taller. Aunque se
-  marcara como entrega, la regla de activos lo dejaría igual: sólo saca un
-  entregado si está facturado y pagado, y un presupuesto de $0 nunca se
-  factura. Arreglo propuesto:
-  - «Retiro sin servicio» marca entrega;
-  - un trabajo entregado sin nada que cobrar (presupuesto, o $0 sin factura)
-    sale de activos.
-  Espera al dueño: marcar la entrega hace que el aviso de entrega le llegue
-  al cliente en los próximos retiros.
+- **PG-00658 sigue en «Trabajos activos» y nadie sabe si la bici sigue en el
+  local.** Está en «Retiro sin servicio» desde el 3 de noviembre. Ese estado
+  es de fase terminada, pero no marca entrega, así que la tabla, el
+  directorio de bicicletas y el asistente creen que la bici sigue en el
+  taller. Aunque se marcara como entrega, la regla de activos lo dejaría
+  igual: sólo saca un entregado si está facturado y pagado, y un presupuesto
+  de $0 nunca se factura.
+  **Corregido el mismo día por el dueño:** al principio escribí que la bici
+  ya estaba retirada y propuse que «Retiro sin servicio» marcara entrega. El
+  coworker marca ese estado cuando el cliente avisa que la va a retirar
+  porque no aprobó el presupuesto, no cuando se la lleva («no necesariamente
+  que ya la entregó»). Marcar entrega la daría por ida sin saberlo: el
+  arreglo quedó descartado. Lo reemplaza el rediseño del ciclo del trabajo
+  (abajo): «No aprobó» deja la bici «lista para retiro» hasta que alguien
+  aprieta «La vinieron a buscar».
 - **2 trabajos con sus dos estados contradiciéndose:**
   - PG-00005: el estado viejo dice ENTREGADO y el propio, «Terminado».
   - PG-00265: el viejo dice FINALIZADO y el propio, «Entregado».
@@ -130,3 +133,32 @@ Encontrado y medido (2026-12-06):
 - **Dos lecturas viejas del asistente siguen vivas sin uso**
   (`assistant_query_workshop_jobs_v2`, `assistant_search_workshop_jobs_v1`):
   R-24.
+
+### 2026-12-06 · Taller · aprobación y diagnóstico (al preparar el rediseño)
+
+El dueño pidió ese día un rediseño entero del ciclo del trabajo, no parches:
+«cómo están definidas cada una de las cosas… cómo están interconectadas…
+como con cinta adhesiva pegada». La propuesta está en el lienzo de Claude
+Design «Ciclo del trabajo, rediseñado»: tres carriles (la bici, el trabajo y
+la plata), un comando por botón con sus puertas y seis etapas. Espera su
+opinión. Al prepararla, con los 14 trabajos activos, salió esto:
+
+- **La aprobación del cliente vive en cuatro lugares y cada camino escribe
+  uno distinto:** R-25.
+  - PG-00743: la revisión de WhatsApp anotó en el historial «el cliente
+    aprobó por escrito» y movió el estado, pero el trabajo quedó con el
+    presupuesto pendiente y la marca de aprobado en falso. Después se marcó
+    «Terminado» sin factura. Es el caso del dueño: «trabajos terminados con
+    la factura recién como presupuesto».
+  - PG-00731: el historial registró la aprobación el 1-dic y hoy la marca
+    está en falso. Algo la devolvió; la causa no está confirmada.
+  - La marca de aprobado por bici está en falso en las siete bicis activas
+    que se miraron, también en las de trabajos aprobados.
+- **El diagnóstico no está conectado con el presupuesto.** La ficha de
+  diagnóstico de PG-00743 dice «sin revisar» en 7 de sus 8 sistemas, frenos
+  incluidos, aunque el presupuesto le cambia las pastillas. Ninguna de las
+  siete bicis tiene texto de diagnóstico. Propuesta del rediseño: cada línea
+  del presupuesto cae en un sistema de la bici, y el diagnóstico y la
+  memoria de la bici se escriben solos desde ahí.
+- **La tabla de trabajos tiene 28 disparadores,** cada uno con una regla
+  pegada encima. El rediseño los reemplaza por comandos en la base.

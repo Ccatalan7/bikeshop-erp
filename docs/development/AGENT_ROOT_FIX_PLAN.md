@@ -435,6 +435,36 @@ regla de «abierto»: `assistant_query_workshop_jobs_v2` (la fija todavía
 `assistant_search_workshop_jobs_v1`. Se borran con su prueba, como la v1 del
 resumen (`20261206235000`).
 
+**R-25 · La aprobación del cliente vive en cuatro lugares y cada camino
+escribe uno (2026-12-06).** Medido ese día con los 14 trabajos activos. Los
+cuatro lugares son:
+- el historial (`mechanic_job_timeline`, evento `approved`);
+- la marca del trabajo (`mechanic_jobs.approved_by_customer` y `approved_at`);
+- la marca de cada bici (`mechanic_job_bikes.approved_by_customer`);
+- el estado del presupuesto (`mechanic_jobs.quotation_status`).
+
+La revisión de WhatsApp (acción `quote_approval`,
+`20261203030000_claude_chat_review_knows_the_erp.sql`) mueve el estado y
+anota el historial, pero no toca la marca ni el presupuesto. Así quedó un
+trabajo «Terminado» con el presupuesto pendiente y sin factura. En otro, el
+disparador anotó la aprobación y hoy la marca está en falso. La causa no
+está confirmada: un guardado con el valor viejo, o la copia por bici.
+
+Raíz: no hay un comando de aprobación. Cada pantalla y cada proceso escribe
+la columna que conoce, y `mechanic_jobs` acumula 28 disparadores que reparan
+efectos sueltos.
+
+Arreglo: un solo comando de aprobación en la base.
+- Lo usan el botón, la revisión de WhatsApp y el enlace del cliente.
+- Deja el hecho con su prueba: quién, cuándo, por dónde y el mensaje.
+- Las cuatro columnas pasan a leerse de ese hecho.
+
+Es la etapa 2 del rediseño del ciclo del trabajo que el dueño pidió ese día:
+lienzo de Claude Design «Ciclo del trabajo, rediseñado». No se parcha la
+revisión de WhatsApp por separado. Brusco: cambia cómo se aprueba en el
+taller, así que va por etapas y fuera de horario. Los casos de hoy se
+resuelven en la cola «Revisar una vez» del mismo rediseño.
+
 ### Cerrado
 
 - 2026-12-06 · R-07: Realtime decodificaba los cambios de 21 tablas cada
