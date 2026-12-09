@@ -259,6 +259,27 @@ En zsh, `click $C` con `C="779 191"` pasa **un** argumento y `click` responde
 con su uso. zsh no parte una variable sin comillas como bash: se escribe
 `click ${=C}` o se pasan las dos coordenadas por separado.
 
+### Ver lo que aparece antes de guardar, contra producción: una guarda temporal (2026-12-07)
+
+La hoja del motivo de B4.2 sólo sale con la regla encendida y justo antes de
+cambiar un estado: en la sesión contra producción, un toque de más cambia un
+trabajo real. Se probó así, sin escribir nada:
+
+1. En el código, con la marca `// TEMPORAL-<bloque>` en cada línea: el
+   interruptor forzado (`stageRulesMode => JobStageRulesMode.on`) y una guarda
+   `if (true) return;` antes del envío.
+2. Una marca visible en la misma recarga (por ejemplo «Editar estados ·
+   prueba») y `read` hasta verla **antes** de tocar nada: si la marca no está,
+   la recarga no entró y la guarda tampoco.
+3. Al terminar, `grep -rn "TEMPORAL-" lib` vacío, recarga, y un read-back en
+   producción de que no hubo cambios (por ejemplo, filas de
+   `mechanic_job_status_transitions` del taller en la última hora).
+
+Un arrastre del mouse (`drag`) no desplaza una lista de Flutter en escritorio:
+el mouse no es un dispositivo de arrastre. Si lo que hay que tocar queda bajo
+el borde de un menú anclado, se elige otro caso cuyo menú quepa (otro
+trabajo), no se arrastra.
+
 ### Abrir no siempre es leer: el QR de la cuenta y el comprobante escriben (2026-11-06)
 
 «QR de la cuenta» (ficha del trabajo y menú de la tabla) saca al abrirse un
@@ -391,6 +412,12 @@ texto no entero, valor negativo o fuera de rango son errores y producen
 > toma otro `shot`. `click` queda sólo para lo que no tiene identidad —un punto
 > dentro de un canvas, gráfico o imagen— y para probar la capa de eventos del
 > sistema operativo. Nunca reutilices sus coordenadas.
+>
+> `find` imprime coordenadas **lógicas** (la mitad de los píxeles en Retina);
+> `click` espera los **píxeles del `shot`**. Pasarle a `click` lo que dijo
+> `find` toca la mitad de la distancia: el 2026-12-07 cayó fuera de un menú
+> anclado y lo cerró. Con identidad se usa `tap`; sin ella, el punto se lee
+> en el `shot`.
 
 ### Leer la pantalla
 

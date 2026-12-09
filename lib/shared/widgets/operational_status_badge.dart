@@ -14,6 +14,7 @@ class OperationalStatusBadge extends StatelessWidget {
     this.timestamp,
     this.metaText,
     this.metaIcon = Icons.access_time_rounded,
+    this.metaColor,
     this.onTap,
     this.maxWidth = 132,
     this.compact = false,
@@ -25,6 +26,10 @@ class OperationalStatusBadge extends StatelessWidget {
   final DateTime? timestamp;
   final String? metaText;
   final IconData metaIcon;
+
+  /// El color de la segunda línea cuando dice algo que hay que revisar (por
+  /// ejemplo «Revisar: sin el sí», B4.3); sin él, el tono del estado.
+  final Color? metaColor;
   final VoidCallback? onTap;
   final double maxWidth;
   final bool compact;
@@ -151,7 +156,7 @@ class OperationalStatusBadge extends StatelessWidget {
                 Icon(
                   metaIcon,
                   size: compact ? 9 : 10,
-                  color: palette.meta,
+                  color: metaColor ?? palette.meta,
                 ),
                 const SizedBox(width: 3),
                 Flexible(
@@ -161,9 +166,10 @@ class OperationalStatusBadge extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: compact ? 9 : 9.5,
-                      fontWeight: FontWeight.w500,
+                      fontWeight:
+                          metaColor == null ? FontWeight.w500 : FontWeight.w700,
                       height: 1.05,
-                      color: palette.meta,
+                      color: metaColor ?? palette.meta,
                     ),
                   ),
                 ),

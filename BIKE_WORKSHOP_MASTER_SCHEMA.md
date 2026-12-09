@@ -4696,6 +4696,67 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   `job_stage_rules_set_mode_v1`, sin publicar. En sombra nada se muestra y
   la semana se lee en la revisión del plan de raíz: la primera, al
   2026-12-07, 8 de 88 cambios habrían pedido motivo (43 en 90 días).
+- **En la app (B4.2).** El menú de estado agrupa por etapa
+  (`groupJobStatusesByStage`; los estados conocidos en el orden del trabajo,
+  los propios del taller después), la tabla muestra la columna `Etapa` en el
+  lugar de `Flujo` y el formulario cambia el estado con el mismo menú y el
+  mismo comando (`transition_mechanic_job_status`, por la bandeja). La etapa
+  de un estado se elige en «Estados personalizados»; `JobStageMoveKind` es el
+  espejo de `job_stage_move_kind` para la app.
+- **El motivo, «Deshacer» y el aviso al reabrir (B4.2, segunda parte,
+  20261207170000).** La bandeja cambia el estado con
+  `transition_mechanic_job_status_v2(job, estado, llave, motivo, nota,
+  deshace)`, `security invoker`: valida el motivo (`trabajo_pendiente`,
+  `pedido_cliente`, `reclamo`, `no_aprobo`, `duplicado`, `error`, `otro`;
+  22023 si no), lo deja en `vinabike.job_status_reason_*` de la transacción
+  y llama a `transition_mechanic_job_status`; responde lo mismo más
+  `transition_id`, la fila del registro. El disparador del registro guarda
+  `reason_code`, `reason_note` y `undoes_transition_id`. Un deshacer sólo
+  vale si esa fila sigue siendo el último cambio del trabajo, vuelve a su
+  estado de origen y tiene menos de diez minutos (`job_status_undo_expired`,
+  P0001); ese regreso no pide motivo. Reabrir con la regla en `on` deja un
+  aviso `mechanic_job_reopened` en `erp_notifications` (uno por fila del
+  registro, nunca frena). La app pide el motivo sólo con la regla en `on`,
+  en el mismo menú (`JobStageMoveReasonPanel`), y después de cada cambio
+  muestra «Estado: X · Deshacer» diez segundos
+  (`job_status_undo_snackbar.dart`). El menú de una bici de un trabajo de
+  varias, el cambio en lote, el calendario y el guardado del formulario no
+  preguntan: con la regla en `on`, el registro los marca. La vuelta atrás
+  deja la segunda versión como paso directo a la primera, para no frenar a
+  una app que ya la llama.
+- **La cola «Revisar una vez» (B4.3).** Es de la app y no lee nada nuevo:
+  `jobReviewFindingFor` mira, en los trabajos del alcance de la tabla, la
+  etapa del estado, la aprobación vigente (`mechanic_job_approvals` sin
+  `undone_at`), la factura y los días en el estado. Un presupuesto en el
+  taller o terminado sin el sí, terminado o entregado sin factura, entregado
+  con la factura en borrador y treinta días para retirar son los hallazgos;
+  «Retiro sin servicio» no espera ni el sí ni la factura. Al 2026-12-07
+  fueron 7 de 14 activos. Cada uno se arregla con el comando que ya existe
+  (la aprobación, la factura o el estado); la regla no frena nada.
+- **Las puertas contables, en sombra (B5.1 y B5.2, 20261207180000).** Al
+  pasar a Terminado (`FINALIZADO`), Cancelado o Entregado, la fila del
+  registro anota `accounting_gate`, `accounting_gate_action`,
+  `accounting_gate_invoice_status` y `accounting_gate_mode`: lo que la puerta
+  habría hecho con la factura, leída **antes** del cambio. Terminado:
+  `confirmar` un borrador, `convertir` un presupuesto con el sí (el hecho de
+  `mechanic_job_approvals` o la casilla), `revisar_sin_si`, `crear`,
+  `ya_confirmada` o `nada`. Cancelado: `anular` (con su reverso),
+  `descartar_borrador` o `nada`. Entregado: `deuda_escrita` (confirmada con
+  saldo), `revisar_borrador`, `revisar_sin_factura` o `nada`. La lectura
+  previa la deja `trg_mechanic_jobs_capture_accounting_gate` (antes de la
+  actualización del trabajo) en `vinabike.accounting_gate_<trabajo>` y la usa
+  `trg_mechanic_job_status_transitions_accounting_gate`; una fila restaurada
+  de antes no se clasifica. Nada mueve factura, stock ni asiento. El
+  interruptor es `company_settings.job_accounting_gates_mode`
+  (`job_accounting_gates_mode_v1` / `_set_mode_v1`; sin fila, `shadow`).
+- **El disparador viejo** `handle_mechanic_job_change` (después de
+  actualizar el trabajo): al entregar pasa un borrador a `sent`, y al cancelar
+  anula sólo lo no contabilizado (borrador o enviada). Hasta B5.3
+  (20261207190000) escribía `enviado` y `cancelado`, y anulaba también una
+  factura confirmada desde dentro de su disparador, donde el de la factura se
+  saltaba la devolución de stock y el reverso. Una factura tiene un solo
+  nombre por estado: `sales_invoice_status_canonical` y el disparador
+  `a00_sales_invoices_status_one_name` traducen cualquier sinónimo.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 

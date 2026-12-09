@@ -560,6 +560,12 @@ tenía tres. Mientras el registro anterior no esté publicado (`A` desde la
 base), se funden los dos en él con tres ítems y la evidencia unida; un
 registro nuevo sólo cabe si el módulo tiene ítems libres. El registro conserva
 la evidencia completa; no se recortan afirmaciones para cumplir los límites.
+La evidencia se mide con el archivo **final** del rango: si un commit
+posterior de la misma entrega vuelve a tocar un archivo citado, el registro
+anterior falla («needs review after its source changed»). Mientras no esté
+publicado se actualiza ese registro, o se funden los dos (2026-12-07: B4.2 en
+dos commits quedó en un solo registro de tres ítems, con la evidencia de
+ambos).
 Un registro de todas las plataformas **también cuenta en la web**: el
 2026-11-21 el despacho de bicicletas dejó dos registros del sitio (la página
 de Envíos del ERP, para las cuatro plataformas, con tres ítems, y la tienda,

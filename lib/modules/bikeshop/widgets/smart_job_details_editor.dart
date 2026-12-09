@@ -1132,14 +1132,24 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected
-                        ? (isDark ? Colors.white : Colors.grey[800])
-                        : (isDark ? Colors.grey[500] : Colors.grey[600]),
+                // En un panel angosto la etiqueta se achica en vez de
+                // salirse de su cuarto («Diagnóstico» se desbordaba 4 px en
+                // el detalle del calendario).
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: isSelected
+                            ? (isDark ? Colors.white : Colors.grey[800])
+                            : (isDark ? Colors.grey[500] : Colors.grey[600]),
+                      ),
+                    ),
                   ),
                 ),
                 if (hasContent && !isSelected) ...[

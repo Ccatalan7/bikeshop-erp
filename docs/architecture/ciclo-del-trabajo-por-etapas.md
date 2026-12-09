@@ -207,7 +207,13 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.2**.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta).
+- B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
+  enciende `on`, ensayado antes contra los cuadres.
+- B5.3 está hecho.
+- Mientras, sigue **B6.1**.
+- B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una
+  versión cada uno; el calendario (lo que faltaba de B4.2) sale con B4.3.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -442,6 +448,161 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
   - volver atrás: `rollback_20261207160000_job_stage_rules_shadow.sql`
     (quita el disparador y el interruptor; las columnas se quedan con lo que
     congelaron).
+- 2026-12-07 · B4.2, primera parte (el menú por etapas), en la versión
+  1.0.88:
+  - el menú de estado (tabla, teléfono y franja del chat) agrupa los
+    estados en las cinco etapas, con la aprobación arriba, y sólo elige:
+    crear, editar, ordenar y borrar estados pasó a «Estados personalizados»,
+    a un toque desde «Editar estados». Su editor suma «Etapa» y el
+    interruptor «Solicitar captura de repuestos», que vivía en el menú;
+  - el orden manual de los estados venía mezclado entre fases (REPUESTOS
+    antes que COMENZAR): los conocidos van en el orden del trabajo del
+    lienzo y los propios del taller después;
+  - la columna «Etapa» reemplaza a «Flujo» (mismo lugar y ancho guardados);
+    los tiempos siguen en la lista del teléfono y en el detalle;
+  - el formulario muestra «● ESTADO · Etapa ▾» junto al título y cambia el
+    estado por el mismo comando; con cambios sin guardar, primero guardar;
+  - Desglosar queda oculto, salvo que sea el estado de un trabajo;
+  - pruebas: `job_status_stage_groups_test.dart`,
+    `job_stage_indicator_test.dart` y las 420 que leen esos archivos; en la
+    app de prueba contra producción, la tabla, el menú y el formulario de
+    PG-00744 en escritorio claro y teléfono oscuro, sin cambiar ningún
+    estado;
+  - lo que sigue de B4.2: el motivo en un toque al volver (encendido sólo
+    con el interruptor en `on`), «Deshacer» por unos minutos y el aviso al
+    dueño al reabrir;
+  - volver atrás: revertir el commit y publicar; la base queda igual.
+- 2026-12-07 · B4.2, segunda parte (el motivo, «Deshacer» y el aviso al
+  reabrir), base aplicada y verificada (09:13 de Chile); la app sale en la
+  misma versión que la primera parte, que no se publica sola:
+  - `20261207170000_job_stage_move_reason_and_undo.sql`:
+    `transition_mechanic_job_status_v2` lleva el motivo, la nota y el
+    cambio que deshace, y responde la fila del registro; el registro guarda
+    `reason_code`, `reason_note` y `undoes_transition_id`; un deshacer vale
+    diez minutos y sólo si es el último cambio; reabrir con la regla en `on`
+    avisa al dueño en `erp_notifications`. Releída como una sesión del
+    taller: modo `shadow`, la segunda versión se puede llamar, la vista lee
+    el motivo (1.083 filas, ninguna con motivo todavía) y ningún aviso;
+  - la app: la bandeja llama a la segunda versión; con la regla en `on`, el
+    menú de estado pide el motivo en el mismo lugar, como en el lienzo
+    (cancelar tiene sus motivos), y después de cada cambio la tabla, el
+    formulario y la franja del chat dicen «Estado: X · Deshacer» diez
+    segundos. En sombra, como hoy, nadie ve la pregunta;
+  - hallado en la prueba: desde la primera parte, la lista del diálogo
+    centrado de escritorio (el menú por bici) era una columna fija y se
+    desbordaba; vuelve a desplazarse. Por eso la primera parte no sale sola;
+  - no preguntan, y con la regla en `on` el registro los marca: el menú de
+    una bici de un trabajo de varias, el cambio en lote, el menú propio del
+    calendario y el guardado del formulario. El calendario todavía tiene su
+    lista plana de estados: que abra el mismo menú queda para B4.3;
+  - pruebas: pgTAP `job_stage_move_reason_and_undo.sql` 23/23 en local y en
+    la forma de producción, con las vecinas (`job_stage_rules_shadow`,
+    `mechanic_job_lifecycle_ledger`, caminos de aprobación, Claude en los
+    chats y eventos del chat) completas; Flutter
+    `job_stage_move_reason_test.dart`, `job_stage_move_reason_panel_test.dart`,
+    `job_status_undo_snackbar_test.dart` y las 754 que leen los archivos
+    tocados. En la app de prueba contra producción, con la regla encendida
+    sólo en esa sesión y una guarda que no dejaba enviar: la hoja del motivo
+    en escritorio claro (PG-00735) y teléfono oscuro (PG-00744), sin cambiar
+    ningún estado (releído: cero cambios en la hora);
+  - volver atrás: revertir el commit de la app y publicar; la base, con
+    `rollback_20261207170000_job_stage_move_reason_and_undo.sql`, que deja
+    la segunda versión como paso directo a la primera.
+- 2026-12-07 · B4.3, la cola «Revisar una vez», en la app (sale en su propia
+  versión, después de B4.2):
+  - como en el lienzo (cambio 5 de la tabla): la píldora «Revisar una vez ·
+    N» junto a «Estado ▾» (en el teléfono, bajo la franja de mando) muestra
+    sólo los trabajos que no calzan con su etapa, y la segunda línea del
+    estado dice qué falta: «Revisar: sin el sí», «Revisar: sin factura»,
+    «Revisar: borrador» o «Revisar: ¿la retiraron?». Sin ninguno, la
+    píldora no aparece;
+  - la regla es de la app y corre sobre los mismos trabajos de «Activos»
+    que la tabla ya cargó: una regla aparte en SQL habría contado otro
+    universo (medido: 24 trabajos no cerrados en la base contra 14 activos
+    en la tabla);
+  - medida en producción el 2026-12-07: 7 de 14 activos. Sin el sí,
+    PG-00744, PG-00735 y PG-00721; sin factura, PG-00743; borrador,
+    PG-00747; más de 30 días para retirar, PG-00658 (Retiro sin servicio)
+    y PG-00414. PG-00731, que el lienzo tenía con el sí borrado, ya está
+    aprobado;
+  - hallado al medir: la factura anulada de PG-00518 dice `cancelado` y no
+    `cancelled`; es lo de B5.3 (un solo nombre por estado de factura);
+  - cada uno se arregla con lo que la fila ya tiene: «Registrar aprobación
+    ▾» del menú de estado, el chip de la factura o «Entregado». La cola se
+    vacía sola a medida que se arreglan;
+  - pruebas: `job_review_finding_test.dart` (los siete casos y los que
+    calzan) y las 176 que leen la tabla y la insignia de estado; en la app
+    de prueba contra producción, la tabla con la cola en escritorio claro y
+    la lista del teléfono en oscuro, sólo filtrando;
+  - volver atrás: revertir el commit y publicar; no toca la base.
+- 2026-12-07 · Lo que faltaba de B4.2, el calendario:
+  - el estado de un trabajo en el calendario abre el mismo `JobStatusManager`
+    que la tabla. Dentro de Trabajos es el menú de la tabla, anclado; en
+    `/taller/calendario`, el calendario lo abre solo, con el motivo y
+    «Deshacer». Antes eran dos listas planas de estados, sin etapas ni
+    motivo;
+  - de paso, el detalle del calendario ya no se corta en un panel angosto:
+    la cabecera se desbordaba 160 px y «Diagnóstico» 4 px;
+  - la pestaña elegida usa los roles del tema, porque el azul fijo no se
+    leía en oscuro;
+  - probado en la app (escritorio, teléfono y oscuro, sin guardar) y con
+    `pegas_calendar_responsive_test` (8 de 8);
+  - volver atrás: revertir el commit; no toca la base.
+- 2026-12-07 · B5.1 y B5.2 en sombra (las puertas contables), en la base:
+  - `20261207180000_job_accounting_gates_shadow.sql`: al pasar a Terminado,
+    Cancelado o Entregado, el registro anota qué habría hecho la puerta con
+    la factura, leída antes del cambio, sin hacerlo; con su interruptor
+    `job_accounting_gates_mode` (sin fila, `shadow`). La conversión lee el
+    hecho de la aprobación, no sólo la casilla;
+  - medido antes, en 90 días de pasos a Terminado: 124 servicios terminaron
+    pagados, 7 presupuestos quedaron sin factura (5 sin el sí, 2 aprobados)
+    y hay un borrador;
+  - hallado al probar: el disparador viejo `handle_mechanic_job_change` ya
+    toca la factura después del cambio. Al entregar pasa un borrador a
+    `enviado`; al cancelar la deja en `cancelado`, cambiando sólo el estado.
+    Por eso la puerta se lee antes. Es lo que B5.3 unifica y saca;
+  - el chequeo de cuadres (`just db-accounting`) da los tres casos que
+    esperan al coworker (FV-00326, FV-00391, PG-00006 y el asiento AS-01303
+    del gasto de AliExpress); ninguno viene de una cancelación;
+  - el modo `on` todavía no hace nada distinto: actuará cuando la semana en
+    sombra diga qué pasa y se ensaye contra los cuadres en `begin …
+    rollback`;
+  - aplicado el 2026-12-07 a las 10:03 con su verificación (4 de 4); leído
+    como personal, el modo es `shadow`;
+  - volver atrás:
+    `rollback_20261207180000_job_accounting_gates_shadow.sql` (quita los dos
+    disparadores y las funciones; las columnas se quedan con lo anotado; no
+    hay reverso contable porque nada se movió).
+- 2026-12-07 · B5.3, un solo nombre por estado de factura, en la base:
+  - `20261207190000_invoice_status_one_name.sql`: el traductor
+    `a00_sales_invoices_status_one_name` deja el nombre canónico (draft,
+    sent, confirmed, paid, overdue, cancelled) cualquiera sea el que llegue,
+    sin rechazar nunca; los datos viejos quedaron canónicos (24 `cancelado`
+    y 1 `enviado`), con los disparadores de la factura apagados sólo durante
+    ese cambio;
+  - por qué: para la contabilidad los dos nombres eran iguales (no
+    contabilizados), pero cada consulta tenía que acordarse de los dos y
+    varias sólo miraban `cancelled` (`create_sales_invoice_journal_entry`,
+    `assistant_query_workshop_jobs_v3`, `redeem_chat_review`);
+  - `handle_mechanic_job_change` sin su código muerto (cuatro marcas que
+    calculaba y nunca usaba, y asignaciones a NEW en su paso AFTER) y con los
+    nombres canónicos. Al cancelar un trabajo ya no anula una factura
+    contabilizada: lo hacía desde dentro de su disparador y el de la factura
+    se saltaba la devolución de stock y el reverso (profundidad > 1). En los
+    datos no pasó: ninguna de las 41 anuladas tiene asiento. Una confirmada
+    de un trabajo cancelado queda confirmada hasta anularla con su reverso
+    (en Ventas, o la puerta de Cancelado cuando se encienda);
+  - ensayado en producción dentro de `begin … rollback`: 41 anuladas y 5
+    enviadas, ningún trabajo tocado, y el libro y el stock iguales (8.425
+    líneas y 3.212 movimientos, contando todos los talleres);
+  - aplicado el 2026-12-07 a las 10:04 con su verificación (4 de 4). Antes y
+    después, sólo Viñabike: 8.422 líneas, debe = haber = $116.260.296,97,
+    3.209 movimientos de stock, y los mismos tres casos del chequeo de
+    cuadres. Leído como personal: `cancelled` 41, `sent` 5, ningún nombre
+    viejo;
+  - volver atrás: `rollback_20261207190000_invoice_status_one_name.sql`
+    (devuelve el disparador viejo tal como estaba; los nombres canónicos se
+    quedan, porque eran equivalentes).
 
 ## 5. Decisiones del dueño que faltan
 

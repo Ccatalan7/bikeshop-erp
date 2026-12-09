@@ -10,6 +10,7 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/coalesced_read.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import 'bike_technical_fact_patch.dart';
 import 'job_attachments.dart';
 import 'job_line_save.dart';
@@ -62,6 +63,35 @@ class _BikeMemoryPlanBike {
         'states': [for (final state in states) state.toJson()],
         'items': items,
       };
+}
+
+/// Lo que dejó un cambio de estado (B4.2): el trabajo como quedó y lo que
+/// hace falta para deshacerlo.
+class JobStatusChange {
+  const JobStatusChange({
+    required this.job,
+    required this.changed,
+    this.transitionId,
+    this.fromStatusId,
+  });
+
+  final MechanicJob job;
+
+  /// Falso cuando el trabajo ya estaba en ese estado.
+  final bool changed;
+
+  /// La fila del registro que dejó el cambio; nula si el comprobante se
+  /// releyó después de perder la respuesta.
+  final String? transitionId;
+
+  /// El estado de antes del cambio.
+  final String? fromStatusId;
+
+  bool get canUndo =>
+      changed &&
+      transitionId != null &&
+      fromStatusId != null &&
+      fromStatusId != job.statusId;
 }
 
 class BikeshopService extends ChangeNotifier {
@@ -3495,11 +3525,16 @@ class BikeshopService extends ChangeNotifier {
     required String statusId,
     required String operationKey,
     String? label,
+    JobStageMoveReason? reason,
+    String? undoesTransitionId,
   }) {
     final request = MechanicJobStatusTransitionRequest(
       jobId: jobId,
       statusId: statusId,
       operationKey: operationKey,
+      reasonCode: reason?.code.code,
+      reasonNote: reason?.note,
+      undoesTransitionId: undoesTransitionId,
     );
     return PendingWorkshopCommand(
       operationKey: request.operationKey,
@@ -4009,11 +4044,41 @@ class BikeshopService extends ChangeNotifier {
     JobStatusCustom? targetStatus,
     bool syncBikeMemoryOnCompletion = true,
     void Function(List<String> problems)? onBikeFactProblems,
+    JobStageMoveReason? reason,
+  }) async =>
+      (await changeJobStatus(
+        jobId,
+        statusId,
+        operationKey: operationKey,
+        targetStatus: targetStatus,
+        syncBikeMemoryOnCompletion: syncBikeMemoryOnCompletion,
+        onBikeFactProblems: onBikeFactProblems,
+        reason: reason,
+      ))
+          .job;
+
+  /// [transitionJobStatus], con lo que hace falta para deshacerlo (B4.2):
+  /// el estado de antes y la fila del registro. [reason] es el motivo de
+  /// volver atrás, cancelar o reabrir; [undoesTransitionId], el cambio que
+  /// éste deshace (la base lo acepta si sigue siendo el último y tiene menos
+  /// de diez minutos; si no, `job_status_undo_expired`).
+  Future<JobStatusChange> changeJobStatus(
+    String jobId,
+    String statusId, {
+    required String operationKey,
+    JobStatusCustom? targetStatus,
+    bool syncBikeMemoryOnCompletion = true,
+    void Function(List<String> problems)? onBikeFactProblems,
+    JobStageMoveReason? reason,
+    String? undoesTransitionId,
   }) async {
     final request = MechanicJobStatusTransitionRequest(
       jobId: jobId,
       statusId: statusId,
       operationKey: operationKey,
+      reasonCode: reason?.code.code,
+      reasonNote: reason?.note,
+      undoesTransitionId: undoesTransitionId,
     );
     final cacheLease = _cacheScope.capture();
     final cachedPreviousJob = _cachedJobById(request.jobId);
@@ -4031,6 +4096,8 @@ class BikeshopService extends ChangeNotifier {
           jobId: request.jobId,
           statusId: request.statusId,
           operationKey: request.operationKey,
+          reason: reason,
+          undoesTransitionId: request.undoesTransitionId,
         ),
       );
       if (!run.outcome.wrote) {
@@ -4108,7 +4175,12 @@ class BikeshopService extends ChangeNotifier {
         ));
       }
       if (problems.isNotEmpty) onBikeFactProblems?.call(problems);
-      return updatedJob;
+      return JobStatusChange(
+        job: updatedJob,
+        changed: result.changed,
+        transitionId: result.transitionId,
+        fromStatusId: result.fromStatusId,
+      );
     } catch (_) {
       // The server may have committed even when the acknowledgement was lost.
       // An unresolved or rejected attempt therefore cannot leave the prior

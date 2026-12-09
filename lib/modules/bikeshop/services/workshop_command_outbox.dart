@@ -42,7 +42,7 @@ enum WorkshopCommandKind {
   /// 2026-09-28).
   jobInvoiceContinuation('job_invoice_continuation'),
 
-  /// El cambio de estado del trabajo (`transition_mechanic_job_status`), en
+  /// El cambio de estado del trabajo (`transition_mechanic_job_status_v2`), en
   /// la cola del trabajo: nunca se adelanta a un guardado pendiente del mismo
   /// trabajo, y un cierre de la app entre el guardado y el estado no lo
   /// pierde (checkpoint del cierre, 2026-09-28).
@@ -884,7 +884,11 @@ class SupabaseWorkshopCommandTransport implements WorkshopCommandTransport {
     WorkshopCommandKind.jobLineSave: 'save_mechanic_job_lines_v1',
     WorkshopCommandKind.jobInvoiceContinuation:
         'continue_mechanic_job_invoice_v1',
-    WorkshopCommandKind.jobStatusTransition: 'transition_mechanic_job_status',
+    // v2 (B4.2): la misma transición, con el motivo y «Deshacer», y la fila
+    // del registro en la respuesta. Un comando respaldado por una versión
+    // anterior (sin motivo) es la misma llamada.
+    WorkshopCommandKind.jobStatusTransition:
+        'transition_mechanic_job_status_v2',
     WorkshopCommandKind.jobWarrantyDecision:
         'decide_mechanic_job_warranty_claim',
     WorkshopCommandKind.jobCreate: 'create_mechanic_job_v1',

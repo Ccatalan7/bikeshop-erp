@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import '../services/job_status_service.dart';
 
 /// Management page for custom job statuses (Notion-style)
@@ -360,6 +361,12 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
     final codeController = TextEditingController(text: status?.code ?? '');
     String selectedColor = status?.color ?? '#6B7280';
     StatusPhase selectedPhase = status?.phase ?? StatusPhase.inProgress;
+    // La etapa del ciclo del trabajo (B4.2): agrupa el menú de estado. Un
+    // estado nuevo sin etapa elegida la recibe por su código (B0.1).
+    JobStage? selectedStage = status?.stage;
+    // Al elegir este estado, el menú abre «Repuestos del trabajo». Vivía en
+    // el editor del menú de estado hasta B4.2.
+    bool promptsSupplyNeedCapture = status?.promptsSupplyNeedCapture ?? false;
 
     // New automation flags
     bool triggersStart = status?.triggersStart ?? false;
@@ -447,7 +454,42 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
                       setDialogState(() => selectedPhase = phases.first);
                     },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+
+                  DropdownButtonFormField<JobStage?>(
+                    key: const ValueKey('job-status-stage-field'),
+                    initialValue: selectedStage,
+                    decoration: const InputDecoration(
+                      labelText: 'Etapa',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      if (status?.stage == null)
+                        const DropdownMenuItem<JobStage?>(
+                          value: null,
+                          child: Text('Según el código'),
+                        ),
+                      for (final stage in JobStage.values)
+                        DropdownMenuItem<JobStage?>(
+                          value: stage,
+                          child: Text(stage.label),
+                        ),
+                    ],
+                    onChanged: (stage) =>
+                        setDialogState(() => selectedStage = stage),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('job-status-supply-capture'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Solicitar captura de repuestos'),
+                    subtitle: const Text(
+                        'Abre «Repuestos del trabajo» al elegir este estado'),
+                    value: promptsSupplyNeedCapture,
+                    onChanged: (value) =>
+                        setDialogState(() => promptsSupplyNeedCapture = value),
+                  ),
+                  const SizedBox(height: 16),
 
                   // Automation Section
                   Container(
@@ -624,6 +666,8 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
                     triggersStart: triggersStart,
                     triggersCompletion: triggersCompletion,
                     triggersDelivery: triggersDelivery,
+                    promptsSupplyNeedCapture: promptsSupplyNeedCapture,
+                    stage: selectedStage,
                   );
                   await service.updateStatus(updated);
                 } else {
@@ -632,12 +676,12 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
                     code: code,
                     color: selectedColor,
                     phase: selectedPhase,
-                    // Note: CreateStatus method in service might need update or we rely on copyWith if the service uses the whole object
-                    // Actually checking service: createStatus takes named args... I should verify service signature
+                    triggersStart: triggersStart,
+                    triggersCompletion: triggersCompletion,
+                    triggersDelivery: triggersDelivery,
+                    promptsSupplyNeedCapture: promptsSupplyNeedCapture,
+                    stage: selectedStage,
                   );
-                  // WAIT: I need to check if createStatus service method accepts these new args.
-                  // If not, I should probably use a lower level 'save' or update the service first.
-                  // Let's assume I need to update the service signature as well.
                 }
 
                 if (context.mounted) Navigator.pop(context);
