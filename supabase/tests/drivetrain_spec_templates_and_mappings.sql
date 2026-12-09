@@ -50,60 +50,37 @@ select ok(
   'drivetrain_speeds is a compatibility-relevant multi-select'
 );
 
-select ok(
-  exists(
-    select 1
-    from public.spec_template_fields stf
-    join public.spec_templates st on st.id = stf.template_id
-    join public.spec_definitions sd on sd.id = stf.spec_definition_id
-    where st.tenant_id is null
-      and st.key = 'chain'
-      and sd.key = 'chain_speeds'
-      and stf.is_required
-  ),
-  'chain template requires chain_speeds'
+-- Since the spec contract (20260906070000) a template says what each field is
+-- for in form_contract.roles, and no shared field is mandatory: none of the
+-- 1399 shared fields in production is (2026-12-07), so a missing answer never
+-- blocks a save. The bottom bracket answers with its compatibility axes since
+-- 20260820220000, which retired bottom_bracket_family. R-34, 2026-12-07.
+select is(
+  (select form_contract #>> '{roles,chain_speeds}' from public.spec_templates
+    where tenant_id is null and key = 'chain'),
+  'measurement',
+  'chain template measures chain_speeds'
 );
 
-select ok(
-  exists(
-    select 1
-    from public.spec_template_fields stf
-    join public.spec_templates st on st.id = stf.template_id
-    join public.spec_definitions sd on sd.id = stf.spec_definition_id
-    where st.tenant_id is null
-      and st.key = 'cassette'
-      and sd.key = 'freehub_type'
-      and stf.is_required
-  ),
-  'cassette template requires freehub_type'
+select is(
+  (select form_contract #>> '{roles,freehub_type}' from public.spec_templates
+    where tenant_id is null and key = 'cassette'),
+  'legacy',
+  'cassette template keeps freehub_type readable as a retired answer'
 );
 
-select ok(
-  exists(
-    select 1
-    from public.spec_template_fields stf
-    join public.spec_templates st on st.id = stf.template_id
-    join public.spec_definitions sd on sd.id = stf.spec_definition_id
-    where st.tenant_id is null
-      and st.key = 'bottom_bracket'
-      and sd.key = 'bottom_bracket_family'
-      and stf.is_required
-  ),
-  'bottom_bracket template requires bottom_bracket_family'
+select is(
+  (select form_contract #>> '{roles,spindle_interface}' from public.spec_templates
+    where tenant_id is null and key = 'bottom_bracket'),
+  'measurement',
+  'bottom_bracket template answers with its spindle interface axis'
 );
 
-select ok(
-  exists(
-    select 1
-    from public.spec_template_fields stf
-    join public.spec_templates st on st.id = stf.template_id
-    join public.spec_definitions sd on sd.id = stf.spec_definition_id
-    where st.tenant_id is null
-      and st.key = 'shifter'
-      and sd.key = 'shifter_position'
-      and stf.is_required
-  ),
-  'shifter template requires shifter_position'
+select is(
+  (select form_contract #>> '{roles,shifter_position}' from public.spec_templates
+    where tenant_id is null and key = 'shifter'),
+  'primary',
+  'shifter template keeps shifter_position as a primary answer'
 );
 
 select * from finish();

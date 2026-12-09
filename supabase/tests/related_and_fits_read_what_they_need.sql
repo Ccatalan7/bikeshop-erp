@@ -861,15 +861,18 @@ select is(
   'asked as another shop: none'
 );
 
--- The table gets the size of a real one: three hundred more tyres, of a size
--- no tube of the fixture holds.
+-- The table gets the size of a real one: three thousand more tyres, of a size
+-- no tube of the fixture holds. Production had 7,867 product facts on
+-- 2026-12-08 and a real tyre read 134 of them; with three hundred, once the
+-- copy brought the shared spec catalog, the planner read the whole table in
+-- one pass (626 rows). R-34, 2026-12-08.
 set local session_replication_role = replica;
 insert into public.products (id, tenant_id, name, sku, price, is_active, is_published, show_on_website)
 select ('f17a8000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid, 'f17a0000-0000-4000-8000-000000000001', 'Relleno ' || g, 'F17-RELLENO-' || g, 1000, true, false, false
-  from generate_series(1, 300) g;
+  from generate_series(1, 3000) g;
 insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definition_id, value_number)
 select 'f17a0000-0000-4000-8000-000000000001', 'product', ('f17a8000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid, d.id, d.value
-  from generate_series(1, 300) g
+  from generate_series(1, 3000) g
  cross join (values ('f17a5000-0000-4000-8000-000000000001'::uuid, 305::numeric), ('f17a5000-0000-4000-8000-000000000002'::uuid, 40::numeric)) d(id, value);
 set local session_replication_role = origin;
 analyze public.spec_facts;
@@ -900,7 +903,7 @@ select ok(
       select count(*) as n from public.get_public_product_fits_v1('f17a0000-0000-4000-8000-000000000001', 'f17a2000-0000-4000-8000-000000000601', 6)
        where before_read.n is not null offset 0) found
     cross join lateral (select pg_temp.rows_read('spec_facts') as n where found.n = 3) after_read) < 100,
-  'a tyre reads its own sheet and the tubes'', not the other three hundred tyres'
+  'a tyre reads its own sheet and the tubes'', not the other three thousand tyres'
 );
 select is(
   (select count(*)

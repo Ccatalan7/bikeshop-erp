@@ -499,18 +499,22 @@ select is(
   'the durable revision finally fills the category slot the kernel already had'
 );
 
--- La familia derivada no se guarda en ningún sitio durable: ni columna, ni
--- evidencia, ni snapshot de replay. Su dueño responde por ella en cada lectura.
+-- Corregido el 2026-12-07 (R-34): desde 20260829160000 la revisión guarda
+-- `technical_family`, y es a propósito: el servidor fija ahí el alcance
+-- enumerable para que dos búsquedas de la misma revisión no se etiqueten
+-- distinto. Lo que sigue valiendo es que la estampa el servidor, nunca el
+-- cliente; eso dice el comentario de la columna, que aquí se mira.
 select is(
   (
-    select count(*)::integer
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'supply_need_interpretation_revisions'
-      and column_name = 'technical_family'
+    select col_description(
+      'public.supply_need_interpretation_revisions'::regclass,
+      (select attnum from pg_attribute
+        where attrelid = 'public.supply_need_interpretation_revisions'::regclass
+          and attname = 'technical_family')
+    ) like '%el cliente nunca la etiqueta por su cuenta%'
   ),
-  0,
-  'no technical_family column exists: the family stays derived'
+  true,
+  'the revision keeps the family the server fixed, never one the client labels'
 );
 
 select ok(

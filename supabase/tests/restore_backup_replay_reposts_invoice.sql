@@ -13,11 +13,11 @@
 --    respaldo), pero `restore_backup` falla al borrar: la factura contabilizada
 --    no se puede borrar (`aaa_guard_posted_sales_invoice_delete`). No cambia
 --    nada.
--- B. Si el motor usa la salida del propio validador
---    (`app.allow_posted_document_purge`, sólo postgres/service_role), llega a
---    reponer la factura: su disparador la vuelve a contabilizar y crea las
---    cuentas 1130/4100/2150 antes de que el motor reponga las del respaldo,
---    que chocan en `accounts_tenant_id_code_key`. Tampoco cambia nada.
+-- B. La salida del propio validador (`app.allow_posted_document_purge`) ya
+--    no abre la guardia desde 20260930020000: cualquier rol podía fijarla. El
+--    motor se detiene igual que en A y no cambia nada. (El 2026-09-29, con
+--    esa salida, llegaba a reponer la factura y chocaba en
+--    `accounts_tenant_id_code_key`; corregido el 2026-12-07, R-30.)
 --    Control: un taller igual con la factura en borrador sí se restaura.
 -- C. El asiento, aislado con las mismas sentencias del motor desplegado
 --    (`restore_backup_legacy_rows_internal`; líneas de su `pg_get_functiondef`
@@ -200,7 +200,7 @@ select ok(
   'A: el fallo no cambia nada (asiento, cuentas, factura, respaldo)');
 
 -- ============================================================================
--- B. El motor interno demuestra por qué habilitar sólo purga no basta.
+-- B. La sola marca de purga ya no abre la guardia (20260930020000).
 -- ============================================================================
 select set_config('app.allow_posted_document_purge', 'true', true);
 
@@ -208,8 +208,9 @@ insert into results
 select 'restaurar-01-purga', public.restore_backup_internal(pg_temp.backup_id('respaldo-01'), pg_temp.id('01'));
 select is(
   (select result ->> 'error' from results where label = 'restaurar-01-purga'),
-  'duplicate key value violates unique constraint "accounts_tenant_id_code_key"',
-  'B: al reponer la venta, su contabilización crea cuentas que chocan con las del respaldo');
+  'Posted invoices cannot be deleted; use the documented cancellation, return, credit-note, or void workflow',
+  'B: la marca de purga sola ya no borra la venta contabilizada');
+select set_config('app.allow_posted_document_purge', '', true);
 select ok(
   not (select (result ->> 'success')::boolean from results where label = 'restaurar-01-purga')
   and pg_temp.unchanged_01(),
@@ -227,10 +228,17 @@ select ok(
 -- ============================================================================
 -- C. El asiento, con las sentencias del motor desplegado
 -- ============================================================================
--- Sigue la salida de purga de B (borrar la venta contabilizada) y, como
--- `restore_backup_internal`, sin ajuste de stock.
+-- Borra la venta contabilizada con la autorización de un solo uso que pide
+-- la guardia desde 20260930020000 (la da el backend; aquí, postgres) y,
+-- como `restore_backup_internal`, sin ajuste de stock.
 select pg_temp.act_as('91');
 select set_config('app.skip_stock_adjustment_trigger', 'true', true);
+select is(
+  public.authorize_posted_document_purge(
+    pg_temp.id('01'), 'sales_invoices', array[pg_temp.id('20')],
+    'C: las sentencias del motor legado, sobre la venta del respaldo'),
+  1,
+  'C: la purga de la venta contabilizada queda autorizada, una vez');
 
 -- Borrados del motor (líneas 20, 34, 35 y 44), sólo del taller 01.
 delete from public.journal_lines

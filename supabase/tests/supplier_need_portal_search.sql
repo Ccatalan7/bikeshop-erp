@@ -10,10 +10,12 @@ select has_table(
   'public', 'supplier_need_portal_searches',
   'need-scoped portal results have a durable owner'
 );
+-- The operation key (13th, default null) came with 20260830040000, so a
+-- recovered client does not record twice (R-34, 2026-12-07).
 select has_function(
   'public', 'record_supplier_need_portal_search_v1',
   array['uuid', 'uuid', 'text', 'text', 'text', 'jsonb', 'jsonb', 'jsonb',
-        'bigint', 'bigint', 'uuid', 'text'],
+        'bigint', 'bigint', 'uuid', 'text', 'text'],
   'the guarded write exists'
 );
 select has_function(
@@ -24,7 +26,7 @@ select has_function(
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.record_supplier_need_portal_search_v1(uuid,uuid,text,text,text,jsonb,jsonb,jsonb,bigint,bigint,uuid,text)',
+    'public.record_supplier_need_portal_search_v1(uuid,uuid,text,text,text,jsonb,jsonb,jsonb,bigint,bigint,uuid,text,text)',
     'execute'
   ),
   'the authenticated ERP can record a search through the guarded command'

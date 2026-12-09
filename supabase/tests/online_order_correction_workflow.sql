@@ -230,7 +230,7 @@ insert into public.online_orders(
   '9e210000-0000-4000-8000-000000000030',
   '9e210000-0000-4000-8000-000000000001',
   'WEB-CORRECTION-001', 'customer@example.invalid', 'Cliente Correccion',
-  3000, 570, 3570, 'delivered', 'paid', 'mercadopago',
+  3000, 570, 3570, 'confirmed', 'paid', 'mercadopago',
   'MP-CORRECTION-PAYMENT', now(),
   '9e210000-0000-4000-8000-000000000020'
 );
@@ -255,6 +255,13 @@ insert into public.online_order_items(
     'Instalacion', 'CORRECTION-SERVICE', 1, 2380, 2380, 0, 19,
     true, 'expense', 'service'
   );
+-- Lines go in while the order is open, as in a real checkout: a delivered
+-- order refuses new lines since the reservation trigger (2026-07-18). It is
+-- delivered once it has them (R-34, 2026-12-07).
+update public.online_orders
+   set status = 'delivered'
+ where tenant_id = '9e210000-0000-4000-8000-000000000001'
+   and id = '9e210000-0000-4000-8000-000000000030';
 
 insert into public.sales_return_control_settings(
   tenant_id, control_mode, activated_at, activated_by
@@ -291,10 +298,12 @@ select ok(
   'preview exposes correction control readiness'
 );
 
+-- Version 1: delivering the order was its first change, and a request
+-- carries the version its reader saw (R-34, 2026-12-07).
 create temp table correction_request on commit drop as
 select public.request_online_order_correction(
   '9e210000-0000-4000-8000-000000000030',
-  0,
+  1,
   jsonb_build_array(
     jsonb_build_object('line_index', 0, 'quantity', 1, 'disposition', 'restock'),
     jsonb_build_object('line_index', 1, 'quantity', 1, 'disposition', 'financial_only')
@@ -321,7 +330,7 @@ select is(
 );
 select ok(
   (public.request_online_order_correction(
-    '9e210000-0000-4000-8000-000000000030', 0,
+    '9e210000-0000-4000-8000-000000000030', 1,
     '[{"line_index":1,"quantity":1,"disposition":"financial_only"},
       {"line_index":0,"quantity":1,"disposition":"restock"}]'::jsonb,
     'Cliente devolvio producto y servicio', 'online-correction-request-001',
@@ -332,7 +341,7 @@ select ok(
 select throws_ok(
   $$
     select public.request_online_order_correction(
-      '9e210000-0000-4000-8000-000000000030', 0,
+      '9e210000-0000-4000-8000-000000000030', 1,
       '[{"line_index":0,"quantity":1,"disposition":"restock"}]'::jsonb,
       'Different immutable request', 'online-correction-request-001', 'return'
     )

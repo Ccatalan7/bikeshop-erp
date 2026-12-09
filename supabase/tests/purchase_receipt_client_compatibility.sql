@@ -44,19 +44,23 @@ insert into public.products (
   ('99300000-0000-4000-8000-000000000002', '99300000-0000-4000-8000-000000000001', 'Legacy Receipt Product', 'COMPAT-OLD', 2000, 1000, 'product', false, true, 0, 0, 0, 100),
   ('99300000-0000-4000-8000-000000000005', '99300000-0000-4000-8000-000000000001', 'Guarded Receipt Product', 'COMPAT-NEW', 2000, 1000, 'product', false, true, 0, 0, 0, 100);
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('99300000-0000-4000-8000-a00000000001', '99300000-0000-4000-8000-000000000001', 'Compatibility Supplier');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status,
-  subtotal, net_amount, tax, total, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, items
 ) values
   (
     '99300000-0000-4000-8000-000000000003',
-    '99300000-0000-4000-8000-000000000001', 'FC-COMPAT-OLD',
+    '99300000-0000-4000-8000-000000000001', '99300000-0000-4000-8000-a00000000001', 'FC-COMPAT-OLD',
     'Compatibility Supplier', 'draft', 3000, 3000, 0, 3000, 3000,
     '[{"line_id":"compat-old-line","product_id":"99300000-0000-4000-8000-000000000002","product_name":"Legacy Receipt Product","product_sku":"COMPAT-OLD","quantity":3,"unit_cost":1000,"purchase_treatment":"inventory","is_service":false}]'::jsonb
   ),
   (
     '99300000-0000-4000-8000-000000000004',
-    '99300000-0000-4000-8000-000000000001', 'FC-COMPAT-NEW',
+    '99300000-0000-4000-8000-000000000001', '99300000-0000-4000-8000-a00000000001', 'FC-COMPAT-NEW',
     'Compatibility Supplier', 'draft', 2000, 2000, 0, 2000, 2000,
     '[{"line_id":"compat-new-line","product_id":"99300000-0000-4000-8000-000000000005","product_name":"Guarded Receipt Product","product_sku":"COMPAT-NEW","quantity":2,"unit_cost":1000,"purchase_treatment":"inventory","is_service":false}]'::jsonb
   );

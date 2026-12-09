@@ -161,6 +161,10 @@ select is(public.redeem_chat_review(
 
 -- 4. Finishing keeps only actions backed by a message read and a job of
 --    that customer.
+--    The agreed deadline is computed from the clock: a fixed date turns into
+--    the past and the database then settles the proposal as expired.
+select to_char((now() at time zone 'America/Santiago') + interval '2 days',
+               'YYYY-MM-DD') || ' 10:00' as chat_deadline \gset
 select is(public.finish_chat_review(
   (select id from public.chat_reviews
     where tenant_id = '9f032700-0000-4000-8000-000000000001'),
@@ -173,7 +177,7 @@ select is(public.finish_chat_review(
       jsonb_build_object('tipo', 'plazo', 'trabajo', 'CHAT-REVIEW',
         'mensajes_evidencia', jsonb_build_array('9f032700-0000-4000-8000-000000000401'),
         'cita', 'te la tengo mañana temprano', 'seguridad', 'alta',
-        'motivo', 'El taller se comprometió.', 'plazo', '2026-12-03 10:00',
+        'motivo', 'El taller se comprometió.', 'plazo', :'chat_deadline',
         'plazo_acordado', 'mañana temprano', 'tarea_titulo', '', 'tarea_detalle', ''),
       jsonb_build_object('tipo', 'tarea', 'trabajo', '',
         'mensajes_evidencia', jsonb_build_array('9f032700-0000-4000-8000-000000000402'),
@@ -204,7 +208,7 @@ select is((select array_agg(kind || ':' || confidence order by kind)::text
   'the valid ones are kept as proposals');
 select is((select payload->>'plazo' from public.chat_review_actions
             where tenant_id = '9f032700-0000-4000-8000-000000000001' and kind = 'deadline'),
-  '2026-12-03 10:00', 'the deadline keeps the agreed date and time');
+  :'chat_deadline', 'the deadline keeps the agreed date and time');
 select is((select state || ':' || (usage->>'acciones_guardadas') || ':' || cost_usd::text
              from public.chat_reviews
             where tenant_id = '9f032700-0000-4000-8000-000000000001'),

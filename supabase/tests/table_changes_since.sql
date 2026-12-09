@@ -20,6 +20,20 @@ begin
       inserted_at timestamp without time zone not null default timezone('utc', clock_timestamp()),
       id uuid not null default gen_random_uuid()
     );
+  elsif exists (select 1 from pg_partitioned_table
+                 where partrelid = 'realtime.messages'::regclass) then
+    -- Since 2026-12-07 the copy brings production's messages, partitioned by
+    -- day: the suite opens the days it writes, as table_changes_broadcast
+    -- does (minutes ago can fall on the previous UTC day). R-34.
+    begin
+      execute format(
+        'create table realtime.%I partition of realtime.messages for values from (%L) to (%L)',
+        'messages_table_changes_since_' || pg_backend_pid()::text,
+        date_trunc('day', timezone('utc', clock_timestamp())) - interval '1 day',
+        date_trunc('day', timezone('utc', clock_timestamp())) + interval '1 day');
+    exception
+      when duplicate_table or invalid_object_definition then null;
+    end;
   end if;
 end;
 $$;
@@ -64,6 +78,11 @@ as $$
     p_event, p_private,
     timezone('utc', clock_timestamp() - make_interval(secs => (p_minutes_ago * 60)::double precision)));
 $$;
+
+-- Creating the two shops broadcasts their seeded statuses (job_statuses) now
+-- that the copy brings Realtime; what this suite counts is only what it
+-- sends. R-34, 2026-12-08.
+delete from realtime.messages where topic like '%table-changes:c4a90000-%';
 
 select pg_temp.sent('table-changes:c4a90000-0000-4000-8000-000000000001', 'purchase_invoices', 10);
 select pg_temp.sent('table-changes:c4a90000-0000-4000-8000-000000000001', 'sales_invoices', 1);

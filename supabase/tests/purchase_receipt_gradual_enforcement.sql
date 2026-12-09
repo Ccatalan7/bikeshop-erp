@@ -31,13 +31,18 @@ insert into public.products(
 ('a2000000-0000-4000-8000-000000000012','a2000000-0000-4000-8000-000000000001','Professional product','GRADUAL-PRO',1000,500,'product',false,true,0,0,0,100),
 ('a2000000-0000-4000-8000-000000000013','a2000000-0000-4000-8000-000000000001','Later strict product','GRADUAL-LATER',1000,500,'product',false,true,0,0,0,100);
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('a2000000-0000-4000-8000-a00000000001', 'a2000000-0000-4000-8000-000000000001', 'Supplier');
+
 insert into public.purchase_invoices(
-  id,tenant_id,invoice_number,supplier_name,status,subtotal,net_amount,tax,total,balance,items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, items
 ) values
-('a2000000-0000-4000-8000-000000000020','a2000000-0000-4000-8000-000000000001','FC-GRADUAL-STRICT','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"strict","product_id":"a2000000-0000-4000-8000-000000000010","product_name":"Strict legacy product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
-('a2000000-0000-4000-8000-000000000021','a2000000-0000-4000-8000-000000000001','FC-GRADUAL-LEGACY','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"legacy","product_id":"a2000000-0000-4000-8000-000000000011","product_name":"Compatible legacy product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
-('a2000000-0000-4000-8000-000000000022','a2000000-0000-4000-8000-000000000001','FC-GRADUAL-PRO','Supplier','confirmed',2500,2500,0,2500,2500,'[{"line_id":"professional","product_id":"a2000000-0000-4000-8000-000000000012","product_name":"Professional product","quantity":5,"unit_cost":500,"purchase_treatment":"inventory"}]'),
-('a2000000-0000-4000-8000-000000000023','a2000000-0000-4000-8000-000000000001','FC-GRADUAL-LATER','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"later","product_id":"a2000000-0000-4000-8000-000000000013","product_name":"Later strict product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]');
+('a2000000-0000-4000-8000-000000000020','a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-a00000000001','FC-GRADUAL-STRICT','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"strict","product_id":"a2000000-0000-4000-8000-000000000010","product_name":"Strict legacy product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
+('a2000000-0000-4000-8000-000000000021','a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-a00000000001','FC-GRADUAL-LEGACY','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"legacy","product_id":"a2000000-0000-4000-8000-000000000011","product_name":"Compatible legacy product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
+('a2000000-0000-4000-8000-000000000022','a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-a00000000001','FC-GRADUAL-PRO','Supplier','confirmed',2500,2500,0,2500,2500,'[{"line_id":"professional","product_id":"a2000000-0000-4000-8000-000000000012","product_name":"Professional product","quantity":5,"unit_cost":500,"purchase_treatment":"inventory"}]'),
+('a2000000-0000-4000-8000-000000000023','a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-a00000000001','FC-GRADUAL-LATER','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"later","product_id":"a2000000-0000-4000-8000-000000000013","product_name":"Later strict product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]');
 
 insert into public.purchase_receipt_control_settings(
   tenant_id,control_mode,activated_at,activated_by

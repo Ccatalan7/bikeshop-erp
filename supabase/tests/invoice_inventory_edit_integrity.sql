@@ -225,13 +225,18 @@ set inventory_qty = 5,
 where id = '91000000-0000-4000-8000-000000000004';
 select set_config('app.skip_stock_adjustment_trigger', '', true);
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('91000000-0000-4000-8000-a00000000001', '91000000-0000-4000-8000-000000000001', 'Trace Supplier');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status,
-  subtotal, tax, total, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, tax, total, items
 )
 values (
   '91000000-0000-4000-8000-000000000005',
   '91000000-0000-4000-8000-000000000001',
+  '91000000-0000-4000-8000-a00000000001',
   'FC-TRACE-001',
   'Trace Supplier',
   'received',

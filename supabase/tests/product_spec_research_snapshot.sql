@@ -43,8 +43,15 @@ select public.save_product_with_specs_v1(
  '{"f1112300-0000-4000-8000-000000000051":{"number":"9007199254740993.125"},"f1112300-0000-4000-8000-000000000052":{"boolean":false},"f1112300-0000-4000-8000-000000000053":{"value_ids":["f1112300-0000-4000-8000-000000000061"]},"f1112300-0000-4000-8000-000000000054":{"rows":{"schema_version":1,"rows":[{"id":"original-row","values":{"length":"0.100000000000000001"},"sources":[]}]}}}',
  (select spec_revision from public.products where id='f1112300-0000-4000-8000-000000000020'),null,'research-read-save',
  (select updated_at from public.products where id='f1112300-0000-4000-8000-000000000020'));
-insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model)
-select id,tenant_id,'Synthetic historical evidence','synthetic-digest','historical','synthetic'
+-- A reading names its field and the vocabulary it was judged against,
+-- required since 20260831290000 (R-34, 2026-12-07); and its receipt only
+-- hangs from a fact read from the name (spec_fact_readings_only_on_readings),
+-- as every one of the 1707 receipts in production does.
+update public.spec_facts set source='name_reading'
+ where subject_type='product' and subject_id='f1112300-0000-4000-8000-000000000020'
+   and spec_definition_id='f1112300-0000-4000-8000-000000000053';
+insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model,definition_id,vocabulary_digest)
+select id,tenant_id,'Synthetic historical evidence','synthetic-digest','historical','synthetic',spec_definition_id,public.spec_definition_vocabulary_digest_internal_v1(spec_definition_id)
 from public.spec_facts where subject_id='f1112300-0000-4000-8000-000000000020' and spec_definition_id='f1112300-0000-4000-8000-000000000053';
 create temp table research_read_state(label text primary key,value jsonb);
 grant select,insert on research_read_state to authenticated;

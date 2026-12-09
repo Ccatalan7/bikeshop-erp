@@ -1078,15 +1078,27 @@ select is(
 
 -- Trabajo 071, con su factura confirmada: pasar la línea cambiaría lo que ya
 -- se cobró por bici, y el comando la rechaza sin escribir.
+-- La factura lleva las líneas del trabajo, como una hecha desde él: vincular
+-- una factura trae sus líneas al trabajo, y una vacía lo dejaba sin la suya
+-- (desde 20261001200000; R-34, 2026-12-07).
 insert into public.sales_invoices (
   id, tenant_id, invoice_number, customer_id, customer_name, source, status,
   subtotal, net_amount, iva_amount, total, paid_amount, balance,
   tax_treatment, items
-) values (
+)
+select
   'e2820000-0000-4000-8000-000000000084',
   'e2820000-0000-4000-8000-000000000001', 'FV-PIN-CONFIRMADA',
   'e2820000-0000-4000-8000-000000000010', 'Cliente transmisiones', 'manual_sale',
-  'confirmed', 19990, 19990, 0, 19990, 0, 19990, 'no_tax', '[]'::jsonb);
+  'confirmed', 19990, 19990, 0, 19990, 0, 19990, 'no_tax',
+  (select jsonb_agg(jsonb_build_object(
+            'id', item.id, 'product_id', item.product_id,
+            'product_name', item.product_name, 'product_sku', item.product_sku,
+            'item_type', item.item_type, 'quantity', item.quantity,
+            'unit_price', item.unit_price, 'line_total', item.total_price)
+          order by item.id)
+     from public.mechanic_job_items item
+    where item.job_id = 'e2820000-0000-4000-8000-000000000071');
 update public.mechanic_jobs
    set invoice_id = 'e2820000-0000-4000-8000-000000000084'
  where id = 'e2820000-0000-4000-8000-000000000071';

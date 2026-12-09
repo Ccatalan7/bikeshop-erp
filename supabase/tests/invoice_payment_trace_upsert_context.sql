@@ -42,13 +42,18 @@ values (
   '[]'::jsonb
 );
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('99717000-0000-4000-8000-a00000000001', '99717000-0000-4000-8000-000000000001', 'Purchase Upsert Supplier');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, received_date,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, received_date, subtotal, tax, total, paid_amount, balance, items
 )
 values (
   '99717000-0000-4000-8000-000000000003',
   '99717000-0000-4000-8000-000000000001',
+  '99717000-0000-4000-8000-a00000000001',
   'FC-UPSERT-TRACE-001',
   'Purchase Upsert Supplier',
   'received',
@@ -119,12 +124,12 @@ values (
 on conflict (id) do nothing;
 
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, received_date,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, received_date, subtotal, tax, total, paid_amount, balance, items
 )
 values (
   '99717000-0000-4000-8000-000000000003',
   '99717000-0000-4000-8000-000000000001',
+  '99717000-0000-4000-8000-a00000000001',
   'FC-UPSERT-TRACE-001', 'Ignored', 'received', now(),
   1000, 0, 1000, 100, 900, '[]'::jsonb
 )
@@ -205,12 +210,12 @@ on conflict (id) do update
 set customer_name = excluded.customer_name;
 
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, received_date,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, received_date, subtotal, tax, total, paid_amount, balance, items
 )
 values (
   '99717000-0000-4000-8000-000000000003',
   '99717000-0000-4000-8000-000000000001',
+  '99717000-0000-4000-8000-a00000000001',
   'FC-UPSERT-TRACE-001', 'Purchase Upsert Changed', 'received', now(),
   1000, 0, 1000, 100, 900, '[]'::jsonb
 )
@@ -344,19 +349,20 @@ select id from public.inventory_accounting_operations
 where tenant_id = '99717000-0000-4000-8000-000000000001';
 
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, tax, total, paid_amount, balance, items
 )
 values
   (
     '99717000-0000-4000-8000-000000000003',
     '99717000-0000-4000-8000-000000000001',
+    '99717000-0000-4000-8000-a00000000001',
     'FC-UPSERT-TRACE-001', 'Purchase Mixed Update', 'received',
     1000, 0, 1000, 100, 900, '[]'::jsonb
   ),
   (
     '99717000-0000-4000-8000-000000000013',
     '99717000-0000-4000-8000-000000000001',
+    '99717000-0000-4000-8000-a00000000001',
     'FC-UPSERT-TRACE-002', 'Purchase Mixed Insert', 'draft',
     0, 0, 0, 0, 0, '[]'::jsonb
   )

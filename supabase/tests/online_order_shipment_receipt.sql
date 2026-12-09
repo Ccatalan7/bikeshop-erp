@@ -17,6 +17,14 @@ insert into public.tenants (id, shop_name) values
   ('96300000-0000-4000-8000-000000000001', 'Despachos Test'),
   ('96300000-0000-4000-8000-000000000002', 'Despachos Otro');
 
+-- The shop's transport expense account. A new shop's chart does not bring
+-- it (seed_chart_of_accounts has no 6402); Viñabike created its own on
+-- 2026-05-19, and the shipment expense is booked there (R-34, 2026-12-07).
+select public.ensure_account(
+  '96300000-0000-4000-8000-000000000001'::uuid, '6402', 'Gastos por Transporte',
+  'expense', 'operatingExpense', 'Fletes y despachos de pedidos', null
+);
+
 insert into public.online_shipping_rate_tiers (
   tenant_id, country_code, min_order_gross, max_order_gross, shipping_gross,
   tax_rate, estimated_min_business_days, estimated_max_business_days

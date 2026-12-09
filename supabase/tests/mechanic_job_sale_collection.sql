@@ -147,6 +147,21 @@ insert into public.mechanic_job_items(
   'Cassette de prueba', 'SALE-CASSETTE', 'product', 1, 40000
 );
 
+-- «Partially paid» is a payment row: the invoice takes what it has been
+-- paid from its payments, not from the paid_amount it was inserted with
+-- (R-30, 2026-12-07). Its triggers stay off for this one statement, as in
+-- audited_sales_payment_corrections: the counter would refuse to charge an
+-- invoice whose lines differ from the job's, and what this file tests is
+-- what happens once a payment exists.
+alter table public.sales_payments disable trigger user;
+insert into public.sales_payments (id, tenant_id, invoice_id, payment_method_id, amount)
+select '99611100-0000-4000-8000-000000000052', '99611100-0000-4000-8000-000000000001',
+       '99611100-0000-4000-8000-000000000051', method.id, 10000
+  from public.payment_methods method
+ where method.tenant_id = '99611100-0000-4000-8000-000000000001'
+   and method.code = 'cash';
+alter table public.sales_payments enable trigger user;
+
 create temporary table sale_before as
 select
   md5(to_jsonb(invoice)::text) as invoice_hash,
@@ -449,6 +464,11 @@ select is(
   'ordinary service remains in the warranty view'
 );
 
+-- Tenant B's job is a neutral fixture, written with nobody acting: the
+-- employee of tenant A cannot write it (R-30, 2026-12-07).
+select set_config('request.jwt.claims', '{}', true);
+select set_config('request.jwt.claim.sub', '', true);
+
 insert into public.mechanic_jobs(
   id, tenant_id, customer_id, job_number, job_type, status
 ) values (
@@ -465,6 +485,20 @@ insert into public.mechanic_job_items(
   '99611100-0000-4000-8000-000000000068',
   '99611100-0000-4000-8000-000000000042',
   'Cassette tenant B', 'SALE-CASSETTE-B', 'product', 1, 30000
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', '99611100-0000-4000-8000-000000000099',
+    'role', 'authenticated'
+  )::text,
+  true
+);
+select set_config(
+  'request.jwt.claim.sub',
+  '99611100-0000-4000-8000-000000000099',
+  true
 );
 select throws_ok(
   $$select public.classify_mechanic_job_as_sale(

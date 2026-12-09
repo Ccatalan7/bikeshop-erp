@@ -365,8 +365,11 @@ select is(public.assistant_find_inventory_risks_v1(
   'set risk uses component-derived full-set availability, not parent stock');
 select is((select array_agg(key order by key) from ai_inventory_risks,
     lateral jsonb_object_keys(payload#>'{items,0}') key),
+  -- soldRecently, suggestedOrder and supplierName came with the purchasing
+  -- assistant (2026-08-24); the exact shape follows it (R-34, 2026-12-07).
   array['category','entityId','isSet','minimumStock','name','risk','sku',
-    'stock','updatedAt']::text[], 'inventory risk projection is exact');
+    'soldRecently','stock','suggestedOrder','supplierName','updatedAt']::text[],
+  'inventory risk projection is exact');
 
 create temp table ai_expenses as
 select public.assistant_list_recent_expenses_v1(

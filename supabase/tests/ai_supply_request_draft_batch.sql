@@ -188,14 +188,52 @@ insert into public.spec_definitions(
   'a1760000-0000-4000-8000-000000000001',
   'tire_width_in', 'Ancho de neumático', 'number', 'in', true, true
 );
-insert into public.product_spec_values(
-  tenant_id, product_id, spec_definition_id, value_number, display_value
+-- The matcher reads spec_facts since 20260821250000 and the writer changed
+-- direction in 20260821260000: product_spec_values only mirrors a fact, and
+-- seeding the mirror builds no ficha (R-34, 2026-12-07).
+insert into public.spec_facts(
+  tenant_id, subject_type, subject_id, spec_definition_id, value_number
 ) values (
-  'a1760000-0000-4000-8000-000000000001',
+  'a1760000-0000-4000-8000-000000000001', 'product',
   'a1760000-0000-4000-8000-000000000021',
-  'a1760000-0000-4000-8000-000000000023',
-  2.1, '2,10 in'
+  'a1760000-0000-4000-8000-000000000023', 2.1
 );
+-- The assistant judges a field only inside the product's active ficha
+-- (spec_product_field_is_active_internal_v1): the tire gets its ficha through
+-- its category, as in the shop. R-34, 2026-12-07.
+insert into public.product_categories(
+  id, tenant_id, name, full_path, level, is_active
+) values (
+  'a1760000-0000-4000-8000-000000000024',
+  'a1760000-0000-4000-8000-000000000001',
+  'Neumáticos QA', 'Neumáticos QA', 1, true
+);
+insert into public.spec_templates(
+  id, tenant_id, key, name, technical_family, is_active
+) values (
+  'a1760000-0000-4000-8000-000000000025',
+  'a1760000-0000-4000-8000-000000000001',
+  'qa_tire', 'Neumáticos QA', 'qa_tire', true
+);
+insert into public.spec_template_fields(
+  id, tenant_id, template_id, spec_definition_id
+) values (
+  'a1760000-0000-4000-8000-000000000026',
+  'a1760000-0000-4000-8000-000000000001',
+  'a1760000-0000-4000-8000-000000000025',
+  'a1760000-0000-4000-8000-000000000023'
+);
+insert into public.category_tech_mappings(
+  id, tenant_id, category_id, technical_family, template_id, status
+) values (
+  'a1760000-0000-4000-8000-000000000027',
+  'a1760000-0000-4000-8000-000000000001',
+  'a1760000-0000-4000-8000-000000000024',
+  'qa_tire', 'a1760000-0000-4000-8000-000000000025', 'active'
+);
+update public.products
+   set category_id = 'a1760000-0000-4000-8000-000000000024'
+ where id = 'a1760000-0000-4000-8000-000000000021';
 
 insert into public.assistant_threads(
   id, tenant_id, actor_user_id, state, title,

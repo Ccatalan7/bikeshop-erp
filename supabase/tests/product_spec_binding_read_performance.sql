@@ -48,8 +48,14 @@ insert into public.spec_facts(tenant_id,subject_type,subject_id,spec_definition_
  ('99ba0000-0000-4000-8000-000000000001','product','99ba0000-0000-4000-8000-000000000024','99ba0000-0000-4000-8000-000000000031',666,'catalog'),
  ('99ba0000-0000-4000-8000-000000000002','product','99ba0000-0000-4000-8000-000000000025','99ba0000-0000-4000-8000-000000000031',333,'catalog'),
  ('99ba0000-0000-4000-8000-000000000001','product','99ba0000-0000-4000-8000-000000000021','99ba0000-0000-4000-8000-000000000032',888,'catalog');
+-- A fact with a scope belongs to a component profile since 20260914213000
+-- (spec_member_fact_guard). This suite only proves that inference ignores any
+-- scoped fact, so it builds one without its profile, with triggers off for
+-- that statement alone. R-34, 2026-12-07.
+set local session_replication_role = replica;
 insert into public.spec_facts(tenant_id,subject_type,subject_scope,subject_id,spec_definition_id,value_number,source) values
  ('99ba0000-0000-4000-8000-000000000001','product','synthetic-scope','99ba0000-0000-4000-8000-000000000021','99ba0000-0000-4000-8000-000000000031',444,'catalog');
+set local session_replication_role = origin;
 
 create function pg_temp.perf_predicates(q text) returns jsonb language sql as $$
  select public.assistant_infer_technical_predicates_internal_v1('99ba0000-0000-4000-8000-000000000001',q)->'predicates'
@@ -64,6 +70,12 @@ select is(pg_temp.perf_predicates('Perfmeasure 666'),'[]'::jsonb,'unbound produc
 select is(pg_temp.perf_predicates('Perfmeasure 333'),'[]'::jsonb,'another tenant cannot widen inferred numeric range');
 select is(pg_temp.perf_predicates('Perfmeasure 888'),'[]'::jsonb,'same-key tenant definition outside template cannot widen range');
 select is(pg_temp.perf_predicates('Perfmeasure 444'),'[]'::jsonb,'scoped observation cannot become an unscoped product fact');
+-- The scoped fact without its profile only exists for the check above: it
+-- leaves before the product's deferred checks run, which would refuse it.
+set local session_replication_role = replica;
+delete from public.spec_facts
+ where subject_id='99ba0000-0000-4000-8000-000000000021' and subject_scope='synthetic-scope';
+set local session_replication_role = origin;
 
 -- Simulate unavailable historical metadata only inside this rollback fixture.
 set constraints all immediate;
@@ -83,7 +95,8 @@ update public.spec_definitions set is_filterable=false where id='99ba0000-0000-4
 select is(pg_temp.perf_predicates('Perfmeasure 10'),'[]'::jsonb,'non-filterable shadow still makes the assigned key ambiguous');
 delete from public.spec_template_fields where template_id='99ba0000-0000-4000-8000-000000000041' and spec_definition_id='99ba0000-0000-4000-8000-000000000032';
 select is(pg_temp.perf_predicates('Perfmeasure 10')->0->'values','[10]'::jsonb,'removing metadata ambiguity restores the assigned observation');
-select is((select count(*)::integer from public.spec_facts where tenant_id in ('99ba0000-0000-4000-8000-000000000001','99ba0000-0000-4000-8000-000000000002')),7,'inference preserved every active and unassigned observation');
+-- Six: the scoped fact left on purpose after its own check (R-34).
+select is((select count(*)::integer from public.spec_facts where tenant_id in ('99ba0000-0000-4000-8000-000000000001','99ba0000-0000-4000-8000-000000000002')),6,'inference preserved every active and unassigned observation');
 select ok(not has_function_privilege('authenticated','public.assistant_infer_technical_predicates_internal_v1(uuid,text)','execute') and not has_function_privilege('anon','public.assistant_infer_technical_predicates_internal_v1(uuid,text)','execute'),'private tenant-parameterized reader remains inaccessible to clients');
 select * from finish();
 rollback;

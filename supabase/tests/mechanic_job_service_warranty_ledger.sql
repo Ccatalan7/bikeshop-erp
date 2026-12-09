@@ -1646,8 +1646,13 @@ select throws_ok(
   begin
     select invoice_id into v_invoice_id from public.mechanic_jobs
     where id = '99773000-0000-4000-8000-000000000050';
+    -- A legacy mirror (paid with no live payment) predates the payment
+    -- guards; it is built with them off, as in production's old rows
+    -- (R-34, 2026-12-07).
+    alter table public.sales_payments disable trigger user;
     update public.sales_payments set deleted_at = clock_timestamp()
     where invoice_id = v_invoice_id and deleted_at is null;
+    alter table public.sales_payments enable trigger user;
     perform set_config('app.syncing_job_to_invoice', 'true', true);
     update public.sales_invoices set status = 'paid', paid_amount = 0
     where id = v_invoice_id;
@@ -1671,8 +1676,13 @@ select throws_ok(
   begin
     select invoice_id into v_invoice_id from public.mechanic_jobs
     where id = '99773000-0000-4000-8000-000000000050';
+    -- A legacy mirror (paid with no live payment) predates the payment
+    -- guards; it is built with them off, as in production's old rows
+    -- (R-34, 2026-12-07).
+    alter table public.sales_payments disable trigger user;
     update public.sales_payments set deleted_at = clock_timestamp()
     where invoice_id = v_invoice_id and deleted_at is null;
+    alter table public.sales_payments enable trigger user;
     perform set_config('app.syncing_job_to_invoice', 'true', true);
     update public.sales_invoices set status = 'confirmed', paid_amount = 1
     where id = v_invoice_id;
@@ -1696,8 +1706,13 @@ select throws_ok(
   begin
     select invoice_id into v_invoice_id from public.mechanic_jobs
     where id = '99773000-0000-4000-8000-000000000050';
+    -- A legacy mirror (paid with no live payment) predates the payment
+    -- guards; it is built with them off, as in production's old rows
+    -- (R-34, 2026-12-07).
+    alter table public.sales_payments disable trigger user;
     update public.sales_payments set deleted_at = clock_timestamp()
     where invoice_id = v_invoice_id and deleted_at is null;
+    alter table public.sales_payments enable trigger user;
     perform set_config('app.syncing_job_to_invoice', 'true', true);
     update public.sales_invoices set status = 'paid', paid_amount = 0
     where id = v_invoice_id;

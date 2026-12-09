@@ -974,10 +974,12 @@ select ok(
      )),
   'y corren como definer con su search_path fijo'
 );
+-- La llave de la operación (13.ª, por defecto null) llegó con 20260830040000:
+-- un cliente que se recupera no anota dos veces (R-34, 2026-12-07).
 select has_function(
   'public', 'record_supplier_need_portal_search_v1',
   array['uuid', 'uuid', 'text', 'text', 'text', 'jsonb', 'jsonb', 'jsonb',
-        'bigint', 'bigint', 'uuid', 'text'],
+        'bigint', 'bigint', 'uuid', 'text', 'text'],
   'el recibo del portal recibe la estampa capturada'
 );
 select has_function(

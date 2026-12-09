@@ -653,14 +653,19 @@ suelta en su propio `dispose`, cuando la ruta ya se fue), y una prueba de
 contrato que falle si una función suelta un controlador después de
 `showDialog`. Un bloque propio, módulo por módulo, con la suite completa.
 
-**R-30 · Cinco suites de facturas no pasan en ninguna parte (2026-12-07).**
+**R-30 · Suites de facturas, stock, compras y líneas que no pasaban en ninguna parte (2026-12-07).**
 Medido al probar B5.3. Fallan igual con o sin el cambio, en la copia de la
 forma de producción y en la base local:
 - `invoice_inventory_edit_integrity` (22 errores de 24);
 - `posted_document_journal_evidence` (9 de 14);
 - `posted_invoice_purge_authorization`;
 - `restore_backup_replay_reposts_invoice`;
-- `invoice_payment_trace_upsert_context`.
+- `invoice_payment_trace_upsert_context`;
+- `purchase_receipt_client_compatibility` y `payment_status_inventory_trace`
+  (la misma guardia, medido al probar B6.4);
+- `mechanic_job_sale_collection`, por otra causa: su producto registra la
+  clasificación de impuesto con un actor que no existe
+  (`product_tax_classification_events_actor_id_fkey`).
 
 Raíz:
 - siembran compras o gastos con un proveedor que no resuelve como
@@ -669,16 +674,546 @@ Raíz:
   missing or outside tenant») rechaza su asiento;
 - además, dos leen `vault.secrets`, que la copia no trae.
 
+Sólo en la copia, también con y sin el cambio (medido al probar B6.1 y
+B6.4): `restore_workshop_graph` (lee `vault.secrets`; 136 errores) y
+`supplier_order_morning_send` (la copia no trae los feriados).
+
 El primer error aborta la transacción y arrastra el resto de la suite. Son
 datos de prueba anteriores a la guardia, no una falla del código. Mientras
 estén así, esas suites no cuidan nada: un cambio en la factura que rompa la
 edición, la purga o la reposición no lo nota ninguna prueba.
 
-Arreglo: que cada suite siembre su proveedor como contraparte (como las de
-`journal_provenance_*`) y no dependa de `vault.secrets`. Un bloque propio,
-sin horario: sólo toca pruebas.
+Arreglado el 2026-12-07 (sólo pruebas, salvo una función), cada una con su
+causa:
+- las cinco de compras siembran su proveedor y lo nombran en la compra
+  (`supplier_id`): el disparador del proveedor crea su contraparte, como en
+  producción, y la guardia de procedencia ya no rechaza el asiento;
+- las que leen `vault.secrets` corren porque la copia lo trae (R-31);
+- `mechanic_job_sale_collection` tenía una causa en producción: crear un
+  taller dejaba el resto de la transacción actuando como el taller
+  (`seed_payment_methods_for_tenant` fija `request.jwt.claim.sub` y no lo
+  devolvía), así que `auth.uid()` respondía un usuario que no existe. Lo
+  arregla `20261207235000_tenant_seed_restores_the_caller.sql` (desplegada el
+  2026-12-08), con su prueba `tenant_seed_restores_the_caller`. Debajo
+  aparecieron dos datos de prueba viejos: «pagada en parte» ya no es un
+  `paid_amount` escrito a mano sino un pago, y el trabajo del otro taller
+  se siembra sin nadie actuando;
+- `restore_backup_replay_reposts_invoice` describía el motor antiguo con la
+  marca `app.allow_posted_document_purge`, que dejó de abrir la guardia el
+  2026-09-30 (cualquier rol podía fijarla). B dice ahora eso, y C pide la
+  autorización de un solo uso antes de borrar;
+- `supplier_order_morning_send` pasa cuando la copia traiga los feriados:
+  la próxima plantilla, que se rehace sola tras el despliegue del 2026-12-08.
+
+Probado en la copia: las ocho y la recuperación pasan enteras. Se cierra
+cuando la plantilla nueva confirme la de los feriados.
+
+Corriendo una tanda amplia del taller y las compras aparecieron cuatro más
+que tampoco cuidaban nada, con causas del mismo tipo, y pasan enteras:
+- `save_mechanic_job_lines` (152; moría en la 109, con 84 errores): su
+  factura confirmada no traía la línea del trabajo, y vincular una factura
+  trae sus líneas al trabajo (desde 20261001200000), así que lo dejaba sin
+  ninguna;
+- `purchase_receipt_discrepancy_resolutions` (56) y
+  `purchase_receipt_gradual_enforcement` (22): compras sin proveedor;
+- `purchase_receipt_shadow_observation` (13): además, su perfil salía de los
+  metadatos del usuario, que ya no dan autoridad; ahora se escribe.
+
+`posted_invoice_purge_role_guard_local` reproduce el defecto que se cerró el
+2026-09-30 y no puede pasar después del arreglo: queda donde está porque la
+migración de su arreglo la cita como prueba del hallazgo, y lo que cuida lo
+cuida `posted_invoice_purge_authorization`. Su rojo es esperado.
+
+Al correr todas las de respaldos aparecieron tres más que fallan igual con y
+sin cambios (2026-12-07), las tres del camino antiguo de restauración:
+`restore_backup_missing_images` (la copia no trae los buckets de Storage, que
+son filas), `restore_backup_legacy_columns` (su aserto 4 espera
+`missing_required` y recibe nada) y `restore_diff_plan_local` («Unsupported
+dependent relation»). La app ya no llama ese camino; quedan para su bloque.
+
+**R-31 · Recuperar un trabajo desde un respaldo se negaba desde el
+2026-12-04 (2026-12-07).** `restore_workshop_graph` escribe 40 tablas y sólo
+corre los efectos revisados: un validador anotado `keep` con la huella de su
+función, o un disparador con la cláusula `WHEN (NOT
+workshop_restore_effect_suppressed(…))`, que la recuperación apaga mientras
+escribe. Cualquier otro disparador de INSERT la hace negarse antes de
+escribir nada.
+
+Medido en producción: 15 disparadores de INSERT en 8 de esas tablas no los
+había revisado nadie, y la recuperación se negaba en clientes, estados,
+trabajos, sus bicis, tareas, creaciones, entregas, cambios de estado y tareas
+inteligentes:
+- `table_changes_broadcast_insert` en seis tablas (los avisos en vivo, 2026-12-04);
+- `work_wake_insert` en tres (la pasada única, 2026-12-04);
+- el saludo por defecto y la guardia de duplicados de clientes;
+- la etapa por defecto de un estado (B0.1) y, de un cambio de estado, la
+  etapa congelada (B4.1), la puerta contable (B5.1) y el aviso al reabrir
+  (B4.2): cuatro de este mismo día.
+
+Raíz: la única prueba que lo cuidaba no corría en ninguna parte. La copia de
+la forma de producción no traía `vault.secrets`, que la suite lee para no
+correr en producción, y la base local va atrasada. Además, registrar un
+efecto pedía dos cambios, la cláusula y una fila en una lista central, y
+deshacer un bloque dejaba una fila huérfana que también hacía fallar la
+recuperación.
+
+Arreglo (`20261207230000_workshop_recovery_reviews_every_effect.sql`,
+desplegada el 2026-12-08 con su relectura):
+- la cláusula es la revisión: un disparador que la lleva queda revisado sin
+  fila en la lista;
+- la cláusula puede cerrar una condición que el disparador ya tenía (`… AND
+  (NOT …)`), pero no puede ir dentro de un OR;
+- los 14 efectos la llevan, y la etapa por defecto de un estado corre (`keep`),
+  porque un respaldo de antes de B0.1 no trae etapa;
+- la copia trae `vault.secrets` y aplica sus reemplazos en cada corrida, no
+  sólo al crear la plantilla;
+- `workshop_recovery_reviews_every_effect` corre en toda copia de
+  `test_production_shape.sh`, pida lo que pida: un disparador nuevo sin
+  revisar falla ahí, antes de producción, con el arreglo en el mensaje.
+
+Probado en la copia: la recuperación 24 de 24 (tenía 7 fallas), la suite
+nueva 14 de 14, y R-31 solo y su reverso.
+
+**R-32 · El respaldo del taller no guardaba las aprobaciones, lo no aceptado
+ni el comprobante de entrega (2026-12-07).** Medido: `workshop_backup_scope_internal()` captura 71 tablas
+y ninguna de las 8 que apuntan a trabajos o bicis fuera del contrato de la
+recuperación. Dos son de este mismo día: `mechanic_job_approvals` (B1.1, el
+sí del cliente como hecho) y `mechanic_job_declined_items` (B3.1). Desde
+B1.3, el sí vive en esa tabla: un trabajo restaurado desde un respaldo
+volvería sin su aprobación, y sus líneas, como «por aprobar». Las otras seis
+(`chat_review_actions`, `customer_portal_claim_codes`,
+`mechanic_job_delivery_documents`, `smart_purchase_list`, `wheel_builds`,
+`workshop_line_identity_backfill_rows`) hay que mirarlas una por una: algunas
+quedaron fuera a propósito.
+
+Alcance real: es el respaldo de la app («Crear respaldo» / «Restaurar
+respaldo», `database_backups`), cuyo último uso en Viñabike fue el
+2025-12-09. El respaldo completo cifrado de cada 3 días
+(`database-backup.yml`, memoria del 2026-11-01) es un `pg_dump` de todo y sí
+las guarda.
+
+Arreglo (`20261207233000_workshop_backup_keeps_approvals.sql`, desplegada
+el 2026-12-08, después de R-31): las dos entran al alcance del respaldo y vuelven
+como miembros de su trabajo, la aprobación antes de la línea que la nombra;
+sus efectos quedan apagados durante la recuperación (los de B6.4 llevan la
+cláusula), así que la nota de la bici vuelve con la memoria y no se escribe
+dos veces, y una línea no aceptada sólo puede apuntar a una bici del mismo
+taller. Probado en la copia: `restore_workshop_graph` siembra una aprobación
+y una línea no aceptada, pierde el trabajo y las recupera byte a byte (24 de
+24). El camino antiguo (`restore_backup`) conserva su lista, como con las
+copias de fotos: la app no lo llama.
+
+De las otras seis, medidas el mismo día, entra también
+`mechanic_job_delivery_documents` (73 filas: el comprobante de entrega y la
+garantía que el cliente se llevó), después de su entrega. Las demás quedan
+fuera a sabiendas: `smart_purchase_list` (1.783, la lista de compras, que se
+rehace), `customer_portal_claim_codes` (189, códigos que vencen),
+`chat_review_actions` (8, propuestas del asistente),
+`workshop_line_identity_backfill_rows` (1.434, el registro de un relleno
+único) y `wheel_builds` (vacía).
+
+**R-33 · La suite de endurecimiento de permisos dejó de ser guardia
+(2026-12-07).** `auth_tenant_provisioning_hardening` pasa 361 de 364 en la
+copia, con y sin los cambios del día: sus tres asertos de permisos de las
+funciones con privilegios no se cumplen desde hace semanas, así que una
+función nueva mal expuesta ya no la nota nadie. Revisado a mano el mismo
+día: lo que fallan son versiones nuevas de la tienda pública que la lista
+permitida no nombra, funciones de disparador con permiso de ejecución por
+defecto (Postgres no deja llamarlas fuera de un disparador) y funciones que
+mencionan los claims del token; ninguna de las revisadas entrega datos sin
+un taller o una autorización. Arreglo: revisar cada una, quitar el permiso
+que sobra y poner la lista al día, para que la suite vuelva a pasar y a
+cuidar. Un bloque propio, sin horario: son permisos, no comportamiento.
+
+Medido el mismo día en producción, con la lista exacta: 37 funciones con
+privilegios que `anon` puede ejecutar fuera de la lista permitida (casi
+todas de la tienda pública: v2 de facetas y búsqueda, cotizaciones por
+token, devoluciones, comprobantes del taller) y 8 funciones de disparador
+ejecutables. Las tres que no son de la tienda se protegen por dentro: la
+búsqueda de compras del asistente pide su capacidad, la de búsquedas en
+portales de proveedor pide un taller, y la envoltura de herramientas sólo
+arma un JSON con sus argumentos. Otras suites marcan lo mismo, también sin
+exposición:
+- `anon` tiene SELECT sobre la vista `products_with_sets`, que trae costo y
+  proveedor; la vista es `security_invoker` y `anon` no puede leer
+  `products`, así que la lectura se niega (probado como `anon`);
+- `assistant_preferences` tiene RLS sin forzar, que sólo deja pasar al
+  dueño de la tabla;
+- `service_role` puede ejecutar dos funciones que las suites quieren sólo
+  para el dueño o para el JWT del usuario.
+
+**R-34 · Un cuarto de las suites de la base no pasa en la copia (2026-12-07).**
+Medido corriendo las 410 de `supabase/tests` en la forma de producción, con
+y sin las seis migraciones de esa noche: 307 pasan y 103 fallan igual en las
+dos corridas (sólo una cambia, con un error menos). Ninguna falla es de los
+cambios del día; todas son anteriores, y mientras fallen no cuidan nada:
+- 32 de fichas técnicas (`product_spec_*`, transmisión, cadena, neumático);
+- 12 de proveedores y abastecimiento, 7 de compras, 8 de gastos;
+- 10 de mensajería y Meta, 5 del asistente, 7 de pedidos web;
+- 4 del camino antiguo de respaldos, 3 de adjuntos privados, 2 del sitio;
+- 13 sueltas, cuatro del taller que van primero:
+  `mechanic_job_service_warranty_ledger` (153 bien, 3 mal),
+  `workshop_command_outbox` (25 bien, 6 mal), `part_change_rear_cogs`
+  (58 bien, 3 mal) y `realtime_broadcast_notifications`.
+
+Avance del mismo día, las del taller primero (pasan enteras en la copia):
+- `mechanic_job_service_warranty_ledger` (156): su factura «pagada sin pago»
+  se armaba anulando el pago con un `update`, que la guardia de pagos ya no
+  deja; ese estado sólo existe en filas antiguas y se arma con la guardia
+  apagada para esa sentencia;
+- `part_change_rear_cogs` (61): la misma factura confirmada sin las líneas
+  del trabajo que en `save_mechanic_job_lines`; ahora se arma desde ellas;
+- `workshop_command_outbox` (sus 6 asertos), las de adjuntos privados y la de
+  fotos del respaldo: la copia no traía los buckets de Storage
+  (`storage.buckets`, diez filas sin dueño); los trae como catálogo global;
+- `realtime_broadcast_notifications` (13) y `financial_projection_realtime`
+  (16): la copia no traía `realtime`; ahora trae su tabla y su `send` como
+  en producción, y al crear la plantilla lee las cinco políticas de quién
+  lee qué tema. La segunda además esperaba un solo disparador de
+  invalidación por tabla, y `purchase_invoices` lo tiene partido en tres
+  desde 20260808210000; ahora mira que juntos cubran las tres operaciones.
+
+- las de fichas técnicas: la copia no traía el catálogo compartido de
+  fichas (definiciones, plantillas, sus campos y valores; ninguno es de un
+  taller), que siembran las migraciones; ahora lo trae como las palabras
+  del buscador. Con una plantilla nueva, el mismo día: de las 35
+  `product_spec_*`, 17 pasan enteras y 18 siguen fallando por causas
+  propias, que quedan para su bloque;
+- siete de compras, enteras: `payment_integrity_guards` (8),
+  `purchase_credit_note_kernel` (45), `purchase_goods_receipt_kernel` (34),
+  `purchase_supplier_return_kernel` (41),
+  `audited_purchase_payment_corrections` (54),
+  `credit_balance_cash_settlement` (46) y
+  `purchase_invoice_list_read_model` (15). Todas armaban compras sin
+  proveedor. Además:
+  - la nota de crédito y el reembolso de prueba escriben su asiento antes
+    del documento, como los kernels, pero su operación no traía el
+    `purchase_invoice_id` del contexto, que es por donde la guardia
+    encuentra al proveedor en ese momento;
+  - el perfil del usuario salía de los metadatos;
+  - el proveedor del otro taller se creaba con la identidad de alguien que
+    no es miembro de ese taller;
+  - `purchase_invoice_list_read_model` nació roja (2026-07-24): pedía 16
+    asertos y tiene 15, y esperaba el estado `closedWithDifference`, que la
+    vista nunca devolvió. La vista devuelve `closed_with_difference`, que es
+    lo que lee la app.
+
+La plantilla nueva del mismo día (sin `--reuse`) confirmó lo que la copia
+ahora trae: pasan enteras `supplier_order_morning_send` (61, los feriados),
+`workshop_command_outbox`, las tres de adjuntos y fotos, las dos de
+`realtime` y la suite fija de la recuperación.
+
+Las causas vistas en R-30 se repiten: datos de prueba anteriores a una regla
+que hoy los rechaza (compras sin proveedor, un perfil sacado de metadatos),
+algo que la copia no trae (filas de Storage), o una marca de sesión que dejó
+de valer. Arreglo: por familias, en bloques sin horario (sólo pruebas),
+cada uno con su causa en el mensaje; la tanda completa se vuelve a medir al
+cerrar cada bloque con `scripts/db/test_production_shape.sh --reuse
+supabase/tests/*.sql`.
+
+Segunda tanda del mismo día, gastos, nómina y pedidos web (pasan enteras):
+- `expense_accounting_operation_trace` (31),
+  `expense_journal_rpc_hardening_finalization` (47) y
+  `expense_journal_rpc_tenant_scope` (44): borraban los medios de pago del
+  taller nuevo, y desde el 2026-08-15 cada taller nace con un terminal de
+  tarjeta cuyas condiciones los apuntan; ahora el terminal se borra antes,
+  con las llaves revisadas;
+- `payroll_statement_reconciliation` (162): comparaba `entry_date`, que es
+  una fecha, con un `timestamptz`; sólo calzaba en una sesión con hora de
+  Chile, y la de producción es UTC;
+- `sales_credit_note_deleted_product` (6), `online_order_tax_classification`
+  (34) y `product_tax_classification_rollout` (24): encender o apagar un
+  disparador de productos choca con la revisión diferida de la ficha
+  (`product_spec_identity_constraint`) que deja pendiente cada producto
+  insertado; la revisión se corre ahí y se vuelve a diferir;
+- `online_order_official_document_ledger` (35) y
+  `online_order_voucher_fiscal_evidence` (44): sus líneas de pedido no
+  tenían producto, y desde el 2026-07-18 la reserva de stock lo exige. La
+  segunda además pedía 42 asertos y tiene 44 desde el 2026-10-13;
+- `online_order_correction_workflow` (51): armaba el pedido ya entregado y
+  después le agregaba líneas, que un pedido entregado rechaza; ahora entra
+  abierto, recibe sus líneas y se entrega, y la corrección manda la versión
+  que leyó;
+- `mercadopago_preference_lifecycle` (28): leía la fila única del
+  programador, que es un dato (producción la encendió con su secreto);
+  ahora mira el valor por defecto de la columna, que es lo que recibe una
+  instalación nueva;
+- `storefront_sales_contact` no era una prueba: lee la configuración real
+  de Viñabike, que ninguna copia sin datos tiene. Pasó a
+  `supabase/manual_checks/diagnostics/storefront_sales_contact.sql`, de sólo
+  lectura (sus seis condiciones dan `t` en producción);
+- `supplier_relationship_foundation` corre ahora entera (346 de 358; antes
+  moría en la 38 con 558 errores). Su prueba de dos sesiones abre una
+  segunda conexión con `dblink`, que exige una contraseña usada, y la copia
+  entra por socket sin ella: esa sección (17 asertos) se salta en la copia
+  y lo dice, y corre donde hay TCP. El reemplazo de `vault` de la copia
+  dejaba leer los secretos a cualquiera; ahora, como en producción, sólo
+  `service_role`.
+
+  De las 12 que quedan, 11 son del camino antiguo de restauración en el
+  mismo lugar (`restore_backup`, que la app ya no llama): cuatro
+  disparadores de UPDATE de `purchase_invoices` nacieron después de su
+  guardia de rehidratación y no la consultan (los dos de resolución de
+  proveedor, 2026-08-12; el aviso en vivo y la pasada única, 2026-12-04).
+  Restaurar ahí una compra revierte su entrada de stock y rehace su asiento.
+  Queda con ese camino. La otra (331) es de permisos: R-33.
+
+El corredor de la copia tenía su propio defecto: con `pipefail`, el
+`head -40` que muestra los detalles de una suite fallida cerraba la tubería
+y terminaba toda la corrida, sin correr las siguientes ni decirlo. Lo gatilló
+el `realtime` nuevo, cuyos avisos llenan esos detalles. Ahora lee hasta el
+final y deja fuera los avisos.
+
+`expense_category_account_delete_semantics` no era una prueba vieja: estaba
+roja porque producción nunca recibió su arreglo. Es R-35.
+
+Una copia nueva del mismo día, con todo lo que la copia ahora trae, corrió
+las 73 que seguían rojas: 21 pasan enteras sin tocar la prueba (mensajería y
+Meta, seis; fichas, once entre `product_spec_*`, transmisión y neumático;
+los dos kernels de ranking de compras; la de almacenamiento de Android; y el
+registro de uso de la investigación del asistente). Quedan 51, que siguen
+por familias.
+
+Tercera tanda, el mismo día:
+- la copia trae `pg_cron` (sus dos tablas, `schedule` y `unschedule`) con
+  las 23 tareas de producción, que llaman funciones y no llevan
+  credenciales; se arma con la plantilla, porque una copia de una plantilla
+  vieja con `cron` vacío haría fallar a `catalog_search_documents`, que mira
+  si una tarea existe. Pasan `database_strain_alert` (25) y
+  `catalog_search_documents` sigue en 23;
+- tres filas únicas que siembran sus migraciones no existen en una copia sin
+  datos, y producción ya las cambió: `transactional_email_delivery_activation`
+  (32) y `meta_channel_sweep` (37) las siembran como su migración cuando
+  faltan;
+  la de Mercado Pago mira el valor por defecto;
+- `conversation_read_signal` (12) y `meta_channel_sweep` leían el cuerpo de
+  `pg_net` como `bytea`; en producción es `jsonb`;
+- `ai_assistant_general_operational_reads` (42): la proyección de riesgo de
+  inventario ganó tres campos con el asistente de compras (2026-08-24);
+- `ai_assistant_filtered_operational_reads` (27, con R-30): una tarea se
+  asignaba a alguien sin perfil en el taller, que la bandeja de trabajo ya
+  no acepta;
+- `supply_request_category_provenance` (35): exigía que la revisión de una
+  necesidad no guardara su familia, y `20260829160000` la guarda a propósito
+  (la estampa el servidor); el aserto mira ahora eso;
+- `website_versions_keep_menus` (15): suponía que crear una tienda siembra
+  su menú, y `handle_new_tenant` ya no llama a `seed_website_pages`; la
+  prueba lo siembra con esa función;
+- `supplier_product_aliases_and_sku_reservations` pasa 47 de 51 (con R-30):
+  sembraba los dos talleres con la identidad de un miembro de uno; quedan
+  cuatro de resolución de alias, para la familia de proveedores;
+- `online_order_shipment_receipt` (39): el plan de cuentas de un taller nuevo
+  no trae la 6402 de transporte (Viñabike creó la suya el 2026-05-19); la
+  prueba la siembra.
+
+El corredor también expande los `\ir` de una suite antes de mandarla al
+contenedor, donde esos archivos no existen, y cuenta el `error:` en
+minúscula de `psql`, con el que fallaba cada inclusión sin que nada lo
+viera: 21 suites de fichas dependían de eso. Medido en una copia nueva: 11
+que estaban rojas pasan enteras (entre ellas `row_value_conditions`, 216;
+`row_cardinality`, 121; `grouped_cardinality`, 78) y las seis que ya
+pasaban siguen igual. La copia trae además `product_spec_references`, las
+11 referencias de fabricante que una ficha puede citar: con ellas pasa
+`product_spec_template_binding` (73).
+
+Revisión de conjunto antes de la noche, en una copia nueva con las ocho
+migraciones y sus relecturas aplicadas: de las 54 suites tocadas ese día,
+49 pasan enteras; las otras cinco son las tres de recibos de lectura, la de
+alias de proveedor y la del camino antiguo de restauración.
+
+Cuarta tanda (2026-12-07 y 2026-12-08, sólo pruebas), 21 suites que pasan
+enteras en la copia con las migraciones de esa noche:
+- `chat_review_shadow` (21): su plazo de prueba era una fecha fija
+  (`2026-12-03 10:00`) que quedó en el pasado, y la base liquida esa
+  propuesta como vencida. Ahora se calcula al correr, dos días adelante en
+  hora de Chile;
+- las de recibos de lectura (`product_spec_research_snapshot`, 36;
+  `product_spec_research_snapshot_boundary`, 71;
+  `product_spec_legacy_boundary`, 32): el recibo colgaba de un hecho que no es
+  lectura del nombre, y desde `20260831290000` sólo cuelga de una (los 1.707
+  recibos de producción lo hacen). La tercera ordena además la proyección que
+  compara: `results_eq` sin `order by` dependía del orden físico;
+- `supplier_product_aliases_and_sku_reservations` (51): sus cuatro de
+  resolución le pedían al resolutor de un solo destino, que `20260812040000`
+  retiró a propósito (un alias viejo no prueba si la compra era un pack o un
+  compuesto); hoy no responde nada y resuelve
+  `resolve_supplier_variant_resolution`, que tiene su suite;
+- `drivetrain_spec_templates_and_mappings` (10): pedía campos obligatorios;
+  desde el contrato de fichas (`20260906070000`) una plantilla dice para qué
+  es cada campo en `form_contract.roles`, y ninguno de los 1.399 campos
+  compartidos de producción es obligatorio. El pedalier responde con sus ejes
+  de compatibilidad desde `20260820220000`;
+- el validador devuelve además notas que no bloquean («falta confirmar este
+  dato», `blocking: false`): en `chain_connector_spec_contract` (45) y
+  `product_spec_legacy_boundary`, válido es «nada que bloquee». El ancho
+  montado de un pasador dejó de esconderse con el catálogo revisado del
+  2026-09-16 (`20260916080000`), que le puso una ayuda;
+- `product_spec_store_words` (14) nació roja el 2026-10-01: comparaba las
+  velocidades, que el editor ya llamaba «Velocidades» desde
+  `20260916180000`; la promesa (la palabra de la tienda no pisa la del
+  editor) se prueba con «Eslabones» y «Largo»;
+- la ficha activa manda: una lectura del nombre (`spec_name_reading_evidence`,
+  78) y el asistente (`ai_supply_request_draft_batch`, 33;
+  `ai_assistant_read_tools`, 88 de 89) juzgan un campo sólo dentro de la
+  plantilla que nombra el mapeo de la categoría del producto (los 45 mapeos
+  de producción nombran la suya), y la plantilla compartida de cámaras trae
+  el aro como dato retirado. Además, las opciones de un campo salen de
+  `allowed_values`, que en producción siempre nombra sus valores;
+- `spec_facts` es la ficha: tres suites sembraban el espejo
+  `product_spec_values`, que el buscador no lee desde `20260821250000`;
+- una ficha sale del mapeo de la categoría propia, nunca del padre:
+  `supply_need_family_resolution_b1` (85) suponía herencia. En producción 45
+  de las 141 categorías hijas tienen el suyo, y las tres sin mapeo con padre
+  mapeado no tienen productos activos. La misma prueba arma una ficha
+  retirada que un mapeo nombra, estado que la guardia ya no deja nacer, con
+  los disparadores apagados para esa sentencia;
+- `product_spec_binding_read_performance` (17): un hecho con alcance de
+  componente necesita su perfil (`20260914213000`); la prueba lo arma sin
+  perfil para su aserto y lo saca antes de la revisión diferida;
+- `customer_quotes_foundation` (71): desde la regla del dueño del
+  2026-11-03, un agotado sólo se cotiza si su ficha o su marca lo dicen; la
+  válvula de prueba lo dice en su ficha, y el límite diario se prueba con el
+  neumático a pedido, porque el de stock ya quedó apartado por un pedido;
+- `supplier_catalog_feed` (54) y `website_instagram_media` (27): la fila única
+  de su programador no existe en una copia sin datos y se siembra como su
+  migración; la segunda leía el cuerpo de `pg_net` como `bytea`;
+- `supply_need_edit_modes` (65): la firma de 13 argumentos del recibo del
+  portal;
+- `ai_assistant_read_tools`: la lista de atención cuenta los trabajos con la
+  regla de «Trabajos activos» desde el 2026-12-06, y un trabajo terminado sin
+  entregar ni pagar sigue activo; el sobre ganó `totalMatches`, y la búsqueda
+  de compras se llama con su período, como lo hace el asistente. Le queda un
+  aserto de permisos, que es R-33.
+
+Al correrlas apareció R-38, un defecto real. Y el corredor tenía otro: la
+plantilla de `--reuse` sólo se rehacía cuando producción tenía otra
+migración, así que lo que el script aprendió a traer esa mañana no llegaba
+a ninguna copia reutilizada. Ahora lleva la huella del script.
+
+Tanda completa después del despliegue del 2026-12-08, en una plantilla nueva
+de la forma de producción: 395 de 410 pasan (el 2026-12-07 en la mañana,
+307). Tres que el domingo pasaban fallaron, y ninguna por las migraciones:
+- `table_changes_since` (14): el domingo la copia no traía `realtime` y la
+  suite creaba una tabla simple; ahora la trae particionada por día y la
+  suite abre su día, como `table_changes_broadcast`. Además, crear los
+  talleres de prueba emite sus propios avisos de estados, que la suite
+  borra antes de contar lo suyo;
+- `related_and_fits_read_what_they_need` (30): con el catálogo compartido en
+  la copia, el planificador leía de una pasada la tabla chica de la prueba
+  (626 filas para un neumático). En producción un neumático real lee 134 de
+  7.867 hechos: el arreglo del 2026-12-04 se mantiene. El relleno pasó de 300
+  a 3.000 neumáticos, del tamaño real;
+- `smart_task_work_tray_kernel` (176): sola pasa entera; en la tanda le faltó
+  un aserto, con la máquina cargada.
+
+Quedan 12, cada una con su dueño: permisos (R-33) en
+`ai_assistant_read_tools`, `auth_tenant_provisioning_hardening`,
+`products_with_sets_schema_stability` y una de
+`supplier_relationship_foundation`; el camino antiguo de restauración en las
+otras 11 de esa suite, `restore_backup_legacy_columns`,
+`restore_backup_missing_images`, `restore_diff_plan_local` y
+`posted_invoice_purge_role_guard_local`; la migración nunca desplegada de
+Google (R-37) en `google_oauth_tenant_scope`; y una sola cada una
+`ai_assistant_runtime_ledger`, `messaging_context_projection` y
+`supplier_need_portal_adapter_kernel`, que siguen por familias.
+
+**R-35 · Una llave con taller borraba el taller (2026-12-07).** Dos llaves
+compuestas `(tenant_id, x) → (tenant_id, id)` estaban como `ON DELETE SET
+NULL` sin lista de columnas, en tablas donde `tenant_id` admite nulo: al
+borrar la fila apuntada, Postgres anulaba también el taller.
+- `expense_categories` → `accounts`: pasó. El 2026-04-01 se borró la cuenta
+  por defecto de «Gastos Varios» y la categoría quedó sin taller, invisible
+  para todos, con 18 gastos de enero a marzo; el 2026-08-12 el taller creó
+  otra igual. `20260728013000` lo arreglaba y nunca se desplegó.
+- `mechanic_jobs` → `job_statuses`: borrar un estado propio con trabajos les
+  quitaba el taller. No ha pasado (0 de 686) sólo porque una guardia de los
+  trabajos rechaza ese cambio («Workshop entity tenant is required»).
+
+Arreglo (`20261207237000_tenant_keys_never_clear_the_tenant.sql`, desplegada
+el 2026-12-08 con las otras ocho): la categoría suelta sólo su cuenta (`SET
+NULL (default_account_id)`), un estado con trabajos no se borra
+(`NO ACTION`, igual que hoy pero por su llave), y una categoría nueva o
+cambiada no puede quedar sin taller (`CHECK … NOT VALID`). Nada que se vea
+cambia. `tenant_keys_never_clear_the_tenant` mira además que ninguna llave
+compuesta con el taller lo anule al borrar: probada en la copia, 9 de 9 con
+la migración y 5 fallas sin ella; su reverso deja las definiciones como
+estaban.
+
+Pendiente, cada uno en su bloque:
+- los 18 gastos siguen en la categoría huérfana. Sus asientos ya cargan la
+  cuenta correcta (6801 Gastos Varios; dos, 6206), así que el saldo está
+  bien y sólo falta el vínculo visible. No se movieron porque cualquier
+  cambio a un gasto contabilizado borra su asiento y lo crea de nuevo, con
+  número nuevo (`process_expense_change` → `create_expense_journal_entry`):
+  moverlos reescribiría asientos de enero a marzo. Medido: 158 de 218
+  asientos de gastos se crearon más de un día después de contabilizar su
+  gasto; 153 salieron de dos reconstrucciones masivas (126 el 2026-09-19,
+  27 el 2026-04-01) y 5 de ediciones sueltas. El arreglo de raíz es rehacer
+  el asiento sólo cuando cambia algo contable (montos, fechas, cuentas,
+  líneas, estado); con eso, los 18 se mueven con un `update` y la categoría
+  vacía se puede cerrar;
+- el diálogo para borrar un estado dice «Los trabajos con este estado no
+  serán afectados» y, cuando la base lo rechaza, se cierra sin decir nada.
+  Debería decir cuántos trabajos lo usan y ofrecer moverlos.
+
+**R-36 · Un servicio entra solo a la lista de compras (2026-12-07).**
+`auto_add_low_stock_to_purchase_list()` agrega a la lista de compras todo
+producto cuyo stock queda en su mínimo o bajo él, con el primer proveedor
+activo del taller. `20260425093000` dejaba fuera los servicios y lo que no
+lleva stock, pero nunca se desplegó; `20261120140000` reescribió la función
+desde el cuerpo vivo, sin esa exclusión. Lo encontró
+`smart_purchase_list_excludes_services`, roja en la copia.
+
+Medido en producción: el sistema agregó así 73 servicios y 170 productos sin
+stock desde 2025-11 (3 y 1 desde el 2026-11-20). Siguen en la lista 66
+servicios y 117 sin stock pendientes o pedidos.
+
+Arreglo (`20261207238000_services_never_replenish.sql`, desplegada el
+2026-12-08): el mismo
+cuerpo, con la exclusión al principio. No borra nada. Probado en la copia:
+la suite, con un caso nuevo de producto sin stock, pasa 3 de 3 y falla 2 sin
+la migración; su reverso deja el cuerpo idéntico al de producción.
+
+Pendiente: archivar (no borrar) las filas que el sistema agregó por error,
+después de mirar que nadie trabaje con ellas.
+
+**R-37 · Arreglos escritos que nunca llegaron a producción (2026-12-07).**
+R-35 y R-36 tienen la misma causa: una migración del repo con su arreglo, y
+producción sin ella. Medido: de 1.005 migraciones con versión, 166 no tienen
+sello en producción, todas anteriores al 2026-08-17, cuando
+`deploy_migration.sh` pasó a ser el único camino y empezó a sellar cada una
+(61 de abril, 37 de julio). Por su encabezado: 31 dicen que se desplegaron
+a mano (sin sello), 4 se declaran reemplazadas, 2 dicen que no se
+desplegaron (una es la de las categorías de julio), 1 está pendiente y 128
+no dicen nada; la de servicios de abril es de estas últimas y nunca se
+aplicó. Desde agosto no se perdió ninguna.
+
+Una tercera ya se vio por su suite: `google_oauth_tenant_scope` espera las
+tablas por taller de `20260728200000_tenant_scope_google_integrations`, que
+se declara «PENDING» y pide un despliegue por etapas con sus funciones Edge;
+hoy Viñabike, el único taller, usa la tabla antigua de un solo taller.
+
+Arreglo: recorrer las 166 y, por cada una, comparar lo que define (funciones,
+llaves, columnas) con lo vivo. Lo que ya está se anota como aplicado; lo que
+falta se despliega con su prueba o se declara reemplazado por una posterior.
+Un bloque propio: cada una que falte es un arreglo de comportamiento.
 
 ### Cerrado
+
+- 2026-12-08 · R-38: una referencia de fabricante con un campo retirado
+  tumbaba el guardado. El catálogo revisado de cadenas (`20260916080000`)
+  retiró `chain_connector_target`, pero las seis referencias KMC de
+  conectores del 2026-09-06 lo siguen trayendo; el escritor mezcla la
+  referencia antes de revisar lo retirado, y elegir una en el formulario de
+  producto y guardar fallaba con «El campo retirado se conserva como legacy
+  y no admite cambios». Ningún producto las usaba (0). Lo encontró
+  `chain_connector_spec_contract` al volver a correr (R-34). →
+  `20261207239000_references_never_write_retired_answers`: una referencia
+  nunca escribe una respuesta retirada, y el validador del producto deja de
+  exigirla. En el escritor y no en los datos, para que el próximo retiro no
+  deje otra referencia inservible; el texto omitido repite lo que la
+  referencia ya declara en `claims`. Desplegada con su relectura el
+  2026-12-08; su prueba es la de los conectores (45 de 45).
 
 - 2026-12-07 · El autor del historial del trabajo
   (`mechanic_job_timeline.created_by`) apuntaba a `customers`: ninguna de

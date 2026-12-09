@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(44);
 
 select has_table(
   'public',
@@ -262,10 +262,24 @@ insert into public.online_orders (
 );
 select set_config('app.public_order_rpc_in_progress', '', true);
 
+-- Every order line names its product since the reservation trigger
+-- (an order line without one has been refused since 2026-07); this one does
+-- not track stock, so nothing is set aside (R-34, 2026-12-07).
+insert into public.products (
+  id, tenant_id, name, sku, price, cost, product_type, is_service,
+  track_stock, inventory_qty, stock_quantity, min_stock_level, max_stock_level
+) values (
+  '9e180000-0000-4000-8000-0000000000a1',
+  '9e180000-0000-4000-8000-000000000001',
+  'Producto voucher fiscal', 'VOUCHER-FISCAL-001', 24990, 0, 'product', false,
+  false, 0, 0, 0, 0
+);
+
 insert into public.online_order_items (
   id,
   tenant_id,
   order_id,
+  product_id,
   product_name,
   product_sku,
   quantity,
@@ -276,6 +290,7 @@ insert into public.online_order_items (
   '9e180000-0000-4000-8000-000000000012',
   '9e180000-0000-4000-8000-000000000001',
   '9e180000-0000-4000-8000-000000000010',
+  '9e180000-0000-4000-8000-0000000000a1',
   'Producto voucher fiscal',
   'VOUCHER-FISCAL-001',
   1,

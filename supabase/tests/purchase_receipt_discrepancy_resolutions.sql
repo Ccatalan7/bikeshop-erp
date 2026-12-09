@@ -212,21 +212,17 @@ insert into public.products (
   100
 );
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('9a240000-0000-4000-8000-a00000000001', '9a240000-0000-4000-8000-000000000001', 'Resolution Supplier');
+
 insert into public.purchase_invoices (
-  id,
-  tenant_id,
-  invoice_number,
-  supplier_name,
-  status,
-  subtotal,
-  net_amount,
-  tax,
-  total,
-  balance,
-  items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, items
 ) values (
   '9a240000-0000-4000-8000-000000000003',
   '9a240000-0000-4000-8000-000000000001',
+  '9a240000-0000-4000-8000-a00000000001',
   'FC-RESOLUTION-001',
   'Resolution Supplier',
   'draft',
@@ -294,20 +290,11 @@ select throws_ok(
 );
 
 insert into public.purchase_invoices (
-  id,
-  tenant_id,
-  invoice_number,
-  supplier_name,
-  status,
-  subtotal,
-  net_amount,
-  tax,
-  total,
-  balance,
-  items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, items
 ) values (
   '9a240000-0000-4000-8000-000000000004',
   '9a240000-0000-4000-8000-000000000001',
+  '9a240000-0000-4000-8000-a00000000001',
   'FC-DRAFT-DELETE-001',
   'Draft Delete Supplier',
   'draft',

@@ -1335,7 +1335,13 @@ insert into public.sales_invoices (
   'e28a0000-0000-4000-8000-000000000084',
   'e28a0000-0000-4000-8000-000000000001', 'FV-LINEAS-CONFIRMADA',
   'e28a0000-0000-4000-8000-000000000010', 'Cliente líneas', 'manual_sale',
-  'confirmed', 10000, 10000, 0, 10000, 0, 10000, 'no_tax', '[]'::jsonb);
+  'confirmed', 10000, 10000, 0, 10000, 0, 10000, 'no_tax',
+  -- La factura lleva la línea del trabajo, como una hecha desde él: vincular
+  -- una factura trae sus líneas al trabajo, y una factura vacía lo dejaba
+  -- sin la suya (desde 20261001200000; R-30, 2026-12-07).
+  jsonb_build_array(jsonb_build_object(
+    'id', 'e28a0000-0000-4000-8000-000000000067', 'product_name', 'Revisión',
+    'item_type', 'service', 'quantity', 1, 'unit_price', 10000, 'line_total', 10000)));
 -- La línea antes de vincular la factura: con ella ya confirmada, ninguna
 -- escritura directa entra (abajo).
 insert into public.mechanic_jobs (

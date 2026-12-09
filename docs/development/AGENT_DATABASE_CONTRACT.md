@@ -1268,7 +1268,13 @@ ahí hay dos trampas que cuestan un intento de despliegue cada una:
 
 - **Nada de `do $$ begin ... end $$`.** El guard de transacciones busca `begin`
   después de `;` y el bloque PL/pgSQL lo dispara: *«Remote read-only SQL files
-  cannot manage transactions»*. Se escribe con `select` planos.
+  cannot manage transactions»*. Se escribe con `select` planos. Ese rechazo
+  llegaba después de aplicar la migración, que quedaba en producción sin su
+  sello; el 2026-12-07 cuatro read-backs con bloques `DO` estuvieron en la
+  lista de esa noche hasta que se pasaron uno por uno por esa ruta. Desde
+  ese día `deploy_migration.sh` revisa cada `--verify` con el mismo guard
+  antes de aplicar nada. La copia de la forma no lo nota: aplica los
+  read-backs con `psql` directo.
 - **La rama que el `CASE` no toma igual se evalúa.** El planificador pliega
   constantes: `else (1 / 0)::text` revienta aunque la condición sea verdadera, y
   `'public.fn(args)'::regprocedure` revienta cuando la función no existe aunque
@@ -2608,8 +2614,112 @@ errores, plan), la falla es de la suite, no del cambio.
 
 Al probar B5.3, cinco suites de facturas fallaron así con y sin la
 migración: sus datos de prueba son anteriores a la guardia de procedencia de
-asientos, y dos leen `vault.secrets`, que la copia no trae. La causa y el
-arreglo pendiente están en R-30 de `AGENT_ROOT_FIX_PLAN.md`.
+asientos. La causa y el arreglo están en R-30 de `AGENT_ROOT_FIX_PLAN.md`.
+
+**Lo que la copia no traía, ya lo trae (2026-12-07).** Tres suites morían en
+su primera línea porque leen `vault.secrets` para no correr en producción, y
+la copia sólo tenía `vault.decrypted_secrets`. Una de ellas era la única que
+cuidaba la recuperación del taller, que se negaba en producción desde hacía
+tres días (R-31). Desde ese día:
+- los reemplazos de `pg_net` y `vault` se aplican en cada copia, no sólo al
+  crear la plantilla: uno nuevo sirve en la corrida siguiente. Llevan los
+  permisos de producción: `net` y `realtime` abiertos a los clientes,
+  `vault` sólo para `service_role` (abierto, una suite de permisos lo
+  notó);
+- la copia trae los feriados (`chile_public_holidays`) y los buckets de
+  Storage (`storage.buckets`) con los catálogos globales, y el catálogo
+  compartido de fichas (`spec_definitions`, `spec_templates`,
+  `spec_template_fields`, `spec_definition_values`, todo sin taller) con las
+  palabras del buscador; llegan con la próxima plantilla;
+- **la plantilla se rehace sola cuando producción tiene otra migración y
+  también cuando cambió `test_production_shape.sh`**: lleva la huella del
+  script que la armó. Antes sólo miraba producción, y lo que el script
+  aprendía a traer (el catálogo de fichas, `pg_cron`) no llegaba a ninguna
+  copia `--reuse` hasta la migración siguiente: una suite de fichas falló el
+  2026-12-07 con «Unknown specification template» en una plantilla de esa
+  mañana. Tras editar el script, la primera corrida `--reuse` vuelve a
+  copiar (~10 minutos) y lo dice;
+- la copia trae `realtime`: su tabla de mensajes (por día, como en
+  producción) y su `send` con el mismo cuerpo, en cada corrida, y las
+  políticas de quién lee qué tema, que lee de producción al crear la
+  plantilla (vienen de nuestras migraciones; no se copian a mano al
+  script). Antes, cada aviso en vivo volvía en su primera línea y sus
+  suites no podían correr;
+- la copia trae `pg_cron` (sus dos tablas, `schedule` y `unschedule`) con
+  las tareas de producción, y `product_spec_references`; los dos se arman
+  con la plantilla, no en cada corrida: un `cron` vacío en una copia de una
+  plantilla vieja haría fallar a quien pregunta si una tarea existe;
+- una suite se manda al contenedor con sus `\ir` ya expandidos: leída por
+  la entrada estándar, `psql` no encontraba esos archivos, fallaba con un
+  `error:` en minúscula que nada contaba, y 21 suites de fichas caían
+  después por eso. El corredor cuenta ahora ese `error:`;
+- `test_production_shape.sh` no se edita mientras una corrida lo usa: bash
+  lee el script a medida que avanza, y una línea agregada arriba corre la
+  lectura de la corrida en curso a cualquier parte. Pasó con una
+  construcción sin plantilla en plena descarga; se detuvo y se repitió;
+- **toda copia corre además los contratos que ninguna suite tiene como
+  propios** (`STANDING_TESTS` del script). El primero es
+  `workshop_recovery_reviews_every_effect`: un disparador de INSERT en una
+  tabla que la recuperación escribe tiene que llevar la cláusula
+  `WHEN (NOT public.workshop_restore_effect_suppressed(…))` o estar anotado
+  como validador. Si falla, el mensaje dice qué agregar.
+
+## Un `set_config` local dura toda la transacción, no la función (2026-12-07)
+
+`set_config(nombre, valor, true)` dentro de una función vale hasta el final
+de la transacción que la llamó, no hasta que la función termina. Crear un
+taller dejaba así el resto de su transacción actuando como el taller:
+`seed_payment_methods_for_tenant` fijaba `request.jwt.claim.sub` al id del
+taller y no lo devolvía, y todo lo que anotaba `auth.uid()` después caía en
+la llave hacia `auth.users` o anotaba al taller como autor. Ninguna prueba lo
+vio en meses porque la suite que lo pisaba moría antes por otra causa (R-30).
+
+Una función que fija un claim o una marca para trabajar guarda el valor
+anterior (`current_setting(nombre, true)`) y lo devuelve antes de cada
+`return`. Las marcas `app.*` que abren una guardia (`app.syncing_…`,
+`app.skip_…`) se rigen igual: si quedan puestas, la guardia queda abierta
+para todo lo que siga en esa transacción.
+
+## Los datos de prueba envejecen con la regla que los rechaza (2026-12-07)
+
+Cuatro suites pasaron meses sin cuidar nada porque su primer `insert` ya no
+era posible en producción, y el error abortaba el resto:
+- una compra contabilizada sin proveedor: la guardia de procedencia pide su
+  contraparte; se siembra el proveedor (su disparador crea la contraparte) y
+  la compra lo nombra;
+- una factura «pagada en parte» con `paid_amount` escrito a mano: lo pagado
+  sale de los pagos; se siembra un pago;
+- un trabajo de otro taller sembrado con el empleado del primero actuando:
+  la guardia de taller lo rechaza; se siembra sin nadie actuando, como el
+  resto de los datos de prueba, y se vuelve a actuar para el aserto;
+- una marca de sesión (`app.allow_posted_document_purge`) que la guardia
+  dejó de aceptar a propósito: el aserto dice ahora eso.
+
+Cuando una suite muere en su primera línea, primero se lee si ese dato
+todavía puede existir en producción. Si no puede, el arreglo es el dato de
+prueba, sembrado por el camino que producción usa; si puede, es un defecto.
+
+La segunda tanda del mismo día dejó cuatro trampas más:
+- **La sesión de producción es UTC.** Comparar una columna `date` con un
+  `timestamptz` convierte la fecha a medianoche en la zona de la sesión: una
+  prueba escrita con la base local en hora de Chile pasa ahí y falla en la
+  copia. Se compara fecha con fecha (`payment_date::date`).
+- **Insertar un producto deja pendiente su revisión diferida de ficha**
+  (`product_spec_identity_constraint`), y un `alter table products enable
+  trigger` posterior falla con «pending trigger events». En una prueba, la
+  revisión se corre justo antes (`set constraints … immediate`) y se vuelve a
+  diferir.
+- **Una fila única sembrada por una migración es un dato.** La copia trae
+  sólo estructura, y producción puede haberla cambiado (el programador de
+  Mercado Pago está encendido). Lo que se cuida de una instalación nueva es
+  el valor por defecto de la columna.
+- **Una suite que lee la configuración real de Viñabike no es una prueba.**
+  Ninguna copia sin datos la puede pasar; va a
+  `supabase/manual_checks/diagnostics/` como lectura con `select` planos.
+
+Y una suite roja puede ser un arreglo que nunca llegó: la de las categorías
+de gasto fallaba porque `20260728013000` nunca se desplegó (R-35). Antes de
+cambiar el aserto, se mira si producción tiene lo que la prueba pide.
 
 ## La copia de la forma se reutiliza, y trae las palabras compartidas (2026-12-04)
 

@@ -56,7 +56,11 @@ values
   ('a1730000-0000-4000-8000-000000000011',
    'a1730000-0000-4000-8000-000000000001', 'cashier', '{}'::jsonb),
   ('a1730000-0000-4000-8000-000000000012',
-   'a1730000-0000-4000-8000-000000000002', 'mechanic', '{}'::jsonb);
+   'a1730000-0000-4000-8000-000000000002', 'mechanic', '{}'::jsonb),
+  -- Someone else of the same shop: a task can only be assigned to an active
+  -- person of its tenant since the work-tray guard (R-34, 2026-12-07).
+  ('a1730000-0000-4000-8000-000000000013',
+   'a1730000-0000-4000-8000-000000000001', 'mechanic', '{}'::jsonb);
 
 insert into public.customers (id, tenant_id, name, is_active)
 values

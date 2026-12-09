@@ -30,7 +30,14 @@ values (
   'admin'
 );
 
+-- New tenants are seeded with a card terminal whose terms point at the
+-- methods (since 2026-08-15); this test brings its own, so the terminal goes
+-- first (R-34, 2026-12-07).
+delete from public.payment_terminal_terms
+where tenant_id = '98500000-0000-4000-8000-000000000001';
 delete from public.payment_methods
+where tenant_id = '98500000-0000-4000-8000-000000000001';
+delete from public.payment_terminal_profiles
 where tenant_id = '98500000-0000-4000-8000-000000000001';
 delete from public.accounts
 where tenant_id = '98500000-0000-4000-8000-000000000001';

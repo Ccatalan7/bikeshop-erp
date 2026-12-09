@@ -6330,7 +6330,10 @@ select ok(
       'test.reversal.payment_id'
     )::uuid
       and reversal.payment_date = original.payment_date
-      and reversal_journal.entry_date = original.payment_date
+      -- entry_date is a date: compared with the timestamptz itself it only
+      -- matched in a session on Chile's time; production's is UTC (R-34,
+      -- 2026-12-07).
+      and reversal_journal.entry_date = original.payment_date::date
       and reversal.created_at > original.created_at
   ),
   'the correction is dated as the payment it cancels, and says when it was made'
