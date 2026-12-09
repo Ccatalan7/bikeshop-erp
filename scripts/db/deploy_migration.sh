@@ -15,8 +15,10 @@ This is the only complete hosted schema deployment path:
   2. apply the reviewed standalone migration through query.sh;
   3. run every read-only verification file (each must fail at SQL level when
      its expected definition or business invariant is absent);
-  4. register the exact version in Supabase migration history;
-  5. read the APPLIED stamp back and write a local evidence receipt.
+  4. run scripts/db/deploy_invariants.sql, what every migration leaves true
+     (no privileged function executable by PUBLIC, R-33);
+  5. register the exact version in Supabase migration history;
+  6. read the APPLIED stamp back and write a local evidence receipt.
 
 Requires task authorization and VINABIKE_DB_WRITE_CONFIRM=production.
 core_schema.sql is never accepted by this command.
@@ -71,12 +73,21 @@ for verification in "${verifications[@]}"; do
   verified_files+=("$verification_absolute")
 done
 
+# What every migration leaves true, read after its own read-backs and before
+# the stamp. Postgres gives EXECUTE to PUBLIC on every new function, and a
+# per-schema default cannot take it away; a privileged function whose
+# migration forgets its revoke is open to anyone. Eleven were born that way
+# between August and December 2026 (R-33). The file says why and the fix.
+invariants_absolute="$DB_ROOT/scripts/db/deploy_invariants.sql"
+[[ -f "$invariants_absolute" ]] ||
+  die "Deploy invariants file is missing: scripts/db/deploy_invariants.sql"
+
 # Each read-back runs through query.sh's remote read-only path, which refuses
 # transaction control and DO blocks. Refused there, the migration would already
 # be applied and stay without its stamp. On 2026-12-07 four read-backs written
 # with DO blocks sat in the night's deploy list until a manual run of each
 # through that path caught them; now they are checked before anything runs.
-for verification_absolute in "${verified_files[@]}"; do
+for verification_absolute in "${verified_files[@]}" "$invariants_absolute"; do
   if contains_transaction_control <"$verification_absolute"; then
     die "Read-back ${verification_absolute#"$DB_ROOT"/} manages a transaction or uses a DO block, which the remote read-only path refuses; nothing was applied. Write each assertion as a plain select: select 1/(case when <promise> then 1 else 0 end) as <name>;"
   fi
@@ -125,6 +136,12 @@ for verification_absolute in "${verified_files[@]}"; do
     --file "$verification_absolute"
 done
 
+echo "Running deploy invariants scripts/db/deploy_invariants.sql"
+bash "$DB_ROOT/scripts/db/query.sh" production \
+  --format table \
+  --max-rows 0 \
+  --file "$invariants_absolute"
+
 echo "Registering production migration stamp $migration_version"
 VINABIKE_DB_WRITE_CONFIRM=production \
   "$DB_ROOT/scripts/supabase_cli.sh" migration repair \
@@ -150,6 +167,8 @@ mkdir -p "$receipt_dir"
       "${verification_absolute#"$DB_ROOT"/}" \
       "$(sha256_file "$verification_absolute")"
   done
+  printf 'invariants=scripts/db/deploy_invariants.sql sha256=%s\n' \
+    "$(sha256_file "$invariants_absolute")"
 } >"$receipt_file"
 
 deployment_complete=true

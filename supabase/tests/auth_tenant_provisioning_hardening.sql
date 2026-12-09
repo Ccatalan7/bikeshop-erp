@@ -978,7 +978,41 @@ select ok(
         'public.get_public_product_tax_classifications(uuid,uuid[])'::regprocedure,
         'public.quote_public_online_shipping(uuid,text,numeric,text,text,jsonb)'::regprocedure,
         'public.get_public_store_data(uuid)'::regprocedure,
-        'public.lookup_user_invitation(text)'::regprocedure
+        'public.lookup_user_invitation(text)'::regprocedure,
+        -- R-33 (2026-12-09): lo que la tienda y los enlaces públicos piden
+        -- sin sesión, revisado uno por uno contra quien lo llama.
+        -- Catálogo, búsqueda y ficha (servidor de la tienda y tienda Flutter;
+        -- get_public_product_page_v2 corre como el visitante y pide los
+        -- modelos y los relacionados).
+        'public.get_public_image_thumbnails_v1(uuid,text[])'::regprocedure,
+        'public.get_public_on_order_terms_v1(uuid,uuid[])'::regprocedure,
+        'public.get_public_online_shipping_tiers(uuid)'::regprocedure,
+        'public.get_public_product_facets_v2(uuid,uuid[],text,text,boolean,uuid[],numeric,numeric,jsonb,boolean,boolean)'::regprocedure,
+        'public.get_public_product_fits_v1(uuid,uuid,integer)'::regprocedure,
+        'public.get_public_product_model_v1(uuid,uuid)'::regprocedure,
+        'public.get_public_product_models_v1(uuid,uuid[])'::regprocedure,
+        'public.get_public_products_faceted_v2(uuid,uuid[],text,text,boolean,uuid[],numeric,numeric,jsonb,text,integer,integer,boolean,boolean)'::regprocedure,
+        'public.get_public_related_fit_v1(uuid,uuid,uuid[])'::regprocedure,
+        'public.get_public_related_v2(uuid,uuid,integer)'::regprocedure,
+        'public.get_public_search_category_counts_v1(uuid,text,boolean,boolean)'::regprocedure,
+        'public.get_public_search_correction_v1(uuid,text)'::regprocedure,
+        'public.get_public_search_facet_counts_v1(uuid,text,boolean,boolean)'::regprocedure,
+        'public.get_public_showcase_products_v1(uuid,text,uuid[],integer)'::regprocedure,
+        'public.get_public_sold_out_offers_v1(uuid,uuid[])'::regprocedure,
+        'public.get_public_storefront_change_stamp_v1(uuid)'::regprocedure,
+        'public.catalog_search_miss_record_v1(uuid,text)'::regprocedure,
+        -- Cotizaciones por enlace con token.
+        'public.get_public_customer_quote_v1(text)'::regprocedure,
+        'public.accept_public_customer_quote_v1(text,jsonb)'::regprocedure,
+        'public.respond_public_customer_quote_v1(text,jsonb)'::regprocedure,
+        'public.update_public_customer_quote_notify_v1(text,jsonb)'::regprocedure,
+        'public.open_public_customer_quote_order_v1(text)'::regprocedure,
+        -- Devoluciones de pedidos web, código del portal, invitaciones y
+        -- comprobantes del taller por enlace.
+        'public.issue_public_online_order_return_access_v1(uuid,text)'::regprocedure,
+        'public.peek_customer_portal_claim_code_v1(uuid,text)'::regprocedure,
+        'public.lookup_user_invitation_identity(text)'::regprocedure,
+        'public.workshop_notice_document_v1(text)'::regprocedure
       )
   ),
   'anonymous SECURITY DEFINER execution is limited to the explicit public allowlist'

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "deploy-refuses-privileged-functions-open-to-public",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_invariants.sql",
+      "sha256": "416aa0bfe9edc288383c49d3544b13098327b41662c385fc1305b18286a6dc64"
+    },
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "bf72beac8ad9d2c11b34a702b4609cc571527576affbd3ef3d3872311c4f99a9"
+    },
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "4249bd4fc5f1c65b2e0b7c5d9ecf45cb638d2d8efee5557477a405eb6e890051"
+    }
+  ]
+}

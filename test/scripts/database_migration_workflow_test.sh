@@ -28,6 +28,7 @@ mkdir -p "$FAKE_REPO/scripts/db" "$FAKE_REPO/supabase/migrations" \
 cp "$ROOT_DIR/scripts/db/lib.sh" \
   "$ROOT_DIR/scripts/db/migration_status.sh" \
   "$ROOT_DIR/scripts/db/deploy_migration.sh" \
+  "$ROOT_DIR/scripts/db/deploy_invariants.sql" \
   "$FAKE_REPO/scripts/db/"
 # Keep the literal shell expression in the copied fixture.
 # shellcheck disable=SC2016
@@ -104,6 +105,9 @@ fi
 if [[ -n "$file" ]]; then
   printf 'VERIFY %s\n' "$(basename "$file")" >>"${FAKE_LOG:?}"
   [[ "$(basename "$file")" != fail-verification.sql ]] || exit 42
+  # A privileged function left executable by PUBLIC breaks the invariants.
+  [[ "$(basename "$file")" != deploy_invariants.sql ||
+     "${FAKE_FAIL_INVARIANTS:-}" != 1 ]] || exit 43
   printf 'verification_passed\n'
   exit 0
 fi
@@ -159,6 +163,18 @@ grep -Fx 'VERIFY verification.sql' "$FAKE_LOG" >/dev/null ||
   fail "Verification file was not executed."
 grep -Fx 'STAMP 20260817010101' "$FAKE_LOG" >/dev/null ||
   fail "Exact migration version was not stamped."
+# The standing invariants run after the migration's own read-backs and before
+# the stamp (R-33).
+verify_line="$(grep -nFx 'VERIFY verification.sql' "$FAKE_LOG" | head -n 1 | cut -d: -f1)"
+invariants_line="$(grep -nFx 'VERIFY deploy_invariants.sql' "$FAKE_LOG" | head -n 1 | cut -d: -f1)"
+stamp_line="$(grep -nFx 'STAMP 20260817010101' "$FAKE_LOG" | head -n 1 | cut -d: -f1)"
+[[ -n "$invariants_line" ]] ||
+  fail "Deploy invariants were not read."
+(( verify_line < invariants_line && invariants_line < stamp_line )) ||
+  fail "Deploy invariants did not run between the read-backs and the stamp."
+grep -F 'invariants=scripts/db/deploy_invariants.sql sha256=' \
+  "$FAKE_REPO/.tmp/db/migration-receipts/20260817010101.receipt" >/dev/null ||
+  fail "The receipt does not record the invariants that were read."
 
 status_after="$(
   cd "$FAKE_REPO"
@@ -201,6 +217,27 @@ assert_contains "$failed_verify_output" \
   "migration SQL reached production but verification/stamping did not complete"
 [[ ! -f "$FAKE_STAMP_DIR/20260817010202" ]] ||
   fail "Failed verification still created a remote stamp."
+
+# A migration that leaves a privileged function open to PUBLIC is not stamped,
+# even when its own read-backs pass.
+printf 'begin; select 4; commit;\n' \
+  >"$FAKE_REPO/supabase/migrations/20260817010404_open_function.sql"
+if open_function_output="$(
+  cd "$FAKE_REPO"
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    FAKE_LOG="$FAKE_LOG" \
+    FAKE_STAMP_DIR="$FAKE_STAMP_DIR" \
+    FAKE_FAIL_INVARIANTS=1 \
+    scripts/db/deploy_migration.sh \
+      --migration supabase/migrations/20260817010404_open_function.sql \
+      --verify "$TEST_TMP/verification.sql" 2>&1
+)"; then
+  fail "A migration that broke the deploy invariants was stamped."
+fi
+assert_contains "$open_function_output" \
+  "migration SQL reached production but verification/stamping did not complete"
+[[ ! -f "$FAKE_STAMP_DIR/20260817010404" ]] ||
+  fail "Broken deploy invariants still created a remote stamp."
 
 # A read-back with a DO block is refused before anything is applied: the
 # remote read-only path would refuse it only after the migration ran.

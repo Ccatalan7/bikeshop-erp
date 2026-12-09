@@ -5199,17 +5199,27 @@ select ok(
   ),
   'historical backup remediation replay is an idempotent no-op'
 );
+-- Desde 20260930170000 (respaldo del taller en una sola foto) ningún dueño
+-- del respaldo se llama directo: todo pasa por la envoltura `create_backup`.
 select ok(
   not has_function_privilege(
     'service_role',
     'public.create_backup_legacy_unsafe_internal(uuid,text,text,text)',
     'EXECUTE'
-  ) and has_function_privilege(
+  ) and not has_function_privilege(
     'service_role',
     'public.create_backup_internal(uuid,text,text,text)',
     'EXECUTE'
+  ) and has_function_privilege(
+    'service_role',
+    'public.create_backup(uuid,text,text,text)',
+    'EXECUTE'
+  ) and has_function_privilege(
+    'authenticated',
+    'public.create_backup(uuid,text,text,text)',
+    'EXECUTE'
   ),
-  'only transactionally sanitizing backup owner is service executable'
+  'backup owners are reachable only through the sanitizing create_backup wrapper'
 );
 
 create temporary table port_credential_deleted (payload jsonb);

@@ -1,0 +1,75 @@
+-- Lo que toda migración deja cumplido. deploy_migration.sh lo lee en
+-- producción después de las lecturas propias de cada migración y antes de
+-- sellarla: si algo no se cumple, la migración no queda sellada y el
+-- despliegue avisa. Sólo selects simples (el camino remoto de sólo lectura
+-- no acepta bloques DO); cada 1/(case …) divide por cero cuando falla, y la
+-- consulta anterior nombra qué lo rompió.
+--
+-- R-33 (2026-12-09): Postgres le da EXECUTE a PUBLIC (y por ahí a `anon`) a
+-- toda función nueva, y `alter default privileges in schema … revoke … from
+-- public` no lo quita: un default por esquema no resta lo que da el global.
+-- Una función con privilegios (SECURITY DEFINER) cuya migración no lo quita
+-- queda para cualquiera; así nacieron once entre agosto y diciembre. Cerrar
+-- el default global rompe las funciones de ayuda de 18 suites que corren
+-- como usuario, por eso la guardia está aquí. El arreglo va en la misma
+-- migración, al lado de la función:
+--   revoke all on function public.f(<tipos>) from public, anon, authenticated;
+--   grant execute on function public.f(<tipos>) to <quien la llama>;
+-- Una de disparador no se concede a nadie: Postgres no revisa EXECUTE al
+-- dispararla.
+
+select routine.oid::regprocedure as con_privilegios_y_para_public
+from pg_proc routine
+join pg_namespace namespace on namespace.oid = routine.pronamespace
+where routine.prosecdef
+  and namespace.nspname not in ('pg_catalog', 'information_schema')
+  and pg_get_userbyid(routine.proowner) = 'postgres'
+  and not exists (
+    select 1 from pg_depend dependency
+    where dependency.classid = 'pg_proc'::regclass
+      and dependency.objid = routine.oid
+      and dependency.deptype = 'e')
+  and exists (
+    select 1
+    from aclexplode(coalesce(routine.proacl, acldefault('f', routine.proowner))) grant_row
+    where grant_row.grantee = 0 and grant_row.privilege_type = 'EXECUTE')
+order by 1;
+
+select 1/(case when not exists (
+  select 1
+  from pg_proc routine
+  join pg_namespace namespace on namespace.oid = routine.pronamespace
+  where routine.prosecdef
+    and namespace.nspname not in ('pg_catalog', 'information_schema')
+    and pg_get_userbyid(routine.proowner) = 'postgres'
+    and not exists (
+      select 1 from pg_depend dependency
+      where dependency.classid = 'pg_proc'::regclass
+        and dependency.objid = routine.oid
+        and dependency.deptype = 'e')
+    and exists (
+      select 1
+      from aclexplode(coalesce(routine.proacl, acldefault('f', routine.proowner))) grant_row
+      where grant_row.grantee = 0 and grant_row.privilege_type = 'EXECUTE')
+) then 1 else 0 end) as ninguna_funcion_con_privilegios_para_public;
+
+select routine.oid::regprocedure as disparador_con_privilegios_para_usuarios
+from pg_proc routine
+join pg_namespace namespace on namespace.oid = routine.pronamespace
+where routine.prosecdef
+  and routine.prorettype = 'trigger'::regtype
+  and namespace.nspname = 'public'
+  and (has_function_privilege('anon', routine.oid, 'EXECUTE')
+       or has_function_privilege('authenticated', routine.oid, 'EXECUTE'))
+order by 1;
+
+select 1/(case when not exists (
+  select 1
+  from pg_proc routine
+  join pg_namespace namespace on namespace.oid = routine.pronamespace
+  where routine.prosecdef
+    and routine.prorettype = 'trigger'::regtype
+    and namespace.nspname = 'public'
+    and (has_function_privilege('anon', routine.oid, 'EXECUTE')
+         or has_function_privilege('authenticated', routine.oid, 'EXECUTE'))
+) then 1 else 0 end) as ningun_disparador_con_privilegios_para_usuarios;

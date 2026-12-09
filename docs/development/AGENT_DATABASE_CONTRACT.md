@@ -1215,6 +1215,32 @@ públicas (`service_role` seguía con EXECUTE): costó una corrida y una reaplic
   `results_eq` importa, `order by columna collate "C"` en ambos lados; la expectativa entonces
   vale en local, en CI y en producción.
 
+**Corrección (2026-12-09, R-33): en producción una función nueva nace para `PUBLIC`.** El
+default del esquema que se lee hoy (`pg_default_acl`) da EXECUTE sólo a `postgres` y
+`service_role`: 20260726020000 le quitó `anon` y `authenticated`. Pero Postgres suma el default
+global, que da EXECUTE a `PUBLIC`, y la línea de esa misma migración
+`alter default privileges in schema public revoke execute on functions from public` no hace
+nada: un default por esquema no resta lo que da el global. Cada función nueva queda entonces
+para cualquiera (`=X/postgres` en su ACL), `anon` incluido. Así nacieron once funciones con
+privilegios entre agosto y diciembre, cuyas migraciones no traían el `revoke` de arriba;
+ninguna entregó datos.
+- La regla de arriba sigue: `revoke all … from public, anon, authenticated, service_role;` y
+  el `grant` que corresponde, en la misma migración. Una de disparador no se concede a nadie.
+- `deploy_migration.sh` lee `scripts/db/deploy_invariants.sql` después de las lecturas de
+  cada migración y antes del sello: no sella si una función con privilegios quedó para
+  `PUBLIC` o una de disparador para un usuario, y nombra cuál.
+- Cerrar el default global (`alter default privileges for role postgres revoke execute on
+  functions from public`) se midió en la copia y se descartó: 18 de 47 suites con funciones
+  de ayuda que corren como usuario fallan con `permission denied for function`.
+- Una función con privilegios nueva para `anon` entra, en la misma tarea, en la lista
+  permitida de `auth_tenant_provisioning_hardening` (el aserto «anonymous SECURITY DEFINER
+  execution is limited…»).
+- Una función con privilegios que un usuario puede llamar lee el rol con `auth.role()` y el
+  usuario con `auth.uid()`, nunca `auth.jwt()` ni `request.jwt.*` a mano: la misma suite lo
+  revisa para que una autorización por `user_metadata` no pase inadvertida. Quien cambia
+  `request.jwt.*` para firmar como otro, lo devuelve como lo encontró
+  (`workshop_notice_dispatch_whatsapp_internal`), y quien lo llama no tiene que reponerlo.
+
 **Un pgTAP no borra de `storage.objects` sin la marca de la API (2026-09-29).** El
 disparador `storage.protect_delete` rechaza un `delete` directo («Direct deletion from
 storage tables is not allowed»), también como `postgres`, y la prueba se corta ahí sin
@@ -2739,6 +2765,11 @@ estaba quedando sin memoria.
   producción cuando se copió y se rehace sola cuando producción tiene otra,
   así que nunca se prueba contra una forma más vieja. Sin `--reuse` copia de
   nuevo cada vez, como antes.
+- Dos corridas con `--reuse` pueden ir en paralelo una vez sellada la
+  plantilla. Hasta el 2026-12-09 la base de cada corrida se llamaba sólo por
+  el segundo en que partía: dos lanzadas juntas chocaban, y la limpieza de la
+  que no pudo crear la suya borraba la de la otra a media prueba («database …
+  was concurrently dropped»). Ahora el nombre lleva el número de proceso.
 - `REFERENCE_SHARED_ROWS` copia, de una tabla que también guarda filas de cada
   tienda, sólo las de ninguna (`tenant_id is null`). Hoy
   `catalog_search_terms`. Una tabla entra ahí sólo si esas filas son un

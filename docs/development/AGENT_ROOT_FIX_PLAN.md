@@ -685,36 +685,6 @@ suelta en su propio `dispose`, cuando la ruta ya se fue), y una prueba de
 contrato que falle si una función suelta un controlador después de
 `showDialog`. Un bloque propio, módulo por módulo, con la suite completa.
 
-**R-33 · La suite de endurecimiento de permisos dejó de ser guardia
-(2026-12-07).** `auth_tenant_provisioning_hardening` pasa 361 de 364 en la
-copia, con y sin los cambios del día: sus tres asertos de permisos de las
-funciones con privilegios no se cumplen desde hace semanas, así que una
-función nueva mal expuesta ya no la nota nadie. Revisado a mano el mismo
-día: lo que fallan son versiones nuevas de la tienda pública que la lista
-permitida no nombra, funciones de disparador con permiso de ejecución por
-defecto (Postgres no deja llamarlas fuera de un disparador) y funciones que
-mencionan los claims del token; ninguna de las revisadas entrega datos sin
-un taller o una autorización. Arreglo: revisar cada una, quitar el permiso
-que sobra y poner la lista al día, para que la suite vuelva a pasar y a
-cuidar. Un bloque propio, sin horario: son permisos, no comportamiento.
-
-Medido el mismo día en producción, con la lista exacta: 37 funciones con
-privilegios que `anon` puede ejecutar fuera de la lista permitida (casi
-todas de la tienda pública: v2 de facetas y búsqueda, cotizaciones por
-token, devoluciones, comprobantes del taller) y 8 funciones de disparador
-ejecutables. Las tres que no son de la tienda se protegen por dentro: la
-búsqueda de compras del asistente pide su capacidad, la de búsquedas en
-portales de proveedor pide un taller, y la envoltura de herramientas sólo
-arma un JSON con sus argumentos. Otras suites marcan lo mismo, también sin
-exposición:
-- `anon` tiene SELECT sobre la vista `products_with_sets`, que trae costo y
-  proveedor; la vista es `security_invoker` y `anon` no puede leer
-  `products`, así que la lectura se niega (probado como `anon`);
-- `assistant_preferences` tiene RLS sin forzar, que sólo deja pasar al
-  dueño de la tabla;
-- `service_role` puede ejecutar dos funciones que las suites quieren sólo
-  para el dueño o para el JWT del usuario.
-
 **R-34 · Un cuarto de las suites de la base no pasa en la copia (2026-12-07).**
 Medido corriendo las 410 de `supabase/tests` en la forma de producción, con
 y sin las seis migraciones de esa noche: 307 pasan y 103 fallan igual en las
@@ -990,6 +960,17 @@ Google (R-37) en `google_oauth_tenant_scope`; y una sola cada una
 `ai_assistant_runtime_ledger`, `messaging_context_projection` y
 `supplier_need_portal_adapter_kernel`, que siguen por familias.
 
+Tanda completa del 2026-12-09 con R-33 (ver «Cerrado»): 402 de 410. Las de
+permisos pasan, y también `ai_assistant_runtime_ledger` y
+`messaging_context_projection`, que eran de la misma familia. Quedan 8: el
+camino antiguo de restauración (11 asertos de
+`supplier_relationship_foundation` y las cuatro de arriba), Google (R-37) y
+`supplier_need_portal_adapter_kernel`, cuya versión de 7 argumentos no
+rechaza sin taller cuando la llama el dueño de la base. El corredor de la
+copia tenía otro defecto: dos corridas lanzadas en el mismo segundo sacaban
+el mismo nombre de base, la segunda no la podía crear y su limpieza borraba
+la de la primera a media prueba. Ahora el nombre lleva el número de proceso.
+
 **R-35 · Una llave con taller borraba el taller (2026-12-07).** Dos llaves
 compuestas `(tenant_id, x) → (tenant_id, id)` estaban como `ON DELETE SET
 NULL` sin lista de columnas, en tablas donde `tenant_id` admite nulo: al
@@ -1125,6 +1106,42 @@ Además, el nombre de esa diapositiva para lectores de pantalla dice «EN BICI
 ALO VÁSQUEZ»: el salto de línea del título se come el espacio.
 
 ### Cerrado
+
+- 2026-12-09 · R-33: la suite de endurecimiento de permisos dejó de ser
+  guardia (sus asertos 115, 116 y 127 fallaban desde hacía semanas).
+  Postgres le da EXECUTE a PUBLIC a toda función nueva, y la línea de julio
+  que quería quitarlo (`alter default privileges in schema public revoke
+  execute on functions from public`, `20260726020000`) no hace nada: un
+  default por esquema no resta lo que da el global. Once funciones con
+  privilegios nacieron para cualquiera: ocho de disparador, la búsqueda de
+  compras del asistente con período, la de portales de proveedor de 13
+  argumentos y la envoltura de herramientas; ninguna entregó datos. Las otras
+  26 que `anon` podía llamar son de la tienda y de los enlaces públicos y lo
+  están a propósito, revisadas contra quien las llama: dos parecían sin uso y
+  las pide la ficha de producto, que corre como el visitante. Entraron a la
+  lista permitida. → `20261209010000_privileged_functions_closed_to_public`:
+  - las once quedan como sus hermanas;
+  - 34 funciones de proveedores leen el rol con `auth.role()` en vez de
+    `auth.jwt()`, que es el mismo claim (probado en producción como el taller,
+    como `service_role` y como un extraño);
+  - el despacho de avisos devuelve la sesión como la encontró, y
+    `send_job_quote_v1` ya no la repone;
+  - `products_with_sets` queda sin `anon`; antes ya se negaba, porque `anon`
+    lee 56 de las 103 columnas de `products` y ninguna de costo ni de
+    proveedor;
+  - `assistant_preferences` fuerza RLS, y los dos disparadores de la
+    proyección de mensajería quedan sin `service_role`.
+
+  Cerrar el default global rompía 18 de 47 suites cuyas funciones de ayuda
+  corren como usuario (medido en la copia), así que la guardia de raíz quedó
+  en el despliegue: `deploy_migration.sh` no sella si una función con
+  privilegios queda para PUBLIC o una de disparador para un usuario
+  (`scripts/db/deploy_invariants.sql`, que antes de aplicar nombró las once).
+  El aserto 331 de proveedores esperaba que `service_role` llamara al dueño
+  del respaldo, y `20260930170000` lo cerró a propósito: ahora pide que todo
+  pase por `create_backup`. El reverso deja los 36 cuerpos con su md5 y las
+  13 ACL como estaban (probado en la copia). Desplegada con su relectura el
+  2026-12-09 a las 06:18. Los 14 trabajos programados siguieron bien.
 
 - 2026-12-09 · R-30, R-31 y R-32, en la revisión de ese día: sus migraciones
   están en producción (`20261207235000`, `20261207230000` y `20261207233000`,

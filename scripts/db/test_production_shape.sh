@@ -81,9 +81,12 @@ configure_remote_pg production
 [[ "$PGUSER" == "postgres.$SHAPE_PROJECT_REF" ]] || die "The linked project is not the approved production project"
 export PGCONNECT_TIMEOUT=20 PGAPPNAME=vinabike_shape_test
 
-scratch="forma_prod_$(date +%s)"
+# The process id keeps two runs started in the same second apart: with the
+# second alone, the later run failed to create the database, and its cleanup
+# dropped the earlier run's copy mid-test (2026-12-09).
+scratch="forma_prod_$(date +%s)_$$"
 mkdir -p "$DB_ROOT/.tmp/db"
-log="$DB_ROOT/.tmp/db/production-shape-$(date +%Y%m%d-%H%M%S).log"
+log="$DB_ROOT/.tmp/db/production-shape-$(date +%Y%m%d-%H%M%S)-$$.log"
 cleanup() {
   docker exec "$container" dropdb -U postgres --if-exists --force "$scratch" >/dev/null 2>&1 || true
 }
