@@ -273,11 +273,19 @@ sólo del trabajo abierto.
    - «Etapa, al pasar el mouse»: la celda suma el tramo y sus horas, y el
      detalle muestra cada hito con su hora y su fuente. Los ejemplos son
      PG-00744, que esperó su presupuesto diciendo «Comenzar», y PG-00718, con
-     un inicio inferido y el feriado.
+     un inicio inferido y el feriado;
+   - «En el teléfono, el mismo tramo»: la tarjeta dice el tramo, y al abrirla
+     salen los hitos. Hoy, al abrir una tarjeta del teléfono, todavía sale
+     «Espera · Ejecución · Ciclo» con las reglas de «Flujo»
+     (`_buildMobileTimeSummary`). Para PG-00744 decía «Ejecución 5d 1h» el
+     mismo día en que recién se aprobó su presupuesto.
 2. **La base:** hitos con fuente y confianza, sin inventar el inicio,
    «presupuesto enviado» desde los avisos, horas de taller abierto. Primero
    en sombra.
-3. **La app:** la sección y el detalle, por bloques publicados.
+3. **La app:** la sección y el detalle, por bloques publicados. Con el
+   tramo nuevo se va la línea vieja del teléfono, y el tablero deja de pedir
+   los tiempos de todos los trabajos en cada carga (R-04): el detalle los pide
+   del trabajo que se abre.
 
 ## 6. Cómo se midió (2026-12-09)
 

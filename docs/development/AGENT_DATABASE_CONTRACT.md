@@ -622,6 +622,19 @@ que resuelve la firma real o devuelve `NULL`.
 > producción con `query.sh` y **exigir que falle**. Después, que pase. Las dos
 > mitades, o el read-back es decorado.
 
+**Una cuenta exacta se divide por la comparación, nunca con `having`
+(2026-12-09).** `select 1 / count(*)::integer … having count(*) = 2` no
+muerde cuando la cuenta no cuadra.
+- Si falta una de las dos funciones, el `having` borra la fila y la consulta
+  devuelve cero filas, sin error.
+- Con las dos, devuelve `1 / 2 = 0`.
+
+Se escribe `select 1 / (count(*) = 2)::integer`. El ensayo de R-46 lo
+mostró: tres comprobaciones del read-back devolvieron 0 en vez de 1. Antes de
+aplicar, el read-back sí fallaba, pero en otra línea, la primera. Por eso, en
+el ensayo dentro de `begin … rollback` se lee el valor de cada comprobación,
+no sólo que no haya error.
+
 **Y ensayar también que pase (2026-11-25).** La junta de clientes repetidos
 (`20261125191800`) se armó contando grupos por teléfono, y su read-back los
 cuenta por teléfono y nombre. Al correr el read-back sobre producción sin las

@@ -1674,7 +1674,15 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
   técnicos de los filtros salen de
   `spec_public_facet_values_compute_internal_v1(tienda, productos)` (interna;
   `20261007020000`), que los filtros piden sólo para los productos de las
-  categorías elegidas.
+  categorías elegidas. Desde `20261209203700` (R-46) se guardan con el
+  documento del buscador (`catalog_search_documents.facet_values`). Las pasadas
+  del buscador, la de cada minuto y la de cada noche, los guardan al armar
+  cada documento (`catalog_public_facets_store_internal_v1`). Los filtros, los
+  relacionados y «calza con» leen lo guardado
+  (`spec_public_facet_values_stored_internal_v1`). Lo que la tienda no
+  muestra, un documento borrado o uno anotado como viejo se calcula como
+  antes. La regla de cómo se calcula una faceta sigue siendo una:
+  `compute_internal_v1`.
 - Relacionados (2026-11-21): `get_public_related_v2(tienda, producto, límite)`
   con las tablas `catalog_part_affinity` (pares de piezas que se venden
   juntas, con `workshop` para los pares de taller) y

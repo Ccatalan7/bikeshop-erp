@@ -1080,6 +1080,19 @@ armazón se arma sólo cuando cambia. Antes, medir qué fuentes entran: si el
 armazón trae cifras que cambian con el stock, la estampa se movería con cada
 venta. Dónde: `20261031010000`, `services/storefront_html`. Liviano y sin
 cambiar la respuesta, pero sirve a la tienda: con su huella antes y después.
+- **Medido el 2026-12-09 a las 18:00:** el armazón entero cuesta 21,9 ms y
+  1.639 bloques.
+  - `get_public_store_data` pone 4,1 ms, aunque el armazón sólo usa sus
+    `settings`.
+  - Los tramos de despacho, 3,8 ms y 412 bloques.
+  - El resto son categorías, menús, páginas y marcas, más armar el JSON y su
+    md5.
+- **Ninguna fuente cambia con el stock:** ajustes, menús, páginas,
+  categorías, tramos y marcas.
+- **Las dos funciones son SQL con `SET`:** Postgres 17 las planifica en cada
+  llamada, y por eso `pg_stat_statements` ve 42 ms y no 22.
+- **La estampa nueva tiene que nombrar todas las fuentes de los ajustes y de
+  los tramos:** una que falte dejaría la tienda con un menú viejo, sin aviso.
 
 **R-41 · El modo quiosco de asistencia relee empleados y presentes cada
 minuto (2026-12-09).** `kiosk_mode_page.dart` pide `employees` y
@@ -1145,32 +1158,6 @@ Raíz: §2, «una misma cosa escrita en dos lugares». Arreglo: un solo dueño
 escritura. Antes, encontrar qué escribió el 2026-12-06 sin pasar por el
 comando de estado, y alinear los cinco con su historial.
 
-**R-46 · La tienda calcula las facetas de cada producto en cada visita
-(2026-12-09).** Es lo que más pesa en la base: la ficha de producto
-(`get_public_product_page_v2`) fue el 17,5 % de su tiempo, en 5,8 días de
-`pg_stat_statements` (20.204 llamadas, ~94 ms y ~10.800 bloques cada una).
-- Casi todo son los relacionados (`get_public_related_v2`, 11.700 bloques), y
-  la mitad de eso son las facetas de sus 61 candidatos
-  (`spec_public_facet_values_compute_internal_v1`).
-- Ese cálculo relee plantillas y definiciones (1.934 bloques aunque no le
-  pidan productos). Como función SQL con `SET`, Postgres 17 lo planifica en
-  cada llamada: 6,4 ms y 1.259 bloques sólo en planificar.
-- Los filtros de la tienda (`get_public_product_facets_v2`, 15.700 bloques)
-  calculan las facetas de toda la categoría, y el filtro por dato técnico las
-  de todo el taller.
-
-Raíz: §2, «lo mismo se hace N veces por un solo hecho»; las facetas cambian
-sólo cuando cambia lo que las define. Arreglo: guardarlas con el documento
-del buscador, que ya se rearma con esas mismas escrituras, y leerlas de ahí.
-→ `20261209200000_public_facets_kept_with_search_documents`. La migración se
-compara sola, con los datos reales, contra lo que respondía cada lectura
-antes; se aplica fuera de horario. El muestreo del sello de la tienda (diez
-minutos sin cambiar) mostró que las copias de páginas duran. Las 3.500 fichas
-diarias son páginas distintas, así que lo que baja la carga es el costo de
-cada una, no más caché. Queda, del mismo vicio: el resto de los relacionados
-(~4.400 bloques recorriendo los 490 productos ofrecidos) y el número de
-«Correo», que se pide cada 3 minutos desde cada ERP abierto (R-08).
-
 **R-47 · El inicio de un trabajo se inventa al terminarlo y se mostraba como
 hora exacta (2026-12-09).** `normalize_mechanic_job_lifecycle_timestamps`, al
 terminar o entregar un trabajo sin inicio, guarda como inicio la hora del
@@ -1207,6 +1194,25 @@ métricas y el sitio (`business_hours_source`). Cuándo: antes de encender los
 recordatorios, en la revisión del 2026-12-14.
 
 ### Cerrado
+
+- 2026-12-09 · R-46, la tienda calculaba las facetas de cada producto en cada
+  visita (la ficha era el 17,5 % del tiempo de la base). → Se guardan con el
+  documento del buscador (`catalog_search_documents.facet_values`), que ya se
+  rearma con las mismas escrituras, y la tienda lee lo guardado
+  (`20261209203700`).
+  - Lo que la tienda no muestra, un documento borrado o uno anotado como viejo
+    en `catalog_search_documents_pending` se calcula como antes.
+  - Se aplicó a las 19:56. Con los datos reales, la migración comparó 24
+    relacionados, 10 «calza con» y los filtros y listados de 12 categorías
+    contra lo que respondían antes, y salieron iguales. La prueba nueva dio 16 de 16, y las cuatro
+    suites que tocan esas funciones también pasaron.
+  - Medido antes → después, en las mismas lecturas: la ficha de la luz
+    trasera, de 124 ms y 17.365 bloques a 80 ms y 11.120; sus relacionados,
+    de 78 ms y 15.292 bloques a 39 ms y 9.380; los filtros de una categoría,
+    de 62–67 ms a 52 ms, con un 31–40 % menos de bloques.
+  - Queda, del mismo vicio: el resto de los relacionados (~9.000 bloques
+    recorriendo los productos ofrecidos) y el número de «Correo», que se pide
+    cada 3 minutos desde cada ERP abierto (R-08).
 
 - 2026-12-09 · R-42, lo temporal de la portada dependía de que alguien se
   acordara de sacarlo. → «Cuándo se muestra» («Desde» y «Hasta», hora de

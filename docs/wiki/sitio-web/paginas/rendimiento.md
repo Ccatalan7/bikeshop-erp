@@ -133,6 +133,18 @@ con datos reales anonimizados `[Prod 2026-10-06]` `[Repo 2026-10-06]`.
   versión anterior): filtros de `/productos` 391 → ~120 ms, de una categoría
   399 → ~65 ms, listado de una página ~130 → ~20–50 ms; una página de
   categoría completa son ~100–150 ms de base `[Prod 2026-10-07]`.
+- **La ficha de producto calculaba las facetas en cada visita**
+  (2026-12-09, R-46). La ficha era el 17,5 % del tiempo de la base: unas
+  3.500 fichas distintas al día, a ~94 ms y ~10.800 bloques cada una.
+  - La mitad de sus relacionados eran las facetas de sus 61 candidatos,
+    recalculadas cada vez.
+  - Desde `20261209203700` se guardan con el documento del buscador. La
+    ficha de la luz trasera bajó de 124 ms y 17.365 bloques a 80 ms y
+    11.120. Sus relacionados, de 78 a 39 ms. Los filtros de una categoría,
+    de 62–67 a 52 ms. `[Prod 2026-12-09]`
+  - Las copias de páginas no lo arreglaban: el sello de la tienda estuvo diez
+    minutos sin cambiar, pero casi todas esas fichas son páginas distintas.
+    Lo que baja la carga es el costo de cada una.
 - **Muchas visitas a la vez** (2026-10-07): doce páginas de categoría
   simultáneas daban 503 en 8 de 12 (antes de `20261007020000`) y todavía en 5
   de 12 en una de tres ráfagas después: el servidor mandaba unas ochenta
