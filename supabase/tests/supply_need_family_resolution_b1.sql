@@ -177,12 +177,23 @@ insert into public.spec_template_fields(
   '99d40000-0000-4000-8000-000000000031',
   '99d40000-0000-4000-8000-000000000021'
 );
+-- A product's ficha comes from its own category's mapping, never from its
+-- parent's (spec_template_resolution_internal_v1). In production 45 of the
+-- 141 child categories carry their own; only three unmapped ones have a
+-- mapped parent, and they hold no active product (2026-12-07). «Cadenas MTB»
+-- carries its own, so its 11-speed chain is judged against the same ficha
+-- and conflicts. R-34, 2026-12-07.
 insert into public.category_tech_mappings(
   id, tenant_id, category_id, technical_family, template_id, status
 ) values (
   '99d40000-0000-4000-8000-000000000051',
   '99d40000-0000-4000-8000-000000000001',
   '99d40000-0000-4000-8000-000000000011',
+  'chain', '99d40000-0000-4000-8000-000000000031', 'active'
+), (
+  '99d40000-0000-4000-8000-000000000052',
+  '99d40000-0000-4000-8000-000000000001',
+  '99d40000-0000-4000-8000-000000000012',
   'chain', '99d40000-0000-4000-8000-000000000031', 'active'
 );
 
@@ -386,9 +397,27 @@ select is(
 
 -- Una plantilla retirada, nombrada explícitamente por el mapeo, no puede
 -- seguir ofreciendo criterios: son campos que el taller ya descartó.
+--
+-- Desde spec_template_retirement_guard ese estado ya no nace: la base no deja
+-- retirar una ficha que un mapeo activo o un producto nombran (en producción
+-- no queda ninguno, 2026-12-07). Se comprueba la guardia y se arma el estado
+-- antiguo con ella apagada sólo para esa sentencia, porque la defensa del
+-- buscador sigue en su código. R-34, 2026-12-07.
+select throws_ok(
+  $$update public.spec_templates
+    set is_active = false
+    where id = '99d40000-0000-4000-8000-000000000031'$$,
+  '23514',
+  'Reasigna los productos y categorías antes de retirar esta ficha.',
+  'a template that an active mapping names cannot be retired'
+);
+-- The guard and the key that ties a mapping to an active template
+-- (category_spec_template_active_fk) are both off for this statement alone.
+set local session_replication_role = replica;
 update public.spec_templates
 set is_active = false
 where id = '99d40000-0000-4000-8000-000000000031';
+set local session_replication_role = origin;
 
 select is(
   (

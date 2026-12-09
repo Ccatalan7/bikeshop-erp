@@ -202,4 +202,34 @@ assert_contains "$failed_verify_output" \
 [[ ! -f "$FAKE_STAMP_DIR/20260817010202" ]] ||
   fail "Failed verification still created a remote stamp."
 
+# A read-back with a DO block is refused before anything is applied: the
+# remote read-only path would refuse it only after the migration ran.
+printf 'begin; select 3; commit;\n' \
+  >"$FAKE_REPO/supabase/migrations/20260817010303_do_block_readback.sql"
+cat >"$TEST_TMP/do-block-verification.sql" <<'DO_BLOCK'
+do $check$
+declare
+  v_seen integer;
+begin
+  if 1 = 1 then
+    raise notice 'seen';
+  end if;
+end;
+$check$;
+DO_BLOCK
+if do_block_output="$(
+  cd "$FAKE_REPO"
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    FAKE_LOG="$FAKE_LOG" \
+    FAKE_STAMP_DIR="$FAKE_STAMP_DIR" \
+    scripts/db/deploy_migration.sh \
+      --migration supabase/migrations/20260817010303_do_block_readback.sql \
+      --verify "$TEST_TMP/do-block-verification.sql" 2>&1
+)"; then
+  fail "A read-back with a DO block was accepted."
+fi
+assert_contains "$do_block_output" "nothing was applied"
+! grep -Fq 'WRITE 20260817010303_do_block_readback.sql' "$FAKE_LOG" ||
+  fail "A migration whose read-back the remote path refuses was applied."
+
 echo "Database migration workflow tests passed."

@@ -32,8 +32,10 @@ insert into public.spec_facts(tenant_id,subject_type,subject_id,spec_definition_
 select '99b80000-0000-4000-8000-000000000001','product','99b80000-0000-4000-8000-000000000020',id,
  case when key='quick_link_included' then false end,case when key='link_count' then 114 end,'name_reading',false
 from public.spec_definitions where key in ('quick_link_included','link_count');
-insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model)
-select id,tenant_id,'synthetic package: 114 links, no connector',repeat('a',64),'no connector','synthetic-test'
+-- A reading names its field and the vocabulary it was judged against,
+-- required since 20260831290000 (R-34, 2026-12-07).
+insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model,definition_id,vocabulary_digest)
+select id,tenant_id,'synthetic package: 114 links, no connector',repeat('a',64),'no connector','synthetic-test',spec_definition_id,public.spec_definition_vocabulary_digest_internal_v1(spec_definition_id)
 from public.spec_facts where subject_id='99b80000-0000-4000-8000-000000000020' and spec_definition_id=(select id from public.spec_definitions where key='quick_link_included');
 create temp table original_facts as select to_jsonb(f) value from public.spec_facts f where subject_id='99b80000-0000-4000-8000-000000000020';
 create temp table original_readings as select to_jsonb(r) value from public.spec_fact_readings r where fact_id in(select (value->>'id')::uuid from original_facts);

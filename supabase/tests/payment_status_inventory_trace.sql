@@ -38,13 +38,18 @@ values (
   100
 );
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('93000000-0000-4000-8000-a00000000001', '93000000-0000-4000-8000-000000000001', 'Payment Trace Supplier');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, received_date,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, received_date, subtotal, tax, total, paid_amount, balance, items
 )
 values (
   '93000000-0000-4000-8000-000000000003',
   '93000000-0000-4000-8000-000000000001',
+  '93000000-0000-4000-8000-a00000000001',
   'FC-PAY-TRACE-001',
   'Payment Trace Supplier',
   'received',
@@ -242,12 +247,12 @@ select ok(
 );
 
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, prepayment_model,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, prepayment_model, subtotal, tax, total, paid_amount, balance, items
 )
 values (
   '93000000-0000-4000-8000-000000000006',
   '93000000-0000-4000-8000-000000000001',
+  '93000000-0000-4000-8000-a00000000001',
   'FC-PREPAY-TRACE-001',
   'Prepayment Trace Supplier',
   'confirmed',
@@ -397,12 +402,12 @@ values (
 );
 
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, prepayment_model,
-  subtotal, tax, total, paid_amount, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, prepayment_model, subtotal, tax, total, paid_amount, balance, items
 )
 values (
   '93000000-0000-4000-8000-000000000010',
   '93000000-0000-4000-8000-000000000001',
+  '93000000-0000-4000-8000-a00000000001',
   'FC-PAID-BEFORE-RECEIPT-001',
   'Paid Before Receipt Supplier',
   'confirmed',

@@ -71,6 +71,17 @@ for verification in "${verifications[@]}"; do
   verified_files+=("$verification_absolute")
 done
 
+# Each read-back runs through query.sh's remote read-only path, which refuses
+# transaction control and DO blocks. Refused there, the migration would already
+# be applied and stay without its stamp. On 2026-12-07 four read-backs written
+# with DO blocks sat in the night's deploy list until a manual run of each
+# through that path caught them; now they are checked before anything runs.
+for verification_absolute in "${verified_files[@]}"; do
+  if contains_transaction_control <"$verification_absolute"; then
+    die "Read-back ${verification_absolute#"$DB_ROOT"/} manages a transaction or uses a DO block, which the remote read-only path refuses; nothing was applied. Write each assertion as a plain select: select 1/(case when <promise> then 1 else 0 end) as <name>;"
+  fi
+done
+
 history_status() {
   local output
   output="$(bash "$DB_ROOT/scripts/db/query.sh" production \

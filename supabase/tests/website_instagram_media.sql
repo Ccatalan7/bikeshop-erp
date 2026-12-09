@@ -12,6 +12,15 @@ select set_config('request.jwt.claim.sub', '', true);
 update public.meta_channels set is_active = false;
 delete from public.meta_channel_sweep_tickets;
 delete from net.http_request_queue;
+-- The runtime row is data its migration seeds (20261110100000); a
+-- structure-only copy has none, and then nothing is ever dispatched. It is
+-- seeded as the migration does when it is missing (R-34, 2026-12-07).
+insert into public.meta_channel_sweep_runtime (singleton, endpoint)
+values (
+  true,
+  'https://xzdvtzdqjeyqxnkqprtf.supabase.co/functions/v1/meta-channel-sweep'
+)
+on conflict (singleton) do nothing;
 update public.meta_channel_sweep_runtime set enabled = true;
 
 insert into public.tenants (id, shop_name) values
@@ -266,7 +275,7 @@ select is(
   'a quarter of an hour later the Instagram account is swept'
 );
 select is(
-  (select convert_from(request.body, 'utf8')::jsonb->>'channel_id'
+  (select request.body::jsonb->>'channel_id'
      from net.http_request_queue request),
   '1a57a6e0-0001-4000-8000-000000000001',
   'the Instagram channel, not the Messenger one'

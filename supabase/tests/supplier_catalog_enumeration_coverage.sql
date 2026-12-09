@@ -34,8 +34,10 @@ select has_function(
 );
 select has_function(
   'public', 'record_supplier_need_portal_search_v1',
+  -- 13th, the operation key (default null), since 20260830040000 (R-34,
+  -- 2026-12-07).
   array['uuid', 'uuid', 'text', 'text', 'text', 'jsonb', 'jsonb', 'jsonb',
-        'bigint', 'bigint', 'uuid', 'text'],
+        'bigint', 'bigint', 'uuid', 'text', 'text'],
   'the receipt accepts coverage and the captured interpretation stamp'
 );
 select has_trigger(

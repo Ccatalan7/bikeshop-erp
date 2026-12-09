@@ -129,12 +129,18 @@ select is(
   'sales soft-deleted payments no longer count toward balance'
 );
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('81111111-1111-4111-8111-a11111111111', '81111111-1111-4111-8111-111111111111', 'Proveedor Test');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status, total, paid_amount, balance
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, total, paid_amount, balance
 )
 values (
   '86666666-6666-4666-8666-666666666666',
   '81111111-1111-4111-8111-111111111111',
+  '81111111-1111-4111-8111-a11111111111',
   'FC-PAY-GUARD-001',
   'Proveedor Test',
   'received',

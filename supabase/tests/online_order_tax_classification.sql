@@ -78,7 +78,12 @@ select set_config('request.jwt.claim.sub', '', true);
 
 -- «Producto sin clasificar» is a row saved before 20261030190000, when a
 -- product could still be born without tax; the base now gives a new one 19.
+-- A product insert leaves the deferred spec-identity check pending, and
+-- Postgres will not alter a table with pending events: the check runs
+-- here, then defers again (R-34, 2026-12-07).
+set constraints public.product_spec_identity_constraint immediate;
 alter table public.products disable trigger trg_products_default_tax_rate;
+set constraints public.product_spec_identity_constraint deferred;
 
 insert into public.products (
   id, tenant_id, name, sku, price, website_price, cost, tax_rate,
@@ -130,7 +135,9 @@ values
     20, 20, 0, 100, true, true, true
   );
 
+set constraints public.product_spec_identity_constraint immediate;
 alter table public.products enable trigger trg_products_default_tax_rate;
+set constraints public.product_spec_identity_constraint deferred;
 
 select is(
   (

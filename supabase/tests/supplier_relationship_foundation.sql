@@ -348,6 +348,13 @@ select ok(
   'restore drains DML before taking the tenant fence and reading the durable identity snapshot'
 );
 
+-- The two-session regression needs a second session that brings its own
+-- password: dblink refuses a non-superuser that connects without one, and
+-- the production-shape copy reaches the server over a socket that asks for
+-- none. Without a TCP address the section is skipped, and says so (R-34,
+-- 2026-12-07).
+select inet_server_addr() is not null as supplier_two_sessions \gset
+\if :supplier_two_sessions
 -- Disposable-clone two-session regression. dblink is created inside this
 -- pgTAP transaction and disappears at the final rollback; the secondary
 -- connection owns a temp table whose real row trigger takes the shared fence.
@@ -578,6 +585,9 @@ select is(
   'OK',
   'restore-lock secondary session closes cleanly'
 );
+\else
+select skip('two-session restore-lock regression needs a TCP session with a password', 17);
+\endif
 
 select is(
   (
@@ -3789,7 +3799,12 @@ select ok(
 
 -- A row saved before 20261030190000, when a product without tax carried no
 -- tax evidence and could still be deleted; the base now gives a new one 19.
+-- A product insert leaves the deferred spec-identity check pending, and
+-- Postgres will not alter a table with pending events: the check runs
+-- here, then defers again (R-34, 2026-12-07).
+set constraints public.product_spec_identity_constraint immediate;
 alter table public.products disable trigger trg_products_default_tax_rate;
+set constraints public.product_spec_identity_constraint deferred;
 
 insert into public.products (
   id, tenant_id, name, sku, purchase_treatment
@@ -3799,7 +3814,9 @@ insert into public.products (
   'Cadena prueba', 'SUP-FOUND-CHAIN', 'inventory'
 );
 
+set constraints public.product_spec_identity_constraint immediate;
 alter table public.products enable trigger trg_products_default_tax_rate;
+set constraints public.product_spec_identity_constraint deferred;
 
 insert into public.payment_methods (
   id, tenant_id, code, name, account_id, default_tax_treatment
@@ -3936,10 +3953,14 @@ select is(
 
 -- The key's SET NULL (product_id) is only reachable past the guard since
 -- 20261030210000: the base now archives a product with purchases.
+set constraints public.product_spec_identity_constraint immediate;
 alter table public.products disable trigger trg_guard_product_delete_history;
+set constraints public.product_spec_identity_constraint deferred;
 delete from public.products
 where id = 'a8082100-0005-4000-8000-000000000501';
+set constraints public.product_spec_identity_constraint immediate;
 alter table public.products enable trigger trg_guard_product_delete_history;
+set constraints public.product_spec_identity_constraint deferred;
 select ok(
   exists (
     select 1

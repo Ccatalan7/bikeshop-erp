@@ -178,20 +178,9 @@ select throws_ok(
   'a denormalized receipt cannot be born with orphan identity'
 );
 
-select set_config(
-  'request.jwt.claims',
-  jsonb_build_object(
-    'sub', '9a210000-0000-4000-8000-000000000091',
-    'role', 'authenticated'
-  )::text,
-  true
-);
-select set_config(
-  'request.jwt.claim.sub',
-  '9a210000-0000-4000-8000-000000000091',
-  true
-);
-
+-- Both shops' suppliers and products are seeded before the session takes
+-- the identity of a member of the first: a member of one shop cannot write
+-- into the other (R-34, 2026-12-07).
 insert into public.suppliers(id, tenant_id, name, aliases) values
   (
     '9a210000-0000-4000-8000-000000000011',
@@ -252,6 +241,20 @@ insert into public.products(
     'Existing high AE product', 'AE900000000', 1000, 500,
     '9a210000-0000-4000-8000-000000000011', null, 0, 0
   );
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', '9a210000-0000-4000-8000-000000000091',
+    'role', 'authenticated'
+  )::text,
+  true
+);
+select set_config(
+  'request.jwt.claim.sub',
+  '9a210000-0000-4000-8000-000000000091',
+  true
+);
 
 select is(
   public.resolve_product_by_supplier_code(
@@ -340,15 +343,19 @@ select ok(
   ),
   'aliases retain only normalized title/model and one image identity proof'
 );
+-- Since 20260812040000 the one-target resolver answers nothing: an old alias
+-- cannot prove whether the purchase was a pack or a composite, so only
+-- resolve_supplier_variant_resolution decides, and it shows such an alias as
+-- a review candidate (supplier_variant_resolution_graph.sql). R-34, 2026-12-07.
 select is(
   public.resolve_supplier_product_alias(
     '9a210000-0000-4000-8000-000000000011',
     'https://www.aliexpress.com/item/1005001234567890.html',
     null,
     'sku:ms-01b;color:black'
-  )->>'product_id',
-  '9a210000-0000-4000-8000-000000000032',
-  'the exact tenant+supplier+listing alias resolves its ERP product'
+  ),
+  null::jsonb,
+  'the retired one-target resolver never answers, not even for the exact listing alias'
 );
 select is(
   (
@@ -415,20 +422,19 @@ select is(
     null,
     '1005001234567890',
     'sku:ms-01b;color:red'
-  )->>'product_id',
-  '9a210000-0000-4000-8000-000000000031',
-  'resolution includes the variant key instead of using itemId alone'
+  ),
+  null::jsonb,
+  'nor for an explicit variant of the listing'
 );
-select throws_ok(
-  $$select public.resolve_supplier_product_alias(
+select is(
+  public.resolve_supplier_product_alias(
     '9a210000-0000-4000-8000-000000000011',
     null,
     '1005001234567890',
     '   '
-  )$$,
-  '22023',
-  'A valid supplier listing variant key is required.',
-  'blank variant identity fails closed before autonomous alias resolution'
+  ),
+  null::jsonb,
+  'a blank variant identity never resolves autonomously'
 );
 select throws_ok(
   $$select public.remember_supplier_product_alias(
@@ -446,16 +452,15 @@ select throws_ok(
   'Product was not found in the authenticated tenant.',
   'an alias cannot link to another tenant product'
 );
-select throws_ok(
-  $$select public.resolve_supplier_product_alias(
+select is(
+  public.resolve_supplier_product_alias(
     '9a210000-0000-4000-8000-000000000011',
     'https://www.aliexpress.com/store/seller-only',
     null,
     'sku:missing-item'
-  )$$,
-  '22023',
-  'AliExpress itemId or a URL containing the item ID is required.',
-  'a URL without stable listing identity is rejected'
+  ),
+  null::jsonb,
+  'a URL without stable listing identity never resolves'
 );
 
 select set_config(

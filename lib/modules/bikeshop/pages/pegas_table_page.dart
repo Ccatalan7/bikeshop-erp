@@ -55,6 +55,7 @@ import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_jobs_load_coordinator.dart';
 import '../services/delivery_document_policy.dart';
 import '../models/bikeshop_models.dart';
+import '../models/customer_notice_reach.dart';
 import '../models/job_review_finding.dart';
 import '../models/job_stage.dart';
 import '../widgets/customer_account_qr_dialog.dart';
@@ -1472,6 +1473,41 @@ class _PegasTablePageState extends State<PegasTablePage>
       return null;
     }
     return job.totalCost <= 0 ? 'Sin presupuesto' : 'Sin aprobación';
+  }
+
+  /// «Sin celular» (B6.3): un trabajo en Recepción cuyo cliente no recibe
+  /// los avisos del taller por WhatsApp, mientras se le puede pedir el número.
+  bool _rowShowsMissingMobile(MechanicJob job, Customer? customer) {
+    if (job.deletedAt != null) return false;
+    final status =
+        job.customStatus ?? _jobStatusService.getStatusById(job.statusId);
+    return jobRowShowsMissingMobile(
+      stage: status?.stage,
+      hasCustomer: customer?.id != null,
+      customerPhone: customer?.phone,
+      isSaleWorkflow: job.isSaleWorkflow,
+      isStandaloneQuotation: job.isStandaloneQuotation,
+    );
+  }
+
+  Widget _missingMobileLabel(ThemeData theme, {Key? key}) {
+    final color = VinabikeThemeRoles.of(context).warning.onContainer;
+    return Row(
+      key: key,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.phone_disabled_outlined, size: 13, color: color),
+        const SizedBox(width: 3),
+        Text(
+          'Sin celular',
+          maxLines: 1,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
   }
 
   /// Lo que la cola «Revisar una vez» encuentra en el trabajo (B4.3), con lo
@@ -5713,16 +5749,35 @@ class _PegasTablePageState extends State<PegasTablePage>
                                 ),
                                 if (customer != null) ...[
                                   const SizedBox(height: 2),
-                                  Text(
-                                    customer.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: customer.id?.isNotEmpty == true
-                                          ? theme.colorScheme.primary
-                                          : theme.colorScheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          customer.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                            color:
+                                                customer.id?.isNotEmpty == true
+                                                    ? theme.colorScheme.primary
+                                                    : theme.colorScheme
+                                                        .onSurfaceVariant,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      if (_rowShowsMissingMobile(
+                                          job, customer)) ...[
+                                        const SizedBox(width: 8),
+                                        _missingMobileLabel(
+                                          theme,
+                                          key: ValueKey(
+                                            'workshop-job-missing-mobile-$jobKey',
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ],
                               ],
@@ -7684,6 +7739,8 @@ class _PegasTablePageState extends State<PegasTablePage>
                     .clamp(72.0, constraints.maxWidth)
                     .toDouble();
 
+            final missingMobile = _rowShowsMissingMobile(job, customer);
+            final phone = customer?.phone?.trim() ?? '';
             final customerContent = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -7702,7 +7759,33 @@ class _PegasTablePageState extends State<PegasTablePage>
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (customer?.phone != null)
+                if (missingMobile)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (phone.isNotEmpty) ...[
+                        Flexible(
+                          child: Text(
+                            phone,
+                            maxLines: 1,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      _missingMobileLabel(
+                        Theme.of(context),
+                        key: ValueKey('workshop-job-missing-mobile-${job.id}'),
+                      ),
+                    ],
+                  )
+                else if (customer?.phone != null)
                   Text(
                     customer!.phone!,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(

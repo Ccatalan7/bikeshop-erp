@@ -107,10 +107,10 @@ select ok(
   exists (
     select 1
       from net.http_request_queue request
-     where convert_from(request.body, 'utf8')::jsonb ->> 'type' = 'READ'
-       and convert_from(request.body, 'utf8')::jsonb -> 'record' ->> 'id'
+     where request.body::jsonb ->> 'type' = 'READ'
+       and request.body::jsonb -> 'record' ->> 'id'
          = '9e250000-0000-4000-8000-000000000011'
-       and convert_from(request.body, 'utf8')::jsonb::text
+       and request.body::jsonb::text
          not like '%pgtap-read-signal-secret%'
   ),
   'the signal names the conversation and carries no secret in its body'

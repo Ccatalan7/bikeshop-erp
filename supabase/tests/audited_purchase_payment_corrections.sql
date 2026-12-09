@@ -50,14 +50,18 @@ where tenant_id in (
 )
 group by tenant_id;
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('9b240000-0000-4000-8000-a00000000001', '9b240000-0000-4000-8000-000000000001', 'Main Correction Supplier');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status,
-  subtotal, net_amount, tax, iva_amount, total, paid_amount, balance,
-  items, received_date
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, iva_amount, total, paid_amount, balance, items, received_date
 ) values
   (
     '9b240000-0000-4000-8000-000000000020',
     '9b240000-0000-4000-8000-000000000001',
+    '9b240000-0000-4000-8000-a00000000001',
     'FC-PAY-CORR-MAIN', 'Main Correction Supplier', 'received',
     20000, 20000, 0, 0, 20000, 0, 20000, '[]'::jsonb,
     '2026-07-20 12:00:00+00'::timestamptz
@@ -65,30 +69,35 @@ insert into public.purchase_invoices (
   (
     '9b240000-0000-4000-8000-000000000030',
     '9b240000-0000-4000-8000-000000000001',
+    '9b240000-0000-4000-8000-a00000000001',
     'FC-PAY-CORR-LEGACY', 'Legacy Correction Supplier', 'confirmed',
     12000, 12000, 0, 0, 12000, 0, 12000, '[]'::jsonb, null
   ),
   (
     '9b240000-0000-4000-8000-000000000040',
     '9b240000-0000-4000-8000-000000000001',
+    '9b240000-0000-4000-8000-a00000000001',
     'FC-PAY-CORR-AMBIG', 'Ambiguous Correction Supplier', 'confirmed',
     10000, 10000, 0, 0, 10000, 0, 10000, '[]'::jsonb, null
   ),
   (
     '9b240000-0000-4000-8000-000000000050',
     '9b240000-0000-4000-8000-000000000001',
+    '9b240000-0000-4000-8000-a00000000001',
     'FC-PAY-CORR-MISSING', 'Missing Journal Supplier', 'confirmed',
     10000, 10000, 0, 0, 10000, 0, 10000, '[]'::jsonb, null
   ),
   (
     '9b240000-0000-4000-8000-000000000060',
     '9b240000-0000-4000-8000-000000000001',
+    '9b240000-0000-4000-8000-a00000000001',
     'FC-PAY-CORR-MIXED', 'Mixed Journal Supplier', 'confirmed',
     10000, 10000, 0, 0, 10000, 0, 10000, '[]'::jsonb, null
   ),
   (
     '9b240000-0000-4000-8000-000000000070',
     '9b240000-0000-4000-8000-000000000001',
+    '9b240000-0000-4000-8000-a00000000001',
     'FC-PAY-CORR-CREDIT', 'Credited Correction Supplier', 'received',
     10000, 10000, 0, 0, 10000, 0, 10000, '[]'::jsonb,
     '2026-07-20 12:00:00+00'::timestamptz
@@ -283,9 +292,13 @@ delete from public.journal_entries
 
 -- Minimal posted credit/refund evidence exercises the current settlement
 -- formula without calling an external provider or moving stock.
+-- The journal is written before its credit note or refund, as the kernels do
+-- (the document holds the journal FK). In that window the provenance guard
+-- finds the supplier through the operation's purchase_invoice_id, so the
+-- fixture operations carry it like the kernels' (R-34, 2026-12-07).
 insert into public.inventory_accounting_operations (
   id, tenant_id, operation_key, source_channel, action,
-  document_type, document_id, executor, outcome, completed_at
+  document_type, document_id, executor, outcome, completed_at, context
 ) values
   (
     '9b240000-0000-4000-8000-000000000073',
@@ -293,7 +306,8 @@ insert into public.inventory_accounting_operations (
     'purchase-correction-credit-fixture',
     'purchase_credit_note', 'create', 'purchase_credit_note',
     '9b240000-0000-4000-8000-000000000072',
-    'test_fixture', 'completed', clock_timestamp()
+    'test_fixture', 'completed', clock_timestamp(),
+    jsonb_build_object('purchase_invoice_id', '9b240000-0000-4000-8000-000000000070')
   ),
   (
     '9b240000-0000-4000-8000-000000000076',
@@ -301,7 +315,8 @@ insert into public.inventory_accounting_operations (
     'purchase-correction-refund-fixture',
     'purchase_supplier_refund', 'create', 'purchase_supplier_refund',
     '9b240000-0000-4000-8000-000000000075',
-    'test_fixture', 'completed', clock_timestamp()
+    'test_fixture', 'completed', clock_timestamp(),
+    jsonb_build_object('purchase_invoice_id', '9b240000-0000-4000-8000-000000000070')
   );
 
 insert into public.journal_entries (

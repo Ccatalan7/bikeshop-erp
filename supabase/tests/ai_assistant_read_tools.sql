@@ -215,12 +215,21 @@ update public.product_categories
 set parent_id = 'a1710000-0000-4000-8000-000000000930'
 where id = 'a1710000-0000-4000-8000-000000000931';
 
+-- A ficha comes only from the template a mapping names
+-- (spec_template_resolution_internal_v1; the 45 mappings in production name
+-- theirs, 2026-12-07), and the shared tube template keeps wheel_size as a
+-- retired answer since 20260824550000. The tubes get a template of their own,
+-- like the motors, with the wheel size as an active field. R-34, 2026-12-07.
 insert into public.spec_templates (
   id, tenant_id, key, name, technical_family, is_active
 ) values (
   'a1710000-0000-4000-8000-000000000933',
   'a1710000-0000-4000-8000-000000000001',
   'ai_motor_test', 'Motor AI test', 'bottom_bracket', true
+), (
+  'a1710000-0000-4000-8000-000000000924',
+  'a1710000-0000-4000-8000-000000000001',
+  'ai_tube_test', 'Camara AI test', 'tube', true
 )
 on conflict do nothing;
 
@@ -230,7 +239,7 @@ insert into public.category_tech_mappings (
   ('a1710000-0000-4000-8000-000000000923',
    'a1710000-0000-4000-8000-000000000001',
    'a1710000-0000-4000-8000-000000000921',
-   'tube', null, 'active'),
+   'tube', 'a1710000-0000-4000-8000-000000000924', 'active'),
   ('a1710000-0000-4000-8000-000000000932',
    'a1710000-0000-4000-8000-000000000001',
    'a1710000-0000-4000-8000-000000000931',
@@ -327,33 +336,49 @@ from public.spec_definitions definition
 where definition.key = 'spindle_length_mm'
   and definition.tenant_id is null
 on conflict do nothing;
-
-insert into public.product_spec_values (
-  id, tenant_id, product_id, spec_definition_id,
-  value_option, display_value
+insert into public.spec_template_fields (
+  id, tenant_id, template_id, spec_definition_id, section_key, sort_order
 )
-select fixture.id, 'a1710000-0000-4000-8000-000000000001',
-  fixture.product_id, definition.id, fixture.value_option, fixture.value_option
-from (values
-  ('a1710000-0000-4000-8000-000000000911'::uuid,
-   'a1710000-0000-4000-8000-000000000303'::uuid, '29"'),
-  ('a1710000-0000-4000-8000-000000000912'::uuid,
-   'a1710000-0000-4000-8000-000000000306'::uuid, '26"'),
-  ('a1710000-0000-4000-8000-000000000913'::uuid,
-   'a1710000-0000-4000-8000-000000000308'::uuid, '26"'),
-  ('a1710000-0000-4000-8000-000000000914'::uuid,
-   'a1710000-0000-4000-8000-000000000309'::uuid, '29"')
-) fixture(id, product_id, value_option)
+select 'a1710000-0000-4000-8000-000000000925',
+  'a1710000-0000-4000-8000-000000000001',
+  'a1710000-0000-4000-8000-000000000924', definition.id,
+  'compatibility', 1
+from public.spec_definitions definition
+where definition.key = 'wheel_size'
+  and definition.tenant_id is null
+on conflict do nothing;
+
+-- The read tools judge spec_facts since 20260821250000 (the writer changed
+-- direction in 20260821260000): product_spec_values only mirrors a fact, and
+-- seeding the mirror builds no ficha. A select answer is an option of its
+-- definition (spec_fact_values); a number lives on the fact. R-34, 2026-12-07.
+create temporary table read_tools_wheel_facts(id uuid, product_id uuid, label text);
+insert into read_tools_wheel_facts values
+  ('a1710000-0000-4000-8000-000000000911', 'a1710000-0000-4000-8000-000000000303', '29"'),
+  ('a1710000-0000-4000-8000-000000000912', 'a1710000-0000-4000-8000-000000000306', '26"'),
+  ('a1710000-0000-4000-8000-000000000913', 'a1710000-0000-4000-8000-000000000308', '26"'),
+  ('a1710000-0000-4000-8000-000000000914', 'a1710000-0000-4000-8000-000000000309', '29"');
+insert into public.spec_facts (
+  id, tenant_id, subject_type, subject_id, spec_definition_id
+)
+select fixture.id, 'a1710000-0000-4000-8000-000000000001', 'product',
+  fixture.product_id, definition.id
+from read_tools_wheel_facts fixture
 join public.spec_definitions definition
   on definition.key = 'wheel_size' and definition.tenant_id is null;
+insert into public.spec_fact_values (fact_id, value_id, position)
+select fixture.id, option.id, 0
+from read_tools_wheel_facts fixture
+join public.spec_definitions definition
+  on definition.key = 'wheel_size' and definition.tenant_id is null
+join public.spec_definition_values option
+  on option.spec_definition_id = definition.id and option.label = fixture.label;
 
-insert into public.product_spec_values (
-  id, tenant_id, product_id, spec_definition_id,
-  value_number, display_value
+insert into public.spec_facts (
+  id, tenant_id, subject_type, subject_id, spec_definition_id, value_number
 )
-select fixture.id, 'a1710000-0000-4000-8000-000000000001',
-  fixture.product_id, definition.id, fixture.value_number,
-  fixture.value_number::text || ' mm'
+select fixture.id, 'a1710000-0000-4000-8000-000000000001', 'product',
+  fixture.product_id, definition.id, fixture.value_number
 from (values
   ('a1710000-0000-4000-8000-000000000915'::uuid,
    'a1710000-0000-4000-8000-000000000310'::uuid, 118::numeric),
@@ -386,19 +411,24 @@ insert into public.purchase_invoices (
    'a1710000-0000-4000-8000-000000000202', 'Proveedor Vecino Secreto', now(),
   'sent', 999999, 999999);
 
+-- Since 2026-12-06 the attention list counts jobs with the rule of the
+-- owner's «Trabajos activos» table (workshop_active_jobs_internal_v1): a job
+-- finished but not delivered and paid still waits for pickup and stays. The
+-- closed job is therefore delivered, invoiced and paid. R-34, 2026-12-07.
 insert into public.mechanic_jobs (
   id, tenant_id, job_number, customer_id, bike_id, arrival_date, deadline,
-  status, priority, client_request, assigned_technician_name
+  status, priority, client_request, assigned_technician_name,
+  is_invoiced, is_paid
 ) values
   ('a1710000-0000-4000-8000-000000000601',
    'a1710000-0000-4000-8000-000000000001', 'PG-AI-001',
    'a1710000-0000-4000-8000-000000000101', null, now(), now(),
-   'PENDIENTE', 'URGENTE', 'Cambiar cadena', 'Vicente'),
+   'PENDIENTE', 'URGENTE', 'Cambiar cadena', 'Vicente', false, false),
   ('a1710000-0000-4000-8000-000000000602',
    'a1710000-0000-4000-8000-000000000001', 'PG-AI-002',
    'a1710000-0000-4000-8000-000000000101',
    'a1710000-0000-4000-8000-000000000103', now(), now(),
-   'FINALIZADO', 'NORMAL', 'Trabajo terminado', 'Lucas');
+   'ENTREGADO', 'NORMAL', 'Trabajo terminado', 'Lucas', true, true);
 
 insert into public.smart_tasks (
   id, tenant_id, title, description, status, priority, due_date, assigned_to
@@ -512,7 +542,7 @@ select is(public.assistant_search_inventory_v4(
   'Camara 29', 'Camaras', 'in_stock',
   '[{"field":"wheel_size","value":"29\""}]'::jsonb
 ) #>> '{items,0,technicalMatch}', 'product_spec',
-  'the result exposes when its technical fact came from product_spec_values');
+  'the result exposes when its technical fact came from the ficha');
 select is(public.assistant_search_inventory_v4(
   'Camara 29', 'Camaras', 'low_stock',
   '[{"field":"wheel_size","value":"29\""}]'::jsonb
@@ -534,7 +564,7 @@ select is(public.assistant_search_inventory_v5(
   null, 'Motores', 'in_stock',
   '[{"field":"spindle_length_mm","operator":"lt","values":[125]}]'::jsonb
 ) ->> 'resultCount', '1',
-  'a numeric less-than predicate is evaluated from product_spec_values');
+  'a numeric less-than predicate is evaluated from the ficha');
 select is(public.assistant_search_inventory_v5(
   null, 'Motores', 'in_stock',
   '[{"field":"spindle_length_mm","operator":"lt","values":[125]}]'::jsonb
@@ -660,7 +690,7 @@ select is(public.assistant_search_tasks_v1('Llamar Claudia', 10)
 select is(public.assistant_list_attention_items_v1('today') ->> 'resultCount',
   '2', 'attention combines the open urgent job and task');
 select ok(public.assistant_list_attention_items_v1('today')::text
-  not like '%Trabajo terminado%', 'legacy terminal workshop jobs are excluded');
+  not like '%Trabajo terminado%', 'a delivered and paid workshop job is excluded');
 select is(public.assistant_get_workshop_view_context_v1(array[
   'a1710000-0000-4000-8000-000000000601'::uuid
 ]) ->> 'resultCount', '1', 'visible workshop context is reread in tenant');
@@ -702,9 +732,11 @@ select ok(
 select is(public.assistant_search_customers_v1('Claudia', 10)
   #>> '{items,0,entityId}', 'a1710000-0000-4000-8000-000000000101',
   'customer result returns its tenant-validated entity reference');
+-- totalMatches joined the envelope so the assistant can say how many there
+-- are beyond the page (never fewer than the items returned). R-34, 2026-12-07.
 select ok(
   (select array_agg(key order by key) = array[
-    'asOf','authorityTenantId','hasMore','items','resultCount','status'
+    'asOf','authorityTenantId','hasMore','items','resultCount','status','totalMatches'
   ]::text[] from jsonb_object_keys(
     public.assistant_search_customers_v1('Claudia', 10)
   ) key),
@@ -737,12 +769,15 @@ select ok(
   and public.assistant_search_suppliers_v1('Andes', 10)::text not like '%account%',
   'supplier output contains no credentials or bank data'
 );
-select is(public.assistant_search_purchase_invoices_v1('FC-AI-001', 10)
+-- Production keeps the two-argument version for old clients and the one
+-- with a period; with two arguments the call cannot choose. The assistant
+-- always names the period (relativePeriod is required in its tool registry).
+select is(public.assistant_search_purchase_invoices_v1('FC-AI-001', 10, 'any')
   ->> 'resultCount', '1', 'purchase invoice tool uses authorized tenant read model');
-select is(public.assistant_search_purchase_invoices_v1('FC-AI-001', 10)
+select is(public.assistant_search_purchase_invoices_v1('FC-AI-001', 10, 'any')
   #>> '{items,0,entityId}', 'a1710000-0000-4000-8000-000000000501',
   'purchase invoice result returns its tenant-validated entity reference');
-select is(public.assistant_search_purchase_invoices_v1('SECRET-999', 10)
+select is(public.assistant_search_purchase_invoices_v1('SECRET-999', 10, 'any')
   ->> 'resultCount', '0', 'purchase invoice read cannot cross tenants');
 
 select * from finish();

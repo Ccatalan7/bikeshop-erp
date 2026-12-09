@@ -1,6 +1,6 @@
 begin;
 
-select plan(2);
+select plan(3);
 
 insert into public.tenants (id, shop_name)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Codex Test Tenant');
@@ -94,6 +94,50 @@ select ok(
       and status in ('pending', 'ordered')
   ),
   'stock-tracked products below min stock are auto-added to smart_purchase_list'
+);
+
+-- A product that does not keep stock (sold on order) is not replenished
+-- either: it is bought when a customer pays for it (R-36, 2026-12-07).
+insert into public.products (
+  id,
+  tenant_id,
+  name,
+  sku,
+  price,
+  cost,
+  is_service,
+  product_type,
+  track_stock,
+  stock_quantity,
+  inventory_qty,
+  min_stock_level,
+  max_stock_level
+)
+values (
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Rueda a pedido',
+  'NOSTOCK-PURCHASE-LIST-TEST',
+  90000,
+  60000,
+  false,
+  'product',
+  false,
+  0,
+  0,
+  1,
+  2
+);
+
+select ok(
+  not exists(
+    select 1
+    from public.smart_purchase_list
+    where tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and product_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+      and status in ('pending', 'ordered')
+  ),
+  'products that do not keep stock are never auto-added to smart_purchase_list'
 );
 
 select * from finish();

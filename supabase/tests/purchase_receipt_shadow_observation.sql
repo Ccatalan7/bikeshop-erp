@@ -11,8 +11,12 @@ insert into auth.users(
  'receipt-shadow@example.invalid','',now(),'{}',
  jsonb_build_object('tenant_id','a1000000-0000-4000-8000-000000000001'),now(),now()
 );
-update public.user_profiles set tenant_id='a1000000-0000-4000-8000-000000000001',role='admin'
-where user_id='a1000000-0000-4000-8000-000000000099';
+-- The profile is written, not derived from the user's metadata: since the
+-- hardening of tenant provisioning nothing gives authority from metadata
+-- (R-30, 2026-12-07).
+insert into public.user_profiles(user_id,tenant_id,role)
+values('a1000000-0000-4000-8000-000000000099','a1000000-0000-4000-8000-000000000001','admin')
+on conflict (user_id,tenant_id) do update set role=excluded.role;
 update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('tenant_id','a1000000-0000-4000-8000-000000000001')
 where id='a1000000-0000-4000-8000-000000000099';
 select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000099',true);
@@ -25,12 +29,17 @@ insert into public.products(
  ('a1000000-0000-4000-8000-000000000010','a1000000-0000-4000-8000-000000000001','Disabled product','SHADOW-DISABLED',1000,500,'product',false,true,0,0,0,100),
  ('a1000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-000000000001','Shadow product','SHADOW-OBSERVED',1000,500,'product',false,true,0,0,0,100),
  ('a1000000-0000-4000-8000-000000000012','a1000000-0000-4000-8000-000000000001','Enforce product','SHADOW-ENFORCE',1000,500,'product',false,true,0,0,0,100);
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('a1000000-0000-4000-8000-a00000000001', 'a1000000-0000-4000-8000-000000000001', 'Supplier');
+
 insert into public.purchase_invoices(
- id,tenant_id,invoice_number,supplier_name,status,subtotal,net_amount,tax,total,balance,items
+ id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, items
 )values
- ('a1000000-0000-4000-8000-000000000020','a1000000-0000-4000-8000-000000000001','FC-SHADOW-DISABLED','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"disabled","product_id":"a1000000-0000-4000-8000-000000000010","product_name":"Disabled product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
- ('a1000000-0000-4000-8000-000000000021','a1000000-0000-4000-8000-000000000001','FC-SHADOW-OBSERVED','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"shadow","product_id":"a1000000-0000-4000-8000-000000000011","product_name":"Shadow product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
- ('a1000000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-000000000001','FC-SHADOW-ENFORCE','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"enforce","product_id":"a1000000-0000-4000-8000-000000000012","product_name":"Enforce product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]');
+ ('a1000000-0000-4000-8000-000000000020','a1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-a00000000001','FC-SHADOW-DISABLED','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"disabled","product_id":"a1000000-0000-4000-8000-000000000010","product_name":"Disabled product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
+ ('a1000000-0000-4000-8000-000000000021','a1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-a00000000001','FC-SHADOW-OBSERVED','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"shadow","product_id":"a1000000-0000-4000-8000-000000000011","product_name":"Shadow product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]'),
+ ('a1000000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-a00000000001','FC-SHADOW-ENFORCE','Supplier','confirmed',1000,1000,0,1000,1000,'[{"line_id":"enforce","product_id":"a1000000-0000-4000-8000-000000000012","product_name":"Enforce product","quantity":2,"unit_cost":500,"purchase_treatment":"inventory"}]');
 
 update public.purchase_invoices set status='received',received_date=now()
 where id='a1000000-0000-4000-8000-000000000020';

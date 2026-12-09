@@ -96,6 +96,32 @@ insert into public.mechanic_job_items(id, tenant_id, job_id, job_bike_id, produc
 update public.mechanic_job_items set service_product_id = pg_temp.wg('31') where id = pg_temp.wg('61');
 insert into public.mechanic_job_tasks(id, tenant_id, job_id, task_name, is_standalone) values
   (pg_temp.wg('65'), pg_temp.wg('01'), pg_temp.wg('50'), 'Medir el rotor trasero', true);
+-- The customer's yes and a line they did not accept (R-32): they come back
+-- with the job, and the declined line's note on the bike comes back with the
+-- bike's memory, not written a second time.
+insert into public.mechanic_job_approvals(id, tenant_id, job_id, scope, channel, approved_total,
+  snapshot, evidence, actor_id, approved_at, operation_key) values
+  (pg_temp.wg('56'), pg_temp.wg('01'), pg_temp.wg('50'), 'quote', 'in_person', 57990,
+   '{"lines": 2}'::jsonb, '{"note": "en el mesón"}'::jsonb, pg_temp.wg('93'),
+   '2026-12-01 15:00:00+00', 'wg-approval-56');
+insert into public.mechanic_job_declined_items(id, tenant_id, job_id, item_id, job_bike_id, bike_id,
+  product_name, item_type, quantity, unit_price, total_price, item, approval_id, channel,
+  declined_by, declined_at, operation_key) values
+  (pg_temp.wg('57'), pg_temp.wg('01'), pg_temp.wg('50'), pg_temp.wg('66'), pg_temp.wg('55'),
+   pg_temp.wg('40'), 'Eje trasero', 'product', 1, 12000, 12000,
+   '{"system_key": "wheels", "location_key": "rear"}'::jsonb, pg_temp.wg('56'), 'in_person',
+   pg_temp.wg('93'), '2026-12-01 15:05:00+00', 'wg-declined-57');
+-- The delivery and its receipt, the warranty the customer took home (R-32).
+insert into public.mechanic_job_delivery_events(id, tenant_id, job_id, event_kind, occurred_at,
+  source, operation_key) values
+  (pg_temp.wg('58'), pg_temp.wg('01'), pg_temp.wg('50'), 'delivered', '2026-12-02 18:00:00+00',
+   'legacy_current_state', 'wg-delivery-58');
+insert into public.mechanic_job_delivery_documents(id, tenant_id, job_id, delivery_event_id,
+  job_number, delivered_at, service_warranty_days, service_warranty_expires_at,
+  parts_warranty_months, parts_warranty_expires_at, snapshot, created_by) values
+  (pg_temp.wg('59'), pg_temp.wg('01'), pg_temp.wg('50'), pg_temp.wg('58'), 'WG-50',
+   '2026-12-02 18:00:00+00', 30, '2027-01-01 18:00:00+00', 3, '2027-03-02 18:00:00+00',
+   '{"lines": 2}'::jsonb, pg_temp.wg('93'));
 -- A job that exists before and after the backup, with many lines.
 select pg_temp.wg_claims('91');
 insert into public.mechanic_jobs(id, tenant_id, customer_id, bike_id, status, client_request) values
@@ -151,6 +177,10 @@ union all select 'mechanic_job_items', to_jsonb(r) from public.mechanic_job_item
 union all select 'mechanic_job_tasks', to_jsonb(r) from public.mechanic_job_tasks r where job_id = pg_temp.wg('50')
 union all select 'mechanic_job_timeline', to_jsonb(r) from public.mechanic_job_timeline r where job_id = pg_temp.wg('50')
 union all select 'mechanic_job_status_transitions', to_jsonb(r) from public.mechanic_job_status_transitions r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_approvals', to_jsonb(r) from public.mechanic_job_approvals r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_declined_items', to_jsonb(r) from public.mechanic_job_declined_items r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_delivery_events', to_jsonb(r) from public.mechanic_job_delivery_events r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_delivery_documents', to_jsonb(r) from public.mechanic_job_delivery_documents r where job_id = pg_temp.wg('50')
 union all select 'bikes', to_jsonb(r) from public.bikes r where id = pg_temp.wg('40')
 union all select 'bike_profiles', to_jsonb(r) from public.bike_profiles r where bike_id = pg_temp.wg('40')
 union all select 'bike_component_lifecycles', to_jsonb(r) from public.bike_component_lifecycles r where bike_id = pg_temp.wg('40')
@@ -164,7 +194,7 @@ union all select 'smart_task_job_items', to_jsonb(r) from public.smart_task_job_
 union all select 'smart_task_job_item_notes', to_jsonb(r) from public.smart_task_job_item_notes r where task_id = pg_temp.wg('80')
 union all select 'smart_task_user_state', to_jsonb(r) from public.smart_task_user_state r where task_id = pg_temp.wg('80')
 union all select 'smart_task_events', to_jsonb(r) from public.smart_task_events r where task_id = pg_temp.wg('80');
-select ok((select count(distinct t) = 19 and count(*) filter (where t = 'mechanic_job_timeline') > 0
+select ok((select count(distinct t) = 23 and count(*) filter (where t = 'mechanic_job_timeline') > 0
     and count(*) filter (where t = 'mechanic_job_status_transitions') > 0
     and count(*) filter (where t = 'smart_task_events') > 0 from wg_graph),
   'the seeded graph is real: its own triggers wrote timeline, status ledger and task history');
@@ -271,6 +301,10 @@ union all select 'mechanic_job_items', to_jsonb(r) from public.mechanic_job_item
 union all select 'mechanic_job_tasks', to_jsonb(r) from public.mechanic_job_tasks r where job_id = pg_temp.wg('50')
 union all select 'mechanic_job_timeline', to_jsonb(r) from public.mechanic_job_timeline r where job_id = pg_temp.wg('50')
 union all select 'mechanic_job_status_transitions', to_jsonb(r) from public.mechanic_job_status_transitions r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_approvals', to_jsonb(r) from public.mechanic_job_approvals r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_declined_items', to_jsonb(r) from public.mechanic_job_declined_items r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_delivery_events', to_jsonb(r) from public.mechanic_job_delivery_events r where job_id = pg_temp.wg('50')
+union all select 'mechanic_job_delivery_documents', to_jsonb(r) from public.mechanic_job_delivery_documents r where job_id = pg_temp.wg('50')
 union all select 'bikes', to_jsonb(r) from public.bikes r where id = pg_temp.wg('40')
 union all select 'bike_profiles', to_jsonb(r) from public.bike_profiles r where bike_id = pg_temp.wg('40')
 union all select 'bike_component_lifecycles', to_jsonb(r) from public.bike_component_lifecycles r where bike_id = pg_temp.wg('40')
@@ -288,7 +322,7 @@ select is(
   (select jsonb_agg(v order by t, v::text) from (
      select t, case when t = 'mechanic_jobs' then v || '{"invoice_id": null}' else v end v from wg_graph) g),
   (select jsonb_agg(v order by t, v::text) from wg_after),
-  'every row of the graph is back byte for byte: 19 tables, links, diagnosis, authorship and times');
+  'every row of the graph is back byte for byte: 23 tables, links, diagnosis, approvals, delivery, authorship and times');
 select ok((select v ->> 'created_by' = pg_temp.wg('93')::text and v ->> 'diagnosis' like 'Pastillas%'
     from wg_after where t = 'mechanic_jobs'),
   'the job keeps its mechanic as author and its diagnosis');
@@ -306,7 +340,9 @@ select ok(exists (select 1 from public.mechanic_jobs where id = pg_temp.wg('52')
 -- 3. No replay.
 select ok((select count(*) from public.erp_notifications where tenant_id = pg_temp.wg('01'))
       = (select notifications from wg_effects_before)
-    and (select count(*) from public.mechanic_job_delivery_events where tenant_id = pg_temp.wg('01'))
+    -- The delivery the backup brings back is history, not a new one (R-32).
+    and (select count(*) from public.mechanic_job_delivery_events where tenant_id = pg_temp.wg('01')
+          and id not in (select (v ->> 'id')::uuid from wg_graph where t = 'mechanic_job_delivery_events'))
       = (select deliveries from wg_effects_before)
     and (select coalesce(jsonb_agg(to_jsonb(e) order by e.id), '[]') from public.journal_entries e
           where tenant_id = pg_temp.wg('01')) = (select journals from wg_effects_before)

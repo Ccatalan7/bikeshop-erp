@@ -29,10 +29,14 @@ from public.spec_templates where key='chain' and tenant_id is null;
 insert into public.products(id,tenant_id,name,sku,category_id,price,cost,is_active)
 values('99b90000-0000-4000-8000-000000000020','99b90000-0000-4000-8000-000000000001','Legacy boundary','SPEC-LEGACY-BOUNDARY','99b90000-0000-4000-8000-000000000010',100,50,true);
 insert into public.spec_facts(tenant_id,subject_type,subject_id,spec_definition_id,value_number,source,confirmed)
-select '99b90000-0000-4000-8000-000000000001','product','99b90000-0000-4000-8000-000000000020',id,114,'supplier_text',true
+select '99b90000-0000-4000-8000-000000000001','product','99b90000-0000-4000-8000-000000000020',id,114,'name_reading',true
 from public.spec_definitions where key='link_count' and tenant_id is null;
-insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model)
-select id,tenant_id,'synthetic legacy 114',repeat('a',64),'114','fixture'
+-- A reading names its field and the vocabulary it was judged against,
+-- required since 20260831290000 (R-34, 2026-12-07); and its receipt only
+-- hangs from a fact read from the name (spec_fact_readings_only_on_readings),
+-- as every one of the 1707 receipts in production does.
+insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model,definition_id,vocabulary_digest)
+select id,tenant_id,'synthetic legacy 114',repeat('a',64),'114','fixture',spec_definition_id,public.spec_definition_vocabulary_digest_internal_v1(spec_definition_id)
 from public.spec_facts where subject_id='99b90000-0000-4000-8000-000000000020';
 update public.spec_templates set form_contract=jsonb_set(form_contract,'{roles,link_count}','"legacy"') where key='chain' and tenant_id is null;
 insert into public.spec_facts(tenant_id,subject_type,subject_id,spec_definition_id,source)
@@ -46,7 +50,9 @@ create temp table original_options as select to_jsonb(v) row from public.spec_fa
 create temp table original_facts as select to_jsonb(f) row from public.spec_facts f where subject_id='99b90000-0000-4000-8000-000000000020';
 create temp table original_readings as select to_jsonb(r) row from public.spec_fact_readings r where fact_id in(select (row->>'id')::uuid from original_facts);
 select set_config('request.jwt.claim.sub','99b90000-0000-4000-8000-000000000091',true);
-select is(public.spec_validate_draft_internal_v1((select id from public.spec_templates where key='chain' and tenant_id is null),'{"link_count":-99,"tube_width_min_mm":200,"tube_width_max_mm":10}'),'[]'::jsonb,'retired and foreign measurements cannot block the active draft');
+-- The validator also returns notes that never block (blocking=false): what
+-- this promises is that nothing blocks. R-34, 2026-12-07.
+select is((select coalesce(jsonb_agg(e),'[]'::jsonb) from jsonb_array_elements(public.spec_validate_draft_internal_v1((select id from public.spec_templates where key='chain' and tenant_id is null),'{"link_count":-99,"tube_width_min_mm":200,"tube_width_max_mm":10}')) e where coalesce((e->>'blocking')::boolean,true)),'[]'::jsonb,'retired and foreign measurements cannot block the active draft');
 select lives_ok($$select public.spec_write_payload_internal_v2('99b90000-0000-4000-8000-000000000020',(select id from public.spec_templates where key='chain' and tenant_id is null),'{}',null)$$,'omitting a retired answer preserves it');
 select lives_ok($$select public.spec_write_payload_internal_v2('99b90000-0000-4000-8000-000000000020',(select id from public.spec_templates where key='chain' and tenant_id is null),public.spec_product_payload_internal_v1('99b90000-0000-4000-8000-000000000020'),null)$$,'unchanged normalized legacy round trip is allowed');
 select throws_ok($$select public.spec_write_payload_internal_v2('99b90000-0000-4000-8000-000000000020',(select id from public.spec_templates where key='chain' and tenant_id is null),(select jsonb_build_object(id::text,'{"number":116}'::jsonb) from public.spec_definitions where key='link_count' and tenant_id is null),null)$$,'23514',null,'normalized save cannot overwrite a retired answer');
@@ -107,7 +113,7 @@ insert into public.spec_facts(tenant_id,subject_type,subject_id,spec_definition_
 select '99b90000-0000-4000-8000-000000000001','bike','99b90000-0000-4000-8000-000000000020',id,999 from public.spec_definitions where key='link_count' and tenant_id is null;
 delete from public.spec_facts where subject_type='bike' and subject_id='99b90000-0000-4000-8000-000000000020';
 reset role;
-select results_eq($$select to_jsonb(v) from public.product_spec_values v where product_id='99b90000-0000-4000-8000-000000000020'$$,$$select row from original_projection$$,'deleting a bike observation cannot remove the product projection sharing its UUID');
+select results_eq($$select to_jsonb(v) from public.product_spec_values v where product_id='99b90000-0000-4000-8000-000000000020' order by v.id$$,$$select row from original_projection order by row->>'id'$$,'deleting a bike observation cannot remove the product projection sharing its UUID');
 select ok(not has_function_privilege('anon','record_product_spec_reading_v1(uuid,text,jsonb,text,text)','execute'),'anonymous cannot invoke the purchasing write command');
 
 select * from finish();

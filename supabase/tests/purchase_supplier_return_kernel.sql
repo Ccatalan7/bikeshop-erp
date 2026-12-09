@@ -63,12 +63,17 @@ insert into public.product_set_components (
   ('99200000-0000-4000-8000-000000000001', '99200000-0000-4000-8000-000000000005', '99200000-0000-4000-8000-000000000007', 'B', 2, 2);
 select set_config('app.product_set_composition_writer', '', true);
 
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('99200000-0000-4000-8000-a00000000001', '99200000-0000-4000-8000-000000000001', 'Return Supplier');
+
 insert into public.purchase_invoices (
-  id, tenant_id, invoice_number, supplier_name, status,
-  subtotal, net_amount, tax, total, balance, items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, items
 ) values (
   '99200000-0000-4000-8000-000000000003',
   '99200000-0000-4000-8000-000000000001',
+  '99200000-0000-4000-8000-a00000000001',
   'FC-RETURN-001', 'Return Supplier', 'draft',
   16000, 16000, 0, 16000, 16000,
   jsonb_build_array(

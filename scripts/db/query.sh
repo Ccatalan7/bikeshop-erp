@@ -7,12 +7,6 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 SENSITIVE_TABLES_FILE="$DB_ROOT/scripts/db/sensitive_tables.txt"
 DEFAULT_HOSTED_MAX_ROWS=200
 
-contains_transaction_control() {
-  tr '\r\n\t' '   ' |
-    grep -Eiq \
-      '(^|;)[[:space:]]*(begin([[:space:]]+(work|transaction))?|commit([[:space:]]+(work|transaction))?|rollback([[:space:]]+(work|transaction))?|end([[:space:]]+(work|transaction))?|set[[:space:]]+transaction)([[:space:];]|$)'
-}
-
 # True when the statement projects every column (select *, select alias.*).
 # count(*) and other star arguments inside a function call do not match.
 projects_every_column() {

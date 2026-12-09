@@ -2,7 +2,7 @@ begin;
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(16);
+select plan(15);
 
 select has_view(
   'public',
@@ -123,6 +123,15 @@ values (
   'admin'
 );
 
+-- A posted purchase names its supplier: the provenance guard asks for its
+-- counterparty (R-30, 2026-12-07). Both suppliers are seeded before the
+-- session takes the reader's identity, which is a member of one tenant only
+-- (R-34, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values
+  ('9c240000-0000-4000-8000-a00000000001', '9c240000-0000-4000-8000-000000000001', 'Read Model Supplier'),
+  ('9c240000-0000-4000-8000-a00000000002', '9c240000-0000-4000-8000-000000000002', 'Other Tenant Supplier');
+
 select set_config(
   'request.jwt.claims',
   jsonb_build_object(
@@ -140,22 +149,12 @@ select set_config(
 );
 
 insert into public.purchase_invoices (
-  id,
-  tenant_id,
-  invoice_number,
-  supplier_name,
-  status,
-  subtotal,
-  net_amount,
-  tax,
-  total,
-  balance,
-  received_date,
-  items
+  id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, received_date, items
 ) values
   (
     '9c240000-0000-4000-8000-000000000003',
     '9c240000-0000-4000-8000-000000000001',
+    '9c240000-0000-4000-8000-a00000000001',
     'FC-LIST-NONE',
     'Read Model Supplier',
     'draft',
@@ -170,6 +169,7 @@ insert into public.purchase_invoices (
   (
     '9c240000-0000-4000-8000-000000000004',
     '9c240000-0000-4000-8000-000000000001',
+    '9c240000-0000-4000-8000-a00000000001',
     'FC-LIST-LEGACY',
     'Read Model Supplier',
     'draft',
@@ -184,6 +184,7 @@ insert into public.purchase_invoices (
   (
     '9c240000-0000-4000-8000-000000000005',
     '9c240000-0000-4000-8000-000000000001',
+    '9c240000-0000-4000-8000-a00000000001',
     'FC-LIST-CLAMPED',
     'Read Model Supplier',
     'draft',
@@ -198,6 +199,7 @@ insert into public.purchase_invoices (
   (
     '9c240000-0000-4000-8000-000000000006',
     '9c240000-0000-4000-8000-000000000001',
+    '9c240000-0000-4000-8000-a00000000001',
     'FC-LIST-INEFFECTIVE',
     'Read Model Supplier',
     'draft',
@@ -212,6 +214,7 @@ insert into public.purchase_invoices (
   (
     '9c240000-0000-4000-8000-000000000007',
     '9c240000-0000-4000-8000-000000000001',
+    '9c240000-0000-4000-8000-a00000000001',
     'FC-LIST-ACCEPTED-CLAMP',
     'Read Model Supplier',
     'draft',
@@ -226,6 +229,7 @@ insert into public.purchase_invoices (
   (
     '9c240000-0000-4000-8000-000000000008',
     '9c240000-0000-4000-8000-000000000001',
+    '9c240000-0000-4000-8000-a00000000001',
     'FC-LIST-LATER',
     'Read Model Supplier',
     'draft',
@@ -240,6 +244,7 @@ insert into public.purchase_invoices (
   (
     '9c240000-0000-4000-8000-000000000009',
     '9c240000-0000-4000-8000-000000000002',
+    '9c240000-0000-4000-8000-a00000000002',
     'FC-LIST-OTHER-TENANT',
     'Other Tenant Supplier',
     'draft',
@@ -838,7 +843,7 @@ select is(
     where id = '9c240000-0000-4000-8000-000000000005'
   ),
   '{
-    "state":"closedWithDifference",
+    "state":"closed_with_difference",
     "expected":10,
     "accepted":6,
     "difference":4,

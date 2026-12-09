@@ -77,7 +77,10 @@ insert into public.spec_definitions(
   (
     '99d50000-0000-4000-8000-000000000021',
     '99d50000-0000-4000-8000-000000000001',
-    'nr_compound', 'Compuesto', 'single_select', '[]'::jsonb, '{}'::jsonb,
+    -- The validator reads a field's options from allowed_values, which in
+    -- production always names its values (282 option fields, 2026-12-07).
+    'nr_compound', 'Compuesto', 'single_select',
+    '["Metálico","Orgánico","Semi-Metálico"]'::jsonb, '{}'::jsonb,
     true, false, true, true, true, 1
   ),
   (
@@ -105,6 +108,41 @@ insert into public.spec_definition_values(
   ('99d50000-0000-4000-8000-000000000033',
    '99d50000-0000-4000-8000-000000000001',
    '99d50000-0000-4000-8000-000000000021', 'semi', 'Semi-Metálico', 3, true);
+
+-- A reading fills a field of the product's active ficha: since the writer
+-- resolves the definition inside the current template, a field no template
+-- holds is rejected as «no pertenece a la ficha técnica activa». The pads get
+-- their ficha through their category, as in the shop. R-34, 2026-12-07.
+insert into public.spec_templates(
+  id, tenant_id, key, name, technical_family, is_active
+) values (
+  '99d50000-0000-4000-8000-000000000051',
+  '99d50000-0000-4000-8000-000000000001',
+  'nr_brake_pad', 'Pastillas de prueba', 'nr_brake_pad', true
+);
+insert into public.spec_template_fields(
+  id, tenant_id, template_id, spec_definition_id
+) values
+  ('99d50000-0000-4000-8000-000000000052',
+   '99d50000-0000-4000-8000-000000000001',
+   '99d50000-0000-4000-8000-000000000051',
+   '99d50000-0000-4000-8000-000000000021'),
+  ('99d50000-0000-4000-8000-000000000053',
+   '99d50000-0000-4000-8000-000000000001',
+   '99d50000-0000-4000-8000-000000000051',
+   '99d50000-0000-4000-8000-000000000022'),
+  ('99d50000-0000-4000-8000-000000000054',
+   '99d50000-0000-4000-8000-000000000001',
+   '99d50000-0000-4000-8000-000000000051',
+   '99d50000-0000-4000-8000-000000000023');
+insert into public.category_tech_mappings(
+  id, tenant_id, category_id, technical_family, template_id, status
+) values (
+  '99d50000-0000-4000-8000-000000000055',
+  '99d50000-0000-4000-8000-000000000001',
+  '99d50000-0000-4000-8000-000000000011',
+  'nr_brake_pad', '99d50000-0000-4000-8000-000000000051', 'active'
+);
 
 insert into public.products(
   id, tenant_id, name, sku, category_id, is_active, price,

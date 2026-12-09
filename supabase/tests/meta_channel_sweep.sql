@@ -10,6 +10,16 @@ select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
+-- The runtime row is data its migration seeds (20261110100000); a
+-- structure-only copy has none, and then nothing is ever dispatched. It is
+-- seeded as the migration does when it is missing (R-34, 2026-12-07).
+insert into public.meta_channel_sweep_runtime (singleton, endpoint)
+values (
+  true,
+  'https://xzdvtzdqjeyqxnkqprtf.supabase.co/functions/v1/meta-channel-sweep'
+)
+on conflict (singleton) do nothing;
+
 -- Other channels of the local database must not post while this one is judged.
 update public.meta_channels set is_active = false;
 delete from public.meta_channel_sweep_tickets;
@@ -43,7 +53,7 @@ create or replace function pg_temp.posted()
 returns table (url text, body jsonb, headers jsonb)
 language sql
 as $$
-  select request.url, convert_from(request.body, 'utf8')::jsonb, request.headers
+  select request.url, request.body::jsonb, request.headers
   from net.http_request_queue request
   order by request.id;
 $$;

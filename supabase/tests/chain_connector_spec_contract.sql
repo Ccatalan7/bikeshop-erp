@@ -4,21 +4,34 @@ create function pg_temp.draft(p_family text,p_values jsonb) returns jsonb langua
  select public.spec_validate_draft_internal_v1(id,p_values) from public.spec_templates
  where key=p_family and tenant_id is null
 $$;
-select is(pg_temp.draft('chain','{"chain_width_family":"1/8","chain_outer_width_mm":9,"link_count":138}'),'[]'::jsonb,'wide chains and long packs are valid measurements');
-select ok(jsonb_array_length(pg_temp.draft('chain','{"link_count":114.5}'))>0,'chain length must be an integer');
-select ok(jsonb_array_length(pg_temp.draft('chain','{"chain_outer_width_mm":0}'))>0,'width must be positive');
-select ok(jsonb_array_length(pg_temp.draft('chain_link','{"chain_link_pack_qty":0.5}'))>0,'pack quantity must count complete connectors');
-select ok(jsonb_array_length(pg_temp.draft('chain_link','{"chain_link_pack_qty":-1}'))>0,'pack quantity must be positive');
-select is(pg_temp.draft('chain','{"chain_width_family":"1/8"}'),'[]'::jsonb,'width alone cannot establish application');
+-- The validator also returns notes that never block («falta confirmar este
+-- dato», blocking=false): a rule warns and never stops a save (owner,
+-- 2026-12-06). A valid draft is one with nothing that blocks; an invalid one
+-- has at least one issue that does. R-34, 2026-12-07.
+create function pg_temp.blocking(p_issues jsonb) returns jsonb language sql as $$
+ select coalesce(jsonb_agg(e),'[]'::jsonb) from jsonb_array_elements(p_issues) e
+ where coalesce((e->>'blocking')::boolean,true)
+$$;
+select is(pg_temp.blocking(pg_temp.draft('chain','{"chain_width_family":"1/8","chain_outer_width_mm":9,"link_count":138}')),'[]'::jsonb,'wide chains and long packs are valid measurements');
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain','{"link_count":114.5}')))>0,'chain length must be an integer');
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain','{"chain_outer_width_mm":0}')))>0,'width must be positive');
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_link_pack_qty":0.5}')))>0,'pack quantity must count complete connectors');
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_link_pack_qty":-1}')))>0,'pack quantity must be positive');
+select is(pg_temp.blocking(pg_temp.draft('chain','{"chain_width_family":"1/8"}')),'[]'::jsonb,'width alone cannot establish application');
 select ok(not exists(select 1 from jsonb_array_elements(pg_temp.draft('chain','{"chain_width_family":"1/8","chain_speeds":["7"]}')) e where coalesce((e->>'blocking')::boolean,true)),'missing mode is nonblocking');
-select ok(jsonb_array_length(pg_temp.draft('chain','{"drivetrain_mode":"Derailleur","chain_speeds":["7"],"chain_width_family":"1/8"}'))>0,'wide chain contradicts declared modern derailleur coverage');
-select is(pg_temp.draft('chain_link','{"chain_connector_type":"Missing link","chain_speeds":["10"]}'),'[]'::jsonb,'manual connector needs no bike application or reference');
-select is(pg_temp.draft('chain_link','{"chain_connector_type":"Missing link","chain_speeds":["10"],"drivetrain_mode":"Single speed / BMX / IGH"}'),'[]'::jsonb,'legacy application cannot restrict the target chain class');
-select is(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":false,"spec_evidence_source":"Envase"}'),'[]'::jsonb,'new connecting rivet can be documented as single use');
-select ok(jsonb_array_length(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":true,"spec_evidence_source":"Envase"}'))>0,'replacement rivet is not reusable');
-select ok(jsonb_array_length(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_outer_width_mm":7.1}'))>0,'mounted closure width is not a pilot rivet length');
-select is(pg_temp.draft('chain_link','{"chain_connector_type":"Eslabón con clip"}'),'[]'::jsonb,'clip closure has distinct anatomy');
-select is(public.spec_validate_draft_internal_v1(t.id,public.spec_payload_display_internal_v1(r.fact_values),r.id,r.brand,r.model,coalesce(r.manufacturer_sku,'')),'[]'::jsonb,r.id || ' documented facts validate')
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain','{"drivetrain_mode":"Derailleur","chain_speeds":["7"],"chain_width_family":"1/8"}')))>0,'wide chain contradicts declared modern derailleur coverage');
+select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Missing link","chain_speeds":["10"]}')),'[]'::jsonb,'manual connector needs no bike application or reference');
+select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Missing link","chain_speeds":["10"],"drivetrain_mode":"Single speed / BMX / IGH"}')),'[]'::jsonb,'legacy application cannot restrict the target chain class');
+select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":false,"spec_evidence_source":"Envase"}')),'[]'::jsonb,'new connecting rivet can be documented as single use');
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":true,"spec_evidence_source":"Envase"}')))>0,'replacement rivet is not reusable');
+-- 20260916080000 (reviewed chain catalog) stopped hiding the width of a pin:
+-- the field stays and its helper says it is the mounted closure, not the
+-- pilot of a replacement rivet.
+select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_outer_width_mm":7.1}')))=0
+ and (select form_contract #>> '{helpers,chain_outer_width_mm}' from public.spec_templates where key='chain_link' and tenant_id is null) like '%punta guía%',
+ 'a pin keeps its mounted closure width, and the helper says it is not a pilot rivet length');
+select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Eslabón con clip"}')),'[]'::jsonb,'clip closure has distinct anatomy');
+select is(pg_temp.blocking(public.spec_validate_draft_internal_v1(t.id,public.spec_payload_display_internal_v1(r.fact_values),r.id,r.brand,r.model,coalesce(r.manufacturer_sku,''))),'[]'::jsonb,r.id || ' documented facts validate')
 from public.product_spec_references r join public.spec_templates t on t.technical_family=r.technical_family and t.tenant_id is null
 where r.id like '%20260906';
 select ok(not exists(select 1 from public.product_spec_references r where r.id like '%20260906' and r.technical_family='chain_link' and public.spec_payload_display_internal_v1(r.fact_values) ? 'chain_link_pack_qty'),'model pages do not invent packaging quantities');
@@ -50,6 +63,12 @@ create function pg_temp.save_connector(p_key text,p_new boolean default false,p_
  from public.spec_templates t where key='chain_link' and tenant_id is null
 $$;
 select lives_ok($$select pg_temp.save_connector('create',true)$$,'connector reference and product save atomically');
+-- R-38 (20261207239000): the KMC references still carry chain_connector_target,
+-- retired by 20260916080000; applying one used to refuse the whole save.
+select is((select count(*)::integer from public.spec_facts f
+            join public.spec_definitions d on d.id=f.spec_definition_id
+           where f.subject_id='99b61000-0000-4000-8000-000000000020' and d.key='chain_connector_target'),
+  0,'a manufacturer reference never writes a retired answer');
 select is((public.get_product_spec_snapshot_v1('99b61000-0000-4000-8000-000000000020')->'values'->>'chain_link_reusable'),'false','single-use declaration persists');
 select is((select manufacturer_sku from public.products where id='99b61000-0000-4000-8000-000000000020'),'KEEP-MPN','model-only reference preserves manual manufacturer code');
 select throws_ok($$select pg_temp.save_connector('wrong',false,(select jsonb_build_object(id,jsonb_build_object('boolean',true)) from public.spec_definitions where key='chain_link_reusable' and tenant_id is null),'must roll back')$$,'23514',null,'manual reuse contradiction rejects entire save');

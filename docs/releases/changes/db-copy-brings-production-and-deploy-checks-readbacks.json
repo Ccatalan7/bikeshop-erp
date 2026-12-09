@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "db-copy-brings-production-and-deploy-checks-readbacks",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "ffb6991efab3fcf13ff61b5e056c6f054de247e64efc0eaf36569e541573698a"
+    },
+    {
+      "path": "scripts/db/lib.sh",
+      "sha256": "a005e931cbfa2e1ff975c6c9c34789681d300d824313b52aba7c11eec753b935"
+    },
+    {
+      "path": "scripts/db/query.sh",
+      "sha256": "fceee7f3fd2314bf2c6c4996cfb5c7d6b86ae500c37908aa2402865322c6ebd5"
+    },
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "0eecd1ce79f361e2a5e0c9bf27cc21d815335f4bdf5cd02e245bbe37d648f079"
+    }
+  ]
+}

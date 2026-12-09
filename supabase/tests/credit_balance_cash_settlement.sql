@@ -7,8 +7,13 @@ insert into public.tenants(id,shop_name)values
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)values
  ('a2000000-0000-4000-8000-000000000099','authenticated','authenticated','credit-refund@example.invalid','',now(),'{}',jsonb_build_object('tenant_id','a2000000-0000-4000-8000-000000000001'),now(),now()),
  ('a2000000-0000-4000-8000-000000000098','authenticated','authenticated','credit-refund-other@example.invalid','',now(),'{}',jsonb_build_object('tenant_id','a2000000-0000-4000-8000-000000000002'),now(),now());
-update public.user_profiles set tenant_id='a2000000-0000-4000-8000-000000000001',role='admin'where user_id='a2000000-0000-4000-8000-000000000099';
-update public.user_profiles set tenant_id='a2000000-0000-4000-8000-000000000002',role='admin'where user_id='a2000000-0000-4000-8000-000000000098';
+-- Signup no longer derives a profile from metadata (handle_new_user ignores
+-- tenant_id there), so the staff profiles are written explicitly (R-34,
+-- 2026-12-07).
+insert into public.user_profiles(user_id,tenant_id,role,is_active)values
+ ('a2000000-0000-4000-8000-000000000099','a2000000-0000-4000-8000-000000000001','admin',true),
+ ('a2000000-0000-4000-8000-000000000098','a2000000-0000-4000-8000-000000000002','admin',true)
+on conflict(user_id,tenant_id)do update set role=excluded.role,is_active=true;
 update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('tenant_id','a2000000-0000-4000-8000-000000000001')where id='a2000000-0000-4000-8000-000000000099';
 update auth.users set raw_user_meta_data=raw_user_meta_data||jsonb_build_object('tenant_id','a2000000-0000-4000-8000-000000000002')where id='a2000000-0000-4000-8000-000000000098';
 select set_config('request.jwt.claim.sub','a2000000-0000-4000-8000-000000000099',true);
@@ -48,8 +53,13 @@ select is((select count(*)::integer from public.sales_customer_refunds),1,'custo
 select throws_ok(format($$select public.create_sales_customer_refund(%L::uuid,now(),(select id from public.payment_methods where tenant_id='a2000000-0000-4000-8000-000000000001'and code='transfer'),191,'BANK-OVER','Over','sales-refund-over')$$,(select id from settlement_ids where name='sales_note')),'P0001','Refund exceeds available customer credit balance: 190.00','customer refund cannot exceed remaining credit');
 select throws_ok(format($$select public.void_sales_credit_note(%L::uuid,'Blocked','sales-note-blocked')$$,(select id from settlement_ids where name='sales_note')),'P0001','Void posted customer refunds before voiding this sales credit note','posted refund protects its credit note');
 
-insert into public.purchase_invoices(id,tenant_id,invoice_number,supplier_name,status,subtotal,net_amount,tax,total,balance,tax_treatment,items)
-values('a2000000-0000-4000-8000-000000000030','a2000000-0000-4000-8000-000000000001','FC-REFUND-001','Refund Supplier','confirmed',2000,2000,380,2380,2380,'tax_included','[{"line_id":"purchase-refund-line","product_id":"a2000000-0000-4000-8000-000000000010","product_name":"Credit settlement product","quantity":2,"unit_cost":1000,"purchase_treatment":"inventory","is_service":false}]');
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('a2000000-0000-4000-8000-a00000000001', 'a2000000-0000-4000-8000-000000000001', 'Refund Supplier');
+
+insert into public.purchase_invoices(id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, tax_treatment, items)
+values('a2000000-0000-4000-8000-000000000030','a2000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-a00000000001','FC-REFUND-001','Refund Supplier','confirmed',2000,2000,380,2380,2380,'tax_included','[{"line_id":"purchase-refund-line","product_id":"a2000000-0000-4000-8000-000000000010","product_name":"Credit settlement product","quantity":2,"unit_cost":1000,"purchase_treatment":"inventory","is_service":false}]');
 insert into public.purchase_payments(tenant_id,invoice_id,payment_method_id,idempotency_key,amount,reference)
 select 'a2000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000030',id,'purchase-refund-payment',2380,'Original supplier payment'from public.payment_methods where tenant_id='a2000000-0000-4000-8000-000000000001'and code='transfer';
 insert into public.purchase_credit_note_control_settings(tenant_id,control_mode,activated_at,activated_by)

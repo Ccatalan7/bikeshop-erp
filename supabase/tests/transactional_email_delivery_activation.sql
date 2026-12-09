@@ -5,6 +5,18 @@ select set_config('request.jwt.claim.sub', '', true);
 
 select plan(32);
 
+-- The runtime row is data its migration seeds; a structure-only copy has
+-- none, and production's is already enabled. The suite starts from a fresh
+-- install, so it seeds the row as 20260718230000 does when it is missing
+-- (R-34, 2026-12-07).
+insert into public.transactional_email_worker_runtime (
+  singleton,
+  enabled,
+  delivery_mode,
+  batch_size
+) values (true, false, 'dry_run', 20)
+on conflict (singleton) do nothing;
+
 select has_table(
   'public',
   'transactional_email_worker_runtime',

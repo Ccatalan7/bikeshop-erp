@@ -828,6 +828,33 @@ cumplidos.
      sin WHEN, con los md5 de los 11 validadores; ningún INSERT trigger ni
      regla sin revisar en las 38 tablas. Recorrido real: ver el traspaso
      `docs/development/MASTER_SCHEMA_HANDOFF_2026-09-30.md` «Checkpoint C2».
+   **La cláusula es la revisión (R-31, 2026-12-07, `20261207230000`).** Desde
+   el 2026-12-04 «Restaurar respaldo» se negaba en producción: 15 disparadores
+   de INSERT nuevos en 8 de las tablas que escribe (los avisos en vivo, la
+   pasada única, el saludo y la guardia de duplicados de clientes, y cuatro
+   del ciclo del trabajo de ese día) no estaban revisados, y la suite que lo
+   cuida no corría en ninguna parte. Desde R-31:
+   - un disparador que lleva `WHEN (NOT
+     public.workshop_restore_effect_suppressed('public.<tabla>'::regclass,
+     '<disparador>'::name))` está revisado y se apaga durante la
+     recuperación, sin fila en `workshop_restore_trigger_review_internal()`;
+     las filas `hook` que ya había se siguen comprobando;
+   - la cláusula puede cerrar una condición propia (`WHEN (<condición> AND
+     NOT …)`), nunca dentro de un OR;
+   - un validador que debe correr se sigue anotando `keep` con el md5 de su
+     función: así quedó `trg_job_statuses_default_stage`, porque un respaldo
+     de antes de B0.1 no trae etapa;
+   - `workshop_recovery_reviews_every_effect` corre en toda copia de
+     `scripts/db/test_production_shape.sh`: un disparador nuevo sin revisar
+     falla ahí. Quien agregue un disparador de INSERT a una tabla del
+     taller le pone la cláusula en la misma migración (lo hacen los de B6.4).
+   **El respaldo guarda el sí, lo no aceptado y el comprobante (R-32,
+   2026-12-07, `20261207233000`).** `mechanic_job_approvals`,
+   `mechanic_job_declined_items` y `mechanic_job_delivery_documents` entran al
+   alcance del respaldo (74 tablas) y vuelven como miembros de su trabajo (42,
+   43 y 44: la aprobación antes de la línea que la nombra, el comprobante
+   después de su entrega). Antes, un trabajo recuperado volvía sin su
+   aprobación, con sus líneas «por aprobar» y sin el comprobante de entrega.
    **Ajuste tras la revisión de Codex (2026-09-30, instalado y comprobado):**
    el WHEN suprimía enteras cuatro guardas de tareas que mezclan relaciones
    con reescrituras (`smart_tasks_guard_primary_context`,
@@ -3644,6 +3671,20 @@ back transaction gave the same 846 rows, and every difference with the record
 the app had written was explained by a stale record, the first-save versus
 re-save form of the states, or the line order.
 
+**Lo no aceptado (B6.4, 2026-12-07, 20261207220000).** Cada fila nueva de
+`mechanic_job_declined_items` con bici deja una observación por el
+disparador `zz_mechanic_job_declined_items_bike_memory`: el sistema y el
+lado de la línea (`item.system_key`, `item.location_key`; sin sistema,
+`general`), `condition_assessment` / `declined_item`, «Recomendado, no
+aceptó», «No aceptó: <producto> · <trabajo>», severidad `warning`, fuente
+`job_declined_item` y en `payload` la fila, el número del trabajo, el total
+y el canal. No lleva estado, así que no cambia el estado del sistema. Si la
+línea vuelve (`restored_at`), la observación se va. Cubre el ERP y el «No,
+gracias» de WhatsApp, que pasan por `decline_mechanic_job_line_internal`.
+El guardado del trabajo no la borra: `apply_job_bike_memory_v1` sólo borra
+sus propias fuentes. Un error no frena el «no aceptó»: queda una advertencia
+en el registro de la base.
+
 ### Current orchestration principle
 
 The bike memory kernel is derived from visit data.
@@ -4374,8 +4415,9 @@ de nombres compuestos.
 
 - **Cuatro momentos, uno por trabajo y canal.** La bici recibida (una fila de
   `mechanic_job_creations`), el presupuesto listo (un cambio de estado a
-  `ESPERANDO_APROBACION`), la bici lista (un cambio a un estado que termina el
-  trabajo, `FINALIZADO` o `PROBADO`, sin ser la entrega) y la entrega (un
+  `ESPERANDO_APROBACION`), la bici lista (entrar a la etapa Para retirar:
+  Terminado o un estado que termina el trabajo, sin ser la entrega; desde
+  20261207200000 nunca Probado ni Retiro sin servicio) y la entrega (un
   evento `delivered` de `mechanic_job_delivery_events` por cambio de estado).
   Avisa todo trabajo con una bici o un componente recibido (`intake_kind`
   `bike` o `component`), en cualquier modo salvo la venta; una cotización
@@ -4395,7 +4437,8 @@ de nombres compuestos.
   canal (`email`, `whatsapp`): enviada, omitida con su motivo
   (`no_email`, `no_mobile`, `customer_opted_out`, `already_delivered`,
   `job_moved_on`, `template_not_approved`, `expired`, `channel_off`…) o por
-  salir. Un trabajo que vuelve a «lista» no avisa otra vez.
+  salir. Un trabajo que vuelve a «lista» no avisa otra vez, salvo el falso
+  comienzo de 20261207200000 (abajo).
 - **En el mesón se pide nombre y celular, no correo** (dueño, 2026-11-06:
   «es muy engorroso estar pidiendo email; los emails esperamos irlos
   capturando a medida que la gente se cree las cuentas»). El correo llega a
@@ -4403,7 +4446,13 @@ de nombres compuestos.
   escribe `customers.email`, que es de donde sale el aviso por correo. Por eso
   WhatsApp es el canal de todo cliente con celular y el correo el de quien
   tiene cuenta; `no_email` es lo normal y no pide nada al taller. Un flujo
-  nuevo no debe exigir correo en el mesón.
+  nuevo no debe exigir correo en el mesón. Sin celular no sale ningún
+  WhatsApp (`no_mobile`: 27 avisos en los 30 días hasta el 2026-12-07, todos
+  de clientes con el teléfono vacío). Desde B6.3 la tabla dice «Sin celular»
+  en un trabajo en Recepción cuyo cliente no tiene un celular chileno
+  (`jobRowShowsMissingMobile`, con la misma regla que
+  `normalize_whatsapp_phone`), cuando todavía se le puede pedir; no frena
+  nada.
 - **Las tablas del taller no escriben avisos: sólo dicen que pasó algo.**
   `process_workshop_customer_notices_v1` mira lo pasado en las últimas 12
   horas y nunca antes de `company_settings.workshop_notices_started_at` (la
@@ -4615,6 +4664,20 @@ de nombres compuestos.
   WhatsApp o por los dos (`customer_workshop_notice_preferences`; sin fila,
   por los dos). La tienda apaga o enciende cada canal en Taller › Avisos y
   garantía; apagar un canal omite lo que estaba por salir.
+- **La bici lista es Terminado, no Probado (B6.1, 2026-12-07,
+  20261207200000).** Probado es el control de calidad, en el taller; el
+  momento «lista» es entrar a la etapa Para retirar
+  (`workshop_notice_ready_status_internal`: un estado que termina el
+  trabajo, `FINALIZADO`, o uno de etapa `para_retirar` que no sea
+  `RETIRO_SIN_SERVICIO`, que espera su propia plantilla). La usan la pasada
+  y la mirada de antes de enviar. Medido en 90 días: 5 pasos a Probado y 142
+  a Terminado; 3 avisos salieron de Probado. Al medir apareció PG-00674:
+  pasó a Probado, volvió a En Curso al minuto y su aviso se omitió
+  (`job_moved_on`); como hay una fila por trabajo, momento y canal, el
+  Terminado del día siguiente ya no avisó. Ahora el `on conflict` rearma una
+  fila omitida por `job_moved_on` cuando llega un momento posterior
+  (`workshop_notice_rearms_internal`, sólo «lista» y «entregada»); lo
+  enviado, o lo omitido por otra razón, vale una vez.
 
 ## La historia del trabajo no anota los «leído» de WhatsApp (2026-12-03)
 
@@ -4976,6 +5039,25 @@ devuelve a `pending`.
   trabajo con factura ya sacó su stock y no se lee. Medido el 2026-12-07:
   15 productos pedidos por trabajos abiertos, 3 con más pedido que stock y 4
   pedidos por dos trabajos.
+- **La pausa por repuesto, en sombra (B6.4, 20261207210000).** Las reglas de
+  B3.4 tienen un solo dueño: `mechanic_job_holds_parts` (si el trabajo
+  aparta) y `product_counts_job_stock` (si el producto es un repuesto con
+  stock); `mechanic_job_line_stock_v1` las usa y su lectura no cambió.
+  `mechanic_job_parts_waits` guarda una espera abierta por trabajo: se abre
+  cuando un trabajo que aparta pide, sumado por producto, más que el stock
+  físico menos lo reservado en la web (lo que piden otros trabajos no
+  cuenta: mide si la pieza está, no a quién le toca), con quién la abrió
+  (`lines`, `approval`, `status`, `job`, `stock`), lo que faltaba y el
+  estado de ese momento; se cierra cuando llega el stock (`stock`), cambian
+  las líneas (`lines`) o el trabajo deja de apartar (`not_holding`). La mira
+  `mechanic_job_parts_wait_evaluate_internal` desde disparadores `zz_` sobre
+  las líneas, las aprobaciones, los cambios de estado, la factura o el
+  borrado del trabajo y el stock de un producto; una fila de más de 5
+  minutos o la restauración de un respaldo no se miran, y ningún error
+  frena el guardado. Interruptor `company_settings.job_parts_wait_mode`
+  (`job_parts_wait_mode_v1` / `job_parts_wait_set_mode_v1`; sin fila,
+  `shadow`); `on` todavía no mueve ningún estado: lo decide la revisión de
+  la semana en sombra.
 
 ### Modos y qué registra solo (20261203010000)
 

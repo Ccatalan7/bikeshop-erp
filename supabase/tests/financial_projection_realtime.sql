@@ -55,16 +55,41 @@ select is(
   'every direct financial projection source has the invalidation trigger'
 );
 
+-- Per table, the invalidation triggers together cover insert, update and
+-- delete, all enabled: a table may split them, as purchase_invoices does
+-- since the supplier foundation (20260808210000) to condition its update
+-- (R-34, 2026-12-07).
 select ok(
   not exists (
     select 1
-    from pg_trigger trigger_row
-    where trigger_row.tgname =
-      'trg_broadcast_financial_projection_change'
+    from pg_trigger base
+    where base.tgname = 'trg_broadcast_financial_projection_change'
+      and not base.tgisinternal
       and (
-        not trigger_row.tgenabled = 'O'
-        or pg_get_triggerdef(trigger_row.oid) not like
-          '%AFTER INSERT OR DELETE OR UPDATE%'
+        exists (
+          select 1 from pg_trigger sibling
+           where sibling.tgrelid = base.tgrelid
+             and sibling.tgname like 'trg\_broadcast\_financial\_projection\_change%'
+             and not sibling.tgisinternal
+             and sibling.tgenabled <> 'O')
+        or not exists (
+          select 1 from pg_trigger sibling
+           where sibling.tgrelid = base.tgrelid
+             and sibling.tgname like 'trg\_broadcast\_financial\_projection\_change%'
+             and not sibling.tgisinternal
+             and (sibling.tgtype::integer & 4) <> 0)
+        or not exists (
+          select 1 from pg_trigger sibling
+           where sibling.tgrelid = base.tgrelid
+             and sibling.tgname like 'trg\_broadcast\_financial\_projection\_change%'
+             and not sibling.tgisinternal
+             and (sibling.tgtype::integer & 16) <> 0)
+        or not exists (
+          select 1 from pg_trigger sibling
+           where sibling.tgrelid = base.tgrelid
+             and sibling.tgname like 'trg\_broadcast\_financial\_projection\_change%'
+             and not sibling.tgisinternal
+             and (sibling.tgtype::integer & 8) <> 0)
       )
   ),
   'all financial invalidation triggers are enabled for insert/update/delete'

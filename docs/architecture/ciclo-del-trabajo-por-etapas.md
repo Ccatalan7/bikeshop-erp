@@ -211,7 +211,12 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
 - B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
   enciende `on`, ensayado antes contra los cuadres.
 - B5.3 está hecho.
-- Mientras, sigue **B6.1**.
+- B6.1 y B6.4 están escritos y probados; se aplican después de las 19:00,
+  porque tocan la pasada de los avisos y los guardados de trabajos y stock.
+- B6.3 está hecho. «Puede retirarla» (B6.1) y los recordatorios (B6.2)
+  esperan sus plantillas de Meta, que manda el dueño, como B3.3.
+- Después de B6.4 queda la semana en sombra y, con su revisión del
+  2026-12-14, encender lo que la sombra apruebe.
 - B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una
   versión cada uno; el calendario (lo que faltaba de B4.2) sale con B4.3.
 
@@ -535,6 +540,71 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     de prueba contra producción, la tabla con la cola en escritorio claro y
     la lista del teléfono en oscuro, sólo filtrando;
   - volver atrás: revertir el commit y publicar; no toca la base.
+- 2026-12-07 · B6.1, «lista para retiro» al pasar a Terminado, en la base:
+  - `20261207200000_ready_notice_at_terminado.sql`: el momento «lista» es
+    entrar a la etapa Para retirar (Terminado, o un estado que termina el
+    trabajo), nunca Probado —el control de calidad, en el taller— ni Retiro
+    sin servicio, que espera su propia plantilla;
+  - medido: en 90 días hubo 5 pasos a Probado y 142 a Terminado; 3 avisos
+    salieron de Probado;
+  - hallado al medir: PG-00674 pasó a Probado y volvió a En Curso al minuto;
+    su aviso se omitió (`job_moved_on`) y, como hay una fila por trabajo,
+    tipo y canal, el Terminado del día siguiente ya no avisó. Ahora un falso
+    comienzo se rearma con el momento de verdad («lista» y «entregada»); lo
+    que salió, o se omitió por otra razón, sigue valiendo una vez;
+  - probado en la forma de producción: su suite 19 de 19 y las 12 de avisos
+    y conversaciones; `supplier_order_morning_send` falla igual sin el
+    cambio (la copia no trae los feriados);
+  - volver atrás: `rollback_20261207200000_ready_notice_at_terminado.sql`
+    (las tres funciones tal como estaban).
+- 2026-12-07 · B6.4, en la base:
+  - la pausa y la vuelta por repuesto, en sombra
+    (`20261207210000_job_parts_wait_shadow.sql`): `mechanic_job_parts_waits`
+    anota cuándo un trabajo que aparta sus repuestos se pausaría porque
+    falta uno (lo que pide, sumado por producto, supera el stock físico menos
+    lo reservado en la web) y cuándo volvería a la fila. Se mira al cambiar
+    las líneas, una aprobación, el estado, la factura o el stock; no se
+    miran filas viejas ni una restauración. Interruptor
+    `job_parts_wait_mode` (sin fila, `shadow`); `on` todavía no mueve
+    nada. Las reglas de B3.4 quedaron con un solo dueño
+    (`mechanic_job_holds_parts`, `product_counts_job_stock`), y su lectura
+    sigue igual (15 de 15);
+  - el diagnóstico desde las líneas ya estaba: desde R-02 (1.0.79), un
+    trabajo terminado escribe el estado de cada sistema que tocaron sus
+    líneas (`job_item_sync`). Medido: 50 de 57 trabajos terminados en 30
+    días; la bici de PG-00743 dice «Reemplazo: Pastillas…» en frenos y
+    «Mantención de cambio» en transmisión. El «sin revisar» del lienzo era de
+    antes de eso;
+  - lo no aceptado, en la ficha de la bici
+    (`20261207220000_declined_items_in_bike_memory.sql`): cada «no aceptó»
+    deja «No aceptó: Eje trasero · PG-…» en la memoria de la bici, en el
+    sistema de la línea, y se va si la línea vuelve. Lo cubren el ERP y el
+    «No, gracias» de WhatsApp; el guardado del trabajo no lo borra;
+  - probado en la forma de producción: la sombra 27 de 27 y 20 suites de
+    stock, ventas y trabajos; lo no aceptado 9 de 9, con B3.1 (31) y la
+    memoria (14). Fallan igual sin el cambio las de R-30 y
+    `restore_workshop_graph` (la copia no trae `vault.secrets`);
+  - sus disparadores de INSERT llevan la cláusula de la recuperación del
+    taller (R-31): al restaurar un respaldo no corren, y la nota de la bici
+    vuelve con su memoria;
+  - volver atrás: `rollback_20261207210000_job_parts_wait_shadow.sql` y
+    `rollback_20261207220000_declined_items_in_bike_memory.sql`.
+- 2026-12-07 · B6.3, «Sin celular» en Recepción, en la app:
+  - medido: los 27 avisos omitidos por `no_mobile` en 30 días eran de 11
+    clientes, todos con el teléfono vacío; hoy ningún trabajo activo está
+    así, así que la marca aparecerá en las recepciones nuevas;
+  - en la tabla, un trabajo en Recepción cuyo cliente no recibe el WhatsApp
+    del taller dice «Sin celular» en la celda Cliente (con el número, si hay
+    uno que no es celular) y junto al nombre en la tarjeta del teléfono.
+    Tocar al cliente abre su ficha, donde se agrega el número. No frena
+    nada;
+  - la regla (`customer_notice_reach.dart`) repite
+    `normalize_whatsapp_phone` y el `^569` de la base, no la de la tienda,
+    que con ocho dígitos agrega sólo «56»;
+  - probado con `customer_notice_reach_test` (8 de 8) y en la app sobre las
+    dos filas reales de Recepción, con un cambio local que ignoraba el
+    teléfono sólo para la captura (escritorio y teléfono, claro y oscuro);
+  - volver atrás: revertir el commit; no toca la base.
 - 2026-12-07 · Lo que faltaba de B4.2, el calendario:
   - el estado de un trabajo en el calendario abre el mismo `JobStatusManager`
     que la tabla. Dentro de Trabajos es el menú de la tabla, anclado; en
@@ -621,11 +691,34 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
     la cadena por una KMC de 8 velocidades. El total del trabajo queda en
     $40.000.».
 
+- **Las tres plantillas de la etapa 6** (propuestas el 2026-12-07, en la voz
+  aprobada de `taller_lista_v4`; tampoco se mandan sin su palabra):
+  - `taller_puede_retirar_v1`, para Retiro sin servicio (B6.1): «Hola {{1}},
+    tu {{2}} ya está disponible para el retiro, cuando te acomode. Puedes
+    pasar {{3}}. Si quieres retomar el presupuesto o coordinar el retiro,
+    avísanos por aquí.», con «Ver mi trabajo». Ejemplo: «Hola Camila, tu Trek
+    Marlin 7 ya está disponible para el retiro, cuando te acomode. Puedes
+    pasar de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a
+    15:30. …»;
+  - `taller_presupuesto_recordatorio_v1`, a los 2 días sin respuesta (B6.2):
+    «Hola {{1}}, te escribimos por el presupuesto de tu {{2}} que te enviamos
+    hace unos días. Si tienes dudas o quieres ajustar algo, lo conversamos
+    por aquí.», con «Aprobar» y «Tengo una consulta» (los mismos botones y
+    el mismo comando del presupuesto);
+  - `taller_retiro_recordatorio_v1`, bici sin retirar a los 3, 10 y 30 días
+    (B6.2): «Hola {{1}}, tu {{2}} sigue lista y esperándote en el taller.
+    Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos por
+    aquí.», con «Ver mi trabajo».
 - ¿Se cobra la revisión cuando el cliente no aprueba? Propuesta: no, salvo
   que se marque en el trabajo.
 - Los días de los recordatorios. Propuesta:
   - presupuesto sin respuesta, a los 2 días;
   - bici sin retirar, a los 3, 10 y 30 días.
+
+  Medido en 90 días (al 2026-12-07): de 43 presupuestos, 11 esperaron 2
+  días o más (10 se respondieron después y 1 sigue esperando); de 142 bicis
+  terminadas, 27 esperaron 3 días o más para el retiro, 6 diez y 2 treinta.
+  Con esos días habrían salido unos 46 recordatorios, 3 o 4 por semana.
 - Garantía: pasa a ser un tipo de trabajo, y su estado puede quedar como
   etiqueta en Recepción.
 - Lo que sólo sabe el coworker:

@@ -16,8 +16,13 @@ insert into public.products(id,tenant_id,name,sku,price,cost,product_type,is_ser
 values
 ('99400000-0000-4000-8000-000000000002','99400000-0000-4000-8000-000000000001','Credit Inventory Product','CN-INV',2000,1000,'product',false,true,0,0,0,100),
 ('99400000-0000-4000-8000-000000000003','99400000-0000-4000-8000-000000000001','Credit Consumable','CN-CONS',2000,1000,'product',false,false,0,0,0,100);
-insert into public.purchase_invoices(id,tenant_id,invoice_number,supplier_name,status,subtotal,net_amount,tax,total,balance,tax_treatment,items)
-values('99400000-0000-4000-8000-000000000004','99400000-0000-4000-8000-000000000001','FC-CREDIT-001','Credit Supplier','draft',10000,10000,1900,11900,11900,'tax_included',
+-- A posted purchase names its supplier: the provenance guard
+-- asks for its counterparty (R-30, 2026-12-07).
+insert into public.suppliers (id, tenant_id, name)
+values ('99400000-0000-4000-8000-a00000000001', '99400000-0000-4000-8000-000000000001', 'Credit Supplier');
+
+insert into public.purchase_invoices(id, tenant_id, supplier_id, invoice_number, supplier_name, status, subtotal, net_amount, tax, total, balance, tax_treatment, items)
+values('99400000-0000-4000-8000-000000000004','99400000-0000-4000-8000-000000000001', '99400000-0000-4000-8000-a00000000001','FC-CREDIT-001','Credit Supplier','draft',10000,10000,1900,11900,11900,'tax_included',
 jsonb_build_array(
  jsonb_build_object('line_id','credit-line-inventory','product_id','99400000-0000-4000-8000-000000000002','product_name','Credit Inventory Product','product_sku','CN-INV','quantity',6,'unit_cost',1000,'discount',0,'purchase_treatment','inventory','is_service',false),
  jsonb_build_object('line_id','credit-line-consumable','product_id','99400000-0000-4000-8000-000000000003','product_name','Credit Consumable','product_sku','CN-CONS','quantity',4,'unit_cost',1000,'discount',0,'purchase_treatment','workshop_consumable','is_service',false)

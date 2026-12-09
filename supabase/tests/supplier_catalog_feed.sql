@@ -55,6 +55,12 @@ insert into public.supplier_catalog_feeds (
   ('c7a00000-0000-4000-8000-0000000000c1', 'c7a00000-0000-4000-8000-000000000001',
    'c7a00000-0000-4000-8000-000000000013', 'mkr_csv_v1', 'https://mkr.cl/api/endpoint?token={token}');
 
+-- The runtime row is data its migration seeds (20261119183500); a
+-- structure-only copy has none, and then nothing is ever dispatched. It is
+-- seeded as the migration does when it is missing (R-34, 2026-12-07).
+insert into public.supplier_catalog_feed_runtime (singleton, endpoint)
+values (true, 'https://localhost.invalid/functions/v1/supplier-feed-sync')
+on conflict (singleton) do nothing;
 update public.supplier_catalog_feed_runtime
 set enabled = true,
     endpoint = 'https://localhost.invalid/functions/v1/supplier-feed-sync';

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "workshop-missing-mobile",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Sin celular en Recepción",
+  "summary": "La tabla de trabajos marca «Sin celular» en Recepción, cuando todavía se le puede pedir el número al cliente: sin celular no le llegan los avisos por WhatsApp.",
+  "items": [
+    "Un trabajo en Recepción cuyo cliente no tiene celular dice «Sin celular» en la tabla y en la tarjeta del teléfono; tocar al cliente abre su ficha."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/customer_notice_reach.dart",
+      "sha256": "1888eda5a6487fdc1af89ec55bb0dbb5406bbb7ee1a00e81d2382cc037d77f26"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "8ef8b1e61eb6ebaeb0f2d4b87dd2868e20a6a207acffffe0f6097cb969a702b5"
+    },
+    {
+      "path": "test/unit/customer_notice_reach_test.dart",
+      "sha256": "316e3f40b87bde4bfca3e6c2d8a2068a77b8998abbca0789c86af4e91e9f2456"
+    }
+  ]
+}

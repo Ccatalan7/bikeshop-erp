@@ -45,9 +45,14 @@ as $$
            'e2860000-0000-4000-8000-0000000000' || p_user, true);
 $$;
 
+-- Crear una tienda ya no siembra su sitio (handle_new_tenant no llama a
+-- seed_website_pages): la prueba siembra el menú por defecto con esa misma
+-- función, como lo traía la base local donde nació (R-34, 2026-12-07).
+select public.seed_website_pages('e2860000-0000-4000-8000-000000000001');
+
 select pg_temp.as_user('91');
 
--- La tienda nueva trae su menú por defecto (Inicio, Productos, Contacto);
+-- La tienda trae su menú por defecto (Inicio, Productos, Contacto);
 -- se le agrega un padre con un hijo, y un ajuste.
 insert into public.website_navigation(
   id, tenant_id, menu_location, label, link_type, link_value, parent_id, order_index

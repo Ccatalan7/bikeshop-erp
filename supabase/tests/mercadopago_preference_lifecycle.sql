@@ -387,9 +387,17 @@ select is(
   1,
   'inventory invalidation preserves exactly one provider preference identity'
 );
+-- The singleton row is data (production enabled it once its secret was
+-- configured) and a structure-only copy has none: the fail-closed start is
+-- the column's default, which is what a fresh install gets (R-34,
+-- 2026-12-07).
 select is(
-  (select enabled from public.mercadopago_preference_worker_runtime where singleton),
-  false,
+  (select column_default
+     from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'mercadopago_preference_worker_runtime'
+      and column_name = 'enabled'),
+  'false',
   'expiration scheduler starts fail-closed until its dedicated secret is configured'
 );
 

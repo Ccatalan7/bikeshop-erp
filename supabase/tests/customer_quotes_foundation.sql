@@ -71,6 +71,14 @@ insert into public.product_on_order_terms (product_id, tenant_id, supplier_id, l
    'c0a70000-0000-4000-8000-000000000031', 3, 5),
   ('c0a70000-0000-4000-8000-000000000013', 'c0a70000-0000-4000-8000-000000000001',
    'c0a70000-0000-4000-8000-000000000031', 2, 4);
+-- Sin stock, un producto sólo se cotiza si su ficha o su marca lo dicen
+-- (dueño, 2026-11-03; 20261103070000 y 20261103080000): la válvula sin
+-- proveedor lo dice en su ficha y entra como «por confirmar». R-34, 2026-12-07.
+insert into public.product_on_order_terms (
+  product_id, tenant_id, supplier_id, is_active, quote_when_sold_out
+) values
+  ('c0a70000-0000-4000-8000-000000000017', 'c0a70000-0000-4000-8000-000000000001',
+   null, false, true);
 
 -- La transferencia está configurada: aceptar paga como un pedido de la tienda
 -- (20261103010000).
@@ -612,6 +620,10 @@ select is(
 -- ---------------------------------------------------------------------------
 -- Freno a una cuenta que manda de más
 -- ---------------------------------------------------------------------------
+-- Lo que se mide es el límite de pedidos, no el stock: a esta altura el
+-- pedido de la cotización aceptada ya apartó el neumático en stock, y desde
+-- 20261103080000 un agotado que no se ofrece se rechaza antes. Se pide el
+-- neumático a pedido, que siempre se ofrece. R-34, 2026-12-07.
 
 select set_config('request.jwt.claims', '{"sub":"c0a70000-0000-4000-8000-000000000094","role":"authenticated"}', true);
 select set_config('request.jwt.claim.sub', 'c0a70000-0000-4000-8000-000000000094', true);
@@ -621,18 +633,18 @@ select public.request_public_customer_quote_v1(
   jsonb_build_object('request_idempotency_key', '9b1c2a3b-4d5e-4f60-8a71-' || lpad(n::text, 12, '0'),
                      'notify_email', true,
                      'items', jsonb_build_array(jsonb_build_object(
-                       'product_id', 'c0a70000-0000-4000-8000-000000000011', 'quantity', 1))))
+                       'product_id', 'c0a70000-0000-4000-8000-000000000012', 'quantity', 1))))
   from generate_series(1, 10) n;
 select throws_ok(
   $$select public.request_public_customer_quote_v1('c0a70000-0000-4000-8000-000000000001',
       '{"request_idempotency_key":"9b1c2a3b-4d5e-4f60-8a71-000000000099","notify_email":true,
-        "items":[{"product_id":"c0a70000-0000-4000-8000-000000000011","quantity":1}]}')$$,
+        "items":[{"product_id":"c0a70000-0000-4000-8000-000000000012","quantity":1}]}')$$,
   '54000', 'quote_rate_limited', 'the eleventh quote of the day from one account is refused');
 -- Robot no tiene teléfono en su cuenta: no puede pedir avisos por WhatsApp.
 select throws_ok(
   $$select public.request_public_customer_quote_v1('c0a70000-0000-4000-8000-000000000001',
       '{"request_idempotency_key":"9b1c2a3b-4d5e-4f60-8a71-000000000098","notify_whatsapp":true,
-        "items":[{"product_id":"c0a70000-0000-4000-8000-000000000011","quantity":1}]}')$$,
+        "items":[{"product_id":"c0a70000-0000-4000-8000-000000000012","quantity":1}]}')$$,
   '22023', 'quote_contact_invalid', 'WhatsApp needs a phone in the account');
 reset role;
 

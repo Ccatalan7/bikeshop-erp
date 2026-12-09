@@ -22,6 +22,16 @@ run_supabase_cli() {
   "$SUPABASE_CLI_WRAPPER" "$@"
 }
 
+# True when SQL read on stdin manages its own transaction. The remote
+# read-only path of query.sh refuses such SQL, and a DO block trips it too:
+# its «; begin» and «end if;» look the same. deploy_migration.sh checks its
+# read-backs with it before applying anything (2026-12-07).
+contains_transaction_control() {
+  tr '\r\n\t' '   ' |
+    grep -Eiq \
+      '(^|;)[[:space:]]*(begin([[:space:]]+(work|transaction))?|commit([[:space:]]+(work|transaction))?|rollback([[:space:]]+(work|transaction))?|end([[:space:]]+(work|transaction))?|set[[:space:]]+transaction)([[:space:];]|$)'
+}
+
 sha256_file() {
   if command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | awk '{print $1}'

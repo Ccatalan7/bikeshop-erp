@@ -53,8 +53,14 @@ select is((select s.display_value from pg_temp.sheet() s(spec_key text,spec_labe
 
 select is((select label from public.spec_definition_values where spec_definition_id=pg_temp.def('chain_width_family') and label='3/32' and tenant_id is null),
   '3/32','the option label, cited by rules and name readings, is unchanged');
-select isnt((select label from public.spec_definitions where id=pg_temp.def('chain_speeds')),
-  'Velocidades','the operator keeps the editor label');
+-- Born red (2026-10-01): 20260916180000 had already named chain_speeds
+-- «Velocidades» in the editor too, so it compared two names that coincide. The
+-- promise is that the store word lives apart and does not overwrite the
+-- editor's: link_count is «Eslabones» to the operator and «Largo» in the
+-- store. R-34, 2026-12-07.
+select isnt((select label from public.spec_definitions where id=pg_temp.def('link_count')),
+  (select store_label from public.spec_definitions where id=pg_temp.def('link_count')),
+  'the operator keeps the editor label');
 select ok(not exists(select 1 from public.spec_definitions where tenant_id is null and is_customer_visible
   and key in ('published_variant_label','rear_derailleur_supplied_adapter_reference','rim_joint_designation')),
   'supplier text and reconciliation notes leave the storefront');
