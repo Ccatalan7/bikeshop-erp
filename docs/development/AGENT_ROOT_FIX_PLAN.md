@@ -1103,16 +1103,19 @@ a esa hora de Chile. Es visible: primero un lienzo de Claude Design. Lo de
 hoy salió el mismo 2026-12-09 con los datos del editor
 (`scripts/website/campaigns/apply_retire_lo_vasquez_2026_12.sh`): cinco
 lugares entre el inicio, la guía, la página de los packs y los tres packs.
-**Arreglado en el repo el mismo 2026-12-09, sin publicar:** «Cuándo se
-muestra» en cada diapositiva y cada bloque («Desde» y «Hasta», hora de Chile),
-leído por la misma composición pública que decide la visibilidad por tamaño;
-el editor deja lo vencido velado y nombrado, y la copia en memoria de una
-página vence a la hora del cambio (`x-storefront-valid-until`). Lienzo
-«Bloques del sitio Viñabike», tablero «PROPUESTA · cuándo se muestra». Falta
-publicarlo: Cloud Run, la web y la app juntos, con la palabra del dueño.
+**Arreglado y publicado el mismo 2026-12-09, con la frase del dueño («sí,
+despliega la tienda y publica Mac»).** Cada diapositiva y cada bloque tienen
+«Cuándo se muestra», con «Desde» y «Hasta» en hora de Chile. Lo lee la misma
+composición pública que decide la visibilidad por tamaño. El editor deja lo
+vencido velado y nombrado, y la copia en memoria de una página vence a la
+hora del cambio (`x-storefront-valid-until`). Lienzo «Bloques del sitio
+Viñabike», tablero «PROPUESTA · cuándo se muestra». La tienda sale por
+Cloud Run y el editor en la 1.0.93.
 
-Además, el nombre de esa diapositiva para lectores de pantalla dice «EN BICI
-ALO VÁSQUEZ»: el salto de línea del título se come el espacio.
+Además, el nombre de esa diapositiva para lectores de pantalla decía «EN BICI
+ALO VÁSQUEZ»: el salto de línea del título se comía el espacio. Arreglado
+con R-42: en los textos del lienzo va un espacio antes de cada salto, que no
+se ve en pantalla.
 
 **R-43 · Cada bici de un trabajo tiene un segundo estado, escrito sin el
 comando de estado.** Medido el 2026-12-09 (inspección nocturna). En un
