@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "website-retire-lo-vasquez-2026-12",
+  "scope": "internal",
+  "platforms": [
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_retire_lo_vasquez_2026_12.sh",
+      "sha256": "19584dd8782fcca362968afcefb629e58240180ba600a52e10ecbdaba33e16d2"
+    },
+    {
+      "path": "scripts/website/campaigns/retire_lo_vasquez_2026_12.before.json",
+      "sha256": "12287df4deb0d47eef37391404c94a3dd4cf1276939f29668de91354df85e6c9"
+    },
+    {
+      "path": "scripts/website/campaigns/retire_lo_vasquez_2026_12.after.json",
+      "sha256": "898b155cd1a1be2552eb673364a7f8bc5aed22fcf88d712a03643065f7195bef"
+    },
+    {
+      "path": "scripts/website/campaigns/retire_lo_vasquez_2026_12.md",
+      "sha256": "559ce5dbe64df7c22ae63fa1acba5b1d156625ec327d723a7faa197fbfd4f70b"
+    }
+  ]
+}

@@ -1,0 +1,6220 @@
+{
+ "home_carousel": {
+  "slides": [
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#29172D"
+    },
+    "title": "En bici a Lo Vásquez",
+    "actions": [
+     {
+      "to": "/guias/en-bici-a-lo-vasquez",
+      "type": "navigate",
+      "label": "Ver la ruta y qué llevar",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "/guias/en-bici-a-lo-vasquez",
+    "ctaText": "Ver la ruta y qué llevar",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "lovasquez_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "Perfil de la ruta de Viña del Mar al santuario de Lo Vásquez: 36 km, con el punto más alto a 416 m",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-lovasquez-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "lovasquez_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-lovasquez-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "lovasquez_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-lovasquez-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 32.0,
+      "w": 249.8,
+      "x": 80.0,
+      "y": 128.0,
+      "id": "lovasquez_d_cartel_fondo",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 5,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#0A6B47",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#DBFFFFFF",
+      "borderWidth": 1.5
+     },
+     {
+      "h": 15.0,
+      "w": 229.8,
+      "x": 93.0,
+      "y": 136.0,
+      "id": "lovasquez_d_cartel",
+      "anim": "none",
+      "text": "Noche del 7 al 8 de diciembre",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 15.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 1.5
+     },
+     {
+      "h": 214.0,
+      "w": 459.5,
+      "x": 80.0,
+      "y": 179.5,
+      "id": "lovasquez_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "En bici a\nLo Vásquez",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 100.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.07,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.4
+     },
+     {
+      "h": 29.4,
+      "w": 378.1,
+      "x": 80.0,
+      "y": 411.8,
+      "id": "lovasquez_d_bajada",
+      "anim": "none",
+      "text": "Desde Viña del Mar, con 530 m de subida.",
+      "type": "text",
+      "align": "left",
+      "color": "#E0FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 224.0,
+      "x": 80.0,
+      "y": 471.4,
+      "id": "lovasquez_d_boton",
+      "anim": "none",
+      "link": "/guias/en-bici-a-lo-vasquez",
+      "type": "button",
+      "label": "Ver la ruta y qué llevar",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/guias/en-bici-a-lo-vasquez",
+        "type": "navigate",
+        "label": "Ver la ruta y qué llevar",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#131517",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 273.0,
+      "x": 330.0,
+      "y": 481.4,
+      "id": "lovasquez_d_enlace",
+      "anim": "none",
+      "icon": "arrow",
+      "link": "/pagina/packs-lo-vasquez",
+      "type": "button",
+      "label": "Packs Lo Vásquez desde {precio}",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/pagina/packs-lo-vasquez",
+        "type": "navigate",
+        "label": "Packs Lo Vásquez desde {precio}",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#FFFFFF",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0,
+      "priceProductIds": [
+       "385df36a-5295-4e91-91da-3a7b73195169"
+      ]
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "lovasquez_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "Perfil de la ruta de Viña del Mar al santuario de Lo Vásquez: 36 km, con el punto más alto a 416 m",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-lovasquez-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "lovasquez_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-lovasquez-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "lovasquez_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-lovasquez-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 28.0,
+      "w": 213.9,
+      "x": 20.0,
+      "y": 92.0,
+      "id": "lovasquez_m_cartel_fondo",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 5,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#0A6B47",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#DBFFFFFF",
+      "borderWidth": 1.5
+     },
+     {
+      "h": 13.0,
+      "w": 199.9,
+      "x": 30.0,
+      "y": 99.0,
+      "id": "lovasquez_m_cartel",
+      "anim": "none",
+      "text": "Noche del 7 al 8 de diciembre",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 13.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 1.3
+     },
+     {
+      "h": 107.0,
+      "w": 232.8,
+      "x": 20.0,
+      "y": 133.2,
+      "id": "lovasquez_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "En bici a\nLo Vásquez",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 50.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.07,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.2
+     },
+     {
+      "h": 23.8,
+      "w": 307.2,
+      "x": 20.0,
+      "y": 252.1,
+      "id": "lovasquez_m_bajada",
+      "anim": "none",
+      "text": "Desde Viña del Mar, con 530 m de subida.",
+      "type": "text",
+      "align": "left",
+      "color": "#E0FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 28.0,
+      "w": 257.0,
+      "x": 20.0,
+      "y": 292.0,
+      "id": "lovasquez_m_enlace",
+      "anim": "none",
+      "icon": "arrow",
+      "link": "/pagina/packs-lo-vasquez",
+      "type": "button",
+      "label": "Packs Lo Vásquez desde {precio}",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/pagina/packs-lo-vasquez",
+        "type": "navigate",
+        "label": "Packs Lo Vásquez desde {precio}",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#FFFFFF",
+      "visible": false,
+      "fontSize": 16,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0,
+      "priceProductIds": [
+       "385df36a-5295-4e91-91da-3a7b73195169"
+      ]
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "lovasquez_m_boton",
+      "anim": "none",
+      "link": "/guias/en-bici-a-lo-vasquez",
+      "type": "button",
+      "label": "Ver la ruta y qué llevar",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/guias/en-bici-a-lo-vasquez",
+        "type": "navigate",
+        "label": "Ver la ruta y qué llevar",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#131517",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "Desde Viña del Mar, con 530 m de subida.",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "/guias/en-bici-a-lo-vasquez",
+    "buttonText": "Ver la ruta y qué llevar",
+    "responsive": {
+     "mobile": {
+      "designWidth": 390
+     },
+     "tablet": {
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-lovasquez",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#0E2A1F"
+    },
+    "title": "Bicicletas para niños",
+    "actions": [
+     {
+      "to": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+      "type": "navigate",
+      "label": "Ver bicicletas",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+    "ctaText": "Ver bicicletas",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "ninos_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-ninos-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "ninos_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-ninos-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "ninos_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-ninos-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 707.0,
+      "w": 707.0,
+      "x": 694.1,
+      "y": 31.3,
+      "id": "ninos_d_bici",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Bicicleta Royal Baby Freestyle 7 aro 16 roja, con horquilla blanca, cubrecadena negro y neumáticos anchos",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-bici-freestyle-16-roja-d.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 16.8,
+      "w": 199.0,
+      "x": 80.0,
+      "y": 139.1,
+      "id": "ninos_d_antetitulo",
+      "anim": "none",
+      "text": "Navidad · Royal Baby",
+      "type": "text",
+      "align": "left",
+      "color": "#E9C869",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.52
+     },
+     {
+      "h": 180.6,
+      "w": 395.0,
+      "x": 80.0,
+      "y": 170.7,
+      "id": "ninos_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Bicicletas\npara niños",
+      "type": "text",
+      "align": "left",
+      "color": "#F6F1E3",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 86.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.05,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.34
+     },
+     {
+      "h": 29.4,
+      "w": 275.6,
+      "x": 80.0,
+      "y": 369.2,
+      "id": "ninos_d_bajada",
+      "anim": "none",
+      "text": "De 2 a 11 años, en aro 12 al 24.",
+      "type": "text",
+      "align": "left",
+      "color": "#EBF3EEDF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 29.4,
+      "w": 155.9,
+      "x": 349.6,
+      "y": 369.2,
+      "id": "ninos_d_bajada_fuerte",
+      "anim": "none",
+      "text": "Desde $139.990.",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w700",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.2,
+      "w": 340.2,
+      "x": 80.0,
+      "y": 529.1,
+      "id": "ninos_d_nota",
+      "anim": "none",
+      "text": "Llegan en 3 a 5 días hábiles, armadas en un 95 %.",
+      "type": "text",
+      "align": "left",
+      "color": "#BDF3EEDF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 21.6,
+      "w": 168.0,
+      "x": 734.0,
+      "y": 125.2,
+      "id": "ninos_d_etiqueta_fuerte",
+      "anim": "none",
+      "text": "Freestyle 7 · aro 16",
+      "type": "text",
+      "align": "left",
+      "color": "#17130D",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 18.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 1.08
+     },
+     {
+      "h": 19.6,
+      "w": 94.0,
+      "x": 734.0,
+      "y": 149.3,
+      "id": "ninos_d_etiqueta",
+      "anim": "none",
+      "text": "De 4 a 6 años ·",
+      "type": "text",
+      "align": "left",
+      "color": "#4D4636",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 159.3,
+      "x": 80.0,
+      "y": 428.8,
+      "id": "ninos_d_boton",
+      "anim": "none",
+      "link": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+      "type": "button",
+      "label": "Ver bicicletas",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+        "type": "navigate",
+        "label": "Ver bicicletas",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#C5202B",
+      "fgColor": "#FFFFFF",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 288.5,
+      "x": 80.0,
+      "y": 491.0,
+      "id": "ninos_d_enlace",
+      "anim": "none",
+      "icon": "whatsapp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20qu%C3%A9%20bicicleta%20le%20queda%20a%20un%20ni%C3%B1o.%20Mide%20",
+      "type": "button",
+      "label": "¿Cuál le queda? Dinos cuánto mide",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20qu%C3%A9%20bicicleta%20le%20queda%20a%20un%20ni%C3%B1o.%20Mide%20",
+        "type": "navigate",
+        "label": "¿Cuál le queda? Dinos cuánto mide",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#F3EEDF",
+      "fgColor": "#F3EEDF",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 72.3,
+      "x": 822.0,
+      "y": 141.8,
+      "id": "ninos_d_enlace_2",
+      "anim": "none",
+      "link": "/productos/bicicleta-royal-baby-freestyle-7-aro-16-rojo/6975531562089",
+      "type": "button",
+      "label": "$149.990",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos/bicicleta-royal-baby-freestyle-7-aro-16-rojo/6975531562089",
+        "type": "navigate",
+        "label": "$149.990",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#4D4636",
+      "fgColor": "#4D4636",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "ninos_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-ninos-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "ninos_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-ninos-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "ninos_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-ninos-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 329.9,
+      "w": 329.9,
+      "x": 31.4,
+      "y": 315.8,
+      "id": "ninos_m_bici",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Bicicleta Royal Baby Freestyle 7 aro 16 roja, con horquilla blanca, cubrecadena negro y neumáticos anchos",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-bici-freestyle-16-roja-m.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 14.4,
+      "w": 171.4,
+      "x": 20.0,
+      "y": 91.8,
+      "id": "ninos_m_antetitulo",
+      "anim": "none",
+      "text": "Navidad · Royal Baby",
+      "type": "text",
+      "align": "left",
+      "color": "#E9C869",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.16
+     },
+     {
+      "h": 96.6,
+      "w": 214.1,
+      "x": 20.0,
+      "y": 116.2,
+      "id": "ninos_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Bicicletas\npara niños",
+      "type": "text",
+      "align": "left",
+      "color": "#F6F1E3",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 46.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.05,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.18
+     },
+     {
+      "h": 23.8,
+      "w": 224.2,
+      "x": 20.0,
+      "y": 224.1,
+      "id": "ninos_m_bajada",
+      "anim": "none",
+      "text": "De 2 a 11 años, en aro 12 al 24.",
+      "type": "text",
+      "align": "left",
+      "color": "#EBF3EEDF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.8,
+      "w": 127.4,
+      "x": 238.2,
+      "y": 224.1,
+      "id": "ninos_m_bajada_fuerte",
+      "anim": "none",
+      "text": "Desde $139.990.",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w700",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 18.0,
+      "w": 141.0,
+      "x": 20.0,
+      "y": 331.0,
+      "id": "ninos_m_etiqueta_fuerte",
+      "anim": "none",
+      "text": "Freestyle 7 · aro 16",
+      "type": "text",
+      "align": "left",
+      "color": "#17130D",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 15.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.9
+     },
+     {
+      "h": 18.2,
+      "w": 87.7,
+      "x": 163.0,
+      "y": 332.9,
+      "id": "ninos_m_etiqueta",
+      "anim": "none",
+      "text": "De 4 a 6 años ·",
+      "type": "text",
+      "align": "left",
+      "color": "#4D4636",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 13.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "ninos_m_boton",
+      "anim": "none",
+      "link": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+      "type": "button",
+      "label": "Ver bicicletas",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+        "type": "navigate",
+        "label": "Ver bicicletas",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#C5202B",
+      "fgColor": "#FFFFFF",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 40.0,
+      "w": 72.3,
+      "x": 244.7,
+      "y": 320.2,
+      "id": "ninos_m_enlace",
+      "anim": "none",
+      "link": "/productos/bicicleta-royal-baby-freestyle-7-aro-16-rojo/6975531562089",
+      "type": "button",
+      "label": "$149.990",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos/bicicleta-royal-baby-freestyle-7-aro-16-rojo/6975531562089",
+        "type": "navigate",
+        "label": "$149.990",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#4D4636",
+      "fgColor": "#4D4636",
+      "visible": false,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "De 2 a 11 años, en aro 12 al 24.",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "/productos?category=29f464d8-8290-5d99-8782-efc8aae20c60",
+    "buttonText": "Ver bicicletas",
+    "responsive": {
+     "mobile": {
+      "navTone": "dark",
+      "designWidth": 390
+     },
+     "tablet": {
+      "navTone": "dark",
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-ninos",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#252D35"
+    },
+    "title": "Servicios",
+    "actions": [
+     {
+      "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+      "type": "navigate",
+      "label": "Agenda por WhatsApp",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+    "ctaText": "Agenda por WhatsApp",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "servicios_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-servicios-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "servicios_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-servicios-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "servicios_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-servicios-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 13.8,
+      "w": 157.1,
+      "x": 1208.9,
+      "y": 204.4,
+      "id": "servicios_d_destacador",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#FFC61A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#FFC61A",
+      "borderWidth": 0
+     },
+     {
+      "h": 13.8,
+      "w": 160.6,
+      "x": 1205.4,
+      "y": 334.6,
+      "id": "servicios_d_destacador_2",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#FFC61A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#FFC61A",
+      "borderWidth": 0
+     },
+     {
+      "h": 13.8,
+      "w": 211.0,
+      "x": 1155.0,
+      "y": 488.0,
+      "id": "servicios_d_destacador_3",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#FFC61A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#FFC61A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 554.0,
+      "x": 806.0,
+      "y": 150.0,
+      "id": "servicios_d_linea",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 554.0,
+      "x": 806.0,
+      "y": 280.2,
+      "id": "servicios_d_linea_2",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 554.0,
+      "x": 806.0,
+      "y": 433.6,
+      "id": "servicios_d_linea_3",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 554.0,
+      "x": 806.0,
+      "y": 586.9,
+      "id": "servicios_d_linea_4",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 16.8,
+      "w": 291.2,
+      "x": 80.0,
+      "y": 149.1,
+      "id": "servicios_d_antetitulo",
+      "anim": "none",
+      "text": "Taller Viñabike · Viña del Mar",
+      "type": "text",
+      "align": "left",
+      "color": "#FFC61A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.52
+     },
+     {
+      "h": 85.5,
+      "w": 362.4,
+      "x": 80.0,
+      "y": 180.6,
+      "id": "servicios_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Servicios",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 90.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.36
+     },
+     {
+      "h": 29.4,
+      "w": 312.9,
+      "x": 80.0,
+      "y": 284.1,
+      "id": "servicios_d_bajada",
+      "anim": "none",
+      "text": "Para dejar la bici al día de una vez.",
+      "type": "text",
+      "align": "left",
+      "color": "#E0FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 69.6,
+      "w": 231.9,
+      "x": 80.0,
+      "y": 444.0,
+      "id": "servicios_d_nota",
+      "anim": "none",
+      "text": "Alvarez 32, Local 17, Viña del Mar.\nLunes a viernes de 10:30 a 19:00.\nSábado de 10:30 a 15:30.",
+      "type": "text",
+      "align": "left",
+      "color": "#BDFFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 30.0,
+      "w": 95.0,
+      "x": 806.0,
+      "y": 190.5,
+      "id": "servicios_d_plan",
+      "anim": "none",
+      "text": "Básico",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.9
+     },
+     {
+      "h": 46.0,
+      "w": 151.1,
+      "x": 1214.9,
+      "y": 175.0,
+      "id": "servicios_d_precio",
+      "anim": "none",
+      "text": "$24.990",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 46.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.2,
+      "w": 414.8,
+      "x": 806.0,
+      "y": 230.9,
+      "id": "servicios_d_detalle",
+      "anim": "none",
+      "text": "Regulación de frenos y cambios. Cambio de piolas y fundas.",
+      "type": "text",
+      "align": "left",
+      "color": "#484B4E",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 30.0,
+      "w": 63.2,
+      "x": 806.0,
+      "y": 320.7,
+      "id": "servicios_d_plan_2",
+      "anim": "none",
+      "text": "Semi",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.9
+     },
+     {
+      "h": 46.0,
+      "w": 154.6,
+      "x": 1211.4,
+      "y": 305.2,
+      "id": "servicios_d_precio_2",
+      "anim": "none",
+      "text": "$40.000",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 46.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 46.4,
+      "w": 446.1,
+      "x": 806.0,
+      "y": 361.1,
+      "id": "servicios_d_detalle_2",
+      "anim": "none",
+      "text": "Regulación, piolas nuevas, limpieza profunda de la transmisión y\nlimpieza general de la bici.",
+      "type": "text",
+      "align": "left",
+      "color": "#484B4E",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 30.0,
+      "w": 61.5,
+      "x": 806.0,
+      "y": 474.1,
+      "id": "servicios_d_plan_3",
+      "anim": "none",
+      "text": "Full",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.9
+     },
+     {
+      "h": 17.0,
+      "w": 52.9,
+      "x": 1161.0,
+      "y": 487.1,
+      "id": "servicios_d_precio_desde",
+      "anim": "none",
+      "text": "desde",
+      "type": "text",
+      "align": "left",
+      "color": "#565A5E",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.34
+     },
+     {
+      "h": 46.0,
+      "w": 150.1,
+      "x": 1215.9,
+      "y": 458.6,
+      "id": "servicios_d_precio_3",
+      "anim": "none",
+      "text": "$70.000",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 46.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 46.4,
+      "w": 456.2,
+      "x": 806.0,
+      "y": 514.5,
+      "id": "servicios_d_detalle_3",
+      "anim": "none",
+      "text": "Desarme completo, los 4 ejes con rodamientos nuevos y centrado\nde ruedas. Con frenos hidráulicos, $90.000.",
+      "type": "text",
+      "align": "left",
+      "color": "#484B4E",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 260.5,
+      "x": 80.0,
+      "y": 343.7,
+      "id": "servicios_d_boton",
+      "anim": "none",
+      "icon": "whatsapp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+      "type": "button",
+      "label": "Agenda por WhatsApp",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+        "type": "navigate",
+        "label": "Agenda por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#FFC61A",
+      "fgColor": "#141516",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 216.1,
+      "x": 80.0,
+      "y": 405.9,
+      "id": "servicios_d_enlace",
+      "anim": "none",
+      "icon": "arrow",
+      "link": "/servicios",
+      "type": "button",
+      "label": "Ver qué incluye cada uno",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/servicios",
+        "type": "navigate",
+        "label": "Ver qué incluye cada uno",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#FFFFFF",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "servicios_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-servicios-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "servicios_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-servicios-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "servicios_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-servicios-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 9.0,
+      "w": 106.6,
+      "x": 269.4,
+      "y": 279.2,
+      "id": "servicios_m_destacador",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#FFC61A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#FFC61A",
+      "borderWidth": 0
+     },
+     {
+      "h": 9.0,
+      "w": 108.9,
+      "x": 267.1,
+      "y": 381.4,
+      "id": "servicios_m_destacador_2",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#FFC61A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#FFC61A",
+      "borderWidth": 0
+     },
+     {
+      "h": 9.0,
+      "w": 146.8,
+      "x": 229.2,
+      "y": 483.6,
+      "id": "servicios_m_destacador_3",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#FFC61A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#FFC61A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 350.0,
+      "x": 20.0,
+      "y": 246.0,
+      "id": "servicios_m_linea",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 350.0,
+      "x": 20.0,
+      "y": 348.2,
+      "id": "servicios_m_linea_2",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 350.0,
+      "x": 20.0,
+      "y": 450.4,
+      "id": "servicios_m_linea_3",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 1.0,
+      "w": 350.0,
+      "x": 20.0,
+      "y": 552.6,
+      "id": "servicios_m_linea_4",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": false,
+      "rotation": 0,
+      "fillColor": "#3817181A",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "borderColor": "#3817181A",
+      "borderWidth": 0
+     },
+     {
+      "h": 14.4,
+      "w": 134.4,
+      "x": 20.0,
+      "y": 91.8,
+      "id": "servicios_m_antetitulo",
+      "anim": "none",
+      "text": "Taller Viñabike",
+      "type": "text",
+      "align": "left",
+      "color": "#FFC61A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.16
+     },
+     {
+      "h": 45.6,
+      "w": 196.1,
+      "x": 20.0,
+      "y": 116.1,
+      "id": "servicios_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Servicios",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 48.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.19
+     },
+     {
+      "h": 23.8,
+      "w": 254.5,
+      "x": 20.0,
+      "y": 173.1,
+      "id": "servicios_m_bajada",
+      "anim": "none",
+      "text": "Para dejar la bici al día de una vez.",
+      "type": "text",
+      "align": "left",
+      "color": "#E0FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 22.0,
+      "w": 71.3,
+      "x": 20.0,
+      "y": 267.0,
+      "id": "servicios_m_plan",
+      "anim": "none",
+      "text": "Básico",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 22.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.66
+     },
+     {
+      "h": 30.0,
+      "w": 100.6,
+      "x": 275.4,
+      "y": 259.5,
+      "id": "servicios_m_precio",
+      "anim": "none",
+      "text": "$24.990",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 39.2,
+      "w": 315.5,
+      "x": 20.0,
+      "y": 294.7,
+      "id": "servicios_m_detalle",
+      "anim": "none",
+      "text": "Regulación de frenos y cambios. Cambio de piolas y\nfundas.",
+      "type": "text",
+      "align": "left",
+      "color": "#484B4E",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 22.0,
+      "w": 48.0,
+      "x": 20.0,
+      "y": 369.2,
+      "id": "servicios_m_plan_2",
+      "anim": "none",
+      "text": "Semi",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 22.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.66
+     },
+     {
+      "h": 30.0,
+      "w": 102.9,
+      "x": 273.1,
+      "y": 361.7,
+      "id": "servicios_m_precio_2",
+      "anim": "none",
+      "text": "$40.000",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 39.2,
+      "w": 306.9,
+      "x": 20.0,
+      "y": 396.9,
+      "id": "servicios_m_detalle_2",
+      "anim": "none",
+      "text": "Regulación, piolas nuevas, limpieza profunda de la\ntransmisión y limpieza general de la bici.",
+      "type": "text",
+      "align": "left",
+      "color": "#484B4E",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 22.0,
+      "w": 46.7,
+      "x": 20.0,
+      "y": 471.4,
+      "id": "servicios_m_plan_3",
+      "anim": "none",
+      "text": "Full",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 22.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.66
+     },
+     {
+      "h": 13.0,
+      "w": 41.8,
+      "x": 235.2,
+      "y": 480.9,
+      "id": "servicios_m_precio_desde",
+      "anim": "none",
+      "text": "desde",
+      "type": "text",
+      "align": "left",
+      "color": "#565A5E",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 13.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.26
+     },
+     {
+      "h": 30.0,
+      "w": 100.0,
+      "x": 276.0,
+      "y": 463.9,
+      "id": "servicios_m_precio_3",
+      "anim": "none",
+      "text": "$70.000",
+      "type": "text",
+      "align": "left",
+      "color": "#17181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 39.2,
+      "w": 342.3,
+      "x": 20.0,
+      "y": 499.1,
+      "id": "servicios_m_detalle_3",
+      "anim": "none",
+      "text": "Desarme completo, los 4 ejes con rodamientos nuevos y\ncentrado de ruedas. Con frenos hidráulicos, $90.000.",
+      "type": "text",
+      "align": "left",
+      "color": "#484B4E",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "servicios_m_boton",
+      "anim": "none",
+      "icon": "whatsapp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+      "type": "button",
+      "label": "Agenda por WhatsApp",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+        "type": "navigate",
+        "label": "Agenda por WhatsApp",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#FFC61A",
+      "fgColor": "#141516",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 40.0,
+      "w": 194.7,
+      "x": 20.0,
+      "y": 574.0,
+      "id": "servicios_m_enlace",
+      "anim": "none",
+      "icon": "arrow",
+      "link": "/servicios",
+      "type": "button",
+      "label": "Ver qué incluye cada uno",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/servicios",
+        "type": "navigate",
+        "label": "Ver qué incluye cada uno",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#17181A",
+      "fgColor": "#17181A",
+      "visible": false,
+      "fontSize": 15,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "Para dejar la bici al día de una vez.",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20agendar%20un%20servicio%20para%20mi%20bici",
+    "buttonText": "Agenda por WhatsApp",
+    "responsive": {
+     "mobile": {
+      "navTone": "dark",
+      "designWidth": 390
+     },
+     "tablet": {
+      "navTone": "dark",
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-servicios",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#3B2214"
+    },
+    "title": "Neumáticos Maxxis",
+    "actions": [
+     {
+      "to": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+      "type": "navigate",
+      "label": "Ver neumáticos Maxxis",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+    "ctaText": "Ver neumáticos Maxxis",
+    "navTone": "dark",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "maxxis_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "maxxis_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "maxxis_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 830.0,
+      "w": 742.0,
+      "x": -3.0,
+      "y": -83.0,
+      "id": "maxxis_d_neumatico",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Neumático Maxxis Assegai visto de cerca, con sus tacos altos y el flanco negro",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-neumatico-assegai-d.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 64.0,
+      "w": 64.0,
+      "x": 930.0,
+      "y": 112.0,
+      "id": "maxxis_d_logo_maxxis",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Maxxis",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-logo.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 16.8,
+      "w": 178.7,
+      "x": 930.0,
+      "y": 197.1,
+      "id": "maxxis_d_antetitulo",
+      "anim": "none",
+      "text": "Te lo conseguimos",
+      "type": "text",
+      "align": "left",
+      "color": "#E2CFAE",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.52
+     },
+     {
+      "h": 159.6,
+      "w": 410.6,
+      "x": 930.0,
+      "y": 227.9,
+      "id": "maxxis_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Neumáticos\nMaxxis",
+      "type": "text",
+      "align": "left",
+      "color": "#F6EFE3",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 84.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.34
+     },
+     {
+      "h": 58.8,
+      "w": 450.1,
+      "x": 930.0,
+      "y": 406.2,
+      "id": "maxxis_d_bajada",
+      "anim": "none",
+      "text": "Assegai, High Roller II, Forekaster, Rekon, Ardent\ny más.",
+      "type": "text",
+      "align": "left",
+      "color": "#EBF6EFE3",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.2,
+      "w": 396.5,
+      "x": 930.0,
+      "y": 477.1,
+      "id": "maxxis_d_nota",
+      "anim": "none",
+      "text": "Agrégalo a tu cotización y te confirmamos precio y plazo.",
+      "type": "text",
+      "align": "left",
+      "color": "#B8F6EFE3",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 233.2,
+      "x": 930.0,
+      "y": 530.4,
+      "id": "maxxis_d_boton",
+      "anim": "none",
+      "link": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+      "type": "button",
+      "label": "Ver neumáticos Maxxis",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+        "type": "navigate",
+        "label": "Ver neumáticos Maxxis",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#E9DDC8",
+      "fgColor": "#241B15",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 324.9,
+      "x": 930.0,
+      "y": 592.6,
+      "id": "maxxis_d_enlace",
+      "anim": "none",
+      "icon": "whatsapp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20qu%C3%A9%20neum%C3%A1tico%20Maxxis%20lleva%20mi%20bici",
+      "type": "button",
+      "label": "¿No sabes cuál lleva tu bici? Escríbenos",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20qu%C3%A9%20neum%C3%A1tico%20Maxxis%20lleva%20mi%20bici",
+        "type": "navigate",
+        "label": "¿No sabes cuál lleva tu bici? Escríbenos",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#F6EFE3",
+      "fgColor": "#F6EFE3",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "maxxis_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "maxxis_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "maxxis_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 447.0,
+      "w": 400.0,
+      "x": -6.0,
+      "y": 300.0,
+      "id": "maxxis_m_neumatico",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Neumático Maxxis Assegai",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-neumatico-assegai-m.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 44.0,
+      "w": 44.0,
+      "x": 20.0,
+      "y": 92.0,
+      "id": "maxxis_m_logo_maxxis",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Maxxis",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-maxxis-logo.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 14.4,
+      "w": 154.1,
+      "x": 20.0,
+      "y": 149.8,
+      "id": "maxxis_m_antetitulo",
+      "anim": "none",
+      "text": "Te lo conseguimos",
+      "type": "text",
+      "align": "left",
+      "color": "#E2CFAE",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.16
+     },
+     {
+      "h": 87.4,
+      "w": 227.6,
+      "x": 20.0,
+      "y": 173.5,
+      "id": "maxxis_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Neumáticos\nMaxxis",
+      "type": "text",
+      "align": "left",
+      "color": "#F6EFE3",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 46.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.18
+     },
+     {
+      "h": 44.8,
+      "w": 306.3,
+      "x": 20.0,
+      "y": 273.1,
+      "id": "maxxis_m_bajada",
+      "anim": "none",
+      "text": "Assegai, High Roller II, Forekaster y más. Te\nconfirmamos precio y plazo.",
+      "type": "text",
+      "align": "left",
+      "color": "#EBF6EFE3",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "maxxis_m_boton",
+      "anim": "none",
+      "link": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+      "type": "button",
+      "label": "Ver neumáticos Maxxis",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+        "type": "navigate",
+        "label": "Ver neumáticos Maxxis",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#E9DDC8",
+      "fgColor": "#241B15",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": true,
+    "subtitle": "Assegai, High Roller II, Forekaster, Rekon, Ardent y más.",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "/productos?brand=aae19bd2-257d-47b0-8175-fc259939233e",
+    "buttonText": "Ver neumáticos Maxxis",
+    "responsive": {
+     "mobile": {
+      "designWidth": 390
+     },
+     "tablet": {
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-maxxis",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#071A1E"
+    },
+    "title": "Horquillas RockShox",
+    "actions": [
+     {
+      "to": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+      "type": "navigate",
+      "label": "Ver horquillas",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+    "ctaText": "Ver horquillas",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "horquillas_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquillas-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "horquillas_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquillas-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "horquillas_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquillas-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 722.0,
+      "w": 189.8,
+      "x": 997.1,
+      "y": 0.0,
+      "id": "horquillas_d_horquilla",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Horquilla RockShox Lyrik Ultimate roja, con barras negras de 35 mm y eje pasante",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquilla-lyrik-ultimate.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 16.8,
+      "w": 270.2,
+      "x": 80.0,
+      "y": 195.1,
+      "id": "horquillas_d_antetitulo",
+      "anim": "none",
+      "text": "Llegan en 3 a 5 días hábiles",
+      "type": "text",
+      "align": "left",
+      "color": "#FF8479",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.52
+     },
+     {
+      "h": 111.2,
+      "w": 518.4,
+      "x": 80.0,
+      "y": 226.2,
+      "id": "horquillas_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Horquillas",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 108.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.03,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.43
+     },
+     {
+      "h": 29.4,
+      "w": 391.1,
+      "x": 80.0,
+      "y": 355.8,
+      "id": "horquillas_d_bajada",
+      "anim": "none",
+      "text": "Recon, Reba, SID, Lyrik, Domain y BoXXer.",
+      "type": "text",
+      "align": "left",
+      "color": "#E6FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 29.4,
+      "w": 152.1,
+      "x": 465.1,
+      "y": 355.8,
+      "id": "horquillas_d_bajada_fuerte",
+      "anim": "none",
+      "text": "Desde $511.990.",
+      "type": "text",
+      "align": "left",
+      "color": "#E6FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w700",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 21.6,
+      "w": 124.3,
+      "x": 1238.0,
+      "y": 611.2,
+      "id": "horquillas_d_etiqueta_fuerte",
+      "anim": "none",
+      "text": "Lyrik Ultimate",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 18.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 1.08
+     },
+     {
+      "h": 19.6,
+      "w": 156.7,
+      "x": 1238.0,
+      "y": 633.3,
+      "id": "horquillas_d_etiqueta",
+      "anim": "none",
+      "text": "27.5″ · 160 mm · eje Boost",
+      "type": "text",
+      "align": "left",
+      "color": "#B8FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 159.6,
+      "x": 80.0,
+      "y": 415.4,
+      "id": "horquillas_d_boton",
+      "anim": "none",
+      "link": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+      "type": "button",
+      "label": "Ver horquillas",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+        "type": "navigate",
+        "label": "Ver horquillas",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#C8161D",
+      "fgColor": "#FFFFFF",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 286.1,
+      "x": 265.6,
+      "y": 425.4,
+      "id": "horquillas_d_enlace",
+      "anim": "none",
+      "icon": "whatsapp",
+      "link": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20qu%C3%A9%20horquilla%20le%20sirve%20a%20mi%20bici",
+      "type": "button",
+      "label": "¿Cuál le sirve a tu bici? Escríbenos",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "https://wa.me/56998357797?text=Hola%20Vi%C3%B1abike%2C%20quiero%20saber%20qu%C3%A9%20horquilla%20le%20sirve%20a%20mi%20bici",
+        "type": "navigate",
+        "label": "¿Cuál le sirve a tu bici? Escríbenos",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#FFFFFF",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 32.0,
+      "w": 86.1,
+      "x": 1238.0,
+      "y": 647.4,
+      "id": "horquillas_d_enlace_2",
+      "anim": "none",
+      "link": "/productos/horquilla-rockshox-lyrik-ultimate-rc2-charger-3-1-debonair-27-5-boost-160-mm-off/710845916991",
+      "type": "button",
+      "label": "$1.084.990",
+      "style": "text",
+      "locked": false,
+      "radius": 4,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos/horquilla-rockshox-lyrik-ultimate-rc2-charger-3-1-debonair-27-5-boost-160-mm-off/710845916991",
+        "type": "navigate",
+        "label": "$1.084.990",
+        "variant": "text"
+       }
+      ],
+      "bgColor": "#B8FFFFFF",
+      "fgColor": "#B8FFFFFF",
+      "visible": true,
+      "fontSize": 17,
+      "rotation": 0,
+      "underline": true,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "horquillas_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquillas-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "horquillas_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquillas-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "horquillas_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquillas-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 352.0,
+      "w": 92.5,
+      "x": 153.7,
+      "y": 276.0,
+      "id": "horquillas_m_horquilla",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Horquilla RockShox Lyrik Ultimate roja, con barras negras de 35 mm y eje pasante",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-horquilla-lyrik-ultimate.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 14.4,
+      "w": 232.4,
+      "x": 20.0,
+      "y": 91.8,
+      "id": "horquillas_m_antetitulo",
+      "anim": "none",
+      "text": "Llegan en 3 a 5 días hábiles",
+      "type": "text",
+      "align": "left",
+      "color": "#FF8479",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.16
+     },
+     {
+      "h": 57.7,
+      "w": 271.7,
+      "x": 20.0,
+      "y": 116.0,
+      "id": "horquillas_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Horquillas",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 56.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.03,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.22
+     },
+     {
+      "h": 22.4,
+      "w": 296.2,
+      "x": 20.0,
+      "y": 185.4,
+      "id": "horquillas_m_bajada",
+      "anim": "none",
+      "text": "Recon, Reba, SID, Lyrik, Domain y BoXXer.",
+      "type": "text",
+      "align": "left",
+      "color": "#E6FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 22.4,
+      "w": 117.3,
+      "x": 20.0,
+      "y": 207.8,
+      "id": "horquillas_m_bajada_fuerte",
+      "anim": "none",
+      "text": "Desde $511.990.",
+      "type": "text",
+      "align": "left",
+      "color": "#E6FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w700",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "horquillas_m_boton",
+      "anim": "none",
+      "link": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+      "type": "button",
+      "label": "Ver horquillas",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+        "type": "navigate",
+        "label": "Ver horquillas",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#C8161D",
+      "fgColor": "#FFFFFF",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "Recon, Reba, SID, Lyrik, Domain y BoXXer.",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "/productos?category=85c21c7e-3791-4795-9aba-ef30f9b5a236",
+    "buttonText": "Ver horquillas",
+    "responsive": {
+     "mobile": {
+      "designWidth": 390
+     },
+     "tablet": {
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-horquillas",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#E7E9EB"
+    },
+    "title": "Cassette SRAM XS-1270",
+    "actions": [
+     {
+      "to": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+      "type": "navigate",
+      "label": "Comprar",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+    "ctaText": "Comprar",
+    "navTone": "dark",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "cassette_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "cassette_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "cassette_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 4.0,
+      "w": 56.0,
+      "x": 80.0,
+      "y": 178.0,
+      "id": "cassette_d_barra",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 0,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#C8102E",
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "borderColor": "#C8102E",
+      "borderWidth": 0
+     },
+     {
+      "h": 674.0,
+      "w": 674.0,
+      "x": 672.0,
+      "y": 63.0,
+      "id": "cassette_d_cassette",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Cassette SRAM XS-1270 Eagle Transmission de 12 velocidades, 10-52T, con los piñones grandes negros y los chicos plateados",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-xs-1270-d.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 16.8,
+      "w": 243.5,
+      "x": 80.0,
+      "y": 199.1,
+      "id": "cassette_d_antetitulo",
+      "anim": "none",
+      "text": "SRAM Eagle Transmission",
+      "type": "text",
+      "align": "left",
+      "color": "#B00E28",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.52
+     },
+     {
+      "h": 32.3,
+      "w": 144.2,
+      "x": 80.0,
+      "y": 230.2,
+      "id": "cassette_d_titulo_linea",
+      "anim": "none",
+      "skew": -8,
+      "text": "Cassette",
+      "type": "text",
+      "align": "left",
+      "color": "#16181A",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 34.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.04
+     },
+     {
+      "h": 129.2,
+      "w": 419.3,
+      "x": 80.0,
+      "y": 269.0,
+      "id": "cassette_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "XS-1270",
+      "type": "text",
+      "align": "left",
+      "color": "#16181A",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 136.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.54
+     },
+     {
+      "h": 28.6,
+      "w": 225.6,
+      "x": 80.0,
+      "y": 420.0,
+      "id": "cassette_d_dato",
+      "anim": "none",
+      "text": "12 velocidades · 10-52T",
+      "type": "text",
+      "align": "left",
+      "color": "#17211B",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 22.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1.3,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.2,
+      "w": 302.5,
+      "x": 80.0,
+      "y": 460.8,
+      "id": "cassette_d_nota",
+      "anim": "none",
+      "text": "Calza en núcleo HG de 8, 9 y 10 velocidades.",
+      "type": "text",
+      "align": "left",
+      "color": "#4A535E",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.2,
+      "w": 186.8,
+      "x": 226.8,
+      "y": 528.4,
+      "id": "cassette_d_nota_2",
+      "anim": "none",
+      "text": "Llega en 3 a 5 días hábiles.",
+      "type": "text",
+      "align": "left",
+      "color": "#4A535E",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 120.8,
+      "x": 80.0,
+      "y": 514.1,
+      "id": "cassette_d_boton",
+      "anim": "none",
+      "link": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+      "type": "button",
+      "label": "Comprar",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+        "type": "navigate",
+        "label": "Comprar",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#C8102E",
+      "fgColor": "#FFFFFF",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "cassette_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "cassette_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "cassette_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 290.0,
+      "w": 290.0,
+      "x": 50.0,
+      "y": 350.0,
+      "id": "cassette_m_cassette",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Cassette SRAM XS-1270 Eagle Transmission",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-cassette-xs-1270-m.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 14.4,
+      "w": 209.6,
+      "x": 20.0,
+      "y": 91.8,
+      "id": "cassette_m_antetitulo",
+      "anim": "none",
+      "text": "SRAM Eagle Transmission",
+      "type": "text",
+      "align": "left",
+      "color": "#B00E28",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.16
+     },
+     {
+      "h": 20.9,
+      "w": 95.4,
+      "x": 20.0,
+      "y": 115.9,
+      "id": "cassette_m_titulo_linea",
+      "anim": "none",
+      "skew": -8,
+      "text": "Cassette",
+      "type": "text",
+      "align": "left",
+      "color": "#16181A",
+      "locked": false,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 22.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 1.32
+     },
+     {
+      "h": 72.2,
+      "w": 237.0,
+      "x": 20.0,
+      "y": 140.7,
+      "id": "cassette_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "XS-1270",
+      "type": "text",
+      "align": "left",
+      "color": "#16181A",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 76.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.3
+     },
+     {
+      "h": 20.8,
+      "w": 246.2,
+      "x": 20.0,
+      "y": 224.6,
+      "id": "cassette_m_dato",
+      "anim": "none",
+      "text": "12 velocidades · 10-52T · núcleo HG",
+      "type": "text",
+      "align": "left",
+      "color": "#17211B",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w600",
+      "lineHeight": 1.3,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 20.3,
+      "w": 164.2,
+      "x": 20.0,
+      "y": 257.6,
+      "id": "cassette_m_nota",
+      "anim": "none",
+      "text": "Llega en 3 a 5 días hábiles.",
+      "type": "text",
+      "align": "left",
+      "color": "#4A535E",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "cassette_m_boton",
+      "anim": "none",
+      "link": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+      "type": "button",
+      "label": "Comprar",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+        "type": "navigate",
+        "label": "Comprar",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#C8102E",
+      "fgColor": "#FFFFFF",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "12 velocidades · 10-52T · núcleo HG",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "/productos/cassette-sram-eagle-t-type-xs-1270-12v-10-52t-nucleo-hg/710845904684",
+    "buttonText": "Comprar",
+    "responsive": {
+     "mobile": {
+      "designWidth": 390
+     },
+     "tablet": {
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-cassette",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#2A1C58"
+    },
+    "title": "Luces, candados y bombines",
+    "actions": [
+     {
+      "to": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+      "type": "navigate",
+      "label": "Ver accesorios",
+      "variant": "filled"
+     }
+    ],
+    "altText": "",
+    "ctaLink": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+    "ctaText": "Ver accesorios",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 780.0,
+      "w": 1440.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "accesorios_d_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-accesorios-d-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": -560.0,
+      "y": 0.0,
+      "id": "accesorios_d_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-accesorios-d-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 560.0,
+      "x": 1440.0,
+      "y": 0.0,
+      "id": "accesorios_d_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-accesorios-d-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 500.0,
+      "w": 500.0,
+      "x": 765.0,
+      "y": 99.0,
+      "id": "accesorios_d_candado",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Candado espiral OnGuard Neon amarillo en su envase",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-candado-espiral-onguard.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 320.0,
+      "w": 321.0,
+      "x": 1121.0,
+      "y": 290.0,
+      "id": "accesorios_d_luz",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Luz trasera de seguridad roja",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-luz-trasera.webp",
+      "rotation": 7,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 333.0,
+      "w": 444.0,
+      "x": 613.0,
+      "y": 430.0,
+      "id": "accesorios_d_bombin",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Bombín de mano Giyo GP-46L negro",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-bombin-giyo.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 16.8,
+      "w": 211.0,
+      "x": 80.0,
+      "y": 149.1,
+      "id": "accesorios_d_antetitulo",
+      "anim": "none",
+      "text": "En stock en la tienda",
+      "type": "text",
+      "align": "left",
+      "color": "#E3F542",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 14.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.52
+     },
+     {
+      "h": 245.1,
+      "w": 406.2,
+      "x": 80.0,
+      "y": 180.0,
+      "id": "accesorios_d_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Luces,\ncandados\ny bombines",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 86.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.34
+     },
+     {
+      "h": 29.4,
+      "w": 210.4,
+      "x": 80.0,
+      "y": 443.7,
+      "id": "accesorios_d_bajada",
+      "anim": "none",
+      "text": "Lo básico para tu bici,",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 29.4,
+      "w": 138.8,
+      "x": 284.4,
+      "y": 443.7,
+      "id": "accesorios_d_bajada_fuerte",
+      "anim": "none",
+      "text": "desde $4.000.",
+      "type": "text",
+      "align": "left",
+      "color": "#E3F542",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 21.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w700",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.2,
+      "w": 242.0,
+      "x": 80.0,
+      "y": 567.1,
+      "id": "accesorios_d_nota",
+      "anim": "none",
+      "text": "Retiro en Viña del Mar o despacho.",
+      "type": "text",
+      "align": "left",
+      "color": "#BDFFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 16.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w400",
+      "lineHeight": 1.45,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 169.1,
+      "x": 80.0,
+      "y": 503.2,
+      "id": "accesorios_d_boton",
+      "anim": "none",
+      "link": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+      "type": "button",
+      "label": "Ver accesorios",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+        "type": "navigate",
+        "label": "Ver accesorios",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#E3F542",
+      "fgColor": "#24174D",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": false
+       },
+       "tablet": {
+        "visible": false
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     },
+     {
+      "h": 780.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "accesorios_m_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-accesorios-m-center.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": -255.0,
+      "y": 0.0,
+      "id": "accesorios_m_fondo_izq",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-accesorios-m-left.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 780.0,
+      "w": 255.0,
+      "x": 390.0,
+      "y": 0.0,
+      "id": "accesorios_m_fondo_der",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-accesorios-m-right.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 270.0,
+      "w": 270.0,
+      "x": 38.0,
+      "y": 300.0,
+      "id": "accesorios_m_candado",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Candado espiral OnGuard Neon amarillo en su envase",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-candado-espiral-onguard.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 164.0,
+      "w": 165.0,
+      "x": 262.0,
+      "y": 340.0,
+      "id": "accesorios_m_luz",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Luz trasera de seguridad roja",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-luz-trasera.webp",
+      "rotation": 7,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 200.0,
+      "w": 266.0,
+      "x": 92.0,
+      "y": 470.0,
+      "id": "accesorios_m_bombin",
+      "fit": "contain",
+      "anim": "none",
+      "type": "image",
+      "locked": false,
+      "radius": 0,
+      "altText": "Bombín de mano Giyo GP-46L negro",
+      "visible": false,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/inicio-2026-11-bombin-giyo.webp",
+      "rotation": 0,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 14.4,
+      "w": 181.7,
+      "x": 20.0,
+      "y": 91.8,
+      "id": "accesorios_m_antetitulo",
+      "anim": "none",
+      "text": "En stock en la tienda",
+      "type": "text",
+      "align": "left",
+      "color": "#E3F542",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 12.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.2,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 2.16
+     },
+     {
+      "h": 87.4,
+      "w": 322.9,
+      "x": 20.0,
+      "y": 115.5,
+      "id": "accesorios_m_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Luces, candados\ny bombines",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": false,
+      "fontRole": "heading",
+      "fontSize": 46.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 0.95,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0.18
+     },
+     {
+      "h": 23.8,
+      "w": 171.5,
+      "x": 20.0,
+      "y": 214.9,
+      "id": "accesorios_m_bajada",
+      "anim": "none",
+      "text": "Lo básico para tu bici,",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 23.8,
+      "w": 113.5,
+      "x": 185.5,
+      "y": 214.9,
+      "id": "accesorios_m_bajada_fuerte",
+      "anim": "none",
+      "text": "desde $4.000.",
+      "type": "text",
+      "align": "left",
+      "color": "#E3F542",
+      "locked": false,
+      "visible": false,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w700",
+      "lineHeight": 1.4,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "letterSpacing": 0
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 676.0,
+      "id": "accesorios_m_boton",
+      "anim": "none",
+      "link": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+      "type": "button",
+      "label": "Ver accesorios",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+        "type": "navigate",
+        "label": "Ver accesorios",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#E3F542",
+      "fgColor": "#24174D",
+      "visible": false,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "responsive": {
+       "mobile": {
+        "visible": true
+       },
+       "tablet": {
+        "visible": true
+       },
+       "version": 2
+      },
+      "inheritTheme": false,
+      "letterSpacing": 0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "Lo básico para tu bici.",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "/productos?category=164e46a9-3bfc-47d9-85ff-e911d96adacd",
+    "buttonText": "Ver accesorios",
+    "responsive": {
+     "mobile": {
+      "navTone": "dark",
+      "designWidth": 390
+     },
+     "tablet": {
+      "navTone": "dark",
+      "designWidth": 390
+     },
+     "version": 2
+    },
+    "campaignKey": "inicio-2026-11-accesorios",
+    "designWidth": 1440,
+    "showOverlay": false,
+    "designHeight": 750,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   }
+  ],
+  "autoPlay": true,
+  "animation": "fade",
+  "showArrows": false,
+  "blockHeight": 750,
+  "scaleHeight": true,
+  "spacingAfter": 36,
+  "schemaVersion": 1,
+  "indicatorStyle": "bars",
+  "showIndicators": true,
+  "accessibleTitle": "Tienda y taller de bicicletas en Viña del Mar",
+  "intervalSeconds": 8,
+  "transitionDuration": 1600,
+  "animationDurationMs": 1600,
+  "indicatorBottomCompact": 88
+ },
+ "guide_carousel": {
+  "slides": [
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#140A17"
+    },
+    "title": "Packs Lo Vásquez",
+    "actions": [],
+    "altText": "",
+    "ctaLink": "",
+    "ctaText": "",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 507.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "guia_lv_packs_fondo",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/packs-lo-vasquez-2026-11-guia-diapositiva.webp",
+      "rotation": 0,
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     },
+     {
+      "h": 28.0,
+      "w": 213.9,
+      "x": 20.0,
+      "y": 92.0,
+      "id": "guia_lv_packs_cartel_fondo",
+      "anim": "none",
+      "type": "shape",
+      "shape": "rectangle",
+      "locked": false,
+      "radius": 5,
+      "visible": true,
+      "rotation": 0,
+      "fillColor": "#0A6B47",
+      "borderColor": "#DBFFFFFF",
+      "borderWidth": 1.5
+     },
+     {
+      "h": 13.0,
+      "w": 199.9,
+      "x": 30.0,
+      "y": 99.0,
+      "id": "guia_lv_packs_cartel",
+      "anim": "none",
+      "text": "Noche del 7 al 8 de diciembre",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 13.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w500",
+      "lineHeight": 1,
+      "letterSpacing": 1.3
+     },
+     {
+      "h": 107.0,
+      "w": 270.0,
+      "x": 20.0,
+      "y": 133.2,
+      "id": "guia_lv_packs_titulo",
+      "anim": "none",
+      "skew": -8,
+      "text": "Packs\nLo Vásquez",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "heading": true,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 50.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.07,
+      "letterSpacing": 0.2
+     },
+     {
+      "h": 23.8,
+      "w": 340.0,
+      "x": 20.0,
+      "y": 252.1,
+      "id": "guia_lv_packs_bajada",
+      "anim": "none",
+      "text": "Puesta a punto, luces y repuesto.",
+      "type": "text",
+      "align": "left",
+      "color": "#E0FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "body",
+      "fontSize": 17.0,
+      "rotation": 0,
+      "uppercase": false,
+      "fontWeight": "w500",
+      "lineHeight": 1.4,
+      "letterSpacing": 0.0
+     },
+     {
+      "h": 34.0,
+      "w": 340.0,
+      "x": 20.0,
+      "y": 288.0,
+      "id": "guia_lv_packs_precio",
+      "anim": "none",
+      "text": "Desde {precio}",
+      "type": "text",
+      "align": "left",
+      "color": "#FFFFFF",
+      "locked": false,
+      "visible": true,
+      "fontRole": "heading",
+      "fontSize": 30.0,
+      "rotation": 0,
+      "uppercase": true,
+      "fontWeight": "w600",
+      "lineHeight": 1.1,
+      "letterSpacing": 0.3,
+      "priceProductIds": [
+       "385df36a-5295-4e91-91da-3a7b73195169"
+      ]
+     },
+     {
+      "h": 52.0,
+      "w": 358.0,
+      "x": 16.0,
+      "y": 432.0,
+      "id": "guia_lv_packs_boton",
+      "anim": "none",
+      "link": "/pagina/packs-lo-vasquez",
+      "type": "button",
+      "label": "Ver los packs",
+      "style": "filled",
+      "locked": false,
+      "radius": 8,
+      "shadow": false,
+      "actions": [
+       {
+        "to": "/pagina/packs-lo-vasquez",
+        "type": "navigate",
+        "label": "Ver los packs",
+        "variant": "filled"
+       }
+      ],
+      "bgColor": "#FFFFFF",
+      "fgColor": "#131517",
+      "visible": true,
+      "fontSize": 18,
+      "rotation": 0,
+      "uppercase": false,
+      "inheritTheme": false,
+      "letterSpacing": 0.0
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "",
+    "buttonText": "",
+    "campaignKey": "packs-lo-vasquez-2026-11-guia",
+    "designWidth": 390,
+    "showOverlay": false,
+    "designHeight": 551,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#140A17"
+    },
+    "title": "La ruta desde Viña del Mar",
+    "actions": [],
+    "altText": "",
+    "ctaLink": "",
+    "ctaText": "",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 507.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "guia_lv_ruta_imagen",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "La ruta desde Viña del Mar: 36 km por Agua Santa y la Ruta 68, con 530 m de subida. Lo más duro son los primeros 9 km; la vuelta termina en bajada.",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/guia-lo-vasquez-2026-11-ruta.webp",
+      "rotation": 0,
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "",
+    "buttonText": "",
+    "campaignKey": "guia-lo-vasquez-2026-11-ruta",
+    "designWidth": 390,
+    "showOverlay": false,
+    "designHeight": 551,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   },
+   {
+    "style": {
+     "backgroundType": "solid",
+     "backgroundColor": "#140A17"
+    },
+    "title": "Qué llevar para ir de noche",
+    "actions": [],
+    "altText": "",
+    "ctaLink": "",
+    "ctaText": "",
+    "navTone": "light",
+    "elements": [
+     {
+      "h": 507.0,
+      "w": 390.0,
+      "x": 0.0,
+      "y": 0.0,
+      "id": "guia_lv_que_llevar_imagen",
+      "fit": "cover",
+      "anim": "none",
+      "type": "image",
+      "locked": true,
+      "radius": 0,
+      "altText": "Qué llevar para ir de noche: luz delantera, luz trasera, cámara de repuesto, bombín, parches y desmontador, cinta reflectante, agua y casco.",
+      "visible": true,
+      "imageUrl": "https://xzdvtzdqjeyqxnkqprtf.supabase.co/storage/v1/object/public/vinabike-assets/website-images/guia-lo-vasquez-2026-11-que-llevar.webp",
+      "rotation": 0,
+      "focalPointX": 0.5,
+      "focalPointY": 0.5
+     }
+    ],
+    "imageUrl": "",
+    "navPlate": false,
+    "subtitle": "",
+    "videoUrl": "",
+    "scaleText": true,
+    "buttonLink": "",
+    "buttonText": "",
+    "campaignKey": "guia-lo-vasquez-2026-11-que-llevar",
+    "designWidth": 390,
+    "showOverlay": false,
+    "designHeight": 551,
+    "videoFileUrl": "",
+    "actionVariant": "filled",
+    "overlayOpacity": 0,
+    "useComposition": true,
+    "canvasResponsiveVersion": 2,
+    "constrainElementsToSafeArea": false
+   }
+  ],
+  "autoPlay": false,
+  "animation": "slide",
+  "showArrows": false,
+  "visibility": {
+   "mobile": true,
+   "tablet": false,
+   "desktop": false,
+   "version": 2
+  },
+  "blockHeight": 551,
+  "scaleHeight": true,
+  "spacingAfter": 0,
+  "schemaVersion": 1,
+  "indicatorStyle": "bars",
+  "showIndicators": true,
+  "accessibleTitle": "",
+  "intervalSeconds": 8,
+  "transitionDuration": 400,
+  "animationDurationMs": 400,
+  "indicatorBottomCompact": 14
+ },
+ "guide_products": {
+  "title": "En el taller",
+  "layout": "grid",
+  "actions": [
+   {
+    "to": "/pagina/packs-lo-vasquez",
+    "type": "navigate",
+    "label": "Ver los packs Lo Vásquez",
+    "variant": "outline"
+   }
+  ],
+  "showSku": false,
+  "subtitle": "",
+  "showBrand": false,
+  "showPrice": true,
+  "productIds": [
+   "20632eec-cef3-4b88-9437-c9c8b227bb0d",
+   "74a9cddd-c3f1-4789-a352-4667cde652ba",
+   "152e5cf7-cc83-4f0c-98bb-32341ba18583",
+   "f8089a2e-da2a-430c-8949-137fdd1930a7",
+   "64b4c7d0-6dc4-4c1a-971c-60265c120907",
+   "edb85b24-115c-4ee1-b735-af4652836ca0"
+  ],
+  "itemsPerRow": 3,
+  "maxProducts": 6,
+  "showViewAll": true,
+  "viewAllLink": "/pagina/packs-lo-vasquez",
+  "viewAllText": "Ver los packs Lo Vásquez",
+  "actionVariant": "outline",
+  "productSource": "manual",
+  "schemaVersion": 1
+ },
+ "packs_page_published": true,
+ "packs_on_site": true
+}

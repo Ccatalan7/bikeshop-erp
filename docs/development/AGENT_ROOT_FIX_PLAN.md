@@ -1100,7 +1100,10 @@ depende de que una persona se acuerde». Arreglo: la capacidad en el editor,
 como manda el wiki del sitio: «mostrar hasta» en la diapositiva y en el
 bloque, visible y editable en su control, y la tienda deja de mostrarlo sola
 a esa hora de Chile. Es visible: primero un lienzo de Claude Design. Lo de
-hoy se saca a mano en el editor.
+hoy salió el mismo 2026-12-09 con los datos del editor
+(`scripts/website/campaigns/apply_retire_lo_vasquez_2026_12.sh`): cinco
+lugares entre el inicio, la guía, la página de los packs y los tres packs.
+La raíz sigue abierta.
 
 Además, el nombre de esa diapositiva para lectores de pantalla dice «EN BICI
 ALO VÁSQUEZ»: el salto de línea del título se come el espacio.
