@@ -42,6 +42,9 @@ Apagado quiere decir esto:
 - La línea ya no dice si la pieza calza.
 - La ficha de la bici sigue tomando lo instalado cuando calza limpio. Lo
   demás queda como aviso en la historia de la bici.
+- Borrar un trabajo saca de la memoria de la bici sus intervenciones y la
+  parte que instaló, y devuelve la que reemplazó (2026-12-09); lo que ya
+  pasó a la ficha técnica se queda.
 
 Hay dos interruptores, uno en la base y otro en la app.
 `workshop_compatibility_checks_enabled()` está en la base

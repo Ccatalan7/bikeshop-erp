@@ -252,3 +252,103 @@ Propuestas:
 2. **Una vista «Por cobrar del taller»** que muestre, junto a cada trabajo que
    debe, desde cuándo. PG-00414 lleva seis meses debiendo y sólo se ve
    mezclada en «Activos». Sale de `mechanicJobAmountOwed`, sin regla nueva.
+
+### 2026-12-09 · Taller · bicicletas del trabajo (tarea nocturna)
+
+Medido de madrugada, con 669 trabajos vivos, 605 filas de bici por trabajo
+y la memoria de las bicis (1.393 observaciones, 1.044 estados de sistema,
+623 intervenciones, 213 partes registradas).
+
+Lo que calza:
+- Ninguna bici de un trabajo es de otro cliente ni de otro taller, ninguna
+  línea apunta a la bici de otro trabajo y no hay filas repetidas.
+- Cuando un trabajo tiene filas por bici, la bici de la cabecera siempre está
+  entre ellas (eran 50 que no el 2026-10-02).
+- El subtotal de cada bici calza con sus líneas en las 556 filas con líneas.
+- La memoria no tiene huérfanos: cada fila apunta a un trabajo, una bici y
+  una línea que existen.
+- «La bici sigue en el taller» del directorio de bicicletas y «Trabajos
+  activos» dan los mismos 6 trabajos reales. La regla del directorio deja
+  otros 8, todos de prueba, y los dos lados los descartan.
+
+Encontrado:
+- **La ficha de 9 bicis mostraba lo que dejaron 9 trabajos borrados:** 4
+  intervenciones, una parte «instalada», 48 observaciones y 18 estados, en 21
+  sistemas. La lista de visitas de la misma ficha ya los sacaba. Dos casos:
+  - un presupuesto «solo informativo», borrado al día siguiente, dejó en su
+    bici un freno delantero «instalado» que nunca se instaló;
+  - un trabajo borrado porque «la bicicleta no es la correcta» dejó en esta
+    bici 16 observaciones y 4 estados del diagnóstico de otra.
+
+  La raíz: borrar un trabajo no tocaba lo que el trabajo había escrito en la
+  memoria. **Arreglado esa noche** (abajo).
+- **Cada bici de un trabajo tiene un segundo estado, que se escribe sin el
+  comando de estado:** R-43.
+  - En un trabajo de varias bicis, la fila de cada bici trae su propio menú
+    de estado. Escribe `mechanic_job_bikes.status_id` directo, sin las
+    puertas, la entrega, los avisos ni la memoria del cambio de estado.
+  - El estado del trabajo nunca lo mueve. Lo tienen 9 filas, y 7
+    contradicen a su trabajo: un trabajo entregado con sus dos bicis en
+    «Comenzar», otro con su bici en «Esperando aprobación».
+  - «Bicicletas por estado» de la tabla las cuenta con ese estado. Se usó por
+    última vez el 2026-11-24.
+- **«Cuántas bicis tiene el trabajo» se cuenta de tres formas en la base:**
+  R-44.
+  - La lista de activos (`workshop_active_jobs_internal_v1`), de la que sale
+    «bicis en el taller» del asistente, cuenta sólo las filas.
+  - La búsqueda del asistente cuenta las filas o, sin filas, la cabecera,
+    igual que la app (`bikeIdsOfJob`).
+  - Las conversaciones toman la mayor de las dos.
+
+  Hoy dan lo mismo: ningún trabajo activo depende de la cabecera. La causa
+  son 53 trabajos con la bici sólo en la cabecera:
+  - 50 son de noviembre de 2025 a mayo de 2026, y 47 están entregados y
+    pagados;
+  - 3 son presupuestos del 2 y 3 de diciembre, creados por un
+    administrador y anulados. `create_mechanic_job_v1`, el único comando que
+    crea trabajos, no crea la fila: llega con el guardado de líneas si quien
+    llama la manda.
+
+  Esos 53 nunca llegaron a la memoria de su bici (0 intervenciones, 0
+  observaciones), porque la memoria sólo recorre las filas. La lista de
+  visitas de la ficha sí los muestra.
+- **Columnas por bici sin uso:** `image_urls` está vacía en las 605 filas.
+  `requires_approval` y `approved_by_customer` ya están en R-25, y
+  `status_id` es el segundo estado de arriba.
+
+Arreglado esa noche:
+- Base, `20261209093000_archived_job_forgets_bike_memory` (aplicada con su
+  `--verify`, fuera de horario):
+  - Borrar un trabajo llama, antes de marcar el borrado y en la misma
+    transacción, a `apply_job_bike_memory_v1` con un plan sin bicis: la misma
+    regla con que un guardado reemplaza lo suyo. Se va lo derivado, vuelve la
+    parte reemplazada y cada sistema se recalcula.
+  - No frena el borrado. Se quedan el historial de la bici, la ficha técnica
+    confirmada y lo «no aceptó».
+  - Lo de los 9 trabajos ya borrados se olvidó una vez, con los pasos 2 y 5
+    de esa función copiados en una función temporal.
+  - Ensayado en `begin … rollback` contra producción y releído después: 48
+    observaciones, 17 estados (uno se recalculó desde otro trabajo), 4
+    intervenciones y una parte menos. El historial no cambió (1.469 eventos),
+    y los estados y observaciones de los demás trabajos dieron la misma huella
+    antes y después.
+  - `mechanic_job_archive.sql` 25/25 en la forma de producción, más las tres
+    suites que también borran trabajos.
+- App, en la rama local `inspeccion-2026-12-09` (sin publicar: espera la
+  palabra del dueño):
+  - restaurar un trabajo vuelve a escribir su memoria, porque el plan es de
+    la app;
+  - el comentario de las bicis del trabajo trae los conteos de hoy.
+
+  La prueba nueva pasa junto con las 36 que leen esos archivos (372). Nota
+  de versión: `workshop-restored-job-rebuilds-bike-memory`.
+
+Propuestas:
+1. **Que el estado por bici deje de ser un segundo escritor.** La fila de cada
+   bici mostraría el estado del trabajo, y su menú pasaría por el comando de
+   estado del trabajo. Nace de las 7 filas de 9 que contradicen a su trabajo.
+2. **Completar las filas por bici de los 50 trabajos viejos, y que el alta
+   cree la fila de la bici de la cabecera en su misma transacción.** Así «las
+   bicis del trabajo» queda en una sola regla y esos seis meses entran a la
+   memoria de sus bicis. Pasa por la guardia de trabajos pagados (47 de 53):
+   fuera de horario y ensayado. Es el arreglo de R-44.

@@ -1105,7 +1105,54 @@ hoy se saca a mano en el editor.
 Además, el nombre de esa diapositiva para lectores de pantalla dice «EN BICI
 ALO VÁSQUEZ»: el salto de línea del título se come el espacio.
 
+**R-43 · Cada bici de un trabajo tiene un segundo estado, escrito sin el
+comando de estado.** Medido el 2026-12-09 (inspección nocturna). En un
+trabajo de varias bicis, la fila de cada bici abre el menú de estado y
+`_updateJobBikeToCustomStatus` (`pegas_table_page.dart`) escribe
+`mechanic_job_bikes.status_id` con una actualización directa de la tabla.
+No pasa por el comando de estado del trabajo: ni sus puertas (B5), ni la
+entrega, ni los avisos, ni la memoria de la bici. Y el estado del trabajo
+nunca la mueve. 9 filas lo tienen, 7 contradicen a su trabajo (un trabajo
+entregado con sus dos bicis en «Comenzar»), y «Bicicletas por estado» las
+cuenta con ese estado. Último uso: 2026-11-24. Raíz: §2, «una misma cosa
+escrita en dos lugares». Arreglo: el estado es del trabajo; la fila de la
+bici lo muestra y su menú llama al comando del trabajo. Si hace falta el
+avance por bici, va como un dato del comando, no como otro estado. Es
+visible: lienzo primero, y se publica con la palabra del dueño.
+
+**R-44 · «Las bicis del trabajo» depende de una cabecera que a veces es
+la única fuente.** Medido el 2026-12-09: 53 trabajos tienen la bici sólo en
+`mechanic_jobs.bike_id`, sin fila en `mechanic_job_bikes`:
+- 50 de noviembre de 2025 a mayo de 2026, 47 de ellos entregados y pagados;
+- 3 presupuestos anulados del 2 y 3 de diciembre.
+
+`create_mechanic_job_v1` crea el trabajo sin la fila; la fila llega con
+`save_mechanic_job_lines_v1` sólo si quien llama la manda. Por eso cada lector
+completa con la cabecera a su manera:
+- la app y la búsqueda del asistente, filas o cabecera;
+- las conversaciones, la mayor de las dos;
+- `workshop_active_jobs_internal_v1`, sólo las filas.
+
+La memoria de la bici sólo recorre las filas, así que esos 53 trabajos nunca
+llegaron a ella. Hoy ningún trabajo activo depende de la cabecera, así que
+las cifras calzan. Arreglo de raíz:
+- que el alta cree la fila de la bici de la cabecera en su misma
+  transacción;
+- completar las filas de los 50 viejos, con sus líneas asignadas a esa bici.
+
+Pasa por la guardia de trabajos pagados (`guard_paid_workshop_child_mutation`)
+y por las líneas de facturas pagadas: fuera de horario, ensayado con los
+cuadres. Después se sacan los «si no hay filas, la cabecera» de cada lector.
+
 ### Cerrado
+
+- 2026-12-09 · Inspección (bicicletas del trabajo): la ficha de 9 bicis
+  mostraba lo que dejaron 9 trabajos borrados (48 observaciones, 18 estados,
+  4 intervenciones y un freno «instalado» que nunca se instaló), porque
+  borrar no tocaba la memoria. → `20261209093000_archived_job_forgets_bike_memory`:
+  borrar llama a `apply_job_bike_memory_v1` con un plan sin bicis, la misma
+  regla del guardado, y lo de los 9 se olvidó una vez. Restaurar la rearma
+  desde la app (rama `inspeccion-2026-12-09`, sin publicar).
 
 - 2026-12-09 · R-33: la suite de endurecimiento de permisos dejó de ser
   guardia (sus asertos 115, 116 y 127 fallaban desde hacía semanas).

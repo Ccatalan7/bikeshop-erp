@@ -3,6 +3,9 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-09 — corrección — [modelo de Vinabike](paginas/modelo-vinabike.md): un trabajo
+  borrado deja de figurar en la memoria de la bici (intervenciones, parte instalada, estado de
+  cada sistema; `20261209093000`); la ficha técnica que ya tomó lo instalado no cambia.
 - 2026-11-16 — corrección — [palabras del taller](paginas/palabras-del-taller.md): «forro» pasó
   a neumático en el buscador; las velocidades de la bici (21 = 3 × 7) piden las del piñón;
   «V-brake» es un tipo de freno; una frase manda sobre sus palabras («gomas de freno» son

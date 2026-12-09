@@ -3685,6 +3685,30 @@ El guardado del trabajo no la borra: `apply_job_bike_memory_v1` sólo borra
 sus propias fuentes. Un error no frena el «no aceptó»: queda una advertencia
 en el registro de la base.
 
+**Un trabajo borrado sale de la memoria (2026-12-09, 20261209093000).**
+`set_mechanic_job_archived_internal`, al borrar, llama a
+`apply_job_bike_memory_v1` con un plan sin bicis antes de marcar el
+borrado, en la misma transacción: se va lo que el trabajo derivó (sus
+fuentes, como en un guardado), la parte que había reemplazado vuelve a
+«installed» y cada sistema que tocó toma su estado de lo que la bici tiene
+ahora. Se quedan `bike_events`, la ficha técnica confirmada y lo «no
+aceptó» (`job_declined_item`). Un error no frena el borrado: la memoria
+queda como estaba y se avisa en el registro de la base. Restaurar no la
+rearma en la base, porque el plan es de la app: lo hace
+`BikeshopService._setJobArchived` al restaurar (rama
+`inspeccion-2026-12-09`, sin publicar), y si no, el próximo guardado. La
+misma migración olvidó una vez lo de 9 trabajos ya borrados: 48
+observaciones, 17 estados (uno se recalculó desde otro trabajo), 4
+intervenciones y una parte «instalada» que nunca se instaló; la ficha los
+mostraba, la lista de visitas no. Prueba: `supabase/tests/mechanic_job_archive.sql`.
+
+**Las bicis del trabajo, sin fila (medido el 2026-12-09).** La memoria sólo
+recorre `mechanic_job_bikes`: los 53 trabajos con la bici sólo en
+`mechanic_jobs.bike_id` (50 de noviembre de 2025 a mayo de 2026, 3
+presupuestos anulados del 2 y 3 de diciembre) no dejaron nada en ella, aunque
+las visitas de la ficha sí los muestran (`bikeIdsOfJob`: filas o, sin filas,
+la cabecera). R-44 de `docs/development/AGENT_ROOT_FIX_PLAN.md`.
+
 ### Current orchestration principle
 
 The bike memory kernel is derived from visit data.
