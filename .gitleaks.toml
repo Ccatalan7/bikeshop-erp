@@ -68,8 +68,12 @@ regexes = ['''^tok_sintetico-123$''']
 # generic API key and stopped the push of the 1.0.66 release before main
 # moved. Added with the owner's go-ahead («Sí, agrega y publica»,
 # 2026-11-28). Only names of that shape, in the campaign data files only.
+# 2026-12-09: the keys can have several words on each side of the date
+# (`guia-lo-vasquez-2026-11-que-llevar`); the first shape only took one, and
+# the snapshot that retires those slides stopped the push. Still lowercase
+# words, hyphens and a year-month date, nothing else.
 [[allowlists]]
 description = "Campaign keys of the reviewed site campaign data"
 condition = "AND"
 paths = ['''^scripts/website/campaigns/[a-z0-9_]+\.(?:before|after)\.json$''']
-regexes = ['''^[a-z]+-\d{4}-\d{2}-[a-z]+$''']
+regexes = ['''^[a-z]+(?:-[a-z]+)*-\d{4}-\d{2}(?:-[a-z]+)+$''']
