@@ -55,13 +55,15 @@ import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_jobs_load_coordinator.dart';
 import '../services/delivery_document_policy.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import '../widgets/customer_account_qr_dialog.dart';
 import '../widgets/job_status_manager.dart';
+import '../widgets/job_status_undo_snackbar.dart';
+import '../widgets/job_stage_indicator.dart';
 import '../widgets/delivery_document_dialog.dart';
 import '../widgets/pega_detail_view.dart';
 import '../widgets/pegas_calendar_widget.dart';
 import '../widgets/deadline_cell.dart';
-import '../widgets/job_time_metrics_widget.dart';
 import '../widgets/smart_job_details_editor.dart';
 import '../widgets/pegas_tasks_widget.dart';
 import '../widgets/tasks_tab_view.dart';
@@ -993,9 +995,13 @@ class _PegasTablePageState extends State<PegasTablePage>
         visible: true,
         sortable: true,
       ),
+      // La etapa del trabajo en vez de Flujo (B4.2, cambio 2 del lienzo
+      // «Ciclo del trabajo»): las cinco etapas del menú, en el mismo orden.
+      // El id sigue siendo 'kpi' para que cada tabla guardada conserve el
+      // lugar, el ancho y si la mostraba.
       ColumnConfig(
         id: 'kpi',
-        label: 'Flujo',
+        label: 'Etapa',
         width: 132,
         minWidth: 120,
         visible: true,
@@ -7484,7 +7490,11 @@ class _PegasTablePageState extends State<PegasTablePage>
         );
 
       case 'kpi':
-        return CompactJobTimeMetrics(job: job);
+        return JobStageIndicator(
+          stage: (job.customStatus ??
+                  _jobStatusService.getStatusById(job.statusId))
+              ?.stage,
+        );
 
       case 'id':
         return const Text('-');
@@ -11584,9 +11594,10 @@ class _PegasTablePageState extends State<PegasTablePage>
       warrantyPaymentReviewRequired: _hasWarrantyPaymentEvidence(job),
       pendingWarrantyOutcome:
           job.id == null ? null : _pendingWarrantyOutcomes[job.id!],
-      onStatusSelected: (status) => _updateJobToCustomStatus(
+      onStatusSelected: (status, reason) => _updateJobToCustomStatus(
         job,
         status,
+        reason: reason,
         statusManagerContext: dialogContext,
       ),
       approval: job.id == null ? null : _approvalsByJob[job.id!],
@@ -12229,6 +12240,7 @@ class _PegasTablePageState extends State<PegasTablePage>
   Future<bool> _updateJobToCustomStatus(
     MechanicJob job,
     JobStatusCustom newStatus, {
+    JobStageMoveReason? reason,
     BuildContext? statusManagerContext,
   }) async {
     if (job.id == null || newStatus.id == null) return false;
@@ -12238,23 +12250,25 @@ class _PegasTablePageState extends State<PegasTablePage>
     }
     _startLocalOperation();
     try {
-      final updatedJob = await _bikeshopService.transitionJobStatus(
+      final change = await _bikeshopService.changeJobStatus(
         job.id!,
         newStatus.id!,
         operationKey: const Uuid().v4(),
         onBikeFactProblems: (problems) =>
             showBikeFactProblems(context, problems),
         targetStatus: newStatus,
+        reason: reason,
       );
+      final updatedJob = change.job;
       _applyAuthoritativeJobUpdate(updatedJob);
       _setSupplyAttentionCapability(updatedJob, newStatus);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Estado actualizado a ${newStatus.name}'),
-            duration: const Duration(seconds: 1),
-          ),
+        showJobStatusChangedSnackBar(
+          context,
+          change: change,
+          statusName: newStatus.name,
+          onUndo: () => _undoJobStatusChange(change),
         );
       }
       return true;
@@ -12301,6 +12315,47 @@ class _PegasTablePageState extends State<PegasTablePage>
     }
   }
 
+  /// «Deshacer» de la franja del cambio de estado (B4.2): vuelve al estado de
+  /// antes por el mismo comando, sin pedir motivo.
+  Future<void> _undoJobStatusChange(JobStatusChange change) async {
+    if (!mounted) return;
+    final previous = _jobStatusService.getStatusById(change.fromStatusId);
+    _startLocalOperation();
+    try {
+      final undone = await undoJobStatusChange(
+        _bikeshopService,
+        change,
+        previousStatus: previous,
+        onBikeFactProblems: (problems) =>
+            showBikeFactProblems(context, problems),
+      );
+      _applyAuthoritativeJobUpdate(undone.job);
+      if (previous != null) {
+        _setSupplyAttentionCapability(undone.job, previous);
+      }
+      if (mounted && previous != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Estado: ${previous.name}'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } on MechanicJobStatusTransitionPending catch (pending) {
+      await _loadData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$pending')),
+        );
+      }
+    } catch (error) {
+      await _loadData();
+      if (mounted) showJobStatusUndoFailed(context, error);
+    } finally {
+      _endLocalOperation();
+    }
+  }
+
   /// Show status menu for a specific bike in a multi-bike job
   void _showBikeStatusMenu(MechanicJob job, MechanicJobBike jobBike) {
     showDialog(
@@ -12310,8 +12365,9 @@ class _PegasTablePageState extends State<PegasTablePage>
         jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
         supplyAttention: job.id == null ? null : _supplyAttentionByJob[job.id!],
         jobStatusService: _jobStatusService,
-        onStatusSelected: (status) =>
+        onStatusSelected: (status, _) =>
             _updateJobBikeToCustomStatus(job, jobBike, status),
+        asksStageMoveReason: false,
         initialSupplyJobBikeId: jobBike.id,
         onSupplyNeedCreated: (need) => _recordSupplyNeedCreated(job, need),
         onSupplyNeedUpdated: (_) => unawaited(_refreshSupplyAttention(job.id)),

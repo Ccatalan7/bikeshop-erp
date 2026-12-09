@@ -5,6 +5,7 @@ import 'dart:ui' show Color;
 import 'package:vinabike_public_core/modules/bikeshop/models/bike_type.dart';
 
 import '../config/bottom_bracket_canonical_data.dart';
+import 'job_stage.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/wheel_canonical_data.dart';
 import '../../../shared/models/tax_treatment.dart';
@@ -1999,6 +2000,10 @@ class JobStatusCustom {
   final bool triggersCompletion; // Sets completedAt
   final bool triggersDelivery; // Sets deliveredAt
   final bool promptsSupplyNeedCapture;
+
+  /// La etapa del ciclo del trabajo (B0.1). Nula si el estado no tiene una:
+  /// en el menú va en «Sin etapa» y nunca se frena por eso.
+  final JobStage? stage;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -2016,6 +2021,7 @@ class JobStatusCustom {
     this.triggersCompletion = false,
     this.triggersDelivery = false,
     this.promptsSupplyNeedCapture = false,
+    this.stage,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : createdAt = createdAt ?? DateTime.now(),
@@ -2037,6 +2043,7 @@ class JobStatusCustom {
       triggersDelivery: json['triggers_delivery'] as bool? ?? false,
       promptsSupplyNeedCapture:
           json['prompts_supply_need_capture'] as bool? ?? false,
+      stage: JobStage.fromCode(json['stage']),
       createdAt: _parseDate(json['created_at']),
       updatedAt: _parseDate(json['updated_at']),
     );
@@ -2057,6 +2064,8 @@ class JobStatusCustom {
       'triggers_completion': triggersCompletion,
       'triggers_delivery': triggersDelivery,
       'prompts_supply_need_capture': promptsSupplyNeedCapture,
+      // Sin etapa elegida, la base la pone por el código (B0.1).
+      if (stage != null) 'stage': stage!.code,
     };
   }
 
@@ -2074,6 +2083,7 @@ class JobStatusCustom {
     bool? triggersCompletion,
     bool? triggersDelivery,
     bool? promptsSupplyNeedCapture,
+    JobStage? stage,
   }) {
     return JobStatusCustom(
       id: id ?? this.id,
@@ -2090,6 +2100,7 @@ class JobStatusCustom {
       triggersDelivery: triggersDelivery ?? this.triggersDelivery,
       promptsSupplyNeedCapture:
           promptsSupplyNeedCapture ?? this.promptsSupplyNeedCapture,
+      stage: stage ?? this.stage,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
     );

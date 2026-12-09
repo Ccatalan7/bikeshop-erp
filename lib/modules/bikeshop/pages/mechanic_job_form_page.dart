@@ -77,7 +77,12 @@ import '../widgets/warranty_decision_pending_notice.dart';
 import '../widgets/job_completion_blocked_dialog.dart';
 import '../../../shared/services/image_service.dart'; // Add ImageService import
 import '../services/job_status_service.dart';
+import '../widgets/bike_fact_problems_snackbar.dart';
+import '../widgets/job_status_manager.dart';
+import '../widgets/job_status_undo_snackbar.dart';
+import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../messaging/services/messaging_service.dart';
 import '../../messaging/widgets/entity_chat_sidebar.dart';
@@ -1900,6 +1905,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   /// `mechanic_job_approvals` al abrirlo.
   JobApproval? _jobApproval;
   bool _jobApprovalBusy = false;
+  bool _jobStatusChanging = false;
 
   /// Cada línea frente a la aprobación y lo que el cliente no aceptó (B3.1).
   final JobLineApprovalService _jobLineApprovalService =
@@ -6676,7 +6682,17 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Spacer(),
+                    if (isEditing && _offersHeaderStatusMenu) ...[
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _buildHeaderStatusChip(theme),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                    ] else
+                      const Spacer(),
                     if (isEditing &&
                         _selectedCustomer != null &&
                         _selectedBike != null) ...[
@@ -6789,30 +6805,32 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
           const SizedBox(width: 2),
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+            child: isEditing && _offersHeaderStatusMenu
+                ? _buildCompactHeaderStatusTitle(theme, title)
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
           ),
           PopupMenuButton<String>(
             key: const ValueKey('mechanic-job-inline-overflow'),
@@ -19060,6 +19078,357 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       busyId: _jobLineApprovalBusyId,
       onRestore: _isCommercialSnapshotLocked ? null : _restoreDeclinedJobLine,
     );
+  }
+
+  /// El estado arriba del formulario, con el mismo menú de la tabla (B4.2,
+  /// cambio 1 del formulario en el lienzo «Ciclo del trabajo»): antes, para
+  /// cambiar el estado había que volver a la tabla.
+  bool get _offersHeaderStatusMenu {
+    final job = _existingJob;
+    return job != null &&
+        job.id != null &&
+        !job.isSaleWorkflow &&
+        !job.isStandaloneQuotation;
+  }
+
+  JobStatusCustom? get _headerStatus =>
+      _selectedCustomStatus ?? _existingJob?.customStatus;
+
+  String get _headerStatusName =>
+      _headerStatus?.name ?? _selectedStatus.displayName;
+
+  Widget _statusDotFor(ColorScheme scheme) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: _headerStatus?.colorValue ?? scheme.outline,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  Widget _buildHeaderStatusChip(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final stage = _headerStatus?.stage;
+    final name = _headerStatusName;
+    return Builder(
+      builder: (anchorContext) => Semantics(
+        button: true,
+        label: 'Estado $name${stage == null ? '' : ', ${stage.label}'}',
+        hint: 'Cambiar estado',
+        excludeSemantics: true,
+        child: Material(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          child: InkWell(
+            key: const ValueKey('mechanic-job-header-status'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: _isSaving || _jobStatusChanging
+                ? null
+                : () => _openFormStatusMenu(anchorContext),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _statusDotFor(scheme),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: name.toUpperCase(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                            if (stage != null)
+                              TextSpan(
+                                text: ' · ${stage.label}',
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    if (_jobStatusChanging)
+                      const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else
+                      const Icon(Icons.arrow_drop_down_rounded, size: 20),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// En el teléfono, el número del trabajo y su estado abren el menú: toda
+  /// la línea es el botón (48 de alto).
+  Widget _buildCompactHeaderStatusTitle(ThemeData theme, String title) {
+    final scheme = theme.colorScheme;
+    final stage = _headerStatus?.stage;
+    final name = _headerStatusName;
+    return Builder(
+      builder: (anchorContext) => Semantics(
+        button: true,
+        label: '$title. Estado $name${stage == null ? '' : ', ${stage.label}'}',
+        hint: 'Cambiar estado',
+        excludeSemantics: true,
+        child: InkWell(
+          key: const ValueKey('mechanic-job-header-status'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: _isSaving || _jobStatusChanging
+              ? null
+              : () => _openFormStatusMenu(anchorContext),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      _statusDotFor(scheme),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '${name.toUpperCase()}'
+                          '${stage == null ? '' : ' · ${stage.label}'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_drop_down_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// El menú de estado de la tabla, anclado al estado en escritorio y como
+  /// diálogo en el teléfono. La aprobación y «Enviar presupuesto» usan los
+  /// mismos comandos que la tarjeta «Aprobación» del formulario.
+  Future<void> _openFormStatusMenu(BuildContext anchorContext) async {
+    final job = _existingJob;
+    if (job == null || job.id == null) return;
+    final jobStatusService = context.read<JobStatusService>();
+    Widget menu(BuildContext menuContext, {required bool asPopover}) {
+      return JobStatusManager(
+        asPopover: asPopover,
+        job: job,
+        jobStatusService: jobStatusService,
+        onStatusSelected: _changeJobStatusFromForm,
+        approval: _jobApproval,
+        onRegisterApproval: job.isQuotationWorkflow
+            ? (channel) {
+                Navigator.pop(menuContext);
+                unawaited(_registerJobApproval(channel));
+              }
+            : null,
+        onUndoApproval: (approval) {
+          Navigator.pop(menuContext);
+          unawaited(_undoJobApproval(approval));
+        },
+        onSendQuote: job.isQuotationWorkflow
+            ? () {
+                Navigator.pop(menuContext);
+                unawaited(_sendJobQuoteFromForm());
+              }
+            : null,
+      );
+    }
+
+    if (!ResponsiveViewport.usesCompactShell(context) &&
+        anchorContext.mounted) {
+      await showVbAnchoredPopover<void>(
+        anchorContext: anchorContext,
+        builder: (popoverContext) => menu(popoverContext, asPopover: true),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => menu(dialogContext, asPopover: false),
+    );
+  }
+
+  /// El estado se cambia por el mismo comando que en la tabla
+  /// (`transition_mechanic_job_status_v2`, por la bandeja), con el motivo si
+  /// la regla de las etapas lo pidió y «Deshacer» en la franja (B4.2). Con
+  /// cambios sin guardar no se cambia: el cambio de estado lee lo guardado.
+  Future<bool> _changeJobStatusFromForm(
+    JobStatusCustom status,
+    JobStageMoveReason? reason,
+  ) async {
+    final job = _existingJob;
+    final jobId = job?.id;
+    final statusId = status.id;
+    if (job == null || jobId == null || statusId == null) return false;
+    if (statusId == (job.statusId ?? _selectedCustomStatus?.id)) return true;
+    if (_inlineDraftHasUnsavedChanges) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Cambios sin guardar'),
+          action: _canSaveJob
+              ? SnackBarAction(label: 'Guardar', onPressed: _saveJob)
+              : null,
+        ),
+      );
+      return false;
+    }
+    final bikeshopService = context.read<BikeshopService>();
+    setState(() => _jobStatusChanging = true);
+    try {
+      final change = await bikeshopService.changeJobStatus(
+        jobId,
+        statusId,
+        operationKey: const Uuid().v4(),
+        onBikeFactProblems: (problems) {
+          if (mounted) showBikeFactProblems(context, problems);
+        },
+        targetStatus: status,
+        reason: reason,
+      );
+      final updated = change.job;
+      if (!mounted) return true;
+      setState(() {
+        _existingJob = updated;
+        _selectedStatus = updated.status;
+        _selectedCustomStatus = status;
+      });
+      showJobStatusChangedSnackBar(
+        context,
+        change: change,
+        statusName: status.name,
+        onUndo: () => _undoJobStatusChangeFromForm(change),
+      );
+      // Un cambio de estado pone fechas y toca la factura: el formulario se
+      // vuelve a leer, sin nada sin guardar que perder.
+      unawaited(_reloadAfterChatReview());
+      return true;
+    } on MechanicJobStatusTransitionPending catch (pending) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$pending')),
+        );
+      }
+      return false;
+    } on JobCompletionBlockedException catch (blocked) {
+      if (mounted) {
+        await showJobCompletionBlocked(
+          context,
+          blocked,
+          jobLabel: job.jobNumber,
+        );
+      }
+      return false;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$error'),
+            backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
+          ),
+        );
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _jobStatusChanging = false);
+    }
+  }
+
+  /// «Deshacer» de la franja del cambio de estado (B4.2).
+  Future<void> _undoJobStatusChangeFromForm(JobStatusChange change) async {
+    if (!mounted || _jobStatusChanging) return;
+    final bikeshopService = context.read<BikeshopService>();
+    final previous =
+        context.read<JobStatusService>().getStatusById(change.fromStatusId);
+    setState(() => _jobStatusChanging = true);
+    try {
+      final undone = await undoJobStatusChange(
+        bikeshopService,
+        change,
+        previousStatus: previous,
+        onBikeFactProblems: (problems) {
+          if (mounted) showBikeFactProblems(context, problems);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _existingJob = undone.job;
+        _selectedStatus = undone.job.status;
+        _selectedCustomStatus = previous ?? _selectedCustomStatus;
+      });
+      if (previous != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Estado: ${previous.name}'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      unawaited(_reloadAfterChatReview());
+    } on MechanicJobStatusTransitionPending catch (pending) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$pending')),
+        );
+      }
+    } catch (error) {
+      if (mounted) showJobStatusUndoFailed(context, error);
+    } finally {
+      if (mounted) setState(() => _jobStatusChanging = false);
+    }
   }
 
   /// «Registrar aprobación ▾» del formulario: el mismo comando que la tabla.

@@ -207,7 +207,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.2**.
+Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta); mientras, sigue **B4.3**. B3.4 y B4.2 esperan publicarse fuera del horario del taller.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -442,6 +442,66 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
   - volver atrás: `rollback_20261207160000_job_stage_rules_shadow.sql`
     (quita el disparador y el interruptor; las columnas se quedan con lo que
     congelaron).
+- 2026-12-07 · B4.2, primera parte (el menú por etapas), en la versión
+  1.0.88:
+  - el menú de estado (tabla, teléfono y franja del chat) agrupa los
+    estados en las cinco etapas, con la aprobación arriba, y sólo elige:
+    crear, editar, ordenar y borrar estados pasó a «Estados personalizados»,
+    a un toque desde «Editar estados». Su editor suma «Etapa» y el
+    interruptor «Solicitar captura de repuestos», que vivía en el menú;
+  - el orden manual de los estados venía mezclado entre fases (REPUESTOS
+    antes que COMENZAR): los conocidos van en el orden del trabajo del
+    lienzo y los propios del taller después;
+  - la columna «Etapa» reemplaza a «Flujo» (mismo lugar y ancho guardados);
+    los tiempos siguen en la lista del teléfono y en el detalle;
+  - el formulario muestra «● ESTADO · Etapa ▾» junto al título y cambia el
+    estado por el mismo comando; con cambios sin guardar, primero guardar;
+  - Desglosar queda oculto, salvo que sea el estado de un trabajo;
+  - pruebas: `job_status_stage_groups_test.dart`,
+    `job_stage_indicator_test.dart` y las 420 que leen esos archivos; en la
+    app de prueba contra producción, la tabla, el menú y el formulario de
+    PG-00744 en escritorio claro y teléfono oscuro, sin cambiar ningún
+    estado;
+  - lo que sigue de B4.2: el motivo en un toque al volver (encendido sólo
+    con el interruptor en `on`), «Deshacer» por unos minutos y el aviso al
+    dueño al reabrir;
+  - volver atrás: revertir el commit y publicar; la base queda igual.
+- 2026-12-07 · B4.2, segunda parte (el motivo, «Deshacer» y el aviso al
+  reabrir), base aplicada y verificada (09:13 de Chile); la app sale en la
+  misma versión que la primera parte, que no se publica sola:
+  - `20261207170000_job_stage_move_reason_and_undo.sql`:
+    `transition_mechanic_job_status_v2` lleva el motivo, la nota y el
+    cambio que deshace, y responde la fila del registro; el registro guarda
+    `reason_code`, `reason_note` y `undoes_transition_id`; un deshacer vale
+    diez minutos y sólo si es el último cambio; reabrir con la regla en `on`
+    avisa al dueño en `erp_notifications`. Releída como una sesión del
+    taller: modo `shadow`, la segunda versión se puede llamar, la vista lee
+    el motivo (1.083 filas, ninguna con motivo todavía) y ningún aviso;
+  - la app: la bandeja llama a la segunda versión; con la regla en `on`, el
+    menú de estado pide el motivo en el mismo lugar, como en el lienzo
+    (cancelar tiene sus motivos), y después de cada cambio la tabla, el
+    formulario y la franja del chat dicen «Estado: X · Deshacer» diez
+    segundos. En sombra, como hoy, nadie ve la pregunta;
+  - hallado en la prueba: desde la primera parte, la lista del diálogo
+    centrado de escritorio (el menú por bici) era una columna fija y se
+    desbordaba; vuelve a desplazarse. Por eso la primera parte no sale sola;
+  - no preguntan, y con la regla en `on` el registro los marca: el menú de
+    una bici de un trabajo de varias, el cambio en lote, el menú propio del
+    calendario y el guardado del formulario. El calendario todavía tiene su
+    lista plana de estados: que abra el mismo menú queda para B4.3;
+  - pruebas: pgTAP `job_stage_move_reason_and_undo.sql` 23/23 en local y en
+    la forma de producción, con las vecinas (`job_stage_rules_shadow`,
+    `mechanic_job_lifecycle_ledger`, caminos de aprobación, Claude en los
+    chats y eventos del chat) completas; Flutter
+    `job_stage_move_reason_test.dart`, `job_stage_move_reason_panel_test.dart`,
+    `job_status_undo_snackbar_test.dart` y las 754 que leen los archivos
+    tocados. En la app de prueba contra producción, con la regla encendida
+    sólo en esa sesión y una guarda que no dejaba enviar: la hoja del motivo
+    en escritorio claro (PG-00735) y teléfono oscuro (PG-00744), sin cambiar
+    ningún estado (releído: cero cambios en la hora);
+  - volver atrás: revertir el commit de la app y publicar; la base, con
+    `rollback_20261207170000_job_stage_move_reason_and_undo.sql`, que deja
+    la segunda versión como paso directo a la primera.
 
 ## 5. Decisiones del dueño que faltan
 

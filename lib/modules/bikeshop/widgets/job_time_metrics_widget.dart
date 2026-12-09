@@ -4,51 +4,6 @@ import 'package:intl/intl.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/bikeshop_models.dart';
 
-/// Compact, shared table representation of the canonical lifecycle metrics.
-/// It intentionally has no fallback to mutable legacy timestamps.
-class CompactJobTimeMetrics extends StatelessWidget {
-  const CompactJobTimeMetrics({super.key, required this.job});
-
-  final MechanicJob job;
-
-  @override
-  Widget build(BuildContext context) {
-    final metrics = job.timeMetrics;
-    if (metrics == null) {
-      return const Tooltip(
-        message:
-            'No fue posible leer la fuente canónica de tiempos. Actualiza para volver a intentar.',
-        child: Center(
-          child:
-              Icon(Icons.sync_problem_outlined, size: 17, color: Colors.grey),
-        ),
-      );
-    }
-
-    final stages = _coreStages(job, metrics,
-        done: VinabikeThemeRoles.of(context).success.accent,
-        started: VinabikeThemeRoles.of(context).avatarA);
-    return Semantics(
-      label: stages.map((stage) => stage.tooltip).join('. '),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var index = 0; index < stages.length; index++) ...[
-            _CompactStage(stage: stages[index]),
-            if (index < stages.length - 1)
-              Expanded(
-                child: Container(
-                  height: 1.5,
-                  color: stages[index + 1].color.withValues(alpha: 0.28),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// One coherent timeline for the job detail surface. Missing or reconstructed
 /// evidence remains visible instead of being converted into fabricated KPIs.
 class JobTimeMetricsPanel extends StatelessWidget {
@@ -178,30 +133,6 @@ class JobTimeMetricsPanel extends StatelessWidget {
               text: warning,
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _CompactStage extends StatelessWidget {
-  const _CompactStage({required this.stage});
-
-  final _TimeStage stage;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: stage.tooltip,
-      waitDuration: const Duration(milliseconds: 250),
-      child: Container(
-        width: 22,
-        height: 22,
-        decoration: BoxDecoration(
-          color: stage.color.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
-        ),
-        alignment: Alignment.center,
-        child: Icon(stage.icon, size: 13, color: stage.color),
       ),
     );
   }

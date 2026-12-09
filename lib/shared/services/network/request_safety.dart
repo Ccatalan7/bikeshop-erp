@@ -195,6 +195,7 @@ const Set<String> _durableElsewhereRpcs = {
   'save_bike_aggregate',
   'save_mechanic_job_lines_v1',
   'transition_mechanic_job_status',
+  'transition_mechanic_job_status_v2',
   'create_mechanic_job_v1',
   'record_workshop_command_attempts_v1',
   // La cola de mensajes de WhatsApp (whatsapp_service.dart, clientMessageId).

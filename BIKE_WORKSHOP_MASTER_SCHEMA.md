@@ -4696,6 +4696,34 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   `job_stage_rules_set_mode_v1`, sin publicar. En sombra nada se muestra y
   la semana se lee en la revisión del plan de raíz: la primera, al
   2026-12-07, 8 de 88 cambios habrían pedido motivo (43 en 90 días).
+- **En la app (B4.2).** El menú de estado agrupa por etapa
+  (`groupJobStatusesByStage`; los estados conocidos en el orden del trabajo,
+  los propios del taller después), la tabla muestra la columna `Etapa` en el
+  lugar de `Flujo` y el formulario cambia el estado con el mismo menú y el
+  mismo comando (`transition_mechanic_job_status`, por la bandeja). La etapa
+  de un estado se elige en «Estados personalizados»; `JobStageMoveKind` es el
+  espejo de `job_stage_move_kind` para la app.
+- **El motivo, «Deshacer» y el aviso al reabrir (B4.2, segunda parte,
+  20261207170000).** La bandeja cambia el estado con
+  `transition_mechanic_job_status_v2(job, estado, llave, motivo, nota,
+  deshace)`, `security invoker`: valida el motivo (`trabajo_pendiente`,
+  `pedido_cliente`, `reclamo`, `no_aprobo`, `duplicado`, `error`, `otro`;
+  22023 si no), lo deja en `vinabike.job_status_reason_*` de la transacción
+  y llama a `transition_mechanic_job_status`; responde lo mismo más
+  `transition_id`, la fila del registro. El disparador del registro guarda
+  `reason_code`, `reason_note` y `undoes_transition_id`. Un deshacer sólo
+  vale si esa fila sigue siendo el último cambio del trabajo, vuelve a su
+  estado de origen y tiene menos de diez minutos (`job_status_undo_expired`,
+  P0001); ese regreso no pide motivo. Reabrir con la regla en `on` deja un
+  aviso `mechanic_job_reopened` en `erp_notifications` (uno por fila del
+  registro, nunca frena). La app pide el motivo sólo con la regla en `on`,
+  en el mismo menú (`JobStageMoveReasonPanel`), y después de cada cambio
+  muestra «Estado: X · Deshacer» diez segundos
+  (`job_status_undo_snackbar.dart`). El menú de una bici de un trabajo de
+  varias, el cambio en lote, el calendario y el guardado del formulario no
+  preguntan: con la regla en `on`, el registro los marca. La vuelta atrás
+  deja la segunda versión como paso directo a la primera, para no frenar a
+  una app que ya la llama.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 

@@ -1096,34 +1096,30 @@ void main() {
     expect(expanded, contains('required String? diagnosis'));
   });
 
-  test('mobile status selector separates selection from management', () {
-    final statusManager = _section(
+  // Desde B4.2 el menú sólo elige, agrupado por etapa: crear, editar,
+  // ordenar y borrar estados es de «Estados personalizados», a un toque.
+  test('mobile status selector selects; management lives in its page', () {
+    final statusList = _section(
       statusMenu,
       'Widget _buildStatusList(',
-      'class _StatusListItem',
+      'Widget _buildStageHeader(',
+    );
+    final compactOption = _section(
+      statusMenu,
+      'Widget _buildStatusChip(',
+      'Widget _buildStatusSettingsLink(',
     );
 
-    expect(
-      statusManager,
-      contains("ValueKey('workshop-status-compact-list')"),
-    );
+    expect(statusList, contains("ValueKey('workshop-status-compact-list')"));
     _expectLiteralTouchHeight(
-      statusManager,
+      compactOption,
       owner: 'compact status selection',
     );
-    expect(statusManager, contains("'Cambiar estado a \${status.name}'"));
-    expect(statusManager, contains("'Gestionar \${status.name}'"));
-    final addTarget = RegExp(
-      r'Size\.square\(usesCompactLayout\s*\?\s*'
-      r'([0-9]+(?:\.[0-9]+)?)\s*:',
-    ).firstMatch(statusManager);
-    expect(addTarget, isNotNull);
-    expect(
-      double.parse(addTarget!.group(1)!),
-      greaterThanOrEqualTo(48),
-    );
-    expect(statusManager, contains("Text('Editar estado')"));
-    expect(statusManager, contains("'Eliminar estado'"));
+    expect(compactOption, contains("'Cambiar estado a \${status.name}'"));
+    expect(statusMenu, contains("router.go('/taller/estados')"));
+    expect(statusMenu, contains("label: const Text('Editar estados')"));
+    expect(statusMenu, isNot(contains("'Eliminar estado'")));
+    expect(statusMenu, isNot(contains('ReorderableListView')));
   });
 
   test('mobile board recomposes columns into an in-place status list', () {
