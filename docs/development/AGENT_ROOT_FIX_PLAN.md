@@ -141,7 +141,11 @@ filas, y cada diferencia con la ficha anterior tenía causa (ficha atrasada,
 primer guardado contra re-guardado, orden de las líneas, que ahora es el de
 creación). Queda la etapa 2: pasar también las reglas del plan al servidor,
 para que el comando del guardado (R-01) y el cambio de estado escriban la
-ficha en su misma transacción.
+ficha en su misma transacción. Revisión del 2026-12-09: el Mac del taller
+guardó con la 1.0.79 todo el lunes 12-07 y el martes 12-08 fue feriado; en la
+semana llegaron los 103 comandos del taller (27 guardados de líneas) y el
+único corte, del 12-03, entró al segundo intento. La medida del guardado con
+la 1.0.79 se hace sobre ese lunes: falta medir.
 
 **R-03 · El tablero baja las listas enteras y las vence cada 5 minutos.**
 Medido 2026-12-04: 664 trabajos, 575 bicis y 614 bicis de trabajos, 2,3 MB,
@@ -174,7 +178,8 @@ trabajo que cambió y releer sus acompañantes; pedirlos sólo de los activos.
 Va con R-03. Medido el
 2026-12-06 sobre el viernes 12-04 en horario del taller:
 `get_mechanic_job_time_metrics` 464 veces (132 s de la base), hasta 28 en
-20 segundos desde un equipo.
+20 segundos desde un equipo. Lunes 12-07, mismo horario, con los equipos en
+la 1.0.79: 287 veces, más 279 de `mechanic_job_supply_attention_v1`.
 
 **R-05 · Un comando escribe la misma fila seis veces.** Medido 2026-12-04:
 un guardado mandaba seis avisos del trabajo y cuatro de su bici. La base ya
@@ -194,7 +199,9 @@ nuevo debería avisarlo el servidor una vez. Arreglo: aviso de Gmail
 verificado y una sola sincronización del lado del servidor; Zoho no tiene
 aviso. Mediano. Medido el
 2026-12-06 sobre el viernes 12-04 en horario del taller: `mail_counts_v2`
-518 veces, 168 s de la base.
+518 veces, 168 s de la base. Lunes 12-07: 533 veces. Desde el 12-04 es el
+6,2 % del tiempo de la base, a 83 ms por llamada; tras el arreglo del 12-04
+se habían medido unos 64 ms.
 
 **R-09 · La mitad de los avisos de WhatsApp de Meta se procesan lejos de la
 base.** Arreglo: `?forceFunctionRegion=sa-east-1` en la dirección del
@@ -210,6 +217,10 @@ medir.
 pedidos, medido con el error de la 1.0.71: repetir con la 1.0.72 instalada.
 `work_runs`: mirar errores y `unannounced` unos días antes de espaciar la
 defensa de cada 5 minutos. Pool de la API en 5: ante un 504, subir a 8.
+Revisión del 2026-12-09: en siete días `work_runs` no tuvo errores y hubo
+una sola pasada `unannounced` (`workshop_notices`); las fallas de pg_cron de
+la semana son todas del atasco del 12-03 («job startup timeout») y ninguna
+después; la API respondió 0 errores 5xx en 24 horas.
 
 **P-01 · El asistente del ERP pasa a Claude y recibe los reportes de
 problemas (pedido del dueño, 2026-12-04).** Todo lo que llamaba a Gemini ya
@@ -275,6 +286,9 @@ por su contenido (`menu-levels`, `phone_menu_view.dart`), que el teléfono pide
 al terminar de cargar y guarda; el menú ancho queda en la página porque es el
 que lee el rastreador. Carro 21,1 → 15,5 KB comprimidos, `/productos` 26,2 →
 21,0, portada 42,9 → 37,6. No es brusco: viaja con la tienda.
+Medido el 2026-12-09 desde el Mac del dueño, cinco vueltas: portada 0,58 s
+(38,8 KB comprimidos), tres categorías entre 0,45 y 0,80 s (mediana ~0,62),
+ficha 0,68 s, carro 0,50 s; la respuesta mínima, 0,25–0,32 s.
 
 **R-14 · `bug_reports` y el formulario «Debug» quedan sin uso (2026-12-04).**
 Sus 4 reportes sin resolver pasaron a `problem_reports` como «espera al
@@ -371,6 +385,21 @@ de seguridad de cada cinco minutos. Dónde: `chat_provider.dart`,
 `messaging_service.dart`, una migración. Mediano; no es brusco (sólo
 lecturas), pero el chat es de clientes: con sus pruebas y verificado en la
 app antes de publicar.
+
+Revisión del 2026-12-09, lunes 12-07 en horario del taller (unos 10.200
+pedidos del ERP): la bandeja siguió igual (`inbox_latest_messages_v1` 968,
+`inbox_conversations_v1` 638, `conversation_unread_counts` 638) y apareció lo
+que la multiplica: 2.543 lecturas de `messages`, 1.862 de ellas la última
+página de una conversación que nadie abrió. Es el precalentado
+(`_prefetchRecentConversations` → `getRecentMessages`): con cada relectura
+de la bandeja calienta las tres primeras conversaciones que no están en la
+memoria, y `_trimMessageCache` guarda doce y, al soltar una, borra también su
+marca de calentada, así que con 41 conversaciones las mismas vuelven a
+calentarse. Cuadra con tres por relectura (638 × 3 = 1.914); falta
+confirmarlo en la app. Juntas, la bandeja y el precalentado son el 47 % de
+lo que pidió el ERP ese día. Arreglo, con el de arriba: calentar una
+conversación una vez por sesión, o cuando un aviso dice que cambió, nunca
+por relectura de la lista.
 
 **R-21 · Una venta se guarda en varios pedidos sin transacción
 (2026-12-06).** La venta rápida (`quick_sale_panel.dart`) guarda la factura,
@@ -612,7 +641,10 @@ estado de la tabla y el menú del chat, sale en la 1.0.83; el nombre del
 vínculo se lee del trabajo. B2.3, las líneas del trabajo en la
 conversación, sale en la 1.0.84 con `conversation_job_events_v1`
 (`20261207120000`). Con eso R-27 queda arreglado; se cierra cuando el taller
-lo use una semana sin reclamos.
+lo use una semana sin reclamos. Revisión del 2026-12-09: el Mac del taller
+siguió en la 1.0.79 hasta el lunes 12-07 (`workshop_command_attempts.app_version`)
+y el martes fue feriado: esa semana empieza cuando instale la 1.0.84 o una
+posterior.
 
 **R-28 · Lecturas de trabajos sin filtro de taller (2026-12-07).** Medido
 al leer `BikeshopService.getJobById` para la franja del chat (B2.2): busca
@@ -652,165 +684,6 @@ Arreglo: el diálogo dueño de su campo, como `showJobReasonDialog` de
 suelta en su propio `dispose`, cuando la ruta ya se fue), y una prueba de
 contrato que falle si una función suelta un controlador después de
 `showDialog`. Un bloque propio, módulo por módulo, con la suite completa.
-
-**R-30 · Suites de facturas, stock, compras y líneas que no pasaban en ninguna parte (2026-12-07).**
-Medido al probar B5.3. Fallan igual con o sin el cambio, en la copia de la
-forma de producción y en la base local:
-- `invoice_inventory_edit_integrity` (22 errores de 24);
-- `posted_document_journal_evidence` (9 de 14);
-- `posted_invoice_purge_authorization`;
-- `restore_backup_replay_reposts_invoice`;
-- `invoice_payment_trace_upsert_context`;
-- `purchase_receipt_client_compatibility` y `payment_status_inventory_trace`
-  (la misma guardia, medido al probar B6.4);
-- `mechanic_job_sale_collection`, por otra causa: su producto registra la
-  clasificación de impuesto con un actor que no existe
-  (`product_tax_classification_events_actor_id_fkey`).
-
-Raíz:
-- siembran compras o gastos con un proveedor que no resuelve como
-  contraparte del taller de prueba, y la guardia de procedencia
-  (`validate_supplier_journal_provenance`, «Canonical journal source is
-  missing or outside tenant») rechaza su asiento;
-- además, dos leen `vault.secrets`, que la copia no trae.
-
-Sólo en la copia, también con y sin el cambio (medido al probar B6.1 y
-B6.4): `restore_workshop_graph` (lee `vault.secrets`; 136 errores) y
-`supplier_order_morning_send` (la copia no trae los feriados).
-
-El primer error aborta la transacción y arrastra el resto de la suite. Son
-datos de prueba anteriores a la guardia, no una falla del código. Mientras
-estén así, esas suites no cuidan nada: un cambio en la factura que rompa la
-edición, la purga o la reposición no lo nota ninguna prueba.
-
-Arreglado el 2026-12-07 (sólo pruebas, salvo una función), cada una con su
-causa:
-- las cinco de compras siembran su proveedor y lo nombran en la compra
-  (`supplier_id`): el disparador del proveedor crea su contraparte, como en
-  producción, y la guardia de procedencia ya no rechaza el asiento;
-- las que leen `vault.secrets` corren porque la copia lo trae (R-31);
-- `mechanic_job_sale_collection` tenía una causa en producción: crear un
-  taller dejaba el resto de la transacción actuando como el taller
-  (`seed_payment_methods_for_tenant` fija `request.jwt.claim.sub` y no lo
-  devolvía), así que `auth.uid()` respondía un usuario que no existe. Lo
-  arregla `20261207235000_tenant_seed_restores_the_caller.sql` (desplegada el
-  2026-12-08), con su prueba `tenant_seed_restores_the_caller`. Debajo
-  aparecieron dos datos de prueba viejos: «pagada en parte» ya no es un
-  `paid_amount` escrito a mano sino un pago, y el trabajo del otro taller
-  se siembra sin nadie actuando;
-- `restore_backup_replay_reposts_invoice` describía el motor antiguo con la
-  marca `app.allow_posted_document_purge`, que dejó de abrir la guardia el
-  2026-09-30 (cualquier rol podía fijarla). B dice ahora eso, y C pide la
-  autorización de un solo uso antes de borrar;
-- `supplier_order_morning_send` pasa cuando la copia traiga los feriados:
-  la próxima plantilla, que se rehace sola tras el despliegue del 2026-12-08.
-
-Probado en la copia: las ocho y la recuperación pasan enteras. Se cierra
-cuando la plantilla nueva confirme la de los feriados.
-
-Corriendo una tanda amplia del taller y las compras aparecieron cuatro más
-que tampoco cuidaban nada, con causas del mismo tipo, y pasan enteras:
-- `save_mechanic_job_lines` (152; moría en la 109, con 84 errores): su
-  factura confirmada no traía la línea del trabajo, y vincular una factura
-  trae sus líneas al trabajo (desde 20261001200000), así que lo dejaba sin
-  ninguna;
-- `purchase_receipt_discrepancy_resolutions` (56) y
-  `purchase_receipt_gradual_enforcement` (22): compras sin proveedor;
-- `purchase_receipt_shadow_observation` (13): además, su perfil salía de los
-  metadatos del usuario, que ya no dan autoridad; ahora se escribe.
-
-`posted_invoice_purge_role_guard_local` reproduce el defecto que se cerró el
-2026-09-30 y no puede pasar después del arreglo: queda donde está porque la
-migración de su arreglo la cita como prueba del hallazgo, y lo que cuida lo
-cuida `posted_invoice_purge_authorization`. Su rojo es esperado.
-
-Al correr todas las de respaldos aparecieron tres más que fallan igual con y
-sin cambios (2026-12-07), las tres del camino antiguo de restauración:
-`restore_backup_missing_images` (la copia no trae los buckets de Storage, que
-son filas), `restore_backup_legacy_columns` (su aserto 4 espera
-`missing_required` y recibe nada) y `restore_diff_plan_local` («Unsupported
-dependent relation»). La app ya no llama ese camino; quedan para su bloque.
-
-**R-31 · Recuperar un trabajo desde un respaldo se negaba desde el
-2026-12-04 (2026-12-07).** `restore_workshop_graph` escribe 40 tablas y sólo
-corre los efectos revisados: un validador anotado `keep` con la huella de su
-función, o un disparador con la cláusula `WHEN (NOT
-workshop_restore_effect_suppressed(…))`, que la recuperación apaga mientras
-escribe. Cualquier otro disparador de INSERT la hace negarse antes de
-escribir nada.
-
-Medido en producción: 15 disparadores de INSERT en 8 de esas tablas no los
-había revisado nadie, y la recuperación se negaba en clientes, estados,
-trabajos, sus bicis, tareas, creaciones, entregas, cambios de estado y tareas
-inteligentes:
-- `table_changes_broadcast_insert` en seis tablas (los avisos en vivo, 2026-12-04);
-- `work_wake_insert` en tres (la pasada única, 2026-12-04);
-- el saludo por defecto y la guardia de duplicados de clientes;
-- la etapa por defecto de un estado (B0.1) y, de un cambio de estado, la
-  etapa congelada (B4.1), la puerta contable (B5.1) y el aviso al reabrir
-  (B4.2): cuatro de este mismo día.
-
-Raíz: la única prueba que lo cuidaba no corría en ninguna parte. La copia de
-la forma de producción no traía `vault.secrets`, que la suite lee para no
-correr en producción, y la base local va atrasada. Además, registrar un
-efecto pedía dos cambios, la cláusula y una fila en una lista central, y
-deshacer un bloque dejaba una fila huérfana que también hacía fallar la
-recuperación.
-
-Arreglo (`20261207230000_workshop_recovery_reviews_every_effect.sql`,
-desplegada el 2026-12-08 con su relectura):
-- la cláusula es la revisión: un disparador que la lleva queda revisado sin
-  fila en la lista;
-- la cláusula puede cerrar una condición que el disparador ya tenía (`… AND
-  (NOT …)`), pero no puede ir dentro de un OR;
-- los 14 efectos la llevan, y la etapa por defecto de un estado corre (`keep`),
-  porque un respaldo de antes de B0.1 no trae etapa;
-- la copia trae `vault.secrets` y aplica sus reemplazos en cada corrida, no
-  sólo al crear la plantilla;
-- `workshop_recovery_reviews_every_effect` corre en toda copia de
-  `test_production_shape.sh`, pida lo que pida: un disparador nuevo sin
-  revisar falla ahí, antes de producción, con el arreglo en el mensaje.
-
-Probado en la copia: la recuperación 24 de 24 (tenía 7 fallas), la suite
-nueva 14 de 14, y R-31 solo y su reverso.
-
-**R-32 · El respaldo del taller no guardaba las aprobaciones, lo no aceptado
-ni el comprobante de entrega (2026-12-07).** Medido: `workshop_backup_scope_internal()` captura 71 tablas
-y ninguna de las 8 que apuntan a trabajos o bicis fuera del contrato de la
-recuperación. Dos son de este mismo día: `mechanic_job_approvals` (B1.1, el
-sí del cliente como hecho) y `mechanic_job_declined_items` (B3.1). Desde
-B1.3, el sí vive en esa tabla: un trabajo restaurado desde un respaldo
-volvería sin su aprobación, y sus líneas, como «por aprobar». Las otras seis
-(`chat_review_actions`, `customer_portal_claim_codes`,
-`mechanic_job_delivery_documents`, `smart_purchase_list`, `wheel_builds`,
-`workshop_line_identity_backfill_rows`) hay que mirarlas una por una: algunas
-quedaron fuera a propósito.
-
-Alcance real: es el respaldo de la app («Crear respaldo» / «Restaurar
-respaldo», `database_backups`), cuyo último uso en Viñabike fue el
-2025-12-09. El respaldo completo cifrado de cada 3 días
-(`database-backup.yml`, memoria del 2026-11-01) es un `pg_dump` de todo y sí
-las guarda.
-
-Arreglo (`20261207233000_workshop_backup_keeps_approvals.sql`, desplegada
-el 2026-12-08, después de R-31): las dos entran al alcance del respaldo y vuelven
-como miembros de su trabajo, la aprobación antes de la línea que la nombra;
-sus efectos quedan apagados durante la recuperación (los de B6.4 llevan la
-cláusula), así que la nota de la bici vuelve con la memoria y no se escribe
-dos veces, y una línea no aceptada sólo puede apuntar a una bici del mismo
-taller. Probado en la copia: `restore_workshop_graph` siembra una aprobación
-y una línea no aceptada, pierde el trabajo y las recupera byte a byte (24 de
-24). El camino antiguo (`restore_backup`) conserva su lista, como con las
-copias de fotos: la app no lo llama.
-
-De las otras seis, medidas el mismo día, entra también
-`mechanic_job_delivery_documents` (73 filas: el comprobante de entrega y la
-garantía que el cliente se llevó), después de su entrega. Las demás quedan
-fuera a sabiendas: `smart_purchase_list` (1.783, la lista de compras, que se
-rehace), `customer_portal_claim_codes` (189, códigos que vencen),
-`chat_review_actions` (8, propuestas del asistente),
-`workshop_line_identity_backfill_rows` (1.434, el registro de un relleno
-único) y `wheel_builds` (vacía).
 
 **R-33 · La suite de endurecimiento de permisos dejó de ser guardia
 (2026-12-07).** `auth_tenant_provisioning_hardening` pasa 361 de 364 en la
@@ -1198,7 +1071,72 @@ llaves, columnas) con lo vivo. Lo que ya está se anota como aplicado; lo que
 falta se despliega con su prueba o se declara reemplazado por una posterior.
 Un bloque propio: cada una que falte es un arreglo de comportamiento.
 
+**R-39 · «Catálogo de la tienda» calcula dos veces el estado web de todo el
+inventario en cada apertura (2026-12-09).** Medido en `pg_stat_statements`
+desde el 2026-12-04: `catalog_web_items_v1` y `catalog_category_counts_v1`
+tardan 2,16 s cada una por llamada (87 llamadas cada una, el 3,6 % del
+tiempo de la base juntas). La pantalla pide las dos al abrir, y el conteo por
+categoría vuelve a calcular los ~1.700 productos que la lista ya calculó. Son
+el 27 % del límite de 8 s de una sesión; el 2026-10-25 el conteo solo tardó
+8,1 s y la pantalla decía «No se pudo leer el catálogo». Raíz: el estado web
+de cada producto se calcula en cada lectura, y dos veces. Arreglo: el conteo
+sale de la misma pasada (una función que devuelva las dos cosas, o la app
+cuenta sobre la lista), y medir con `explain` qué cuesta los 2 s antes de
+decidir si el estado se guarda al escribir el producto: falta medir. Dónde:
+`catalog_web_service.dart` (`loadItems`, `loadCategoryCounts`),
+`20261011030000`, `20261025030000`. No es brusco: lecturas.
+
+**R-40 · La tienda pregunta «¿cambió el armazón?» armándolo entero
+(2026-12-09).** `get_public_storefront_shell_if_changed_v1` arma el armazón
+completo (menús, categorías, ajustes públicos, tramos de despacho: ~200 kB) y
+le saca su md5 para responder «no cambió»: 42 ms por llamada, 11.533
+llamadas desde el 2026-12-04, el 4,7 % del tiempo de la base. Ahorró el
+tráfico (2026-10-31), no el trabajo. Raíz: la estampa sale del valor y no de
+las escrituras (§2, «se baja todo para enterarse de uno»). Arreglo: una
+estampa que muevan las escrituras de sus fuentes, con la misma señal de
+cambio que ya usan las demás tablas, leída en menos de un milisegundo, y el
+armazón se arma sólo cuando cambia. Antes, medir qué fuentes entran: si el
+armazón trae cifras que cambian con el stock, la estampa se movería con cada
+venta. Dónde: `20261031010000`, `services/storefront_html`. Liviano y sin
+cambiar la respuesta, pero sirve a la tienda: con su huella antes y después.
+
+**R-41 · El modo quiosco de asistencia relee empleados y presentes cada
+minuto (2026-12-09).** `kiosk_mode_page.dart` pide `employees` y
+`get_checked_in_employees` con un reloj de un minuto mientras está abierto:
+1.022 pedidos el martes 12-08, feriado, desde un equipo del taller que quedó
+abierto (un tercio de lo que pidió el ERP ese día); el lunes no estuvo
+abierto. Raíz: reloj en vez de señal; `attendances` y `employees` no avisan
+por su tema. Ojo: ese latido es el testigo de los cortes de VTR que cita
+`request_safety.dart`; quitarlo pide otro testigo. Chico.
+
+**R-42 · Lo temporal de la portada depende de que alguien se acuerde de
+sacarlo (2026-12-09).** La primera diapositiva de vinabike.cl, en teléfono y
+escritorio, seguía el 12-09 en la mañana anunciando «Noche del 7 al 8 de
+diciembre · En bici a Lo Vásquez» y sus packs. El editor del sitio no tiene
+cómo decir hasta cuándo se muestra un bloque o una diapositiva (no hay fecha
+de término en `lib/modules/website/` ni en la tienda). Raíz: §2, «un dato
+depende de que una persona se acuerde». Arreglo: la capacidad en el editor,
+como manda el wiki del sitio: «mostrar hasta» en la diapositiva y en el
+bloque, visible y editable en su control, y la tienda deja de mostrarlo sola
+a esa hora de Chile. Es visible: primero un lienzo de Claude Design. Lo de
+hoy se saca a mano en el editor.
+
+Además, el nombre de esa diapositiva para lectores de pantalla dice «EN BICI
+ALO VÁSQUEZ»: el salto de línea del título se come el espacio.
+
 ### Cerrado
+
+- 2026-12-09 · R-30, R-31 y R-32, en la revisión de ese día: sus migraciones
+  están en producción (`20261207235000`, `20261207230000` y `20261207233000`,
+  `APPLIED`). R-30: las suites de facturas, stock, compras y líneas vuelven a
+  correr enteras en la copia, y la de los feriados pasó con la plantilla
+  nueva; las cuatro del camino antiguo de restauración que siguen rojas
+  quedan en R-34. R-31: recuperar un trabajo desde un respaldo revisa cada
+  efecto por su cláusula (24 de 24, tenía 7 fallas); la regla vive en
+  `AGENT_DATABASE_CONTRACT.md`. R-32: el respaldo del taller guarda la
+  aprobación, lo no aceptado y el comprobante de entrega; quedan fuera a
+  sabiendas la lista de compras, los códigos que vencen, las propuestas del
+  asistente, el registro de un relleno y `wheel_builds`.
 
 - 2026-12-08 · R-38: una referencia de fabricante con un campo retirado
   tumbaba el guardado. El catálogo revisado de cadenas (`20260916080000`)
@@ -1456,6 +1394,12 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
    uno que la regla habría preguntado sin razón, se enciende con
    `job_stage_rules_set_mode_v1('on')` como el administrador del taller y se
    anota en el registro del plan del ciclo del trabajo. Primera: 8 de 88.
+   Revisión del 2026-12-09 (siete días, con el taller en la 1.0.79): 6 de 8
+   presupuestos entraron al taller sin aprobación registrada. En sombra, dos
+   cambios habrían pedido motivo: un Terminado → Presupuesto (tres cambios
+   del mismo trabajo en el día, el motivo tiene sentido) y una cancelación
+   desde «Retiro sin servicio», donde el estado anterior ya dice el motivo:
+   candidata a no preguntarse antes de encenderla.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
 6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).
