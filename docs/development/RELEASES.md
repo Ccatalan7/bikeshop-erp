@@ -301,6 +301,20 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
      `qualify_erp_update.mjs --dispatch-only` y los dos publicadores, todo
      ahí.
 
+  **Una versión por bloque con el `main` local adelantado (2026-12-09,
+  1.0.87 a 1.0.90).** El clon `--shared` del paso 1 sale con el `main` local,
+  que trae también los bloques que todavía no salen, y moverlo a
+  `origin/main` pide `git switch -C`, que el hook niega («Destructive Git
+  cleanup»). Sirve `git clone --reference <carpeta compartida> --branch main
+  https://github.com/Ccatalan7/bikeshop-erp.git <scratchpad>/relN`: sale en
+  `origin/main`, toma los objetos del disco (~1 min) y el bloque entra con
+  `git merge --no-ff -m "<mensaje>" <commit>`. Un clon por versión: la suite
+  de la siguiente corre en su clon mientras se publica la anterior, sin
+  empujar, y se prepara cuando la anterior terminó en Mac y Android (cada una
+  ~35 min). El merge va siempre con `-m`: un `git merge FETCH_HEAD` traído de
+  la carpeta compartida escribe «Merge branch 'main' of /Users/…», la ruta del
+  Mac, y el push la publica en un repositorio público.
+
   Después, el `main` de la carpeta compartida queda detrás de `origin` por el
   commit de versión. Una sesión con commits propios hace `git merge
   origin/main` antes de empujar (rebase lo niega el hook), y se le avisa.
@@ -654,6 +668,12 @@ Volvió a pasar el 2026-12-06 con `scripts/db/accounting_integrity.sql`: el
 `--check-index` se había corrido antes de ese commit, y lo atajó
 `prepare_erp_update.sh` (registro `accounting-integrity-check.json`). El chequeo
 se corre después del último commit, no antes.
+Y una tercera, el 2026-12-08, con cuatro scripts de `scripts/db/` (el copiador
+de la forma de producción y el chequeo de read-backs, `4ad93f558`): lo atrapó
+el `--check-index` de la 1.0.90 en el clon, con la 1.0.89 publicándose
+(`db-copy-brings-production-and-deploy-checks-readbacks.json`, `e12f65adb`).
+**El commit que toca `scripts/` lleva su registro interno en el mismo commit**:
+cada vez que quedó para después, se encontró en la publicación.
 Un cambio sólo de `supabase/` (migraciones, Edge Functions) o de `web/` no
 lleva registro propio: uno que sólo cite esas rutas falla con «Documentation
 or tests alone cannot establish a shipped behavior», aunque no sea
