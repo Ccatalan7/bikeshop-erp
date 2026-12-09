@@ -1,6 +1,11 @@
 import {
   defaultWhatsAppTemplates,
   reviewRequestV2TemplateName,
+  workshopChangeApprovalTemplateName,
+  workshopChangeNoticeTemplateName,
+  workshopPickupReminderTemplateName,
+  workshopQuoteReminderTemplateName,
+  workshopReleasedTemplateName,
   workshopDeliveredPdfTemplateName,
   workshopQuotePdfTemplateName,
   workshopNoticeClaimUrl,
@@ -275,5 +280,93 @@ Deno.test("the quote v4 says where the PDF is and keeps the two-tap buttons", ()
       "when v_template in ('taller_presupuesto_pdf_v3', 'taller_presupuesto_pdf_v4')",
     ),
     "the database sends the v4 with review_quote too",
+  );
+});
+
+const releasedAndReminders = await Deno.readTextFile(
+  new URL("../../migrations/20261209100000_workshop_notices_released_and_reminders.sql", import.meta.url),
+);
+
+// B6.1 y B6.2 (creadas en Meta el 2026-12-09): la base escribe en la bandeja
+// el mismo cuerpo que quedó en Meta. Las dos con mapa llevan «Ver mi
+// trabajo»; el recordatorio del presupuesto, los botones del presupuesto.
+Deno.test("the released notice and the reminders write the text submitted to Meta", () => {
+  for (
+    const name of [
+      workshopReleasedTemplateName,
+      workshopQuoteReminderTemplateName,
+      workshopPickupReminderTemplateName,
+    ]
+  ) {
+    const template = defaultWhatsAppTemplates.find((item) => item.name === name);
+    assert(template, `${name} is in the catalog`);
+    assert(template.category === "UTILITY" && template.language === "es_CL", `${name}: utility in es_CL`);
+    assert(template.footer === workshopNoticeFooter, `${name}: the workshop footer`);
+    assert(template.examples[1] === "Trek Marlin 7", `${name}: {{2}} is the bike`);
+    const asFormat = template.body.replace(/\{\{\d+\}\}/g, "%s");
+    assert(
+      releasedAndReminders.includes(`'${asFormat}'`),
+      `${name}: the migration writes «${asFormat}»`,
+    );
+    assert(releasedAndReminders.includes(`'${name}'`), `${name} is a template the database picks`);
+  }
+  for (const name of [workshopReleasedTemplateName, workshopPickupReminderTemplateName]) {
+    const template = defaultWhatsAppTemplates.find((item) => item.name === name)!;
+    assert(template.headerLocation === true, `${name}: the map of the workshop`);
+    const [button] = template.buttons ?? [];
+    assert(
+      template.buttons?.length === 1 && button.type === "URL" &&
+        button.text === "Ver mi trabajo" && button.url === workshopNoticeClaimUrl,
+      `${name}: «Ver mi trabajo» opens the customer's account`,
+    );
+  }
+  const reminder = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopQuoteReminderTemplateName
+  )!;
+  const quote = defaultWhatsAppTemplates.find((item) => item.name === "taller_presupuesto_pdf_v4")!;
+  assert(
+    JSON.stringify(reminder.buttons) === JSON.stringify(quote.buttons),
+    "the quote reminder keeps «Revisar y aprobar» and «Tengo una consulta»",
+  );
+  assert(
+    releasedAndReminders.includes("'taller_presupuesto_recordatorio_v1')\n            then 'review_quote'"),
+    "the database sends the quote reminder with review_quote",
+  );
+});
+
+// B3.3: los dos avisos de un cambio, tal como quedaron en Meta.
+Deno.test("the change templates keep the text submitted to Meta", () => {
+  const approval = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopChangeApprovalTemplateName
+  );
+  const notice = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopChangeNoticeTemplateName
+  );
+  assert(approval && notice, "both change templates are in the catalog");
+  for (const template of [approval, notice]) {
+    assert(
+      template.category === "UTILITY" && template.language === "es_CL",
+      `${template.name}: utility in es_CL`,
+    );
+    assert(
+      template.headerText === "Actualización de tu servicio",
+      `${template.name}: the title Meta needed to read it as a service update`,
+    );
+    assert(template.footer === workshopNoticeFooter, `${template.name}: the workshop footer`);
+    const parameters = new Set(template.body.match(/\{\{\d+\}\}/g) ?? []);
+    assert(
+      parameters.size === 4 && template.examples.length === 4,
+      `${template.name}: one example per parameter`,
+    );
+  }
+  assert(
+    JSON.stringify(approval.buttons?.map((button) => button.text)) ===
+      JSON.stringify(["Sí, háganlo", "No, gracias", "Tengo una consulta"]),
+    "the approval asks yes, no or a question",
+  );
+  assert(
+    JSON.stringify(notice.buttons?.map((button) => button.text)) ===
+      JSON.stringify(["Tengo una consulta"]),
+    "the notice only offers a question",
   );
 });

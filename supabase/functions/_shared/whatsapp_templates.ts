@@ -43,7 +43,9 @@ export type TemplateButtonDefinition =
     /// la clave de un solo uso de la tarjeta (`job:<id>:<acción>:<revisión>`)
     /// y `apply_whatsapp_job_action` la aplica. Sin acción, sólo responde.
     /// `review_quote` no aprueba: pide el resumen para confirmar.
-    action?: "approve_quote" | "review_quote";
+    /// `approve_change` y `decline_change` son el sí y el no a un cambio
+    /// después de la aprobación (B3.3).
+    action?: "approve_quote" | "review_quote" | "approve_change" | "decline_change";
   };
 
 export interface TemplateDefinition {
@@ -207,6 +209,21 @@ export const workshopQuotePdfV3TemplateName = "taller_presupuesto_pdf_v3";
 /// muestra el archivo arriba sin ícono y «no queda claro dónde apretar»). La
 /// base la prefiere a la v3 apenas Meta la aprueba.
 export const workshopQuotePdfV4TemplateName = "taller_presupuesto_pdf_v4";
+
+/// Los avisos del ciclo del trabajo por etapas
+/// (docs/architecture/ciclo-del-trabajo-por-etapas.md), creados en Meta por
+/// Claude el 2026-12-09 con este mismo texto:
+/// - el cambio que pide el sí del cliente y el que sólo se le cuenta (B3.3),
+///   con el título «Actualización de tu servicio», que Meta pidió para
+///   dejarlos como aviso y no como venta;
+/// - «Puede retirarla», al pasar a Retiro sin servicio (B6.1);
+/// - los recordatorios del presupuesto sin respuesta y de la bici sin retirar
+///   (B6.2), que la base anota en sombra hasta que su interruptor diga `on`.
+export const workshopChangeApprovalTemplateName = "taller_cambio_aprobacion_v1";
+export const workshopChangeNoticeTemplateName = "taller_cambio_aviso_v1";
+export const workshopReleasedTemplateName = "taller_puede_retirar_v1";
+export const workshopQuoteReminderTemplateName = "taller_presupuesto_recordatorio_v1";
+export const workshopPickupReminderTemplateName = "taller_retiro_recordatorio_v1";
 
 /// El pie de todos los avisos con botón.
 export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
@@ -726,6 +743,101 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
       ],
       serverDocument: "workshop_notice",
     },
+  },
+  {
+    // B3.3: un cambio que necesita el sí antes de hacerse. `{{3}}` es lo que
+    // se encontró, como lo escribe el taller («la cadena gastada»); `{{4}}`,
+    // lo que cuesta el cambio. «Sí, háganlo» lo aprueba y «No, gracias» deja
+    // sus líneas como no aceptadas (`apply_whatsapp_job_action`).
+    name: workshopChangeApprovalTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerText: "Actualización de tu servicio",
+    body:
+      "Hola {{1}}, durante el servicio de tu {{2}} encontramos {{3}}. Este cambio tiene un valor de {{4}} y necesitamos tu confirmación antes de hacerlo.",
+    examples: ["Camila", "Trek Marlin 7", "la cadena gastada", "$12.000"],
+    footer: workshopNoticeFooter,
+    buttons: [
+      { type: "QUICK_REPLY", text: "Sí, háganlo", action: "approve_change" },
+      { type: "QUICK_REPLY", text: "No, gracias", action: "decline_change" },
+      { type: "QUICK_REPLY", text: "Tengo una consulta" },
+    ],
+    allowCategoryChange: false,
+  },
+  {
+    // B3.3: un cambio que el cliente no tiene que aprobar, contado. `{{3}}` es
+    // lo que se hizo; `{{4}}`, el total del trabajo con el cambio.
+    name: workshopChangeNoticeTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerText: "Actualización de tu servicio",
+    body:
+      "Hola {{1}}, hicimos un cambio en el servicio de tu {{2}} y te lo contamos: {{3}}. Con esto, el total queda en {{4}}. Si tienes alguna duda, lo conversamos por aquí.",
+    examples: ["Camila", "Trek Marlin 7", "cambiamos la cadena por una KMC de 8 velocidades", "$40.000"],
+    footer: workshopNoticeFooter,
+    buttons: [{ type: "QUICK_REPLY", text: "Tengo una consulta" }],
+    allowCategoryChange: false,
+  },
+  {
+    // B6.1: «Puede retirarla», con el mapa del taller; `{{3}}` es el horario.
+    name: workshopReleasedTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerLocation: true,
+    body:
+      "Hola {{1}}, tu {{2}} ya está disponible para el retiro en el taller. Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos por aquí.",
+    examples: [
+      "Camila",
+      "Trek Marlin 7",
+      "de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a 15:30",
+    ],
+    footer: workshopNoticeFooter,
+    buttons: [{
+      type: "URL",
+      text: "Ver mi trabajo",
+      url: workshopNoticeClaimUrl,
+      example: workshopNoticeClaimExample,
+    }],
+    allowCategoryChange: false,
+  },
+  {
+    // B6.2: a los 2 días del presupuesto, si el cliente no respondió. Los
+    // mismos botones del presupuesto: «Revisar y aprobar» pide el resumen.
+    name: workshopQuoteReminderTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, te escribimos por el presupuesto de tu {{2}} que te enviamos hace unos días y que todavía está pendiente. Si tienes dudas o quieres ajustar algo, lo conversamos por aquí.",
+    examples: ["Camila", "Trek Marlin 7"],
+    footer: workshopNoticeFooter,
+    buttons: [
+      { type: "QUICK_REPLY", text: "Revisar y aprobar", action: "review_quote" },
+      { type: "QUICK_REPLY", text: "Tengo una consulta" },
+    ],
+    allowCategoryChange: false,
+  },
+  {
+    // B6.2: la bici lista sin retirar a los 3, 10 y 30 días, con el mapa;
+    // `{{3}}` es el horario.
+    name: workshopPickupReminderTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerLocation: true,
+    body:
+      "Hola {{1}}, te recordamos que el trabajo de tu {{2}} está terminado y listo para el retiro. Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos por aquí.",
+    examples: [
+      "Camila",
+      "Trek Marlin 7",
+      "de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a 15:30",
+    ],
+    footer: workshopNoticeFooter,
+    buttons: [{
+      type: "URL",
+      text: "Ver mi trabajo",
+      url: workshopNoticeClaimUrl,
+      example: workshopNoticeClaimExample,
+    }],
+    allowCategoryChange: false,
   },
   {
     // La reseña nombrando la bici. Como las anteriores, Meta decide la

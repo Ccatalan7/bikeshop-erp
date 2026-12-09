@@ -170,3 +170,23 @@ Deno.test("a notice greets with the name the customer chose", () => {
   assert(email.html.includes("Hola Majo,"), "the chosen greeting");
   assert(!email.html.includes("Hola María José,"), "not the guessed one");
 });
+
+Deno.test("«Puede retirarla» says the bike is available, without a total or a warranty", () => {
+  const email = renderWorkshopNotice({ ...base, kind: "released", job: { ...base.job, total: 59990 } });
+  assert(email.subject === "Tu bicicleta está disponible para el retiro · PG-00333", email.subject);
+  assert(email.html.includes("Puedes pasar a retirarla al taller."), "lead");
+  assert(email.html.includes("Trek Marlin 7"), "the bike");
+  assert(!email.html.includes("Presupuesto"), "no total: nothing was done");
+  assert(!email.html.includes("Garantía"), "no warranty");
+  assert(email.text.includes(`Ver el detalle: ${claimLink}`), "text part");
+  const component = renderWorkshopNotice({
+    ...base,
+    kind: "released",
+    job: { ...base.job, intake: "component", item: "rueda trasera" },
+  });
+  assert(
+    component.subject === "Tu rueda trasera está disponible para el retiro · PG-00333",
+    component.subject,
+  );
+  assert(component.html.includes("Puedes pasar a retirarlo al taller."), "component lead");
+});

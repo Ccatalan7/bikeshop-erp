@@ -152,7 +152,8 @@ pantalla.
 - **B3.2** La barra «Aprobado · Actual · diferencia» con sus tres acciones.
   El botón lleno es el último usado con ese cliente.
 - **B3.3** Dos plantillas nuevas para Meta: pedir aprobación de un cambio y
-  notificar un cambio. Las aprueba el dueño.
+  notificar un cambio, y los botones que las mandan. Las plantillas las crea
+  Claude (dueño, 2026-12-09: «tu tienes que hacer todo»).
 - **B3.4** Los repuestos apartados siguen a las líneas: un reemplazo suelta
   el anterior y aparta el nuevo.
 
@@ -207,7 +208,8 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las plantillas a Meta).
+Primer bloque pendiente: **B3.3**. Sus dos plantillas y las tres de la etapa 6
+las mandó Claude a Meta el 2026-12-09 y están en revisión (§5 tiene su texto).
 - B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
   enciende `on`, ensayado antes contra los cuadres.
 - B5.3 está hecho.
@@ -215,7 +217,9 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
   con su relectura): tocaban la pasada de los avisos y los guardados de
   trabajos y stock, y se aplicaron fuera del horario del taller.
 - B6.3 está hecho. «Puede retirarla» (B6.1) y los recordatorios (B6.2)
-  esperan sus plantillas de Meta, que manda el dueño, como B3.3.
+  están en la base desde el 2026-12-09 a las 07:23: salen apenas Meta
+  apruebe sus plantillas, y los recordatorios siguen en sombra hasta la
+  revisión del 2026-12-14.
 - Después de B6.4 queda la semana en sombra y, con su revisión del
   2026-12-14, encender lo que la sombra apruebe.
 - Publicados el 2026-12-09, una versión por bloque: B3.4 con B4.1 en la
@@ -676,47 +680,86 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
   - volver atrás: `rollback_20261207190000_invoice_status_one_name.sql`
     (devuelve el disparador viejo tal como estaba; los nombres canónicos se
     quedan, porque eran equivalentes).
+- 2026-12-09 · B6.1 «Puede retirarla» y B6.2 los recordatorios, en la base
+  (07:23 y 07:34 de Chile, antes de abrir el taller):
+  - `20261209100000_workshop_notices_released_and_reminders.sql`:
+    - Retiro sin servicio avisa «Puede retirarla» (`released`) a los 10
+      minutos, con `taller_puede_retirar_v1`: el mapa, el horario y «Ver mi
+      trabajo»; también por correo (`workshop_notice_templates.ts`);
+    - `quote_reminder` a los 2 días del presupuesto, si el cliente no
+      contestó en ese chat, sigue por decidir y el trabajo no entró al
+      taller, con «Revisar y aprobar» del presupuesto;
+    - `pickup_reminder` a los 3, 10 y 30 días de «lista», si la bici sigue
+      en Para retirar y el cliente no escribió en 3 días, con el mapa;
+    - se anotan en la hora abierta siguiente del taller
+      (`business_hours_json`, sin feriados), y la pasada vuelve sola a esa
+      hora (`workshop_notices_next_due_internal`);
+    - en sombra (`company_settings.workshop_notice_reminders_mode`: sin
+      fila, `shadow`; `on` los manda; `off` los apaga). La sombra anota la
+      fila con motivo `shadow`; lo que se calla anota su motivo
+      (`customer_replied`, `customer_in_contact`, `no_mobile`,
+      `customer_opted_out`);
+    - una fila por trabajo, tipo, canal y vez (`occurrence`); lo de antes es
+      la vez 1;
+    - la revisión de Claude nombra los avisos nuevos y no ve la sombra;
+  - `20261209101000_pickup_reminders_each_on_its_own.sql`: cada recordatorio
+    de retiro se mira solo. En la primera, el de los 10 días esperaba al de
+    los 3, y una bici lista antes de los recordatorios, o con un «paso el
+    viernes» el día 2, nunca habría tenido el suyo;
+  - leído al aplicar: ningún recordatorio por venir. Ninguna bici avisada
+    como lista en 31 días sigue sin retirar, ningún presupuesto de 4 días
+    sigue pendiente, y la única bici en Para retirar (PG-00414, de agosto)
+    nunca tuvo el aviso de lista;
+  - antes, `send-transactional-order-email`, `whatsapp-send` y
+    `whatsapp-deliver` con el catálogo de las cinco plantillas
+    (`whatsapp_templates.ts`); 1.001 pruebas de las funciones;
+  - pruebas en la forma de producción: la suite nueva 42 de 42 y 15 suites
+    de avisos, despacho, pasada única, presupuesto y revisión de Claude;
+  - volver atrás:
+    `rollback_20261209100000_workshop_notices_released_and_reminders.sql`
+    (las funciones como estaban; la columna y los tipos nuevos se quedan).
 
 ## 5. Decisiones del dueño que faltan
 
-- **B3.3, las dos plantillas para Meta** (propuestas el 2026-12-07, en la voz
-  de las plantillas del taller; no se mandan sin su palabra):
-  - `taller_cambio_aprobacion_v1`: «Hola {{1}}, {{2}} en tu {{3}}.
-    Agregarlo al trabajo cuesta {{4}}. ¿Lo hacemos?», con «Sí, háganlo»,
-    «No, gracias» y «Tengo una consulta». Ejemplo: «Hola Renato, al sacar la
-    rueda vimos el eje trasero quebrado en tu Scott Aspect 960. Agregarlo al
-    trabajo cuesta $12.000. ¿Lo hacemos?». «Sí, háganlo» registra el sí al
-    cambio (`whatsapp_button`, `scope = change`); «No, gracias» deja las
-    líneas por aprobar como no aceptadas (B3.1).
-  - `taller_cambio_aviso_v1`: «Hola {{1}}, te contamos que en tu {{2}}
-    {{3}}. El total del trabajo queda en {{4}}.», con «Tengo una consulta».
-    Ejemplo: «Hola Renato, te contamos que en tu Scott Aspect 960 cambiamos
-    la cadena por una KMC de 8 velocidades. El total del trabajo queda en
-    $40.000.».
-
-- **Las tres plantillas de la etapa 6** (propuestas el 2026-12-07, en la voz
-  aprobada de `taller_lista_v4`; tampoco se mandan sin su palabra):
-  - `taller_puede_retirar_v1`, para Retiro sin servicio (B6.1): «Hola {{1}},
-    tu {{2}} ya está disponible para el retiro, cuando te acomode. Puedes
-    pasar {{3}}. Si quieres retomar el presupuesto o coordinar el retiro,
-    avísanos por aquí.», con «Ver mi trabajo». Ejemplo: «Hola Camila, tu Trek
-    Marlin 7 ya está disponible para el retiro, cuando te acomode. Puedes
-    pasar de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a
-    15:30. …»;
-  - `taller_presupuesto_recordatorio_v1`, a los 2 días sin respuesta (B6.2):
-    «Hola {{1}}, te escribimos por el presupuesto de tu {{2}} que te enviamos
-    hace unos días. Si tienes dudas o quieres ajustar algo, lo conversamos
-    por aquí.», con «Aprobar» y «Tengo una consulta» (los mismos botones y
-    el mismo comando del presupuesto);
-  - `taller_retiro_recordatorio_v1`, bici sin retirar a los 3, 10 y 30 días
-    (B6.2): «Hola {{1}}, tu {{2}} sigue lista y esperándote en el taller.
-    Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos por
-    aquí.», con «Ver mi trabajo».
+- **Las cinco plantillas, en Meta desde el 2026-12-09.** Las crea Claude
+  (corrige el «no se mandan sin su palabra» del 2026-12-07; dueño,
+  2026-12-09: «porque conchatumadre? tu tienes que hacer todo»). Las cinco
+  son Utilidad, en español de Chile, con el pie «Viñabike · Taller de
+  bicicletas». La revisión de categoría de Meta marcó como Marketing las
+  primeras versiones de la 1 y la 3: «¿Lo hacemos?» y «retomar el
+  presupuesto» sonaban a venta, y el título «Actualización de tu servicio»
+  las dejó como aviso.
+  - `taller_cambio_aprobacion_v1` (B3.3), con el título «Actualización de tu
+    servicio»: «Hola {{1}}, durante el servicio de tu {{2}} encontramos
+    {{3}}. Este cambio tiene un valor de {{4}} y necesitamos tu confirmación
+    antes de hacerlo.», con «Sí, háganlo», «No, gracias» y «Tengo una
+    consulta». «Sí, háganlo» registra el sí al cambio (`whatsapp_button`,
+    `scope = change`); «No, gracias» deja las líneas por aprobar como no
+    aceptadas (B3.1).
+  - `taller_cambio_aviso_v1` (B3.3), con el mismo título: «Hola {{1}},
+    hicimos un cambio en el servicio de tu {{2}} y te lo contamos: {{3}}. Con
+    esto, el total queda en {{4}}. Si tienes alguna duda, lo conversamos por
+    aquí.», con «Tengo una consulta».
+  - `taller_puede_retirar_v1` (B6.1, Retiro sin servicio), con el mapa del
+    taller: «Hola {{1}}, tu {{2}} ya está disponible para el retiro en el
+    taller. Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos
+    por aquí.», con «Ver mi trabajo».
+  - `taller_presupuesto_recordatorio_v1` (B6.2): «Hola {{1}}, te escribimos
+    por el presupuesto de tu {{2}} que te enviamos hace unos días y que
+    todavía está pendiente. Si tienes dudas o quieres ajustar algo, lo
+    conversamos por aquí.», con «Revisar y aprobar» y «Tengo una consulta»
+    (los mismos botones y el mismo comando del presupuesto).
+  - `taller_retiro_recordatorio_v1` (B6.2), con el mapa: «Hola {{1}}, te
+    recordamos que el trabajo de tu {{2}} está terminado y listo para el
+    retiro. Puedes pasar {{3}}. Si necesitas coordinar el retiro, avísanos
+    por aquí.», con «Ver mi trabajo».
 - ¿Se cobra la revisión cuando el cliente no aprueba? Propuesta: no, salvo
   que se marque en el trabajo.
-- Los días de los recordatorios. Propuesta:
-  - presupuesto sin respuesta, a los 2 días;
-  - bici sin retirar, a los 3, 10 y 30 días.
+- Los días de los recordatorios, decididos el 2026-12-09 (el dueño: «tu
+  toma las decisiones en pos de lo mejor para el negocio»):
+  - presupuesto sin respuesta en el chat, a los 2 días;
+  - bici sin retirar, a los 3, 10 y 30 días, cada uno por su cuenta;
+  - todos en la hora abierta siguiente del taller.
 
   Medido en 90 días (al 2026-12-07): de 43 presupuestos, 11 esperaron 2
   días o más (10 se respondieron después y 1 sigue esperando); de 142 bicis

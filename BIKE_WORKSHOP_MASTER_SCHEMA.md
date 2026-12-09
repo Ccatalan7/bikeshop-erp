@@ -4514,6 +4514,31 @@ de nombres compuestos.
   lo escribe `whatsapp-template-manager` cada vez que lista y el worker de
   correo lo refresca cada 30 minutos. Una aprobación que nadie consultó en una
   semana no cuenta.
+- **«Puede retirarla» y los recordatorios (B6.1 y B6.2, 20261209100000 y
+  20261209101000).** Retiro sin servicio avisa `released` como «lista» avisa
+  Terminado: a los 10 minutos, con el mapa y el horario
+  (`taller_puede_retirar_v1`), y por correo. Los recordatorios no los
+  anuncia una escritura: los arma la pasada cuando vencen
+  (`workshop_notice_reminders_due_internal`, la misma lista que le dice a la
+  pasada cuándo volver), sólo por WhatsApp:
+  - `quote_reminder`, a los 2 días de enviado el presupuesto, si el cliente no
+    contestó en ese chat, el presupuesto sigue pendiente y vigente, y el
+    trabajo está en Recepción o Con el cliente;
+  - `pickup_reminder`, a los 3, 10 y 30 días del aviso de lista, cada uno por
+    su cuenta, si la bici sigue en Para retirar y el cliente no escribió en
+    los últimos 3 días.
+
+  Un recordatorio vencido se anota para la hora abierta siguiente del taller
+  (`workshop_notice_open_slot_internal`: los periodos de
+  `business_hours_json`, sin los feriados de `chile_public_holidays`). Lo que
+  no sale anota por qué (`customer_replied`, `customer_in_contact`,
+  `no_mobile`, `customer_opted_out`), así no vuelve a vencer. Parten en sombra:
+  con `company_settings.workshop_notice_reminders_mode` sin fila o en
+  `shadow` se anotan con motivo `shadow` y no salen; `on` los manda y `off`
+  los apaga (`update_workshop_customer_notice_settings_v1`,
+  `reminders_mode`). Desde entonces la fila es una por trabajo, tipo, canal y
+  vez (`occurrence`, en `workshop_customer_notices_once`); todo lo de antes
+  es la vez 1.
 - **El enlace** lleva a `/cuenta/servicios` si el cliente ya tiene cuenta, o a
   `/cuenta/vincular#c=<código>` con un código nuevo de 120 días
   (`customer_portal_claim_codes`, `reception` o `delivery`).

@@ -14,12 +14,14 @@ import { resolveWhatsAppTemplateGreetingName } from "../whatsapp_template_greeti
 
 type JsonRecord = Record<string, unknown>;
 
-export type WorkshopNoticeKind = "received" | "quote_ready" | "ready" | "delivered";
+/// `released`: «Puede retirarla», al pasar a Retiro sin servicio (B6.1, 20261209100000).
+export type WorkshopNoticeKind = "received" | "quote_ready" | "ready" | "released" | "delivered";
 
 export const workshopNoticeKinds: readonly WorkshopNoticeKind[] = [
   "received",
   "quote_ready",
   "ready",
+  "released",
   "delivered",
 ];
 
@@ -134,6 +136,14 @@ export function renderWorkshopNotice(payload: JsonRecord): RenderedWorkshopNotic
         ? `Tu trabajo está listo · ${number}`
         : `Tu bicicleta está lista · ${number}`,
       title: component ? "Tu trabajo está listo" : "Tu bicicleta está lista",
+      lead: component
+        ? "Puedes pasar a retirarlo al taller."
+        : "Puedes pasar a retirarla al taller.",
+      button: "Ver el detalle",
+    },
+    released: {
+      subject: `Tu ${noun} está disponible para el retiro · ${number}`,
+      title: `Tu ${noun} está disponible para el retiro`,
       lead: component
         ? "Puedes pasar a retirarlo al taller."
         : "Puedes pasar a retirarla al taller.",

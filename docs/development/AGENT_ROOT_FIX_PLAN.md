@@ -1147,6 +1147,22 @@ Pasa por la guardia de trabajos pagados (`guard_paid_workshop_child_mutation`)
 y por las líneas de facturas pagadas: fuera de horario, ensayado con los
 cuadres. Después se sacan los «si no hay filas, la cabecera» de cada lector.
 
+**R-45 · El estado del trabajo está escrito dos veces y a veces no
+calzan.** Medido el 2026-12-09 al armar los recordatorios de retiro: en 5 de
+668 trabajos `mechanic_jobs.status` dice un estado y `status_id` apunta a
+otro. PG-00005 dice «Entregado» con el id de Terminado, y PG-00265 lo
+contrario: los dos se actualizaron el 2026-12-06, sin un cambio de estado
+registrado. Los otros tres son de julio. Quien lee el texto y quien lee el id
+ven trabajos distintos:
+- los avisos y sus recordatorios leen los dos;
+- las etapas (B4) leen el id;
+- la tabla lee el texto.
+
+Raíz: §2, «una misma cosa escrita en dos lugares». Arreglo: un solo dueño
+(el id, que trae la etapa), con el texto derivado por la base en la misma
+escritura. Antes, encontrar qué escribió el 2026-12-06 sin pasar por el
+comando de estado, y alinear los cinco con su historial.
+
 ### Cerrado
 
 - 2026-12-09 · Inspección (bicicletas del trabajo): la ficha de 9 bicis
