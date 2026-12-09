@@ -1188,6 +1188,24 @@ rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
 desconocido o inferido con su fuente; nunca inventado) están en
 `docs/architecture/metricas-de-operacion-del-taller.md`.
 
+**R-48 · El horario del taller no conoce los feriados (2026-12-09).** El
+taller cierra los feriados: no hubo ni un cambio de estado el 18 y 19-sep,
+el 12-oct ni el 8-dic, y sí los sábados 15-ago y 31-oct, que también fueron
+feriados. Pero `company_settings.business_hours_json` sólo tiene la semana
+tipo.
+- La pasada de los avisos anota cada recordatorio en «la hora abierta
+  siguiente» (`workshop_notices_next_due_internal`). Con los recordatorios
+  encendidos desde la revisión del 14-dic, el 25-dic y el 1-ene, que son
+  viernes, saldrían con el taller cerrado.
+- Las métricas cuentan horas de taller abierto. Sin el calendario, un
+  feriado suma 8,5 h de espera que no existieron. En el lienzo de métricas se
+  descontaron a mano.
+
+Raíz: §2, el mismo dato con dos dueños. El calendario del taller, con sus
+días cerrados, va una vez en la base, y lo leen la pasada de los avisos, las
+métricas y el sitio (`business_hours_source`). Cuándo: antes de encender los
+recordatorios, en la revisión del 2026-12-14.
+
 ### Cerrado
 
 - 2026-12-09 · R-42, lo temporal de la portada dependía de que alguien se

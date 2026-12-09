@@ -162,6 +162,47 @@ entregados que listos.
 - **Un tramo en curso se mostraba con el reloj de pared** («en curso · tiempo
   calendario»): un domingo sumaba como espera.
 
+### Con la regla nueva (2026-12-09, tarde)
+
+Las cifras de arriba incluían los trabajos de prueba (15 en total). Sin
+ellos, con la misma regla de la tabla «Trabajos activos»
+(`workshop_active_jobs_internal_v1`), cambian así:
+- H1: el inicio inventado queda en 53 de 158 terminados (34 %);
+- H5: 38 de 180 aprobados pasaron por «Esperando aprobación». Los 17
+  aprobados en menos de 5 minutos eran todos reales;
+- los presupuestos enviados desde el 5-nov son 20, no 27. Siete pruebas
+  salieron al minuto y bajaban la mediana de respuesta de 12,7 h a 7,2 h.
+
+El camino de una bici, en horas de taller abierto, sin feriados. Son trabajos
+recibidos desde el 2026-08-05; los dos tramos del presupuesto se miden desde
+el 5-nov, cuando el aviso empezó a guardar su envío:
+
+| Tramo | Dueño | Desde → hasta | Trabajos | Mediana | Mitad central |
+|---|---|---|---|---|---|
+| Respuesta del presupuesto | taller | recibida → presupuesto enviado | 20 | 12,7 h | 6,1–21,8 h |
+| Decisión del cliente | cliente | enviado → aprobado | 15 | 13,6 h | 4,1–29,5 h |
+| Cola | taller | aprobada (o recibida) → primer «En curso» | 54 | 18,1 h | 5,1–26,3 h |
+| Paso en taller | taller | primer «En curso» → «Finalizado» | 45 | 5,4 h | 1,5–11,0 h |
+| Espera de retiro | cliente | «Finalizado» → entregada | 148 | 7,8 h | 2,6–17,0 h |
+| Recibida → lista | — | recepción → «Finalizado» | 150 | 21,0 h (3,1 días calendario) | 6,4–41,5 h |
+
+- **La cola pesa más que el trabajo.** Eso sí, sale del 30 % que marca «En
+  curso», y se confirma con el inicio inferido.
+- **Presupuestos:** de los 20 enviados, 15 aprobados, 3 no y 2 esperando:
+  el 83 % de los decididos.
+- **Rendimiento:** en las 8 semanas hasta el 6-dic se entregaron 13,4 bicis
+  por semana.
+- **Estadía:** de recibida a entregada, mediana de 4,0 días; el 90 % antes
+  de 14,4 días.
+- **La estadía tiene dos grupos:** 31 de 107 bicis se van antes de 24 horas,
+  y 29 entre el día 4 y el 7.
+- **Lista sin marcar:** 52 de 186 entregas desde agosto (28 %) no pasaron por
+  «Finalizado».
+
+Los feriados cuentan como taller cerrado. El 18 y 19-sep, el 12-oct y el
+8-dic no hubo ni un cambio de estado; el sábado 15-ago y el 31-oct sí se
+trabajó. El horario de la base no los conoce (R-48).
+
 ### Además, lo que cuesta hoy
 
 La tabla ya no muestra esos tramos, pero el tablero todavía los pide para
@@ -215,15 +256,24 @@ sólo del trabajo abierto.
 - **Horas de mecánico sin trabajo extra para el coworker.** Una estimación por
   servicio, el tiempo estándar de cada servicio del catálogo, ajustada con lo
   medido. Un registro manual que nadie llena no sirve (H4).
+- **Los trabajos de prueba no entran.** Se usa la misma regla de la tabla
+  «Trabajos activos». Siete presupuestos de prueba, enviados al minuto, bajaban
+  a la mitad la mediana de respuesta.
+- **Un solo calendario del taller, con sus feriados** (R-48). Lo leen las
+  métricas y la pasada de los avisos.
 
 ## 5. Lo que viene
 
-1. **Un lienzo de Claude Design con datos reales:**
-   - la sección «Métricas del taller», con los tramos de la sección 3,
-     tendencias semanales, distribución y no sólo promedio, y la calidad del
-     dato al lado de cada cifra;
-   - el detalle de «Etapa» al pasar el mouse: desde cuándo está en la etapa,
-     el tramo en horas de taller abierto y la línea de tiempo.
+1. **Un lienzo de Claude Design con datos reales.** Hecho el 2026-12-09, con
+   dos tableros nuevos en «Ciclo del trabajo, rediseñado», bajo el título
+   «Métricas de operación del taller»:
+   - «Métricas del taller»: el camino de una bici por tramo y dueño, las
+     entregas por semana, cuánto se queda una bici, los presupuestos por
+     semana, cuánto tarda en salir el presupuesto y de dónde sale cada hito;
+   - «Etapa, al pasar el mouse»: la celda suma el tramo y sus horas, y el
+     detalle muestra cada hito con su hora y su fuente. Los ejemplos son
+     PG-00744, que esperó su presupuesto diciendo «Comenzar», y PG-00718, con
+     un inicio inferido y el feriado.
 2. **La base:** hitos con fuente y confianza, sin inventar el inicio,
    «presupuesto enviado» desde los avisos, horas de taller abierto. Primero
    en sombra.
@@ -245,3 +295,6 @@ Sólo lectura, `scripts/db/query.sh production`, filtrando `tenant_id`:
 
 - 2026-12-09 · Auditoría de «Flujo» (este archivo, secciones 1 a 4), pedida
   por el dueño. Ningún cambio en la base ni en la app todavía.
+- 2026-12-09, tarde · El lienzo de la sección 5 y «Con la regla nueva»
+  (sección 2): las cifras sin trabajos de prueba y sin feriados. Sólo
+  lectura.

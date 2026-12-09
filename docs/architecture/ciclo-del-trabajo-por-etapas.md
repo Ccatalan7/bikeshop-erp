@@ -210,7 +210,9 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 Primer bloque pendiente: **la revisión del 2026-12-14**. Lee la semana en
 sombra (B4.1, B5.1, B5.2 y los recordatorios de B6.2) y enciende lo que la
-sombra apruebe.
+sombra apruebe. Antes de encender los recordatorios, el horario del taller
+tiene que conocer los feriados (R-48 de `docs/development/AGENT_ROOT_FIX_PLAN.md`):
+el 25-dic y el 1-ene caen en las primeras semanas encendidas.
 
 B3.3 cerró el 2026-12-09. Su base y sus funciones están en producción desde
 las 08:09, y la app salió en la 1.0.92. Sus dos plantillas y las tres de la
@@ -771,6 +773,19 @@ etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a la
   - volver atrás:
     `rollback_20261209100000_workshop_notices_released_and_reminders.sql`
     (las funciones como estaban; la columna y los tipos nuevos se quedan).
+- 2026-12-09 · Relectura de la tarde (17:00 de Chile), sólo lectura:
+  - el Mac del taller usó la 1.0.92 todo el día (13 comandos, 12:15–16:30);
+    la 1.0.93 le llega al abrir la app;
+  - salieron 1 «recibida», 3 presupuestos y 1 «lista», todos por WhatsApp;
+    los correos se callaron por `no_email`;
+  - el presupuesto en dos toques funcionó con un cliente real: PG-00744 se
+    aprobó con el botón de WhatsApp (`whatsapp_button`, scope `quote`)
+    3 h 45 min después del envío;
+  - nadie usó «Pedir aprobación» ni «Notificar» (B3.3), y nadie marcó Retiro
+    sin servicio, así que no salió «Puede retirarla»;
+  - ningún recordatorio en sombra todavía, como se leyó al aplicar. Los
+    primeros posibles: los presupuestos de hoy el viernes 11 si siguen sin
+    decisión, y el retiro de la bici lista hoy el sábado 12.
 
 ## 5. Decisiones del dueño que faltan
 
