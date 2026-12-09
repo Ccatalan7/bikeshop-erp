@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "workshop-customer-whatsapp-chat",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "WhatsApp del cliente desde la tabla de trabajos",
+  "summary": "En la tabla de trabajos, el ícono de mensaje junto al cliente abre su chat de WhatsApp en el panel de Mensajería, en vez del menú que sólo copiaba el teléfono.",
+  "items": [
+    "El ícono junto al cliente abre su chat de WhatsApp en el panel lateral, ligado a ese trabajo; aparece cuando el cliente tiene celular.",
+    "Con el panel de Mensajería abierto, los contadores y totales sobre la tabla se deslizan en vez de salirse, y se leen bien en modo oscuro."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/customer_whatsapp_chat_button.dart",
+      "sha256": "963cf190212b208fa3ea16183513249ad89afd3b7dfa6967ddb0b042ef1e74c9"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "ecdc95d423a33c433420d4be1350cfd31f44e0dd1b862e9fab031c5c6b739032"
+    },
+    {
+      "path": "test/widget/customer_whatsapp_chat_button_test.dart",
+      "sha256": "b38f3d98bbcd3e9a8d357b19956273ba2117e6c02fe4f9a83de6e4b3da9c4394"
+    }
+  ]
+}

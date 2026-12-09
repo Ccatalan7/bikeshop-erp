@@ -59,6 +59,7 @@ import '../models/customer_notice_reach.dart';
 import '../models/job_review_finding.dart';
 import '../models/job_stage.dart';
 import '../widgets/customer_account_qr_dialog.dart';
+import '../widgets/customer_whatsapp_chat_button.dart';
 import '../widgets/job_status_manager.dart';
 import '../widgets/job_status_undo_snackbar.dart';
 import '../widgets/job_stage_indicator.dart';
@@ -5074,122 +5075,145 @@ class _PegasTablePageState extends State<PegasTablePage>
                 _buildReviewQueueChip(),
               ],
 
-              if (_filteredJobs.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Container(width: 1, height: 24, color: Colors.grey.shade300),
-                const SizedBox(width: 16),
-                _buildJobTypeCounters(),
-              ],
-
-              // Stats - sum invoice totals, paid, and outstanding
+              // Los contadores y las cifras comparten una franja que se
+              // desliza: con el panel de Mensajería abierto no caben, y los
+              // contadores fijos desbordaban la fila 178 px (2026-12-09).
+              // Con espacio, los contadores van a la izquierda y las cifras a
+              // la derecha.
               if (_filteredJobs.isNotEmpty)
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: SingleChildScrollView(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: Builder(builder: (context) {
-                        final summary = _financialSummaryForJobs(_filteredJobs);
-                        final totalSum = summary.total;
-                        final paidSum = summary.paid;
-                        final outstandingSum = summary.outstanding;
-                        final budgetSum = summary.budgets;
-                        final quotationSum = summary.quotations;
-                        final fmt = NumberFormat.currency(
-                            symbol: '\$', decimalDigits: 0);
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minWidth: constraints.maxWidth),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Total: ${fmt.format(totalSum)}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 1,
+                                  height: 24,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                                const SizedBox(width: 16),
+                                _buildJobTypeCounters(),
+                                const SizedBox(width: 16),
+                              ],
                             ),
-                            if (paidSum > 0) ...[
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                child: Text('·',
-                                    style: TextStyle(
-                                        color: Colors.grey.shade400,
-                                        fontSize: 16)),
-                              ),
-                              Text(
-                                'Pagado: ${fmt.format(paidSum)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: _workshopSettledColor,
+                            // Total, pagado y por cobrar de lo que se ve.
+                            Builder(builder: (context) {
+                              final summary =
+                                  _financialSummaryForJobs(_filteredJobs);
+                              final totalSum = summary.total;
+                              final paidSum = summary.paid;
+                              final outstandingSum = summary.outstanding;
+                              final budgetSum = summary.budgets;
+                              final quotationSum = summary.quotations;
+                              final fmt = NumberFormat.currency(
+                                  symbol: '\$', decimalDigits: 0);
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Total: ${fmt.format(totalSum)}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  if (paidSum > 0) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      child: Text('·',
+                                          style: TextStyle(
+                                              color: Colors.grey.shade400,
+                                              fontSize: 16)),
                                     ),
-                              ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                child: Text('·',
-                                    style: TextStyle(
-                                        color: Colors.grey.shade400,
-                                        fontSize: 16)),
-                              ),
-                              Text(
-                                'Por cobrar: ${fmt.format(outstandingSum)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: outstandingSum > 0
-                                          ? Colors.orange.shade700
-                                          : _workshopSettledColor,
+                                    Text(
+                                      'Pagado: ${fmt.format(paidSum)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: _workshopSettledColor,
+                                          ),
                                     ),
-                              ),
-                            ],
-                            if (budgetSum > 0) ...[
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                child: Text('·',
-                                    style: TextStyle(
-                                        color: Colors.grey.shade400,
-                                        fontSize: 16)),
-                              ),
-                              Text(
-                                'Presupuestado: ${fmt.format(budgetSum)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.orange.shade700,
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      child: Text('·',
+                                          style: TextStyle(
+                                              color: Colors.grey.shade400,
+                                              fontSize: 16)),
                                     ),
-                              ),
-                            ],
-                            if (quotationSum > 0) ...[
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                child: Text('·',
-                                    style: TextStyle(
-                                        color: Colors.grey.shade400,
-                                        fontSize: 16)),
-                              ),
-                              Text(
-                                'Cotizado: ${fmt.format(quotationSum)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.orange.shade700,
+                                    Text(
+                                      'Por cobrar: ${fmt.format(outstandingSum)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: outstandingSum > 0
+                                                ? Colors.orange.shade700
+                                                : _workshopSettledColor,
+                                          ),
                                     ),
-                              ),
-                            ],
+                                  ],
+                                  if (budgetSum > 0) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      child: Text('·',
+                                          style: TextStyle(
+                                              color: Colors.grey.shade400,
+                                              fontSize: 16)),
+                                    ),
+                                    Text(
+                                      'Presupuestado: ${fmt.format(budgetSum)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.orange.shade700,
+                                          ),
+                                    ),
+                                  ],
+                                  if (quotationSum > 0) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      child: Text('·',
+                                          style: TextStyle(
+                                              color: Colors.grey.shade400,
+                                              fontSize: 16)),
+                                    ),
+                                    Text(
+                                      'Cotizado: ${fmt.format(quotationSum)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.orange.shade700,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            }),
                           ],
-                        );
-                      }),
+                        ),
+                      ),
                     ),
                   ),
                 )
@@ -5237,6 +5261,7 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   Widget _buildJobTypeCounters() {
     final sidebarPalette = context.watch<AppearanceService>().sidebarPalette;
+    final scheme = Theme.of(context).colorScheme;
     final bicycleStatusBreakdown = _buildBicycleStatusBreakdown();
     final bicycles = bicycleStatusBreakdown.fold<int>(
       0,
@@ -5274,16 +5299,17 @@ class _PegasTablePageState extends State<PegasTablePage>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: Colors.grey.shade500),
+            // Roles del tema: los grises fijos se perdían en el oscuro.
+            Icon(icon, size: 14, color: scheme.onSurfaceVariant),
             const SizedBox(width: 6),
             Text(
               '$label: ',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
             ),
             Text(
               '$count',
               style: TextStyle(
-                color: Colors.grey.shade800,
+                color: scheme.onSurface,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -7729,15 +7755,15 @@ class _PegasTablePageState extends State<PegasTablePage>
         );
 
       case 'customer':
-        // Clickable customer with quick actions
+        // El cliente abre su ficha; el ícono, su chat de WhatsApp.
         return LayoutBuilder(
           builder: (context, constraints) {
-            final hasQuickActions = customer != null &&
-                (customer.phone != null || customer.email != null);
-            final contentMaxWidth =
-                (constraints.maxWidth - (hasQuickActions ? 28 : 0))
-                    .clamp(72.0, constraints.maxWidth)
-                    .toDouble();
+            final hasChat = customer != null &&
+                CustomerWhatsAppChatButton.reaches(customer.phone);
+            final contentMaxWidth = (constraints.maxWidth -
+                    (hasChat ? CustomerWhatsAppChatButton.desktopSide : 0))
+                .clamp(72.0, constraints.maxWidth)
+                .toDouble();
 
             final missingMobile = _rowShowsMissingMobile(job, customer);
             final phone = customer?.phone?.trim() ?? '';
@@ -7812,55 +7838,13 @@ class _PegasTablePageState extends State<PegasTablePage>
                     ),
                   ),
                 ),
-                if (hasQuickActions)
-                  PopupMenuButton<String>(
-                    icon: Icon(
-                      Icons.more_vert,
-                      size: 16,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.7),
-                    ),
-                    tooltip: '',
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    itemBuilder: (context) => [
-                      if (customer.phone != null)
-                        PopupMenuItem(
-                          value: 'call',
-                          child: Row(
-                            children: [
-                              Icon(Icons.phone,
-                                  size: 16, color: Colors.green.shade700),
-                              const SizedBox(width: 8),
-                              const Text('Llamar',
-                                  style: TextStyle(fontSize: 13)),
-                            ],
-                          ),
-                        ),
-                      if (customer.email != null)
-                        PopupMenuItem(
-                          value: 'email',
-                          child: Row(
-                            children: [
-                              Icon(Icons.email,
-                                  size: 16, color: Colors.blue.shade700),
-                              const SizedBox(width: 8),
-                              const Text('Email',
-                                  style: TextStyle(fontSize: 13)),
-                            ],
-                          ),
-                        ),
-                    ],
-                    onSelected: (value) {
-                      if (value == 'call' && customer.phone != null) {
-                        _callCustomer(customer.phone!);
-                      } else if (value == 'email' && customer.email != null) {
-                        _emailCustomer(customer.email!);
-                      }
-                    },
+                if (hasChat)
+                  CustomerWhatsAppChatButton(
+                    key: ValueKey('workshop-job-customer-chat-${job.id}'),
+                    phone: customer.phone!,
+                    customerName: customer.name,
+                    customerId: customer.id,
+                    jobId: job.id,
                   ),
               ],
             );
