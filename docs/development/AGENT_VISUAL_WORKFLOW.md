@@ -20,7 +20,7 @@ cosa.
 
 ---
 
-## 0. Las dos reglas que no se negocian
+## 0. Las tres reglas que no se negocian
 
 1. **Se toca por identidad.** La app corre contra **producción**: un clic que
    cae donde no debe escribe de verdad. Una coordenada se admite sólo para un
@@ -29,6 +29,12 @@ cosa.
 2. **Estructura de `read`, apariencia de `shot`.** Si un botón está
    deshabilitado o una fila seleccionada, eso se lee de la semántica. Deducirlo
    del color es inventar.
+3. **Si la pantalla cambia sola entre dos lecturas, el dueño la está usando.**
+   La sesión corre en su Mac. El 2026-12-09, entre dos `read` la app pasó a
+   «Claude en los chats» y a Inicio sin un toque del agente, y el `tap
+   --label` siguiente respondió «sin coincidencias». Se deja de manejar hasta
+   que la suelte; lo que el agente cambia para probar (un modo, el tema) se
+   devuelve como estaba apenas está la captura.
 
 ---
 
