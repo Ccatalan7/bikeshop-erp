@@ -397,6 +397,32 @@ núcleo (`use_null_aware_elements`) aparecieron con el servidor ya desplegado,
 y el arreglo cambió la fuente que compara la tienda (`source_id.sh`), así que
 hubo que desplegarlo otra vez (~6 min).
 
+**Y sus pruebas, después del último cambio (2026-12-09).** La suite completa
+del clon (`run_flutter_test_gate.sh`) corre las pruebas de la app Flutter,
+no las de esas dos carpetas: las corre el gate («Analyze and test the shared
+core and the HTML storefront»).
+- R-42 cambió cómo el servidor escribe un salto de línea del lienzo. Su prueba
+  nueva pasaba, pero otra prueba vieja del mismo archivo seguía esperando el
+  texto de antes.
+- El servidor se desplegó y la suite del clon salió verde. El gate de la
+  1.0.93 cayó en esa prueba: Mac y Android se negaron, y fallaron el deploy de
+  la web del ERP y el build de la tienda de dos commits.
+- Hubo que corregir la prueba, empujar y preparar otra vez (~1 h).
+
+Después del último cambio en cualquiera de las dos carpetas, y antes del
+despliegue a Cloud Run:
+
+`(cd <carpeta> && dart analyze --fatal-infos && dart test)`.
+
+Una prueba no cambia `source_id.sh`: arreglarla no obliga a desplegar de
+nuevo. El build de la tienda no se dispara con un cambio que sólo toca
+`services/storefront_html/test/`. Así que el último build de `main` sigue
+rojo, y la preparación se niega hasta que otro push lo rearme.
+`STOREFRONT_FAILURE_ACKNOWLEDGED` con el motivo la deja pasar. Si la versión
+ya estaba subida sin publicar, la preparación no deja commit nuevo
+(«Everything up-to-date») y nada rearma la tienda: hay que despachar su
+publicación.
+
 Antes de preparar se corre la suite completa en local, no sólo las pruebas de
 lo tocado: `FLUTTER_TEST_SHARD_INDEX=0 FLUTTER_TEST_SHARD_TOTAL=1 bash
 scripts/run_flutter_test_gate.sh .fvm/flutter_sdk/bin/flutter` (~12 min en el
