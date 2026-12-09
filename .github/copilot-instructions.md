@@ -1845,6 +1845,30 @@ Therefore:
   `flutter clean`, by editor cache clearing, or by any repo-level target, so it
   is invisible to every other cleanup path in this document.
 
+#### Medido el 2026-12-09 (40 GB libres de 460)
+
+Lo de las sesiones fue poco: 0,7 GB a la Papelera. Eran los restos del
+scratchpad, la caché de pruebas y las cachés de VS Code, Cursor y
+Antigravity, que estaban cerrados. Lo grande sigue siendo del dueño, y ya no
+hay que recorrer carpetas para medirlo:
+
+- **La app de Claude:** la herramienta `get_storage_usage` (`ccd_host`) da en
+  una llamada lo mismo que Ajustes › Sistema › Almacenamiento: 13,4 GB, de
+  ellos 7,0 de historiales y 6,4 de los siete worktrees de
+  `.claude/worktrees`. Su limpieza (`clean_up_worktrees`) muestra una tarjeta
+  que aprueba el dueño.
+- **Tres worktrees de Codex** en `~/.codex/worktrees` (0,6 GB), con cambios
+  sin commitear de agosto: no se mueven sin su palabra.
+- **Android:** el SDK (10 GB) y el emulador (4,8 GB), en uso.
+- **Navegadores:** las cachés de Edge (1,9 GB) y Chrome (1,5 GB), con los
+  navegadores abiertos.
+- **Simuladores y Papelera:** los simuladores iOS (8,1 GB) y la Papelera
+  (3,0 GB).
+
+Una medición con variables en las rutas (`b=~/…; du "$b/…"`) la frenó el
+control de borrados de Claude Code, aunque no borraba nada: se escribe con
+rutas literales.
+
 #### Medido el 2026-12-02 (22 GB libres de 460)
 
 **Corrige lo del 2026-11-30:** Gradle 8.14 sí se usa. Es de otros proyectos

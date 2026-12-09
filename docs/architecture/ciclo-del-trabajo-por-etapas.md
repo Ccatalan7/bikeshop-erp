@@ -208,11 +208,14 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **la app de B3.3** («Pedir aprobación» y
-«Notificar» en la barra). Su base y sus funciones están en producción desde el
-2026-12-09 a las 08:09, y sus dos plantillas y las tres de la etapa 6, que
-mandó Claude, las aprobó Meta el mismo día como Utilidad (leído a las 07:38;
-§5 tiene su texto).
+Primer bloque pendiente: **la revisión del 2026-12-14**. Lee la semana en
+sombra (B4.1, B5.1, B5.2 y los recordatorios de B6.2) y enciende lo que la
+sombra apruebe.
+
+B3.3 cerró el 2026-12-09. Su base y sus funciones están en producción desde
+las 08:09, y la app salió en la 1.0.92. Sus dos plantillas y las tres de la
+etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a las
+07:38; §5 tiene su texto).
 - B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
   enciende `on`, ensayado antes contra los cuadres.
 - B5.3 está hecho.
@@ -226,9 +229,10 @@ mandó Claude, las aprobó Meta el mismo día como Utilidad (leído a las 07:38;
 - Después de B6.4 queda la semana en sombra y, con su revisión del
   2026-12-14, encender lo que la sombra apruebe.
 - Publicados el 2026-12-09, una versión por bloque: B3.4 con B4.1 en la
-  1.0.87, B4.2 en la 1.0.88, B4.3 con B5 y el calendario en la 1.0.89, y B6.3
-  con la base del 2026-12-08 en la 1.0.90. El Mac del taller los recibe al
-  abrir la app: el 2026-12-07 todavía trabajaba en la 1.0.79.
+  1.0.87, B4.2 en la 1.0.88, B4.3 con B5 y el calendario en la 1.0.89, B6.3
+  con la base del 2026-12-08 en la 1.0.90 y la app de B3.3 en la 1.0.92. El
+  Mac del taller los recibe al abrir la app: el 2026-12-07 todavía trabajaba
+  en la 1.0.79.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
@@ -684,7 +688,8 @@ mandó Claude, las aprobó Meta el mismo día como Utilidad (leído a las 07:38;
     (devuelve el disparador viejo tal como estaba; los nombres canónicos se
     quedan, porque eran equivalentes).
 - 2026-12-09 · B3.3, pedir o contar un cambio, en la base y en las funciones
-  (08:09 de Chile, antes de abrir el taller); la app sale en la 1.0.92:
+  (08:09 de Chile, antes de abrir el taller); la app salió en la 1.0.92
+  (fuente `84c9dab11`, Mac 678, Android 2167, 09:14 de Chile):
   - `20261209130000_job_change_requests.sql`:
     - `request_mechanic_job_change_v1(job, 'approval'|'notice', texto,
       clave)`: lo pide una persona y sale en el momento, sin el horario de
@@ -715,6 +720,16 @@ mandó Claude, las aprobó Meta el mismo día como Utilidad (leído a las 07:38;
     tarjetas, el toque repetido, el sí a un cambio, las líneas, las
     aprobaciones y sus caminos, los avisos (con B6), la revisión de Claude,
     el acceso a mensajería y el presupuesto de un solo sentido; Deno 1.006;
+  - la app (`165184866`):
+    - «Pedir aprobación» y «Notificar» abren bajo la barra un campo con lo
+      que se encontró o se hizo, y el mensaje exacto que lee el cliente;
+    - va lleno el camino que el taller usó la última vez con ese cliente;
+    - un toque manda una vez, y el mismo texto reintenta con la misma clave;
+      lo que no sale lo dice ahí mismo y deja el texto escrito;
+    - sin celular, sin canal o con la plantilla en revisión, los dos botones
+      quedan apagados con su motivo y «Registrar aprobación» va lleno;
+    - pruebas: la barra en claro, oscuro y teléfono, el reintento, el bloqueo
+      y el botón lleno, y 325 pruebas que leen lo cambiado;
   - volver atrás: la app sin los botones y después
     `rollback_20261209130000_job_change_requests.sql` (las seis funciones
     como estaban; la columna y los tipos se quedan).
