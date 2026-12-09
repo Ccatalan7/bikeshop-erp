@@ -211,14 +211,17 @@ Primer bloque pendiente: **B3.3** (espera la palabra del dueño para mandar las 
 - B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
   enciende `on`, ensayado antes contra los cuadres.
 - B5.3 está hecho.
-- B6.1 y B6.4 están escritos y probados; se aplican después de las 19:00,
-  porque tocan la pasada de los avisos y los guardados de trabajos y stock.
+- B6.1 y B6.4 están aplicados en producción desde el 2026-12-08 (20:29–20:30,
+  con su relectura): tocaban la pasada de los avisos y los guardados de
+  trabajos y stock, y se aplicaron fuera del horario del taller.
 - B6.3 está hecho. «Puede retirarla» (B6.1) y los recordatorios (B6.2)
   esperan sus plantillas de Meta, que manda el dueño, como B3.3.
 - Después de B6.4 queda la semana en sombra y, con su revisión del
   2026-12-14, encender lo que la sombra apruebe.
-- B3.4, B4.2 y B4.3 esperan publicarse fuera del horario del taller, una
-  versión cada uno; el calendario (lo que faltaba de B4.2) sale con B4.3.
+- Publicados el 2026-12-09, una versión por bloque: B3.4 con B4.1 en la
+  1.0.87, B4.2 en la 1.0.88, B4.3 con B5 y el calendario en la 1.0.89, y B6.3
+  con la base del 2026-12-08 en la 1.0.90. El Mac del taller los recibe al
+  abrir la app: el 2026-12-07 todavía trabajaba en la 1.0.79.
 
 - 2026-12-07 · B0.1 aplicado y verificado: `20261207070000_job_status_stages.sql`,
   con pgTAP `supabase/tests/job_status_stages.sql` (20/20 en local). Los 90
