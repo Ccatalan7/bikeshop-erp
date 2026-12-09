@@ -136,7 +136,7 @@
     },
     {
       "path": "services/storefront_html/test/storefront_handler_test.dart",
-      "sha256": "53bba3d6f88e2ce51ac5de60aed397dcc93756fc5c10ede2ef2080a63288744f"
+      "sha256": "992e070a93e659d78911c6110ed2df5629b2a527b5ccc27eea6c8867a0333075"
     },
     {
       "path": "test/widgets/website_schedule_controls_test.dart",

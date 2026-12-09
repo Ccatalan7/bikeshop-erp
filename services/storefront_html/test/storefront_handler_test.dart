@@ -6971,7 +6971,9 @@ void main() {
       );
       expect(html, contains('letter-spacing:calc(0.34 * var(--s))'));
       expect(html, contains('transform:skewX(-8deg);transform-origin:0 100%'));
-      expect(html, contains('BICICLETAS<br/>PARA NIÑOS'));
+      // A space before each break, so a screen reader names two words
+      // (R-42, 2026-12-09); on screen the break alone shows.
+      expect(html, contains('BICICLETAS <br/>PARA NIÑOS'));
       // A link-like button: its glyph before the words, underlined.
       expect(html, contains('class="cl cl-btn text ico ul"'));
       expect(html, contains('font-weight:500'));
