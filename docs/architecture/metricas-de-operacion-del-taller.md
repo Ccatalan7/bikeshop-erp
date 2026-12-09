@@ -140,6 +140,17 @@ persona, del mismo estado, a menos de 3 minutos entre sí:
 
 Son puestas al día, no el momento del hecho.
 
+**H9 · Se entrega sin pasar por «lista».** De los 219 trabajos entregados
+desde agosto:
+- 68 (31 %) no tuvieron «Finalizado» antes de la entrega;
+- 41 (19 %) no tuvieron ninguna marca de taller: ni «Comenzar», ni «En curso»,
+  ni «Finalizado».
+
+Para esos no existe la hora en que la bici quedó lista. El disparador de H1
+les pone inicio y término a la hora de la entrega: «Ejecución» 0, y toda la
+estadía queda como espera. En las series semanales se nota como más
+entregados que listos.
+
 ### La presentación
 
 - **Por trabajo, sin agregados.** Tres puntos de color con la cifra escondida
