@@ -10,6 +10,10 @@ import {
 } from "../_shared/messaging_attachments.ts";
 import { buildJobActionToken } from "../_shared/whatsapp_action_tokens.ts";
 import {
+  whatsAppActionNames,
+  withTemplateQuickReplies,
+} from "../_shared/whatsapp_job_action_buttons.ts";
+import {
   buildDirectSendUtilityPayload,
   directSendUtilityStrategy,
   resolveDirectSendUtility,
@@ -32,10 +36,7 @@ import {
   templateMediaHeader,
   withTemplateDocumentHeader,
 } from "../_shared/whatsapp_template_media.ts";
-import {
-  findWhatsAppTemplate,
-  type TemplateHeaderDefinition,
-} from "../_shared/whatsapp_templates.ts";
+import { type TemplateHeaderDefinition } from "../_shared/whatsapp_templates.ts";
 import {
   fetchWorkshopNoticeDocument,
   isWorkshopNoticeDocumentToken,
@@ -379,47 +380,6 @@ async function loadWorkshopNoticeDocument(
   });
 }
 
-/// Las respuestas rápidas de una plantilla del catálogo (20261107130000).
-/// La que lleva una acción recibe la clave de un solo uso del trabajo
-/// verificado, la misma que una tarjeta de acción; las demás, sólo un aviso
-/// de cuál fue. Lo que traiga el llamador como respuesta rápida se descarta:
-/// la clave la pone siempre este servidor.
-function withTemplateQuickReplies(
-  components: readonly unknown[],
-  request: SendRequest,
-  actionRevisionMs?: number,
-): unknown[] {
-  const definition = findWhatsAppTemplate(request.templateName, request.templateLanguage);
-  const quickReplies = (definition?.buttons ?? [])
-    .map((button, index) => ({ button, index }))
-    .filter(({ button }) => button.type === "QUICK_REPLY");
-  if (quickReplies.length === 0) return [...components];
-  const rest = components.filter((component) => {
-    if (!component || typeof component !== "object") return true;
-    const record = component as JsonRecord;
-    return !(String(record.type ?? "").toLowerCase() === "button" &&
-      String(record.sub_type ?? "").toLowerCase() === "quick_reply");
-  });
-  const jobId = request.actionKind === "job"
-    ? attachmentStringValue(request.actionTargetId)
-    : null;
-  return [
-    ...rest,
-    ...quickReplies.map(({ button, index }) => {
-      const action = button.type === "QUICK_REPLY" ? button.action : undefined;
-      const payload = action && action === request.actionType && jobId && actionRevisionMs
-        ? buildJobActionToken({ jobId, action, revisionMs: actionRevisionMs })
-        : `respuesta:${index}`;
-      return {
-        type: "button",
-        sub_type: "quick_reply",
-        index: String(index),
-        parameters: [{ type: "payload", payload }],
-      };
-    }),
-  ];
-}
-
 async function prepareMessagingAttachment(params: {
   adminClient: SupabaseClientLike;
   request: SendRequest;
@@ -635,58 +595,6 @@ async function uploadBytesToWhatsApp(params: {
   };
 }
 
-function actionNames(actionType: string) {
-  if (actionType === "approve_quote") {
-    return {
-      positiveAction: "approve_quote",
-      negativeAction: "reject_quote",
-      positiveTitle: "Aprobar",
-      negativeTitle: "Rechazar",
-    };
-  }
-  // El presupuesto en dos toques (2026-12-02): la plantilla v3 sólo pide el
-  // resumen (`review_quote`); el resumen es la tarjeta que aprueba
-  // (`approve_quote`) o deja para después (`defer_quote`). Ninguna rechaza.
-  if (actionType === "review_quote") {
-    return {
-      positiveAction: "review_quote",
-      negativeAction: "defer_quote",
-      positiveTitle: "Revisar y aprobar",
-      negativeTitle: "Todavía no",
-    };
-  }
-  if (actionType === "confirm_quote") {
-    return {
-      positiveAction: "approve_quote",
-      negativeAction: "defer_quote",
-      positiveTitle: "Sí, apruebo",
-      negativeTitle: "Todavía no",
-    };
-  }
-  if (actionType === "confirm_delivery") {
-    return {
-      positiveAction: "confirm_delivery",
-      negativeAction: "cancel_delivery",
-      positiveTitle: "Confirmar",
-      negativeTitle: "Rechazar",
-    };
-  }
-  if (actionType === "pay_now") {
-    return {
-      positiveAction: "confirm_invoice",
-      negativeAction: "reject_invoice",
-      positiveTitle: "Pagar",
-      negativeTitle: "Rechazar",
-    };
-  }
-  return {
-    positiveAction: actionType,
-    negativeAction: `reject_${actionType}`,
-    positiveTitle: "Aceptar",
-    negativeTitle: "Rechazar",
-  };
-}
-
 function buildActionInteractivePayload(
   request: SendRequest,
   actionRevisionMs?: number,
@@ -709,7 +617,7 @@ function buildActionInteractivePayload(
     negativeAction,
     positiveTitle,
     negativeTitle,
-  } = actionNames(actionType);
+  } = whatsAppActionNames(actionType);
 
   // El resumen del presupuesto: «Sí, apruebo» arriba, después «Todavía no» y
   // «Tengo una consulta» (`respuesta:1`, la misma que en la plantilla, que
@@ -1344,7 +1252,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
   }
 
   const actionRevisionMs = verifiedActionJobId && requestBody.actionType ? Date.now() : undefined;
-  const actionDescriptor = requestBody.actionType ? actionNames(requestBody.actionType) : null;
+  const actionDescriptor = requestBody.actionType ? whatsAppActionNames(requestBody.actionType) : null;
   const positiveActionToken = actionRevisionMs && verifiedActionJobId && actionDescriptor
     ? buildJobActionToken({
       jobId: verifiedActionJobId,

@@ -5063,6 +5063,23 @@ devuelve a `pending`.
   cuando hay «+$X sin aprobar». Con cambios sin guardar, registrar el sí
   pide guardar primero: aprobaría lo guardado, no lo que se ve. «Pedir
   aprobación» y «Notificar» llegan con sus plantillas (B3.3).
+- **Pedir o contar un cambio por WhatsApp (B3.3, 20261209130000).**
+  `request_mechanic_job_change_v1(job, 'approval'|'notice', texto, clave)`
+  manda `taller_cambio_aprobacion_v1` («encontramos {{3}}… un valor de
+  {{4}}») o `taller_cambio_aviso_v1` («te lo contamos: {{3}}… el total queda
+  en {{4}}») en el momento, como un aviso más de `workshop_customer_notices`
+  (`change_approval` / `change_notice`, con lo escrito, los montos y las
+  líneas por aprobar con su versión en `details`). La misma clave es un solo
+  mensaje; lo que no sale vuelve con su motivo y sin plantilla aprobada queda
+  anotado sin salir. «Notificar» anota el sí como autorización del taller con
+  el aviso de prueba. En el chat, «Sí, háganlo» anota el sí al cambio con el
+  total que vio el cliente (`whatsapp_button`) y «No, gracias» deja como no
+  aceptadas las líneas nuevas tal como estaban al pedir: una cambiada después
+  se queda por aprobar (`apply_whatsapp_job_action`, familia `change`).
+  `mechanic_job_change_context_v1(job)` le da a la barra el saludo y la bici
+  de la plantilla (la vista previa es el mensaje que sale), el último camino
+  con ese cliente (el botón lleno), el pedido sin respuesta y por qué no
+  saldría.
 - **El stock de cada repuesto (B3.4, 20261207150000 y 20261207151000).**
   `mechanic_job_line_stock_v1(p_job_id)` da, por línea de repuesto de
   catálogo con stock (no servicios ni juegos), el stock de hoy, lo que

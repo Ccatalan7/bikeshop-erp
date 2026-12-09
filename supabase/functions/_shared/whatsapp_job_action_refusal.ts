@@ -84,6 +84,8 @@ const BUTTON_LABELS: Readonly<Record<string, string>> = {
   reject_estimate: "Rechazar presupuesto",
   review_quote: "Revisar y aprobar",
   defer_quote: "Todavía no",
+  approve_change: "Sí, háganlo (un cambio)",
+  decline_change: "No, gracias (un cambio)",
   confirm_delivery: "Confirmar entrega",
   cancel_delivery: "Cancelar entrega",
 };

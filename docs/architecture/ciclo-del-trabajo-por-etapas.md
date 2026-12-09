@@ -208,8 +208,11 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 ## 4. Registro
 
-Primer bloque pendiente: **B3.3**. Sus dos plantillas y las tres de la etapa 6
-las mandó Claude a Meta el 2026-12-09 y están en revisión (§5 tiene su texto).
+Primer bloque pendiente: **la app de B3.3** («Pedir aprobación» y
+«Notificar» en la barra). Su base y sus funciones están en producción desde el
+2026-12-09 a las 08:09, y sus dos plantillas y las tres de la etapa 6, que
+mandó Claude, las aprobó Meta el mismo día como Utilidad (leído a las 07:38;
+§5 tiene su texto).
 - B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
   enciende `on`, ensayado antes contra los cuadres.
 - B5.3 está hecho.
@@ -217,9 +220,9 @@ las mandó Claude a Meta el 2026-12-09 y están en revisión (§5 tiene su texto
   con su relectura): tocaban la pasada de los avisos y los guardados de
   trabajos y stock, y se aplicaron fuera del horario del taller.
 - B6.3 está hecho. «Puede retirarla» (B6.1) y los recordatorios (B6.2)
-  están en la base desde el 2026-12-09 a las 07:23: salen apenas Meta
-  apruebe sus plantillas, y los recordatorios siguen en sombra hasta la
-  revisión del 2026-12-14.
+  están en la base desde el 2026-12-09 a las 07:23. Con sus plantillas
+  aprobadas ese mismo día, «Puede retirarla» sale sola; los recordatorios
+  siguen en sombra hasta la revisión del 2026-12-14.
 - Después de B6.4 queda la semana en sombra y, con su revisión del
   2026-12-14, encender lo que la sombra apruebe.
 - Publicados el 2026-12-09, una versión por bloque: B3.4 con B4.1 en la
@@ -680,6 +683,41 @@ las mandó Claude a Meta el 2026-12-09 y están en revisión (§5 tiene su texto
   - volver atrás: `rollback_20261207190000_invoice_status_one_name.sql`
     (devuelve el disparador viejo tal como estaba; los nombres canónicos se
     quedan, porque eran equivalentes).
+- 2026-12-09 · B3.3, pedir o contar un cambio, en la base y en las funciones
+  (08:09 de Chile, antes de abrir el taller); la app sale en la 1.0.92:
+  - `20261209130000_job_change_requests.sql`:
+    - `request_mechanic_job_change_v1(job, 'approval'|'notice', texto,
+      clave)`: lo pide una persona y sale en el momento, sin el horario de
+      los avisos solos. Guarda lo escrito, lo que sube, el total, lo aprobado
+      y las líneas por aprobar con su versión en `workshop_customer_notices
+      .details`, una fila por vez (`occurrence`). La misma clave es un solo
+      mensaje. Lo que no sale vuelve con su motivo (`job_closed`,
+      `no_description`, `description_too_long`, `no_customer`, `no_mobile`,
+      `no_approval`, `no_increase`, `template_not_approved`, `send_failed`);
+      sin la plantilla aprobada el pedido queda anotado sin salir, para
+      registrar el sí a mano;
+    - «Notificar» anota el sí como autorización del taller, con el aviso de
+      prueba (`register_mechanic_job_approval_internal`, scope `change`);
+    - «Sí, háganlo» anota el sí al cambio con el total que vio el cliente
+      (`whatsapp_button`); «No, gracias» deja no aceptadas las líneas nuevas
+      tal como estaban al pedir, y una que alguien cambió después se queda
+      por aprobar (`kept` en la respuesta). Las dos responden en el chat
+      (`change_approved`, `change_declined`);
+    - `mechanic_job_change_context_v1(job)`: el saludo y la bici como los
+      escribe la plantilla (la vista previa de la barra es el mensaje que
+      sale), el último camino con ese cliente (el botón lleno), el pedido que
+      espera respuesta y por qué no saldría;
+    - la revisión de Claude nombra los dos avisos;
+  - `whatsapp-send` y `whatsapp-deliver` con `whatsapp_job_action_buttons.ts`:
+    «Sí, háganlo» y «No, gracias» llevan su clave de un solo uso;
+  - pruebas en la forma de producción: `job_change_requests.sql` 46 de 46,
+    y sin cambios las del presupuesto en dos toques, las respuestas de las
+    tarjetas, el toque repetido, el sí a un cambio, las líneas, las
+    aprobaciones y sus caminos, los avisos (con B6), la revisión de Claude,
+    el acceso a mensajería y el presupuesto de un solo sentido; Deno 1.006;
+  - volver atrás: la app sin los botones y después
+    `rollback_20261209130000_job_change_requests.sql` (las seis funciones
+    como estaban; la columna y los tipos se quedan).
 - 2026-12-09 · B6.1 «Puede retirarla» y B6.2 los recordatorios, en la base
   (07:23 y 07:34 de Chile, antes de abrir el taller):
   - `20261209100000_workshop_notices_released_and_reminders.sql`:
@@ -721,7 +759,9 @@ las mandó Claude a Meta el 2026-12-09 y están en revisión (§5 tiene su texto
 
 ## 5. Decisiones del dueño que faltan
 
-- **Las cinco plantillas, en Meta desde el 2026-12-09.** Las crea Claude
+- **Las cinco plantillas, aprobadas por Meta el 2026-12-09** (mandadas entre
+  las 06:40 y las 07:10, `APPROVED` y `UTILITY` en `whatsapp_template_reviews`
+  a las 07:38: menos de una hora). Las crea Claude
   (corrige el «no se mandan sin su palabra» del 2026-12-07; dueño,
   2026-12-09: «porque conchatumadre? tu tienes que hacer todo»). Las cinco
   son Utilidad, en español de Chile, con el pie «Viñabike · Taller de
