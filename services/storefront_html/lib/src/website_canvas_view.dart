@@ -413,7 +413,10 @@ class CanvasLayersView extends StatelessComponent {
           attributes: {'style': style.join(';')},
           children: [
             for (var index = 0; index < lines.length; index++) ...[
-              if (index > 0) br(),
+              // A space before the break, which the line's end swallows on
+              // screen: without it a reader joined the lines into one word,
+              // «BICICLETASPARA NIÑOS», «NEUMÁTICOSMAXXIS» (R-42, 2026-12-09).
+              if (index > 0) ...[.text(' '), br()],
               .text(lines[index]),
             ],
           ],

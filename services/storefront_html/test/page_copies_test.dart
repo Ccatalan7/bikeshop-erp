@@ -374,4 +374,28 @@ void main() {
       expect(key('brand=a&q=camara', catalog: true), isNull);
     });
   });
+
+  // R-42 (2026-12-09): nothing in the database moves when a slide's end
+  // passes, so a page that names the moment its dates change is kept only
+  // until then, and that moment never reaches the visitor.
+  test('a page kept until its dates change it, without telling the visitor',
+      () async {
+    build.headers = {pageValidUntilHeader: '2026-11-28T08:10:00.000Z'};
+    final first = await copies.answer('/', build: build.call);
+    expect(await first.readAsString(), 'página 1');
+    expect(first.headers.keys, isNot(contains(pageValidUntilHeader)));
+
+    clock.pass(const Duration(minutes: 9, seconds: 59));
+    final kept = await copies.answer('/', build: build.call);
+    expect(await kept.readAsString(), 'página 1');
+    expect(kept.headers.keys, isNot(contains(pageValidUntilHeader)));
+
+    clock.pass(const Duration(seconds: 1));
+    expect(await body('/'), 'página 2');
+    expect(build.built, 2);
+
+    // Not kept (an ad's click id): built, and still without the header.
+    final unkept = await copies.answer('/', build: build.call, store: false);
+    expect(unkept.headers.keys, isNot(contains(pageValidUntilHeader)));
+  });
 }

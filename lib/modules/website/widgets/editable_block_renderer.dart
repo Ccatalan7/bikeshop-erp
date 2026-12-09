@@ -14,6 +14,7 @@ import '../models/website_block_geometry.dart';
 import '../models/website_block_type.dart';
 import '../models/website_canvas_manipulation.dart';
 import '../models/website_responsive_authoring.dart';
+import '../models/website_schedule.dart';
 import 'website_block_content_presenters.dart';
 import 'website_block_renderer.dart';
 import 'website_editor_chrome_geometry.dart';
@@ -24,6 +25,7 @@ import 'website_inline_field_binding.dart';
 import 'website_media_picker.dart';
 import '../services/website_service.dart';
 import '../../../shared/models/product.dart';
+import 'website_editor_dates_badge.dart';
 import 'website_editor_host_theme.dart';
 
 WebsiteEditorRemoteWriteAuthority? _canvasRemoteWriteAuthority({
@@ -408,6 +410,13 @@ class _EditableBlockWrapperState extends State<_EditableBlockWrapper> {
     final usesPane =
         WebsiteEditorChromeScope.maybeOf(context)?.usesPane ?? true;
     final showsPointerBlockChrome = widget.isSelected && usesPane;
+    // R-42: the site leaves a block out of its dates; the canvas keeps it,
+    // veiled and named, so it can be found and given new dates.
+    final datesLabel = websiteBlockScheduleHiddenLabel(
+      widget.blockType,
+      widget.data,
+      DateTime.now(),
+    );
 
     // Build the editable content based on block type
     Widget blockContent = _buildEditableBlock(context);
@@ -454,8 +463,9 @@ class _EditableBlockWrapperState extends State<_EditableBlockWrapper> {
                 : blockContent,
           ),
 
-          // Hidden overlay (instead of Opacity around the whole subtree)
-          if (!widget.isVisible)
+          // Hidden overlay (instead of Opacity around the whole subtree);
+          // a block out of its dates is veiled the same way (R-42).
+          if (!widget.isVisible || datesLabel != null)
             Positioned.fill(
               child: IgnorePointer(
                 child: Container(
@@ -502,6 +512,21 @@ class _EditableBlockWrapperState extends State<_EditableBlockWrapper> {
                       style: TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   ],
+                ),
+              ),
+            ),
+
+          // Out of its dates: what the site does with it, and until when.
+          if (widget.isVisible && datesLabel != null)
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: WebsiteEditorDatesBadge(
+                  key: ValueKey('website-block-dates-${widget.blockId}'),
+                  label: datesLabel,
                 ),
               ),
             ),

@@ -118,6 +118,10 @@ Handler storefrontHandler({
   /// here, and a kept page is handed to anyone. Without it every page is
   /// built as it is asked.
   MachineTurns? machines,
+
+  /// The clock the pages read the blocks' dates against (R-42); a test
+  /// sets its own.
+  DateTime Function() clock = DateTime.now,
 }) {
   final fonts = orderSummaryFonts ?? OrderSummaryFonts.forConfig(config);
   return (Request request) async {
@@ -259,6 +263,7 @@ Handler storefrontHandler({
       path: path,
       hidden: hidden,
       flutterShell: flutterShell,
+      now: clock(),
       draft: draft,
       showsHidden: draft && draftShowsHidden,
     );
@@ -345,7 +350,7 @@ Handler storefrontHandler({
     Future<Response> build() => turns == null ? page() : turns.run(page);
     try {
       return keeps == null || kept == null
-          ? await build()
+          ? withoutPageValidUntil(await build())
           : await keeps.answer(
               kept.key,
               store: kept.store,
@@ -477,11 +482,15 @@ class _Route {
     required this.path,
     required this.hidden,
     required this.flutterShell,
+    required this.now,
     this.draft = false,
     this.showsHidden = false,
   });
 
   final StorefrontConfig config;
+
+  /// When this visit is served ([PageContext.now]).
+  final DateTime now;
   final PublicReads reads;
   final Request request;
   final String path;
@@ -496,6 +505,16 @@ class _Route {
   final _watch = Stopwatch()..start();
 
   Uri get _uri => request.requestedUri;
+
+  /// [response] marked with the moment its blocks' dates change it
+  /// ([pageValidUntilHeader]): a kept copy of it is built again then, not
+  /// when the half hour of [PageCopies.keptFor] runs out (R-42).
+  Response _validUntil(Response response, DateTime? change) =>
+      change == null || draft
+      ? response
+      : response.change(
+          headers: {pageValidUntilHeader: change.toUtc().toIso8601String()},
+        );
 
   PageContext _context(ShellReads read) => PageContext(
     shell: StorefrontShell.fromJson(
@@ -513,6 +532,7 @@ class _Route {
     showsHidden: showsHidden,
     // The editor's draft asks its own origin.
     searchOrigin: draft || hidden ? '' : config.searchOrigin,
+    now: now,
   );
 
   /// `/productos` or a category, with the visitor's search and filters.
@@ -814,11 +834,14 @@ class _Route {
         return fallback;
       }
     }
-    final response = await _render(
-      policyPageDocument(model),
-      status: model.available ? 200 : 404,
-      indexable: model.meta.indexable,
-      dataMs: _watch.elapsedMilliseconds,
+    final response = _validUntil(
+      await _render(
+        policyPageDocument(model),
+        status: model.available ? 200 : 404,
+        indexable: model.meta.indexable,
+        dataMs: _watch.elapsedMilliseconds,
+      ),
+      model.scheduleChange,
     );
     if (model.uncoveredTypes.isEmpty) return response;
     return response.change(
@@ -1242,10 +1265,13 @@ class _Route {
         case final fallback?) {
       return fallback;
     }
-    final response = await _render(
-      homePageDocument(model),
-      indexable: model.meta.indexable,
-      dataMs: _watch.elapsedMilliseconds,
+    final response = _validUntil(
+      await _render(
+        homePageDocument(model),
+        indexable: model.meta.indexable,
+        dataMs: _watch.elapsedMilliseconds,
+      ),
+      model.scheduleChange,
     );
     if (model.uncoveredTypes.isEmpty) return response;
     return response.change(
@@ -1347,10 +1373,13 @@ class _Route {
         return fallback;
       }
     }
-    final response = await _render(
-      editorPageDocument(model),
-      indexable: model.meta.indexable,
-      dataMs: _watch.elapsedMilliseconds,
+    final response = _validUntil(
+      await _render(
+        editorPageDocument(model),
+        indexable: model.meta.indexable,
+        dataMs: _watch.elapsedMilliseconds,
+      ),
+      model.scheduleChange,
     );
     if (model.uncoveredTypes.isEmpty) return response;
     return response.change(

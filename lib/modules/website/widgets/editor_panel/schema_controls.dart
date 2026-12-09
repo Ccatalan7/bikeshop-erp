@@ -116,6 +116,26 @@ class _RepeaterDragHandle extends StatelessWidget {
 /// nested collections, and so on). Rendering every item form at once makes the
 /// inspector impossible to scan, so this control keeps the collection overview
 /// visible while editing exactly one item at a time.
+/// A note a family puts on one item of its collection: a glyph on its chip
+/// and a line under its name. The Carousel marks a slide out of its dates
+/// (R-42): «Terminó · mar 8 dic, 23:59», the chip quieter because the site
+/// does not show it.
+class _RepeaterItemMark {
+  const _RepeaterItemMark({
+    required this.label,
+    required this.icon,
+    required this.color,
+    this.offSite = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  /// The site does not show the item now.
+  final bool offSite;
+}
+
 class _SchemaRepeaterEditor extends StatefulWidget {
   const _SchemaRepeaterEditor({
     required this.field,
@@ -127,6 +147,7 @@ class _SchemaRepeaterEditor extends StatefulWidget {
     this.onSelectedIndexChanged,
     this.itemSeed,
     this.attribution,
+    this.itemMark,
   });
 
   final WebsiteBlockFieldSchema field;
@@ -151,6 +172,10 @@ class _SchemaRepeaterEditor extends StatefulWidget {
   /// business content of "add" does not change by adopting this owner.
   final Map<String, dynamic> Function()? itemSeed;
   final Widget? attribution;
+
+  /// What the family says of one item, if anything ([_RepeaterItemMark]).
+  final _RepeaterItemMark? Function(BuildContext, Map<String, dynamic>)?
+      itemMark;
 
   @override
   State<_SchemaRepeaterEditor> createState() => _SchemaRepeaterEditorState();
@@ -259,6 +284,9 @@ class _SchemaRepeaterEditorState extends State<_SchemaRepeaterEditor> {
         widget.field.maxItems == null || items.length < widget.field.maxItems!;
     final safeIndex =
         items.isEmpty ? 0 : _selectedIndex.clamp(0, items.length - 1).toInt();
+    final marks = [
+      for (final item in items) widget.itemMark?.call(context, item),
+    ];
     // The inspector's own graphite scheme, resolved by
     // `WebsiteEditorInspectorTheme` above this subtree. Consuming it here is
     // what keeps O-05 dark end to end without this control owning a second
@@ -410,22 +438,39 @@ class _SchemaRepeaterEditorState extends State<_SchemaRepeaterEditor> {
                                     size: minTarget,
                                   ),
                                   Flexible(
-                                    child: Text(
-                                      '${index + 1}  '
-                                      '${_itemTitle(items[index], index)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: selected
-                                            ? scheme.onSurface
-                                            : scheme.onSurfaceVariant,
-                                        fontSize: 11.5,
-                                        fontWeight: selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
+                                    child: Opacity(
+                                      opacity: marks[index]?.offSite == true
+                                          ? 0.62
+                                          : 1,
+                                      child: Text(
+                                        '${index + 1}  '
+                                        '${_itemTitle(items[index], index)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: selected
+                                              ? scheme.onSurface
+                                              : scheme.onSurfaceVariant,
+                                          fontSize: 11.5,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                        ),
                                       ),
                                     ),
                                   ),
+                                  if (marks[index] case final mark?) ...[
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      mark.icon,
+                                      key: ValueKey(
+                                        'website-repeater-mark-$index',
+                                      ),
+                                      size: 14,
+                                      color: mark.color,
+                                      semanticLabel: mark.label,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -537,6 +582,35 @@ class _SchemaRepeaterEditorState extends State<_SchemaRepeaterEditor> {
                     ),
                   ],
                 ),
+                if (marks.isNotEmpty)
+                  if (marks[safeIndex] case final mark?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: mark.color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              mark.label,
+                              key: const ValueKey('website-repeater-item-mark'),
+                              style: TextStyle(
+                                color: mark.color,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 const Divider(height: 14, color: Colors.white10),
                 widget.itemBuilder(
                   context,

@@ -26,6 +26,7 @@ import '../models/website_responsive_authoring.dart';
 import '../models/website_block_capabilities.dart';
 import '../models/website_block_geometry.dart';
 import '../models/website_block_public_visibility.dart';
+import '../models/website_schedule.dart';
 import '../models/website_block_registry.dart';
 import '../models/website_block_type.dart';
 import '../models/website_canvas_alignment.dart';
@@ -103,6 +104,7 @@ part 'editor_panel/style_controls.dart';
 part 'editor_panel/catalog_section_controls.dart';
 part 'editor_panel/product_page_controls.dart';
 part 'editor_panel/sections_outline.dart';
+part 'editor_panel/schedule_controls.dart';
 
 /// Opens «Versiones guardadas» from outside the pane — the «Ajustes del
 /// sitio» index — with the same session guards as the pane's own button.

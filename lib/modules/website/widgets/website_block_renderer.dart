@@ -35,6 +35,8 @@ import '../models/website_block_type.dart';
 import '../models/website_action.dart';
 import '../models/website_canvas_responsive_document.dart';
 import '../models/website_responsive_authoring.dart';
+import '../models/website_schedule.dart';
+import 'website_editor_dates_badge.dart';
 import 'website_action_button.dart';
 import 'deferred_canvas_block.dart';
 import 'premium_product_card.dart';
@@ -2514,6 +2516,27 @@ class _WebsiteCarouselBlockContentState
                     child: Center(child: _buildNextArrow()),
                   ),
                 ],
+                // Only the editor keeps a slide out of its dates (R-42): it
+                // says so on the slide, above the controls and clear of the
+                // header that floats over the home's first block.
+                if (widget.editBinding != null)
+                  if (websiteScheduleHiddenLabel(
+                    WebsiteSchedule.of(_slides[_currentIndex]),
+                    DateTime.now(),
+                  )
+                      case final label?)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: isPhone ? 72 : 76,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: WebsiteEditorDatesBadge(
+                          key: const ValueKey('website-slide-dates-badge'),
+                          label: label,
+                        ),
+                      ),
+                    ),
               ],
             ),
           ),

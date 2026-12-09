@@ -20,6 +20,7 @@ Component homePageDocument(HomePageModel model) {
     thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
     draft: model.draft,
     tenantId: model.page.tenantId,
+    now: model.page.now,
   );
   final drawn = windowPageBlocks(model.blocks, render, draft: model.draft);
   return sitePage(

@@ -282,19 +282,24 @@ class _BlockSectionsList extends StatelessWidget {
         final hidden = block['is_visible'] == false;
         final label = _outlineBlockLabel(type);
         final subtitle = _outlineBlockSubtitle(block, label: label);
+        // What its dates say (R-42), when «Visible» does not say it first.
+        final dates = hidden ? null : _outlineDatesNote(type, block);
         return _SectionRow(
           key: ValueKey('website-sections-row-$id'),
           icon: _outlineBlockIcon(type),
           label: label,
           subtitle: subtitle,
-          note: hidden ? 'oculta' : null,
-          noteTone: hidden ? _SectionNoteTone.warning : _SectionNoteTone.plain,
-          hidden: hidden,
+          note: hidden ? 'oculta' : dates?.text,
+          noteTone: hidden
+              ? _SectionNoteTone.warning
+              : dates?.tone ?? _SectionNoteTone.plain,
+          hidden: hidden || (dates?.offSite ?? false),
           selected: selected == id,
           semanticsLabel: [
             'Sección $label',
             if (subtitle != null) subtitle,
             if (hidden) 'oculta en la página',
+            if (dates != null) dates.spoken,
           ].join(', '),
           onTap: () => provider.selectBlockFromOutline(id),
           leading: ReorderableDragStartListener(
@@ -936,4 +941,85 @@ String? _outlineBlockSubtitle(
     }
   }
   return null;
+}
+
+/// What a section's dates say in the list (R-42, 2026-12-09): «terminó
+/// 8 dic», «desde 14 dic», «hasta 24 dic»; for a carousel, how many of its
+/// slides ended or wait their start. `offSite` when the site does not show
+/// the section now. `null` when no date says anything.
+({String text, String spoken, _SectionNoteTone tone, bool offSite})?
+    _outlineDatesNote(String type, Map<String, dynamic> block) {
+  final raw = block['block_data'];
+  final data = raw is Map ? raw : const <String, dynamic>{};
+  final now = DateTime.now();
+  String day(DateTime instant) => websiteScheduleShortDay(instant, now: now);
+
+  final schedule = WebsiteSchedule.of(data);
+  if (schedule.neverShows) {
+    return (
+      text: 'fechas sin cruce',
+      spoken: 'no se muestra: sus fechas no se cruzan',
+      tone: _SectionNoteTone.warning,
+      offSite: true,
+    );
+  }
+  switch (schedule.stateAt(now)) {
+    case WebsiteScheduleState.ended:
+      final text = 'terminó ${day(schedule.until!)}';
+      return (
+        text: text,
+        spoken: 'no se muestra: $text',
+        tone: _SectionNoteTone.warning,
+        offSite: true,
+      );
+    case WebsiteScheduleState.upcoming:
+      final text = 'desde ${day(schedule.from!)}';
+      return (
+        text: text,
+        spoken: 'todavía no se muestra: $text',
+        tone: _SectionNoteTone.catalog,
+        offSite: true,
+      );
+    case WebsiteScheduleState.live when schedule.until != null:
+      final text = 'hasta ${day(schedule.until!)}';
+      return (
+        text: text,
+        spoken: text,
+        tone: _SectionNoteTone.plain,
+        offSite: false,
+      );
+    case WebsiteScheduleState.live || WebsiteScheduleState.always:
+      break;
+  }
+  if (type != 'carousel') return null;
+  var ended = 0;
+  var waiting = 0;
+  final slides = websiteCarouselStoredSlides(data);
+  for (final slide in slides) {
+    switch (WebsiteSchedule.of(slide).stateAt(now)) {
+      case WebsiteScheduleState.ended:
+        ended++;
+      case WebsiteScheduleState.upcoming:
+        waiting++;
+      case WebsiteScheduleState.live || WebsiteScheduleState.always:
+        break;
+    }
+  }
+  if (ended == 0 && waiting == 0) return null;
+  final none = !websiteCarouselShowsAnySlide(data, now);
+  final parts = [
+    if (ended > 0) ended == 1 ? '1 terminó' : '$ended terminaron',
+    if (waiting > 0) waiting == 1 ? '1 programada' : '$waiting programadas',
+  ];
+  final text = parts.join(' · ');
+  return (
+    text: text,
+    spoken: none
+        ? 'no se muestra: ninguna diapositiva en sus fechas'
+        : 'diapositivas: $text',
+    tone: ended > 0 || none
+        ? _SectionNoteTone.warning
+        : _SectionNoteTone.catalog,
+    offSite: none,
+  );
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'website_responsive_authoring.dart';
+import 'website_schedule.dart';
 
 const websitePublicBreakpoints = <String>[
   'desktop',
@@ -98,17 +99,37 @@ Map<String, dynamic> updatedWebsiteBlockVisibility(
   };
 }
 
+/// Whether a visitor at [width] sees [block] at [now] (the clock when
+/// omitted): «Visible», the dates of the block and of its slides
+/// ([websiteBlockScheduleShows]) and its visibility for that viewport.
 bool isWebsiteBlockVisibleAtLogicalWidth(
   Map<String, dynamic> block,
-  double width,
-) {
+  double width, {
+  DateTime? now,
+}) {
   if (block['is_visible'] == false) return false;
   final rawData = block['block_data'];
   final blockData = rawData is Map
       ? rawData.map((key, value) => MapEntry(key.toString(), value))
       : const <String, dynamic>{};
   final viewport = websitePublicViewportForBlockDataWidth(blockData, width);
-  return isWebsiteBlockVisibleAtPublicBreakpoint(block, viewport.wireName);
+  return isWebsiteBlockVisibleAtPublicBreakpoint(
+    block,
+    viewport.wireName,
+    now: now,
+  );
+}
+
+/// Whether [block]'s dates, and its slides' for a carousel, let the site
+/// show it at [now] (the clock when omitted).
+bool isWebsiteBlockScheduledAt(Map<String, dynamic> block, {DateTime? now}) {
+  final data = block['block_data'];
+  if (data is! Map) return true;
+  return websiteBlockScheduleShows(
+    block['block_type']?.toString(),
+    data,
+    now ?? DateTime.now(),
+  );
 }
 
 Map<String, bool> normalizeWebsiteBlockPublicVisibility(dynamic raw) {
@@ -144,9 +165,11 @@ Map<String, bool> normalizeWebsiteBlockPublicVisibility(dynamic raw) {
 }
 
 bool isWebsiteBlockVisibleOnAnyPublicBreakpoint(
-  Map<String, dynamic> block,
-) {
+  Map<String, dynamic> block, {
+  DateTime? now,
+}) {
   if (block['is_visible'] == false) return false;
+  if (!isWebsiteBlockScheduledAt(block, now: now)) return false;
   final blockData = block['block_data'];
   final visibility = normalizeWebsiteBlockPublicVisibility(
     blockData is Map ? blockData['visibility'] : null,
@@ -156,9 +179,11 @@ bool isWebsiteBlockVisibleOnAnyPublicBreakpoint(
 
 bool isWebsiteBlockVisibleAtPublicBreakpoint(
   Map<String, dynamic> block,
-  String breakpoint,
-) {
+  String breakpoint, {
+  DateTime? now,
+}) {
   if (block['is_visible'] == false) return false;
+  if (!isWebsiteBlockScheduledAt(block, now: now)) return false;
   final blockData = block['block_data'];
   final visibility = normalizeWebsiteBlockPublicVisibility(
     blockData is Map ? blockData['visibility'] : null,

@@ -33,6 +33,12 @@ const _draftCss = '''
 [data-hidden]::after{content:"Oculto";position:absolute;top:var(--vb-badge,8px);left:8px;z-index:4;padding:4px 8px;border-radius:4px;
   background:#424242;color:#fff;font:500 12px/16px system-ui,-apple-system,sans-serif;pointer-events:none}
 [data-hidden="aqui"]::after{content:"Oculto en este tamaño"}
+/* Out of its dates (R-42): the block, or a slide of a carousel, named with
+   when it ends or starts; amber, as the editor's panel marks it. */
+[data-hidden="fechas"]::after{content:attr(data-hidden-label);background:#F5B800;color:#1B1300;font-weight:700}
+.car-when{position:absolute;top:var(--vb-badge,12px);left:12px;z-index:6;padding:5px 10px;border-radius:6px;
+  background:#F5B800;color:#1B1300;font:700 12px/16px system-ui,-apple-system,sans-serif;pointer-events:none;
+  box-shadow:0 2px 8px rgb(0 0 0 / .25)}
 /* A text or a button whose `{precio}` the catalog cannot give today: the
    store does not show it, the draft keeps its box and says why. */
 .cl.unpriced{display:flex;align-items:center;justify-content:center;overflow:hidden;
@@ -333,8 +339,11 @@ const _draftScript = r'''
     var head = document.querySelector('header.top.over,header.top.over-b');
     var headHeight = head && getComputedStyle(head).position === 'fixed'
       ? head.offsetHeight : 0;
-    [].forEach.call(document.querySelectorAll('[data-hidden]'), function (b) {
-      if (!b.getClientRects().length) return;
+    // A slide out of its dates (`.car-when`, R-42) names itself the same
+    // way: the variable is set on its block and inherited.
+    [].forEach.call(document.querySelectorAll('[data-hidden],.car-when'), function (el) {
+      var b = el.classList.contains('car-when') ? el.closest('.blk') : el;
+      if (!b || !b.getClientRects().length) return;
       var top = b.getBoundingClientRect().top + scrollY;
       b.style.setProperty('--vb-badge', Math.max(8, headHeight - top + 8) + 'px');
     });

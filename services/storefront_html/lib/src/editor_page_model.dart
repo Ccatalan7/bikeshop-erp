@@ -1,4 +1,5 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
+import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
@@ -36,6 +37,7 @@ class EditorPageModel {
     required this.thumbnails,
     this.guide,
     this.openingCount = 0,
+    this.scheduleChange,
   });
 
   /// [guides] are the published guides (`PublicReads.guides`) and
@@ -167,6 +169,7 @@ class EditorPageModel {
       rows: rows,
       bands: homeBands,
       sectionSpacing: theme.sectionSpacing,
+      now: page.now,
       draft: page.showsHidden,
     );
     // A guide that starts with carousels opens with them, under the header
@@ -234,10 +237,17 @@ class EditorPageModel {
       prices: reads.prices,
       brandRows: reads.brandRows,
       thumbnails: reads.thumbnails,
+      scheduleChange: draft
+          ? null
+          : websiteBlocksNextScheduleChange(rows, page.now),
     );
   }
 
   final PageContext page;
+
+  /// When the page's blocks or slides next enter or leave the site by their
+  /// dates (R-42): the page built now stops being right then.
+  final DateTime? scheduleChange;
 
   /// What a guide's page draws around its blocks; null on any other page.
   final GuideChrome? guide;

@@ -120,9 +120,14 @@ class PageContext {
     this.draft = false,
     this.showsHidden = false,
     this.searchOrigin = '',
+    required this.now,
   });
 
   final StorefrontShell shell;
+
+  /// The moment the visit is served at, once for the whole page: what the
+  /// blocks' and slides' dates are read against (R-42).
+  final DateTime now;
   final String tenantId;
   final String fallbackOrigin;
 

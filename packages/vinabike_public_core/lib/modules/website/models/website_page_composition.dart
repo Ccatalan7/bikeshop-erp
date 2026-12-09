@@ -5,6 +5,7 @@ import 'website_block_base_definitions.dart';
 import 'website_block_type.dart';
 import 'website_responsive_authoring.dart';
 import 'website_responsive_projection.dart';
+import 'website_schedule.dart';
 import 'website_section_tone.dart';
 
 /// Explicit presentation mode for one website page composition.
@@ -177,11 +178,13 @@ class WebsitePageComposition {
   static List<WebsitePageCompositionBlock> projectPubliclyReachableBlocks(
     Iterable<Map<String, dynamic>> blocks, {
     double sectionSpacing = defaultSectionSpacing,
+    DateTime? now,
   }) {
+    final at = now ?? DateTime.now();
     final reachable = blocks.where(
       (block) => websitePublicBreakpoints.any(
         (breakpoint) =>
-            isWebsiteBlockVisibleAtPublicBreakpoint(block, breakpoint),
+            isWebsiteBlockVisibleAtPublicBreakpoint(block, breakpoint, now: at),
       ),
     );
     return WebsitePageComposition.project(
@@ -192,13 +195,17 @@ class WebsitePageComposition {
     ).blocks;
   }
 
+  /// [now] decides the blocks' dates (`schedule`, R-42) in public and
+  /// preview; the clock when omitted. Edit keeps every block.
   factory WebsitePageComposition.project({
     required Iterable<Map<String, dynamic>> blocks,
     required WebsitePageCompositionMode mode,
     required String breakpoint,
     double? logicalWidth,
     double sectionSpacing = defaultSectionSpacing,
+    DateTime? now,
   }) {
+    final at = now ?? DateTime.now();
     final normalizedBreakpoint = breakpoint.trim().toLowerCase();
     if (!websitePublicBreakpoints.contains(normalizedBreakpoint)) {
       throw ArgumentError.value(
@@ -222,23 +229,40 @@ class WebsitePageComposition {
 
     var sourceIndex = 0;
     for (final inputBlock in blocks) {
-      final copiedBlock = _deepCopyStringMap(inputBlock);
+      var copiedBlock = _deepCopyStringMap(inputBlock);
       final copiedDataValue = copiedBlock['block_data'];
-      final copiedData = copiedDataValue is Map<String, dynamic>
+      var copiedData = copiedDataValue is Map<String, dynamic>
           ? copiedDataValue
           : const <String, dynamic>{};
 
       final shouldInclude =
           mode == WebsitePageCompositionMode.edit ||
           (logicalWidth != null
-              ? isWebsiteBlockVisibleAtLogicalWidth(copiedBlock, logicalWidth)
+              ? isWebsiteBlockVisibleAtLogicalWidth(
+                  copiedBlock,
+                  logicalWidth,
+                  now: at,
+                )
               : isWebsiteBlockVisibleAtPublicBreakpoint(
                   copiedBlock,
                   normalizedBreakpoint,
+                  now: at,
                 ));
 
       if (shouldInclude) {
         final rawType = (copiedBlock['block_type'] ?? '').toString().trim();
+        // Public and preview draw a carousel without the slides out of
+        // their dates; edit keeps them, marked, to be picked and changed.
+        if (mode != WebsitePageCompositionMode.edit) {
+          final shown = websitePublicBlockData(rawType, copiedData, at);
+          if (!identical(shown, copiedData)) {
+            copiedData = _deepCopyStringMap(shown);
+            copiedBlock = Map<String, dynamic>.unmodifiable({
+              ...copiedBlock,
+              'block_data': copiedData,
+            });
+          }
+        }
         final type = _tryParseWebsiteBlockType(rawType);
         final profile = WebsitePageBlockGeometryProfile.forType(type);
         final layoutData = logicalWidth == null

@@ -44,7 +44,8 @@ class BlockRenderContext {
     this.thumbnails = const {},
     this.draft = false,
     this.tenantId,
-  });
+    DateTime? now,
+  }) : now = now ?? DateTime.now();
 
   final StorefrontShell shell;
   final WebsiteThemeRoles theme;
@@ -69,6 +70,10 @@ class BlockRenderContext {
   /// The editor's draft ([PageContext.draft]): its texts say which field
   /// they draw ([editText]).
   final bool draft;
+
+  /// The moment the page is drawn at ([PageContext.now]): what a slide's
+  /// dates are read against (R-42).
+  final DateTime now;
 
   /// The shop the page belongs to, when the page knows it: a block that
   /// shows the shop's own logo falls back to the bundled one by it
@@ -213,7 +218,12 @@ Component composedBlock(
       if (draft) 'data-block-label': draftBlockName(composed),
       if (draft)
         if (composed.hidden case final hidden?)
-          'data-hidden': hidden == DraftHidden.here ? 'aqui' : '',
+          'data-hidden': switch (hidden) {
+            DraftHidden.here => 'aqui',
+            DraftHidden.dates => 'fechas',
+            DraftHidden.everywhere => '',
+          },
+      if (draft) 'data-hidden-label': ?composed.hiddenLabel,
       if (composed.bands case final bands?) 'data-bands': bands.join(' '),
       if (style.isNotEmpty) 'style': style.join(';'),
     },

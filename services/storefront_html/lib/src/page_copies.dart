@@ -3,6 +3,20 @@ import 'dart:typed_data';
 
 import 'package:shelf/shelf.dart';
 
+/// The header a page is built with when its blocks' or slides' dates
+/// change it at a known moment (R-42, 2026-12-09): its kept copy stands
+/// until then. Nothing in the database moves when a date passes, so the
+/// [PageCopies] stamp alone kept a slide past its end for up to
+/// [PageCopies.keptFor]. It is the server's own: the visitor never gets it
+/// (it would tell a campaign's date before the campaign).
+const pageValidUntilHeader = 'x-storefront-valid-until';
+
+/// [response] without [pageValidUntilHeader].
+Response withoutPageValidUntil(Response response) =>
+    response.headers.containsKey(pageValidUntilHeader)
+    ? response.change(headers: {pageValidUntilHeader: null})
+    : response;
+
 /// The public pages this server already built, kept for as long as nothing
 /// they show has changed.
 ///
@@ -107,27 +121,29 @@ class PageCopies {
           confirmed != null &&
           copy.stamp == _knownStamp &&
           now.difference(confirmed) < trustedWithoutAnswerFor &&
-          now.difference(copy.builtAt) < keptFor) {
+          now.difference(copy.builtAt) < keptFor &&
+          copy.standsAt(now)) {
         return copy.response(now, watch.elapsedMilliseconds);
       }
-      return build();
+      return withoutPageValidUntil(await build());
     }
     if (copy != null &&
         copy.stamp == stamp &&
-        now.difference(copy.builtAt) < keptFor) {
+        now.difference(copy.builtAt) < keptFor &&
+        copy.standsAt(now)) {
       // Asked for again: the last to go.
       _copies
         ..remove(key)
         ..[key] = copy;
       return copy.response(now, watch.elapsedMilliseconds);
     }
-    if (!store) return build();
+    if (!store) return withoutPageValidUntil(await build());
 
     final underWay = _building[key];
     if (underWay != null) {
       final built = await underWay;
       return built == null
-          ? build()
+          ? withoutPageValidUntil(await build())
           : built.response(_now(), watch.elapsedMilliseconds);
     }
     final done = Completer<_Copy?>();
@@ -136,14 +152,19 @@ class PageCopies {
       final response = await build();
       if (!_keepable(response)) {
         done.complete(null);
-        return response;
+        return withoutPageValidUntil(response);
       }
       final built = _Copy(
         status: response.statusCode,
-        headers: Map.of(response.headers)..remove('content-length'),
+        headers: Map.of(response.headers)
+          ..remove('content-length')
+          ..remove(pageValidUntilHeader),
         body: await _bytesOf(response),
         stamp: stamp,
         builtAt: _now(),
+        validUntil: DateTime.tryParse(
+          response.headers[pageValidUntilHeader] ?? '',
+        ),
       );
       _keep(key, built);
       done.complete(built);
@@ -226,6 +247,7 @@ class _Copy {
     required this.body,
     required this.stamp,
     required this.builtAt,
+    this.validUntil,
   });
 
   final int status;
@@ -233,6 +255,16 @@ class _Copy {
   final Uint8List body;
   final String stamp;
   final DateTime builtAt;
+
+  /// When what the page shows changes by its blocks' dates
+  /// ([pageValidUntilHeader]); `null` when no date changes it.
+  final DateTime? validUntil;
+
+  /// Whether the page still shows, at [now], what it showed when built.
+  bool standsAt(DateTime now) {
+    final until = validUntil;
+    return until == null || now.isBefore(until);
+  }
 
   /// What it takes in memory, near enough: its bytes, its key and headers.
   int size(String key) => body.length + key.length + 512;

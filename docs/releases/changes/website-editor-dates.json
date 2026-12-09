@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "id": "website-editor-dates",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Fechas en las diapositivas y secciones del sitio",
+  "summary": "En el editor del sitio, cada diapositiva y cada sección tiene «Cuándo se muestra»: con «Desde» y «Hasta», el sitio la muestra y la saca sola a esa hora de Chile.",
+  "items": [
+    "Cada diapositiva del carrusel y cada sección tienen «Desde» y «Hasta», en hora de Chile; sin «Hasta» no termina.",
+    "Lo que terminó o todavía no empieza no sale en vinabike.cl, y el editor lo deja marcado con su fecha para usarlo de nuevo.",
+    "La lista de secciones dice qué está programado y qué terminó, y el reloj junto al ojo de una sección abre sus fechas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/models/website_schedule.dart",
+      "sha256": "954a6d78b2832ba4dcf6b960248c5d8f2df747d08a2ea3fac1397433026dd022"
+    },
+    {
+      "path": "lib/modules/website/widgets/editable_block_renderer.dart",
+      "sha256": "61764876053a786d1741ca4cf4c3fa431fd22786a270963b6c42f2e32599018d"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/carousel_controls.dart",
+      "sha256": "82f63a8df09d264c5c3bd8319f04ccb7634bf03dab489c93ea97c68557069fc2"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/edit_block_tab.dart",
+      "sha256": "ec68ab79732b1f15f0a3a196e2dc363f1f2198be6eae31b6bf6672d147c86821"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/schedule_controls.dart",
+      "sha256": "2ad8e980433452e07ceca4ac72275abfe43eba02b0699bb76ff64ff5de036810"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/schema_controls.dart",
+      "sha256": "d450b99f8e0a4bfab01930e5f5b1e0e56c703c1a36dacbe54a767bee21d0bc63"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/sections_outline.dart",
+      "sha256": "9a34a7d612f4f85342409cabbddf939e8d79fb3a94b32eabc0ce91fa5086139e"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "f6ed46773b1a35f317506f3149e561d0fc3985df1389aca0807b0c8a47fe38f7"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_dates_badge.dart",
+      "sha256": "005ddc354f08ba9cf106398691fbc22dcef046db26fa435ed59b1aaa330360a3"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "a1fbc80676e0bcc746d385d5dbe5927118f8f8bd5f4289814b5b4ae5c4e89361"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_public_visibility.dart",
+      "sha256": "81572bab76d08d577af979feddb0c9e18789d63e556237b7c78133a5aa14e16e"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_page_composition.dart",
+      "sha256": "802946e12b7a25d6cee4f457c18d4793ba34c48024b14f5482827ce5d8a53c08"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart",
+      "sha256": "a4b2e84039d849508dc81b4c37a93bd098ed8a39c199691f0b7c075caa195601"
+    },
+    {
+      "path": "packages/vinabike_public_core/test/website_schedule_test.dart",
+      "sha256": "4b1547582725244676c284d3e6d17412a947a0a06860b9836665cf19cea6bd51"
+    },
+    {
+      "path": "services/storefront_html/lib/src/block_composition.dart",
+      "sha256": "705875ebbeb5aa020ee9870919788a2880fedb7ca66a6deeef3b42c1a2310d29"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_view.dart",
+      "sha256": "5e41cf0640c29cbcf670c0b5e3636406609572c37bb8441a7e6f7a7664db8822"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "df45bc7da62385fd35d409b84c4dc71ad105a723f2cd1e732c34dc2fddeadaad"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_view.dart",
+      "sha256": "4563b7e917e28a0d4a26b0a21362868c053973c1d64594a3a34519326d88906f"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_model.dart",
+      "sha256": "90e2c3fd77e0f07ac73812bcd2d741b2cc4da042668b4022e949ff417ed2efa9"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_view.dart",
+      "sha256": "a795904cc90b87b1a7c7c2d62b7a84f98e20090f1aac02600f7fb83f812e1c12"
+    },
+    {
+      "path": "services/storefront_html/lib/src/page_copies.dart",
+      "sha256": "66be82278cd70269927a0fe930237cfcfcee5574f9e37032cd18ae1492e1b6e7"
+    },
+    {
+      "path": "services/storefront_html/lib/src/policy_page_model.dart",
+      "sha256": "14dad24b88f11512b9d4afc72fcd8dae2f41be1aebdfbac518e560c2e2afe056"
+    },
+    {
+      "path": "services/storefront_html/lib/src/policy_page_view.dart",
+      "sha256": "f1f7df00decd8c4298afeec76d46383eddad1e5368d2e9d74fc121a92ad17955"
+    },
+    {
+      "path": "services/storefront_html/lib/src/site_layout.dart",
+      "sha256": "bca841390becad9546e6bfe78d7b8e341737042bc708e4e4f900c66b68d518a7"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "4dd30c6b151e29af7583be9ed31c04d1f86cbb1d7d00160c096e087a327a01ab"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_blocks_view.dart",
+      "sha256": "70f8c825338a4e8e6d8b72fc24452f8510f992fe585be0e7b2734b64a3ca8bec"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_canvas_view.dart",
+      "sha256": "f910d7477ce06b748bad150860a4619a50577fc1202ee6500040bfb60dee13b4"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_carousel_view.dart",
+      "sha256": "a9b09d3a9fdacad30f98ca0a851a711fa0ea97f2f3b76a3d09288713cb912d87"
+    },
+    {
+      "path": "services/storefront_html/test/page_copies_test.dart",
+      "sha256": "fea48e1e61db6e71e378a9aa8a089f0ddcbea8da62f33a255521aa29ed3cd784"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "53bba3d6f88e2ce51ac5de60aed397dcc93756fc5c10ede2ef2080a63288744f"
+    },
+    {
+      "path": "test/widgets/website_schedule_controls_test.dart",
+      "sha256": "adb32ee81bcb033e1a2fbc2f1037fb0636cabbd7ee0957ebd5989eb752188134"
+    }
+  ]
+}

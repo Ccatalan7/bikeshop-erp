@@ -1,5 +1,6 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
 import 'package:vinabike_public_core/modules/website/models/website_page_composition.dart';
+import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_page_structured_data.dart';
@@ -75,6 +76,7 @@ class PolicyPageModel {
     required this.navigation,
     required this.blocks,
     required this.theme,
+    this.scheduleChange,
   });
 
   factory PolicyPageModel.build({
@@ -117,6 +119,7 @@ class PolicyPageModel {
     // same set unless a block is hidden on one of them.
     final reachable = WebsitePageComposition.projectPubliclyReachableBlocks(
       rows,
+      now: page.now,
     ).map((block) => block.sourceBlock).toList(growable: false);
     final configuredSummary = (row?['meta_description'] ?? '')
         .toString()
@@ -187,12 +190,20 @@ class PolicyPageModel {
               rows: rows,
               bands: policyBands,
               sectionSpacing: theme.sectionSpacing,
+              now: page.now,
               draft: page.showsHidden,
             )
           : const [],
       theme: theme,
+      scheduleChange: page.draft
+          ? null
+          : websiteBlocksNextScheduleChange(rows, page.now),
     );
   }
+
+  /// When the page's blocks or slides next enter or leave the site by their
+  /// dates (R-42): the page built now stops being right then.
+  final DateTime? scheduleChange;
 
   final PageContext page;
   final PageMeta meta;

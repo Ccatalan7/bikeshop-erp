@@ -361,6 +361,14 @@ Required rules:
   mobile visibility values are all false is still absent from every public
   surface. It cannot contribute runtime text, static HTML, SEO eligibility, or
   sitemap freshness. Edit may keep it available for repair.
+- The same holds for dates (R-42, 2026-12-09): a block or a carousel slide
+  out of its `schedule` (`from`/`until`, `WebsiteSchedule`) is absent from
+  Preview and every public surface, and a carousel with no slide in its dates
+  is absent as a block. Edit keeps it veiled and named with its dates. Every
+  public reader decides through `WebsitePageComposition` and the public
+  visibility functions with one moment per page; a server that keeps built
+  pages expires them at the next date change (`x-storefront-valid-until`),
+  because a date passing changes nothing the database stamp watches.
 - A parity fix belongs in the shared renderer or shared value resolver, not in
   one campaign's stored data.
 - Every text field the schema offers «Formato» for (`supportsFormatting`) is

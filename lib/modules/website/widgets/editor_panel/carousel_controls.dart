@@ -199,6 +199,25 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
         minItems: 1,
       );
 
+  /// What a slide's dates say on its chip and under its name (R-42):
+  /// «Terminó · mar 8 dic, 23:59», «Desde lun 14 dic, 00:00» or «Hasta jue
+  /// 24 dic, 23:59»; nothing when it has none.
+  _RepeaterItemMark? _slideScheduleMark(
+    BuildContext context,
+    Map<String, dynamic> slide,
+  ) {
+    final schedule = WebsiteSchedule.of(slide);
+    final now = DateTime.now();
+    final label = websiteScheduleLabel(schedule, now);
+    if (label == null) return null;
+    return _RepeaterItemMark(
+      label: label,
+      icon: Icons.schedule_rounded,
+      color: _scheduleTone(context, schedule),
+      offSite: !schedule.showsAt(now),
+    );
+  }
+
   /// The content a new slide starts with.
   ///
   /// Adding a slide is now the shared collection operation, but the authored
@@ -262,9 +281,29 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
         (slideLayers is List && slideLayers.isNotEmpty);
     Object? workingActions = slide['actions'];
 
+    final schedule = WebsiteSchedule.of(slide);
+    final slideIdentity = slide['id'] ?? slideIndex;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // R-42: until when this slide is on the site. Open when it has
+        // dates, so what decides whether it shows today is in sight.
+        _CollapsibleSection(
+          key: ValueKey('website-slide-schedule-section-$slideIdentity'),
+          title: 'Cuándo se muestra',
+          icon: Icons.schedule_rounded,
+          initiallyExpanded: !schedule.isEmpty,
+          children: [
+            _ScheduleControl(
+              key: ValueKey('website-slide-schedule-$slideIdentity'),
+              keyPrefix: 'website-slide-schedule',
+              schedule: schedule,
+              onChanged: (next) =>
+                  writeSlide(<String, dynamic>{websiteScheduleKey: next.toJson()}),
+            ),
+          ],
+        ),
         _CollapsibleSection(
           title: 'Contenido del slide',
           icon: Icons.edit_note_rounded,
@@ -1286,6 +1325,7 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
                   : _selectedSlideIndex.clamp(0, slides.length - 1).toInt(),
               onSelectedIndexChanged: _selectSlide,
               itemSeed: _newSlideSeed,
+              itemMark: _slideScheduleMark,
               itemBuilder: (context, index, item, itemContext) =>
                   _buildSlideFields(item, index),
             ),

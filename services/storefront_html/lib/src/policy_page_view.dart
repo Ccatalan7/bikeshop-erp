@@ -20,6 +20,7 @@ Component policyPageDocument(PolicyPageModel model) {
     theme: model.theme,
     storeUrl: model.page.storeUrl,
     draft: model.page.draft,
+    now: model.page.now,
   );
   return sitePage(
     context: model.page,

@@ -1,4 +1,6 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_public_visibility.dart';
+import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_on_order_lead.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
@@ -54,10 +56,15 @@ List<Map<String, dynamic>> _rows(Map<String, dynamic>? page) =>
     ]);
 
 /// The photo of the first slide when the page opens with a carousel: the
-/// largest paint, fetched before the stylesheet's fonts.
-String? _firstSlideImage(List<Map<String, dynamic>> rows) {
+/// largest paint, fetched before the stylesheet's fonts. A block or a slide
+/// out of its dates at [now] is not the one a visit opens on.
+String? _firstSlideImage(List<Map<String, dynamic>> rows, DateTime now) {
   final first = rows
-      .where((row) => row['is_visible'] != false)
+      .where(
+        (row) =>
+            row['is_visible'] != false &&
+            isWebsiteBlockScheduledAt(row, now: now),
+      )
       .fold<Map<String, dynamic>?>(
         null,
         (best, row) =>
@@ -70,7 +77,9 @@ String? _firstSlideImage(List<Map<String, dynamic>> rows) {
   if (first == null || first['block_type'] != 'carousel') return null;
   final data = first['block_data'];
   if (data is! Map) return null;
-  final slides = carouselSlides(Map<String, dynamic>.from(data));
+  final slides = carouselSlides(
+    websitePublicBlockData('carousel', Map<String, dynamic>.from(data), now),
+  );
   if (slides.isEmpty) return null;
   final image = (slides.first['imageUrl'] ?? '').toString().trim();
   return image.isEmpty ? null : image;
@@ -89,6 +98,7 @@ class HomePageModel {
     required this.prices,
     required this.brandRows,
     required this.thumbnails,
+    required this.scheduleChange,
   });
 
   factory HomePageModel.build({
@@ -136,7 +146,7 @@ class HomePageModel {
         imageUrl: shell.setting('seo_og_image', shell.setting('logo_url')),
         siteStyles: [siteStylesheet('blocks', theme)],
         overlayHeader: true,
-        preloadImage: switch (_firstSlideImage(rows)) {
+        preloadImage: switch (_firstSlideImage(rows, page.now)) {
           final src? => (src: src, srcset: null, sizes: null),
           null => null,
         },
@@ -145,8 +155,12 @@ class HomePageModel {
         rows: rows,
         bands: homeBands,
         sectionSpacing: theme.sectionSpacing,
+        now: page.now,
         draft: page.showsHidden,
       ),
+      scheduleChange: draft
+          ? null
+          : websiteBlocksNextScheduleChange(rows, page.now),
       theme: theme,
       products: products,
       productLists: blockProductLists(reads.lists, products),
@@ -176,6 +190,10 @@ class HomePageModel {
   final Map<String, double> prices;
   final List<Object?> brandRows;
   final List<Object?> thumbnails;
+
+  /// When the home's blocks or slides next enter or leave the site by their
+  /// dates (R-42): the page built now stops being right then.
+  final DateTime? scheduleChange;
 
   /// The block types on the home the HTML storefront does not draw yet
   /// (`x-storefront-uncovered`): `/` opens only when there is none.

@@ -10,6 +10,7 @@ import 'package:vinabike_public_core/modules/website/models/website_action.dart'
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
+import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/android_download_words.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
@@ -856,6 +857,7 @@ Future<Response> _get(
   Object? body,
   PageCopies? copies,
   MachineTurns? machines,
+  DateTime Function()? clock,
 }) => Future.value(
   storefrontHandler(
     config: config,
@@ -864,6 +866,7 @@ Future<Response> _get(
     orderSummaryFonts: _repositoryFonts,
     copies: copies,
     machines: machines,
+    clock: clock ?? DateTime.now,
   )(
     Request(
       method,
@@ -14128,6 +14131,219 @@ void main() {
       final response = await _get(reads, _canonical(), headers: crawler);
       expect(response.statusCode, 200);
       expect(reads.requested, hasLength(1));
+    });
+  });
+  // R-42 (2026-12-09): «En bici a Lo Vásquez» opened the home until the
+  // morning after the ride, because nothing said until when. A block or a
+  // slide with dates leaves the site on its own, and a page kept in memory
+  // is built again at that moment although nothing in the database moved.
+  group('dates of a block or a slide', () {
+    // December in Chile is UTC−3: the ride's slide ends «mar 8 dic, 23:59».
+    const rideEnd = {'until': '2026-12-09T02:59:00Z'};
+    const christmas = {
+      'from': '2026-12-14T03:00:00Z',
+      'until': '2026-12-25T02:59:00Z',
+    };
+    final afterRide = DateTime.utc(2026, 12, 9, 11, 30);
+
+    Map<String, dynamic> slide(
+      String title, [
+      Map<String, String>? schedule,
+    ]) => {
+      'title': title,
+      'imageUrl': 'https://example.invalid/${title.hashCode}.webp',
+      'schedule': ?schedule,
+    };
+    Map<String, dynamic> carousel(List<Map<String, dynamic>> slides) => {
+      'id': 'car',
+      'block_type': 'carousel',
+      'order_index': 0,
+      'is_visible': true,
+      'block_data': {'slides': slides},
+    };
+    Map<String, dynamic> hero(
+      String id,
+      String title,
+      int order, [
+      Map<String, String>? schedule,
+    ]) => {
+      'id': id,
+      'block_type': 'hero',
+      'order_index': order,
+      'is_visible': true,
+      'block_data': {'title': title, 'subtitle': '', 'schedule': ?schedule},
+    };
+    Map<String, dynamic> home(List<Map<String, dynamic>> blocks) => {
+      'id': 'home',
+      'slug': 'inicio',
+      'is_published': true,
+      'website_blocks': blocks,
+    };
+
+    test('a visitor gets only what is within its dates', () async {
+      final response = await _get(
+        _FakeReads(
+          homeRow: home([
+            carousel([
+              slide('En bici a Lo Vásquez', rideEnd),
+              slide('Bicicletas para niños'),
+              slide('Navidad', christmas),
+            ]),
+            hero('night', 'Packs de la noche', 1, rideEnd),
+            hero('shop', 'Taller de bicicletas', 2),
+          ]),
+        ),
+        '/',
+        clock: () => afterRide,
+      );
+      final html = await response.readAsString();
+      expect(html, contains('BICICLETAS PARA NIÑOS'));
+      expect(html, contains('TALLER DE BICICLETAS'));
+      for (final gone in [
+        'Lo Vásquez',
+        'LO VÁSQUEZ',
+        'Navidad',
+        'NAVIDAD',
+        'PACKS DE LA NOCHE',
+      ]) {
+        expect(html, isNot(contains(gone)), reason: gone);
+      }
+      // When the page changes is the server's: it would tell a campaign's
+      // date before the campaign.
+      expect(response.headers.keys, isNot(contains(pageValidUntilHeader)));
+    });
+
+    test('a carousel whose every slide is out of its dates is not drawn', () async {
+      final html = await (await _get(
+        _FakeReads(
+          homeRow: home([
+            carousel([slide('En bici a Lo Vásquez', rideEnd)]),
+            hero('shop', 'Taller de bicicletas', 1),
+          ]),
+        ),
+        '/',
+        clock: () => afterRide,
+      )).readAsString();
+      expect(html, isNot(contains('<section class="car')));
+      expect(html, isNot(contains('Lo Vásquez')));
+      expect(html, contains('TALLER DE BICICLETAS'));
+    });
+
+    test('a kept home is built again the minute a date passes', () async {
+      var now = DateTime.utc(2026, 12, 9, 2, 50);
+      final copies = PageCopies(stamp: () async => 'same', now: () => now);
+      final reads = _FakeReads(
+        homeRow: home([
+          carousel([
+            slide('En bici a Lo Vásquez', rideEnd),
+            slide('Bicicletas para niños'),
+          ]),
+        ]),
+      );
+      Future<Response> visit() =>
+          _get(reads, '/', copies: copies, clock: () => now);
+
+      final first = await visit();
+      expect(await first.readAsString(), contains('Lo Vásquez'));
+      expect(first.headers.keys, isNot(contains(pageValidUntilHeader)));
+      now = DateTime.utc(2026, 12, 9, 2, 58);
+      final kept = await visit();
+      expect(kept.headers['server-timing'], startsWith('kept;'));
+      expect(await kept.readAsString(), contains('Lo Vásquez'));
+
+      now = DateTime.utc(2026, 12, 9, 2, 59);
+      final after = await visit();
+      expect(after.headers['server-timing'], isNot(startsWith('kept;')));
+      final html = await after.readAsString();
+      expect(html, isNot(contains('Lo Vásquez')));
+      expect(html, contains('BICICLETAS PARA NIÑOS'));
+      expect(after.headers.keys, isNot(contains(pageValidUntilHeader)));
+    });
+
+    test('the editor keeps what is out of its dates, marked with when', () async {
+      String b64(Map<String, Object?> v) =>
+          base64Url.encode(utf8.encode(jsonEncode(v))).replaceAll('=', '');
+      final token =
+          '${b64({'alg': 'HS256'})}.'
+          '${b64({'sub': '7e570000-0000-4000-8000-0000000000ee'})}.'
+          '${'x' * 43}';
+      final now = DateTime.now().toUtc();
+      final ended = now.subtract(const Duration(days: 1));
+      final starts = now.add(const Duration(days: 5));
+      final response = await _get(
+        _FakeReads(),
+        '/_html/editor/borrador',
+        method: 'POST',
+        headers: {
+          'authorization': 'Bearer $token',
+          'content-type': 'application/json',
+        },
+        body: jsonEncode({
+          'page': {'home': true},
+          'blocks': [
+            carousel([
+              slide('En bici a Lo Vásquez', {
+                'until': ended.toIso8601String(),
+              }),
+              slide('Bicicletas para niños'),
+            ]),
+            hero('xmas', 'Navidad', 1, {'from': starts.toIso8601String()}),
+          ],
+        }),
+      );
+      expect(response.statusCode, 200);
+      final html =
+          (jsonDecode(await response.readAsString()) as Map)['html'] as String;
+      // The ended slide is still there to be picked, saying so.
+      expect(html, contains('LO VÁSQUEZ'));
+      expect(
+        html,
+        contains(
+          '<span class="car-when">No se ve · terminó '
+          '${websiteScheduleMoment(ended, now: now)}</span>',
+        ),
+      );
+      // The block that has not started is veiled, with its start.
+      expect(html, contains('data-hidden="fechas"'));
+      expect(
+        html,
+        contains(
+          'data-hidden-label="No se ve · desde '
+          '${websiteScheduleMoment(starts, now: now)}"',
+        ),
+      );
+    });
+    test('a title written on two lines reads as two words', () async {
+      final html = await (await _get(
+        _FakeReads(
+          homeRow: home([
+            {
+              'id': 'canvas',
+              'block_type': 'canvas',
+              'order_index': 0,
+              'is_visible': true,
+              'block_data': {
+                'elements': [
+                  {
+                    'id': 't',
+                    'type': 'text',
+                    'text': 'Neumáticos\nMaxxis',
+                    'heading': true,
+                    'x': 80,
+                    'y': 120,
+                    'w': 600,
+                    'h': 160,
+                    'fontSize': 64,
+                  },
+                ],
+              },
+            },
+          ]),
+        ),
+        '/',
+        clock: () => afterRide,
+      )).readAsString();
+      expect(html, contains('Neumáticos <br/>Maxxis'));
     });
   });
 }

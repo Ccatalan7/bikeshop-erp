@@ -2,7 +2,7 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes]
-archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
 revisado: 2026-12-01
 ---
@@ -530,6 +530,43 @@ macOS contra producción: 537 en `/productos` y 425 en Componentes en Editar,
 igual que vinabike.cl, y la página 2 también viene del servidor
 `[Repo 2026-10-07]` `[Prod 2026-10-07]`.
 
+**Cuándo se muestra: una diapositiva o un bloque con fechas (R-42,
+2026-12-09).** «En bici a Lo Vásquez» abrió la portada hasta la mañana del 9,
+después de la noche del 7 al 8: el editor no tenía dónde decir hasta cuándo,
+y salió recién cuando alguien se acordó ([estado-y-pendientes](estado-y-pendientes.md#hecho)).
+Desde este día cada diapositiva (Contenido › Slides, arriba de «Contenido del
+slide») y cada bloque («Diseño», primero; el reloj junto al ojo del
+encabezado lo abre) tienen **«Cuándo se muestra»**: «Siempre» o «Con fechas»,
+con «Desde» y «Hasta», cada una opcional (sin «Desde» se ve desde ya; sin
+«Hasta», no termina). Un día elegido sin tocar la hora empieza a las 00:00 o
+termina a las 23:59; la hora se escribe al lado. Es la hora de Chile aunque el
+equipo esté en otra zona: el Mac del dueño anda en hora del Pacífico. El
+calendario se abre en su lugar, bajo su campo, sin ventanas encima. Lo que
+está fuera de fecha **no se borra**: queda en el editor para usarlo otra vez
+cambiando la fecha `[Repo 2026-12-09]`.
+
+- **Qué guarda:** `schedule: {"from", "until"}` en el `block_data` de un
+  bloque o en la diapositiva, instantes UTC (ISO 8601). Un texto sin zona
+  escrito a mano («2026-12-24T23:59») se lee en hora de Chile. Sin fechas, la
+  clave se va.
+- **Qué hace el sitio:** no muestra lo que está fuera de fecha, ni en la
+  página ni para Google ni en el sitemap (`WebsitePageComposition`, el mismo
+  dueño de la visibilidad por tamaño). Un carrusel sin ninguna diapositiva
+  en fecha no se dibuja.
+- **Qué muestra el editor:** el bloque velado con «No se ve · terminó mar 8
+  dic, 23:59» o «No se ve · desde lun 14 dic, 00:00», en la vista HTML y en el
+  lienzo; la diapositiva con la misma marca y un reloj en su pestaña; el
+  estado bajo el nombre del bloque («Hasta jue 24 dic, 23:59»); y la lista de
+  secciones dice «terminó 8 dic», «desde 14 dic», «hasta 24 dic» o, de un
+  carrusel, «1 terminó · 1 programada». «Ver como cliente» muestra lo que el
+  sitio muestra ahora.
+- **A esa hora, no media hora después:** el servidor de la tienda guarda las
+  páginas armadas hasta 30 minutos mientras la base no cambie (`PageCopies`),
+  y que pase una fecha no cambia nada en la base. Cada página le dice al
+  servidor cuándo cambia por sus fechas (`x-storefront-valid-until`) y su
+  copia vence en ese minuto. Ese encabezado nunca sale al visitante: diría la
+  fecha de una campaña antes de que empiece `[Repo 2026-12-09]`.
+
 Lo que arma un agente (campañas, banners, diapositivas, secciones) son
 operaciones reales del editor: mismos valores por defecto, validaciones, esquema
 y guardado que una persona, y el resultado se reabre y se edita en sus controles
@@ -859,6 +896,15 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 
 ## En el código y la base
 
+- «Cuándo se muestra» (R-42): el modelo y sus reglas en
+  `packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart`
+  (`WebsiteSchedule`, `websiteBlockScheduleShows`, `websitePublicBlockData`,
+  `websiteBlocksNextScheduleChange`), que usan la visibilidad pública
+  (`website_block_public_visibility.dart`) y `WebsitePageComposition`; el
+  control en `lib/modules/website/widgets/editor_panel/schedule_controls.dart`;
+  la marca del lienzo en `website_editor_dates_badge.dart`; en el servidor,
+  `composeBlocks` (`DraftHidden.dates`), `.car-when` del carrusel y
+  `pageValidUntilHeader` de `page_copies.dart`.
 - Proveedor de modo y documento: `WebsiteEditModeProvider`
   (`lib/modules/website/providers/website_edit_mode_provider.dart`); inspector:
   `PersistentEditorShell`, `WebsiteEditorPanel`; composición: `PageComposition`,

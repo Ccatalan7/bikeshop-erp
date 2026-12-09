@@ -7,6 +7,7 @@ import 'package:vinabike_public_core/modules/website/models/website_canvas_respo
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
+import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 
@@ -535,6 +536,12 @@ class CarouselBlockView extends StatelessComponent {
               ]),
             ],
           ),
+        // Only the editor keeps a slide out of its dates (R-42): it says
+        // so on the slide, where the operator is looking.
+        if (context.draft && !WebsiteSchedule.of(slide).showsAt(context.now))
+          span(classes: 'car-when', [
+            .text(draftScheduleLabel(slide, context.now)),
+          ]),
       ],
     );
   }

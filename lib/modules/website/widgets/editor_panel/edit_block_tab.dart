@@ -111,6 +111,16 @@ class _EditBlockTabState extends State<_EditBlockTab> {
     });
   }
 
+  /// The clock by the block's eye: «Diseño», where «Cuándo se muestra» is
+  /// the first control, from its top.
+  void _openSchedule() {
+    if (_section != _InspectorSection.layout) {
+      _selectSection(_InspectorSection.layout);
+      return;
+    }
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
   void _selectSection(_InspectorSection value) {
     if (_section == value) return;
     setState(() => _section = value);
@@ -241,6 +251,7 @@ class _EditBlockTabState extends State<_EditBlockTab> {
               blockType,
               isVisible,
               selectedId,
+              blockData: blockData,
               canvasSelection: canvasSelection,
             ),
           ),
@@ -388,6 +399,13 @@ class _EditBlockTabState extends State<_EditBlockTab> {
               icon: Icons.dashboard_customize_outlined,
             ),
             const SizedBox(height: 18),
+            // Dates first: the clock by the block's eye opens here (R-42).
+            _BlockScheduleControl(
+              data: blockData,
+              blockId: blockId,
+              provider: editProvider,
+            ),
+            const SizedBox(height: 18),
             if (heightBehavior != WebsitePageBlockHeightBehavior.intrinsic) ...[
               _BlockHeightControl(
                 data: blockData,
@@ -525,8 +543,24 @@ class _EditBlockTabState extends State<_EditBlockTab> {
     String blockType,
     bool isVisible,
     String blockId, {
+    Map<String, dynamic> blockData = const <String, dynamic>{},
     _CanvasSelectionContext? canvasSelection,
   }) {
+    // What the block's dates say (R-42): «Terminó · mar 8 dic, 23:59»,
+    // «Desde lun 14 dic, 00:00», «Hasta jue 24 dic, 23:59», or a carousel
+    // whose every slide is out of its dates.
+    final schedule = WebsiteSchedule.of(blockData);
+    final now = DateTime.now();
+    final slidesOut = schedule.showsAt(now) &&
+        blockType == 'carousel' &&
+        !websiteCarouselShowsAnySlide(blockData, now);
+    final dateLabel = slidesOut
+        ? 'Ninguna diapositiva en sus fechas'
+        : websiteScheduleLabel(schedule, now);
+    final dateTone = slidesOut
+        ? (VinabikeThemeRoles.maybeOf(context)?.warning.accent ??
+            Theme.of(context).colorScheme.tertiary)
+        : _scheduleTone(context, schedule);
     final parsedType = _tryParseWebsiteBlockType(blockType);
     final title = parsedType != null
         ? WebsiteBlockRegistry.definitionFor(parsedType).title
@@ -607,18 +641,36 @@ class _EditBlockTabState extends State<_EditBlockTab> {
                     ),
                   ),
                   Text(
-                    isVisible ? 'Visible' : 'Oculto',
+                    !isVisible ? 'Oculto' : dateLabel ?? 'Visible',
+                    key: const ValueKey<String>('website-block-header-state'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isVisible
-                          ? websiteEditorAccent(context)
-                          : Colors.orange,
+                      color: !isVisible
+                          ? Colors.orange
+                          : dateLabel != null
+                              ? dateTone
+                              : websiteEditorAccent(context),
                       fontSize: 11,
+                      fontWeight:
+                          dateLabel != null && isVisible ? FontWeight.w700 : null,
                     ),
                   ),
                 ],
               ),
             ),
             if (canvasSelection == null) ...[
+              _QuickActionButton(
+                targetKey: const ValueKey<String>(
+                  'website-block-quick-schedule',
+                ),
+                icon: Icons.schedule_rounded,
+                tooltip: 'Cuándo se muestra',
+                // Tinted while the block has dates: it is what decides
+                // whether the site shows it today.
+                color: schedule.isEmpty && !slidesOut ? null : dateTone,
+                onPressed: _openSchedule,
+              ),
               _QuickActionButton(
                 targetKey: const ValueKey<String>(
                   'website-block-quick-visibility',
@@ -1400,12 +1452,17 @@ class _QuickActionButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool isDestructive;
 
+  /// The icon's color when it says something about the block (the clock of
+  /// a block with dates); the panel's quiet ink otherwise.
+  final Color? color;
+
   const _QuickActionButton({
     required this.targetKey,
     required this.icon,
     required this.tooltip,
     required this.onPressed,
     this.isDestructive = false,
+    this.color,
   });
 
   @override
@@ -1421,7 +1478,7 @@ class _QuickActionButton extends StatelessWidget {
           padding: const EdgeInsets.all(6),
           child: Icon(
             icon,
-            color: isDestructive ? Colors.red.shade300 : Colors.white54,
+            color: isDestructive ? Colors.red.shade300 : color ?? Colors.white54,
             size: 18,
           ),
         ),
