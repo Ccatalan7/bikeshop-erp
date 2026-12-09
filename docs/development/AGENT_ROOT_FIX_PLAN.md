@@ -1090,33 +1090,6 @@ abierto. Raíz: reloj en vez de señal; `attendances` y `employees` no avisan
 por su tema. Ojo: ese latido es el testigo de los cortes de VTR que cita
 `request_safety.dart`; quitarlo pide otro testigo. Chico.
 
-**R-42 · Lo temporal de la portada depende de que alguien se acuerde de
-sacarlo (2026-12-09).** La primera diapositiva de vinabike.cl, en teléfono y
-escritorio, seguía el 12-09 en la mañana anunciando «Noche del 7 al 8 de
-diciembre · En bici a Lo Vásquez» y sus packs. El editor del sitio no tiene
-cómo decir hasta cuándo se muestra un bloque o una diapositiva (no hay fecha
-de término en `lib/modules/website/` ni en la tienda). Raíz: §2, «un dato
-depende de que una persona se acuerde». Arreglo: la capacidad en el editor,
-como manda el wiki del sitio: «mostrar hasta» en la diapositiva y en el
-bloque, visible y editable en su control, y la tienda deja de mostrarlo sola
-a esa hora de Chile. Es visible: primero un lienzo de Claude Design. Lo de
-hoy salió el mismo 2026-12-09 con los datos del editor
-(`scripts/website/campaigns/apply_retire_lo_vasquez_2026_12.sh`): cinco
-lugares entre el inicio, la guía, la página de los packs y los tres packs.
-**Arreglado y publicado el mismo 2026-12-09, con la frase del dueño («sí,
-despliega la tienda y publica Mac»).** Cada diapositiva y cada bloque tienen
-«Cuándo se muestra», con «Desde» y «Hasta» en hora de Chile. Lo lee la misma
-composición pública que decide la visibilidad por tamaño. El editor deja lo
-vencido velado y nombrado, y la copia en memoria de una página vence a la
-hora del cambio (`x-storefront-valid-until`). Lienzo «Bloques del sitio
-Viñabike», tablero «PROPUESTA · cuándo se muestra». La tienda sale por
-Cloud Run y el editor en la 1.0.93.
-
-Además, el nombre de esa diapositiva para lectores de pantalla decía «EN BICI
-ALO VÁSQUEZ»: el salto de línea del título se comía el espacio. Arreglado
-con R-42: en los textos del lienzo va un espacio antes de cada salto, que no
-se ve en pantalla.
-
 **R-43 · Cada bici de un trabajo tiene un segundo estado, escrito sin el
 comando de estado.** Medido el 2026-12-09 (inspección nocturna). En un
 trabajo de varias bicis, la fila de cada bici abre el menú de estado y
@@ -1172,7 +1145,57 @@ Raíz: §2, «una misma cosa escrita en dos lugares». Arreglo: un solo dueño
 escritura. Antes, encontrar qué escribió el 2026-12-06 sin pasar por el
 comando de estado, y alinear los cinco con su historial.
 
+**R-46 · La tienda calcula las facetas de cada producto en cada visita
+(2026-12-09).** Es lo que más pesa en la base: la ficha de producto
+(`get_public_product_page_v2`) fue el 17,5 % de su tiempo, en 5,8 días de
+`pg_stat_statements` (20.204 llamadas, ~94 ms y ~10.800 bloques cada una).
+- Casi todo son los relacionados (`get_public_related_v2`, 11.700 bloques), y
+  la mitad de eso son las facetas de sus 61 candidatos
+  (`spec_public_facet_values_compute_internal_v1`).
+- Ese cálculo relee plantillas y definiciones (1.934 bloques aunque no le
+  pidan productos). Como función SQL con `SET`, Postgres 17 lo planifica en
+  cada llamada: 6,4 ms y 1.259 bloques sólo en planificar.
+- Los filtros de la tienda (`get_public_product_facets_v2`, 15.700 bloques)
+  calculan las facetas de toda la categoría, y el filtro por dato técnico las
+  de todo el taller.
+
+Raíz: §2, «lo mismo se hace N veces por un solo hecho»; las facetas cambian
+sólo cuando cambia lo que las define. Arreglo: guardarlas con el documento
+del buscador, que ya se rearma con esas mismas escrituras, y leerlas de ahí.
+→ `20261209200000_public_facets_kept_with_search_documents`. La migración se
+compara sola, con los datos reales, contra lo que respondía cada lectura
+antes; se aplica fuera de horario. El muestreo del sello de la tienda (diez
+minutos sin cambiar) mostró que las copias de páginas duran. Las 3.500 fichas
+diarias son páginas distintas, así que lo que baja la carga es el costo de
+cada una, no más caché. Queda, del mismo vicio: el resto de los relacionados
+(~4.400 bloques recorriendo los 490 productos ofrecidos) y el número de
+«Correo», que se pide cada 3 minutos desde cada ERP abierto (R-08).
+
+**R-47 · El inicio de un trabajo se inventa al terminarlo y se mostraba como
+hora exacta (2026-12-09).** `normalize_mechanic_job_lifecycle_timestamps`, al
+terminar o entregar un trabajo sin inicio, guarda como inicio la hora del
+término. `get_mechanic_job_time_metrics` la toma como hito registrado, con
+prioridad.
+- Pasa en 55 de los 156 trabajos terminados desde agosto. «Flujo» mostraba
+  esos trabajos con ~0 minutos de ejecución y con «Hito registrado con hora
+  exacta».
+- Ninguno de los 156 tiene horas de mecánico.
+- El tablero sigue pidiendo esos tiempos para todos los trabajos, aunque la
+  tabla ya no los muestra (R-04).
+
+Raíz: §2, «un dato depende de que una persona se acuerde» y una regla que
+rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
+desconocido o inferido con su fuente; nunca inventado) están en
+`docs/architecture/metricas-de-operacion-del-taller.md`.
+
 ### Cerrado
+
+- 2026-12-09 · R-42, lo temporal de la portada dependía de que alguien se
+  acordara de sacarlo. → «Cuándo se muestra» («Desde» y «Hasta», hora de
+  Chile) en cada diapositiva y cada bloque. La tienda saca lo vencido a su
+  hora: Cloud Run `storefront-html-00150-gfl` desde las 15:41, y el editor
+  en la 1.0.93. De paso, los títulos en dos líneas ya se leen como dos
+  palabras con lector de pantalla.
 
 - 2026-12-09 · Inspección (bicicletas del trabajo): la ficha de 9 bicis
   mostraba lo que dejaron 9 trabajos borrados (48 observaciones, 18 estados,
