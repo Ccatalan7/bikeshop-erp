@@ -239,17 +239,38 @@ sólo del trabajo abierto.
   como exacta (H1).
 - **Cada hito lleva su fuente y su confianza.** Medido (el botón en el
   momento), inferido (otra señal) o estimado (una regla).
-- **El inicio real se infiere de señales que ya existen.** En orden:
-  1. el cambio a «En curso»;
-  2. el primer repuesto descontado del trabajo;
-  3. la primera foto o nota del trabajo;
-  4. lo que la revisión de Claude lee en el chat («ya la estamos
-     revisando»);
-  5. si «Comenzar» se marcó después de las 17:00, la apertura del día
-     siguiente.
+- **El inicio real: medido sólo con «En curso».** Corrige lo que este archivo
+  decía en la mañana del 2026-12-09, que daba cinco señales. Medido esa
+  noche, tres no existen en los datos:
+  - El repuesto descontado no sirve: el stock se descuenta con la factura, y
+    ningún movimiento de `stock_movements` apunta al trabajo. Los 1.012
+    «repuestos agregados» de `mechanic_job_timeline` son del presupuesto, no
+    del inicio.
+  - Tampoco las fotos ni las notas. En el historial sólo hay 48
+    «diagnóstico agregado».
+  - La revisión de los chats todavía no deja una señal propia: tiene 15
+    acciones (tareas, aprobaciones y plazos).
+    `chat_review_job_started_internal` sólo pregunta si un trabajo ya
+    empezó.
 
-  Se prueba antes contra los trabajos reales en sombra, como manda «Riguroso,
-  nunca rígido».
+  Queda así:
+  1. el primer «En curso» es el inicio medido;
+  2. un «Comenzar» marcado después de las 17:00 da un inicio estimado en la
+     apertura siguiente;
+  3. sin eso, el inicio es desconocido.
+
+  El tramo interno principal es «En el taller», de la aprobación a «lista».
+  La cola y el paso se separan sólo donde hay «En curso».
+- **El inicio inventado no se borra de golpe.** Lo leen 17 funciones de la
+  base, entre ellas:
+  - el tablero de Inicio del dueño (`get_strategic_dashboard_metrics`);
+  - los recordatorios, cuando miran si «el trabajo no entró al taller»
+    (`workshop_notice_reminders_due_internal`).
+
+  Primero van los hitos nuevos en sombra, en una función que nadie usa. Se
+  comparan con los trabajos reales. Después se cambia cada lector, uno por
+  uno, con el dueño al tanto de lo que cambia en su Inicio. Lo manda
+  «Riguroso, nunca rígido».
 - **«Presupuesto enviado» es el envío real.** Desde B3 y B6 los avisos al
   cliente guardan cuándo salieron (`workshop_customer_notices.sent_at`). Antes
   no existía ese dato.
