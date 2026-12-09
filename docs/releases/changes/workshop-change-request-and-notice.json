@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "workshop-change-request-and-notice",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Pedir aprobación o notificar un cambio",
+  "summary": "Cuando un trabajo supera lo aprobado, la barra Aprobado · Actual le pide el sí al cliente o le cuenta el cambio por WhatsApp, con el mensaje a la vista antes de mandarlo.",
+  "items": [
+    "Pedir aprobación manda el cambio y su valor; el cliente responde Sí, háganlo o No, gracias y el trabajo queda al día solo.",
+    "Notificar le cuenta al cliente el cambio y el total nuevo, y queda anotado como autorización del taller.",
+    "Va lleno el botón que se usó la última vez con ese cliente; si algo impide mandarlo, la barra dice por qué."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_difference_bar.dart",
+      "sha256": "165764a8c3f1276fcae42d16c0224c0e526d894da53b7879a843bf443bf7d4a6"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_approval_service.dart",
+      "sha256": "30486bbba09a7c405f25a9985d9e1724e28c5484bb3938f50afa54d9f7c43982"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "f54b7ab613cdf58e69b0ac910c6ef85590eed34185706000db49283c507d0514"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "c459a1af28b7b37866a91993cd5d0d3a4b44fa655124f3f4ea2ad684ef4305d7"
+    },
+    {
+      "path": "test/widget/job_approval_difference_bar_test.dart",
+      "sha256": "685454169913ddd99349e69a2e1089c2e50da8dc2eae91138e120a20017b5d67"
+    }
+  ]
+}

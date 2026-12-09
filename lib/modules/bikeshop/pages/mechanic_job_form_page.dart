@@ -1905,6 +1905,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   /// `mechanic_job_approvals` al abrirlo.
   JobApproval? _jobApproval;
   bool _jobApprovalBusy = false;
+
+  /// Lo que la barra «Aprobado · Actual» necesita para pedir o contar un
+  /// cambio por WhatsApp (B3.3, `mechanic_job_change_context_v1`).
+  JobChangeContext? _jobChangeContext;
   bool _jobStatusChanging = false;
 
   /// Cada línea frente a la aprobación y lo que el cliente no aceptó (B3.1).
@@ -18905,12 +18909,76 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   /// no dicen nada de la aprobación: nunca se inventa un estado.
   Future<void> _loadJobLineApprovals(String? jobId) async {
     if (jobId == null || jobId.isEmpty) return;
+    final changeContext = _loadJobChangeContext(jobId);
     try {
       final lines = await _jobLineApprovalService.forJob(jobId);
       if (!mounted || widget.jobId != jobId) return;
       setState(() => _jobLineApprovals = lines);
     } catch (error) {
       debugPrint('Could not load the job line approvals: $error');
+    }
+    await changeContext;
+  }
+
+  /// El saludo, la bici, los montos y el último camino con el cliente, para
+  /// la barra. Si falla, la barra sólo ofrece registrar el sí.
+  Future<void> _loadJobChangeContext(String jobId) async {
+    try {
+      final changeContext = await _jobApprovalService.changeContext(jobId);
+      if (!mounted || widget.jobId != jobId) return;
+      setState(() => _jobChangeContext = changeContext);
+    } catch (error) {
+      debugPrint('Could not load the job change context: $error');
+    }
+  }
+
+  /// «Pedir aprobación» o «Notificar» (B3.3). Lo que no sale vuelve con su
+  /// motivo y el texto se queda escrito en la barra.
+  Future<JobChangeResult> _sendJobChange(
+    JobChangeKind kind,
+    String description,
+    String operationKey,
+  ) async {
+    final job = _existingJob;
+    final jobId = job?.id;
+    if (job == null || jobId == null) {
+      return const JobChangeResult(
+          ok: false, message: 'Trabajo no encontrado.');
+    }
+    // El pedido cuenta lo guardado: con cambios sin guardar el cliente leería
+    // otro monto que el que se ve.
+    if (_inlineDraftHasUnsavedChanges) {
+      return const JobChangeResult(
+        ok: false,
+        message: 'Guarda o descarta primero lo que cambiaste en este trabajo.',
+      );
+    }
+    try {
+      final result = await _jobApprovalService.requestChange(
+        jobId: jobId,
+        kind: kind,
+        description: description,
+        operationKey: operationKey,
+      );
+      if (!mounted) return result;
+      if (result.ok) {
+        unawaited(_loadJobApproval(jobId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${job.jobNumber ?? 'Trabajo'} · '
+              '${kind == JobChangeKind.request ? 'Pedido por WhatsApp' : 'Aviso por WhatsApp · Autorización del taller'}',
+            ),
+            backgroundColor: VinabikeThemeRoles.of(context).success.accent,
+          ),
+        );
+      }
+      return result;
+    } catch (error) {
+      return JobChangeResult(
+        ok: false,
+        message: JobApprovalService.describeError(error),
+      );
     }
   }
 
@@ -19672,11 +19740,22 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         )) {
       return null;
     }
+    final locked = _isCommercialSnapshotLocked;
     return JobApprovalDifferenceBar(
       approvedTotal: approval.approvedTotal!,
       currentTotal: _total,
       busy: _jobApprovalBusy,
-      onRegister: _isCommercialSnapshotLocked ? null : _registerJobApproval,
+      onRegister: locked ? null : _registerJobApproval,
+      changeContext: locked ? null : _jobChangeContext,
+      onSendChange: locked ? null : _sendJobChange,
+      pendingLines: [
+        for (final item in _partItems)
+          if (const {
+            JobLineApprovalStatus.pending,
+            JobLineApprovalStatus.changed,
+          }.contains(_jobLineApprovalStatusOf(item)))
+            (name: item.displayName, total: item.quantity * item.unitPrice),
+      ],
     );
   }
 

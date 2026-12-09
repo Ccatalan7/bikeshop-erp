@@ -135,6 +135,169 @@ String jobApprovalDetail(JobApproval approval) => [
         chatReviewMoney(approval.approvedTotal!),
     ].join(' · ');
 
+/// Las dos salidas de la barra «Aprobado · Actual» que le escriben al
+/// cliente (B3.3, `request_mechanic_job_change_v1`): pedirle el sí al cambio
+/// o contarle uno que autorizó el taller.
+enum JobChangeKind {
+  request('approval', 'Pedir aprobación', 'Qué se encontró'),
+  notify('notice', 'Notificar', 'Qué se hizo');
+
+  const JobChangeKind(this.code, this.label, this.fieldLabel);
+
+  final String code;
+  final String label;
+  final String fieldLabel;
+}
+
+/// El camino que usó el taller la última vez con el cliente: ese botón va
+/// lleno en la barra (`last_choice` de `mechanic_job_change_context_v1`).
+enum JobChangeChoice {
+  request,
+  notify,
+  register;
+
+  static JobChangeChoice? fromCode(Object? code) => switch (code) {
+        'request' => request,
+        'notify' => notify,
+        'register' => register,
+        _ => null,
+      };
+}
+
+/// El texto que la base devuelve para cada motivo por el que un cambio no
+/// sale (`job_change_request_refusal_internal`). La barra lo muestra antes
+/// de mandar, con lo que lee del contexto.
+String jobChangeBlockedLabel(String reason) => switch (reason) {
+      'job_closed' => 'Trabajo entregado o cancelado.',
+      'no_customer' => 'Trabajo sin cliente activo.',
+      'no_mobile' => 'Cliente sin celular para WhatsApp.',
+      'no_channel' => 'WhatsApp del taller sin conectar.',
+      'template_not_approved' => 'Mensaje en revisión en Meta.',
+      _ => 'No se puede mandar por WhatsApp.',
+    };
+
+/// Lo que la barra necesita para pedir o contar un cambio
+/// (`mechanic_job_change_context_v1`): el saludo y la bici como los escribe
+/// la plantilla, así la vista previa es el mensaje que sale.
+class JobChangeContext {
+  const JobChangeContext({
+    required this.greeting,
+    required this.item,
+    required this.total,
+    this.approvedTotal,
+    this.blockedReason,
+    this.approvalTemplateReady = false,
+    this.noticeTemplateReady = false,
+    this.lastChoice,
+    this.pendingRequestAt,
+  });
+
+  final String? greeting;
+  final String? item;
+  final double? approvedTotal;
+  final double total;
+  final String? blockedReason;
+  final bool approvalTemplateReady;
+  final bool noticeTemplateReady;
+  final JobChangeChoice? lastChoice;
+  final DateTime? pendingRequestAt;
+
+  double get amount => total - (approvedTotal ?? total);
+
+  static JobChangeContext? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final total = (raw['total'] as num?)?.toDouble();
+    if (total == null) return null;
+    final templates = raw['templates'];
+    final pending = raw['pending_request_at']?.toString();
+    return JobChangeContext(
+      greeting: raw['greeting']?.toString(),
+      item: raw['item']?.toString(),
+      total: total,
+      approvedTotal: (raw['approved_total'] as num?)?.toDouble(),
+      blockedReason: raw['blocked']?.toString(),
+      approvalTemplateReady: templates is Map && templates['approval'] == true,
+      noticeTemplateReady: templates is Map && templates['notice'] == true,
+      lastChoice: JobChangeChoice.fromCode(raw['last_choice']),
+      pendingRequestAt:
+          pending == null ? null : DateTime.tryParse(pending)?.toLocal(),
+    );
+  }
+
+  /// Por qué ese botón no puede mandar, o nulo si puede.
+  String? blockedFor(JobChangeKind kind) {
+    final reason = blockedReason;
+    if (reason != null) return jobChangeBlockedLabel(reason);
+    if (greeting == null || item == null) {
+      return jobChangeBlockedLabel('no_customer');
+    }
+    final ready = switch (kind) {
+      JobChangeKind.request => approvalTemplateReady,
+      JobChangeKind.notify => noticeTemplateReady,
+    };
+    return ready ? null : jobChangeBlockedLabel('template_not_approved');
+  }
+
+  /// El mensaje tal como lo arma el despacho
+  /// (`workshop_notice_dispatch_whatsapp_internal`, plantillas
+  /// `taller_cambio_aprobacion_v1` y `taller_cambio_aviso_v1`).
+  String preview(JobChangeKind kind, String description) {
+    final text = normalizeJobChangeDescription(description);
+    final shown = text.isEmpty ? '…' : text;
+    return switch (kind) {
+      JobChangeKind.request =>
+        'Hola $greeting, durante el servicio de tu $item encontramos $shown. '
+            'Este cambio tiene un valor de ${chatReviewMoney(amount)} y '
+            'necesitamos tu confirmación antes de hacerlo.',
+      JobChangeKind.notify =>
+        'Hola $greeting, hicimos un cambio en el servicio de tu $item y te '
+            'lo contamos: $shown. Con esto, el total queda en '
+            '${chatReviewMoney(total)}. Si tienes alguna duda, lo conversamos '
+            'por aquí.',
+    };
+  }
+}
+
+/// Como la base: sin espacios de más.
+String normalizeJobChangeDescription(String raw) =>
+    raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Lo que respondió la base al pedir o contar un cambio.
+class JobChangeResult {
+  const JobChangeResult({
+    required this.ok,
+    this.duplicate = false,
+    this.reason,
+    this.message,
+    this.amount,
+    this.total,
+  });
+
+  final bool ok;
+  final bool duplicate;
+  final String? reason;
+  final String? message;
+  final double? amount;
+  final double? total;
+
+  static JobChangeResult fromMap(Object? raw) {
+    if (raw is! Map) {
+      return const JobChangeResult(
+        ok: false,
+        message: 'No salió el aviso del cambio.',
+      );
+    }
+    return JobChangeResult(
+      ok: raw['ok'] == true,
+      duplicate: raw['duplicate'] == true,
+      reason: raw['reason']?.toString(),
+      message: raw['message']?.toString(),
+      amount: (raw['amount'] as num?)?.toDouble(),
+      total: (raw['total'] as num?)?.toDouble(),
+    );
+  }
+}
+
 /// Lee y registra la aprobación del cliente por los comandos de la base
 /// (`register_mechanic_job_approval_v1`, `undo_mechanic_job_approval_v1`).
 class JobApprovalService {
@@ -207,6 +370,37 @@ class JobApprovalService {
       throw StateError('La aprobación volvió sin datos. Vuelve a intentarlo.');
     }
     return approval;
+  }
+
+  /// El saludo, la bici, los montos y el último camino con el cliente, para
+  /// la barra (`mechanic_job_change_context_v1`). Nulo si el trabajo no está.
+  Future<JobChangeContext?> changeContext(String jobId) async {
+    final data = await _supabase.rpc(
+      'mechanic_job_change_context_v1',
+      params: {'p_job_id': jobId},
+    );
+    return JobChangeContext.fromMap(data);
+  }
+
+  /// Le pide el sí al cambio o se lo cuenta por WhatsApp
+  /// (`request_mechanic_job_change_v1`). La misma [operationKey] es un solo
+  /// mensaje. Lo que no sale vuelve con su motivo, no como error.
+  Future<JobChangeResult> requestChange({
+    required String jobId,
+    required JobChangeKind kind,
+    required String description,
+    required String operationKey,
+  }) async {
+    final data = await _supabase.rpc(
+      'request_mechanic_job_change_v1',
+      params: {
+        'p_job_id': jobId,
+        'p_kind': kind.code,
+        'p_description': normalizeJobChangeDescription(description),
+        'p_operation_key': operationKey,
+      },
+    );
+    return JobChangeResult.fromMap(data);
   }
 
   /// Deshace una aprobación. Si era la única vigente, el presupuesto vuelve

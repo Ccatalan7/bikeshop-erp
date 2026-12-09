@@ -248,12 +248,17 @@ class JobApprovalRegisterMenu extends StatelessWidget {
     required this.busy,
     this.onReject,
     this.density,
+    this.variant = VbButtonVariant.primary,
   });
 
   final ValueChanged<JobApprovalChannel> onRegister;
   final VoidCallback? onReject;
   final bool busy;
   final VbDensity? density;
+
+  /// Lleno cuando es el camino que el taller usó la última vez con el
+  /// cliente; con borde cuando otro botón de la barra lo es (B3.3).
+  final VbButtonVariant variant;
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +286,7 @@ class JobApprovalRegisterMenu extends StatelessWidget {
       builder: (context, controller, _) => VbButton(
         label: 'Registrar aprobación',
         icon: Icons.expand_more,
+        variant: variant,
         density: density,
         busy: busy,
         onPressed: busy
