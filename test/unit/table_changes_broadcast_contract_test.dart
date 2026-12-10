@@ -142,15 +142,14 @@ void main() {
     listened
       ..putIfAbsent('sales_invoices', () => {})
       ..putIfAbsent('sales_payments', () => {});
-    // El correo avisa desde 20261209234100; la app que lo escucha
-    // (`MailWatch`, rama `claude/quirky-wescoff-13bc91`) espera su
-    // publicación. Al publicarla, esto pasa a leer la lista de
-    // `MailWatch.tables`.
+    // El correo se escucha desde una lista (`MailWatch.tables`).
+    final mailWatch = sources['lib/modules/mail/work/mail_watch.dart']!;
     for (final table in const [
       'mail_messages',
       'mail_message_states',
       'mail_mailboxes',
     ]) {
+      expect(mailWatch, contains("'$table',"));
       listened.putIfAbsent(table, () => {});
     }
 

@@ -397,7 +397,7 @@ class MailItem {
       );
 }
 
-/// Los conteos de las pestañas y el estado de las casillas (`mail_counts_v1`).
+/// Los conteos de las pestañas y el estado de las casillas (`mail_counts_v2`).
 @immutable
 class MailCounts {
   const MailCounts({
@@ -407,6 +407,8 @@ class MailCounts {
     this.archived = 0,
     this.spaces = const {},
     this.mailboxes = const [],
+    this.changesAt,
+    this.asOf,
   });
 
   factory MailCounts.fromJson(Object? raw) {
@@ -428,6 +430,8 @@ class MailCounts {
           .whereType<Map>()
           .map((m) => MailboxStatus.fromJson(Map<String, dynamic>.from(m)))
           .toList(growable: false),
+      changesAt: _date(raw['changes_at']),
+      asOf: _date(raw['as_of']),
     );
   }
 
@@ -437,6 +441,24 @@ class MailCounts {
   final int archived;
   final Map<String, int> spaces;
   final List<MailboxStatus> mailboxes;
+
+  /// Lo próximo que cambia estos números sin que nadie escriba nada: un
+  /// recordatorio que vence, un correo que sale de su ventana (20261209234100).
+  final DateTime? changesAt;
+
+  /// La hora de la base cuando contó.
+  final DateTime? asOf;
+
+  /// Cuánto falta para [changesAt], por el reloj de la base: el del equipo
+  /// puede ir adelantado o atrasado. Null cuando no hay nada por venir o la
+  /// base no lo dijo.
+  Duration? get clockChangeIn {
+    final at = changesAt;
+    final now = asOf;
+    if (at == null || now == null) return null;
+    final wait = at.difference(now);
+    return wait.isNegative ? Duration.zero : wait;
+  }
 
   int countFor(MailView view) => switch (view) {
         MailView.today => today,

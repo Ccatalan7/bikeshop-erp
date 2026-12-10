@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "mail-reads-when-something-changes",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "mail",
+  "title": "Correo: al día cuando algo cambia",
+  "summary": "El número de Correo y su pantalla se ponen al día cuando llega correo o se registra el pago o la compra que lo resuelve, y cuando vence un recordatorio, en vez de preguntar cada pocos minutos.",
+  "items": [
+    "El número de «Para hoy» se pone al día al minuto de registrar el pago o la compra de un correo, aunque lo haga otra persona en otro equipo.",
+    "Un recordatorio que vence entra a «Para hoy» a su hora.",
+    "Cada equipo deja de revisar Gmail y Zoho cada tres minutos: revisa cuando el servidor trae correo nuevo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/mail/work/mail_watch.dart",
+      "sha256": "15d7c0a24656e5396f52298fef28040ac8876be65655ae03bbf50adddc990f57"
+    },
+    {
+      "path": "lib/modules/mail/work/mail_today_badge.dart",
+      "sha256": "5945fe497d74d01a452206a9b4a802afa588ed05ec40e922eb0ab90aa5068c53"
+    },
+    {
+      "path": "lib/modules/mail/work/mail_work_controller.dart",
+      "sha256": "9a39a673e8357f70101f6aa032cdb1a21a88ab4200df226a66cbab285e4da48b"
+    },
+    {
+      "path": "lib/modules/mail/work/mail_work_models.dart",
+      "sha256": "ef2d6418137097e66d1cbb2bb86469dfe0568ad804cd3bd9bef40363571d2c7a"
+    },
+    {
+      "path": "lib/modules/mail/providers/mail_account_manager.dart",
+      "sha256": "2d66de144a5afd5149677e91d3c67718420a800c8bff606356abf2606e916fa7"
+    }
+  ]
+}

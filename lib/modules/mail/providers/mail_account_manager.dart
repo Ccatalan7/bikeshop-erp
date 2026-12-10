@@ -9,6 +9,8 @@ import 'gmail_provider.dart';
 import 'zoho_provider.dart';
 import '../services/email_cache_service.dart';
 import '../../../shared/services/mail_notification_gate.dart';
+import '../../../shared/services/tenant_broadcast_channel.dart';
+import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 
 /// Singleton manager for multiple email providers with unified inbox view.
@@ -86,6 +88,17 @@ class MailAccountManager extends ChangeNotifier {
   // Push notification subscription
   TenantTableChangeSubscription? _pushChannel;
   bool _isPushEnabled = false;
+
+  // El correo que el servidor ya sincroniza (R-08). `mail-sync` trae cada
+  // casilla encendida de la empresa cada dos minutos y guarda cada correo en
+  // `mail_messages`, que avisa por el tema de la tienda; con ese aviso este
+  // equipo vuelve a mirar sus cuentas, en vez de preguntarle a Gmail y a Zoho
+  // cada tres minutos.
+  final List<TenantTableChangeSubscription> _serverMailChannels = [];
+  bool _serverMailLive = false;
+  Set<String> _serverMailboxes = const <String>{};
+  Timer? _serverRefreshDebounce;
+  DateTime? _lastPollAt;
   Future<void>? _initializingFuture;
   String? _initializingUserId;
   int? _initializingEpoch;
@@ -310,7 +323,18 @@ class MailAccountManager extends ChangeNotifier {
     );
     if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
 
-    // Keep polling as fallback (5 min instead of 3 min when push is enabled)
+    // What the server already brings, it tells. Without its signal nothing
+    // is lost and nothing is shown: the providers are asked as before.
+    try {
+      await _watchServerMail(epoch: epoch, expectedUserId: expectedUserId)
+          .timeout(_startupStepTimeout);
+    } catch (error) {
+      debugPrint('📧 [MailManager] Server mail signal unavailable: $error');
+    }
+    if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+
+    // Polling stays for what the server does not bring, or while its signal
+    // is down.
     _startPolling(epoch: epoch, expectedUserId: expectedUserId);
 
     // INSTANT LOAD: Load from SQLite cache first (no network wait)
@@ -1748,6 +1772,7 @@ class MailAccountManager extends ChangeNotifier {
 
   Future<void> _resetInternal({required String? nextUserId}) async {
     TenantTableChangeSubscription? pushChannel;
+    var serverMailChannels = <TenantTableChangeSubscription>[];
     await MailSessionTransition.run(
       nextUserId: nextUserId,
       invalidateSession: () {
@@ -1795,10 +1820,20 @@ class MailAccountManager extends ChangeNotifier {
         pushChannel = _pushChannel;
         _pushChannel = null;
         _isPushEnabled = false;
+        serverMailChannels = List.of(_serverMailChannels);
+        _serverMailChannels.clear();
+        _serverMailLive = false;
+        _serverMailboxes = const <String>{};
+        _serverRefreshDebounce?.cancel();
+        _serverRefreshDebounce = null;
+        _lastPollAt = null;
         MailNotificationGate.shared.clearScope();
         notifyListeners();
       },
       unsubscribeTransport: () async {
+        for (final serverChannel in serverMailChannels) {
+          await serverChannel.unsubscribe().timeout(const Duration(seconds: 3));
+        }
         final channel = pushChannel;
         if (channel == null) return;
         await channel.unsubscribe().timeout(const Duration(seconds: 3));
@@ -1960,22 +1995,168 @@ class MailAccountManager extends ChangeNotifier {
     required String? expectedUserId,
   }) {
     _pollingTimer?.cancel();
-    // Only a provider event observed in this session earns the slower 5-minute
-    // safety poll. A configured watch that never reaches the webhook remains
-    // on the 3-minute fallback.
-    final pollInterval = _isPushEnabled ? 300 : 180;
     debugPrint(
-        '📧 [MailManager] Starting fallback polling (${pollInterval}s, push: $_isPushEnabled)');
-    _pollingTimer = Timer.periodic(Duration(seconds: pollInterval), (_) async {
+        '📧 [MailManager] Provider poll every ${providerPollEvery.inMinutes} min');
+    // The tick only looks at the clock; the providers are asked when due.
+    _pollingTimer = Timer.periodic(const Duration(minutes: 1), (_) async {
       if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
       // Only refresh if we have listeners (Active UI)
       if (!hasListeners) return;
 
       if (connectedProviders.isEmpty) return;
+      final last = [_lastFetch, _lastPollAt]
+          .whereType<DateTime>()
+          .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+      if (last != null && DateTime.now().difference(last) < providerPollEvery) {
+        return;
+      }
+      _lastPollAt = DateTime.now();
       debugPrint('📧 [MailManager] Polling: Auto-refreshing inbox...');
       await refreshInbox(background: true);
     });
   }
+
+  /// How often this device asks Gmail and Zoho by itself.
+  ///
+  /// Every connected account that the server syncs as a company mailbox, with
+  /// its signal live: only as a defense, every 30 minutes (R-08). Otherwise as
+  /// before: every 5 minutes once a Gmail push reached this session, and every
+  /// 3 without it.
+  @visibleForTesting
+  Duration get providerPollEvery => mailProviderPollEvery(
+        serverSignalLive: _serverMailLive,
+        serverCoversEveryAccount: serverCoversEveryAccount(
+          connected: [
+            for (final provider in connectedProviders)
+              (provider: provider.providerId, address: provider.accountEmail),
+          ],
+          serverMailboxes: _serverMailboxes,
+        ),
+        pushVerified: _isPushEnabled,
+      );
+
+  /// Listens to the mail the server stores and learns which accounts it syncs.
+  Future<void> _watchServerMail({
+    required int epoch,
+    required String? expectedUserId,
+  }) async {
+    final supabase = Supabase.instance.client;
+    final tenants = TenantService();
+    final tenantId = tenants.currentTenantId ?? await tenants.getTenantId();
+    if (tenantId == null || !_isCurrentLifecycle(epoch, expectedUserId)) return;
+
+    await _readServerMailboxes(supabase, tenantId, epoch, expectedUserId);
+    if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+
+    final previous = List.of(_serverMailChannels);
+    _serverMailChannels.clear();
+    for (final channel in previous) {
+      await channel.unsubscribe();
+    }
+    if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+
+    final mail = await TenantTableChanges.instance.listen(
+      client: supabase,
+      tenantId: tenantId,
+      table: 'mail_messages',
+      readRows: false,
+      onChange: (_) => _serverMailChanged(epoch, expectedUserId),
+      onReload: () => _serverMailChanged(epoch, expectedUserId),
+      onStatus: (status, _) {
+        if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+        _serverMailLive = status == TenantBroadcastStatus.subscribed;
+      },
+    );
+    // A company mailbox turned on or off changes what the server brings.
+    final mailboxes = await TenantTableChanges.instance.listen(
+      client: supabase,
+      tenantId: tenantId,
+      table: 'mail_mailboxes',
+      readRows: false,
+      onChange: (_) => unawaited(
+          _readServerMailboxes(supabase, tenantId, epoch, expectedUserId)),
+      onReload: () => unawaited(
+          _readServerMailboxes(supabase, tenantId, epoch, expectedUserId)),
+    );
+    if (!_isCurrentLifecycle(epoch, expectedUserId)) {
+      await mail.unsubscribe();
+      await mailboxes.unsubscribe();
+      return;
+    }
+    _serverMailChannels
+      ..add(mail)
+      ..add(mailboxes);
+  }
+
+  /// The company mailboxes the server syncs. If they cannot be read, the set
+  /// stays empty and this device asks its providers as before.
+  Future<void> _readServerMailboxes(
+    SupabaseClient supabase,
+    String tenantId,
+    int epoch,
+    String? expectedUserId,
+  ) async {
+    try {
+      final rows = await supabase
+          .from('mail_mailboxes')
+          .select('provider, address')
+          .eq('tenant_id', tenantId)
+          .eq('is_active', true);
+      if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+      _serverMailboxes = {
+        for (final row in rows as List)
+          if (row is Map) mailboxKey('${row['provider']}', '${row['address']}'),
+      };
+    } catch (error) {
+      if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+      _serverMailboxes = const <String>{};
+      debugPrint('📧 [MailManager] Company mailboxes unread: $error');
+    }
+  }
+
+  /// A sync stores several mails in a row: one look at the providers.
+  void _serverMailChanged(int epoch, String? expectedUserId) {
+    if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+    _serverRefreshDebounce?.cancel();
+    _serverRefreshDebounce = Timer(const Duration(seconds: 2), () {
+      if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
+      if (!hasListeners || connectedProviders.isEmpty) return;
+      debugPrint('📧 [MailManager] The server stored mail: refreshing inbox');
+      unawaited(refreshInbox(background: true));
+    });
+  }
+}
+
+/// The key of a mailbox: its provider and its address, as the server keeps
+/// them.
+@visibleForTesting
+String mailboxKey(String provider, String? address) =>
+    '${provider.trim().toLowerCase()}:${(address ?? '').trim().toLowerCase()}';
+
+/// Whether the server syncs every account connected on this device: each one
+/// is an active company mailbox (`mail_mailboxes`).
+@visibleForTesting
+bool serverCoversEveryAccount({
+  required List<({String provider, String? address})> connected,
+  required Set<String> serverMailboxes,
+}) {
+  if (connected.isEmpty) return false;
+  return connected.every((account) =>
+      (account.address ?? '').trim().isNotEmpty &&
+      serverMailboxes.contains(mailboxKey(account.provider, account.address)));
+}
+
+/// How often a device asks Gmail and Zoho by itself (R-08).
+@visibleForTesting
+Duration mailProviderPollEvery({
+  required bool serverSignalLive,
+  required bool serverCoversEveryAccount,
+  required bool pushVerified,
+}) {
+  if (serverSignalLive && serverCoversEveryAccount) {
+    return const Duration(minutes: 30);
+  }
+  return pushVerified ? const Duration(minutes: 5) : const Duration(minutes: 3);
 }
 
 /// Coordinates the security boundary between two authenticated mail sessions.
