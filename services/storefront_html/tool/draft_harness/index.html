@@ -83,6 +83,8 @@ addEventListener('message', async (e) => {
       tell('vbDraftImaged', [d.token, true]);
     }
   }
+  // A card of a list worked where it is: written, unless `window.__refuseCards`.
+  if (d.type === 'vb-draft-item') tell('vbDraftListed', [d.token, !window.__refuseCards]);
   // A button written where it is (`_button`).
   if (d.type === 'vb-draft-button' && d.phase) {
     if (d.phase === 'begin') {

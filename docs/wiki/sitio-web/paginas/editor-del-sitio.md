@@ -2,7 +2,7 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes, editores-de-sitios]
-archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh, services/storefront_html/lib/src/website_category_grid_view.dart, lib/modules/website/models/website_repeater_mutation.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
 revisado: 2026-12-10
 ---
@@ -893,6 +893,28 @@ editor lo haya elegido no hace nada. Las acciones que no preguntan nada
 están en `websiteHtmlDraftAct` (con su prueba); copiar, eliminar y agregar
 siguen siendo las de la barra.
 
+**Las tarjetas** `[Repo 2026-12-10]`: dentro del bloque elegido, cada
+elemento de una lista —una pregunta, una característica, una cifra, un
+servicio, un plan, un testimonio, una foto de la galería, una persona del
+equipo, una tarjeta de categoría hecha a mano— muestra al pasar el puntero
+(o al tocarla) su barra sobre el borde de arriba: su nombre, que se arrastra
+para moverla, Duplicar y Eliminar; y un «+» en el borde que agrega una nueva
+justo después, con lo que la lista trae por defecto. Arrastrada, una línea
+dice dónde cae y una etiqueta en qué lugar queda («Frenos → 5.º»); al soltar
+se escribe una sola vez. Cada acción es un paso del historial con los mismos
+comandos de la lista del panel (`commitRepeaterMutation`), con sus límites
+(las salidas de una ruta van de 1 a 4) y su deshacer; lo que el editor
+rechaza vuelve a su lugar con «Sin cambios».
+
+La grilla de categorías dibuja primero las grandes y después las medianas,
+sea cual sea su orden guardado, y en pantalla ancha muestra 2 y 4. Por eso
+una tarjeta se mueve sólo entre las de su tamaño (`data-item-group`),
+Duplicar se apaga cuando ese tamaño está lleno («En pantalla ancha caben
+4»: la copia sólo se vería en el teléfono) y el «+» va sólo en las medianas,
+porque una nueva nace mediana. El tamaño, guardado sin control que lo
+editara, quedó en el panel («Tamaño»: Grande o Mediana). En el teléfono,
+donde se ven todas, Duplicar y el «+» se ofrecen siempre.
+
 **Cómo se probó** `[Repo 2026-12-10]`: el borrador, el guion y lo que no ve
 un visitante en `services/storefront_html/test/storefront_handler_test.dart`;
 Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`;
@@ -1134,6 +1156,20 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 - **Una barra que termina su sesión se va con ella (2026-12-10).** La barra
   del texto quedaba en la marca, escondida por CSS, y reaparecía al escribir
   un botón (que también marca `vb-writing`): `done` la quita.
+- **Una lista dibujada por grupos no sigue su orden guardado
+  (2026-12-10).** La grilla de categorías pone las grandes primero: una
+  tarjeta arrastrada entre todas prometía un lugar («→ 2.º») que el orden
+  guardado no le da, y una copia o una nueva caía donde la pantalla ancha
+  ya no la muestra. El servidor marca el grupo y su cupo (`editItem`:
+  `group`, `room`, `adds`) y la página arrastra, cuenta y ofrece según eso.
+  Se encontró leyendo la grilla real del inicio (2 grandes y 4 medianas).
+- **La barra de una tarjeta va sobre su borde, no encima de ella
+  (2026-12-10).** Dentro de la tarjeta tapaba el «×» de una pregunta; del
+  todo arriba, el puntero cruzaba la tarjeta anterior al subir y la barra se
+  iba a ésa. A medias sobre el borde no tapa nada y se alcanza sin salir.
+- **Nada se ilumina bajo un arrastre (2026-12-10).** Al arrastrar una
+  tarjeta, la foto bajo el puntero se marcaba con su «Foto»: `heat` no
+  marca nada mientras `busyNow()`.
 - **Las marcas de la vista HTML son de su guion, y sus reglas alcanzan a lo
   que se les agregue (2026-12-10).** `.vb-mark span` era el rótulo del
   bloque, pero también tomó las cifras nuevas de las manijas (también
@@ -1326,6 +1362,14 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   `_authoredOver` de `website_block_renderer.dart`; la tabla de valores por
   defecto, `websiteBlockSurfaceDefaultPadding`
   (`website_block_surface_spec.dart`) `[Repo]`.
+- Las tarjetas sobre la página (etapa 4): la marca `editItem` de
+  `website_blocks_view.dart` (con `group`, `room` y `adds` en la grilla de
+  `website_category_grid_view.dart`); la barra, el «+», el arrastre y
+  `vbDraftListed` en `editor_draft_view.dart`; del lado del editor,
+  `WebsiteHtmlDraftItem` (`website_html_draft_picks.dart`) y
+  `websiteHtmlDraftItem` (`website_html_draft_view.dart`) sobre los comandos
+  de `website_repeater_mutation.dart`, con `WebsiteRepeaterAddItem.after`
+  para la nueva después de otra `[Repo 2026-12-10]`.
 - Un diálogo de la app sobre la vista HTML web (R-50): `OpenOverAppWatch`
   (`lib/shared/navigation/open_over_app_watch.dart`), registrado en el
   `MaterialApp` de afuera (`lib/main.dart`); la letra en el marco (R-49): el

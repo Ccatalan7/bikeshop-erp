@@ -168,6 +168,21 @@ html.vb-room{padding-bottom:60px}
 .vb-menu small{font:500 12px/1 system-ui,-apple-system,sans-serif;opacity:.7}
 /* The block's context menu, at the pointer, with each action's key. */
 .vb-ctx{position:fixed;z-index:2147483647;min-width:250px}
+/* A card of the picked block's list: its bar on its top edge, a «+» after
+   it, and while dragged a line where it lands. */
+.vb-item-hot{outline:1px dashed rgb(26 115 232 / .8);outline-offset:2px}
+.vb-item-busy{opacity:.45;transition:opacity .15s}
+.vb-ibar{position:fixed;z-index:2147483645;display:none;align-items:center;gap:2px;height:30px;padding:0 3px 0 8px;
+  border-radius:8px;box-shadow:0 2px 6px rgb(0 0 0 / .3);font:700 11px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
+.vb-ibar b{max-width:150px;overflow:hidden;text-overflow:ellipsis;margin-right:4px;cursor:grab;user-select:none;touch-action:none}
+.vb-ibar b::before{content:"⠿";margin-right:5px;opacity:.6;font-weight:400}
+.vb-ibar button{all:unset;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;cursor:pointer}
+.vb-ibar button:hover,.vb-ibar button:focus-visible{background:rgb(0 0 0 / .1)}
+.vb-ibar button[disabled]{opacity:.35;cursor:default;background:none}
+.vb-ibar svg{width:16px;height:16px;fill:currentColor}
+.vb-iadd{all:unset;position:fixed;z-index:2147483645;display:none;place-items:center;width:24px;height:24px;margin:-12px 0 0 -12px;
+  border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0 / .3);cursor:pointer;font:700 16px/1 system-ui,-apple-system,sans-serif}
+.vb-iline{position:fixed;z-index:2147483647;display:none;border-radius:2px;pointer-events:none}
 .vb-ctx>i{height:1px;margin:4px 6px;background:var(--vb-line)}
 .vb-ctx>button[disabled]{opacity:.4;cursor:default;background:none}
 .vb-ctx>button.vb-danger{color:var(--vb-danger,#b3261e)}
@@ -232,6 +247,8 @@ html.vb-room{padding-bottom:60px}
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button,.vb-menu>button,.vb-card button,.vb-seg button{min-height:48px}
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button{min-width:48px}
 .vb-bar.vb-docked button{width:48px;height:48px}
+.vb-ibar{height:48px}.vb-ibar button{width:44px;height:44px}
+.vb-iadd{width:40px;height:40px;margin:-20px 0 0 -20px}
 .vb-pan .vb-chip::before{content:none}
 .vb-input{height:48px}
 .vb-grip::before,.vb-rot::before,.vb-chip::before{content:"";position:absolute;inset:-12px}
@@ -606,6 +623,7 @@ const _draftScript = r'''
     if (hover.target && hover.target === pick.target) hover.el.classList.remove('vb-on');
     else place(hover);
     placeTag();
+    placeCard();
   }
   var queued = false;
   function soon() {
@@ -634,6 +652,12 @@ const _draftScript = r'''
         (event.target.tagName === 'SUMMARY' && event.target.contains(edit.el)))) return;
     if (btn && btn.on && btn.label.contains(event.target)) return;
     var near = function (selector) { return event.target.closest && event.target.closest(selector); };
+    var cardButton = near('.vb-ibar [data-item],.vb-iadd');
+    if (cardButton) {
+      if (card && !cardButton.disabled) cardAct(card, cardButton.getAttribute('data-item'));
+      return;
+    }
+    if (near('.vb-ibar')) return;
     var row = near('.vb-ctx [data-ctx]');
     if (row) {
       if (!row.disabled) blockAct(row.closest('.vb-ctx').getAttribute('data-id'), row.getAttribute('data-ctx'));
@@ -683,6 +707,12 @@ const _draftScript = r'''
     var photo = edit ? null : photoOf(event.target, event.clientX, event.clientY);
     if (photo) { if (!pic || pic.el !== photo) beginPhoto(photo); return; }
     var found = part(event.target);
+    // A finger has no hover: a touch on a card shows its bar.
+    var touched = itemIn(event.target);
+    if (touched && touched !== card) {
+      if (card) card.classList.remove('vb-item-hot');
+      card = touched;
+    }
     // A question of the picked block opens and closes, as on the store.
     var question = event.target.closest && event.target.closest('summary');
     if (question && found && found === pick.target && question.parentElement) {
@@ -1150,8 +1180,10 @@ const _draftScript = r'''
     tag.style.left = Math.max(2, r.left - 4) + 'px';
     tag.style.top = (top < cover() + 2 ? r.top + 2 : top) + 'px';
   }
+  // Nothing lights up under a drag (a block, a card, a size, a framing):
+  // what is dragged and where it lands are all that shows.
   function heat(node, x, y) {
-    var target = edit || btn || pic ? null :
+    var target = edit || btn || pic || busyNow() ? null :
       (pressable(node) || editable(node) || layerOf(node) || photoOf(node, x, y));
     if (target === hot) return;
     if (hot) hot.classList.remove('vb-text-hot', 'vb-button-hot');
@@ -2691,7 +2723,7 @@ const _draftScript = r'''
   function blockAct(id, action) {
     if (id) send('vbDraftAction', [id, action], { type: 'vb-draft-action', id: id, action: action });
   }
-  function busyNow() { return !!(edit || (btn && btn.on) || pic || sizing || moving || shifting || panning); }
+  function busyNow() { return !!(edit || (btn && btn.on) || pic || sizing || moving || shifting || panning || cardDrag); }
   function keyAction(event) {
     var cmd = MAC ? event.metaKey : event.ctrlKey, k = event.key;
     if (cmd && !event.altKey && (k === 'z' || k === 'Z')) return event.shiftKey ? 'redo' : 'undo';
@@ -2772,6 +2804,202 @@ const _draftScript = r'''
     if (ctx && !(event.target.closest && event.target.closest('.vb-ctx'))) closeCtx();
   }, true);
   addEventListener('scroll', function () { closeCtx(); }, { passive: true, capture: true });
+  // The cards of the picked block's lists (`data-edit-item`, stage 4,
+  // 2026-12-10): the one under the pointer (or touched) shows its bar —
+  // its name, dragged to move it, Duplicar and Eliminar — and a «+» after
+  // it adds a new one there. Dragged, a line says where it lands and a tag
+  // what it becomes («Accesorios → 3.º»); released, it is written once
+  // (`vbDraftItem … 'move'`). Each is one step of the history, and the
+  // page is drawn again with it (`vbDraftListed` says if it was refused).
+  var card = null, cardSeq = 0, cardDrag = null, pendingCards = {};
+  var ibar = document.createElement('div');
+  ibar.className = 'vb-ibar';
+  ibar.setAttribute('role', 'toolbar');
+  ibar.innerHTML = '<b data-item-grip title="Arrastra para mover"></b>' +
+    '<button type="button" data-item="duplicate" title="Duplicar" aria-label="Duplicar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.duplicate + '"/></svg></button>' +
+    '<button type="button" data-item="delete" title="Eliminar" aria-label="Eliminar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.remove + '"/></svg></button>';
+  document.body.appendChild(ibar);
+  var iadd = document.createElement('button');
+  iadd.type = 'button';
+  iadd.className = 'vb-iadd';
+  iadd.setAttribute('data-item', 'add');
+  iadd.title = 'Agregar una después';
+  iadd.setAttribute('aria-label', 'Agregar una después');
+  iadd.textContent = '+';
+  document.body.appendChild(iadd);
+  var iline = document.createElement('div');
+  iline.className = 'vb-iline';
+  document.body.appendChild(iline);
+  var ighost = document.createElement('div');
+  ighost.className = 'vb-ghost';
+  document.body.appendChild(ighost);
+  ibar.querySelector('[data-item-grip]').addEventListener('pointerdown', startCardDrag);
+  function itemIn(node) {
+    var it = node && node.closest ? node.closest('[data-edit-item]') : null;
+    return it && pick.target && part(it) === pick.target ? it : null;
+  }
+  function listOf(el) { return el.getAttribute('data-edit-item').split('#')[0]; }
+  function storedOf(el) { return +el.getAttribute('data-edit-item').split('#')[1]; }
+  // The cards of [el]'s list in the picked block, in the order drawn: only
+  // those of its group (`data-item-group`: a grid's large cards are drawn
+  // before the rest whatever their stored order, so a card moves among its
+  // own), the whole list with [all], and with [hidden] also those this
+  // window does not show.
+  function siblingsOf(el, all, hidden) {
+    var list = listOf(el), group = el.getAttribute('data-item-group');
+    return [].filter.call(pick.target.querySelectorAll('[data-edit-item]'), function (x) {
+      return listOf(x) === list && part(x) === pick.target &&
+        (all || x.getAttribute('data-item-group') === group) &&
+        (hidden || x.getClientRects().length > 0);
+    });
+  }
+  // Whether a new card of [el]'s group would be drawn: a group that a wide
+  // window shows only so many of (`data-item-room`) is full there.
+  function roomFor(el) {
+    var room = +el.getAttribute('data-item-room');
+    return !room || innerWidth < 600 || siblingsOf(el, false, true).length < room;
+  }
+  // Whether the list is laid across (cards side by side) where [el] is.
+  function across(el, items) {
+    var r = el.getBoundingClientRect();
+    return items.some(function (x) {
+      if (x === el) return false;
+      var o = x.getBoundingClientRect();
+      return Math.abs(o.top - r.top) < r.height / 2;
+    });
+  }
+  function cardAct(el, action, to) {
+    var id = part(el).getAttribute('data-block-id'), spec = el.getAttribute('data-edit-item');
+    var token = Date.now().toString(36) + '.i' + (++cardSeq);
+    pendingCards[token] = el;
+    el.classList.add('vb-item-busy');
+    send('vbDraftItem', [id, spec, action, token, to || null],
+      { type: 'vb-draft-item', id: id, item: spec, action: action, token: token, to: to || null });
+  }
+  window.vbDraftListed = function (token, ok) {
+    var el = pendingCards[token];
+    delete pendingCards[token];
+    if (!el || ok) return;
+    el.classList.remove('vb-item-busy');
+    flash(el, 'Sin cambios');
+  };
+  function placeCard() {
+    var show = card && card.isConnected && itemIn(card) === card && !busyNow() && !cardDrag;
+    if (!show) {
+      if (card && !cardDrag) card.classList.remove('vb-item-hot');
+      ibar.style.display = 'none';
+      iadd.style.display = 'none';
+      return;
+    }
+    card.classList.add('vb-item-hot');
+    var r = card.getBoundingClientRect(), m = meta || {};
+    ibar.style.background = m.fill || '#d3e3fd';
+    ibar.style.color = m.onFill || '#041e49';
+    ibar.lastChild.style.color = m.danger || '#b3261e';
+    ibar.firstChild.textContent = card.getAttribute('data-item-name') || 'Tarjeta';
+    var room = roomFor(card), copy = ibar.querySelector('[data-item="duplicate"]');
+    copy.disabled = !room;
+    copy.title = room ? 'Duplicar' : 'En pantalla ancha caben ' + card.getAttribute('data-item-room');
+    ibar.style.display = 'flex';
+    ibar.style.left = Math.max(4, r.right - ibar.offsetWidth - 6) + 'px';
+    // On the card's top edge, half out, off what the card draws (a
+    // question's toggle, a plan's badge) and still reached without leaving
+    // the card (above it the pointer would cross the card before); inside
+    // it when the edge is under the header.
+    var above = r.top - Math.round(ibar.offsetHeight / 2);
+    ibar.style.top = (above >= cover() + 2 ? above : Math.max(r.top, cover()) + 6) + 'px';
+    iadd.style.background = m.accent || '#0b57d0';
+    iadd.style.color = m.onAccent || '#fff';
+    iadd.style.display = room && card.getAttribute('data-item-adds') !== 'no' ? 'grid' : 'none';
+    if (across(card, siblingsOf(card))) {
+      iadd.style.left = (r.right + 2) + 'px';
+      iadd.style.top = (r.top + r.height / 2) + 'px';
+    } else {
+      iadd.style.left = (r.left + r.width / 2) + 'px';
+      iadd.style.top = (r.bottom + 2) + 'px';
+    }
+  }
+  function startCardDrag(event) {
+    if (event.button !== 0 || !event.isPrimary || !card) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cardDrag = { el: card, items: siblingsOf(card), x: event.clientX, y: event.clientY, to: null };
+    cardDrag.across = across(card, cardDrag.items);
+    document.documentElement.classList.add('vb-moving');
+    ibar.style.display = 'none';
+    iadd.style.display = 'none';
+    ighost.style.background = (meta && meta.fill) || '#d3e3fd';
+    ighost.style.color = (meta && meta.onFill) || '#041e49';
+    iline.style.background = (meta && meta.accent) || '#0b57d0';
+    aimCard();
+  }
+  function aimCard() {
+    var d = cardDrag, best = null, far = Infinity;
+    d.items.forEach(function (x) {
+      var r = x.getBoundingClientRect();
+      var dist = Math.hypot(d.x - (r.left + r.width / 2), d.y - (r.top + r.height / 2));
+      if (dist < far) { far = dist; best = { el: x, r: r }; }
+    });
+    var name = d.el.getAttribute('data-item-name') || 'Tarjeta';
+    ighost.style.display = 'block';
+    ighost.style.left = (d.x + 14) + 'px';
+    ighost.style.top = (d.y + 14) + 'px';
+    d.to = null;
+    iline.style.display = 'none';
+    if (!best || best.el === d.el) { ighost.textContent = name; return; }
+    var r = best.r;
+    var before = d.across ? d.x < r.left + r.width / 2 : d.y < r.top + r.height / 2;
+    var order = d.items.filter(function (x) { return x !== d.el; });
+    var at = order.indexOf(best.el) + (before ? 0 : 1);
+    if (at === d.items.indexOf(d.el)) { ighost.textContent = name; return; }
+    d.to = { el: best.el, before: before };
+    // A group's cards are drawn together: its place in the list is the
+    // group's first place plus its place in the group.
+    ighost.textContent = name + ' → ' + (siblingsOf(d.el, true).indexOf(d.items[0]) + at + 1) + '.º';
+    iline.style.display = 'block';
+    if (d.across) {
+      iline.style.left = ((before ? r.left : r.right) - 2) + 'px';
+      iline.style.top = r.top + 'px';
+      iline.style.width = '4px';
+      iline.style.height = r.height + 'px';
+    } else {
+      iline.style.left = r.left + 'px';
+      iline.style.top = ((before ? r.top : r.bottom) - 2) + 'px';
+      iline.style.width = r.width + 'px';
+      iline.style.height = '4px';
+    }
+  }
+  function stopCardDrag(keep) {
+    var d = cardDrag;
+    if (!d) return;
+    cardDrag = null;
+    dragged = Date.now();
+    document.documentElement.classList.remove('vb-moving');
+    iline.style.display = 'none';
+    ighost.style.display = 'none';
+    if (keep && d.to) cardAct(d.el, 'move', { index: storedOf(d.to.el), side: d.to.before ? 'before' : 'after' });
+    soon();
+  }
+  document.addEventListener('pointermove', function (event) {
+    if (!cardDrag || !event.isPrimary) return;
+    event.preventDefault();
+    cardDrag.x = event.clientX;
+    cardDrag.y = event.clientY;
+    aimCard();
+  }, true);
+  document.addEventListener('pointerup', function () { stopCardDrag(true); }, true);
+  document.addEventListener('pointercancel', function () { stopCardDrag(false); }, true);
+  document.addEventListener('keydown', function (event) {
+    if (cardDrag && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); stopCardDrag(false); }
+  }, true);
+  document.addEventListener('mouseover', function (event) {
+    if (cardDrag || (event.target.closest && event.target.closest('.vb-ibar,.vb-iadd'))) return;
+    var it = itemIn(event.target);
+    if (it === card) return;
+    if (card) card.classList.remove('vb-item-hot');
+    card = it;
+    soon();
+  }, true);
   window.vbDraftPicked = function (id, info, show) {
     if (pic && pic.id !== id) endPhoto();
     pickedId = id || null;
@@ -2807,7 +3035,7 @@ const _draftScript = r'''
       !(window.flutter_inappwebview && window.flutter_inappwebview.callHandler)) {
     var CALLS = ['vbDraftPicked', 'vbDraftEditing', 'vbDraftEdited', 'vbDraftSized', 'vbDraftSlides',
       'vbDraftLayered', 'vbDraftKey', 'vbDraftLinked', 'vbDraftButtoning', 'vbDraftButtonPicked',
-      'vbDraftButtoned', 'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged'];
+      'vbDraftButtoned', 'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged', 'vbDraftListed'];
     addEventListener('message', function (event) {
       var data = event.data;
       if (event.source !== window.parent || !data || data.type !== 'vb-host' ||

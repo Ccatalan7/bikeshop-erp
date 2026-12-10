@@ -9760,6 +9760,166 @@ void main() {
       expect(visit, isNot(contains('data-edit-image')));
     });
 
+    test('the cards of its lists say their list, where each is stored and its '
+        'name, so the operator moves, copies, deletes or adds one where it '
+        'is; a visitor never sees them', () async {
+      Map<String, Object?> row(
+        String id,
+        String type,
+        int order,
+        Map<String, Object?> data,
+      ) => {
+        'id': id,
+        'block_type': type,
+        'block_data': data,
+        'is_visible': true,
+        'order_index': order,
+      };
+      final blocks = [
+        row('b-faq', 'faq', 0, {
+          'title': 'Preguntas',
+          'items': [
+            {'question': '¿Arman bicis?', 'answer': 'Sí.'},
+            {'question': '¿Hacen envíos?', 'answer': 'Sí.'},
+          ],
+        }),
+        row('b-feat', 'features', 1, {
+          'title': 'Por qué',
+          'features': [
+            {'title': 'Taller propio', 'description': 'Uno'},
+          ],
+        }),
+        row('b-stats', 'stats', 2, {
+          'metrics': [
+            {'value': '12', 'label': 'Años'},
+          ],
+        }),
+        row('b-serv', 'services', 3, {
+          'services': [
+            {'title': 'Mantención', 'price': '\$20.000'},
+          ],
+        }),
+        row('b-plans', 'pricing', 4, {
+          'plans': [
+            {'name': 'Básico', 'price': '\$10.000'},
+          ],
+        }),
+        row('b-quotes', 'testimonials', 5, {
+          'showGoogleRating': false,
+          'testimonials': [
+            {'comment': 'Muy bien', 'name': 'Cliente'},
+          ],
+        }),
+        row('b-gal', 'gallery', 6, {
+          'images': [
+            {'imageUrl': 'https://img.test/a.jpg', 'caption': 'Taller'},
+          ],
+        }),
+        row('b-team', 'team', 7, {
+          'members': [
+            {'name': 'Mecánico', 'role': 'Taller'},
+          ],
+        }),
+        // Large cards are drawn first whatever their stored order.
+        row('b-grid', 'categoryGrid', 8, {
+          'categories': [
+            for (final (name, size) in [
+              ('Accesorios', 'medium'),
+              ('Ruedas', 'large'),
+              ('Frenos', 'medium'),
+              ('Transmisión', 'large'),
+            ])
+              {
+                'title': name,
+                'size': size,
+                'imageUrl': 'https://img.test/$name.jpg',
+                'link': '/productos',
+              },
+          ],
+        }),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      for (final (spec, name) in [
+        ('items#0', '¿Arman bicis?'),
+        ('items#1', '¿Hacen envíos?'),
+        ('features#0', 'Taller propio'),
+        ('metrics#0', '12'),
+        ('services#0', 'Mantención'),
+        ('plans#0', 'Básico'),
+        ('testimonials#0', 'Cliente'),
+        ('images#0', 'Taller'),
+        ('members#0', 'Mecánico'),
+      ]) {
+        expect(
+          html,
+          matches(
+            RegExp(
+              'data-edit-item="${RegExp.escape(spec)}"'
+              '[^>]*data-item-name="${RegExp.escape(name)}"',
+            ),
+          ),
+          reason: spec,
+        );
+      }
+      // The grid's cards: their group, how many of it a wide window shows,
+      // and no new card after a large one (it would land among the rest).
+      final grid =
+          RegExp(
+                r'data-edit-item="categories#(\d)"[^>]*'
+                r'data-item-group="(\w+)" data-item-room="(\d)"'
+                r'( data-item-adds="no")?',
+              )
+              .allMatches(html)
+              .map((m) => '${m[1]} ${m[2]} ${m[3]}${m[4] == null ? '' : ' no'}')
+              .toList();
+      expect(grid, [
+        '1 large 2 no',
+        '3 large 2 no',
+        '0 medium 4',
+        '2 medium 4',
+      ]);
+      // The page script: the card bar, its «+», the drag and its answer.
+      for (final part in [
+        "send('vbDraftItem', [id, spec, action, token, to || null],",
+        "cardAct(d.el, 'move', { index: storedOf(d.to.el), side: d.to.before ? 'before' : 'after' });",
+        'window.vbDraftListed = function (token, ok) {',
+        "'vbDraftImaged', 'vbDraftListed'];",
+        "copy.disabled = !room;",
+        "card.getAttribute('data-item-adds') !== 'no'",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('¿Arman bicis?'));
+      for (final mark in [
+        'data-edit-item',
+        'data-item-name',
+        'data-item-group',
+        'data-item-room',
+        'data-item-adds',
+      ]) {
+        expect(visit, isNot(contains(mark)), reason: mark);
+      }
+    });
+
     test('the home named by its row, as the editor names it', () async {
       final reads = _FakeReads(
         homeRow: {

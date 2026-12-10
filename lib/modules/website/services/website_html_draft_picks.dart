@@ -25,6 +25,7 @@ const websiteHtmlDraftHandlerNames = <String>[
   'vbDraftPadding',
   'vbDraftGap',
   'vbDraftScroll',
+  'vbDraftItem',
 ];
 
 /// What the page of the editor's «Vista HTML» tells the editor: through the
@@ -123,6 +124,14 @@ sealed class WebsiteHtmlDraftMessage {
           'value': at(2),
         },
       'vbDraftScroll' => {'type': 'vb-draft-scroll', 'y': at(0)},
+      'vbDraftItem' => {
+          'type': 'vb-draft-item',
+          'id': at(0),
+          'item': at(1),
+          'action': at(2),
+          'token': at(3),
+          'to': at(4),
+        },
       _ => const <String, Object?>{},
     });
   }
@@ -278,6 +287,60 @@ sealed class WebsiteHtmlDraftMessage {
           step,
           mode: mode,
           values: values,
+        );
+      case 'vb-draft-item':
+        // A card of the picked block's list (`categories#2`: its list and
+        // where it is stored) and what is done to it.
+        final spec = text('item');
+        final hash = spec == null || spec.length > 60 ? -1 : spec.indexOf('#');
+        if (id == null || hash <= 0) return null;
+        final list = spec!.substring(0, hash);
+        final index = int.tryParse(spec.substring(hash + 1));
+        if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,39}$').hasMatch(list) ||
+            index == null ||
+            index < 0 ||
+            index > 9999) {
+          return null;
+        }
+        final itemAction = switch (data['action']) {
+          'move' => WebsiteHtmlDraftItemAction.move,
+          'duplicate' => WebsiteHtmlDraftItemAction.duplicate,
+          'delete' => WebsiteHtmlDraftItemAction.delete,
+          'add' => WebsiteHtmlDraftItemAction.add,
+          _ => null,
+        };
+        final itemToken = text('token');
+        if (itemAction == null ||
+            itemToken == null ||
+            itemToken.length > 64 ||
+            !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(itemToken)) {
+          return null;
+        }
+        int? toIndex;
+        bool? before;
+        if (itemAction == WebsiteHtmlDraftItemAction.move) {
+          final to = data['to'];
+          final at = to is Map ? to['index'] : null;
+          final side = to is Map ? to['side'] : null;
+          if (at is! num ||
+              !at.isFinite ||
+              at != at.roundToDouble() ||
+              at < 0 ||
+              at > 9999 ||
+              (side != 'before' && side != 'after')) {
+            return null;
+          }
+          toIndex = at.toInt();
+          before = side == 'before';
+        }
+        return WebsiteHtmlDraftItem(
+          id,
+          list,
+          index,
+          itemAction,
+          itemToken,
+          to: toIndex,
+          before: before,
         );
       case 'vb-draft-image':
         final spec = text('image');
@@ -610,6 +673,32 @@ final class WebsiteHtmlDraftImage extends WebsiteHtmlDraftMessage {
   /// The file dropped on it ([WebsiteHtmlDraftImageStep.file]).
   final WebsiteHtmlDraftImageFile? file;
 }
+
+/// A card of the picked block's list worked where the page draws it: the
+/// item stored at [index] of [list], moved before or after the one stored
+/// at [to] ([before]), duplicated, deleted, or followed by a new one.
+final class WebsiteHtmlDraftItem extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftItem(
+    this.id,
+    this.list,
+    this.index,
+    this.action,
+    this.token, {
+    this.to,
+    this.before,
+  });
+
+  final String id;
+  final String list;
+  final int index;
+  final WebsiteHtmlDraftItemAction action;
+  final String token;
+  final int? to;
+  final bool? before;
+}
+
+/// What is done to a card of a list on the page.
+enum WebsiteHtmlDraftItemAction { move, duplicate, delete, add }
 
 /// The steps of a photo worked where it is: starting its session, choosing
 /// another in the editor's picker, framing it, describing it, replacing it

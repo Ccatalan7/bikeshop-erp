@@ -2144,6 +2144,19 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
               ),
             ],
           ),
+          // Both renderers draw the large cards first and the rest after
+          // them; a value no control edited until 2026-12-10.
+          WebsiteBlockFieldSchema(
+            key: 'size',
+            label: 'Tamaño',
+            type: WebsiteBlockFieldType.select,
+            defaultValue: 'medium',
+            helpText: 'En pantalla ancha: 2 grandes arriba y 4 medianas.',
+            options: [
+              WebsiteBlockFieldOption(value: 'large', label: 'Grande'),
+              WebsiteBlockFieldOption(value: 'medium', label: 'Mediana'),
+            ],
+          ),
           WebsiteBlockFieldSchema(
             key: 'link',
             label: 'Enlace',

@@ -194,6 +194,39 @@ class BlockRenderContext {
   Map<String, String> get buttonLabel =>
       draft ? const {'data-vb-label': ''} : const {};
 
+  /// For the editor's draft, which item of the block's list an element
+  /// draws (`categories#2`: its list's canonical key and where the item is
+  /// stored) and its name, so the operator moves, duplicates, deletes or
+  /// adds one where it is (stage 4, 2026-12-10). Nothing for a visitor.
+  ///
+  /// A list drawn in groups that do not follow where items are stored (the
+  /// category grid's large cards first, then the rest) names the card's
+  /// [group], so a drag moves it only among its own; [room] is how many of
+  /// that group a window of 600 px or more shows (a card past it shows only
+  /// on the phone), and [adds] says whether a new item, which takes the
+  /// list's defaults, lands right after this one.
+  Map<String, String> editItem(
+    List<String> collection,
+    int index, {
+    String? name,
+    String? group,
+    int? room,
+    bool adds = true,
+  }) {
+    if (!draft || collection.isEmpty || index < 0) return const {};
+    final named = name?.trim() ?? '';
+    return {
+      'data-edit-item': '${collection.first}#$index',
+      if (named.isNotEmpty)
+        'data-item-name': named.length > 40
+            ? '${named.substring(0, 40)}…'
+            : named,
+      'data-item-group': ?group,
+      if (room != null) 'data-item-room': '$room',
+      if (!adds) 'data-item-adds': 'no',
+    };
+  }
+
   /// For the editor's draft, which of the block's photos an element draws
   /// ([WebsiteImageFields.spec]: `about`, `gallery#2` for the photo stored
   /// at [index]), so the operator replaces it where it is, as the Flutter
@@ -661,7 +694,10 @@ List<String> textFormattingCss(
   return [
     if (align != null) 'text-align:$align',
     if (style != null) 'font-family:$baseFallback',
-    if (authoredWeight != null || baseWeight != 400 || safeFamily || style != null)
+    if (authoredWeight != null ||
+        baseWeight != 400 ||
+        safeFamily ||
+        style != null)
       ...regularOnly
           ? [
               'font-weight:400',

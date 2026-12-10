@@ -31,6 +31,7 @@ import '../models/website_block_geometry.dart';
 import '../models/website_block_surface_style.dart';
 import '../models/website_page_composition.dart';
 import '../models/website_action.dart';
+import '../models/website_block_definition.dart';
 import '../theme/website_resolved_theme.dart';
 import 'block_action_bar.dart';
 import 'website_inline_action_editor.dart';
@@ -901,6 +902,12 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         _layerCommand(press.id, press.slide, press.layer, press.command);
       case final WebsiteHtmlDraftImage press:
         unawaited(_photo(press));
+      case final WebsiteHtmlDraftItem press:
+        final provider = _provider;
+        if (provider == null) return;
+        final written = websiteHtmlDraftItem(provider, press);
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftListed', [press.token, written.accepted]));
       case final WebsiteHtmlDraftLayerDrag drag:
         if (drag.step == WebsiteHtmlDraftLayerDragStep.begin) _holdKeys();
         _layerDrag(drag);
@@ -2210,4 +2217,81 @@ bool websiteHtmlDraftAct(
       return false;
   }
   return true;
+}
+
+/// A card of the picked block's list worked where the page draws it (stage
+/// 4, 2026-12-10): moved before or after another, duplicated, deleted, or a
+/// new one added after it, by the collection commands of the panel's list
+/// ([WebsiteEditModeProvider.commitRepeaterMutation]): one step of the
+/// history each, within the list's limits, a new card with its schema's
+/// defaults. Rejected for a block that is not the one picked, a list its
+/// schema does not have, or an item that is not there.
+WebsiteRepeaterMutationResult websiteHtmlDraftItem(
+  WebsiteEditModeProvider provider,
+  WebsiteHtmlDraftItem press,
+) {
+  const rejected = WebsiteRepeaterMutationResult.rejected;
+  final block = provider.getBlock(press.id);
+  final raw = block?['block_data'];
+  if (block == null || raw is! Map || provider.selectedBlockId != press.id) {
+    return rejected;
+  }
+  final field = WebsiteInlineFieldBinding(
+    provider: provider,
+    blockId: press.id,
+    blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+  ).schemaFieldFor(null, [press.list]);
+  if (field == null || field.type != WebsiteBlockFieldType.repeater) {
+    return rejected;
+  }
+  final keys = [field.key, ...field.migrationAliases];
+  final target = WebsiteRepeaterCollectionTarget(
+    blockId: press.id,
+    collectionKeys: keys,
+    minItems: field.minItems,
+    maxItems: field.maxItems,
+  );
+  List<dynamic>? stored;
+  for (final key in keys) {
+    if (raw[key] case final List<dynamic> list) {
+      stored = list;
+      break;
+    }
+  }
+  WebsiteRepeaterItemRef? ref(int? index) {
+    final list = stored;
+    if (list == null || index == null || index < 0 || index >= list.length) {
+      return null;
+    }
+    final item = list[index];
+    return item is Map
+        ? target.itemRef(Map<String, dynamic>.from(item), index)
+        : null;
+  }
+
+  final source = ref(press.index);
+  if (source == null) return rejected;
+  final anchor = ref(press.to);
+  final WebsiteRepeaterCommand? command = switch (press.action) {
+    WebsiteHtmlDraftItemAction.move => anchor == null
+        ? null
+        : WebsiteRepeaterMoveItem(
+            source: source,
+            anchor: anchor,
+            placement: press.before == true
+                ? WebsiteRepeaterMovePlacement.before
+                : WebsiteRepeaterMovePlacement.after,
+          ),
+    WebsiteHtmlDraftItemAction.duplicate =>
+      WebsiteRepeaterDuplicateItem(source),
+    WebsiteHtmlDraftItemAction.delete => WebsiteRepeaterDeleteItem(source),
+    WebsiteHtmlDraftItemAction.add => WebsiteRepeaterAddItem(
+        {for (final item in field.itemFields) item.key: item.defaultValue},
+        after: source,
+      ),
+  };
+  final lease =
+      command == null ? null : provider.captureRepeaterMutationLease(target);
+  if (command == null || lease == null) return rejected;
+  return provider.commitRepeaterMutation(lease, command).result;
 }

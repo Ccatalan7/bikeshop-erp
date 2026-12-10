@@ -186,69 +186,77 @@ class StatsSectionView extends StatelessComponent {
             for (final (index, metric) in metrics)
               if (websiteStatsFigure(metric, setting: context.shell.setting)
                   case final figure)
-                div(classes: 'st-m', [
-                  div(classes: 'st-v', [
-                    _text(
-                      'span',
-                      'st-num',
-                      figure.value,
-                      metric['valueFormatting'],
-                      context: context,
-                      family: theme.headingFont,
-                      weight: 500,
-                      fallback: 'var(--head)',
-                      fontSize: 76,
-                      lineHeight: 1,
-                      // A Google figure is read from the sync, never written
-                      // here.
-                      attributes: figure.live
-                          ? const {}
-                          : context.editText(
-                              const ['value'],
-                              collection: const ['metrics', 'stats', 'items'],
-                              index: index,
-                            ),
-                    ),
-                    if (figure.suffix.trim().isNotEmpty)
+                div(
+                  classes: 'st-m',
+                  attributes: context.editItem(
+                    const ['metrics', 'stats', 'items'],
+                    index,
+                    name: figure.value,
+                  ),
+                  [
+                    div(classes: 'st-v', [
                       _text(
                         'span',
-                        'st-suf',
-                        figure.suffix.trim(),
-                        metric['suffixFormatting'],
+                        'st-num',
+                        figure.value,
+                        metric['valueFormatting'],
                         context: context,
                         family: theme.headingFont,
                         weight: 500,
                         fallback: 'var(--head)',
-                        fontSize: 26,
+                        fontSize: 76,
                         lineHeight: 1,
+                        // A Google figure is read from the sync, never written
+                        // here.
+                        attributes: figure.live
+                            ? const {}
+                            : context.editText(
+                                const ['value'],
+                                collection: const ['metrics', 'stats', 'items'],
+                                index: index,
+                              ),
+                      ),
+                      if (figure.suffix.trim().isNotEmpty)
+                        _text(
+                          'span',
+                          'st-suf',
+                          figure.suffix.trim(),
+                          metric['suffixFormatting'],
+                          context: context,
+                          family: theme.headingFont,
+                          weight: 500,
+                          fallback: 'var(--head)',
+                          fontSize: 26,
+                          lineHeight: 1,
+                          attributes: context.editText(
+                            const ['suffix'],
+                            collection: const ['metrics', 'stats', 'items'],
+                            index: index,
+                          ),
+                        ),
+                    ]),
+                    if (websiteSectionText(metric, const [
+                      'label',
+                    ]).trim().isNotEmpty)
+                      _text(
+                        'p',
+                        'st-l',
+                        websiteSectionText(metric, const ['label']).trim(),
+                        metric['labelFormatting'],
+                        context: context,
+                        family: theme.bodyFont,
+                        weight: 500,
+                        fallback: 'var(--body)',
+                        fontSize: 16,
+                        lineHeight: 1.45,
                         attributes: context.editText(
-                          const ['suffix'],
+                          const ['label'],
                           collection: const ['metrics', 'stats', 'items'],
                           index: index,
                         ),
                       ),
-                  ]),
-                  if (websiteSectionText(metric, const [
-                    'label',
-                  ]).trim().isNotEmpty)
-                    _text(
-                      'p',
-                      'st-l',
-                      websiteSectionText(metric, const ['label']).trim(),
-                      metric['labelFormatting'],
-                      context: context,
-                      family: theme.bodyFont,
-                      weight: 500,
-                      fallback: 'var(--body)',
-                      fontSize: 16,
-                      lineHeight: 1.45,
-                      attributes: context.editText(
-                        const ['label'],
-                        collection: const ['metrics', 'stats', 'items'],
-                        index: index,
-                      ),
-                    ),
-                ]),
+                  ],
+                ),
           ],
         ),
     ]);
@@ -281,70 +289,78 @@ class ServicesSectionView extends StatelessComponent {
       div(classes: ['sv-body', if (image.isNotEmpty) 'media'].join(' '), [
         div(classes: 'sv-list', [
           for (final (position, (index, item)) in services.indexed)
-            div(classes: 'sv-row', [
-              span(classes: 'sv-n', [
-                .text((position + 1).toString().padLeft(2, '0')),
-              ]),
-              div(classes: 'sv-tx', [
-                _text(
-                  'h3',
-                  'sv-name',
-                  websiteSectionText(item, const ['title']),
-                  item['titleFormatting'],
-                  context: context,
-                  family: theme.bodyFont,
-                  weight: 600,
-                  fallback: 'var(--body)',
-                  fontSize: 19,
-                  lineHeight: 1.3,
-                  attributes: context.editText(
-                    const ['title'],
-                    collection: collection,
-                    index: index,
-                  ),
-                ),
-                if (websiteSectionText(item, const [
-                  'description',
-                ]).trim().isNotEmpty)
+            div(
+              classes: 'sv-row',
+              attributes: context.editItem(
+                collection,
+                index,
+                name: websiteSectionText(item, const ['title']),
+              ),
+              [
+                span(classes: 'sv-n', [
+                  .text((position + 1).toString().padLeft(2, '0')),
+                ]),
+                div(classes: 'sv-tx', [
                   _text(
-                    'p',
-                    'sv-d',
-                    websiteSectionText(item, const ['description']).trim(),
-                    item['descriptionFormatting'],
+                    'h3',
+                    'sv-name',
+                    websiteSectionText(item, const ['title']),
+                    item['titleFormatting'],
                     context: context,
                     family: theme.bodyFont,
-                    weight: 400,
+                    weight: 600,
                     fallback: 'var(--body)',
-                    fontSize: 15,
-                    lineHeight: 1.45,
+                    fontSize: 19,
+                    lineHeight: 1.3,
                     attributes: context.editText(
-                      const ['description'],
+                      const ['title'],
                       collection: collection,
                       index: index,
                     ),
                   ),
-              ]),
-              if (websiteSectionText(item, const ['price']).trim().isNotEmpty)
-                _text(
-                  'span',
-                  'sv-p',
-                  websiteSectionText(item, const ['price']).trim(),
-                  item['priceFormatting'],
-                  context: context,
-                  family: theme.headingFont,
-                  weight: 500,
-                  fallback: 'var(--head)',
-                  fontSize: 26,
-                  lineHeight: 1,
-                  attributes: context.editText(
-                    const ['price'],
-                    collection: collection,
-                    index: index,
-                  ),
-                )
-              else
-                span(classes: 'sv-p', const []),
-            ]),
+                  if (websiteSectionText(item, const [
+                    'description',
+                  ]).trim().isNotEmpty)
+                    _text(
+                      'p',
+                      'sv-d',
+                      websiteSectionText(item, const ['description']).trim(),
+                      item['descriptionFormatting'],
+                      context: context,
+                      family: theme.bodyFont,
+                      weight: 400,
+                      fallback: 'var(--body)',
+                      fontSize: 15,
+                      lineHeight: 1.45,
+                      attributes: context.editText(
+                        const ['description'],
+                        collection: collection,
+                        index: index,
+                      ),
+                    ),
+                ]),
+                if (websiteSectionText(item, const ['price']).trim().isNotEmpty)
+                  _text(
+                    'span',
+                    'sv-p',
+                    websiteSectionText(item, const ['price']).trim(),
+                    item['priceFormatting'],
+                    context: context,
+                    family: theme.headingFont,
+                    weight: 500,
+                    fallback: 'var(--head)',
+                    fontSize: 26,
+                    lineHeight: 1,
+                    attributes: context.editText(
+                      const ['price'],
+                      collection: collection,
+                      index: index,
+                    ),
+                  )
+                else
+                  span(classes: 'sv-p', const []),
+              ],
+            ),
         ]),
         if (image.isNotEmpty)
           figure(
@@ -425,73 +441,81 @@ class PricingSectionView extends StatelessComponent {
     const collection = ['plans', 'items'];
     Map<String, String> edit(String key) =>
         context.editText([key], collection: collection, index: index);
-    return div(classes: ['pr-plan', if (featured) 'inv'].join(' '), [
-      if (featured && badge.isNotEmpty)
-        span(classes: 'pr-badge top', attributes: edit('badge'), [
-          .text(badge),
-        ]),
-      div(classes: 'pr-head', [
-        _text(
-          'h3',
-          'pr-name',
-          websiteSectionText(plan, const ['name']),
-          plan['nameFormatting'],
-          context: context,
-          family: theme.headingFont,
-          weight: 500,
-          fallback: 'var(--head)',
-          fontSize: 30,
-          lineHeight: 1.2,
-          attributes: edit('name'),
-        ),
+    return div(
+      classes: ['pr-plan', if (featured) 'inv'].join(' '),
+      attributes: context.editItem(
+        collection,
+        index,
+        name: websiteSectionText(plan, const ['name']),
+      ),
+      [
         if (featured && badge.isNotEmpty)
-          span(classes: 'pr-badge side', [.text(badge)])
-        else if (tag.isNotEmpty)
-          span(classes: 'pr-tag', attributes: edit('tag'), [.text(tag)]),
-        if (price.isNotEmpty) span(classes: 'pr-price small', [.text(price)]),
-      ]),
-      if (price.isNotEmpty)
-        _text(
-          'p',
-          'pr-price',
-          price,
-          plan['priceFormatting'],
-          context: context,
-          family: theme.headingFont,
-          weight: 500,
-          fallback: 'var(--head)',
-          fontSize: 60,
-          lineHeight: 1,
-          attributes: edit('price'),
-        ),
-      if (note.isNotEmpty)
-        p(classes: 'pr-note', attributes: edit('note'), [.text(note)]),
-      if (features.isNotEmpty) ...[
-        p(classes: 'pr-inc', [.text('Incluye')]),
-        ul(classes: 'pr-feats', [
-          for (final feature in features)
-            li([
-              RawText(materialIcon(mdCheck, size: 20, classes: 'pr-ck')),
-              span([.text(feature)]),
-            ]),
-        ]),
-      ],
-      if (label.isNotEmpty && href != null)
-        div(classes: 'pr-cta', [
-          a(
-            classes: [
-              'sec-btn ${featured ? 'acc' : 'line'}',
-              ?WebsiteButtonFields.plan.storedIn(plan).size?.cssClass,
-            ].join(' '),
-            href: href,
-            attributes: context.editButton(
-              WebsiteButtonFields.plan,
-              index: index,
-            ),
-            [.text(label)],
+          span(classes: 'pr-badge top', attributes: edit('badge'), [
+            .text(badge),
+          ]),
+        div(classes: 'pr-head', [
+          _text(
+            'h3',
+            'pr-name',
+            websiteSectionText(plan, const ['name']),
+            plan['nameFormatting'],
+            context: context,
+            family: theme.headingFont,
+            weight: 500,
+            fallback: 'var(--head)',
+            fontSize: 30,
+            lineHeight: 1.2,
+            attributes: edit('name'),
           ),
+          if (featured && badge.isNotEmpty)
+            span(classes: 'pr-badge side', [.text(badge)])
+          else if (tag.isNotEmpty)
+            span(classes: 'pr-tag', attributes: edit('tag'), [.text(tag)]),
+          if (price.isNotEmpty) span(classes: 'pr-price small', [.text(price)]),
         ]),
-    ]);
+        if (price.isNotEmpty)
+          _text(
+            'p',
+            'pr-price',
+            price,
+            plan['priceFormatting'],
+            context: context,
+            family: theme.headingFont,
+            weight: 500,
+            fallback: 'var(--head)',
+            fontSize: 60,
+            lineHeight: 1,
+            attributes: edit('price'),
+          ),
+        if (note.isNotEmpty)
+          p(classes: 'pr-note', attributes: edit('note'), [.text(note)]),
+        if (features.isNotEmpty) ...[
+          p(classes: 'pr-inc', [.text('Incluye')]),
+          ul(classes: 'pr-feats', [
+            for (final feature in features)
+              li([
+                RawText(materialIcon(mdCheck, size: 20, classes: 'pr-ck')),
+                span([.text(feature)]),
+              ]),
+          ]),
+        ],
+        if (label.isNotEmpty && href != null)
+          div(classes: 'pr-cta', [
+            a(
+              classes: [
+                'sec-btn ${featured ? 'acc' : 'line'}',
+                ?WebsiteButtonFields.plan.storedIn(plan).size?.cssClass,
+              ].join(' '),
+              href: href,
+              attributes: context.editButton(
+                WebsiteButtonFields.plan,
+                index: index,
+              ),
+              [.text(label)],
+            ),
+          ]),
+      ],
+    );
   }
 }
 
@@ -616,37 +640,43 @@ class TestimonialsSectionView extends StatelessComponent {
     Map<String, String> edit(String key) => quote.index == null
         ? const {}
         : context.editText([key], collection: collection, index: quote.index!);
-    return figure(classes: 'ts-q', [
-      blockquote([
-        _text(
-          'p',
-          'ts-qt',
-          quote.text,
-          null,
-          context: context,
-          family: theme.bodyFont,
-          weight: 500,
-          fallback: 'var(--body)',
-          fontSize: 26,
-          lineHeight: 1.4,
-          attributes: edit('comment'),
-        ),
-      ]),
-      figcaption([
-        span(
-          classes: 'ts-ini',
-          attributes: {'aria-hidden': 'true'},
-          [.text(quote.initial)],
-        ),
-        span(classes: 'ts-who', [
-          span(classes: 'ts-name', attributes: edit('name'), [
-            .text(quote.name),
-          ]),
-          if (quote.meta.isNotEmpty)
-            span(classes: 'ts-meta', [.text(quote.meta)]),
+    return figure(
+      classes: 'ts-q',
+      attributes: quote.index == null
+          ? const {}
+          : context.editItem(collection, quote.index!, name: quote.name),
+      [
+        blockquote([
+          _text(
+            'p',
+            'ts-qt',
+            quote.text,
+            null,
+            context: context,
+            family: theme.bodyFont,
+            weight: 500,
+            fallback: 'var(--body)',
+            fontSize: 26,
+            lineHeight: 1.4,
+            attributes: edit('comment'),
+          ),
         ]),
-      ]),
-    ]);
+        figcaption([
+          span(
+            classes: 'ts-ini',
+            attributes: {'aria-hidden': 'true'},
+            [.text(quote.initial)],
+          ),
+          span(classes: 'ts-who', [
+            span(classes: 'ts-name', attributes: edit('name'), [
+              .text(quote.name),
+            ]),
+            if (quote.meta.isNotEmpty)
+              span(classes: 'ts-meta', [.text(quote.meta)]),
+          ]),
+        ]),
+      ],
+    );
   }
 }
 
@@ -725,6 +755,11 @@ class GallerySectionView extends StatelessComponent {
           classes: 'gl-cell',
           attributes: {
             ...context.editImage(WebsiteImageFields.gallery, index: index),
+            ...context.editItem(
+              const ['images'],
+              index,
+              name: caption.isEmpty ? 'Foto ${index + 1}' : caption,
+            ),
             if (span != null && mobile != null)
               'style':
                   '--dc:${span.columns};--dr:${span.rows};'
@@ -801,78 +836,86 @@ class TeamSectionView extends StatelessComponent {
           },
           [
             for (final (index, member) in members)
-              div(classes: 'tm-m', [
-                _portrait(member, index),
-                div(classes: 'tm-tx', [
-                  _text(
-                    'h3',
-                    'tm-name',
-                    websiteSectionText(member, const ['name']),
-                    member['nameFormatting'],
-                    context: context,
-                    family: theme.headingFont,
-                    weight: 500,
-                    fallback: 'var(--head)',
-                    fontSize: 24,
-                    lineHeight: 1.2,
-                    attributes: context.editText(
-                      const ['name'],
-                      collection: collection,
-                      index: index,
-                    ),
-                  ),
-                  if (websiteSectionText(member, const [
-                    'role',
-                  ]).trim().isNotEmpty)
-                    p(
-                      classes: 'tm-role',
-                      attributes: {
-                        ...context.editText(
-                          const ['role'],
-                          collection: collection,
-                          index: index,
-                        ),
-                        ...formattedStyle(
-                          member['roleFormatting'],
-                          context: context,
-                          family: theme.bodyFont,
-                          weight: 600,
-                          fallback: 'var(--body)',
-                          fontSize: 13,
-                          lineHeight: 1.4,
-                        ),
-                      },
-                      [
-                        formattedWords(
-                          context,
-                          websiteSectionText(member, const ['role']).trim(),
-                          member['roleFormatting'],
-                        ),
-                      ],
-                    ),
-                  if (websiteSectionText(member, const [
-                    'bio',
-                  ]).trim().isNotEmpty)
+              div(
+                classes: 'tm-m',
+                attributes: context.editItem(
+                  collection,
+                  index,
+                  name: websiteSectionText(member, const ['name']),
+                ),
+                [
+                  _portrait(member, index),
+                  div(classes: 'tm-tx', [
                     _text(
-                      'p',
-                      'tm-bio',
-                      websiteSectionText(member, const ['bio']).trim(),
-                      member['bioFormatting'],
+                      'h3',
+                      'tm-name',
+                      websiteSectionText(member, const ['name']),
+                      member['nameFormatting'],
                       context: context,
-                      family: theme.bodyFont,
-                      weight: 400,
-                      fallback: 'var(--body)',
-                      fontSize: 16,
-                      lineHeight: 1.5,
+                      family: theme.headingFont,
+                      weight: 500,
+                      fallback: 'var(--head)',
+                      fontSize: 24,
+                      lineHeight: 1.2,
                       attributes: context.editText(
-                        const ['bio'],
+                        const ['name'],
                         collection: collection,
                         index: index,
                       ),
                     ),
-                  ?_links(member),
-                ]),
-              ]),
+                    if (websiteSectionText(member, const [
+                      'role',
+                    ]).trim().isNotEmpty)
+                      p(
+                        classes: 'tm-role',
+                        attributes: {
+                          ...context.editText(
+                            const ['role'],
+                            collection: collection,
+                            index: index,
+                          ),
+                          ...formattedStyle(
+                            member['roleFormatting'],
+                            context: context,
+                            family: theme.bodyFont,
+                            weight: 600,
+                            fallback: 'var(--body)',
+                            fontSize: 13,
+                            lineHeight: 1.4,
+                          ),
+                        },
+                        [
+                          formattedWords(
+                            context,
+                            websiteSectionText(member, const ['role']).trim(),
+                            member['roleFormatting'],
+                          ),
+                        ],
+                      ),
+                    if (websiteSectionText(member, const [
+                      'bio',
+                    ]).trim().isNotEmpty)
+                      _text(
+                        'p',
+                        'tm-bio',
+                        websiteSectionText(member, const ['bio']).trim(),
+                        member['bioFormatting'],
+                        context: context,
+                        family: theme.bodyFont,
+                        weight: 400,
+                        fallback: 'var(--body)',
+                        fontSize: 16,
+                        lineHeight: 1.5,
+                        attributes: context.editText(
+                          const ['bio'],
+                          collection: collection,
+                          index: index,
+                        ),
+                      ),
+                    ?_links(member),
+                  ]),
+                ],
+              ),
           ],
         ),
     ]);
@@ -974,47 +1017,56 @@ class FaqSectionView extends StatelessComponent {
         if (items.isNotEmpty)
           div(classes: 'fq-list', [
             for (final (position, (index, item)) in items.indexed)
-              details(classes: 'fq-it', open: position == 0, [
-                summary(classes: 'fq-q', [
-                  _text(
-                    'span',
-                    'fq-qt',
-                    websiteSectionText(item, const ['question']),
-                    item['questionFormatting'],
-                    context: context,
-                    family: theme.bodyFont,
-                    weight: 600,
-                    fallback: 'var(--body)',
-                    fontSize: 20,
-                    lineHeight: 1.35,
-                    attributes: context.editText(
-                      const ['question'],
-                      collection: const ['items'],
-                      index: index,
+              details(
+                classes: 'fq-it',
+                open: position == 0,
+                attributes: context.editItem(
+                  const ['items'],
+                  index,
+                  name: websiteSectionText(item, const ['question']),
+                ),
+                [
+                  summary(classes: 'fq-q', [
+                    _text(
+                      'span',
+                      'fq-qt',
+                      websiteSectionText(item, const ['question']),
+                      item['questionFormatting'],
+                      context: context,
+                      family: theme.bodyFont,
+                      weight: 600,
+                      fallback: 'var(--body)',
+                      fontSize: 20,
+                      lineHeight: 1.35,
+                      attributes: context.editText(
+                        const ['question'],
+                        collection: const ['items'],
+                        index: index,
+                      ),
                     ),
-                  ),
-                  RawText(materialIcon(mdAdd, size: 22, classes: 'fq-plus')),
-                ]),
-                div(classes: 'fq-a', [
-                  _text(
-                    'p',
-                    'fq-at',
-                    websiteSectionText(item, const ['answer']),
-                    item['answerFormatting'],
-                    context: context,
-                    family: theme.bodyFont,
-                    weight: 400,
-                    fallback: 'var(--body)',
-                    fontSize: 17,
-                    lineHeight: 1.55,
-                    attributes: context.editText(
-                      const ['answer'],
-                      collection: const ['items'],
-                      index: index,
+                    RawText(materialIcon(mdAdd, size: 22, classes: 'fq-plus')),
+                  ]),
+                  div(classes: 'fq-a', [
+                    _text(
+                      'p',
+                      'fq-at',
+                      websiteSectionText(item, const ['answer']),
+                      item['answerFormatting'],
+                      context: context,
+                      family: theme.bodyFont,
+                      weight: 400,
+                      fallback: 'var(--body)',
+                      fontSize: 17,
+                      lineHeight: 1.55,
+                      attributes: context.editText(
+                        const ['answer'],
+                        collection: const ['items'],
+                        index: index,
+                      ),
                     ),
-                  ),
-                ]),
-              ]),
+                  ]),
+                ],
+              ),
           ]),
       ]),
     ]);

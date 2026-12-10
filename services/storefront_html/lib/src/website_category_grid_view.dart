@@ -178,14 +178,25 @@ class CategoryGridView extends StatelessComponent {
     final alt = (card['altText'] ?? '').toString().trim();
     final fx = (numberValue(card['focalPointX']) ?? 0.5).clamp(0.0, 1.0);
     final fy = (numberValue(card['focalPointY']) ?? 0.5).clamp(0.0, 1.0);
-    // Only a card the author drew has a photo of its own to work.
-    final photo = switch (card[storedCardKey]) {
-      final int stored => context.editImage(
-        WebsiteImageFields.category,
-        index: stored,
-      ),
-      _ => const <String, String>{},
-    };
+    // Only a card the author drew has a photo of its own to work, and a
+    // place of its own to move, copy or take away.
+    final stored = card[storedCardKey];
+    final photo = stored is int
+        ? context.editImage(WebsiteImageFields.category, index: stored)
+        : const <String, String>{};
+    // Large cards are drawn first and the rest after them, whatever their
+    // stored order: each moves among its own size, and a new card (medium,
+    // the list's default) lands after a medium one.
+    final item = stored is int
+        ? context.editItem(
+            const ['categories'],
+            stored,
+            name: title,
+            group: large ? 'large' : 'medium',
+            room: large ? 2 : 4,
+            adds: !large,
+          )
+        : const <String, String>{};
     final classes = [
       'cat',
       large ? 'lg' : 'sm',
@@ -198,7 +209,7 @@ class CategoryGridView extends StatelessComponent {
       return a(
         classes: classes,
         href: href,
-        attributes: {'style': style},
+        attributes: {'style': style, ...item},
         [
           span(classes: 'cat-shot', [
             img(
@@ -223,7 +234,7 @@ class CategoryGridView extends StatelessComponent {
     return a(
       classes: classes,
       href: href,
-      attributes: {'style': style},
+      attributes: {'style': style, ...item},
       [
         if (image.isNotEmpty)
           img(

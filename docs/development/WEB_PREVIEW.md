@@ -242,6 +242,14 @@ the frame with a `DataTransfer` holding a `File` (a canvas's PNG) and
 `?dark=1` gives the editor's dark colors. Compare a button with the same
 probe as a text: its live computed style, then the page drawn with the
 committed value.
+A card of a list (stage 4) is answered `vbDraftListed` with «written»;
+`window.__refuseCards = true` plays the editor's refusal. The harness picks
+only blocks of the `blocks.json` beside it: to probe another page (the
+home's real category grid, 2026-12-10), give it its own folder with a copy
+of `index.html`, its `blocks.json` and its `draft_home.html`, and open
+`<folder>/index.html` from the same server. A card's move is checked like a
+handle: apply the message's `{index, side}` to the rows, draw them, and the
+order must be the one the tag promised («Frenos → 5.º»).
 
 Traps, each of which cost a round on 2026-12-10:
 

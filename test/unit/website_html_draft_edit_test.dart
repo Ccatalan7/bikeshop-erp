@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_canvas_manipulation.dart';
 import 'package:vinabike_erp/modules/website/models/website_action.dart';
 import 'package:vinabike_erp/modules/website/models/website_block_surface_style.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_erp/modules/website/models/website_block_type.dart';
@@ -1345,7 +1346,7 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
       provider.adoptEditorEntryLease(
         provider.editorEntryLeaseGeneration,
-        WebsiteEditorCapabilitySnapshot(
+        const WebsiteEditorCapabilitySnapshot(
           identity: 'owner-a',
           activeTenantId: 'tenant-a',
           storefrontTenantId: 'tenant-a',
@@ -1370,6 +1371,208 @@ void main() {
         expect(websiteHtmlDraftAct(provider, 'b2', action), isFalse);
       }
       expect(provider.blocks.length, 3);
+    });
+  });
+
+  group('a card of a list worked where the page draws it (2026-12-10)', () {
+    WebsiteEditModeProvider faq() => _provider('faq', <String, dynamic>{
+          'title': 'Preguntas',
+          'items': [
+            for (final q in ['A', 'B', 'C'])
+              <String, dynamic>{'question': q, 'answer': 'R $q'},
+          ],
+        });
+    List<String> questions(WebsiteEditModeProvider provider) => [
+          for (final item in _data(provider)['items'] as List)
+            (item as Map)['question'].toString(),
+        ];
+    WebsiteRepeaterMutationResult act(
+      WebsiteEditModeProvider provider,
+      String list,
+      int index,
+      WebsiteHtmlDraftItemAction action, {
+      int? to,
+      bool? before,
+    }) =>
+        websiteHtmlDraftItem(
+          provider,
+          WebsiteHtmlDraftItem('b1', list, index, action, 't.1',
+              to: to, before: before),
+        );
+
+    test('the page says the list, the card, what is done and where', () {
+      final move = WebsiteHtmlDraftMessage.fromHandler('vbDraftItem', [
+        'b1',
+        'items#0',
+        'move',
+        'lq.i1',
+        {'index': 1, 'side': 'after'},
+      ])! as WebsiteHtmlDraftItem;
+      expect(move.list, 'items');
+      expect(move.index, 0);
+      expect(move.action, WebsiteHtmlDraftItemAction.move);
+      expect(move.to, 1);
+      expect(move.before, isFalse);
+      expect(move.token, 'lq.i1');
+      final duplicate = WebsiteHtmlDraftMessage.fromPost({
+        'type': 'vb-draft-item',
+        'id': 'b1',
+        'item': 'categories#2',
+        'action': 'duplicate',
+        'token': 'lq.i2',
+        'to': null,
+      })! as WebsiteHtmlDraftItem;
+      expect(duplicate.list, 'categories');
+      expect(duplicate.index, 2);
+      expect(duplicate.to, isNull);
+      for (final (item, action, token, to)
+          in <(String, String, String, Object?)>[
+        ('items', 'duplicate', 't.1', null),
+        ('#1', 'duplicate', 't.1', null),
+        ('items#-1', 'delete', 't.1', null),
+        ('items#x', 'delete', 't.1', null),
+        ('a b#1', 'delete', 't.1', null),
+        ('items.x#1', 'delete', 't.1', null),
+        ('items#1', 'erase', 't.1', null),
+        ('items#1', 'add', '<x>', null),
+        ('items#1', 'move', 't.1', null),
+        ('items#1', 'move', 't.1', {'index': 0, 'side': 'inside'}),
+        ('items#1', 'move', 't.1', {'index': 0.5, 'side': 'before'}),
+        ('items#1', 'move', 't.1', {'index': -1, 'side': 'before'}),
+      ]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftItem',
+            ['b1', item, action, token, to],
+          ),
+          isNull,
+          reason: '$item $action $token $to',
+        );
+      }
+    });
+
+    test(
+        'moved, duplicated, deleted or added after: one step of the history '
+        'each, where the page showed it', () {
+      final provider = faq();
+      addTearDown(provider.dispose);
+      // Dragged below the second («A → 2.º»).
+      expect(
+        act(provider, 'items', 0, WebsiteHtmlDraftItemAction.move,
+                to: 1, before: false)
+            .changed,
+        isTrue,
+      );
+      expect(questions(provider), ['B', 'A', 'C']);
+      provider.undo();
+      expect(questions(provider), ['A', 'B', 'C']);
+      // Dragged above the first («C → 1.º»).
+      act(provider, 'items', 2, WebsiteHtmlDraftItemAction.move,
+          to: 0, before: true);
+      expect(questions(provider), ['C', 'A', 'B']);
+      provider.undo();
+
+      act(provider, 'items', 1, WebsiteHtmlDraftItemAction.duplicate);
+      expect(questions(provider), ['A', 'B', 'B', 'C']);
+      provider.undo();
+      act(provider, 'items', 0, WebsiteHtmlDraftItemAction.delete);
+      expect(questions(provider), ['B', 'C']);
+      provider.undo();
+      // «+» after the first: a new question there, with its defaults.
+      act(provider, 'items', 0, WebsiteHtmlDraftItemAction.add);
+      expect(questions(provider), ['A', 'Nueva pregunta', 'B', 'C']);
+      expect(
+        (_data(provider)['items'] as List)[1],
+        {'question': 'Nueva pregunta', 'answer': 'Respuesta detallada'},
+      );
+      provider.undo();
+      expect(questions(provider), ['A', 'B', 'C']);
+    });
+
+    test(
+        'within the list\'s limits; nothing for a block not picked, a list '
+        'its schema lacks or a card that is not there', () {
+      final provider = faq();
+      addTearDown(provider.dispose);
+      for (final refused in [
+        () => act(provider, 'images', 0, WebsiteHtmlDraftItemAction.delete),
+        () => act(provider, 'items', 3, WebsiteHtmlDraftItemAction.delete),
+        () => act(provider, 'items', 0, WebsiteHtmlDraftItemAction.move,
+            to: 7, before: true),
+        () => act(provider, 'items', 0, WebsiteHtmlDraftItemAction.move),
+      ]) {
+        expect(refused(), WebsiteRepeaterMutationResult.rejected);
+      }
+      provider.selectBlock(null);
+      expect(
+        act(provider, 'items', 0, WebsiteHtmlDraftItemAction.delete),
+        WebsiteRepeaterMutationResult.rejected,
+      );
+      expect(questions(provider), ['A', 'B', 'C']);
+
+      // At most four outings and at least one.
+      final routes = _provider('route', <String, dynamic>{
+        'routes': [
+          for (final from in ['Viña', 'Reñaca', 'Quilpué', 'Concón'])
+            <String, dynamic>{'label': 'Desde $from'},
+        ],
+      });
+      addTearDown(routes.dispose);
+      for (final action in [
+        WebsiteHtmlDraftItemAction.duplicate,
+        WebsiteHtmlDraftItemAction.add,
+      ]) {
+        expect(
+          act(routes, 'routes', 0, action),
+          WebsiteRepeaterMutationResult.rejected,
+        );
+      }
+      final one = _provider('categoryGrid', <String, dynamic>{
+        'categories': [
+          <String, dynamic>{'title': 'Bicicletas'},
+        ],
+      });
+      addTearDown(one.dispose);
+      expect(
+        act(one, 'categories', 0, WebsiteHtmlDraftItemAction.delete),
+        WebsiteRepeaterMutationResult.rejected,
+      );
+    });
+
+    test('every list the page marks is a list the editor works', () {
+      // `data-edit-item` of the store's drawing (its first collection key),
+      // by block type: the store's test checks the page side.
+      const marked = {
+        WebsiteBlockType.stats: 'metrics',
+        WebsiteBlockType.services: 'services',
+        WebsiteBlockType.pricing: 'plans',
+        WebsiteBlockType.testimonials: 'testimonials',
+        WebsiteBlockType.gallery: 'images',
+        WebsiteBlockType.team: 'members',
+        WebsiteBlockType.faq: 'items',
+        WebsiteBlockType.features: 'features',
+        WebsiteBlockType.categoryGrid: 'categories',
+      };
+      for (final MapEntry(key: type, value: list) in marked.entries) {
+        final defaults = websiteBaseBlockDefinitions[type]!.defaultData;
+        final data = Map<String, dynamic>.from(defaults);
+        // Testimonials start empty: one card to work on.
+        if (data[list] is! List || (data[list] as List).isEmpty) {
+          data[list] = [
+            <String, dynamic>{'title': 'Uno'},
+          ];
+        }
+        final provider = _provider(type.name, data);
+        addTearDown(provider.dispose);
+        final before = (_data(provider)[list] as List).length;
+        expect(
+          act(provider, list, 0, WebsiteHtmlDraftItemAction.duplicate).changed,
+          isTrue,
+          reason: type.name,
+        );
+        expect((_data(provider)[list] as List).length, before + 1,
+            reason: type.name);
+      }
     });
   });
 
