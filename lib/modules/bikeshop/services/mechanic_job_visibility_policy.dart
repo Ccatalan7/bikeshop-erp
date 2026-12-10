@@ -163,11 +163,12 @@ bool isMechanicJobBikeInWorkshop(
 /// La misma regla que [isMechanicJobBikeInWorkshop] cuando la bici se sabe por
 /// `mechanic_job_bikes` y no por `mechanic_jobs.bike_id`.
 ///
-/// En producción (2026-10-02) 15 trabajos no tienen `bike_id` y 50 tienen uno
-/// que no está entre sus bicis: los de varias bicis guardan una sola en la
-/// cabecera, y otros (de diciembre de 2025 a mayo de 2026) no tienen filas por
-/// bici. El directorio de bicicletas une las dos fuentes y juzga el trabajo
-/// con esto.
+/// Medido en producción el 2026-12-09, de 669 trabajos vivos: 53 de diciembre
+/// de 2025 a mayo de 2026 tienen la bici sólo en la cabecera, sin filas por
+/// bici; 29 no tienen bici (ventas, componentes y cotizaciones sueltas); y
+/// ninguno tiene en la cabecera una bici que no esté entre sus filas (eran 50
+/// el 2026-10-02). El directorio de bicicletas une las dos fuentes y juzga el
+/// trabajo con esto.
 bool isMechanicJobIntakeInWorkshop(
   MechanicJob job, {
   String? customerName,

@@ -5501,6 +5501,14 @@ class BikeshopService extends ChangeNotifier {
       invalidateJobsCache();
       _debouncedNotify();
       debugPrint('${archived ? '🗑️' : '♻️'} Audited job archive: $jobId');
+      // Al borrarlo, la base olvida lo que el trabajo dejó en la memoria de
+      // sus bicis (`20261209093000`). Al restaurarlo, la base no puede
+      // rearmarla porque el plan es de la app: se arma aquí, como al guardar,
+      // también en un reintento (el plan es el mismo). No frena el restaurar:
+      // si falla, el próximo guardado del trabajo la vuelve a escribir.
+      if (!archived) {
+        await _safeSyncBikeMemoryForJob(jobId);
+      }
       return result;
     } catch (e) {
       if (kDebugMode) print('Error changing job archive state: $e');
