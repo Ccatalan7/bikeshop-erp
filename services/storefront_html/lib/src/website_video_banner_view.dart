@@ -107,6 +107,10 @@ class VideoBannerView extends StatelessComponent {
             'style':
                 'background:linear-gradient(${black.withAlpha(opacity * 0.3).css},'
                 '${black.withAlpha(opacity).css})',
+            ...context.editVeil(
+              'background:linear-gradient(${black.cssWithAlpha('{0.3}')},'
+              '${black.cssWithAlpha('{1}')})',
+            ),
           },
           const [],
         ),

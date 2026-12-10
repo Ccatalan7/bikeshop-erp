@@ -419,11 +419,20 @@ class CarouselBlockView extends StatelessComponent {
     final authored = _authoredBackground(slide);
     final fx = (numberValue(slide['focalPointX']) ?? 0.5).clamp(0.0, 1.0);
     final fy = (numberValue(slide['focalPointY']) ?? 0.5).clamp(0.0, 1.0);
-    final overlay = showOverlay
-        ? 'background:linear-gradient('
-              '${const WebsiteRgba(1, 0, 0, 0).withAlpha(opacity * 0.4).css},'
-              '${const WebsiteRgba(1, 0, 0, 0).withAlpha(opacity * 0.7).css})'
-        : null;
+    const black = WebsiteRgba(1, 0, 0, 0);
+    // In the draft a slide without its layer draws it at zero, for its
+    // «Capa» to be dragged into view; the formula goes with it.
+    final drawn = showOverlay ? opacity : (context.draft ? 0.0 : null);
+    final overlay = drawn == null
+        ? null
+        : 'background:linear-gradient('
+              '${black.withAlpha(drawn * 0.4).css},'
+              '${black.withAlpha(drawn * 0.7).css})';
+    final veil = context.editVeil(
+      'background:linear-gradient(${black.cssWithAlpha('{0.4}')},'
+      '${black.cssWithAlpha('{0.7}')})',
+      item: 'slides#$stored',
+    );
     final video = carouselSlideVideo(slide);
     // A video slide is the dark #1a1a1a with the video over it, whatever
     // color the slide has (`_buildSlide`).
@@ -474,7 +483,11 @@ class CarouselBlockView extends StatelessComponent {
         if (video != null) _media(video, image: image, title: title),
         if (carouselSlideUsesComposition(slide)) ...[
           if (overlay != null)
-            div(classes: 'car-ov', attributes: {'style': overlay}, const []),
+            div(
+              classes: 'car-ov',
+              attributes: {'style': overlay, ...veil},
+              const [],
+            ),
           CanvasLayersView(
             _slideDocument(slide),
             context,
@@ -488,7 +501,7 @@ class CarouselBlockView extends StatelessComponent {
         ] else
           div(
             classes: 'car-in',
-            attributes: {'style': ?overlay},
+            attributes: {'style': ?overlay, if (overlay != null) ...veil},
             [
               div(classes: 'car-col', [
                 if (title.isNotEmpty)

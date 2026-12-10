@@ -543,6 +543,84 @@ class WebsiteInlineFieldBinding {
     return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
   }
 
+  /// A plain field of the block (or of [item]) as the panel shows it where
+  /// the block is drawn: its schema, its value there (the schema's default
+  /// when unset) and the scope a write takes; `null` when the schema has no
+  /// such field or the block is not drawn yet. The page's «Fondo» and
+  /// «Posición» read and write the panel's own fields through it (stage 4,
+  /// 2026-12-10).
+  ({WebsiteBlockFieldSchema field, Object? value, WebsiteWriteScope scope})?
+      fieldState(String key, {WebsiteInlineRepeaterTarget? item}) {
+    final field = schemaFieldFor(item, [key]);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (field == null || viewport == null) return null;
+    final node = _node(item, viewport);
+    if (node == null) return null;
+    final scope = item == null
+        ? _scopeOf(field)
+        : provider.fieldWriteScope(
+            blockId: blockId,
+            propertyKey: field.key,
+            policy: field.responsivePolicy,
+            viewport: viewport,
+          );
+    if (scope == null) return null;
+    final value = node.containsKey(field.key)
+        ? node[field.key]
+        : field.migrationAliases
+            .where(node.containsKey)
+            .map((alias) => node[alias])
+            .firstOrNull;
+    return (field: field, value: value ?? field.defaultValue, scope: scope);
+  }
+
+  /// Writes [values] (a field's key to its value) into the block, or into
+  /// [item], as one step of the history, each by its schema's policy. A
+  /// choice must be one of its options and a number inside its range,
+  /// snapped to its step, as the panel's control would write it; anything
+  /// else is rejected and nothing is written.
+  WebsiteInlineMutationResult commitFields(
+    Map<String, Object?> values, {
+    WebsiteInlineRepeaterTarget? item,
+  }) {
+    if (values.isEmpty) return WebsiteInlineMutationResult.rejected;
+    final written = <String, Object?>{};
+    final properties = <WebsiteInlineManipulationProperty>[];
+    for (final MapEntry(:key, :value) in values.entries) {
+      final field = schemaFieldFor(item, [key]);
+      if (field == null) return WebsiteInlineMutationResult.rejected;
+      final Object? checked = switch (field.type) {
+        WebsiteBlockFieldType.select =>
+          field.options.any((option) => option.value == value) ? value : null,
+        WebsiteBlockFieldType.toggle => value is bool ? value : null,
+        WebsiteBlockFieldType.number when value is num && value.isFinite =>
+          _snapped(field, value.toDouble()),
+        _ => null,
+      };
+      if (checked == null) return WebsiteInlineMutationResult.rejected;
+      written[field.key] = checked;
+      properties.add(WebsiteInlineManipulationProperty.fromSchema(field));
+    }
+    final lease = captureLease(targetFor(item, properties));
+    if (lease == null) return WebsiteInlineMutationResult.rejected;
+    return provider.commitInlineMutation(lease, written);
+  }
+
+  /// [value] inside [field]'s range and on its step, as its slider writes.
+  static double _snapped(WebsiteBlockFieldSchema field, double value) {
+    final min = field.min?.toDouble() ?? double.negativeInfinity;
+    final max = field.max?.toDouble() ?? double.infinity;
+    var next = value.clamp(min, max).toDouble();
+    final step = field.step?.toDouble();
+    if (step != null && step > 0) {
+      final base = min.isFinite ? min : 0.0;
+      next = base + ((next - base) / step).round() * step;
+      next = next.clamp(min, max).toDouble();
+    }
+    // The page's slider and the panel's write the same decimals.
+    return (next * 1000).round() / 1000;
+  }
+
   /// The scope a write of [field] takes where the block is drawn: every
   /// size, or only this one («Escribe en»).
   WebsiteWriteScope? _scopeOf(WebsiteBlockFieldSchema field) {

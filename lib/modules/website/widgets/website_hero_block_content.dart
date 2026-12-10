@@ -9,6 +9,7 @@ import '../models/website_block_type.dart';
 import 'text_formatting_toolbar.dart';
 import 'website_action_button.dart';
 import 'website_block_content_presenters.dart';
+import 'website_block_header_inset.dart';
 
 typedef WebsiteHeroImageProviderBuilder = ImageProvider<Object> Function(
   String url,
@@ -97,6 +98,18 @@ class WebsiteHeroBlockContent extends StatelessWidget {
         _parseColor(data['overlayColor']) ?? const Color(0xFF000000);
     final isFullScreen = data['isFullScreen'] == true;
     final alignment = data['alignment']?.toString().trim().toLowerCase();
+    // Up and down over the photo (2026-12-10), as the HTML's `data-valign`;
+    // its inset is the default padding of that side.
+    // At the top, under the floating header of the home it clears it.
+    final headerInset = data['verticalAlignment']?.toString().trim() == 'top'
+        ? WebsiteBlockHeaderInset.of(context)
+        : 0.0;
+    final (verticalAxis, verticalY) =
+        switch (data['verticalAlignment']?.toString().trim().toLowerCase()) {
+      'top' => (MainAxisAlignment.start, -1.0),
+      'bottom' => (MainAxisAlignment.end, 1.0),
+      _ => (MainAxisAlignment.center, 0.0),
+    };
     final titleFormatting = _formatting(data['titleFormatting']);
     final subtitleFormatting = _formatting(data['subtitleFormatting']);
 
@@ -250,17 +263,19 @@ class WebsiteHeroBlockContent extends StatelessWidget {
 
         final content = Align(
           key: contentKey,
-          alignment: geometryAlignment,
+          alignment: Alignment(geometryAlignment.x, verticalY),
           child: Padding(
-            padding: surfaceStyle.paddingWithFallback(
-              WebsiteBlockSurfaceDefaults.paddingFor(
-                blockType: WebsiteBlockType.hero,
-                viewport: surfaceStyle.viewport,
-                data: data,
-              ),
-            ),
+            padding: surfaceStyle
+                .paddingWithFallback(
+                  WebsiteBlockSurfaceDefaults.paddingFor(
+                    blockType: WebsiteBlockType.hero,
+                    viewport: surfaceStyle.viewport,
+                    data: data,
+                  ),
+                )
+                .add(EdgeInsets.only(top: headerInset)),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: verticalAxis,
               crossAxisAlignment: crossAxisAlignment,
               children: <Widget>[
                 KeyedSubtree(key: titleKey, child: titleContent),

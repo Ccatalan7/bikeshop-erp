@@ -9179,6 +9179,8 @@ void main() {
         html,
         contains(
           "if (key !== 'Escape') { nudge(key, !!shift); return; }\n"
+          // An open menu of the bar closes first (stage 4).
+          '    if (closeBlockMenu()) return;\n'
           '    if (edit && edit.on) done(false);\n'
           '    else if (btn && btn.on) finishButton(false);\n'
           '    else if (pic) { if (pic.panning) framePhoto(false); else endPhoto(); }\n'
@@ -9888,7 +9890,7 @@ void main() {
         "send('vbDraftItem', [id, spec, action, token, to || null],",
         "cardAct(d.el, 'move', { index: storedOf(d.to.el), side: d.to.before ? 'before' : 'after' });",
         'window.vbDraftListed = function (token, ok) {',
-        "'vbDraftImaged', 'vbDraftListed'];",
+        "'vbDraftImaged', 'vbDraftListed', 'vbDraftValued'];",
         "copy.disabled = !room;",
         // One place with the arrows; a copy of the card under the pointer.
         "'<button type=\"button\" data-item=\"prev\">",
@@ -9922,6 +9924,120 @@ void main() {
       ]) {
         expect(visit, isNot(contains(mark)), reason: mark);
       }
+    });
+
+    test('its layers say how they are drawn from their value, and a hero '
+        'where its words sit; a visitor sees only the drawing', () async {
+      Map<String, Object?> row(
+        String id,
+        String type,
+        int order,
+        Map<String, Object?> data,
+      ) => {
+        'id': id,
+        'block_type': type,
+        'block_data': data,
+        'is_visible': true,
+        'order_index': order,
+      };
+      final blocks = [
+        row('b-hero', 'hero', 0, {
+          'title': 'Portada',
+          'imageUrl': 'https://img.test/h.jpg',
+          'overlayOpacity': 0.6,
+          'showOverlay': false,
+          'alignment': 'left',
+          'verticalAlignment': 'top',
+        }),
+        row('b-car', 'carousel', 1, {
+          'slides': [
+            {'title': 'Uno', 'imageUrl': 'https://img.test/s1.jpg'},
+          ],
+        }),
+        row('b-cta', 'cta', 2, {
+          'title': 'Agenda',
+          'backgroundImage': 'https://img.test/c.jpg',
+          'overlayOpacity': 0,
+        }),
+        row('b-vid', 'videoBanner', 3, {
+          'title': 'Video',
+          'imageUrl': 'https://img.test/v.jpg',
+        }),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      // A layer turned off (or at zero) is there in the draft, invisible,
+      // for its «Capa» to be dragged into view.
+      expect(
+        html,
+        contains(
+          'class="hero-ov" style="background:linear-gradient('
+          'rgb(0 0 0 / 0),rgb(0 0 0 / 0))" data-vb-veil="background:'
+          'linear-gradient(rgb(0 0 0 / {0.5}),rgb(0 0 0 / {0.8}))"',
+        ),
+      );
+      expect(
+        html,
+        contains(
+          'data-vb-veil="background:linear-gradient('
+          'rgb(0 0 0 / {0.4}),rgb(0 0 0 / {0.7}))" data-vb-veil-for="slides#0"',
+        ),
+      );
+      expect(
+        html,
+        contains('class="ct-ov" style="opacity:0" data-vb-veil="opacity:{1}"'),
+      );
+      expect(
+        html,
+        contains(
+          'data-vb-veil="background:linear-gradient('
+          'rgb(0 0 0 / {0.3}),rgb(0 0 0 / {1}))"',
+        ),
+      );
+      expect(html, contains('data-align="start" data-valign="start"'));
+      // Its inset at the top, under a padding set, and clear of the header
+      // floating over the home's first block.
+      for (final rule in [
+        '.hero-in[data-valign=start]{padding-top:var(--sp-t,64px)}',
+        'header.top.over~main .blocks>.blk:first-child '
+            '.hero-in[data-valign=start]{padding-top:calc(var(--sp-t,64px) + '
+            'var(--top-h,56px))}',
+        '@container (max-width:599.98px){.hero-in[data-valign=start]'
+            '{padding-top:var(--sp-t,40px)}',
+      ]) {
+        expect(html, contains(rule), reason: rule);
+      }
+      // The page's menus and their answer.
+      for (final part in [
+        "sendValue('veil', +range.value, item);",
+        "if (tone) sendValue('tone', tone);",
+        "x.setAttribute('data-bmenu', name);",
+        "'vbDraftListed', 'vbDraftValued'];",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('data-valign="start"'));
+      expect(visit, isNot(contains('data-vb-veil')));
+      expect(visit, isNot(contains('class="hero-ov"')));
+      expect(visit, isNot(contains('class="ct-ov"')));
     });
 
     test('the home named by its row, as the editor names it', () async {

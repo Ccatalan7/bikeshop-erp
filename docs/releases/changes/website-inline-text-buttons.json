@@ -11,16 +11,16 @@
   ],
   "module": "website",
   "title": "Textos, botones, fotos y tarjetas sobre la página",
-  "summary": "En la vista HTML del editor, textos, botones, fotos y las tarjetas de cada lista se trabajan sobre la página y lo que se ve es lo que queda; el bloque elegido responde a las teclas de un editor y al clic derecho, y en el teléfono las barras van abajo.",
+  "summary": "En la vista HTML del editor, textos, botones, fotos, el fondo del bloque y las tarjetas de cada lista se trabajan sobre la página y lo que se ve es lo que queda; el bloque elegido responde a las teclas de un editor y al clic derecho, y en el teléfono las barras van abajo.",
   "items": [
     "Los textos toman estilos, colores, enlace y alineación del tema, y un botón se escribe sobre sí mismo con su destino, estilo y tamaño S, M o L.",
     "Una foto, también la de la portada y el carrusel, se reemplaza, se encuadra arrastrándola y se describe en su lugar; soltar un archivo encima la cambia.",
-    "Cada tarjeta de una lista se mueve, se duplica, se borra o suma otra en su lugar, y el bloque elegido responde a las teclas de un editor y al clic derecho."
+    "El bloque cambia su fondo, su capa y dónde van sus palabras desde su barra, y cada tarjeta de una lista se mueve, duplica o borra en su lugar."
   ],
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/editor_draft_view.dart",
-      "sha256": "2c3744bda27ef391a0b415f43288fdacd449f6acdc0781c199dc6f6b7eb6f79d"
+      "sha256": "ab98dc554b9e319e581031fae5e85cfa640cf32ac5c63215579378dd0139d7f8"
     },
     {
       "path": "services/storefront_html/lib/src/editor_draft_formatting.dart",
@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/modules/website/widgets/website_html_draft_view.dart",
-      "sha256": "ba5f7d1b515d25c798fa03de7edf093a45bd35f83bd4079ef93b57afce0de1ae"
+      "sha256": "fc712f777045d39028dbf9c39809742353ec4b88ce0e98eb937acdd1e1bb66d4"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart",
@@ -44,15 +44,15 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_blocks_view.dart",
-      "sha256": "4f11a01daf8bff0d0996e58d68f50fcaa9e6ebcb8fe52dc851215053735ba35e"
+      "sha256": "dd9ce1c13b8a6708d525ff4dbf549a4027387b09496fe1b7697dac2042cfee16"
     },
     {
       "path": "services/storefront_html/lib/src/website_page_css.dart",
-      "sha256": "cb45994ec97fccb5209d84da6e7071d87b8d179092ca6144991de30219d06fb9"
+      "sha256": "0bcfa4ec4ab797a81bdb5889cfe9606d2d5d998c90e735be1741ea7ed0fab792"
     },
     {
       "path": "lib/modules/website/services/website_html_draft_picks.dart",
-      "sha256": "63474b52561f201dc252c2e7305bd5c8dd77649d5efab406b33a6c0cbcaf4e94"
+      "sha256": "9ac627d19d41f8fc8921c3b84927aabeaf153afb1ceb4317d1f69300a32f666c"
     },
     {
       "path": "lib/modules/website/widgets/editable_block_renderer.dart",
@@ -108,11 +108,11 @@
     },
     {
       "path": "lib/modules/website/widgets/website_hero_block_content.dart",
-      "sha256": "3f8743e3cb94ada906fb671bd9a25027b0e75ea1508456450aa5b4aff3c40fd3"
+      "sha256": "194e825244f3d6f5a1d959532725158810e5d52099e119f98c3c5b28ec5152c2"
     },
     {
       "path": "lib/modules/website/widgets/website_inline_field_binding.dart",
-      "sha256": "12af8976d7bfd30c8219a9201e82751c55f00316e5631281233e82c47dd12fa4"
+      "sha256": "c570b2536e05ed6982d735973a2bb36011e51568f1894d4b9680d77278b11a31"
     },
     {
       "path": "lib/modules/website/widgets/website_link_value_editor.dart",
@@ -132,7 +132,7 @@
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
-      "sha256": "7be4792f78a6f917b42491ea6184eac6c46dbbd1427d71009800a304188a1d50"
+      "sha256": "474a0a8ee570055513b82857eb7475c06bfa27704f9a584be1d5b54caefebc95"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_hero_content.dart",
@@ -144,7 +144,7 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_carousel_view.dart",
-      "sha256": "ffa6b6941585549a87f7af90bd583cd8dd37d68038136eb042312d0012e6a5c4"
+      "sha256": "e6da5664edc6b84a8bfc997fcbe489de3f6e6c766ae1775f818f6f164f0b2e5e"
     },
     {
       "path": "services/storefront_html/lib/src/website_category_grid_view.dart",
@@ -172,11 +172,11 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_section_blocks_view.dart",
-      "sha256": "dc25280af9fb3fce9b53d91c437926be7f9bce03bea7a42f53e3b31119a33d90"
+      "sha256": "40951b48966a31a59d02ee7f8451d0638c99316c22d01ac659f9406019baeaaf"
     },
     {
       "path": "services/storefront_html/lib/src/website_video_banner_view.dart",
-      "sha256": "cc64aaa35b2c72ba17ae23242007f6ebde1128fb5413fc3f91f7c81ff7be9b8d"
+      "sha256": "ad8d8b59cbfd1deb251238440ea56001304e99ddffe2793961b3fdbade53748e"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_image_fields.dart",
@@ -189,6 +189,22 @@
     {
       "path": "lib/modules/website/providers/website_edit_mode_provider.dart",
       "sha256": "65ebf37f7e6c1475fa065f27dcd76e93c9f49a04fdd10576effa4aaf6000ffe4"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_header_inset.dart",
+      "sha256": "14555f19c4edb97ea5a8dad94b94629f97e8457aef115e88a353d12f1dcd2b45"
+    },
+    {
+      "path": "lib/public_store/widgets/page_composition.dart",
+      "sha256": "a6b8b5cc25f4000b84d28780060fed27a0e8b5d810075eada0e58d62b4ec6b62"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart",
+      "sha256": "d8a12e2843ce1c3e20b2f7b405afef4d333788b973b5914ba5589ab92c9db4c3"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/theme/website_theme_roles.dart",
+      "sha256": "e347aeb0ab6fde29d9ed75a9fc9972ea350bcbb59b1236e2f31108f4f5532e4f"
     }
   ]
 }

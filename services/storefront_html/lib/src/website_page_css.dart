@@ -1,3 +1,6 @@
+import 'package:vinabike_public_core/modules/website/models/website_block_surface_spec.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
+import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 
@@ -87,6 +90,7 @@ $blockSurfaceCss
 .hero-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;${surfacePadding(0, 24, 0, 24)};text-align:center}
 .hero-in[data-align=start]{align-items:flex-start;text-align:left}
 .hero-in[data-align=end]{align-items:flex-end;text-align:right}
+${_heroPositionCss()}
 .hero-t{margin:0;max-width:100%;font:400 ${_n(heroSize)}px/${_lh(heroSize, 1.12)} var(--head);letter-spacing:3px;text-transform:uppercase;color:#fff;-webkit-text-stroke:.032em currentColor;overflow-wrap:anywhere}
 .hero-s{margin:20px 0 0;font:600 ${_n(body)}px/${_lh(body, 1.33)} var(--body);color:rgb(255 255 255 / .702)}
 .hero-in .w-btn{margin-top:40px;text-transform:uppercase}
@@ -643,4 +647,34 @@ String categoryGridCss(WebsiteThemeRoles theme) {
 .cat.light.lg .cat-name,.cat.dark.lg .cat-name{font-size:20px}
 }
 ''';
+}
+
+/// The hero's words at the top or the bottom of its photo
+/// (`verticalAlignment`): the inset `websiteBlockSurfaceDefaultPadding` gives
+/// that side at each width, under a padding the operator set (`--sp-t`,
+/// `--sp-b`, also while a padding handle is dragged).
+String _heroPositionCss() {
+  double inset(WebsiteViewport viewport, String position) {
+    final insets = websiteBlockSurfaceDefaultPadding(
+      blockType: WebsiteBlockType.hero,
+      viewport: viewport,
+      data: {'verticalAlignment': position},
+    );
+    return position == 'top' ? insets.top : insets.bottom;
+  }
+
+  // Under the header that floats over the home's first block, the words at
+  // the top clear it too (`--top-h`, its measured height), as Flutter's
+  // `WebsiteBlockHeaderInset`.
+  String rules(WebsiteViewport viewport) =>
+      '.hero-in[data-valign=start]{padding-top:var(--sp-t,${cssPx(inset(viewport, 'top'))})}'
+      'header.top.over~main .blocks>.blk:first-child .hero-in[data-valign=start]'
+      '{padding-top:calc(var(--sp-t,${cssPx(inset(viewport, 'top'))}) + var(--top-h,56px))}'
+      '.hero-in[data-valign=end]{padding-bottom:var(--sp-b,${cssPx(inset(viewport, 'bottom'))})}';
+
+  return '.hero-in[data-valign=start]{justify-content:flex-start}'
+      '.hero-in[data-valign=end]{justify-content:flex-end}'
+      '${rules(WebsiteViewport.desktop)}'
+      '@container (max-width:1023.98px){${rules(WebsiteViewport.tablet)}}'
+      '@container (max-width:599.98px){${rules(WebsiteViewport.mobile)}}';
 }

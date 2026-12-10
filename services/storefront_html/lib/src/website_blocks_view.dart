@@ -227,6 +227,16 @@ class BlockRenderContext {
     };
   }
 
+  /// For the editor's draft, how a layer over a photo (its «Capa»,
+  /// `overlayOpacity`) is drawn from its value: [style] is the element's
+  /// whole style with `{k}` where the value times k goes, the formula this
+  /// drawing used, so the page shows a drag as it will be drawn (stage 4,
+  /// 2026-12-10). [item] names the slide it belongs to (`slides#2`).
+  Map<String, String> editVeil(String style, {String? item}) {
+    if (!draft) return const {};
+    return {'data-vb-veil': style, 'data-vb-veil-for': ?item};
+  }
+
   /// For the editor's draft, which of the block's photos an element draws
   /// ([WebsiteImageFields.spec]: `about`, `gallery#2` for the photo stored
   /// at [index]), so the operator replaces it where it is, as the Flutter
@@ -867,6 +877,14 @@ class _HeroBlock extends StatelessComponent {
       'right' => 'end',
       _ => 'center',
     };
+    final vertical = switch (data['verticalAlignment']
+        ?.toString()
+        .trim()
+        .toLowerCase()) {
+      'top' => 'start',
+      'bottom' => 'end',
+      _ => null,
+    };
     final focalX =
         ((_number(data['focalPointX']) ?? 0.5).clamp(0.0, 1.0)) * 100;
     final focalY =
@@ -900,20 +918,27 @@ class _HeroBlock extends StatelessComponent {
           )
         else
           div(classes: 'hero-fallback', const []),
-        if (showOverlay && opacity > 0)
+        // In the draft the layer is there at zero too, for its «Capa» to be
+        // dragged into view.
+        if ((showOverlay && opacity > 0) || context.draft)
           div(
             classes: 'hero-ov',
             attributes: {
               'style':
                   'background:linear-gradient('
-                  '${overlay.withAlpha(opacity * 0.5).css},'
-                  '${overlay.withAlpha(opacity * 0.8).css})',
+                  '${overlay.withAlpha((showOverlay ? opacity : 0) * 0.5).css},'
+                  '${overlay.withAlpha((showOverlay ? opacity : 0) * 0.8).css})',
+              ...context.editVeil(
+                'background:linear-gradient('
+                '${overlay.cssWithAlpha('{0.5}')},'
+                '${overlay.cssWithAlpha('{0.8}')})',
+              ),
             },
             const [],
           ),
         div(
           classes: 'hero-in',
-          attributes: {'data-align': alignment},
+          attributes: {'data-align': alignment, 'data-valign': ?vertical},
           [
             h2(
               classes: 'hero-t',

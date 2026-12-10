@@ -243,7 +243,11 @@ the frame with a `DataTransfer` holding a `File` (a canvas's PNG) and
 probe as a text: its live computed style, then the page drawn with the
 committed value.
 A card of a list (stage 4) is answered `vbDraftListed` with «written»;
-`window.__refuseCards = true` plays the editor's refusal. The harness picks
+`window.__refuseCards = true` plays the editor's refusal. The bar's «Fondo»
+and «Posición» are described as `websiteHtmlDraftMenus` says them (the
+tones' colors only stand in) and answered `vbDraftValued`;
+`window.__refuseValues = true` refuses. A layer's drag is checked against
+the drawing with the sent `overlayOpacity` (and `showOverlay: true`). The harness picks
 only blocks of the `blocks.json` beside it: to probe another page (the
 home's real category grid, 2026-12-10), give it its own folder with a copy
 of `index.html`, its `blocks.json` and its `draft_home.html`, and open

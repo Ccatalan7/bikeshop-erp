@@ -85,6 +85,8 @@ addEventListener('message', async (e) => {
   }
   // A card of a list worked where it is: written, unless `window.__refuseCards`.
   if (d.type === 'vb-draft-item') tell('vbDraftListed', [d.token, !window.__refuseCards]);
+  // «Fondo» and «Posición» (stage 4): written, unless the probe refuses.
+  if (d.type === 'vb-draft-value') tell('vbDraftValued', [d.token, !window.__refuseValues]);
   // A button written where it is (`_button`).
   if (d.type === 'vb-draft-button' && d.phase) {
     if (d.phase === 'begin') {
@@ -134,6 +136,30 @@ window.infoFor = (blocks, id, only) => {
     names: { title: 'Título', subtitle: 'Subtítulo', text: 'Texto', 'slides.title': 'Título',
       'slides.subtitle': 'Subtítulo' },
   };
+  // «Fondo» and «Posición» as `websiteHtmlDraftMenus` says them. The tones'
+  // colors here only stand for the editor's (the section palette of the
+  // theme); the rest is the block's own fields.
+  const TONED = { services: 'light', testimonials: 'light', team: 'light', pricing: 'band', gallery: 'band',
+    faq: 'band', stats: 'dark' };
+  const fondo = {};
+  if (TONED[t]) {
+    fondo.tones = [['light', 'Claro', 'rgb(255 255 255)'], ['band', 'Gris', 'rgb(240 243 247)'],
+      ['dark', 'Oscuro', 'rgb(13 44 73)']].map(([value, label, color]) => ({ value, label, color }));
+    fondo.tone = d.tone || TONED[t];
+  }
+  const slide0 = t === 'carousel' ? ((d.slides || [])[0] || {}) : null;
+  const veiled = { hero: [d, 0.5, 0.1], cta: [d, 0.8, 0.05], videoBanner: [d, 0.5, 0.1] }[t] ||
+    (slide0 ? [slide0, 0.55, 0.05] : null);
+  if (veiled) {
+    const [owner, initial, step] = veiled;
+    fondo.veil = { value: owner.overlayOpacity ?? initial, step, only: only || null };
+    if (owner.showOverlay === false) fondo.veil.off = true;
+    if (slide0) fondo.veil.item = 'slides#0';
+  }
+  const photo = { hero: 'hero', cta: 'cta', videoBanner: 'video', carousel: 'slide#0' }[t];
+  if (photo) fondo.photo = photo;
+  if (Object.keys(fondo).length) info.fondo = fondo;
+  if (t === 'hero') info.position = { x: d.alignment || 'center', y: d.verticalAlignment || 'center', only: only || null };
   if (!INTRINSIC.includes(t)) info.height = { min: MIN[t] || 100, max: MAX[t] || 3000, exact: EXACT.includes(t),
     value: d.blockHeight || null, design: !!d.blockHeight && ['carousel', 'canvas'].includes(t), only: only || null };
   const pads = PADS[t] || [0, 0];

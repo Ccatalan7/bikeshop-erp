@@ -2,7 +2,7 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes, editores-de-sitios]
-archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh, services/storefront_html/lib/src/website_category_grid_view.dart, lib/modules/website/models/website_repeater_mutation.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart]
+archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh, services/storefront_html/lib/src/website_category_grid_view.dart, lib/modules/website/models/website_repeater_mutation.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart, lib/modules/website/widgets/website_block_header_inset.dart, lib/modules/website/widgets/website_hero_block_content.dart, services/storefront_html/lib/src/website_page_css.dart]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
 revisado: 2026-12-10
 ---
@@ -917,6 +917,30 @@ porque una nueva nace mediana. El tamaño, guardado sin control que lo
 editara, quedó en el panel («Tamaño»: Grande o Mediana). En el teléfono,
 donde se ven todas, Duplicar y el «+» se ofrecen siempre.
 
+**Fondo y Posición** `[Repo 2026-12-10]`: la barra del bloque elegido suma
+dos menús de campos que el panel ya tiene, como en el lienzo aprobado.
+
+- **Fondo.** En las secciones (preguntas, cifras, servicios, planes,
+  testimonios, galería, equipo) ofrece sus tres tonos —Claro, Gris y
+  Oscuro— pintados con el color que tienen en el tema del sitio (`tone`). En
+  la portada, el carrusel (la diapositiva que se ve), el llamado a la acción
+  y el video, «Foto» abre la foto de fondo como en la etapa 3, y «Capa»
+  oscurece la foto mientras se arrastra, con la misma fórmula con que la
+  dibuja el servidor (`data-vb-veil`). Se escribe una vez al soltar
+  (`overlayOpacity` al paso de su control, y enciende `showOverlay`).
+- **Posición.** En la portada, una grilla de 3×3 escribe en un paso
+  `alignment` y el campo nuevo `verticalAlignment` (Arriba, Centro, Abajo;
+  también en el panel). Arriba o abajo, las palabras guardan 64, 56 o 40 px
+  (escritorio, tablet, teléfono) de la tabla de rellenos por defecto, bajo un
+  relleno puesto. Arriba y bajo el encabezado que flota sobre el primer
+  bloque del inicio, suman además su alto (`--top-h` en la tienda,
+  `WebsiteBlockHeaderInset` en Flutter).
+
+Falta del lienzo: los colores del tema como fondo de los bloques comunes
+(texto, características, categorías…). Un fondo oscuro ahí pide que las
+palabras cambien de tinta en los dos dibujos; hoy el panel les da su color
+libre. También falta «Posición» en otros bloques con alto propio.
+
 **Cómo se probó** `[Repo 2026-12-10]`: el borrador, el guion y lo que no ve
 un visitante en `services/storefront_html/test/storefront_handler_test.dart`;
 Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`;
@@ -1172,6 +1196,16 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 - **Nada se ilumina bajo un arrastre (2026-12-10).** Al arrastrar una
   tarjeta, la foto bajo el puntero se marcaba con su «Foto»: `heat` no
   marca nada mientras `busyNow()`.
+- **Una regla del guion pierde con otra de igual peso que viene después
+  (2026-12-10).** La grilla 3×3 de «Posición» medía 0 px de alto: la regla
+  general `.vb-menu button` la reseteaba. Las reglas de un menú de la barra
+  van con `.vb-menu.vb-bmenu` delante.
+- **Una capa que el servidor no dibuja no se arrastra a la vista
+  (2026-12-10).** La portada sin capa (o en 0) no tenía el elemento: en el
+  borrador se dibuja igual, invisible, con su fórmula.
+- **Un tinte de negro no se ve en el modo oscuro del editor (2026-12-10).**
+  Las casillas de «Posición» usaban negro al 6 %: toman el color de las
+  palabras del editor (`color-mix` con `--vb-on`).
 - **Las marcas de la vista HTML son de su guion, y sus reglas alcanzan a lo
   que se les agregue (2026-12-10).** `.vb-mark span` era el rótulo del
   bloque, pero también tomó las cifras nuevas de las manijas (también
@@ -1364,6 +1398,15 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   `_authoredOver` de `website_block_renderer.dart`; la tabla de valores por
   defecto, `websiteBlockSurfaceDefaultPadding`
   (`website_block_surface_spec.dart`) `[Repo]`.
+- Fondo y Posición sobre la página (etapa 4): `websiteHtmlDraftMenus` y
+  `websiteHtmlDraftValue` (`website_html_draft_view.dart`) sobre
+  `fieldState` y `commitFields` de `website_inline_field_binding.dart`, el
+  mensaje `WebsiteHtmlDraftValue`; en el servidor `editVeil`
+  (`website_blocks_view.dart`, sus capas en la portada, el carrusel, el
+  llamado a la acción y el video) con `WebsiteRgba.cssWithAlpha`, y la
+  posición de la portada en `_heroPositionCss` (`website_page_css.dart`) y
+  en `website_hero_block_content.dart` con `WebsiteBlockHeaderInset`
+  `[Repo 2026-12-10]`.
 - Las tarjetas sobre la página (etapa 4): la marca `editItem` de
   `website_blocks_view.dart` (con `group`, `room` y `adds` en la grilla de
   `website_category_grid_view.dart`); la barra, el «+», el arrastre y

@@ -427,6 +427,22 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
         propertyFamily: WebsiteResponsivePropertyFamily.geometry,
       ),
+      // Up and down over the photo (2026-12-10; «Posición» on the page):
+      // at the top or the bottom the words keep the inset of
+      // `websiteBlockSurfaceDefaultPadding` unless a padding is set.
+      WebsiteBlockFieldSchema(
+        key: 'verticalAlignment',
+        label: 'Posición vertical',
+        type: WebsiteBlockFieldType.select,
+        defaultValue: 'center',
+        options: [
+          WebsiteBlockFieldOption(value: 'top', label: 'Arriba'),
+          WebsiteBlockFieldOption(value: 'center', label: 'Centro'),
+          WebsiteBlockFieldOption(value: 'bottom', label: 'Abajo'),
+        ],
+        responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
+        propertyFamily: WebsiteResponsivePropertyFamily.geometry,
+      ),
       WebsiteBlockFieldSchema(
         key: 'imageUrl',
         label: 'Imagen de fondo',
@@ -479,7 +495,12 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       WebsiteBlockControlSection(
         id: 'layout',
         label: 'Layout',
-        fieldKeys: ['isFullScreen', 'alignment', 'imageUrl'],
+        fieldKeys: [
+          'isFullScreen',
+          'alignment',
+          'verticalAlignment',
+          'imageUrl',
+        ],
       ),
       WebsiteBlockControlSection(
         id: 'style',

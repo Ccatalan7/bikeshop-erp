@@ -1267,13 +1267,19 @@ class CtaSectionView extends StatelessComponent {
               ...context.editImage(WebsiteImageFields.cta),
             },
           ),
-          if (opacity > 0)
+          // In the draft the veil is there at zero too, for its «Capa».
+          if (opacity > 0 || context.draft)
             div(
               classes: 'ct-ov',
               attributes: {
                 'style': veil == null
                     ? 'opacity:${opacity == opacity.roundToDouble() ? opacity.round() : opacity}'
                     : 'background:${veil.withAlpha(opacity).css};opacity:1',
+                ...context.editVeil(
+                  veil == null
+                      ? 'opacity:{1}'
+                      : 'background:${veil.cssWithAlpha('{1}')};opacity:1',
+                ),
               },
               const [],
             ),

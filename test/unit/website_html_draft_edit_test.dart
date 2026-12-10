@@ -1576,6 +1576,197 @@ void main() {
     });
   });
 
+  group('the picked block\'s «Fondo» and «Posición» on the page (2026-12-10)',
+      () {
+    WebsiteHtmlDraftValue press(
+      WebsiteHtmlDraftValueField field,
+      Object value, {
+      String? list,
+      int? index,
+    }) =>
+        WebsiteHtmlDraftValue('b1', field, value, 't.1',
+            list: list, index: index);
+
+    test('the page says the menu, the value and, for a slide, which', () {
+      final veil = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftValue',
+        ['b1', 'veil', 0.42, 'lq.v1', 'slides#2'],
+      )! as WebsiteHtmlDraftValue;
+      expect(veil.field, WebsiteHtmlDraftValueField.veil);
+      expect(veil.value, 0.42);
+      expect(veil.list, 'slides');
+      expect(veil.index, 2);
+      final tone = WebsiteHtmlDraftMessage.fromPost({
+        'type': 'vb-draft-value',
+        'id': 'b1',
+        'field': 'tone',
+        'value': 'dark',
+        'token': 'lq.v2',
+        'item': null,
+      })! as WebsiteHtmlDraftValue;
+      expect(tone.field, WebsiteHtmlDraftValueField.tone);
+      expect(tone.value, 'dark');
+      expect(tone.list, isNull);
+      for (final (field, value, token, item)
+          in <(String, Object?, String, String?)>[
+        ('color', 'dark', 't.1', null),
+        ('veil', 1.5, 't.1', null),
+        ('veil', '0.5', 't.1', null),
+        ('tone', 'Dark', 't.1', null),
+        ('position', 'top_left', 't.1', null),
+        ('tone', 'dark', '<x>', null),
+        ('veil', 0.5, 't.1', 'slides'),
+      ]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftValue',
+            ['b1', field, value, token, item],
+          ),
+          isNull,
+          reason: '$field $value $token $item',
+        );
+      }
+    });
+
+    test('a section\'s tone, one step of the history, only one of its own', () {
+      final provider = _provider('faq', <String, dynamic>{
+        'title': 'Preguntas',
+        'tone': 'band',
+      });
+      addTearDown(provider.dispose);
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.tone, 'dark')),
+        WebsiteInlineMutationResult.committed,
+      );
+      expect(_data(provider)['tone'], 'dark');
+      provider.undo();
+      expect(_data(provider)['tone'], 'band');
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.tone, 'brand')),
+        WebsiteInlineMutationResult.rejected,
+      );
+      // A section has no position to give its words.
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.position, 'top-left')),
+        WebsiteInlineMutationResult.rejected,
+      );
+      provider.selectBlock(null);
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.tone, 'dark')),
+        WebsiteInlineMutationResult.rejected,
+      );
+      expect(_data(provider)['tone'], 'band');
+    });
+
+    test(
+        'a layer turns on and lands on its slider\'s step; a slide\'s is its '
+        'own', () {
+      final hero = _provider('hero', <String, dynamic>{
+        'title': 'Portada',
+        'overlayOpacity': 0.5,
+        'showOverlay': false,
+      });
+      addTearDown(hero.dispose);
+      expect(
+        websiteHtmlDraftValue(
+                hero, press(WebsiteHtmlDraftValueField.veil, 0.87))
+            .changed,
+        isTrue,
+      );
+      expect(_data(hero)['overlayOpacity'], 0.9);
+      expect(_data(hero)['showOverlay'], isTrue);
+      // Both in one step.
+      hero.undo();
+      expect(_data(hero)['overlayOpacity'], 0.5);
+      expect(_data(hero)['showOverlay'], isFalse);
+
+      final carousel = _provider('carousel', <String, dynamic>{
+        'slides': [
+          for (final title in ['Uno', 'Dos'])
+            <String, dynamic>{'title': title, 'overlayOpacity': 0.55},
+        ],
+      });
+      addTearDown(carousel.dispose);
+      websiteHtmlDraftValue(
+        carousel,
+        press(WebsiteHtmlDraftValueField.veil, 0.33, list: 'slides', index: 1),
+      );
+      final slides = _data(carousel)['slides'] as List;
+      expect((slides[1] as Map)['overlayOpacity'], 0.35);
+      expect((slides[1] as Map)['showOverlay'], isTrue);
+      expect((slides[0] as Map)['overlayOpacity'], 0.55);
+      expect(
+        websiteHtmlDraftValue(
+          carousel,
+          press(WebsiteHtmlDraftValueField.veil, 0.3, list: 'slides', index: 7),
+        ),
+        WebsiteInlineMutationResult.rejected,
+      );
+    });
+
+    test('where a hero\'s words sit: both axes in one step', () {
+      final provider = _provider('hero', <String, dynamic>{
+        'title': 'Portada',
+        'alignment': 'center',
+      });
+      addTearDown(provider.dispose);
+      websiteHtmlDraftValue(
+          provider, press(WebsiteHtmlDraftValueField.position, 'top-left'));
+      expect(_data(provider)['alignment'], 'left');
+      expect(_data(provider)['verticalAlignment'], 'top');
+      provider.undo();
+      expect(_data(provider)['alignment'], 'center');
+      expect(_data(provider).containsKey('verticalAlignment'), isFalse);
+      for (final value in ['middle-left', 'top', 'top-left-right']) {
+        expect(
+          websiteHtmlDraftValue(
+              provider, press(WebsiteHtmlDraftValueField.position, value)),
+          WebsiteInlineMutationResult.rejected,
+          reason: value,
+        );
+      }
+    });
+
+    test('what each menu offers, from the panel\'s own fields', () {
+      final faq = _provider('faq', <String, dynamic>{'tone': 'band'});
+      addTearDown(faq.dispose);
+      final faqMenus = websiteHtmlDraftMenus(faq, _fields(faq, 'faq'));
+      final fondo = faqMenus['fondo']! as Map;
+      expect(
+        [for (final tone in fondo['tones'] as List) (tone as Map)['label']],
+        ['Claro', 'Gris', 'Oscuro'],
+      );
+      expect(
+        [for (final tone in fondo['tones'] as List) (tone as Map)['color']],
+        everyElement(startsWith('rgb(')),
+      );
+      expect(fondo['tone'], 'band');
+      expect(faqMenus.containsKey('position'), isFalse);
+
+      final hero = _provider('hero', <String, dynamic>{
+        'overlayOpacity': 0.5,
+        'showOverlay': false,
+        'alignment': 'left',
+      });
+      addTearDown(hero.dispose);
+      final heroMenus = websiteHtmlDraftMenus(hero, _fields(hero, 'hero'));
+      expect((heroMenus['fondo']! as Map)['photo'], 'hero');
+      expect(
+        (heroMenus['fondo']! as Map)['veil'],
+        {'value': 0.5, 'off': true, 'step': 0.1, 'only': null},
+      );
+      expect(heroMenus['position'], {'x': 'left', 'y': 'center', 'only': null});
+
+      final text = _provider('text', <String, dynamic>{'text': 'Hola'});
+      addTearDown(text.dispose);
+      expect(websiteHtmlDraftMenus(text, _fields(text, 'text')), isEmpty);
+    });
+  });
+
   group('a canvas layer dragged in the HTML view', () {
     test('the page says the layer, the step and its new place or size', () {
       final move = WebsiteHtmlDraftMessage.fromHandler('vbDraftLayerDrag', [

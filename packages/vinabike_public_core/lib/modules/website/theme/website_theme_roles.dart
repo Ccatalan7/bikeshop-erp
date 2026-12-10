@@ -96,6 +96,13 @@ class WebsiteRgba {
     return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
   }
 
+  /// `rgb(r g b / <alpha>)` with [alpha] written as given: a layer the
+  /// editor's draft redraws as its value is dragged (`{0.5}`, half of it).
+  String cssWithAlpha(String alpha) {
+    String channel(double value) => _trim(value * 255);
+    return 'rgb(${channel(r)} ${channel(g)} ${channel(b)} / $alpha)';
+  }
+
   /// `rgb(r g b / a)` with up to three decimals.
   String get css {
     String channel(double value) => _trim(value * 255);

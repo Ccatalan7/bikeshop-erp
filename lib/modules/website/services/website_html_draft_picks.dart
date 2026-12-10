@@ -26,6 +26,7 @@ const websiteHtmlDraftHandlerNames = <String>[
   'vbDraftGap',
   'vbDraftScroll',
   'vbDraftItem',
+  'vbDraftValue',
 ];
 
 /// What the page of the editor's «Vista HTML» tells the editor: through the
@@ -131,6 +132,14 @@ sealed class WebsiteHtmlDraftMessage {
           'action': at(2),
           'token': at(3),
           'to': at(4),
+        },
+      'vbDraftValue' => {
+          'type': 'vb-draft-value',
+          'id': at(0),
+          'field': at(1),
+          'value': at(2),
+          'token': at(3),
+          'item': at(4),
         },
       _ => const <String, Object?>{},
     });
@@ -341,6 +350,51 @@ sealed class WebsiteHtmlDraftMessage {
           itemToken,
           to: toIndex,
           before: before,
+        );
+      case 'vb-draft-value':
+        // A choice of the picked block's «Fondo» or «Posición» menus: its
+        // section tone, its layer's opacity (of a slide: `slides#2`) or
+        // where its words sit (`top-left`).
+        final valueField = switch (data['field']) {
+          'tone' => WebsiteHtmlDraftValueField.tone,
+          'veil' => WebsiteHtmlDraftValueField.veil,
+          'position' => WebsiteHtmlDraftValueField.position,
+          _ => null,
+        };
+        final valueToken = text('token');
+        final raw = data['value'];
+        final Object? value = switch (valueField) {
+          WebsiteHtmlDraftValueField.veil
+              when raw is num && raw.isFinite && raw >= 0 && raw <= 1 =>
+            raw.toDouble(),
+          WebsiteHtmlDraftValueField.tone ||
+          WebsiteHtmlDraftValueField.position
+              when raw is String &&
+                  RegExp(r'^[a-z]{1,12}(-[a-z]{1,12})?$').hasMatch(raw) =>
+            raw,
+          _ => null,
+        };
+        final itemSpec = text('item');
+        final itemMatch = itemSpec == null
+            ? null
+            : RegExp(r'^([A-Za-z_][A-Za-z0-9_]{0,39})#(\d{1,4})$')
+                .firstMatch(itemSpec);
+        if (id == null ||
+            valueField == null ||
+            value == null ||
+            valueToken == null ||
+            valueToken.length > 64 ||
+            !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(valueToken) ||
+            (itemSpec != null && itemMatch == null)) {
+          return null;
+        }
+        return WebsiteHtmlDraftValue(
+          id,
+          valueField,
+          value,
+          valueToken,
+          list: itemMatch?.group(1),
+          index: itemMatch == null ? null : int.parse(itemMatch.group(2)!),
         );
       case 'vb-draft-image':
         final spec = text('image');
@@ -699,6 +753,31 @@ final class WebsiteHtmlDraftItem extends WebsiteHtmlDraftMessage {
 
 /// What is done to a card of a list on the page.
 enum WebsiteHtmlDraftItemAction { move, duplicate, delete, add }
+
+/// A choice of the picked block's «Fondo» or «Posición» menus on the page
+/// (stage 4, 2026-12-10): [value] is a section tone (`band`), a layer's
+/// opacity (0–1, of the slide stored at [index] of [list] when given) or a
+/// position (`top-left`), written by the panel's own fields.
+final class WebsiteHtmlDraftValue extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftValue(
+    this.id,
+    this.field,
+    this.value,
+    this.token, {
+    this.list,
+    this.index,
+  });
+
+  final String id;
+  final WebsiteHtmlDraftValueField field;
+  final Object value;
+  final String token;
+  final String? list;
+  final int? index;
+}
+
+/// Which of the block's menus a [WebsiteHtmlDraftValue] comes from.
+enum WebsiteHtmlDraftValueField { tone, veil, position }
 
 /// The steps of a photo worked where it is: starting its session, choosing
 /// another in the editor's picker, framing it, describing it, replacing it

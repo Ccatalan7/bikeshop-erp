@@ -10,6 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 
 import '../models/website_canvas_manipulation.dart';
 import '../models/website_canvas_responsive_document.dart';
@@ -32,6 +35,7 @@ import '../models/website_block_surface_style.dart';
 import '../models/website_page_composition.dart';
 import '../models/website_action.dart';
 import '../models/website_block_definition.dart';
+import '../models/website_block_type.dart';
 import '../theme/website_resolved_theme.dart';
 import 'block_action_bar.dart';
 import 'website_inline_action_editor.dart';
@@ -835,6 +839,16 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       // The canvas layer picked in the panel, marked in the page.
       if (_layerOf(provider, id) case final layer?)
         'layer': {'slide': layer.slide, 'id': layer.id},
+      // «Fondo» and «Posición» (stage 4, 2026-12-10): what the panel's own
+      // fields of this block hold, and what each offers.
+      ...websiteHtmlDraftMenus(
+        provider,
+        fields,
+        slide: fields.blockType == 'carousel'
+            ? provider.carouselSlideSelection(id, _slideCount(blocks[index]))
+            : null,
+        only: only,
+      ),
       'bar': {
         'first': index == 0,
         'last': index == blocks.length - 1,
@@ -908,6 +922,12 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         final written = websiteHtmlDraftItem(provider, press);
         if (written.changed) _changed();
         unawaited(_tell('vbDraftListed', [press.token, written.accepted]));
+      case final WebsiteHtmlDraftValue press:
+        final provider = _provider;
+        if (provider == null) return;
+        final written = websiteHtmlDraftValue(provider, press);
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftValued', [press.token, written.accepted]));
       case final WebsiteHtmlDraftLayerDrag drag:
         if (drag.step == WebsiteHtmlDraftLayerDragStep.begin) _holdKeys();
         _layerDrag(drag);
@@ -2217,6 +2237,133 @@ bool websiteHtmlDraftAct(
       return false;
   }
   return true;
+}
+
+/// A choice of the picked block's «Fondo» or «Posición» menus on the page
+/// (stage 4, 2026-12-10), written by the panel's own fields as one step of
+/// the history: a section's tone (`tone`); a layer's opacity
+/// (`overlayOpacity`, turning on `showOverlay` where the schema has it, of
+/// the slide named for a carousel); where a hero's words sit (`alignment`
+/// and `verticalAlignment` together). Rejected for a block that is not the
+/// one picked or a value its schema does not allow.
+WebsiteInlineMutationResult websiteHtmlDraftValue(
+  WebsiteEditModeProvider provider,
+  WebsiteHtmlDraftValue press,
+) {
+  const rejected = WebsiteInlineMutationResult.rejected;
+  final block = provider.getBlock(press.id);
+  if (block == null || provider.selectedBlockId != press.id) return rejected;
+  final fields = WebsiteInlineFieldBinding(
+    provider: provider,
+    blockId: press.id,
+    blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+  );
+  final item = press.list == null || press.index == null
+      ? null
+      : WebsiteInlineRepeaterTarget(
+          collectionKeys: [press.list!],
+          itemIndex: press.index!,
+        );
+  final value = press.value;
+  switch (press.field) {
+    case WebsiteHtmlDraftValueField.tone:
+      if (item != null) return rejected;
+      return fields.commitFields({'tone': value});
+    case WebsiteHtmlDraftValueField.veil:
+      return fields.commitFields({
+        'overlayOpacity': value,
+        if (fields.schemaFieldFor(item, ['showOverlay']) != null)
+          'showOverlay': true,
+      }, item: item);
+    case WebsiteHtmlDraftValueField.position:
+      if (item != null || value is! String) return rejected;
+      final parts = value.split('-');
+      if (parts.length != 2) return rejected;
+      return fields.commitFields({
+        'verticalAlignment': parts[0],
+        'alignment': parts[1],
+      });
+  }
+}
+
+/// What the picked block's «Fondo» and «Posición» menus offer, from the
+/// panel's own fields as the block is drawn: the section tones with their
+/// colors in this theme (`tone`), its photo and its layer (`overlayOpacity`
+/// of the block, or of the carousel's [slide]) and where a hero's words sit.
+/// Empty for a block with neither.
+Map<String, Object?> websiteHtmlDraftMenus(
+  WebsiteEditModeProvider provider,
+  WebsiteInlineFieldBinding fields, {
+  int? slide,
+  String? Function(WebsiteWriteScope? scope)? only,
+}) {
+  final type = fields.registeredType;
+  if (type == null) return const {};
+  final tone = fields.fieldState('tone');
+  final item = slide == null
+      ? null
+      : WebsiteInlineRepeaterTarget(
+          collectionKeys: const ['slides'],
+          itemIndex: slide,
+        );
+  final veil = fields.fieldState('overlayOpacity', item: item);
+  final photo = switch (type) {
+    WebsiteBlockType.hero => WebsiteImageFields.hero.spec(0),
+    WebsiteBlockType.cta => WebsiteImageFields.cta.spec(0),
+    WebsiteBlockType.videoBanner => WebsiteImageFields.video.spec(0),
+    WebsiteBlockType.carousel when slide != null =>
+      WebsiteImageFields.slide.spec(slide),
+    _ => null,
+  };
+  final x = fields.fieldState('alignment');
+  final y = fields.fieldState('verticalAlignment');
+  final roles = WebsiteThemeRoles.resolve(
+    (key) => provider.getEffectiveThemeSetting(key, ''),
+  );
+  final fondo = <String, Object?>{
+    if (tone != null)
+      'tones': [
+        for (final option in tone.field.options)
+          {
+            'value': option.value,
+            'label': option.label,
+            'color': WebsiteSectionPalette.resolve(
+              tone: WebsiteSectionTone.fromStorage(
+                option.value,
+                fallback: WebsiteSectionTone.light,
+              ),
+              primary: roles.primary,
+              accent: roles.accent,
+              background: roles.background,
+              onSurface: roles.onSurface,
+            ).surface.css,
+          },
+      ],
+    if (tone != null) 'tone': tone.value,
+    if (veil != null)
+      'veil': {
+        'value': switch (veil.value) {
+          final num value when value.isFinite => value.clamp(0, 1).toDouble(),
+          _ => 0.0,
+        },
+        // A layer turned off is no layer at all.
+        if (fields.fieldState('showOverlay', item: item)?.value == false)
+          'off': true,
+        'step': veil.field.step?.toDouble() ?? 0.05,
+        if (item != null) 'item': 'slides#$slide',
+        'only': only?.call(veil.scope),
+      },
+    if (photo != null) 'photo': photo,
+  };
+  return {
+    if (fondo.isNotEmpty) 'fondo': fondo,
+    if (x != null && y != null)
+      'position': {
+        'x': x.value,
+        'y': y.value,
+        'only': only?.call(x.scope),
+      },
+  };
 }
 
 /// A card of the picked block's list worked where the page draws it (stage

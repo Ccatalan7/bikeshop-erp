@@ -87,6 +87,29 @@ const _draftCss = '''
 .vb-bar button{all:unset;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;cursor:pointer}
 .vb-bar button:hover,.vb-bar button:focus-visible{background:rgb(0 0 0 / .1)}
 .vb-bar svg{width:18px;height:18px;fill:currentColor}
+/* «Fondo» and «Posición»: words in the bar, with the tone they hold. */
+.vb-bar button.vb-txt{display:inline-flex;gap:6px;width:auto;padding:0 6px 0 8px;font:600 12px/1 system-ui,-apple-system,sans-serif}
+.vb-bar button.vb-txt[aria-expanded="true"]{background:rgb(0 0 0 / .12)}
+.vb-bar button.vb-txt i{width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor}
+.vb-bar button.vb-txt svg{width:14px;height:14px}
+.vb-bar button.vb-txt svg.vb-chev{width:12px;height:12px}
+.vb-menu.vb-bmenu{min-width:0;width:max-content;padding:10px}
+.vb-menu.vb-bmenu .vb-cap{margin:0 2px 8px;padding:0;border:0;font:700 11px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.vb-menu.vb-bmenu .vb-tones{grid-template-columns:repeat(var(--n,3),56px);padding:0 0 4px}
+.vb-menu.vb-bmenu .vb-tones span{border-radius:8px}
+.vb-menu.vb-bmenu>.vb-wide{display:inline-flex;justify-content:center;gap:8px;min-height:38px;margin-top:8px;border:1px solid var(--vb-line);border-radius:8px}
+.vb-menu.vb-bmenu .vb-veil{display:flex;align-items:center;gap:10px;margin-top:10px;font:600 13px/1 system-ui,-apple-system,sans-serif}
+.vb-menu.vb-bmenu .vb-veil input{flex:1;min-width:120px;accent-color:var(--vb-acc)}
+.vb-menu.vb-bmenu .vb-veil output{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.vb-menu.vb-bmenu small{display:block;margin:6px 2px 0;font:500 12px/1.2 system-ui,-apple-system,sans-serif;opacity:.7}
+.vb-menu.vb-bmenu .vb-grid3{display:grid;grid-template-columns:repeat(3,48px);gap:6px}
+.vb-menu.vb-bmenu .vb-grid3>button{all:unset;display:grid;place-items:center;height:40px;border-radius:7px;cursor:pointer;
+  background:color-mix(in srgb,var(--vb-on) 9%,transparent)}
+.vb-menu.vb-bmenu .vb-grid3>button:hover,.vb-menu.vb-bmenu .vb-grid3>button:focus-visible{background:color-mix(in srgb,var(--vb-on) 18%,transparent)}
+.vb-menu.vb-bmenu .vb-grid3>button:focus-visible{outline:2px solid var(--vb-acc);outline-offset:1px}
+.vb-menu.vb-bmenu .vb-grid3>button[aria-checked="true"]{background:var(--vb-acc)}
+.vb-menu.vb-bmenu .vb-grid3>button[aria-checked="true"] span{width:10px;height:10px;border-radius:3px;background:var(--vb-onacc)}
+.vb-menu.vb-bmenu p.vb-cur{margin:10px 2px 0;font-weight:600;opacity:1}
 /* «+» on each seam of the picked block: a section added there. */
 .vb-add{all:unset;position:absolute;right:16px;top:0;transform:translateY(-50%);display:grid;place-items:center;
   width:26px;height:26px;border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:pointer;
@@ -160,8 +183,11 @@ const _draftCss = '''
    write them (2026-12-10). The page keeps room to scroll above it. */
 .vb-bar.vb-docked{position:fixed;left:0;right:0;bottom:0;top:auto!important;max-width:none;height:60px;gap:2px;
   padding:0 8px env(safe-area-inset-bottom,0px);border-radius:0;box-shadow:0 -6px 20px rgb(15 27 42 / .16)}
-.vb-bar.vb-docked b{flex:1}
+.vb-bar.vb-docked b{flex:1 0 auto;min-width:72px;max-width:40vw}
 .vb-bar.vb-docked button{width:44px;height:44px}
+/* Its menus' buttons keep their words; a bar wider than the phone scrolls. */
+.vb-bar.vb-docked{overflow-x:auto;overflow-y:hidden}
+.vb-bar.vb-docked button.vb-txt{width:auto;padding:0 10px}
 html.vb-room{padding-bottom:60px}
 .vb-menu>button{justify-content:space-between;gap:16px;min-height:36px;padding:6px 12px}
 .vb-menu button[aria-checked="true"]{background:var(--vb-sel);color:var(--vb-onsel)}
@@ -297,7 +323,7 @@ const _draftScript = r'''
   // The bar of the picked block, as the canvas draws it (`BlockActionBar`):
   // the editor says which buttons apply and in which colours.
   function drawBar() {
-    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap'), function (old) { old.remove(); });
+    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap,.vb-bmenu'), function (old) { old.remove(); });
     pick.el.classList.remove('vb-has-bar');
     var b = meta && meta.bar;
     if (!b || !pick.target) return;
@@ -327,6 +353,24 @@ const _draftScript = r'''
     }
     if (!b.first) button('up', 'Subir', 'up');
     if (!b.last) button('down', 'Bajar', 'down');
+    // «Fondo» and «Posición» (`info.fondo`, `info.position`): menus of the
+    // panel's own fields.
+    function menuButton(name, words, mark) {
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'vb-txt';
+      x.setAttribute('data-bmenu', name);
+      x.setAttribute('aria-haspopup', 'dialog');
+      x.innerHTML = mark + words + '<svg class="vb-chev" viewBox="0 0 24 24" aria-hidden="true">' + PATHS.chev + '</svg>';
+      bar.appendChild(x);
+    }
+    var fondo = fondoNow();
+    if (fondo) {
+      var tone = (fondo.tones || []).filter(function (t) { return t.value === fondo.tone; })[0];
+      menuButton('fondo', 'Fondo', tone ? '<i style="background:' + tone.color + '"></i>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true">' + PATHS.photo + '</svg>');
+    }
+    if (meta.position) menuButton('position', 'Posición', '<svg viewBox="0 0 24 24" aria-hidden="true">' + PATHS.place + '</svg>');
     button('visibility', b.visible ? 'Ocultar' : 'Mostrar', b.visible ? 'show' : 'hide');
     button('duplicate', 'Duplicar', 'duplicate');
     if (b.copy) button('copy', 'Copiar para otra página', 'copy');
@@ -678,6 +722,12 @@ const _draftScript = r'''
       return;
     }
     if (near('.vb-ctx')) return;
+    var bmenu = near('.vb-bar [data-bmenu]');
+    if (bmenu) { openBlockMenu(bmenu.getAttribute('data-bmenu'), bmenu); return; }
+    var choiceOf = near('.vb-bmenu [data-tone],.vb-bmenu [data-pos],.vb-bmenu [data-bphoto]');
+    if (choiceOf) { blockMenuChoice(choiceOf); return; }
+    if (near('.vb-bmenu')) return;
+    closeBlockMenu();
     var photoAct = near('.vb-pbar [data-photo],.vb-card [data-photo]');
     if (photoAct) { photoAction(photoAct.getAttribute('data-photo')); return; }
     var end = near('.vb-fmt [data-end]');
@@ -774,6 +824,7 @@ const _draftScript = r'''
     photo: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM4 15l4.5-4.5 3.5 3.5 2.5-2.5L20 17M15 9.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     frame: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     chev: '<path d="M7 9.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    place: '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     start: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     center: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -2386,7 +2437,7 @@ const _draftScript = r'''
   document.addEventListener('pointerdown', function (event) {
     if (event.button !== 0 || !event.isPrimary || edit || sizing || shifting || !layerPick.target || !layerSel) return;
     // A press on the picked block's own handles or bar is theirs.
-    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-add,.vb-bar')) return;
+    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-add,.vb-bar,.vb-menu')) return;
     var el = layerPick.target;
     var turn = !!(event.target.closest && event.target.closest('.vb-rot'));
     var grip = !turn && !!(event.target.closest && event.target.closest('.vb-grip'));
@@ -2613,6 +2664,7 @@ const _draftScript = r'''
   // in the page does not give it the keys).
   window.vbDraftKey = function (key, shift) {
     if (key !== 'Escape') { nudge(key, !!shift); return; }
+    if (closeBlockMenu()) return;
     if (edit && edit.on) done(false);
     else if (btn && btn.on) finishButton(false);
     else if (pic) { if (pic.panning) framePhoto(false); else endPhoto(); }
@@ -3047,6 +3099,7 @@ const _draftScript = r'''
   document.addEventListener('pointercancel', function () { stopCardDrag(false); }, true);
   document.addEventListener('keydown', function (event) {
     if (cardDrag && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); stopCardDrag(false); }
+    else if (event.key === 'Escape' && closeBlockMenu()) { event.preventDefault(); event.stopPropagation(); }
   }, true);
   document.addEventListener('mouseover', function (event) {
     if (cardDrag || (event.target.closest && event.target.closest('.vb-ibar,.vb-iadd'))) return;
@@ -3056,6 +3109,159 @@ const _draftScript = r'''
     card = it;
     soon();
   }, true);
+  // The picked block's «Fondo» and «Posición» (stage 4, 2026-12-10), as
+  // the editor tells them (`info.fondo`, `info.position`): a section's tone
+  // and where a hero's words sit are written when chosen, and the page is
+  // drawn again with them; the layer over a photo («Capa») shows as it is
+  // dragged by the formula the server drew it with (`data-vb-veil`) and is
+  // written once when let go (`vbDraftValue`, answered by `vbDraftValued`).
+  var POS_Y = [['top', 'Arriba'], ['center', 'Centro'], ['bottom', 'Abajo']];
+  var POS_X = [['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha']];
+  var valueSeq = 0, pendingValues = {};
+  function sendValue(field, value, item) {
+    var id = pickedId, token = Date.now().toString(36) + '.v' + (++valueSeq);
+    if (!id) return;
+    pendingValues[token] = true;
+    send('vbDraftValue', [id, field, value, token, item || null],
+      { type: 'vb-draft-value', id: id, field: field, value: value, token: token, item: item || null });
+  }
+  window.vbDraftValued = function (token, ok) {
+    var known = pendingValues[token];
+    delete pendingValues[token];
+    if (known && !ok && pick.target) flash(pick.target, 'Sin cambios');
+  };
+  // Whether a menu was open (and is closed now).
+  function closeBlockMenu() {
+    var old = pick.el.querySelector('.vb-bmenu');
+    [].forEach.call(pick.el.querySelectorAll('.vb-bar [data-bmenu][aria-expanded]'), function (b) {
+      b.removeAttribute('aria-expanded');
+    });
+    if (!old) return false;
+    if (old.vbVeil) old.vbVeil();
+    old.remove();
+    return true;
+  }
+  function veilEls(item) {
+    return [].filter.call(pick.target.querySelectorAll('[data-vb-veil]'), function (el) {
+      return (el.getAttribute('data-vb-veil-for') || '') === (item || '');
+    });
+  }
+  function showVeil(item, a) {
+    veilEls(item).forEach(function (el) {
+      el.setAttribute('style', el.getAttribute('data-vb-veil').replace(/\{([\d.]+)\}/g, function (m, k) {
+        return String(Math.round(a * parseFloat(k) * 1000) / 1000);
+      }));
+    });
+  }
+  // What «Fondo» holds for the picked block as drawn: its tones, and its
+  // photo and layer only where the page draws them (a call to action
+  // without a photo has neither); `null` when nothing is left.
+  function fondoNow() {
+    var f = meta && meta.fondo;
+    if (!f || !pick.target) return null;
+    var photo = f.photo && [].some.call(pick.target.querySelectorAll('[data-edit-image]'), function (x) {
+      return x.getAttribute('data-edit-image') === f.photo && part(x) === pick.target;
+    }) ? f.photo : null;
+    var veil = f.veil && veilEls(f.veil.item).length ? f.veil : null;
+    if (!f.tones && !photo && !veil) return null;
+    return { tones: f.tones, tone: f.tone, photo: photo, veil: veil };
+  }
+  function positionName(p) {
+    var y = POS_Y.filter(function (v) { return v[0] === p.y; })[0], x = POS_X.filter(function (v) { return v[0] === p.x; })[0];
+    return (y ? y[1] : '') + ' · ' + (x ? x[1].toLowerCase() : '');
+  }
+  function openBlockMenu(name, anchor) {
+    var was = anchor.getAttribute('aria-expanded') === 'true';
+    closeBlockMenu();
+    if (was || !meta || !pick.target) return;
+    var menu = document.createElement('div');
+    menu.className = 'vb-menu vb-bmenu';
+    menu.setAttribute('role', 'dialog');
+    var html = '';
+    var f = name === 'fondo' ? fondoNow() : null;
+    if (f) {
+      menu.setAttribute('aria-label', 'Fondo');
+      if (f.tones) {
+        html += '<p class="vb-cap">Color del tema</p><div class="vb-swatches vb-tones" role="radiogroup" ' +
+          'aria-label="Color del tema" style="--n:' + f.tones.length + '">' + f.tones.map(function (t) {
+            return '<button type="button" role="radio" aria-checked="' + (t.value === f.tone) + '" data-tone="' +
+              escaped(t.value) + '"><span style="background:' + t.color + '"></span>' + escaped(t.label) + '</button>';
+          }).join('') + '</div>';
+      }
+      if (f.photo) html += '<button type="button" class="vb-wide" data-bphoto="' + escaped(f.photo) + '">' + icon('photo') + 'Foto</button>';
+      if (f.veil) {
+        var now = f.veil.off ? 0 : f.veil.value;
+        html += '<label class="vb-veil"><span>Capa</span><input type="range" min="0" max="1" step="' + f.veil.step +
+          '" value="' + now + '"><output>' + Math.round(now * 100) + ' %</output></label>' +
+          (f.veil.only ? '<small>' + escaped(f.veil.only) + '</small>' : '');
+      }
+    } else if (name === 'position' && meta.position) {
+      var p = meta.position;
+      menu.setAttribute('aria-label', 'Posición del contenido');
+      html += '<p class="vb-cap">Contenido</p><div class="vb-grid3" role="radiogroup" aria-label="Posición del contenido">';
+      POS_Y.forEach(function (y) {
+        POS_X.forEach(function (x) {
+          var on = p.x === x[0] && p.y === y[0];
+          html += '<button type="button" role="radio" aria-checked="' + on + '" data-pos="' + y[0] + '-' + x[0] +
+            '" aria-label="' + y[1] + ' · ' + x[1].toLowerCase() + '"><span></span></button>';
+        });
+      });
+      html += '</div><p class="vb-cur">' + positionName(p) + '</p>' + (p.only ? '<small>' + escaped(p.only) + '</small>' : '');
+    } else {
+      return;
+    }
+    menu.innerHTML = html;
+    anchor.setAttribute('aria-expanded', 'true');
+    paint(menu);
+    pick.el.appendChild(menu);
+    var range = menu.querySelector('.vb-veil input');
+    if (range) {
+      var item = f.veil.item || null, out = menu.querySelector('.vb-veil output');
+      var from = +range.value, sent = false;
+      range.setAttribute('aria-label', 'Capa');
+      range.addEventListener('input', function () {
+        showVeil(item, +range.value);
+        out.textContent = Math.round(range.value * 100) + ' %';
+      });
+      range.addEventListener('change', function () {
+        sent = true;
+        sendValue('veil', +range.value, item);
+      });
+      // Closed before it was let go: the layer goes back to what it was.
+      menu.vbVeil = function () { if (!sent && +range.value !== from) showVeil(item, from); };
+    }
+    placeBlockMenu(menu, anchor);
+    var first = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button,input');
+    if (first) first.focus();
+  }
+  function placeBlockMenu(menu, anchor) {
+    var docked = anchor.parentNode.classList.contains('vb-docked');
+    menu.classList.toggle('vb-up', docked);
+    if (docked) return;
+    var r = pick.el.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+    var left = Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8));
+    var top = a.bottom + 6;
+    if (top + menu.offsetHeight > innerHeight - 8 && a.top - menu.offsetHeight - 6 > 8) top = a.top - menu.offsetHeight - 6;
+    menu.style.left = (left - r.left) + 'px';
+    menu.style.top = (top - r.top) + 'px';
+  }
+  function blockMenuChoice(el) {
+    if (el.hasAttribute('data-bphoto')) {
+      var spec = el.getAttribute('data-bphoto');
+      var photo = [].filter.call(pick.target.querySelectorAll('[data-edit-image]'), function (x) {
+        return x.getAttribute('data-edit-image') === spec && part(x) === pick.target;
+      })[0];
+      closeBlockMenu();
+      if (photo) beginPhoto(photo);
+      return;
+    }
+    if (el.getAttribute('aria-checked') === 'true') { closeBlockMenu(); return; }
+    var tone = el.getAttribute('data-tone'), pos = el.getAttribute('data-pos');
+    [].forEach.call(el.parentNode.children, function (x) { x.setAttribute('aria-checked', String(x === el)); });
+    if (tone) sendValue('tone', tone);
+    else if (pos) sendValue('position', pos);
+    closeBlockMenu();
+  }
   window.vbDraftPicked = function (id, info, show) {
     if (pic && pic.id !== id) endPhoto();
     pickedId = id || null;
@@ -3091,7 +3297,7 @@ const _draftScript = r'''
       !(window.flutter_inappwebview && window.flutter_inappwebview.callHandler)) {
     var CALLS = ['vbDraftPicked', 'vbDraftEditing', 'vbDraftEdited', 'vbDraftSized', 'vbDraftSlides',
       'vbDraftLayered', 'vbDraftKey', 'vbDraftLinked', 'vbDraftButtoning', 'vbDraftButtonPicked',
-      'vbDraftButtoned', 'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged', 'vbDraftListed'];
+      'vbDraftButtoned', 'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged', 'vbDraftListed', 'vbDraftValued'];
     addEventListener('message', function (event) {
       var data = event.data;
       if (event.source !== window.parent || !data || data.type !== 'vb-host' ||
