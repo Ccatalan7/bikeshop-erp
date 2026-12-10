@@ -4,6 +4,10 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-09 — ingesta — [editores de sitios](fuentes/editores-de-sitios.md) y [editor](paginas/editor-del-sitio.md#edición-directa-2026-12-09-medida-y-propuesta):
+  la edición directa medida en el ERP web publicado (inicio, Servicios, Productos, una guía) contra la ayuda de Wix Studio,
+  Squarespace, Framer, Webflow, Elementor y Shopify; la propuesta en cinco etapas, alto y espaciado primero, espera su visto
+  bueno. Tres defectos del ERP web al registro de raíz (R-49 a R-51).
 - 2026-12-09 — consulta archivada — [estado](paginas/estado-y-pendientes.md#depende-del-dueño),
   [datos estructurados](paginas/datos-estructurados.md) y [merchant](paginas/merchant-y-perfil-de-google.md): el calendario
   del taller (R-48) ya está en la base, pero el sitio y la ficha de Google siguen con la semana sola. Mostrar los días

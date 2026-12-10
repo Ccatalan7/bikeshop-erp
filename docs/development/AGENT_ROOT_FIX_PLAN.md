@@ -1160,6 +1160,63 @@ rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
 desconocido o inferido con su fuente; nunca inventado) están en
 `docs/architecture/metricas-de-operacion-del-taller.md`.
 
+**R-49 · En el ERP web, la vista HTML del editor no carga la letra del sitio
+(2026-12-09).** Medido en Chrome, en `project-vinabike.web.app` con la sesión
+del dueño: el título «BICICLETAS PARA NIÑOS» del carrusel se rompe en
+«BICICLETA / S» y monta las líneas de abajo, y los títulos de Servicios y de
+las guías salen en otra letra. vinabike.cl y el lienzo Flutter se ven bien.
+- Causa probable: en la web, `InAppWebView.loadData` pone el borrador en un
+  marco `data:`, que no tiene origen. La página declara la letra con
+  direcciones relativas (`/fonts/…`, `/assets/assets/fonts/…`,
+  `storefrontFontFacesCss`), y desde un `data:` no se resuelven: el
+  `baseUrl` que se le pasa no rige en la web. Las fotos sí cargan porque
+  vienen con dirección completa.
+- Arreglo: que el borrador (`draft: true`) declare sus archivos con la
+  dirección completa del servidor que lo dibuja, una sola regla para todo lo
+  relativo, y comprobarlo en el ERP web y en Safari del iPhone.
+- Dónde: `storefront_fonts.dart`, `editor_draft_route.dart` y
+  `website_html_draft_view.dart` (`loadData`). Se arregla en la etapa 1 de
+  la edición directa; publicar la tienda pide la palabra del dueño.
+
+**R-50 · En el ERP web, un diálogo del editor sobre la vista HTML no recibe
+el puntero ni el teclado (2026-12-09).** Con «Ir a página» abierto, un clic
+en su buscador eligió «Productos Destacados» en la página de abajo, Esc lo
+recibió la página y la rueda la desplazó; el diálogo sólo se cerró con un
+clic fuera de la página.
+- Raíz: §2, «quién tiene el puntero» con dos dueños. La vista le quita el
+  puntero a su marco sólo cuando la ruta del armazón deja de ser la actual
+  (`websiteHtmlDraftFramePointer`, `ModalRoute.isCurrentOf`); este diálogo
+  no cambia eso.
+- Arreglo: un solo dueño de «hay algo del editor encima de la página»
+  (ruta, diálogo, menú o capa) que le devuelve el puntero y el teclado al
+  marco sólo cuando no queda nada encima.
+- Dónde: `website_html_draft_view.dart` y el selector de páginas. Etapa 1.
+
+**R-51 · En el ERP web, cada redibujo de la vista HTML vuelve la página
+arriba (2026-12-09).** Medido arrastrando el alto de «Productos destacados»
+con la página bajada: al redibujar, la página volvió al carrusel. Así,
+cualquier edición directa en la web saca de la vista lo que se estaba
+editando.
+- Raíz: en la web el editor no puede leer el desplazamiento de un marco de
+  otro origen, y la página no se lo cuenta. `websiteHtmlDraftOpenedAt` sólo
+  lo restituye donde puede leerlo (macOS y Android).
+- Arreglo: que la página mande su desplazamiento con el mensaje firmado que
+  ya usa (`vb-draft-…`, con la ficha de la vista) y que el editor lo pase al
+  dibujo siguiente, como en las apps.
+- Dónde: `editor_draft_view.dart` (el guion), `website_html_draft_picks_web.dart`
+  y `website_html_draft_view.dart`. Etapa 1.
+
+**R-52 · El lienzo Flutter del editor y la tienda no cuentan los mismos
+productos en `/productos` (2026-12-09).** En el editor del ERP web publicado,
+la página Productos dibujada por el lienzo Flutter y su panel dicen 264
+productos, con «Todas 406»; la vista HTML del mismo editor y vinabike.cl
+dicen 389, con «Todas 389». El lienzo le muestra al dueño un catálogo que no
+es el que ve el cliente: dos dueños de «qué productos están en la tienda».
+- Causa: sin buscar todavía. Primero, comparar qué lee el lienzo y qué lee
+  el servidor HTML para esa página y sus categorías, y si R-39 (del mismo
+  día) cambió una de las dos.
+- Arreglo: que los dos dibujos lean el catálogo público de un solo dueño.
+
 ### Cerrado
 
 - 2026-12-09 · R-48, el horario del taller no conocía los feriados. → Un solo

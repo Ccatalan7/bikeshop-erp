@@ -1,10 +1,10 @@
 ---
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
-fuentes: [repositorio, referentes]
-archivos: [docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+fuentes: [repositorio, referentes, editores-de-sitios]
+archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-12-01
+revisado: 2026-12-09
 ---
 
 # El editor del sitio
@@ -574,6 +574,89 @@ sin agentes. Si falta un control, primero se agrega al editor. Es la regla 1 de
 [principios](principios.md), con su prueba de ida y vuelta
 `[Repo: website-builder-agent-handoff.md]`.
 
+## Edición directa (2026-12-09): medida y propuesta
+
+El dueño, sobre lo construido en octubre: «se mejoró mucho esa vez, pero está
+lejísimo de otros editores, nisiquiera puedo cambiar la altura de los bloques
+con funcion inline, eso es básico, todas las ediciones inline son básicas,
+deberian estar super desarrolladas» `[Dueño 2026-12-09]`.
+
+**Lo medido** en el ERP web publicado, con la sesión del dueño en Chrome y la
+vista HTML que dibuja el servidor de vinabike.cl (`release.json`:
+`ee8daee6`) `[Prod 2026-12-09]`:
+
+| Dónde | Sobre la página | Sólo en el panel, o roto |
+|---|---|---|
+| Inicio · Carrusel (alto exacto) | elegir; barra (bajar, ocultar, duplicar, copiar, eliminar); «Agregar aquí» arriba y abajo; «↕ 623 px», una pastilla de 24 px abajo a la izquierda; las capas se eligen, mueven, estiran y giran | el texto de una capa no se escribe en la página: el doble clic no hace nada |
+| Inicio · Productos destacados (alto mínimo) | elegir, barra, «↕ 636 px» | arrastrado a 490, la pastilla dice 490 y el bloque sigue en 636; el título no se escribe en la página |
+| Inicio · Categorías (alto mínimo) | elegir, barra, «↕ 700 px» | títulos, fotos y orden de las tarjetas |
+| Guía · Texto (alto del contenido) | escribir con negrita, cursiva, subrayado y tamaño, ⌘↵ o «Listo» | sin manija de alto; la barra tapa el párrafo de abajo; los dos «Agregar aquí» tapan casi todo el bloque (44 px); la página dice 48 y el panel 16 para el mismo tamaño; sin estilos, enlace, color, alineación ni listas |
+| Guía · Indicadores (alto mínimo) | elegir, barra, alto | las cifras |
+| Servicios · Portada y Productos · Todos los productos (secciones de catálogo) | elegir: marco y nombre | sin barra, sin alto, sin «Agregar aquí»; el título no se escribe aunque el panel de Servicios diga «También se escriben directo en la página: toca el texto» |
+
+En el código `[Repo]`:
+- la manija de alto sale en 21 de los 25 tipos: exacto en portada, carrusel,
+  lienzo y video; mínimo en los otros 17. Texto, botón, separador y pie no la
+  tienen (`WebsiteBlockCapabilityRegistry`);
+- las secciones de catálogo (`catalog:<dueño>:<sección>`) y de la ficha
+  (`product-page:<sección>`) no son bloques de la página: `_selectionInfo` no
+  les da barra ni alto, y ninguna vista del catálogo marca sus textos
+  (`data-edit-text` sólo está en los bloques);
+- el relleno (`style.paddingTop`/`paddingBottom`, y
+  `responsive.<tamaño>.surfacePadding…`), el espacio después del bloque
+  (`spacingAfter`) y el alto (`blockHeight`) ya guardan un valor por tamaño,
+  pero sólo el panel los cambia: la etapa 1 no cambia el esquema;
+- un bloque de alto mínimo centra su contenido cuando el alto sobra (Marcas a
+  1.440: 172 px arriba y 172 abajo del contenido);
+- el teclado de la página sirve sólo para las capas del lienzo libre y para el
+  formato del texto; no hay menú con clic derecho.
+
+Medidas del inicio a 1.440 px, que usa la propuesta `[Prod 2026-12-09]`:
+carrusel 750 y 36 de separación; Productos destacados 650 (relleno 48 y 48);
+Categorías 700 (alto mínimo, relleno 48 y 48); Marcas 510 (alto mínimo); cinta
+de Instagram 620 y 64 de separación; Reseñas 529 (relleno 64 y 64). En el
+teléfono (390), Marcas también mide 510 por su alto mínimo común: 159 px vacíos
+arriba y 185 abajo, cuando su contenido pide 262.
+
+Tres defectos del ERP web, en el registro de raíz
+(`docs/development/AGENT_ROOT_FIX_PLAN.md`): la letra del sitio no carga dentro
+de la vista HTML (R-49), un diálogo del editor encima de la vista no recibe el
+puntero ni el teclado (R-50) y cada redibujo vuelve la página arriba (R-51).
+Aparte, en Productos el lienzo Flutter y su panel dicen 264 productos y la
+vista HTML y vinabike.cl 389 (R-52, sin causa buscada).
+
+**La propuesta** está en el lienzo «Bloques del sitio Viñabike»
+(`Eg75Q9vj2oZYWKiyGFDCHU`), página «Edición directa: propuesta (9 dic)»,
+sobre el inicio real a 1.440 y 390 px, con cada control al pasar el puntero,
+elegido y arrastrando, y la comparación con Wix Studio, Squarespace, Framer,
+Webflow, Elementor y Shopify ([fuente](../fuentes/editores-de-sitios.md)). La
+página de octubre se llama ahora «Ya construido · editor de octubre». Orden:
+
+1. **Alto y espaciado.** El borde de abajo de los 21 tipos con alto, con la
+   cifra en vivo, imanes en el contenido, el diseño y la pantalla, y doble
+   clic para el automático; bajo el contenido el borde se detiene y dice
+   «Auto», nunca un alto que no se ve. Relleno de arriba y de abajo y
+   separación entre bloques arrastrables, de 8 en 8 (⌥ los dos, Mayús de a
+   1, doble clic el valor por defecto). Por tamaño según «Escribe en».
+   Manijas de 48 con el dedo. Con R-49 a R-51.
+2. **Texto, botón y elementos.** Estilos del tema (capacidad nueva del
+   editor), enlace con buscador de páginas, categorías y productos, color del
+   tema, alineación, listas y pegar sin formato; el botón escrito sobre sí
+   mismo y su tarjeta al lado; ruta «Carrusel › Diapositiva 1 › Botón» y Esc
+   para subir; los textos de Servicios y del catálogo sobre la página.
+3. **Foto y fondo.** Reemplazar, soltar un archivo, encuadre arrastrable,
+   zoom, texto alternativo y capa; «Fondo» y «Posición» en la barra del
+   bloque (la posición vertical del contenido es un campo nuevo).
+4. **Tarjetas, atajos y menú.** Agregar, duplicar, borrar y ordenar tarjetas
+   en la página; Supr, ⌘D, ⌘C, ⌘V, ⌥↑/⌥↓, flechas, ↵, Esc, ⌘Z; menú con
+   clic derecho.
+5. **Ancho y columnas.** Ancho del contenido y división de columnas
+   arrastrables: campos nuevos, con su control en el panel y los dos dibujos.
+
+Cada control escribe el mismo campo que el panel: un paso de deshacer, las
+versiones y «Ver como cliente» lo ven igual (regla 1 de
+[principios](principios.md)). Espera el visto bueno del dueño `[Repo 2026-12-09]`.
+
 ## Guardar
 
 - Un solo **«Guardar»** global (`WebsiteSaveCoordinator`) persiste todo; ningún
@@ -909,6 +992,17 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   (`lib/modules/website/providers/website_edit_mode_provider.dart`); inspector:
   `PersistentEditorShell`, `WebsiteEditorPanel`; composición: `PageComposition`,
   `WebsitePageComposition`; render público: `WebsiteBlockRenderer`.
+- Edición directa sobre la vista HTML: el guion de la página en
+  `services/storefront_html/lib/src/editor_draft_view.dart` (marcas, barra,
+  «Agregar aquí», manija de alto, escritura, capas, arrastre); el lado del
+  editor en `lib/modules/website/widgets/website_html_draft_view.dart`
+  (`_selectionInfo` decide qué recibe cada parte) y
+  `lib/modules/website/services/website_html_draft_picks.dart` (los
+  mensajes); la escritura en `website_inline_field_binding.dart`
+  (`beginHeight`/`commitHeight`, `beginText`, `beginButton`, `beginImage`);
+  el alto de cada tipo en `website_block_capabilities.dart`, el relleno en
+  `website_block_surface_spec.dart` y alto y separación en
+  `WebsiteBlockMetaFields` (`website_block_definition.dart`) `[Repo]`.
 - Vista HTML: `WebsiteHtmlDraftView`
   (`lib/modules/website/widgets/website_html_draft_view.dart`) y
   `WebsiteHtmlDraftClient`; en el servidor, `POST /_html/editor/borrador`

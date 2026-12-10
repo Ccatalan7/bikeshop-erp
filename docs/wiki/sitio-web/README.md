@@ -66,6 +66,8 @@ con fecha).
    - `[MC]` ayuda de Google Merchant Center, `[GA]` GA4, `[WD]` web.dev,
      `[FL]` documentación de Flutter, `[SO]` schema.org, `[Ref]` medición en vivo
      de tiendas de referencia,
+   - `[Ed]` ayuda oficial de editores de sitios (Wix Studio, Squarespace,
+     Framer, Webflow, Elementor, Shopify), con fecha,
    - `[IG]` Instagram y Meta Business Suite: lo observado en la cuenta o leído
      en una guía de terceros (con fecha; la frase dice cuál),
    - `[Repo]` contrato, código o documento del repositorio (la frase nombra cuál),
