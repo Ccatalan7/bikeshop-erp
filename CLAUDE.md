@@ -140,7 +140,9 @@ El Mac del dueño se llena una y otra vez con basura de las sesiones de agente
 repetirlo. **Cada ronda deja el disco como lo encontró:**
 
 - Lo que generaste fuera del repo —capturas, PDFs, renders, descargas,
-  candidatos en el scratchpad— se va a la Papelera antes de cerrar.
+  candidatos en el scratchpad— se va a la Papelera antes de cerrar, cuando
+  ya no corre ninguna tarea tuya de fondo: una suite con `TMPDIR` en el
+  scratchpad se cuelga sin avisar si le mueves su carpeta (2026-12-10).
 - Si corriste pruebas, `build/test_cache/` crece sin techo con cada corrida
   (15 GB el 2026-09-18) y no lo usa la sesión de debug: va a la Papelera.
 - Mide con `df -h /System/Volumes/Data`. Bajo 50 GB libres, aplica «Local

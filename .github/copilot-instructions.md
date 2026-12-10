@@ -1851,6 +1851,17 @@ Therefore:
   `du -sh -- /private/tmp/* | sort -hr | head`. It is not covered by
   `flutter clean`, by editor cache clearing, or by any repo-level target, so it
   is invisible to every other cleanup path in this document.
+- **El scratchpad se limpia cuando terminaron tus tareas de fondo**
+  (2026-12-10). Una suite corrida con `TMPDIR` en el scratchpad guarda ahí,
+  mientras dura, la carpeta de trabajo de `flutter test` (`flutter_tools.*`)
+  y los registros del gate (`vinabike-flutter-test*`). Una limpieza los movió
+  a la Papelera a los 3 minutos de partir. La suite que cargaba se cortó por
+  tiempo a los 12 minutos, las 824 que faltaban cayeron con «Creation of
+  temporary directory failed», y el flutter tool quedó quieto al 0 % de CPU
+  2 h 30 min, hasta que otra sesión lo vio con `ps`. El gate escribe recién
+  al terminar, así que su log no mostraba nada. Antes de mover el
+  scratchpad, que no quede una tarea tuya corriendo; si queda, esas carpetas
+  se dejan.
 
 #### Medido el 2026-12-10 (36 GB libres de 460)
 
