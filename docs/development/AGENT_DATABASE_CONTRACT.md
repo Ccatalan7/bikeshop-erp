@@ -1166,14 +1166,13 @@ timeout, antes de investigar a Supabase. No se levanta un bloqueo que no existe.
 
 **Otra falla distinta: el nombre no se resuelve (2026-12-09).** `psql` dijo
 «could not translate host name "aws-1-sa-east-1.pooler.supabase.com"»: el DNS
-de la red respondía REFUSED para ese nombre, aunque resolvía otros y
-`nc -z -G 5 <ip> 5432` conectaba. Se resuelve en un minuto, sin cambiar la
-red ni la configuración del Mac:
-- `host aws-1-sa-east-1.pooler.supabase.com 1.1.1.1` da las IP del pooler;
-- `PGHOSTADDR=<ip> scripts/db/query.sh production …` conecta a esa IP por el
-  mismo wrapper, con todas sus guardias (`PGHOST` sigue siendo el nombre).
-Diez minutos después el DNS de la red volvió solo. Si es esto, no es un
-problema de puertos y no hace falta cambiar de red.
+de la red respondía REFUSED a los nombres de Supabase, aunque resolvía otros
+y el puerto 5432 estaba abierto. No es un problema de puertos, y volvió solo
+en unos minutos. Se espera en segundo plano con
+`until host aws-1-sa-east-1.pooler.supabase.com; do sleep 20; done` y se
+sigue con lo que no necesita la base. No se rodea el DNS de la red con otro
+resolvedor ni con `PGHOSTADDR`: esa noche se hizo una vez para unas
+lecturas, y no es el camino.
 
 ## Credentials
 
