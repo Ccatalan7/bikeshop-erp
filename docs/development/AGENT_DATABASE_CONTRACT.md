@@ -2713,6 +2713,21 @@ tres días (R-31). Desde ese día:
   `WHEN (NOT public.workshop_restore_effect_suppressed(…))` o estar anotado
   como validador. Si falla, el mensaje dice qué agregar.
 
+## `drop trigger if exists` pide la tabla entera (2026-12-09)
+
+El ensayo de `20261209214700` (R-48) se cortó por `lock timeout` en
+`drop trigger if exists … on public.tenants`, aunque el disparador no
+existía. Borrar un disparador pide la tabla en modo exclusivo, y eso espera
+a cualquier lectura abierta; `tenants` se lee en cada pedido. Crear uno pide
+un candado que las lecturas no estorban.
+
+- En una tabla viva, un disparador se crea con `create or replace trigger`
+  (Postgres 14 o más), que vuelve a correr sin el `drop`.
+- Para apagarlo en una vuelta atrás, `alter table … disable trigger`, con el
+  mismo candado que crearlo.
+- El ensayo en `begin … rollback` lo muestra antes de aplicar: con
+  `lock_timeout` corto, la migración espera unos segundos y no deja nada.
+
 ## Un `set_config` local dura toda la transacción, no la función (2026-12-07)
 
 `set_config(nombre, valor, true)` dentro de una función vale hasta el final
