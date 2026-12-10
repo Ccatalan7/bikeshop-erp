@@ -204,6 +204,42 @@ sesión recién levantada y sin nadie mirando. Cuando necesites ver un cambio co
 certeza, `stop && start` cuesta ~1 min y nunca miente. Es una limitación real
 del proyecto, no un error de operación: no la escondas en el reporte.
 
+### Capturar el código de un worktree sin otra compilación (2026-12-10)
+
+La sesión canónica compila desde el checkout compartido. Para mostrar el
+código de un worktree no se para esa sesión ni se compila otra desde el
+worktree: es otra compilación nativa completa y varios GB, con el disco en
+~30 GB. Lo que funcionó dos veces ese día («Días cerrados» y «Métricas del
+taller»), pidiéndole antes la app a la sesión que la maneja:
+
+1. `git -C <checkout compartido> status --short` vacío. Si no, no se copia.
+2. Se copian al checkout compartido los archivos de `lib/` del worktree que
+   difieren de su `main`, modificados y nuevos. Uno que el worktree borró se
+   puede dejar: si nadie lo importa, la recarga no lo compila.
+3. `scripts/dev/native_session.sh restart` desde el checkout compartido (de 3
+   a 33 s). Cada arreglo que salga de las capturas se copia otra vez y se
+   recarga igual. Un cambio de `pubspec`, assets o código nativo no lo toma
+   una recarga: eso se conversa antes.
+4. Capturas sólo de lectura.
+5. Se devuelve todo: cada modificado con `git show HEAD:<ruta> > <ruta>` (el
+   hook niega `checkout` y `restore`), los nuevos a
+   `~/.Trash/limpieza-<fecha>/`, `status --short` vacío, otro `restart`, y la
+   app en la pantalla, el tema y el tamaño en que estaba.
+
+Tres cosas de ese recorrido:
+
+- Con el zoom de ventana del ERP (0,8) la app mide 1873 × 1033 lógicos en una
+  ventana de 1498 × 858. Una tarjeta flotante que supone un alto fijo para
+  decidir si abre hacia abajo queda cortada abajo: se ubica con el alto que
+  mide (`CustomSingleChildLayout`), y su prueba reproduce esa geometría.
+- `find` da coordenadas lógicas y `hover` pide píxeles del `shot`: el doble
+  en Retina, también con el zoom 0,8 (`find` 1138,493 → `hover 2276 986`).
+  `APP_CONTROL_HOVER_LEAVE=1` saca el puntero simulado después; sin eso
+  queda encima y deja un aviso flotante («Abrir menú principal») en la
+  captura siguiente.
+- El panel de «Apariencia» no se cierra con `tap --label "Cerrar"` («nada que
+  controlar»): se cierra con `key 53` (Escape).
+
 ### Tras un `restart`, el primer `shot` puede ser el frame de antes (2026-10-02)
 
 Un `shot` tomado 6 s después de `restart` devolvió la ficha de la bici que

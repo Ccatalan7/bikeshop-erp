@@ -505,3 +505,11 @@ Sólo lectura, `scripts/db/query.sh production`, filtrando `tenant_id`:
   mouse, la tarjeta del teléfono y «Tiempos del trabajo». El tablero deja de
   pedir los tiempos de todos los trabajos (R-04). Se publica con la palabra
   del dueño.
+- 2026-12-10, mañana · Capturas reales en la app de prueba, escritorio y
+  teléfono, claro y oscuro, con el código del worktree copiado al checkout
+  compartido. Destaparon tres cosas que las pruebas no veían: la tarjeta de
+  «Etapa» se cortaba abajo con el zoom de la ventana, la columna perdía las
+  horas en nombres largos y «Con el cliente · Con el cliente 1,7 h» repetía
+  la etapa; y en la sección, la cifra de las tarjetas se cortaba a la mitad
+  de su texto. Corregidas, cada una con su prueba. Con datos de ese día,
+  PG-00414 lleva 701 horas de taller esperando que la retiren.
