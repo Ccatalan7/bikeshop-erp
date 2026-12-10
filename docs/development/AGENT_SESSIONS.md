@@ -98,6 +98,15 @@ El árbol, el índice y `main` local son compartidos:
   se corren ahí. Se empuja con `git push origin <sha>:refs/heads/main`. Tu
   rama conserva el commit viejo: lo que tenga encima entra después solo, con
   su propio `cherry-pick`.
+- **Se empuja primero y después se avanza el `main` local** (2026-12-10).
+  Si el `merge --ff-only` en el checkout compartido va antes del push y el
+  push se rechaza, el `main` local queda con tu commit y sin los de
+  `origin`: rehacerlo encima con `cherry-pick` dejaría ese `main` desviado
+  para todos. Pasó con un commit de R-40; se arregló combinando `origin/main`
+  en el `main` local (`git merge --no-ff origin/main`, sin reescribir nada) y
+  empujando esa combinación. El orden que no deja nada a medias:
+  `git push origin <sha>:refs/heads/main` y, cuando pasa,
+  `git -C <checkout compartido> merge --ff-only origin/main`.
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
 - **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una
