@@ -19,7 +19,7 @@
   "evidence": [
     {
       "path": "lib/modules/bikeshop/pages/workshop_metrics_page.dart",
-      "sha256": "16e68f809f9e176e55e7efcbeaaf06fc3d6f859e5c8959e02b893ccbd9b42907"
+      "sha256": "ac0b021d1ebae23b33ad8a16fecfb993292c0b44cc27f9eb21c7be20f96fcf1d"
     },
     {
       "path": "lib/modules/bikeshop/services/workshop_metrics_service.dart",

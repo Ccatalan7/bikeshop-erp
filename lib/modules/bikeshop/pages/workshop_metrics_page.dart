@@ -405,6 +405,7 @@ class _Card extends StatelessWidget {
     this.figure,
     this.legend,
     this.cardKey,
+    this.figureMaxWidth,
   });
 
   final String title;
@@ -414,6 +415,11 @@ class _Card extends StatelessWidget {
   final Widget? figure;
   final Widget? legend;
   final Key? cardKey;
+
+  /// Con ancho conocido (las tarjetas de un par), la cifra toma lo que
+  /// necesita hasta este ancho y el título el resto: así se corta entre el
+  /// número y su texto, no en medio del texto.
+  final double? figureMaxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -461,12 +467,21 @@ class _Card extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 3, child: heading),
-                const SizedBox(width: 16),
-                Flexible(
-                  flex: 2,
-                  child: Align(alignment: Alignment.topRight, child: figure),
-                ),
+                if (figureMaxWidth == null) ...[
+                  Expanded(flex: 3, child: heading),
+                  const SizedBox(width: 16),
+                  Flexible(
+                    flex: 2,
+                    child: Align(alignment: Alignment.topRight, child: figure),
+                  ),
+                ] else ...[
+                  Expanded(child: heading),
+                  const SizedBox(width: 16),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: figureMaxWidth!),
+                    child: figure,
+                  ),
+                ],
               ],
             ),
           if (legend != null) ...[const SizedBox(height: 14), legend!],
@@ -508,8 +523,10 @@ class _Figure extends StatelessWidget {
               color: scheme.onSurface,
             ),
           ),
+          // Sin cortes dentro del texto: si no cabe en la línea del número,
+          // baja entero a la siguiente.
           TextSpan(
-            text: ' $caption',
+            text: ' ${caption.replaceAll(' ', '\u00a0')}',
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
           ),
         ],
@@ -1475,6 +1492,7 @@ class _DeliveriesCard extends StatelessWidget {
     return _Card(
       cardKey: const ValueKey('workshop-metrics-deliveries'),
       phone: phone,
+      figureMaxWidth: chartWidth * 0.5,
       title: 'Entregadas por semana',
       subtitle: 'Bicis entregadas al cliente · $windowText',
       figure: average == null
@@ -1537,6 +1555,7 @@ class _StayCard extends StatelessWidget {
     return _Card(
       cardKey: const ValueKey('workshop-metrics-stay'),
       phone: phone,
+      figureMaxWidth: chartWidth * 0.5,
       title: 'Cuánto se queda una bici',
       subtitle: 'Recibida → entregada, en días · $windowText · '
           '${metrics.stayCount}',
@@ -1622,6 +1641,7 @@ class _QuotesCard extends StatelessWidget {
     return _Card(
       cardKey: const ValueKey('workshop-metrics-quotes'),
       phone: phone,
+      figureMaxWidth: chartWidth * 0.5,
       title: 'Presupuestos por semana',
       subtitle: since == null
           ? 'Los enviados cada semana y cuántos de esos se aprobaron'
@@ -1685,6 +1705,7 @@ class _QuoteResponseCard extends StatelessWidget {
     return _Card(
       cardKey: const ValueKey('workshop-metrics-quote-response'),
       phone: phone,
+      figureMaxWidth: chartWidth * 0.5,
       title: 'Hasta enviar el presupuesto',
       subtitle: 'Recibida → presupuesto enviado, en horas de taller abierto · '
           '${metrics.quoteResponseCount}',

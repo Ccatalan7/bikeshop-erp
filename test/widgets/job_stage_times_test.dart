@@ -58,8 +58,67 @@ void main() {
     )));
 
     expect(find.text('En el taller'), findsOneWidget);
-    expect(find.text('Cola · 0,9 h'), findsOneWidget);
+    expect(find.text('Cola'), findsOneWidget);
+    expect(find.text(' · 0,9 h'), findsOneWidget);
     expect(find.bySemanticsLabel('inferido'), findsNothing);
+  });
+
+  testWidgets('si la etapa ya lo dice, la celda pone sólo las horas',
+      (tester) async {
+    final tramo = JobTramo(
+      jobId: 'job-745',
+      kind: WorkshopTramoKind.withCustomer,
+      owner: WorkshopTimeOwner.customer,
+      since: DateTime.utc(2026, 12, 9, 13, 30),
+      openHours: 1.7,
+      source: WorkshopTimeSource.measured,
+      asOf: DateTime.utc(2026, 12, 9, 20, 10),
+    );
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_host(Center(
+      child: JobStageCell(stage: JobStage.withCustomer, tramo: tramo),
+    )));
+
+    expect(find.text('Con el cliente'), findsOneWidget);
+    expect(find.text('1,7 h'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Con el cliente, 1,7 h de taller abierto'),
+      findsOneWidget,
+    );
+    handle.dispose();
+
+    expect(
+        jobTramoRepeatsStage(
+            JobStage.readyForPickup, WorkshopTramoKind.toPickUp),
+        isTrue);
+    expect(jobTramoRepeatsStage(JobStage.workshop, WorkshopTramoKind.queue),
+        isFalse);
+  });
+
+  testWidgets('en una columna angosta se corta el nombre, no las horas',
+      (tester) async {
+    final tramo = JobTramo(
+      jobId: 'job-751',
+      kind: WorkshopTramoKind.toDiagnose,
+      owner: WorkshopTimeOwner.workshop,
+      since: DateTime.utc(2026, 12, 9, 13, 30),
+      openHours: 11.2,
+      source: WorkshopTimeSource.measured,
+      asOf: DateTime.utc(2026, 12, 9, 20, 10),
+    );
+    await tester.pumpWidget(_host(Center(
+      // La columna «Etapa» mide unos 150; con la letra de pruebas (cada
+      // letra es un cuadrado) « · 11,2 h» ya ocupa 110.
+      child: SizedBox(
+        width: 140,
+        child: JobStageCell(stage: JobStage.reception, tramo: tramo),
+      ),
+    )));
+
+    expect(tester.takeException(), isNull);
+    final cell = tester.getRect(find.byType(JobStageCell));
+    final hours = tester.getRect(find.text(' · 11,2 h'));
+    expect(hours.right, lessThanOrEqualTo(cell.right + 0.5));
   });
 
   testWidgets('un tramo inferido lleva su marca', (tester) async {
@@ -77,7 +136,8 @@ void main() {
       child: JobStageCell(stage: JobStage.workshop, tramo: tramo),
     )));
 
-    expect(find.text('En curso · 6,7 h'), findsOneWidget);
+    expect(find.text('En curso'), findsOneWidget);
+    expect(find.text(' · 6,7 h'), findsOneWidget);
     expect(
       find.bySemanticsLabel('En curso, 6,7 h de taller abierto, inferido'),
       findsOneWidget,
@@ -194,6 +254,48 @@ void main() {
     expect(service.calls, 1);
 
     await mouse.moveTo(const Offset(1300, 800));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('en las filas de abajo, la tarjeta sube y queda entera',
+      (tester) async {
+    // La ventana de la app con zoom 80 %: 1873 × 1033 lógicos, y la celda de
+    // PG-00744 a 581 del borde de arriba. Quedan 452 abajo, más que los 420
+    // que suponía la tarjeta y menos de lo que mide.
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1873, 1033);
+    addTearDown(tester.view.reset);
+    final service = _FakeDetailService(stageDetailJson());
+    await tester.pumpWidget(_host(Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 581, right: 24),
+        child: JobStageHoverCard(
+          jobId: 'job-744',
+          version: 'v1',
+          service: service,
+          child: const SizedBox(width: 120, height: 48, child: Text('Etapa')),
+        ),
+      ),
+    )));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Etapa')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final footer = tester.getRect(find.text('Horas de taller abierto'));
+    final header = tester.getRect(find.text('Cola · 2,7 h'));
+    expect(header.top, greaterThanOrEqualTo(0));
+    expect(footer.bottom, lessThanOrEqualTo(1033));
+    // A la izquierda de la celda, que está contra el borde derecho.
+    expect(header.right, lessThan(tester.getRect(find.text('Etapa')).left));
+
+    await mouse.moveTo(const Offset(10, 10));
     await tester.pumpAndSettle();
   });
 }

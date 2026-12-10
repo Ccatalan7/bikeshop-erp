@@ -25,6 +25,16 @@ String jobTramoNowLabel(WorkshopTramoKind kind) => switch (kind) {
       _ => kind.label,
     };
 
+/// El tramo es el propio de la etapa y su nombre la repetiría: «Con el
+/// cliente», «En el taller», o «Por retirar» bajo «Para retirar».
+bool jobTramoRepeatsStage(JobStage? stage, WorkshopTramoKind kind) =>
+    switch (kind) {
+      WorkshopTramoKind.withCustomer => stage == JobStage.withCustomer,
+      WorkshopTramoKind.inWorkshop => stage == JobStage.workshop,
+      WorkshopTramoKind.toPickUp => stage == JobStage.readyForPickup,
+      _ => false,
+    };
+
 /// La línea del tramo bajo la etapa: «Cola · 0,9 h», con la marca de
 /// inferido. Las horas siguen corriendo mientras el taller está abierto.
 class JobTramoLine extends StatelessWidget {
@@ -33,11 +43,15 @@ class JobTramoLine extends StatelessWidget {
     required this.tramo,
     this.fontSize = 12,
     this.emphasize = false,
+    this.omitLabel = false,
     this.now,
   });
 
   final JobTramo tramo;
   final double fontSize;
+
+  /// Cuando la etapa ya dice lo mismo («Con el cliente»), sólo las horas.
+  final bool omitLabel;
 
   /// El teléfono pone la cifra en negrita («En el taller · **Cola 0,9 h**»).
   final bool emphasize;
@@ -49,9 +63,12 @@ class JobTramoLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hours = formatOpenHours(tramo.hoursAt(now ?? DateTime.now()));
-    final text = emphasize
-        ? '${tramo.kind.label} $hours'
-        : '${tramo.kind.label} · $hours';
+    final style = TextStyle(
+      fontSize: fontSize,
+      fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+      color: emphasize ? scheme.onSurface : scheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Semantics(
       label: '${tramo.kind.label}, $hours de taller abierto'
           '${tramo.isInferred ? ', inferido' : ''}',
@@ -63,18 +80,25 @@ class JobTramoLine extends StatelessWidget {
             WorkshopInferredMark(size: fontSize),
             const SizedBox(width: 5),
           ],
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
-                color: emphasize ? scheme.onSurface : scheme.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
+          // En una columna angosta se corta el nombre, nunca las horas:
+          // «Por diagnost… · 11 h».
+          if (!omitLabel)
+            Flexible(
+              child: Text(
+                tramo.kind.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
               ),
             ),
+          Text(
+            omitLabel
+                ? hours
+                : emphasize
+                    ? ' $hours'
+                    : ' · $hours',
+            maxLines: 1,
+            style: style,
           ),
         ],
       ),
@@ -99,7 +123,10 @@ class JobStageCell extends StatelessWidget {
         JobStageIndicator(stage: stage),
         if (tramo != null) ...[
           const SizedBox(height: 4),
-          JobTramoLine(tramo: tramo!),
+          JobTramoLine(
+            tramo: tramo!,
+            omitLabel: jobTramoRepeatsStage(stage, tramo!.kind),
+          ),
         ],
       ],
     );
@@ -927,7 +954,6 @@ class JobStageHoverCard extends StatefulWidget {
 
 class _JobStageHoverCardState extends State<JobStageHoverCard> {
   static const double _cardWidth = 430;
-  final LayerLink _link = LayerLink();
   OverlayEntry? _entry;
   Timer? _timer;
 
@@ -954,33 +980,19 @@ class _JobStageHoverCardState extends State<JobStageHoverCard> {
       return;
     }
     final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    final rect = topLeft & box.size;
-    final space = overlayBox.size;
-    final toRight = rect.right + 14 + _cardWidth <= space.width - 8;
-    final downward =
-        space.height - rect.top >= 420 || rect.top < space.height / 2;
+    final target = topLeft & box.size;
 
+    // Se ubica con el alto que mide la tarjeta, no con uno supuesto: con el
+    // zoom de la ventana o más hitos, un alto fijo la dejaba cortada abajo.
     _entry = OverlayEntry(
       builder: (_) => Positioned.fill(
         child: IgnorePointer(
-          child: CompositedTransformFollower(
-            link: _link,
-            showWhenUnlinked: false,
-            targetAnchor: toRight
-                ? (downward ? Alignment.topRight : Alignment.bottomRight)
-                : (downward ? Alignment.topLeft : Alignment.bottomLeft),
-            followerAnchor: toRight
-                ? (downward ? Alignment.topLeft : Alignment.bottomLeft)
-                : (downward ? Alignment.topRight : Alignment.bottomRight),
-            offset: Offset(toRight ? 14 : -14, downward ? -10 : 10),
-            child: Align(
-              alignment: toRight
-                  ? (downward ? Alignment.topLeft : Alignment.bottomLeft)
-                  : (downward ? Alignment.topRight : Alignment.bottomRight),
-              widthFactor: 1,
-              heightFactor: 1,
-              child: _HoverSurface(
-                width: _cardWidth,
+          child: CustomSingleChildLayout(
+            delegate: _HoverCardLayout(target: target),
+            child: _HoverSurface(
+              width: _cardWidth,
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
                 child: JobStageDetailLoader(
                   jobId: widget.jobId,
                   version: widget.version,
@@ -1019,15 +1031,46 @@ class _JobStageHoverCardState extends State<JobStageHoverCard> {
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _link,
-      child: MouseRegion(
-        onEnter: (_) => _enter(),
-        onExit: (_) => _hide(),
-        child: widget.child,
-      ),
+    return MouseRegion(
+      onEnter: (_) => _enter(),
+      onExit: (_) => _hide(),
+      child: widget.child,
     );
   }
+}
+
+/// Al lado de la celda (a la derecha si cabe, si no a la izquierda), con su
+/// borde de arriba a la altura de la celda y subiendo lo justo para quedar
+/// entera dentro de la ventana.
+class _HoverCardLayout extends SingleChildLayoutDelegate {
+  _HoverCardLayout({required this.target});
+
+  final Rect target;
+  static const double _gap = 14;
+  static const double _margin = 8;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return BoxConstraints.loose(Size(
+      math.max(0, constraints.maxWidth - 2 * _margin),
+      math.max(0, constraints.maxHeight - 2 * _margin),
+    ));
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final right = target.right + _gap;
+    final x = right + childSize.width <= size.width - _margin
+        ? right
+        : math.max(_margin, target.left - _gap - childSize.width);
+    final lowest = math.max(_margin, size.height - _margin - childSize.height);
+    final y = (target.top - 10).clamp(_margin, lowest).toDouble();
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_HoverCardLayout oldDelegate) =>
+      oldDelegate.target != target;
 }
 
 class _HoverSurface extends StatelessWidget {

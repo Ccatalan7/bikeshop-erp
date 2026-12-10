@@ -6603,7 +6603,12 @@ class _PegasTablePageState extends State<PegasTablePage>
               ),
             ),
           Flexible(
-            child: JobTramoLine(tramo: tramo, fontSize: 13, emphasize: true),
+            child: JobTramoLine(
+              tramo: tramo,
+              fontSize: 13,
+              emphasize: true,
+              omitLabel: jobTramoRepeatsStage(stage, tramo.kind),
+            ),
           ),
         ],
       ),
