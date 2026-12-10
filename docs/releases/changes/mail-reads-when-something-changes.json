@@ -20,15 +20,15 @@
   "evidence": [
     {
       "path": "lib/modules/mail/work/mail_watch.dart",
-      "sha256": "15d7c0a24656e5396f52298fef28040ac8876be65655ae03bbf50adddc990f57"
+      "sha256": "f4b8bdb2a585603fe889b8da652416ecfae7dabd6467c6a3eacf8e3f56de4b3f"
     },
     {
       "path": "lib/modules/mail/work/mail_today_badge.dart",
-      "sha256": "5945fe497d74d01a452206a9b4a802afa588ed05ec40e922eb0ab90aa5068c53"
+      "sha256": "dd309e78c5d913e66e419f86dd3c0b3684ace9c2b8c2522bc3e32cdac2e54042"
     },
     {
       "path": "lib/modules/mail/work/mail_work_controller.dart",
-      "sha256": "9a39a673e8357f70101f6aa032cdb1a21a88ab4200df226a66cbab285e4da48b"
+      "sha256": "cdf11861fd889ca5693f319455eeb0d1b20b386e760d1958339363955e82dc46"
     },
     {
       "path": "lib/modules/mail/work/mail_work_models.dart",

@@ -163,6 +163,21 @@ void main() {
       });
     });
 
+    test('without the shop it opens no signal and reads every 3 minutes', () {
+      fakeAsync((async) {
+        final signals = FakeMailSignals();
+        var reads = 0;
+        final watch = MailWatch(onDue: () => reads++, listen: signals.listen);
+        watch.start(tenantId: null);
+        async.flushMicrotasks();
+        expect(signals.changes, isEmpty);
+        expect(watch.live, isFalse);
+        async.elapse(const Duration(minutes: 6));
+        expect(reads, 2);
+        watch.stop();
+      });
+    });
+
     test('stopped, it reads nothing more', () {
       fakeAsync((async) {
         final signals = FakeMailSignals();
@@ -215,6 +230,26 @@ void main() {
         expect(badge.value, 6);
         badge.reset();
         expect(badge.value, 0);
+      });
+    });
+
+    test('without its shop it still reads every 3 minutes, as before', () {
+      fakeAsync((async) {
+        final signals = FakeMailSignals();
+        var reads = 0;
+        final badge = MailTodayBadge.forTest(
+          count: () async => countsAt(today: ++reads),
+          tenantId: () async => throw Exception('sin red'),
+          watch: (onDue) => MailWatch(onDue: onDue, listen: signals.listen),
+        );
+        badge.ensureStarted(signedIn: true);
+        async.flushMicrotasks();
+        expect(reads, 1);
+        expect(signals.changes, isEmpty, reason: 'no shop, no signal to open');
+        async.elapse(const Duration(minutes: 9));
+        expect(reads, 4, reason: 'the defense, at its old pace');
+        expect(badge.value, 4);
+        badge.reset();
       });
     });
 

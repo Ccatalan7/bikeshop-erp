@@ -82,7 +82,8 @@ class MailWorkController extends ChangeNotifier {
     try {
       tenantId = await _tenantId();
     } catch (_) {}
-    if (tenantId == null || _disposed || !identical(_watch, watch)) return;
+    // Sin la tienda no hay avisos, pero la defensa lee igual.
+    if (_disposed || !identical(_watch, watch)) return;
     await watch.start(tenantId: tenantId);
   }
 

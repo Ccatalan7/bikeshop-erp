@@ -73,12 +73,15 @@ class MailWatch {
   @visibleForTesting
   bool get clockArmed => _clockTimer?.isActive ?? false;
 
-  /// Empieza a escuchar los avisos de la tienda [tenantId].
-  Future<void> start({required String tenantId, SupabaseClient? client}) async {
+  /// Empieza la defensa y los avisos de la tienda [tenantId]. Sin la tienda
+  /// (no se pudo saber al partir) no hay avisos que abrir: queda la defensa,
+  /// a su paso de siempre.
+  Future<void> start({required String? tenantId, SupabaseClient? client}) async {
     if (_started || _stopped) return;
     _started = true;
     _sinceRead = Duration.zero;
     _tickTimer = Timer.periodic(tick, (_) => _readWhenDue());
+    if (tenantId == null) return;
     final listen =
         _listen ?? _tableChanges(client ?? Supabase.instance.client, tenantId);
     for (final table in tables) {

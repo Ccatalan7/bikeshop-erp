@@ -59,7 +59,8 @@ class MailTodayBadge extends ValueNotifier<int> {
     try {
       tenantId = await _tenantId();
     } catch (_) {}
-    if (tenantId == null || !identical(_watch, watch)) return;
+    // Sin la tienda no hay avisos, pero la defensa lee igual.
+    if (!identical(_watch, watch)) return;
     await watch.start(tenantId: tenantId);
   }
 
