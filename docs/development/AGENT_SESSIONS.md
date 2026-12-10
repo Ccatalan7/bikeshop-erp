@@ -84,6 +84,12 @@ El árbol, el índice y `main` local son compartidos:
     la tienda a medias.
 
   Si hay alguno, lo propio sale desde un worktree basado en `origin/main`.
+  Si esa sesión tiene sin commitear un archivo que tu commit también toca
+  (un registro como `AGENT_ROOT_FIX_PLAN.md`), lo tuyo va en otro punto del
+  archivo: dos agregados en el mismo lugar chocan cuando ella junte
+  `origin/main`. Se prueba antes de empujar con
+  `git merge-file -p <tuyo> <base> <suyo>`, que sale con 0 si no hay choque
+  (2026-12-09: los dos agregábamos justo antes de «Cerrado»).
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
 - **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una
