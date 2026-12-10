@@ -3286,6 +3286,66 @@ transfirió con el del cliente de cada pago del mismo monto
 SQL con `from` cada vez que otra consulta la llama. No se tocó: 50 ms cada
 tres minutos no es lo que le pesa a esta base.
 
+**El número de «Correo», otra vez: el estado se guarda con sus escrituras
+(`20261209234100`, R-08, 2026-12-09).** Cinco días después seguía siendo el
+tercer consumidor, el 6,2 % (8.387 llamadas a 82,6 ms). De 150 ms del cuerpo,
+148 eran calcular el estado de 61 correos en cada llamada (2,4 ms cada uno;
+las 18 transferencias, 41 ms), y la app preguntaba cada 3 minutos porque un
+pago o una compra cambian ese estado sin tocar el correo y nadie avisaba.
+Ahora el estado de cada correo que puede pedir algo se guarda
+(`mail_message_states`): quien escribe sólo anota qué quedó viejo
+(`mail_message_states_pending`), el trabajador `mail_states` de la pasada de
+cada minuto lo recalcula con la misma regla, y lo anotado se calcula en el
+momento mientras tanto. Medido en un ensayo sobre producción (`begin …
+rollback`), como una cuenta del taller:
+
+| Lectura | Antes | Después |
+|---|---|---|
+| `mail_counts_v2` | 44,8 ms y 1.810 bloques (57,8 la primera) | 11,3 ms y 1.299 bloques |
+| Su cuerpo (los estados y las cuentas) | 150 ms y 4.641 bloques | 5,4 ms y 924 bloques |
+| `mail_inbox_v2('today')` | 107 ms | 75 ms (el resto es lo que se muestra, que se sigue calculando) |
+
+Las 11 lecturas que compara la migración (el número de todas las casillas y
+de cada una, «Para hoy» de cada casilla y de todas, «Esperando», la bandeja,
+los archivados, el resumen de la mañana y el estado de los 955 correos)
+respondieron igual antes y después. Se aplicó el 2026-12-10 a las 03:40; en
+vivo, el número midió de 11,4 a 12,9 ms y 1.298 bloques, y la bandeja de
+«Para hoy», 76 ms. Lo que enseñó:
+
+- **Un estado que lee otras tablas se guarda sólo con la lista entera de
+  quién lo cambia**: 20 disparadores en 10 tablas (el correo y su hilo, las
+  casillas, pagos, pedidos web, facturas y su cliente, nombres de clientes,
+  compras, gastos, RUT de proveedores, cartolas). Lo que falte en la lista
+  queda viejo sin que nadie lo note: por eso el trabajador recalcula todo una
+  vez al día y anota en `work_runs` cuántos difirieron (`drift`), y la prueba
+  exige `drift` 0 después de una escritura de cada tabla.
+- **Una anotación de «quedó viejo» corre también al restaurar.** La prueba
+  38 de `supplier_relationship_foundation.sql` pide que todo disparador
+  UPDATE de `purchase_invoices` lleve en su WHEN
+  `supplier_foundation_invoice_rehydrate_is_active`, para que la
+  restauración en el lugar no dispare escritores derivados (inventario,
+  asientos). El de `mail_states` no lo lleva a propósito, igual que
+  `table_changes_broadcast_update` y `work_wake_update`: sólo anota qué
+  recalcular, y saltarlo dejaría viejo el estado del correo después de
+  restaurar. Esa prueba ya fallaba sin él (el camino antiguo de
+  restauración, R-34): quien la arregle exime los disparadores que sólo
+  avisan o anotan.
+- **Lo que depende de la hora no se guarda.** «Vencido» se calcula al leer;
+  el conteo dice cuándo cambia sólo por el reloj (`changes_at`, contado desde
+  `as_of`, la hora de la base).
+- **Anotar no espera a nadie.** Una fila por escritura, sin llave única: un
+  `on conflict` sobre la misma llave hace esperar a la transacción de al lado
+  hasta que confirme, y dos pagos a la vez se habrían esperado. Tampoco se
+  recuerda lo ya anotado en la transacción: si el trabajador corre en ella
+  (la pasada de cada minuto escribe), la primera anotación ya se borró.
+- **Una función SQL con una subconsulta no se incrusta** (`hasSubLinks`):
+  pasar la lectura de listas de plpgsql a SQL no ahorró nada (12 ms igual).
+- **Un dato «roto» de una prueba puede no romper nada.** Un monto que no es
+  número sólo falla si el plan llega a evaluar el `::numeric`, y el plan
+  filtró antes por fecha: la prueba esperaba un error que no ocurrió. El
+  camino de error se prueba reemplazando un momento una regla por una que
+  falla, y devolviéndola (como `work_wakeups.sql`).
+
 **La bandeja del chat (`20261204050000`).** Mismo método: el cuerpo de cada
 lectura bajo `explain (analyze, buffers)`, como una cuenta de personal y con
 las 123 conversaciones del taller.
@@ -3674,6 +3734,11 @@ en frío de una tarea se conoce **antes** de desplegarla.
     trabajador: su rama en `work_run_internal`, su reloj, sus avisos, y su
     nombre en `work_workers_internal`. El read-back exige que
     `vinabike_due_work` sea la única tarea con horario `* * * * *`.
+  - **Un trabajador con reloj diario deja su aviso después de la defensa
+    (2026-12-09).** `mail_states` (el estado guardado del correo,
+    `20261209234100`) revisa todo a las 05:00 de Chile: después de cada
+    pasada queda su `rearm` para esa hora, así que «nadie a quien llamar»
+    cuenta a los demás (`supabase/tests/work_wakeups.sql`). Son ocho.
   - **Para mirar cómo va:** `select worker, ran_at, sources, outcome, error,
     next_due_at, unannounced from public.work_runs order by id desc` (guarda
     14 días; una defensa que no encuentra nada no escribe) y

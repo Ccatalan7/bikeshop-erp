@@ -90,6 +90,14 @@ El árbol, el índice y `main` local son compartidos:
   `origin/main`. Se prueba antes de empujar con
   `git merge-file -p <tuyo> <base> <suyo>`, que sale con 0 si no hay choque
   (2026-12-09: los dos agregábamos justo antes de «Cerrado»).
+- **Si `origin/main` avanzó después de tu commit, se rehace encima, sin
+  `rebase`** (2026-12-10). El hook lo niega («History rewrites are
+  owner-controlled»). Se hace `git worktree add --detach <scratchpad>
+  origin/main` y ahí `git cherry-pick <tu commit>`. Si el árbol es el mismo
+  que ya probaste (`git rev-parse <sha>^{tree}`), las pruebas valen; si no,
+  se corren ahí. Se empuja con `git push origin <sha>:refs/heads/main`. Tu
+  rama conserva el commit viejo: lo que tenga encima entra después solo, con
+  su propio `cherry-pick`.
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
 - **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una
