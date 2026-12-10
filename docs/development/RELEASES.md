@@ -295,6 +295,17 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   3. Copiar `user.name` y `user.email` de `.git/config`. Sin eso, el commit de
      versión `854dec90` salió a nombre de «Claudio Catalan» con el nombre del
      Mac como correo, en un repo público, y no se reescribe lo publicado.
+     **Volvió a pasar el 2026-12-10**, esta vez en el armado de la 1.0.94:
+     14 commits del clon con el correo del equipo y un merge con la ruta del
+     disco en el mensaje. Se atrapó antes del push y se rehízo en un clon
+     nuevo con la identidad del repo: merges con `-m` y
+     `git cherry-pick -n` más `git commit -C <commit> --reset-author`. Se
+     comprobó que el árbol quedara idéntico al de antes más lo que avanzó
+     `main`, y la suite no hubo que repetirla. Costó ~25 minutos. Desde ese día
+     `prepare_erp_update.sh` corre `check_public_history.sh` sobre lo que va a
+     empujar: se niega con un autor o committer sin la identidad del repo, o con
+     una ruta del disco en un mensaje. El paso se hace al clonar, porque la
+     guardia avisa recién al final.
   4. El enlace `.fvm/flutter_sdk` y `supabase/.temp/`: la revisión de
      funciones contra producción usa `scripts/db/query.sh`.
   5. `flutter pub get --offline`, la suite completa, `prepare_erp_update.sh`,
