@@ -63,7 +63,7 @@ void main() {
     final service = read('lib/modules/bikeshop/services/bikeshop_service.dart');
     final hydrate = service.substring(
       service.indexOf('Future<List<MechanicJob>> _hydrateServiceWarranties('),
-      service.indexOf('Future<List<MechanicJob>> _hydrateJobTimeMetrics('),
+      service.indexOf('Future<List<MechanicJob>> _hydrateJobTramos('),
     );
     expect(hydrate, contains('start += _warrantyJobIdsPerRead'));
     expect(hydrate, contains(".inFilter('tenant_id', tenantIds)"));

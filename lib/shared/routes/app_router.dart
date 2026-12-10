@@ -156,6 +156,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         WorkerPasswordResetPage,
         WorkshopCalendarPage,
         WorkshopCustomerNoticesPage,
+        WorkshopMetricsPage,
         WorkspaceDemoPage;
 
 // WebView Modules (Deferred via barrel)
@@ -1798,6 +1799,14 @@ class AppRouter {
             context,
             state,
             () => erp.WorkshopCustomerNoticesPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/taller/metricas',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.WorkshopMetricsPage(),
           ),
         ),
         GoRoute(

@@ -11,6 +11,7 @@ import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/coalesced_read.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_stage.dart';
+import '../models/workshop_operation_metrics.dart';
 import 'bike_technical_fact_patch.dart';
 import 'job_attachments.dart';
 import 'job_line_save.dart';
@@ -3295,6 +3296,8 @@ class BikeshopService extends ChangeNotifier {
   /// The three read-only job projections have independent server owners.
   /// Hydrating them concurrently keeps a cold Jobs load to one projection
   /// round-trip instead of three, while each owner retains its own fallback.
+  /// The third one is the open jobs' tramo (métricas del taller): a full load
+  /// asks only for the open jobs, never every job (R-04).
   Future<List<MechanicJob>> _hydrateJobOperationalProjections(
     List<MechanicJob> jobs,
   ) async {
@@ -3302,7 +3305,7 @@ class BikeshopService extends ChangeNotifier {
     final hydratedSlices = await Future.wait<List<MechanicJob>>([
       _hydrateJobSubjects(jobs),
       _hydrateServiceWarranties(jobs),
-      _hydrateJobTimeMetrics(jobs),
+      _hydrateJobTramos(jobs),
     ]);
 
     return List<MechanicJob>.generate(
@@ -3310,7 +3313,7 @@ class BikeshopService extends ChangeNotifier {
       (index) => jobs[index].copyWith(
         subjectData: hydratedSlices[0][index].subjectData,
         serviceWarranty: hydratedSlices[1][index].serviceWarranty,
-        timeMetrics: hydratedSlices[2][index].timeMetrics,
+        tramo: hydratedSlices[2][index].tramo,
       ),
       growable: false,
     );
@@ -3379,14 +3382,17 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  /// Hydrates the canonical read-only lifecycle projection in one batch.
-  ///
-  /// The UI must never fall back to recomputing the legacy timers from mutable
-  /// job columns when this projection is unavailable: that would silently
-  /// reintroduce the same false durations this read model replaces.
-  Future<List<MechanicJob>> _hydrateJobTimeMetrics(
-    List<MechanicJob> jobs,
-  ) async {
+  /// Up to this many jobs are asked by id; a bigger list is a full load, and
+  /// the tramos come for the tenant's open jobs alone.
+  static const int _tramoJobIdsPerRead = 50;
+
+  /// El tramo en curso de cada trabajo abierto (`workshop_job_tramos_v1`,
+  /// 20261210081853): lo que dice la celda «Etapa» y la tarjeta del teléfono.
+  /// Una carga entera pide sólo los abiertos del taller, sin ids (20 de 671
+  /// el 2026-12-10, R-04); un trabajo suelto, el suyo. Un cerrado no tiene
+  /// tramo. Sin la lectura, la tabla sigue sin la línea del tramo: nunca la
+  /// calcula la app.
+  Future<List<MechanicJob>> _hydrateJobTramos(List<MechanicJob> jobs) async {
     final jobIds = jobs
         .map((job) => job.id)
         .whereType<String>()
@@ -3396,26 +3402,26 @@ class BikeshopService extends ChangeNotifier {
 
     try {
       final raw = await _db.rpc(
-        'get_mechanic_job_time_metrics',
-        params: {'p_job_ids': jobIds},
+        'workshop_job_tramos_v1',
+        params: {
+          'p_job_ids': jobIds.length > _tramoJobIdsPerRead ? null : jobIds,
+        },
       );
       final rows = raw as List<dynamic>? ?? const [];
-      final byJobId = <String, MechanicJobTimeMetrics>{};
+      final byJobId = <String, JobTramo>{};
       for (final rawRow in rows) {
-        final metrics = MechanicJobTimeMetrics.fromJson(
+        final tramo = JobTramo.fromJson(
           Map<String, dynamic>.from(rawRow as Map),
         );
-        if (metrics.jobId.isNotEmpty) {
-          byJobId[metrics.jobId] = metrics;
-        }
+        if (tramo.jobId.isNotEmpty) byJobId[tramo.jobId] = tramo;
       }
 
       return jobs
-          .map((job) => job.copyWith(timeMetrics: byJobId[job.id]))
+          .map((job) => job.copyWith(tramo: byJobId[job.id]))
           .toList(growable: false);
     } catch (error) {
       if (kDebugMode) {
-        print('⚠️ Canonical job-time projection unavailable: $error');
+        print('⚠️ Workshop tramo projection unavailable: $error');
       }
       return jobs;
     }
@@ -4135,7 +4141,7 @@ class BikeshopService extends ChangeNotifier {
         _surgicalUpdateJob(updatedJob);
         if (mounted) notifyListeners();
         if (result.changed) {
-          unawaited(_refreshJobTimeMetricsAfterTransition(
+          unawaited(_refreshJobTramoAfterTransition(
             updatedJob,
             cacheLease,
           ));
@@ -5301,17 +5307,18 @@ class BikeshopService extends ChangeNotifier {
     return null;
   }
 
-  /// Refreshes only the lifecycle projection after the acknowledged row has
-  /// already reached the UI. The generation/status guards prevent a slower
-  /// projection request from overwriting a newer status transition.
-  Future<void> _refreshJobTimeMetricsAfterTransition(
+  /// Refreshes only the job's tramo after the acknowledged row has already
+  /// reached the UI: the tramo depends on the status, so the cache dropped the
+  /// old one. The generation/status guards prevent a slower read from
+  /// overwriting a newer status transition.
+  Future<void> _refreshJobTramoAfterTransition(
     MechanicJob authoritativeJob,
     AuthorityCacheLease lease,
   ) async {
-    final withoutMetrics = authoritativeJob.copyWith(timeMetrics: null);
-    final hydrated = (await _hydrateJobTimeMetrics([withoutMetrics])).first;
-    final metrics = hydrated.timeMetrics;
-    if (metrics == null || !_cacheScope.owns(lease)) return;
+    final withoutTramo = authoritativeJob.copyWith(tramo: null);
+    final hydrated = (await _hydrateJobTramos([withoutTramo])).first;
+    final tramo = hydrated.tramo;
+    if (tramo == null || !_cacheScope.owns(lease)) return;
 
     final current = _cachedJobById(authoritativeJob.id ?? '');
     if (current == null ||
@@ -5320,7 +5327,7 @@ class BikeshopService extends ChangeNotifier {
       return;
     }
 
-    _surgicalUpdateJob(current.copyWith(timeMetrics: metrics));
+    _surgicalUpdateJob(current.copyWith(tramo: tramo));
     if (mounted) notifyListeners();
   }
 

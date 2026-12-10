@@ -330,6 +330,7 @@ String getRouteTitle(String path) {
     '/taller/estados': 'Estados de Trabajos',
     '/taller/sujetos': 'Catálogo de Elementos',
     '/taller/avisos': 'Avisos y garantía',
+    '/taller/metricas': 'Métricas del taller',
     '/taller/claude': 'Claude en los chats',
     '/taller/marcas-bicicletas': 'Marcas de Bicicletas',
     '/taller/enciclopedia': 'Enciclopedia de Bicicletas',

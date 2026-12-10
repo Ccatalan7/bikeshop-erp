@@ -6,6 +6,7 @@ import 'package:vinabike_public_core/modules/bikeshop/models/bike_type.dart';
 
 import '../config/bottom_bracket_canonical_data.dart';
 import 'job_stage.dart';
+import 'workshop_operation_metrics.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/wheel_canonical_data.dart';
 import '../../../shared/models/tax_treatment.dart';
@@ -2975,75 +2976,6 @@ class JobSubject {
 // MECHANIC JOB MODEL
 // ============================================================
 
-/// Read-only lifecycle evidence used by workshop time indicators.
-///
-/// This projection is deliberately not persisted by [MechanicJob.toJson].
-/// Historical milestones may be reconstructed from an append-only event, but
-/// their [source] and [qualityFlags] always make that provenance explicit.
-class MechanicJobTimeMetrics {
-  const MechanicJobTimeMetrics({
-    required this.jobId,
-    this.approvalDecisionAt,
-    this.approvalDecision,
-    this.approvalSource,
-    this.startedAt,
-    this.startSource,
-    this.completedAt,
-    this.completionSource,
-    this.firstDeliveredAt,
-    this.deliverySource,
-    required this.currentIsCompleted,
-    required this.currentIsDelivered,
-    required this.reopenedAfterDelivery,
-    this.qualityFlags = const [],
-  });
-
-  final String jobId;
-  final DateTime? approvalDecisionAt;
-  final String? approvalDecision;
-  final String? approvalSource;
-  final DateTime? startedAt;
-  final String? startSource;
-  final DateTime? completedAt;
-  final String? completionSource;
-  final DateTime? firstDeliveredAt;
-  final String? deliverySource;
-  final bool currentIsCompleted;
-  final bool currentIsDelivered;
-  final bool reopenedAfterDelivery;
-  final List<String> qualityFlags;
-
-  factory MechanicJobTimeMetrics.fromJson(Map<String, dynamic> json) {
-    return MechanicJobTimeMetrics(
-      jobId: json['job_id']?.toString() ?? '',
-      approvalDecisionAt: _parseDateNullable(json['approval_decision_at']),
-      approvalDecision: json['approval_decision']?.toString(),
-      approvalSource: json['approval_source']?.toString(),
-      startedAt: _parseDateNullable(json['started_at']),
-      startSource: json['start_source']?.toString(),
-      completedAt: _parseDateNullable(json['completed_at']),
-      completionSource: json['completion_source']?.toString(),
-      firstDeliveredAt: _parseDateNullable(json['first_delivered_at']),
-      deliverySource: json['delivery_source']?.toString(),
-      currentIsCompleted: json['current_is_completed'] as bool? ?? false,
-      currentIsDelivered: json['current_is_delivered'] as bool? ?? false,
-      reopenedAfterDelivery: json['reopened_after_delivery'] as bool? ?? false,
-      qualityFlags: (json['quality_flags'] as List<dynamic>? ?? const [])
-          .map((flag) => flag.toString())
-          .toList(growable: false),
-    );
-  }
-
-  bool get hasReconstructedEvidence =>
-      sourceWasReconstructed(approvalSource) ||
-      sourceWasReconstructed(startSource) ||
-      sourceWasReconstructed(completionSource) ||
-      sourceWasReconstructed(deliverySource);
-
-  static bool sourceWasReconstructed(String? source) =>
-      source == 'legacy_timeline' || source == 'legacy_current_state';
-}
-
 /// Lo que el formulario del trabajo escribe de cada bici del trabajo
 /// (`save_mechanic_job_lines_v1`, `p_job_bikes`): de una que ya estaba, sólo
 /// lo que cambió y con el valor que vio. El estado, las fotos, la fecha de
@@ -3155,7 +3087,10 @@ class MechanicJob {
   final bool requiresApproval;
   final bool approvedByCustomer;
   final DateTime? approvedAt;
-  final MechanicJobTimeMetrics? timeMetrics; // hydrated read model, not stored
+
+  /// El tramo en curso del trabajo (`workshop_job_tramos_v1`, métricas del
+  /// taller): se pide sólo de los trabajos abiertos y nunca se guarda.
+  final JobTramo? tramo;
   final List<String> imageUrls;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -3229,7 +3164,7 @@ class MechanicJob {
     this.requiresApproval = false,
     this.approvedByCustomer = false,
     this.approvedAt,
-    this.timeMetrics,
+    this.tramo,
     this.imageUrls = const [],
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -3396,10 +3331,8 @@ class MechanicJob {
       requiresApproval: json['requires_approval'] as bool? ?? false,
       approvedByCustomer: json['approved_by_customer'] as bool? ?? false,
       approvedAt: _parseDateNullable(json['approved_at']),
-      timeMetrics: json['time_metrics'] is Map
-          ? MechanicJobTimeMetrics.fromJson(
-              Map<String, dynamic>.from(json['time_metrics'] as Map),
-            )
+      tramo: json['tramo'] is Map
+          ? JobTramo.fromJson(Map<String, dynamic>.from(json['tramo'] as Map))
           : null,
       imageUrls: json['image_urls'] != null
           ? List<String>.from(json['image_urls'] as List)
@@ -3551,7 +3484,7 @@ class MechanicJob {
     bool? requiresApproval,
     bool? approvedByCustomer,
     DateTime? approvedAt,
-    Object? timeMetrics = _sentinel,
+    Object? tramo = _sentinel,
     List<String>? imageUrls,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -3652,9 +3585,7 @@ class MechanicJob {
       requiresApproval: requiresApproval ?? this.requiresApproval,
       approvedByCustomer: approvedByCustomer ?? this.approvedByCustomer,
       approvedAt: approvedAt ?? this.approvedAt,
-      timeMetrics: timeMetrics == _sentinel
-          ? this.timeMetrics
-          : timeMetrics as MechanicJobTimeMetrics?,
+      tramo: tramo == _sentinel ? this.tramo : tramo as JobTramo?,
       imageUrls: imageUrls ?? this.imageUrls,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

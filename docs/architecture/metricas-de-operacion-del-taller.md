@@ -290,13 +290,17 @@ hitos y el calendario: el tramo de cada trabajo abierto
   0,05 s en la base; el detalle de un trabajo, unos 0,03 s; la sección
   completa, unos 0,2 s.
 
-### Además, lo que cuesta hoy
+### Además, lo que cuesta
 
-La tabla ya no muestra esos tramos, pero el tablero todavía los pide para
-todos los trabajos en cada carga (`_hydrateJobTimeMetrics`). Es lo mismo que
-R-04 de `docs/development/AGENT_ROOT_FIX_PLAN.md`. El detalle los necesita
-sólo del trabajo abierto. `workshop_job_tramos_v1` sin ids responde sólo los
-trabajos abiertos (20 de 671).
+Hasta esta versión el tablero pedía los tiempos de todos los trabajos en cada
+carga (`_hydrateJobTimeMetrics`, `get_mechanic_job_time_metrics`), aunque la
+tabla ya no los mostraba: R-04 de `docs/development/AGENT_ROOT_FIX_PLAN.md`.
+Con la sección, pide una vez por carga el tramo de los trabajos que tiene
+(`_hydrateJobTramos`); con más de 50, sin ids, y `workshop_job_tramos_v1`
+responde sólo los abiertos (20 de 671). El detalle se pide sólo del trabajo
+que se abre o se pasa el mouse, y se recuerda un minuto.
+`get_mechanic_job_time_metrics` se queda sin lector en la app nueva; se
+borra de la base cuando Mac, Windows y Android tengan esa versión.
 
 ## 3. Conceptos de gestión de operaciones que se usan aquí
 
@@ -419,6 +423,13 @@ trabajos abiertos (20 de 671).
   que se envía, con lo que pasó después con ese presupuesto (aprobado: tiene
   aprobación, o el trabajo siguió; no aprobado: se cerró o se rechazó;
   esperando: lo demás).
+- **La sección elige la ventana, y la ventana mueve todo.** «8 semanas» son
+  las ocho completas y la que va (desde su lunes), «Mes» los últimos 30
+  días y «Desde <mes>» todo lo registrado, que es como abre. «El mismo día»
+  de un presupuesto es el mismo día del calendario en Chile, no menos de 24
+  horas. En un teléfono, una serie de semanas con barras de menos de 24 px
+  deja la cifra de cada barra al eje y al promedio, y rotula una semana de
+  cada tanto; las clases de un histograma se rotulan siempre todas.
 
 ## 5. Lo que viene
 
@@ -448,7 +459,15 @@ trabajos abiertos (20 de 671).
 3. **La app:** la sección y el detalle, por bloques publicados. Con el
    tramo nuevo se va la línea vieja del teléfono, y el tablero deja de pedir
    los tiempos de todos los trabajos en cada carga (R-04): el detalle los pide
-   del trabajo que se abre.
+   del trabajo que se abre. Construida el 2026-12-10: la sección
+   (`/taller/metricas`, «Métricas» en el menú del taller, después de
+   Calendario), el tramo en la celda «Etapa» con su tarjeta al pasar el
+   mouse, la tarjeta del teléfono y «Tiempos del trabajo» del detalle. Al
+   construirla, el lienzo se igualó a lo construido: las cifras de ese día,
+   «Terminado» (el nombre del estado en el taller, no «Finalizado»), la
+   ventana que mueve todos los gráficos, los presupuestos por semana contados
+   por la semana en que salieron, cada duración en el hito donde termina su
+   tramo, y un tablero nuevo, «Métricas del taller, en el teléfono».
 
 ## 6. Cómo se midió (2026-12-09)
 
@@ -481,3 +500,16 @@ Sólo lectura, `scripts/db/query.sh production`, filtrando `tenant_id`:
   tramo de cada trabajo abierto, el detalle de un trabajo y los agregados de
   la sección. Ensayadas en `begin … rollback` contra producción y aplicadas a
   las 04:50 con su read-back. Nadie las lee todavía.
+- 2026-12-10, mañana · La app lee las tres lecturas: la sección «Métricas
+  del taller», el tramo en la celda «Etapa» con su tarjeta al pasar el
+  mouse, la tarjeta del teléfono y «Tiempos del trabajo». El tablero deja de
+  pedir los tiempos de todos los trabajos (R-04). Se publica con la palabra
+  del dueño.
+- 2026-12-10, mañana · Capturas reales en la app de prueba, escritorio y
+  teléfono, claro y oscuro, con el código del worktree copiado al checkout
+  compartido. Destaparon tres cosas que las pruebas no veían: la tarjeta de
+  «Etapa» se cortaba abajo con el zoom de la ventana, la columna perdía las
+  horas en nombres largos y «Con el cliente · Con el cliente 1,7 h» repetía
+  la etapa; y en la sección, la cifra de las tarjetas se cortaba a la mitad
+  de su texto. Corregidas, cada una con su prueba. Con datos de ese día,
+  PG-00414 lleva 701 horas de taller esperando que la retiren.

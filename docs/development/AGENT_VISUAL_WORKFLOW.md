@@ -204,6 +204,42 @@ sesión recién levantada y sin nadie mirando. Cuando necesites ver un cambio co
 certeza, `stop && start` cuesta ~1 min y nunca miente. Es una limitación real
 del proyecto, no un error de operación: no la escondas en el reporte.
 
+### Capturar el código de un worktree sin otra compilación (2026-12-10)
+
+La sesión canónica compila desde el checkout compartido. Para mostrar el
+código de un worktree no se para esa sesión ni se compila otra desde el
+worktree: es otra compilación nativa completa y varios GB, con el disco en
+~30 GB. Lo que funcionó dos veces ese día («Días cerrados» y «Métricas del
+taller»), pidiéndole antes la app a la sesión que la maneja:
+
+1. `git -C <checkout compartido> status --short` vacío. Si no, no se copia.
+2. Se copian al checkout compartido los archivos de `lib/` del worktree que
+   difieren de su `main`, modificados y nuevos. Uno que el worktree borró se
+   puede dejar: si nadie lo importa, la recarga no lo compila.
+3. `scripts/dev/native_session.sh restart` desde el checkout compartido (de 3
+   a 33 s). Cada arreglo que salga de las capturas se copia otra vez y se
+   recarga igual. Un cambio de `pubspec`, assets o código nativo no lo toma
+   una recarga: eso se conversa antes.
+4. Capturas sólo de lectura.
+5. Se devuelve todo: cada modificado con `git show HEAD:<ruta> > <ruta>` (el
+   hook niega `checkout` y `restore`), los nuevos a
+   `~/.Trash/limpieza-<fecha>/`, `status --short` vacío, otro `restart`, y la
+   app en la pantalla, el tema y el tamaño en que estaba.
+
+Tres cosas de ese recorrido:
+
+- Con el zoom de ventana del ERP (0,8) la app mide 1873 × 1033 lógicos en una
+  ventana de 1498 × 858. Una tarjeta flotante que supone un alto fijo para
+  decidir si abre hacia abajo queda cortada abajo: se ubica con el alto que
+  mide (`CustomSingleChildLayout`), y su prueba reproduce esa geometría.
+- `find` da coordenadas lógicas y `hover` pide píxeles del `shot`: el doble
+  en Retina, también con el zoom 0,8 (`find` 1138,493 → `hover 2276 986`).
+  `APP_CONTROL_HOVER_LEAVE=1` saca el puntero simulado después; sin eso
+  queda encima y deja un aviso flotante («Abrir menú principal») en la
+  captura siguiente.
+- El panel de «Apariencia» no se cierra con `tap --label "Cerrar"` («nada que
+  controlar»): se cierra con `key 53` (Escape).
+
 ### Tras un `restart`, el primer `shot` puede ser el frame de antes (2026-10-02)
 
 Un `shot` tomado 6 s después de `restart` devolvió la ficha de la bici que
@@ -250,6 +286,32 @@ la app: `test/widget/customer_quote_detail_dialog_test.dart` (`QUOTE_SHOTS`) y
   `Supabase.initialize`), y en HEAD pasa lo mismo.
 - No es la app real, y se dice así en el reporte. La captura real se saca
   cuando exista el primer dato.
+
+### Igualar el lienzo a lo construido: los textos salen del widget (2026-12-10)
+
+Al terminar «Métricas del taller», el lienzo tenía que decir lo mismo que la
+app con las cifras del día. Copiar los textos a mano del código deja
+diferencias que nadie ve hasta la captura (en el detalle de «Etapa» cambió en
+qué hito va cada duración, y el estado se llama «Terminado», no
+«Finalizado»). Lo que funcionó, sin tocar la sesión nativa ni el repo:
+
+- Una prueba desechable **fuera del repo** (en el scratchpad) que arma el
+  widget real con el JSON vivo de la lectura (`scripts/db/query.sh
+  production --format csv --sql "select jsonb_pretty(…)"`) y lista
+  `find.byType(RichText)` con `toPlainText()`. Se corre desde la raíz del
+  paquete con `flutter test /ruta/absoluta/al/archivo_test.dart`: resuelve
+  `package:vinabike_erp` aunque el archivo esté afuera. Imprime «Resolving
+  dependencies» pero no cambia `pubspec.lock`. Un `￼` en la lista es un
+  `WidgetSpan` (una marca de color con su propio texto en la línea
+  siguiente).
+- Las cifras con el mismo formateador de la app, en la misma prueba
+  (`NumberFormat('#,##0.0', 'es_CL')` redondea 3,15 a «3,1» y 4,05 a «4,0»:
+  calcularlas a mano daba «3,2»).
+- Cada tablero se dibuja con `scripts/dev/design_board_shot.cjs` del
+  checkout principal (el worktree no tiene `node_modules`) y se mira antes
+  de subirlo. Un recorte de ese PNG sin PIL ni ImageMagick: una página de
+  Chrome sin ventana con la imagen en `data:` y `screenshot({clip})`; con
+  `file://` dentro de `setContent` sale en blanco.
 
 ### La confirmación de algo destructivo no se toca en la sesión (2026-10-31)
 

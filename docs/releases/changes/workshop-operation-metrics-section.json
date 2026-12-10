@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "id": "workshop-operation-metrics-section",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Métricas del taller, en su propia sección",
+  "summary": "En el menú del taller, «Métricas» muestra dónde se va el tiempo de cada bici y de quién es, cuántas bicis se entregan por semana, cuánto se quedan y cómo van los presupuestos.",
+  "items": [
+    "El camino de una bici por tramo, en horas de taller abierto, separa el tiempo del taller del tiempo del cliente y dice con cuántos trabajos se midió.",
+    "Entregas por semana, cuánto se queda una bici, presupuestos enviados y aprobados y cuánto tarda en salir uno, para 8 semanas, desde agosto o el último mes."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/workshop_metrics_page.dart",
+      "sha256": "ac0b021d1ebae23b33ad8a16fecfb993292c0b44cc27f9eb21c7be20f96fcf1d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_metrics_service.dart",
+      "sha256": "d217fa57960928dbbd26fcb3ffb8e62e18c49d3db8a6dd0818fd11d8a8067f96"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/workshop_operation_metrics.dart",
+      "sha256": "c6d86aeb587751c20ac62716fbdcf41bf22e5fee612677e30601ab0dce764c27"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/workshop_time_marks.dart",
+      "sha256": "50e8d6003bafda242d81221415fbc1dd451c074fe680972f8b6221b7e9069538"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "d8e8744d768c67d3cc3de264f694175cc6f13376c2670faca8605dc5215f82d2"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "d0cb02ff735ef02d2831e2fdfd2f71d7e152e89029eb0358d2e46e61216e3936"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "30dc5986e67a682f034393fd3a275cc25217e764daf6f507d0f0904f2a8dddc9"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "22ad5b4cf1d96683dc20875e68c870a0952df1bbab4305f8a8523a069e66b901"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_roles.dart",
+      "sha256": "aa6cfd254ae0f04950f780d166094ee7995f3dfa0f0411f8e234ed8e93f28eaf"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_resolver.dart",
+      "sha256": "95375eab63acc1da6948e497097333444abb0d8e566382bc733c7c7759f1d1c6"
+    }
+  ]
+}

@@ -63,6 +63,7 @@ import '../widgets/customer_whatsapp_chat_button.dart';
 import '../widgets/job_status_manager.dart';
 import '../widgets/job_status_undo_snackbar.dart';
 import '../widgets/job_stage_indicator.dart';
+import '../widgets/job_stage_times.dart';
 import '../widgets/delivery_document_dialog.dart';
 import '../widgets/pega_detail_view.dart';
 import '../widgets/pegas_calendar_widget.dart';
@@ -5869,6 +5870,8 @@ class _PegasTablePageState extends State<PegasTablePage>
                       ),
                     ],
                   ),
+                  if (job.tramo != null && !job.isSaleWorkflow)
+                    _buildMobileStageLine(job, jobKey: jobKey),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
@@ -6410,7 +6413,7 @@ class _PegasTablePageState extends State<PegasTablePage>
               style: theme.textTheme.bodySmall?.copyWith(height: 1.3),
             ),
           ],
-          _buildMobileTimeSummary(job),
+          _buildMobileStageTimes(job),
           if (deadline != null || displayTotal > 0) ...[
             const SizedBox(height: 8),
             Row(
@@ -6582,61 +6585,68 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  Widget _buildMobileTimeSummary(MechanicJob job) {
-    final metrics = job.timeMetrics;
-    if (metrics == null || !_usesOperationalLifecycle(job)) {
-      return const SizedBox.shrink();
-    }
+  /// La versión del detalle de «Etapa» de un trabajo: cambia cuando cambia
+  /// su estado o su fila, y entonces el detalle se vuelve a pedir.
+  String _jobStageVersion(MechanicJob job) =>
+      '${job.statusId ?? job.status.name}|${job.updatedAt.toIso8601String()}';
 
-    final now = DateTime.now();
-    final terminal = metrics.currentIsCompleted || metrics.currentIsDelivered;
-    final waitOrigin = metrics.approvalDecision == 'approved' &&
-            metrics.approvalDecisionAt != null
-        ? metrics.approvalDecisionAt!
-        : job.arrivalDate;
-    final waitEnd = metrics.startedAt ?? (terminal ? null : now);
-    final executionEnd = metrics.completedAt ??
-        (metrics.startedAt != null && !metrics.currentIsCompleted ? now : null);
-    final cycleEnd =
-        metrics.firstDeliveredAt ?? (metrics.currentIsDelivered ? null : now);
-    final entries = <String>[
-      'Espera ${_formatMobileDuration(waitEnd?.difference(waitOrigin))}',
-      'Ejecución ${metrics.startedAt == null ? '—' : _formatMobileDuration(executionEnd?.difference(metrics.startedAt!))}',
-      'Ciclo ${_formatMobileDuration(cycleEnd?.difference(job.arrivalDate))}',
-    ];
+  /// El tramo en la tarjeta, sin abrirla: «En el taller · **Cola 0,9 h**»
+  /// (lienzo «En el teléfono, el mismo tramo»).
+  Widget _buildMobileStageLine(MechanicJob job, {required String jobKey}) {
+    final tramo = job.tramo!;
+    final stage =
+        (job.customStatus ?? _jobStatusService.getStatusById(job.statusId))
+            ?.stage;
     final theme = Theme.of(context);
-
-    return Container(
-      key: ValueKey(
-        'workshop-job-time-${job.id ?? job.jobNumber ?? 'sin-id'}',
-      ),
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Text(
-        entries.join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-        ),
+    return Padding(
+      key: ValueKey('workshop-job-stage-$jobKey'),
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Row(
+        children: [
+          JobStageIndicator(stage: stage, width: 64, showLabel: false),
+          const SizedBox(width: 8),
+          if (stage != null)
+            Text(
+              '${stage.label} · ',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          Flexible(
+            child: JobTramoLine(
+              tramo: tramo,
+              fontSize: 13,
+              emphasize: true,
+              omitLabel: jobTramoRepeatsStage(stage, tramo.kind),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  String _formatMobileDuration(Duration? duration) {
-    if (duration == null || duration.isNegative) return '—';
-    if (duration.inDays > 0) {
-      return '${duration.inDays}d ${duration.inHours.remainder(24)}h';
+  /// Al abrir la tarjeta, los hitos del trabajo con su hora y su fuente:
+  /// reemplaza «Espera · Ejecución · Ciclo» de «Flujo». Se piden sólo del
+  /// trabajo que se abre (R-04).
+  Widget _buildMobileStageTimes(MechanicJob job) {
+    final jobId = job.id;
+    if (jobId == null || jobId.isEmpty || !_usesOperationalLifecycle(job)) {
+      return const SizedBox.shrink();
     }
-    if (duration.inHours > 0) {
-      return '${duration.inHours}h ${duration.inMinutes.remainder(60)}m';
-    }
-    return '${duration.inMinutes.clamp(0, 59)}m';
+    return Padding(
+      key: ValueKey('workshop-job-stage-times-$jobId'),
+      padding: const EdgeInsets.only(top: 10),
+      child: JobStageDetailLoader(
+        jobId: jobId,
+        version: _jobStageVersion(job),
+        builder: (context, detail) => JobStageDetailView(
+          detail: detail,
+          compact: true,
+          showHeader: false,
+        ),
+      ),
+    );
   }
 
   String? _formatMobileRelativeTime(DateTime? timestamp) {
@@ -7728,10 +7738,22 @@ class _PegasTablePageState extends State<PegasTablePage>
         );
 
       case 'kpi':
-        return JobStageIndicator(
+        // La etapa y el tramo en que va el trabajo, con su detalle al pasar
+        // el mouse (lienzo «Etapa, al pasar el mouse», métricas del taller).
+        final cell = JobStageCell(
           stage: (job.customStatus ??
                   _jobStatusService.getStatusById(job.statusId))
               ?.stage,
+          tramo: job.isSaleWorkflow ? null : job.tramo,
+        );
+        final stageJobId = job.id;
+        if (stageJobId == null || stageJobId.isEmpty || job.isSaleWorkflow) {
+          return cell;
+        }
+        return JobStageHoverCard(
+          jobId: stageJobId,
+          version: _jobStageVersion(job),
+          child: cell,
         );
 
       case 'id':

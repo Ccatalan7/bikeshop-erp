@@ -29,8 +29,12 @@ MechanicJob reconcileMechanicJobCacheProjection({
         (canPreserveProjection ? cached.subjectData : null),
     serviceWarranty: authoritative.serviceWarranty ??
         (canPreserveProjection ? cached.serviceWarranty : null),
-    timeMetrics: authoritative.timeMetrics ??
-        (canPreserveProjection ? cached.timeMetrics : null),
+    // El tramo depende del estado: sólo se conserva si el estado no cambió.
+    // Tras un cambio de estado se vuelve a pedir (métricas del taller).
+    tramo: authoritative.tramo ??
+        (canPreserveProjection && cached.statusId == authoritative.statusId
+            ? cached.tramo
+            : null),
     customStatus: matchingTargetStatus ??
         authoritative.customStatus ??
         matchingCachedStatus,

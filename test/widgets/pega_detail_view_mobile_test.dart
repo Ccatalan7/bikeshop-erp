@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/pega_detail_view.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 void main() {
   testWidgets(
@@ -33,6 +35,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          // El detalle usa los roles del tema (los tiempos del trabajo).
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.pacific,
+            brightness: Brightness.light,
+          ),
           home: Scaffold(
             body: PegaDetailView(
               job: job,
