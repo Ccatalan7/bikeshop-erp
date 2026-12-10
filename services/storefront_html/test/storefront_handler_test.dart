@@ -4114,8 +4114,8 @@ void main() {
       expect(html, contains('<h1>Información de Envíos</h1>'));
       expect(html, contains('Tarifas y plazos de despacho.'));
       // The hero's button comes from the block's defaults, as in Flutter.
-      expect(html, contains('<h2 class="hero-t">INFORMACIÓN DE ENVÍOS</h2>'));
-      expect(html, contains('href="/productos">VER CATÁLOGO</a>'));
+      expect(html, contains('<h2 class="hero-t">Información de Envíos</h2>'));
+      expect(html, contains('href="/productos">Ver Catálogo</a>'));
       expect(html, contains('style="--gap:64px;height:280px"'));
       // A features block is read as the page's sections; hidden on phones.
       expect(html, contains('<h2>Opciones de Despacho</h2>'));
@@ -4604,7 +4604,7 @@ void main() {
         // The carousel: the first slide's title is the page's heading, the
         // composed slide is drawn as layers, and the page script plays it.
         expect(html, contains('<h1 class="car-t"'));
-        expect(html, contains('TALLER DE BICICLETAS'));
+        expect(html, contains('Taller de bicicletas'));
         expect(html, contains('data-interval="8000"'));
         expect(html, contains('class="cl cl-a-fadeUp cl-text al-left"'));
         expect(html, contains('>VER CÁMARAS</a>'));
@@ -4660,7 +4660,7 @@ void main() {
       final hidden = await _get(reads, '/_html/', flutterShell: flutter);
       expect(hidden.statusCode, 200);
       expect(hidden.headers['x-storefront-uncovered'], 'footer');
-      expect(await hidden.readAsString(), contains('TALLER DE BICICLETAS'));
+      expect(await hidden.readAsString(), contains('Taller de bicicletas'));
       expect(flutter.requested, isEmpty);
 
       final public = await _get(reads, '/', flutterShell: flutter);
@@ -8783,8 +8783,8 @@ void main() {
       });
       expect(status, 200);
       final html = answer['html'] as String;
-      // The hero writes its title in capitals, as on the site.
-      expect(html, contains('PORTADA SIN GUARDAR'));
+      // The hero's title, in capitals by its style as on the site.
+      expect(html, contains('Portada sin guardar'));
       expect(html, contains('data-block-id="b-hero"'));
       // A block the HTML does not draw yet stays in its place, named.
       expect(html, contains('data-block-id="b-footer"'));
@@ -8798,193 +8798,424 @@ void main() {
       expect(reads.requested, ['can edit', 'draft']);
     });
 
-    test(
-      'a family whose drawing changes with a height says how, in the draft '
-      'only, so a drag shows it as this server will draw it',
-      () async {
-        Map<String, dynamic> block(String id, WebsiteBlockType type, int at) => {
-          'id': id,
-          'block_type': type.name,
-          'block_data': Map<String, dynamic>.from(
-            jsonDecode(jsonEncode(websiteBaseBlockDefinitions[type]!.defaultData))
-                as Map,
-          ),
-          'is_visible': true,
-          'order_index': at,
-        };
-        final (status, answer, _) = await draft(_FakeReads(), {
-          'page': {'home': true},
-          'blocks': [
-            {
-              ...block('b-car', WebsiteBlockType.carousel, 0),
-              // Its slide drawn as layers, at 1.440 and 390 px, and its
-              // height going with them.
-              'block_data': {
-                'scaleHeight': true,
-                'slides': [
-                  {
-                    'title': 'Niños',
-                    'useComposition': true,
-                    'canvasResponsiveVersion': 2,
-                    'designWidth': 1440,
-                    'designHeight': 750,
-                    'responsive': {
-                      'mobile': {'designWidth': 390},
-                      'tablet': {'designWidth': 390},
-                      'version': 2,
-                    },
-                    'elements': const <Object?>[],
-                  },
-                ],
-              },
-            },
-            block('b-video', WebsiteBlockType.videoBanner, 1),
-            block('b-cta', WebsiteBlockType.cta, 2),
-          ],
-          'settings': const <String, Object?>{},
-        });
-        expect(status, 200);
-        final html = answer['html'] as String;
-        String tag(String pattern) => RegExp(pattern).firstMatch(html)![0]!;
-        // The slide show: `auto` (520 px) until it has a height, and the
-        // design widths it takes with its first one.
-        expect(tag(r'<section[^>]*class="car [^"]*"[^>]*>'),
-            contains('data-vb-unsized="auto"'));
-        expect(tag(r'<div[^>]*data-block-id="b-car"[^>]*>'),
-            contains('data-vb-fit="--chm:390;--cht:390;--chd:1440"'));
-        // The video: `fixed` with a height.
-        expect(tag(r'<section[^>]*class="vb[ "][^>]*>'),
-            contains('data-vb-sized="fixed"'));
-        // The call to action: `fixed`, its height on itself, `pad` once a
-        // padding is set.
-        expect(
-          tag(r'<section[^>]*class="ct[ "][^>]*>'),
-          allOf(
-            contains('data-vb-sized="fixed"'),
-            contains('data-vb-sized-height'),
-            contains('data-vb-padded="pad"'),
-          ),
-        );
-      },
-    );
-
-    test(
-      'the picked block\'s handles: its height on its bottom edge, its '
-      'paddings striped, the space after it on its seam; a block that pads '
-      'its wrapper says so, and a finger gets 48 px',
-      () async {
-        final (status, answer, _) = await draft(_FakeReads(), {
-          'page': {'home': true},
-          'blocks': [
-            hero('b-hero', 'Portada'),
-            {
-              'id': 'b-text',
-              'block_type': 'text',
-              'block_data': {'content': 'Un párrafo'},
-              'is_visible': true,
-              'order_index': 1,
-            },
-          ],
-          'settings': const <String, Object?>{},
-        });
-        expect(status, 200);
-        final html = answer['html'] as String;
-        // The text pads its wrapper; the hero reads its family's --sp-*.
-        expect(
-          RegExp(r'<div[^>]*data-block-id="b-text"[^>]*>').firstMatch(html)![0],
-          contains('data-pad="wrap"'),
-        );
-        expect(
-          RegExp(r'<div[^>]*data-block-id="b-hero"[^>]*>').firstMatch(html)![0],
-          isNot(contains('data-pad')),
-        );
-        // Each handle writes through the editor, once, when its drag ends.
-        for (final call in [
-          "send('vbDraftHeight'",
-          "send('vbDraftPadding'",
-          "send('vbDraftGap'",
-          "send('vbDraftScroll'",
-        ]) {
-          expect(html, contains(call));
-        }
-        expect(html, contains("handle('vb-edge', 'Alto del bloque'"));
-        expect(html, contains("handle('vb-gap', 'Separación con el bloque de abajo'"));
-        // Under its content a block with a minimum height is «Auto».
-        expect(html, contains("chipText(edge.firstChild, 'Auto · '"));
-        // What a drag shows is what this server draws for the value (owner,
-        // 2026-12-10: «los cambios igual deben verse inline en el
-        // momento»): a hero without a height says what it changes with one,
-        // a minimum takes `minh`, a slide show that keeps its proportions
-        // goes in its design's pixels, and a double click shows its result.
-        expect(
-          RegExp(r'<section[^>]*class="hero-blk auto"[^>]*>').firstMatch(html)![0],
-          allOf(contains('data-vb-unsized="auto"'), contains('data-vb-sized-height')),
-        );
-        for (final piece in [
-          'function sizeHinted(s, sized, height)',
-          "if (s.auto) s.el.setAttribute('class', s.cls); else s.el.classList.add('minh');",
-          "s.el.style.setProperty('--chh', String(s.to));",
-          'function startFit(s)',
-          "if (!meta[kind].only) {",
-        ]) {
-          expect(html, contains(piece));
-        }
-        // A saved minimum its content passes says so: the block is «Auto».
-        expect(html, contains("'mínimo ' + Math.round(meta.height.value)"));
-        // «+» on each seam instead of a label over the block.
-        expect(html, contains("add.textContent = '+'"));
-        expect(html, isNot(contains('Agregar aquí')));
-        // A finger's target.
-        expect(html, contains('.vb-edge{bottom:-24px;height:48px}'));
-        // The block's label rule is its own: a handle's value is a span
-        // too, and a label rule reaching it pinned it to the left under the
-        // header and let a press go through it (2026-12-10).
-        expect(html, contains('.vb-mark>span{position:absolute;'));
-        expect(html, contains('.vb-mark.vb-inside>span{'));
-        expect(html, isNot(contains('.vb-mark span{')));
-        expect(html, isNot(contains('.vb-mark.vb-inside span{')));
-        // The bar's buttons over the top padding band, which took them.
-        expect(html, contains('.vb-bar{position:absolute;right:8px;top:8px;z-index:4;'));
-        // One value at a time: a band's under the pointer or held, the
-        // height's at rest; nothing shown always on a touch screen.
-        expect(
-          html,
-          contains('.vb-mark[data-held]:not([data-held="height"]) .vb-edge .vb-chip{display:none}'),
-        );
-        expect(html, isNot(contains('.vb-pad .vb-chip{display:flex}')));
-        // Escape lets a handle go in the page, and from the editor where it
-        // holds the keys.
-        expect(html, contains("if (key === 'Escape') { if (!letSizeGo()) letGo(); }"));
-        expect(html, contains('if (!document.hasFocus()) window.focus();'));
-        // A visitor never sees any of it.
-        final public = await _get(
-          _FakeReads(
-            homeRow: {
-              'id': 'home-row',
-              'slug': 'inicio',
-              'title': 'Inicio',
-              'is_published': true,
-              'website_blocks': [
-                hero('b-hero', 'Portada'),
+    test('a family whose drawing changes with a height says how, in the draft '
+        'only, so a drag shows it as this server will draw it', () async {
+      Map<String, dynamic> block(String id, WebsiteBlockType type, int at) => {
+        'id': id,
+        'block_type': type.name,
+        'block_data': Map<String, dynamic>.from(
+          jsonDecode(jsonEncode(websiteBaseBlockDefinitions[type]!.defaultData))
+              as Map,
+        ),
+        'is_visible': true,
+        'order_index': at,
+      };
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': [
+          {
+            ...block('b-car', WebsiteBlockType.carousel, 0),
+            // Its slide drawn as layers, at 1.440 and 390 px, and its
+            // height going with them.
+            'block_data': {
+              'scaleHeight': true,
+              'slides': [
                 {
-                  'id': 'b-text',
-                  'block_type': 'text',
-                  'block_data': {'content': 'Un párrafo'},
-                  'is_visible': true,
-                  'order_index': 1,
+                  'title': 'Niños',
+                  'useComposition': true,
+                  'canvasResponsiveVersion': 2,
+                  'designWidth': 1440,
+                  'designHeight': 750,
+                  'responsive': {
+                    'mobile': {'designWidth': 390},
+                    'tablet': {'designWidth': 390},
+                    'version': 2,
+                  },
+                  'elements': const <Object?>[],
                 },
               ],
             },
+          },
+          block('b-video', WebsiteBlockType.videoBanner, 1),
+          block('b-cta', WebsiteBlockType.cta, 2),
+        ],
+        'settings': const <String, Object?>{},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      String tag(String pattern) => RegExp(pattern).firstMatch(html)![0]!;
+      // The slide show: `auto` (520 px) until it has a height, and the
+      // design widths it takes with its first one.
+      expect(
+        tag(r'<section[^>]*class="car [^"]*"[^>]*>'),
+        contains('data-vb-unsized="auto"'),
+      );
+      expect(
+        tag(r'<div[^>]*data-block-id="b-car"[^>]*>'),
+        contains('data-vb-fit="--chm:390;--cht:390;--chd:1440"'),
+      );
+      // The video: `fixed` with a height.
+      expect(
+        tag(r'<section[^>]*class="vb[ "][^>]*>'),
+        contains('data-vb-sized="fixed"'),
+      );
+      // The call to action: `fixed`, its height on itself, `pad` once a
+      // padding is set.
+      expect(
+        tag(r'<section[^>]*class="ct[ "][^>]*>'),
+        allOf(
+          contains('data-vb-sized="fixed"'),
+          contains('data-vb-sized-height'),
+          contains('data-vb-padded="pad"'),
+        ),
+      );
+    });
+
+    test('a formatted text tells the page how it is drawn and draws the '
+        'theme\'s style, color and link; a button tells its looks, and draws '
+        'its size; the products\' words and the video\'s button are written '
+        'where they are (2026-12-10)', () async {
+      Map<String, dynamic> block(
+        String id,
+        WebsiteBlockType type,
+        int at, [
+        Map<String, dynamic> extra = const {},
+      ]) => {
+        'id': id,
+        'block_type': type.name,
+        'block_data': {
+          ...Map<String, dynamic>.from(
+            jsonDecode(
+                  jsonEncode(websiteBaseBlockDefinitions[type]!.defaultData),
+                )
+                as Map,
           ),
-          '/_html/',
-        );
-        final page = await public.readAsString();
-        expect(page, contains('PORTADA'));
-        expect(page, isNot(contains('data-pad')));
-        expect(page, isNot(contains('vbDraftPadding')));
-        expect(page, isNot(contains('data-vb-')));
-      },
-    );
+          ...extra,
+        },
+        'is_visible': true,
+        'order_index': at,
+      };
+      final blocks = [
+        block('b-hero', WebsiteBlockType.hero, 0, {
+          'title': 'Portada',
+          'titleFormatting': {
+            'textStyle': 'title2',
+            'colorRole': 'brand',
+            'linkUrl': '/productos',
+          },
+          'actionSize': 'large',
+        }),
+        block('b-products', WebsiteBlockType.products, 1, {
+          'title': 'Destacados',
+          'subtitle': 'Lo nuevo',
+          'titleFormatting': {'italic': true},
+        }),
+        block('b-video', WebsiteBlockType.videoBanner, 2),
+        block('b-cta', WebsiteBlockType.cta, 3, {
+          'actionVariant': 'outline',
+          'actionSize': 'small',
+        }),
+        block('b-text', WebsiteBlockType.text, 4, {
+          'formatting': {'linkUrl': 'javascript:alert(1)'},
+        }),
+      ];
+      // A featured product, for the products block to draw its row and
+      // its «Ver todos».
+      final reads = _FakeReads(
+        products: [
+          {..._product(name: 'Cadena KMC', sku: 'P1'), 'id': 'p1'},
+        ],
+        lists: {
+          'featured': ['p1'],
+        },
+      );
+      final (status, answer, _) = await draft(reads, {
+        'page': {'home': true},
+        'blocks': blocks,
+        'settings': const <String, Object?>{},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      String tag(String pattern) => RegExp(pattern).firstMatch(html)![0]!;
+
+      // The hero's title: its preset for the page's toolbar, the theme's
+      // second title and brand color, and its words as a link.
+      final title = tag(r'<h2 class="hero-t"[^>]*>');
+      expect(title, contains('data-edit-text="title"'));
+      expect(
+        title,
+        contains(
+          'data-vb-fmt="{&quot;f&quot;:&quot;Oswald&quot;,&quot;w&quot;:900',
+        ),
+      );
+      expect(title, contains('font-size:var(--ts-title2)'));
+      expect(title, contains('line-height:var(--ts-title2-lh)'));
+      expect(title, contains('color:var(--w-prim)'));
+      expect(html, contains('<a class="ft-a" href="/productos">Portada</a>'));
+      // A text's link goes where a button's would (`publicHref`): never
+      // a script.
+      expect(html, isNot(contains('href="javascript:')));
+      // The theme's styles, by the window's band.
+      expect(html, contains('--ts-title2:48px;--ts-title2-lh:50px'));
+      // The hero's button: its own size and the class of each look.
+      final heroButton = tag(
+        r'<a class="w-btn on-dark[^"]*"[^>]*data-edit-button="hero"[^>]*>',
+      );
+      expect(heroButton, contains('sz-l'));
+      expect(
+        heroButton,
+        contains(
+          'data-vb-look="{&quot;filled&quot;:&quot;filled&quot;,'
+          '&quot;outline&quot;:&quot;outline&quot;,&quot;text&quot;:&quot;text&quot;}"',
+        ),
+      );
+      // The products' title and subtitle, and its «Ver todos».
+      final products = html.substring(
+        html.indexOf('data-block-id="b-products"'),
+      );
+      expect(
+        RegExp(r'<h2[^>]*>').firstMatch(products)![0],
+        allOf(
+          contains('data-edit-text="title"'),
+          contains('font-style:italic'),
+        ),
+      );
+      expect(html, contains('data-edit-text="subtitle"'));
+      expect(
+        tag(r'<a class="prod-all"[^>]*>'),
+        contains('data-edit-button="viewAll"'),
+      );
+      expect(
+        html,
+        contains('<span data-vb-label>Ver todos los productos</span>'),
+      );
+      // The video's button.
+      expect(html, contains('data-edit-button="video"'));
+      // The call to action's main button: outlined (`ghost`) and small,
+      // its words in their own element.
+      final cta = tag(
+        r'<a class="sec-btn[^"]*"[^>]*data-edit-button="cta"[^>]*>',
+      );
+      expect(cta, contains('class="sec-btn ghost sz-s"'));
+      expect(
+        cta,
+        contains(
+          'data-vb-look="{&quot;filled&quot;:&quot;acc&quot;,'
+          '&quot;outline&quot;:&quot;ghost&quot;,&quot;text&quot;:&quot;ghost&quot;}"',
+        ),
+      );
+      // The page's toolbar draws with the server's own formatting.
+      expect(html, contains('var vbFmt = (function () {'));
+      expect(html, contains('window.vbDraftLinked = function'));
+      expect(html, contains('window.vbDraftButtoning = function'));
+      // The words go back as written, not as drawn: a title the page
+      // draws in capitals was sent back in capitals (`innerText` applies
+      // the case), and only `wordsOf` reads them, with the case off.
+      expect(
+        html,
+        contains('.vb-raw,.vb-raw *{text-transform:none!important}'),
+      );
+      expect('.innerText'.allMatches(html).length, 1);
+      expect(html, contains('var text = wordsOf(e.el);'));
+      expect(html, contains('var words = wordsOf(l)'));
+      // On a phone the block's bar lies along the window's bottom, where
+      // it covers none of the block's words; the toolbar goes with its
+      // text, never left over a button's card.
+      expect(
+        html,
+        contains("bar.classList.toggle('vb-docked', innerWidth < 600);"),
+      );
+      expect(html, contains('html.vb-room{padding-bottom:60px}'));
+      // Pasted words come in as words, a button's on one line.
+      expect(html, contains("document.addEventListener('paste', function"));
+      expect(
+        html,
+        contains(
+          "document.execCommand('insertText', false, oneLine ? "
+          "text.replace(/\\s*\\n\\s*/g, ' ') : text);",
+        ),
+      );
+      expect(
+        html,
+        contains(
+          "var tools = pick.el.querySelector('.vb-fmt');\n    if (tools) tools.remove();",
+        ),
+      );
+
+      // A visitor gets the drawing, never what tells the editor how.
+      final public = await _get(
+        _FakeReads(
+          products: [
+            {..._product(name: 'Cadena KMC', sku: 'P1'), 'id': 'p1'},
+          ],
+          lists: {
+            'featured': ['p1'],
+          },
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final page = await public.readAsString();
+      expect(page, contains('font-size:var(--ts-title2)'));
+      expect(page, contains('class="prod-all"'));
+      expect(page, contains('<a class="ft-a" href="/productos">Portada</a>'));
+      expect(page, contains('sz-l'));
+      for (final draftOnly in [
+        'data-vb-fmt',
+        'data-vb-look',
+        'data-vb-label',
+        'data-edit-button',
+        'vbFmt',
+      ]) {
+        expect(page, isNot(contains(draftOnly)), reason: draftOnly);
+      }
+    });
+
+    test('the picked block\'s handles: its height on its bottom edge, its '
+        'paddings striped, the space after it on its seam; a block that pads '
+        'its wrapper says so, and a finger gets 48 px', () async {
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': [
+          hero('b-hero', 'Portada'),
+          {
+            'id': 'b-text',
+            'block_type': 'text',
+            'block_data': {'content': 'Un párrafo'},
+            'is_visible': true,
+            'order_index': 1,
+          },
+        ],
+        'settings': const <String, Object?>{},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      // The text pads its wrapper; the hero reads its family's --sp-*.
+      expect(
+        RegExp(r'<div[^>]*data-block-id="b-text"[^>]*>').firstMatch(html)![0],
+        contains('data-pad="wrap"'),
+      );
+      expect(
+        RegExp(r'<div[^>]*data-block-id="b-hero"[^>]*>').firstMatch(html)![0],
+        isNot(contains('data-pad')),
+      );
+      // Each handle writes through the editor, once, when its drag ends.
+      for (final call in [
+        "send('vbDraftHeight'",
+        "send('vbDraftPadding'",
+        "send('vbDraftGap'",
+        "send('vbDraftScroll'",
+      ]) {
+        expect(html, contains(call));
+      }
+      expect(html, contains("handle('vb-edge', 'Alto del bloque'"));
+      expect(
+        html,
+        contains("handle('vb-gap', 'Separación con el bloque de abajo'"),
+      );
+      // Under its content a block with a minimum height is «Auto».
+      expect(html, contains("chipText(edge.firstChild, 'Auto · '"));
+      // What a drag shows is what this server draws for the value (owner,
+      // 2026-12-10: «los cambios igual deben verse inline en el
+      // momento»): a hero without a height says what it changes with one,
+      // a minimum takes `minh`, a slide show that keeps its proportions
+      // goes in its design's pixels, and a double click shows its result.
+      expect(
+        RegExp(
+          r'<section[^>]*class="hero-blk auto"[^>]*>',
+        ).firstMatch(html)![0],
+        allOf(
+          contains('data-vb-unsized="auto"'),
+          contains('data-vb-sized-height'),
+        ),
+      );
+      for (final piece in [
+        'function sizeHinted(s, sized, height)',
+        "if (s.auto) s.el.setAttribute('class', s.cls); else s.el.classList.add('minh');",
+        "s.el.style.setProperty('--chh', String(s.to));",
+        'function startFit(s)',
+        "if (!meta[kind].only) {",
+      ]) {
+        expect(html, contains(piece));
+      }
+      // A saved minimum its content passes says so: the block is «Auto».
+      expect(html, contains("'mínimo ' + Math.round(meta.height.value)"));
+      // «+» on each seam instead of a label over the block.
+      expect(html, contains("add.textContent = '+'"));
+      expect(html, isNot(contains('Agregar aquí')));
+      // A finger's target.
+      expect(html, contains('.vb-edge{bottom:-24px;height:48px}'));
+      // The block's label rule is its own: a handle's value is a span
+      // too, and a label rule reaching it pinned it to the left under the
+      // header and let a press go through it (2026-12-10).
+      expect(html, contains('.vb-mark>span{position:absolute;'));
+      expect(html, contains('.vb-mark.vb-inside>span{'));
+      expect(html, isNot(contains('.vb-mark span{')));
+      expect(html, isNot(contains('.vb-mark.vb-inside span{')));
+      // The bar's buttons over the top padding band, which took them.
+      expect(
+        html,
+        contains('.vb-bar{position:absolute;right:8px;top:8px;z-index:4;'),
+      );
+      // One value at a time: a band's under the pointer or held, the
+      // height's at rest; nothing shown always on a touch screen.
+      expect(
+        html,
+        contains(
+          '.vb-mark[data-held]:not([data-held="height"]) .vb-edge .vb-chip{display:none}',
+        ),
+      );
+      expect(html, isNot(contains('.vb-pad .vb-chip{display:flex}')));
+      // Escape lets a handle go in the page, and from the editor where it
+      // holds the keys; a text or a button being written ends first
+      // (2026-12-10).
+      expect(
+        html,
+        contains(
+          "if (key !== 'Escape') { nudge(key, !!shift); return; }\n"
+          // An open menu of the bar closes first (stage 4).
+          '    if (closeBlockMenu()) return;\n'
+          '    if (edit && edit.on) done(false);\n'
+          '    else if (btn && btn.on) finishButton(false);\n'
+          '    else if (pic) { if (pic.panning) framePhoto(false); else endPhoto(); }\n'
+          '    else if (!letSizeGo()) letGo();',
+        ),
+      );
+      expect(html, contains('if (!document.hasFocus()) window.focus();'));
+      // A visitor never sees any of it.
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': [
+              hero('b-hero', 'Portada'),
+              {
+                'id': 'b-text',
+                'block_type': 'text',
+                'block_data': {'content': 'Un párrafo'},
+                'is_visible': true,
+                'order_index': 1,
+              },
+            ],
+          },
+        ),
+        '/_html/',
+      );
+      final page = await public.readAsString();
+      expect(page, contains('Portada'));
+      expect(page, isNot(contains('data-pad')));
+      expect(page, isNot(contains('vbDraftPadding')));
+      expect(page, isNot(contains('data-vb-')));
+    });
 
     test('its texts name the field they draw, so the operator writes them '
         'where they are; a visitor never sees the names', () async {
@@ -9095,8 +9326,8 @@ void main() {
       // A finger ends the writing with «Listo» or ✕, and a phone's keyboard
       // shrinking the window never leaves the text under the fixed header
       // (Android, 2026-10-08).
-      expect(html, contains("setAttribute('data-end', 'keep')"));
-      expect(html, contains("setAttribute('data-end', 'drop')"));
+      expect(html, contains("'data-end': 'keep'"));
+      expect(html, contains("'data-end': 'drop'"));
       expect(html, contains('settling = setTimeout(keepWriting, 250)'));
       expect(html, contains('style.scrollPaddingTop = (cover() + 12)'));
       expect(html, contains('if (TOUCH) range.collapse(false);'));
@@ -9378,7 +9609,7 @@ void main() {
           html,
           contains(
             '[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,'
-            '.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
+            '.vb-wid,.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
           ),
         );
         final preview = Platform.environment['DRAFT_PREVIEW_OUT'];
@@ -9408,65 +9639,466 @@ void main() {
       },
     );
 
-    test(
-      'its photos name the block photo they draw, so the operator '
-      'replaces them where they are; a visitor never sees the names',
-      () async {
-        final blocks = [
-          {
-            'id': 'b-gal',
-            'block_type': 'gallery',
-            'block_data': {
-              'title': 'Galería',
-              'images': [
-                {'imageUrl': 'https://img.test/a.jpg', 'caption': 'Taller'},
-                {'imageUrl': 'https://img.test/b.jpg'},
-              ],
-            },
-            'is_visible': true,
-            'order_index': 0,
+    test('its photos name the block photo they draw, so the operator '
+        'replaces them where they are; a visitor never sees the names', () async {
+      final blocks = [
+        {
+          'id': 'b-gal',
+          'block_type': 'gallery',
+          'block_data': {
+            'title': 'Galería',
+            'images': [
+              {'imageUrl': 'https://img.test/a.jpg', 'caption': 'Taller'},
+              {'imageUrl': 'https://img.test/b.jpg'},
+            ],
           },
-          {
-            'id': 'b-team',
-            'block_type': 'team',
-            'block_data': {
-              'title': 'Equipo',
-              'members': [
-                {'name': 'Ana', 'role': 'Mecánica'},
-              ],
-            },
-            'is_visible': true,
-            'order_index': 1,
+          'is_visible': true,
+          'order_index': 0,
+        },
+        {
+          'id': 'b-team',
+          'block_type': 'team',
+          'block_data': {
+            'title': 'Equipo',
+            'members': [
+              {'name': 'Ana', 'role': 'Mecánica'},
+            ],
           },
-        ];
-        final (status, answer, _) = await draft(_FakeReads(), {
-          'page': {'home': true},
-          'blocks': blocks,
-        });
-        expect(status, 200);
-        final html = answer['html'] as String;
-        for (final spec in ['gallery#0', 'gallery#1', 'team#0']) {
-          expect(html, contains('data-edit-image="$spec"'), reason: spec);
-        }
-        expect(html, contains("send('vbDraftImage'"));
+          'is_visible': true,
+          'order_index': 1,
+        },
+        // Backgrounds are photos of their own since 2026-12-10.
+        {
+          'id': 'b-hero',
+          'block_type': 'hero',
+          'block_data': {
+            'title': 'Portada',
+            'imageUrl': 'https://img.test/h.jpg',
+            'focalPointY': 0.4,
+          },
+          'is_visible': true,
+          'order_index': 2,
+        },
+        {
+          'id': 'b-car',
+          'block_type': 'carousel',
+          'block_data': {
+            'slides': [
+              {'title': 'Uno', 'imageUrl': 'https://img.test/s1.jpg'},
+              {'title': 'Dos', 'imageUrl': 'https://img.test/s2.jpg'},
+            ],
+          },
+          'is_visible': true,
+          'order_index': 3,
+        },
+        {
+          'id': 'b-cta',
+          'block_type': 'cta',
+          'block_data': {
+            'title': 'Agenda',
+            'backgroundImage': 'https://img.test/c.jpg',
+          },
+          'is_visible': true,
+          'order_index': 4,
+        },
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      for (final spec in [
+        'gallery#0',
+        'gallery#1',
+        'team#0',
+        'hero',
+        'slide#0',
+        'slide#1',
+        'cta',
+      ]) {
+        expect(html, contains('data-edit-image="$spec"'), reason: spec);
+      }
+      expect(html, contains("send('vbDraftImage'"));
+      // The picked block by key and by its context menu (stage 4).
+      for (final part in [
+        "{ d: 'duplicate', D: 'duplicate', c: 'copy', C: 'copy', v: 'paste', V: 'paste' }",
+        "{ ArrowUp: 'up', ArrowDown: 'down' }",
+        "{ Delete: 'delete', Backspace: 'delete', ArrowUp: 'previous', ArrowDown: 'next', Escape: 'unpick' }",
+        "document.addEventListener('contextmenu', function (event) {",
+        "row('delete', 'Eliminar', 'Supr', false, true)",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+      // The photo's session: its bar, its framing dragged over it and
+      // written once on release, its description, a file dropped on it.
+      for (final part in [
+        'window.vbDraftImaging = function',
+        'window.vbDraftImagePicked = function',
+        'window.vbDraftImaged = function',
+        "photoMessage(pic, 'focal', { x: p.x, y: p.y });",
+        "photoMessage(pic, 'alt', value);",
+        "photoMessage(d, 'file', { name: file.name, data: reader.result });",
+        "'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged'",
+        '<b>Soltar para reemplazar</b>',
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
 
-        final public = await _get(
-          _FakeReads(
-            homeRow: {
-              'id': 'home-row',
-              'slug': 'inicio',
-              'title': 'Inicio',
-              'is_published': true,
-              'website_blocks': blocks,
-            },
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('https://img.test/a.jpg'));
+      expect(visit, isNot(contains('data-edit-image')));
+    });
+
+    test('the cards of its lists say their list, where each is stored and its '
+        'name, so the operator moves, copies, deletes or adds one where it '
+        'is; a visitor never sees them', () async {
+      Map<String, Object?> row(
+        String id,
+        String type,
+        int order,
+        Map<String, Object?> data,
+      ) => {
+        'id': id,
+        'block_type': type,
+        'block_data': data,
+        'is_visible': true,
+        'order_index': order,
+      };
+      final blocks = [
+        row('b-faq', 'faq', 0, {
+          'title': 'Preguntas',
+          'items': [
+            {'question': '¿Arman bicis?', 'answer': 'Sí.'},
+            {'question': '¿Hacen envíos?', 'answer': 'Sí.'},
+          ],
+        }),
+        row('b-feat', 'features', 1, {
+          'title': 'Por qué',
+          'features': [
+            {'title': 'Taller propio', 'description': 'Uno'},
+          ],
+        }),
+        row('b-stats', 'stats', 2, {
+          'metrics': [
+            {'value': '12', 'label': 'Años'},
+          ],
+        }),
+        row('b-serv', 'services', 3, {
+          'services': [
+            {'title': 'Mantención', 'price': '\$20.000'},
+          ],
+        }),
+        row('b-plans', 'pricing', 4, {
+          'plans': [
+            {'name': 'Básico', 'price': '\$10.000'},
+          ],
+        }),
+        row('b-quotes', 'testimonials', 5, {
+          'showGoogleRating': false,
+          'testimonials': [
+            {'comment': 'Muy bien', 'name': 'Cliente'},
+          ],
+        }),
+        row('b-gal', 'gallery', 6, {
+          'images': [
+            {'imageUrl': 'https://img.test/a.jpg', 'caption': 'Taller'},
+          ],
+        }),
+        row('b-team', 'team', 7, {
+          'members': [
+            {'name': 'Mecánico', 'role': 'Taller'},
+          ],
+        }),
+        // Large cards are drawn first whatever their stored order.
+        row('b-grid', 'categoryGrid', 8, {
+          'categories': [
+            for (final (name, size) in [
+              ('Accesorios', 'medium'),
+              ('Ruedas', 'large'),
+              ('Frenos', 'medium'),
+              ('Transmisión', 'large'),
+            ])
+              {
+                'title': name,
+                'size': size,
+                'imageUrl': 'https://img.test/$name.jpg',
+                'link': '/productos',
+              },
+          ],
+        }),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      for (final (spec, name) in [
+        ('items#0', '¿Arman bicis?'),
+        ('items#1', '¿Hacen envíos?'),
+        ('features#0', 'Taller propio'),
+        ('metrics#0', '12'),
+        ('services#0', 'Mantención'),
+        ('plans#0', 'Básico'),
+        ('testimonials#0', 'Cliente'),
+        ('images#0', 'Taller'),
+        ('members#0', 'Mecánico'),
+      ]) {
+        expect(
+          html,
+          matches(
+            RegExp(
+              'data-edit-item="${RegExp.escape(spec)}"'
+              '[^>]*data-item-name="${RegExp.escape(name)}"',
+            ),
           ),
-          '/_html/',
+          reason: spec,
         );
-        final visit = await public.readAsString();
-        expect(visit, contains('https://img.test/a.jpg'));
-        expect(visit, isNot(contains('data-edit-image')));
-      },
-    );
+      }
+      // The grid's cards: their group, how many of it a wide window shows,
+      // and no new card after a large one (it would land among the rest).
+      final grid =
+          RegExp(
+                r'data-edit-item="categories#(\d)"[^>]*'
+                r'data-item-group="(\w+)" data-item-room="(\d)"'
+                r'( data-item-adds="no")?',
+              )
+              .allMatches(html)
+              .map((m) => '${m[1]} ${m[2]} ${m[3]}${m[4] == null ? '' : ' no'}')
+              .toList();
+      expect(grid, [
+        '1 large 2 no',
+        '3 large 2 no',
+        '0 medium 4',
+        '2 medium 4',
+      ]);
+      // The page script: the card bar, its «+», the drag and its answer.
+      for (final part in [
+        "send('vbDraftItem', [id, spec, action, token, to || null],",
+        "cardAct(d.el, 'move', { index: storedOf(d.to.el), side: d.to.before ? 'before' : 'after' });",
+        'window.vbDraftListed = function (token, ok) {',
+        "'vbDraftImaged', 'vbDraftListed', 'vbDraftValued'];",
+        "copy.disabled = !room;",
+        // One place with the arrows; a copy of the card under the pointer.
+        "'<button type=\"button\" data-item=\"prev\">",
+        "prev.title = row ? 'Mover a la izquierda' : 'Subir';",
+        "copy.classList.add('vb-icopy');",
+        "card.getAttribute('data-item-adds') !== 'no'",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('¿Arman bicis?'));
+      for (final mark in [
+        'data-edit-item',
+        'data-item-name',
+        'data-item-group',
+        'data-item-room',
+        'data-item-adds',
+      ]) {
+        expect(visit, isNot(contains(mark)), reason: mark);
+      }
+    });
+
+    test('its layers say how they are drawn from their value, and a hero '
+        'where its words sit; a visitor sees only the drawing', () async {
+      Map<String, Object?> row(
+        String id,
+        String type,
+        int order,
+        Map<String, Object?> data,
+      ) => {
+        'id': id,
+        'block_type': type,
+        'block_data': data,
+        'is_visible': true,
+        'order_index': order,
+      };
+      final blocks = [
+        row('b-hero', 'hero', 0, {
+          'title': 'Portada',
+          'imageUrl': 'https://img.test/h.jpg',
+          'overlayOpacity': 0.6,
+          'showOverlay': false,
+          'alignment': 'left',
+          'verticalAlignment': 'top',
+        }),
+        row('b-car', 'carousel', 1, {
+          'slides': [
+            {'title': 'Uno', 'imageUrl': 'https://img.test/s1.jpg'},
+          ],
+        }),
+        row('b-cta', 'cta', 2, {
+          'title': 'Agenda',
+          'backgroundImage': 'https://img.test/c.jpg',
+          'overlayOpacity': 0,
+        }),
+        row('b-vid', 'videoBanner', 3, {
+          'title': 'Video',
+          'imageUrl': 'https://img.test/v.jpg',
+        }),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      // A layer turned off (or at zero) is there in the draft, invisible,
+      // for its «Capa» to be dragged into view.
+      expect(
+        html,
+        contains(
+          'class="hero-ov" style="background:linear-gradient('
+          'rgb(0 0 0 / 0),rgb(0 0 0 / 0))" data-vb-veil="background:'
+          'linear-gradient(rgb(0 0 0 / {0.5}),rgb(0 0 0 / {0.8}))"',
+        ),
+      );
+      expect(
+        html,
+        contains(
+          'data-vb-veil="background:linear-gradient('
+          'rgb(0 0 0 / {0.4}),rgb(0 0 0 / {0.7}))" data-vb-veil-for="slides#0"',
+        ),
+      );
+      expect(
+        html,
+        contains('class="ct-ov" style="opacity:0" data-vb-veil="opacity:{1}"'),
+      );
+      expect(
+        html,
+        contains(
+          'data-vb-veil="background:linear-gradient('
+          'rgb(0 0 0 / {0.3}),rgb(0 0 0 / {1}))"',
+        ),
+      );
+      expect(html, contains('data-align="start" data-valign="start"'));
+      // Its inset at the top, under a padding set, and clear of the header
+      // floating over the home's first block.
+      for (final rule in [
+        '.hero-in[data-valign=start]{padding-top:var(--sp-t,64px)}',
+        'header.top.over~main .blocks>.blk:first-child '
+            '.hero-in[data-valign=start]{padding-top:calc(var(--sp-t,64px) + '
+            'var(--top-h,56px))}',
+        '@container (max-width:599.98px){.hero-in[data-valign=start]'
+            '{padding-top:var(--sp-t,40px)}',
+      ]) {
+        expect(html, contains(rule), reason: rule);
+      }
+      // The page's menus and their answer.
+      for (final part in [
+        "sendValue('veil', +range.value, item);",
+        "if (tone) sendValue('tone', tone);",
+        "x.setAttribute('data-bmenu', name);",
+        "'vbDraftListed', 'vbDraftValued'];",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('data-valign="start"'));
+      expect(visit, isNot(contains('data-vb-veil')));
+      expect(visit, isNot(contains('class="hero-ov"')));
+      expect(visit, isNot(contains('class="ct-ov"')));
+    });
+
+    test('a Text marks the element its width is drawn on, for its sides to '
+        'be dragged as the server draws them; a visitor sees only the '
+        'drawing', () async {
+      final blocks = [
+        {
+          'id': 't-1',
+          'block_type': 'text',
+          'block_data': {
+            'text': 'La cadena no se estira',
+            'preset': 'paragraph',
+            'maxWidth': 640,
+          },
+          'is_visible': true,
+          'order_index': 0,
+        },
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      expect(
+        RegExp(
+          r'<p class="[^"]*txt paragraph"[^>]*style="width:min\(640px,100%\)"'
+          r'[^>]*data-vb-width=""',
+        ).hasMatch(html),
+        isTrue,
+      );
+      // The page draws a drag as the server draws the value, and the editor
+      // hears it once, when it ends.
+      for (final part in [
+        "s.txt.style.width = 'min(' + s.to + 'px,100%)';",
+        "send('vbDraftWidth', [s.id, phase, v],",
+        "handle('vb-wid', 'Ancho del texto, lado derecho', tip, 'width', 'right');",
+        '@media (max-width:599.98px){.vb-wid,.vb-wbox,.vb-wghost{display:none!important}}',
+        "var list = [640, 800, 1000], def = meta.width['default'];",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+      // `vb-in` is the video banner's: the page's classes keep clear of it.
+      expect(html, isNot(contains("classList.add('vb-in')")));
+
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('width:min(640px,100%)'));
+      expect(visit, isNot(contains('data-vb-width')));
+    });
 
     test('the home named by its row, as the editor names it', () async {
       final reads = _FakeReads(
@@ -9485,16 +10117,16 @@ void main() {
       });
       expect(status, 200);
       final html = answer['html'] as String;
-      expect(html, isNot(contains('PORTADA GUARDADA')));
+      expect(html, isNot(contains('Portada guardada')));
       // In the draft's order.
-      expect(html.indexOf('SEGUNDA'), lessThan(html.indexOf('PRIMERA')));
+      expect(html.indexOf('Segunda'), lessThan(html.indexOf('Primera')));
       // Another page is not the home's draft.
       final (_, other, _) = await draft(reads, {
         'path': '/',
         'page': {'slug': 'nosotros'},
         'blocks': [hero('b3', 'Otra página')],
       });
-      expect(other['html'], contains('PORTADA GUARDADA'));
+      expect(other['html'], contains('Portada guardada'));
       expect(other['html'], isNot(contains('OTRA PÁGINA')));
     });
 
@@ -9504,7 +10136,7 @@ void main() {
         'blocks': [hero('b1', 'Quiénes somos')],
       });
       expect(status, 200);
-      expect(answer['html'], contains('QUIÉNES SOMOS'));
+      expect(answer['html'], contains('Quiénes somos'));
       expect(answer['html'], contains('data-block-id="b1"'));
     });
 
@@ -9736,7 +10368,7 @@ void main() {
         'blocks': [hero('b1', 'Quiénes somos')],
       });
       expect(status, 200);
-      expect(answer['html'], contains('QUIÉNES SOMOS'));
+      expect(answer['html'], contains('Quiénes somos'));
       for (final path in [
         '/carrito',
         '/checkout',
@@ -14338,14 +14970,12 @@ void main() {
     };
     final afterRide = DateTime.utc(2026, 12, 9, 11, 30);
 
-    Map<String, dynamic> slide(
-      String title, [
-      Map<String, String>? schedule,
-    ]) => {
-      'title': title,
-      'imageUrl': 'https://example.invalid/${title.hashCode}.webp',
-      'schedule': ?schedule,
-    };
+    Map<String, dynamic> slide(String title, [Map<String, String>? schedule]) =>
+        {
+          'title': title,
+          'imageUrl': 'https://example.invalid/${title.hashCode}.webp',
+          'schedule': ?schedule,
+        };
     Map<String, dynamic> carousel(List<Map<String, dynamic>> slides) => {
       'id': 'car',
       'block_type': 'carousel',
@@ -14389,8 +15019,8 @@ void main() {
         clock: () => afterRide,
       );
       final html = await response.readAsString();
-      expect(html, contains('BICICLETAS PARA NIÑOS'));
-      expect(html, contains('TALLER DE BICICLETAS'));
+      expect(html, contains('Bicicletas para niños'));
+      expect(html, contains('Taller de bicicletas'));
       for (final gone in [
         'Lo Vásquez',
         'LO VÁSQUEZ',
@@ -14405,21 +15035,24 @@ void main() {
       expect(response.headers.keys, isNot(contains(pageValidUntilHeader)));
     });
 
-    test('a carousel whose every slide is out of its dates is not drawn', () async {
-      final html = await (await _get(
-        _FakeReads(
-          homeRow: home([
-            carousel([slide('En bici a Lo Vásquez', rideEnd)]),
-            hero('shop', 'Taller de bicicletas', 1),
-          ]),
-        ),
-        '/',
-        clock: () => afterRide,
-      )).readAsString();
-      expect(html, isNot(contains('<section class="car')));
-      expect(html, isNot(contains('Lo Vásquez')));
-      expect(html, contains('TALLER DE BICICLETAS'));
-    });
+    test(
+      'a carousel whose every slide is out of its dates is not drawn',
+      () async {
+        final html = await (await _get(
+          _FakeReads(
+            homeRow: home([
+              carousel([slide('En bici a Lo Vásquez', rideEnd)]),
+              hero('shop', 'Taller de bicicletas', 1),
+            ]),
+          ),
+          '/',
+          clock: () => afterRide,
+        )).readAsString();
+        expect(html, isNot(contains('<section class="car')));
+        expect(html, isNot(contains('Lo Vásquez')));
+        expect(html, contains('Taller de bicicletas'));
+      },
+    );
 
     test('a kept home is built again the minute a date passes', () async {
       var now = DateTime.utc(2026, 12, 9, 2, 50);
@@ -14448,63 +15081,67 @@ void main() {
       expect(after.headers['server-timing'], isNot(startsWith('kept;')));
       final html = await after.readAsString();
       expect(html, isNot(contains('Lo Vásquez')));
-      expect(html, contains('BICICLETAS PARA NIÑOS'));
+      expect(html, contains('Bicicletas para niños'));
       expect(after.headers.keys, isNot(contains(pageValidUntilHeader)));
     });
 
-    test('the editor keeps what is out of its dates, marked with when', () async {
-      String b64(Map<String, Object?> v) =>
-          base64Url.encode(utf8.encode(jsonEncode(v))).replaceAll('=', '');
-      final token =
-          '${b64({'alg': 'HS256'})}.'
-          '${b64({'sub': '7e570000-0000-4000-8000-0000000000ee'})}.'
-          '${'x' * 43}';
-      final now = DateTime.now().toUtc();
-      final ended = now.subtract(const Duration(days: 1));
-      final starts = now.add(const Duration(days: 5));
-      final response = await _get(
-        _FakeReads(),
-        '/_html/editor/borrador',
-        method: 'POST',
-        headers: {
-          'authorization': 'Bearer $token',
-          'content-type': 'application/json',
-        },
-        body: jsonEncode({
-          'page': {'home': true},
-          'blocks': [
-            carousel([
-              slide('En bici a Lo Vásquez', {
-                'until': ended.toIso8601String(),
-              }),
-              slide('Bicicletas para niños'),
-            ]),
-            hero('xmas', 'Navidad', 1, {'from': starts.toIso8601String()}),
-          ],
-        }),
-      );
-      expect(response.statusCode, 200);
-      final html =
-          (jsonDecode(await response.readAsString()) as Map)['html'] as String;
-      // The ended slide is still there to be picked, saying so.
-      expect(html, contains('LO VÁSQUEZ'));
-      expect(
-        html,
-        contains(
-          '<span class="car-when">No se ve · terminó '
-          '${websiteScheduleMoment(ended, now: now)}</span>',
-        ),
-      );
-      // The block that has not started is veiled, with its start.
-      expect(html, contains('data-hidden="fechas"'));
-      expect(
-        html,
-        contains(
-          'data-hidden-label="No se ve · desde '
-          '${websiteScheduleMoment(starts, now: now)}"',
-        ),
-      );
-    });
+    test(
+      'the editor keeps what is out of its dates, marked with when',
+      () async {
+        String b64(Map<String, Object?> v) =>
+            base64Url.encode(utf8.encode(jsonEncode(v))).replaceAll('=', '');
+        final token =
+            '${b64({'alg': 'HS256'})}.'
+            '${b64({'sub': '7e570000-0000-4000-8000-0000000000ee'})}.'
+            '${'x' * 43}';
+        final now = DateTime.now().toUtc();
+        final ended = now.subtract(const Duration(days: 1));
+        final starts = now.add(const Duration(days: 5));
+        final response = await _get(
+          _FakeReads(),
+          '/_html/editor/borrador',
+          method: 'POST',
+          headers: {
+            'authorization': 'Bearer $token',
+            'content-type': 'application/json',
+          },
+          body: jsonEncode({
+            'page': {'home': true},
+            'blocks': [
+              carousel([
+                slide('En bici a Lo Vásquez', {
+                  'until': ended.toIso8601String(),
+                }),
+                slide('Bicicletas para niños'),
+              ]),
+              hero('xmas', 'Navidad', 1, {'from': starts.toIso8601String()}),
+            ],
+          }),
+        );
+        expect(response.statusCode, 200);
+        final html =
+            (jsonDecode(await response.readAsString()) as Map)['html']
+                as String;
+        // The ended slide is still there to be picked, saying so.
+        expect(html, contains('Lo Vásquez'));
+        expect(
+          html,
+          contains(
+            '<span class="car-when">No se ve · terminó '
+            '${websiteScheduleMoment(ended, now: now)}</span>',
+          ),
+        );
+        // The block that has not started is veiled, with its start.
+        expect(html, contains('data-hidden="fechas"'));
+        expect(
+          html,
+          contains(
+            'data-hidden-label="No se ve · desde '
+            '${websiteScheduleMoment(starts, now: now)}"',
+          ),
+        );
+      },
+    );
     test('a title written on two lines reads as two words', () async {
       final html = await (await _get(
         _FakeReads(

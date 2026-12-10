@@ -12,6 +12,7 @@ import '../../modules/website/services/website_html_draft_client.dart';
 import '../../modules/website/widgets/block_spacer_handle.dart';
 import '../../modules/website/widgets/deferred_editable_block_renderer.dart';
 import '../../modules/website/widgets/website_block_catalog_sheet.dart';
+import '../../modules/website/widgets/website_block_header_inset.dart';
 import '../../modules/website/widgets/website_block_renderer.dart';
 import '../../modules/website/widgets/website_editor_chrome_geometry.dart';
 import '../../modules/website/widgets/website_editor_host_theme.dart';
@@ -181,6 +182,7 @@ class PageComposition extends StatelessWidget {
                     context: context,
                     block: blocks[index],
                     canvasWidth: chromeWidth,
+                    isFirst: index == 0,
                     isLast: index == blocks.length - 1,
                     leadingChromeLink: index == 0 ? leadingChromeLink : null,
                     gapChromeLink: gapChromeLinks[blocks[index].id],
@@ -293,6 +295,7 @@ class PageComposition extends StatelessWidget {
     required BuildContext context,
     required WebsitePageCompositionBlock block,
     required double canvasWidth,
+    bool isFirst = false,
     required bool isLast,
     required LayerLink? leadingChromeLink,
     required LayerLink? gapChromeLink,
@@ -302,6 +305,14 @@ class PageComposition extends StatelessWidget {
       key: ValueKey<String>('page-composition-block-${block.id}'),
       child: _buildBlock(context, block, canvasWidth: canvasWidth),
     );
+    // The first block lies under a floating header (the home's): what sets
+    // its words at its top clears it (`WebsiteBlockHeaderInset`).
+    if (isFirst) {
+      keyedBlock = WebsiteBlockHeaderInset(
+        inset: WebsiteHeaderOverlayBoundary.of(context).documentInset,
+        child: keyedBlock,
+      );
+    }
     if (_isEditMode && _isInsideEditorShell(context)) {
       keyedBlock = _RevealOnRequest(blockId: block.id, child: keyedBlock);
     }

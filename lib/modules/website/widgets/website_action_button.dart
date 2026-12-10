@@ -39,9 +39,37 @@ class WebsiteActionButton extends StatelessWidget {
   final bool uppercase;
   final bool expand;
 
+  /// The theme's padding and least size for a button of its own [size]
+  /// (`WebsiteThemeBuilder`'s three, as the store's `.w-btn.sz-*`);
+  /// `null` keeps the theme's.
+  static ButtonStyle? sizeStyle(WebsiteActionSize? size) {
+    final (padding, minimum) = switch (size) {
+      null => (null, null),
+      WebsiteActionSize.small => (
+          const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          const Size(56, 36),
+        ),
+      WebsiteActionSize.medium => (
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          const Size(64, 44),
+        ),
+      WebsiteActionSize.large => (
+          const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+          const Size(80, 52),
+        ),
+    };
+    if (padding == null || minimum == null) return null;
+    return ButtonStyle(
+      padding: WidgetStatePropertyAll(padding),
+      minimumSize: WidgetStatePropertyAll(minimum),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final label = uppercase ? action.label.toUpperCase() : action.label;
+    // Its own size first, then what the block sets for every button of it.
+    final sized = sizeStyle(action.size)?.merge(style) ?? style;
     final presentedAction = uppercase ? action.copyWith(label: label) : action;
     final child = labelPresenter?.call(
           context,
@@ -62,7 +90,7 @@ class WebsiteActionButton extends StatelessWidget {
             disabledForegroundColor: foregroundColor,
             side:
                 outlineColor == null ? null : BorderSide(color: outlineColor!),
-          ).merge(style),
+          ).merge(sized),
           child: child,
         ),
       WebsiteActionVariant.text => TextButton(
@@ -70,7 +98,7 @@ class WebsiteActionButton extends StatelessWidget {
           style: TextButton.styleFrom(
             foregroundColor: foregroundColor,
             disabledForegroundColor: foregroundColor,
-          ).merge(style),
+          ).merge(sized),
           child: child,
         ),
       WebsiteActionVariant.filled => ElevatedButton(
@@ -80,7 +108,7 @@ class WebsiteActionButton extends StatelessWidget {
             foregroundColor: foregroundColor,
             disabledBackgroundColor: backgroundColor,
             disabledForegroundColor: foregroundColor,
-          ).merge(style),
+          ).merge(sized),
           child: child,
         ),
     };

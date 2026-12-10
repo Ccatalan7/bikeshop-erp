@@ -116,7 +116,10 @@ class GoogleReviewsCarousel extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  title.toUpperCase(),
+                  titleFormatting.casedText(
+                    title,
+                    (value) => value.toUpperCase(),
+                  ),
                   style: titleFormatting.applyTo(
                     TextStyle(
                       fontFamily: headingFont,
@@ -126,6 +129,7 @@ class GoogleReviewsCarousel extends StatelessWidget {
                       color: textColor,
                       height: 1.2,
                     ),
+                    theme: WebsiteTextTheme.of(context),
                   ),
                   // Same alignment semantics as every other block: persisted
                   // formatting wins, and `start` means "not set".

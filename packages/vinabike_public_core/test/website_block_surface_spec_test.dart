@@ -80,6 +80,28 @@ void main() {
     expect(phone.isPaddingAuthored(WebsiteSurfaceSide.left), isTrue);
   });
 
+  test('a hero\'s words at the top or the bottom keep an inset there', () {
+    WebsiteSurfaceInsets of(String position, WebsiteViewport viewport) =>
+        websiteBlockSurfaceDefaultPadding(
+          blockType: WebsiteBlockType.hero,
+          viewport: viewport,
+          data: {'verticalAlignment': position},
+        );
+    expect(
+      of('center', WebsiteViewport.desktop),
+      const WebsiteSurfaceInsets.symmetric(horizontal: 24),
+    );
+    expect(
+      of('top', WebsiteViewport.desktop),
+      const WebsiteSurfaceInsets(top: 64, right: 24, bottom: 0, left: 24),
+    );
+    expect(
+      of('bottom', WebsiteViewport.tablet),
+      const WebsiteSurfaceInsets(top: 0, right: 24, bottom: 56, left: 24),
+    );
+    expect(of('top', WebsiteViewport.mobile).top, 40);
+  });
+
   test('a call to action with a height of its own has no vertical default', () {
     expect(
       websiteBlockSurfaceDefaultPadding(

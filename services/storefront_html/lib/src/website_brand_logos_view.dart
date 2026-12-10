@@ -59,6 +59,7 @@ class BrandLogosView extends StatelessComponent {
               ...context.editText(const ['title']),
               ...formattedStyle(
                 data['titleFormatting'],
+                context: context,
                 family: context.theme.headingFont,
                 weight: 800,
                 fallback: 'var(--head)',
@@ -66,7 +67,7 @@ class BrandLogosView extends StatelessComponent {
                 lineHeight: 1.5,
               ),
             },
-            [.text(title.toUpperCase())],
+            [formattedWords(context, title, data['titleFormatting'])],
           ),
           div(
             classes: 'brand-pages',
@@ -127,7 +128,7 @@ const brandLogosCss = '''
 .brands{display:flex;flex-direction:column;justify-content:center;background:#fff;padding:var(--sp-t,48px) calc(var(--sp-r,16px) + var(--sp-rx,16px)) var(--sp-b,48px) calc(var(--sp-l,16px) + var(--sp-lx,16px))}
 .brands.fixed{height:100%;padding:var(--sp-t,0px) var(--sp-r,16px) var(--sp-b,0px) var(--sp-l,16px)}
 .brands-in{display:flex;flex-direction:column;align-items:center;min-width:0}
-.brands-t{margin:0;font:400 24px/36px var(--head);letter-spacing:2px;color:rgb(0 0 0 / .87);-webkit-text-stroke:.032em currentColor;text-align:center}
+.brands-t{margin:0;font:400 24px/36px var(--head);letter-spacing:2px;text-transform:uppercase;color:rgb(0 0 0 / .87);-webkit-text-stroke:.032em currentColor;text-align:center}
 .brand-pages{display:flex;width:100%;height:var(--logo-h);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .brand-pages::-webkit-scrollbar{display:none}
 .brand-page{flex:0 0 100%;display:flex;gap:80px;scroll-snap-align:start;min-width:0}

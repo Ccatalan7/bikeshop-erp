@@ -10,6 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 
 import '../models/website_canvas_manipulation.dart';
 import '../models/website_canvas_responsive_document.dart';
@@ -19,6 +22,7 @@ import '../models/website_responsive_authoring.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../services/website_html_draft_client.dart';
 import '../services/website_html_draft_picks.dart';
+import '../services/website_media_service.dart';
 import '../services/website_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../public_store/widgets/page_composition.dart'
@@ -29,8 +33,13 @@ import '../models/website_block_catalog.dart';
 import '../models/website_block_geometry.dart';
 import '../models/website_block_surface_style.dart';
 import '../models/website_page_composition.dart';
+import '../models/website_action.dart';
+import '../models/website_block_definition.dart';
+import '../models/website_block_type.dart';
+import '../theme/website_resolved_theme.dart';
 import 'block_action_bar.dart';
 import 'website_inline_action_editor.dart';
+import 'website_link_value_editor.dart';
 import 'website_media_picker.dart';
 import 'website_block_content_presenters.dart';
 import 'website_inline_field_binding.dart';
@@ -615,6 +624,24 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     }
     final provider = _provider;
     final target = provider?.selectedCanvasLayerTarget;
+    final picked = provider?.selectedBlockId;
+    if (target == null && event is KeyDownEvent && picked != null) {
+      final action = _blockKey(event.logicalKey);
+      if (action == null) return KeyEventResult.ignored;
+      if (action == 'delete') {
+        unawaited(confirmWebsiteBlockDelete(context, picked));
+      } else if (action == 'copy') {
+        final block = provider?.getBlock(picked);
+        copyWebsiteBlockForPaste(
+          context,
+          blockId: picked,
+          blockType: (block?['block_type'] ?? block?['type'] ?? '').toString(),
+        );
+      } else {
+        _acted(picked, action);
+      }
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent ||
         provider == null ||
         target == null ||
@@ -660,6 +687,42 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       kind,
     );
     return KeyEventResult.handled;
+  }
+
+  /// The picked block's action a key names where the editor has the keys
+  /// (the desktop app), as the page names it where it has them: Supr,
+  /// ⌘D, ⌘C, ⌘V, ⌥↑/⌥↓, ↑/↓, Esc, ⌘Z and ⇧⌘Z (Ctrl elsewhere).
+  String? _blockKey(LogicalKeyboardKey key) {
+    final keyboard = HardwareKeyboard.instance;
+    final command = keyboard.isMetaPressed || keyboard.isControlPressed;
+    final alt = keyboard.isAltPressed;
+    final shift = keyboard.isShiftPressed;
+    if (command && !alt && key == LogicalKeyboardKey.keyZ) {
+      return shift ? 'redo' : 'undo';
+    }
+    if (command && !alt && !shift) {
+      return switch (key) {
+        LogicalKeyboardKey.keyD => 'duplicate',
+        LogicalKeyboardKey.keyC => 'copy',
+        LogicalKeyboardKey.keyV => 'paste',
+        _ => null,
+      };
+    }
+    if (alt && !command && !shift) {
+      return switch (key) {
+        LogicalKeyboardKey.arrowUp => 'up',
+        LogicalKeyboardKey.arrowDown => 'down',
+        _ => null,
+      };
+    }
+    if (command || alt || shift) return null;
+    return switch (key) {
+      LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace => 'delete',
+      LogicalKeyboardKey.arrowUp => 'previous',
+      LogicalKeyboardKey.arrowDown => 'next',
+      LogicalKeyboardKey.escape => 'unpick',
+      _ => null,
+    };
   }
 
   void _layerCommand(
@@ -773,14 +836,41 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           'max': WebsitePageComposition.maximumSpacing,
           'only': only(gap.scope),
         },
+      // The Text's sides (stage 5, 2026-12-10): its «Ancho máximo» there
+      // and every size's (`null`: none), as the panel holds it.
+      if (fields.widthState case final width?)
+        'width': {
+          'value': width.value,
+          'base': width.base,
+          'default': switch (width.field.defaultValue) {
+            final num value => value.toDouble(),
+            _ => null,
+          },
+          'min': width.field.min,
+          'max': width.field.max,
+          'only': only(width.scope),
+        },
       // The canvas layer picked in the panel, marked in the page.
       if (_layerOf(provider, id) case final layer?)
         'layer': {'slide': layer.slide, 'id': layer.id},
+      // «Fondo» and «Posición» (stage 4, 2026-12-10): what the panel's own
+      // fields of this block hold, and what each offers.
+      ...websiteHtmlDraftMenus(
+        provider,
+        fields,
+        slide: fields.blockType == 'carousel'
+            ? provider.carouselSlideSelection(id, _slideCount(blocks[index]))
+            : null,
+        only: only,
+      ),
       'bar': {
         'first': index == 0,
         'last': index == blocks.length - 1,
         'visible': blocks[index]['is_visible'] != false,
         'copy': true,
+        // A section copied to paste after this one (its context menu's
+        // «Pegar», ⌘V).
+        'paste': provider.hasSectionClipboard,
       },
       'fill': css(
         roles?.selectionContainer ?? theme.colorScheme.primaryContainer,
@@ -792,6 +882,16 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       // «Agregar aquí» as the canvas paints it (`WebsiteInsertBlockAffordance`).
       'accent': css(roles?.info.accent ?? theme.colorScheme.primary),
       'onAccent': css(roles?.info.onAccent ?? theme.colorScheme.onPrimary),
+      // The editor's own controls over the page (the text's toolbar and
+      // menus, the button's card), light or dark as the editor is.
+      'surface': css(theme.colorScheme.surfaceContainerLowest),
+      'onSurface': css(theme.colorScheme.onSurface),
+      'line': css(theme.colorScheme.outlineVariant),
+      // What the page may offer (2026-12-10): the theme's styles, colors and
+      // links in the text's toolbar; a button written where it is.
+      'can': const {'styles': true, 'buttons': true, 'photos': true},
+      // What the panel calls each field, for the tag under the pointer.
+      'names': fields.fieldNames,
     };
   }
 
@@ -817,6 +917,8 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         _padding(padding);
       case final WebsiteHtmlDraftGap gap:
         _gap(gap);
+      case final WebsiteHtmlDraftWidth width:
+        _width(width);
       case WebsiteHtmlDraftScroll(:final y):
         _webScroll = y;
       case WebsiteHtmlDraftMove(:final id, :final anchor, :final side):
@@ -830,6 +932,18 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         _layerCommand(press.id, press.slide, press.layer, press.command);
       case final WebsiteHtmlDraftImage press:
         unawaited(_photo(press));
+      case final WebsiteHtmlDraftItem press:
+        final provider = _provider;
+        if (provider == null) return;
+        final written = websiteHtmlDraftItem(provider, press);
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftListed', [press.token, written.accepted]));
+      case final WebsiteHtmlDraftValue press:
+        final provider = _provider;
+        if (provider == null) return;
+        final written = websiteHtmlDraftValue(provider, press);
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftValued', [press.token, written.accepted]));
       case final WebsiteHtmlDraftLayerDrag drag:
         if (drag.step == WebsiteHtmlDraftLayerDragStep.begin) _holdKeys();
         _layerDrag(drag);
@@ -849,24 +963,17 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         if (message != null) _received(message);
       };
 
-  /// A press on the picked block's bar in the page: the same actions as the
-  /// bar on the Flutter canvas.
+  /// A press on the picked block's bar in the page, its context menu or a
+  /// key (stage 4, 2026-12-10): what asks nothing is
+  /// [websiteHtmlDraftAct]'s; copying tells where to paste, deleting asks
+  /// first and adding opens the catalog of sections, as the canvas's bar.
   void _acted(String id, String action) {
     final provider = _provider;
-    final block = provider?.getBlock(id);
+    if (provider == null || websiteHtmlDraftAct(provider, id, action)) return;
+    final block = provider.getBlock(id);
     // The bar is the picked block's: a press for any other is not one.
-    if (provider == null || block == null || provider.selectedBlockId != id) {
-      return;
-    }
+    if (block == null || provider.selectedBlockId != id) return;
     switch (action) {
-      case 'up':
-        provider.moveBlockUp(id);
-      case 'down':
-        provider.moveBlockDown(id);
-      case 'visibility':
-        provider.toggleBlockVisibility(id);
-      case 'duplicate':
-        provider.duplicateBlock(id);
       case 'copy':
         copyWebsiteBlockForPaste(
           context,
@@ -886,13 +993,141 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// The page as the editor draws it: where a button the page names is.
   final GlobalKey _pageKey = GlobalKey(debugLabel: 'editor-html-view-page');
 
-  /// A press on one of the picked block's buttons in the page: its label,
-  /// destination and look in the button's card under it
-  /// ([showWebsiteButtonCard], the canvas's action fields), written as the
-  /// canvas's action slot writes them ([WebsiteInlineFieldBinding.beginButton])
-  /// — one step of the history, guarded from when the card opens, so a
-  /// draft that changed meanwhile refuses it.
+  /// The button written where the page draws it, while it is: the page's
+  /// token, its block and the write leased when it began.
+  ({String token, String blockId, WebsiteInlineButtonWrite write})? _buttoning;
+
+  /// The editor's picker is open for the page (a button's destination, a
+  /// text's link): one at a time.
+  bool _choosingLink = false;
+
+  /// The section's buttons (`.sec-btn`), drawn at their own size: medium
+  /// unless chosen. The rest take the theme's.
+  static const _sectionButtons = {
+    WebsiteButtonFields.cta,
+    WebsiteButtonFields.ctaSecondary,
+    WebsiteButtonFields.plan,
+  };
+
+  /// A button of the picked block, written where the page draws it
+  /// (2026-12-10): its words on the button and its destination, look and
+  /// size in the page's card beside it, through the canvas's action slot
+  /// ([WebsiteInlineFieldBinding.beginButton]) — leased when it begins,
+  /// written once as one step of the history, refused if the draft changed
+  /// meanwhile. A store drawn before it asks for the editor's card instead.
   Future<void> _button(WebsiteHtmlDraftButton press) async {
+    final token = press.token;
+    switch (press.step) {
+      case null:
+        await _buttonCard(press);
+      case WebsiteHtmlDraftButtonStep.begin:
+        _beginButton(press, token!);
+      case WebsiteHtmlDraftButtonStep.pick:
+        final buttoning = _buttoning;
+        if (buttoning == null || buttoning.token != token) {
+          unawaited(_tell('vbDraftButtonPicked', [token, null, null]));
+          return;
+        }
+        final href = await _pickLink(press.href ?? '');
+        if (!mounted) return;
+        unawaited(_tell('vbDraftButtonPicked', [
+          token,
+          href,
+          href == null ? null : WebsiteLinkValueEditor.summarize(href),
+        ]));
+      case WebsiteHtmlDraftButtonStep.commit:
+        final buttoning = _buttoning;
+        _buttoning = null;
+        final action = press.action;
+        final written = buttoning != null &&
+            buttoning.token == token &&
+            buttoning.blockId == press.id &&
+            action != null &&
+            buttoning.write.commit(action);
+        unawaited(_tell('vbDraftButtoned', [token, written]));
+        if (written) _changed();
+      case WebsiteHtmlDraftButtonStep.cancel:
+        if (_buttoning?.token == token) _buttoning = null;
+      case WebsiteHtmlDraftButtonStep.unknown:
+        return;
+    }
+  }
+
+  void _beginButton(WebsiteHtmlDraftButton press, String token) {
+    _buttoning = null;
+    final provider = _provider;
+    final block = provider?.getBlock(press.id);
+    // The buttons are the picked block's: a press for another is not one.
+    final fields = provider == null ||
+            block == null ||
+            provider.selectedBlockId != press.id
+        ? null
+        : WebsiteInlineFieldBinding(
+            provider: provider,
+            blockId: press.id,
+            blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+          );
+    final write = fields?.beginButton(press.fields, press.index);
+    if (fields == null || write == null) {
+      unawaited(_tell('vbDraftButtoning', [token, null]));
+      return;
+    }
+    _buttoning = (token: token, blockId: press.id, write: write);
+    final value = write.value;
+    final themeSize = WebsiteResolvedTheme.of(context).buttonSize;
+    unawaited(_tell('vbDraftButtoning', [
+      token,
+      {
+        'label': value.label,
+        'href': value.href,
+        'variant': value.variant.storageValue,
+        'size': value.size?.storageValue,
+        // What it is drawn at without a size of its own.
+        'effectiveSize': value.size?.storageValue ??
+            (_sectionButtons.contains(press.fields)
+                ? WebsiteActionSize.medium.storageValue
+                : WebsiteActionSize.fromStorage(themeSize)?.storageValue ??
+                    WebsiteActionSize.medium.storageValue),
+        'destination': WebsiteLinkValueEditor.summarize(value.href),
+        'looks': [for (final look in press.fields.looks) look.storageValue],
+        'sizes': press.fields.size.isNotEmpty,
+        'path': fields.pathOf(
+          press.fields.collection.isEmpty
+              ? null
+              : WebsiteInlineRepeaterTarget(
+                  collectionKeys: press.fields.collection,
+                  itemIndex: press.index,
+                ),
+          press.fields.label,
+          field: 'Botón',
+        ),
+      },
+    ]));
+  }
+
+  /// The editor's link picker for the page ([WebsiteLinkValueEditor
+  /// .pickLink]: its pages, categories, products, an address), from
+  /// [current]; `null` when the operator closed it without choosing.
+  Future<String?> _pickLink(String current) async {
+    if (_choosingLink) return null;
+    _choosingLink = true;
+    try {
+      return await WebsiteLinkValueEditor.pickLink(
+        context: context,
+        initialValue: current,
+      );
+    } finally {
+      _choosingLink = false;
+    }
+  }
+
+  /// A press on one of the picked block's buttons in a page drawn before
+  /// the button was written where it is: its label, destination and look
+  /// in the button's card under it ([showWebsiteButtonCard], the canvas's
+  /// action fields), written as the canvas's action slot writes them — one
+  /// step of the history, guarded from when the card opens, so a draft
+  /// that changed meanwhile refuses it.
+  Future<void> _buttonCard(WebsiteHtmlDraftButton press) async {
     final provider = _provider;
     final block = provider?.getBlock(press.id);
     // The buttons are the picked block's: a press for another is not one.
@@ -1044,21 +1279,91 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// written as one step of the history ([WebsiteInlineFieldBinding.beginImage]).
   /// The picker's upload and the write are guarded as the canvas guards
   /// them: an editor that changed meanwhile takes neither.
+  /// A photo of the picked block worked where the page draws it: a click
+  /// alone (a store drawn before the photo session) opens the picker at
+  /// once; otherwise each step of its session, answered with its token.
+  /// Every write is one step of the history, by the transaction the panel
+  /// uses ([WebsiteInlineFieldBinding]).
   Future<void> _photo(WebsiteHtmlDraftImage press) async {
+    switch (press.step) {
+      case null:
+        await _pickPhoto(press);
+      case WebsiteHtmlDraftImageStep.begin:
+        final photo = _photoBinding(press)?.photo(press.fields, press.index);
+        unawaited(_tell('vbDraftImaging', [
+          press.token,
+          if (photo == null)
+            null
+          else
+            {
+              'url': photo.url,
+              'alt': photo.alt,
+              'framed': photo.framed,
+              'path': [photo.label],
+            },
+        ]));
+      case WebsiteHtmlDraftImageStep.pick:
+        final url = await _pickPhoto(press);
+        if (!mounted) return;
+        unawaited(_tell('vbDraftImagePicked', [press.token, url]));
+      case WebsiteHtmlDraftImageStep.focal:
+        final focal = press.focal!;
+        final written = _photoBinding(press)?.commitImageFocal(
+              press.fields,
+              press.index,
+              focal.x,
+              focal.y,
+            ) ??
+            WebsiteInlineMutationResult.rejected;
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftImaged', [press.token, written.accepted]));
+      case WebsiteHtmlDraftImageStep.alt:
+        final written = _photoBinding(press)?.commitImageAlt(
+              press.fields,
+              press.index,
+              press.alt!,
+            ) ??
+            WebsiteInlineMutationResult.rejected;
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftImaged', [press.token, written.accepted]));
+      case WebsiteHtmlDraftImageStep.file:
+        final url = await _pickPhoto(press, file: press.file);
+        if (!mounted) return;
+        unawaited(_tell('vbDraftImagePicked', [press.token, url]));
+      case WebsiteHtmlDraftImageStep.end:
+      case WebsiteHtmlDraftImageStep.unknown:
+        break;
+    }
+  }
+
+  /// The picked block's fields, for a photo of it; `null` when the block
+  /// is not there or not the one picked.
+  WebsiteInlineFieldBinding? _photoBinding(WebsiteHtmlDraftImage press) {
     final provider = _provider;
     final block = provider?.getBlock(press.id);
-    if (_buttonOpen ||
-        provider == null ||
+    if (provider == null ||
         block == null ||
         provider.selectedBlockId != press.id) {
-      return;
+      return null;
     }
-    final write = WebsiteInlineFieldBinding(
+    return WebsiteInlineFieldBinding(
       provider: provider,
       blockId: press.id,
       blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
-    ).beginImage(press.fields, press.index);
-    if (write == null) return;
+    );
+  }
+
+  /// Replaces the photo with one chosen in the editor's picker, or with
+  /// [file] (dropped on it), uploaded and prepared as the picker's own
+  /// upload does. The address written, or `null` when nothing was.
+  Future<String?> _pickPhoto(
+    WebsiteHtmlDraftImage press, {
+    WebsiteHtmlDraftImageFile? file,
+  }) async {
+    final provider = _provider;
+    if (_buttonOpen || provider == null) return null;
+    final write = _photoBinding(press)?.beginImage(press.fields, press.index);
+    if (write == null) return null;
     final guard = WebsiteAsyncFieldBinding.pageBlock(
       provider: provider,
       target: WebsiteAsyncFieldTarget.block(
@@ -1073,27 +1378,46 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     );
     final arm = guard.capture();
     final remoteArm = guard.capture();
-    if (arm == null || remoteArm == null) return;
+    if (arm == null || remoteArm == null) return null;
+    final authority = websiteRemoteAuthorityResolver(
+      openingBinding: guard,
+      remoteArm: remoteArm,
+      liveBinding: () => mounted ? guard : null,
+      isMounted: () => mounted,
+      operation: 'subir una imagen del sitio web',
+    );
     _buttonOpen = true;
     try {
-      final chosen = await showWebsiteMediaPicker(
-        context: context,
-        currentUrl: write.url.isEmpty ? null : write.url,
-        remoteWriteAuthority: websiteRemoteAuthorityResolver(
-          openingBinding: guard,
-          remoteArm: remoteArm,
-          liveBinding: () => mounted ? guard : null,
-          isMounted: () => mounted,
-          operation: 'subir una imagen del sitio web',
-        ),
-      );
+      String? chosen;
+      if (file == null) {
+        chosen = (await showWebsiteMediaPicker(
+          context: context,
+          currentUrl: write.url.isEmpty ? null : write.url,
+          remoteWriteAuthority: authority,
+        ))
+            ?.publicUrl;
+      } else {
+        final remote = authority?.call();
+        if (authority != null && remote == null) return null;
+        final asset = await WebsiteMediaService().uploadImage(
+          bytes: file.bytes,
+          fileName: file.name,
+          tenantId: remote?.tenantId,
+          writeGuard: remote?.claimForWrite(),
+        );
+        remote?.ensureCurrent();
+        chosen = asset.publicUrl;
+      }
       final written = guard.commit(
         arm,
         () => chosen == null
             ? WebsiteInlineMutationResult.unchanged
-            : write.commit(chosen.publicUrl),
+            : write.commit(chosen),
       );
       if (mounted && written.changed) _changed();
+      return written.accepted ? chosen : null;
+    } catch (_) {
+      return null;
     } finally {
       _buttonOpen = false;
     }
@@ -1226,6 +1550,14 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           edit.token,
           // The toolbar starts from the formatting the text has.
           writing?.write.formatting,
+          // Where it is, as the panel names it.
+          writing?.where,
+          // Where its link goes, as the picker names it.
+          switch (writing?.write.formatting?['linkUrl']) {
+            final String href when href.trim().isNotEmpty =>
+              WebsiteLinkValueEditor.summarize(href),
+            _ => null,
+          },
         ]));
       case WebsiteHtmlDraftEditStep.commit:
         final writing = _writing;
@@ -1248,7 +1580,31 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       case WebsiteHtmlDraftEditStep.cancel:
         if (_writing?.token == edit.token) _stopWriting();
         _changed();
+      case WebsiteHtmlDraftEditStep.link:
+        // The link of the text being written, chosen in the editor's
+        // picker; the writing goes on meanwhile.
+        unawaited(_textLink(edit));
     }
+  }
+
+  Future<void> _textLink(WebsiteHtmlDraftEdit edit) async {
+    final writing = _writing;
+    if (writing == null ||
+        writing.token != edit.token ||
+        writing.blockId != edit.id) {
+      unawaited(_tell('vbDraftLinked', [edit.token, null]));
+      return;
+    }
+    final current = edit.formatting?['linkUrl'];
+    final href = await _pickLink(current is String ? current : '');
+    if (!mounted) return;
+    unawaited(_tell('vbDraftLinked', [
+      edit.token,
+      href,
+      href == null || href.trim().isEmpty
+          ? null
+          : WebsiteLinkValueEditor.summarize(href),
+    ]));
   }
 
   _Writing? _beginWriting(
@@ -1278,12 +1634,19 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       field.keys,
     );
     if (write == null) return null;
+    final item = field.collectionKeys.isEmpty
+        ? null
+        : WebsiteInlineRepeaterTarget(
+            collectionKeys: field.collectionKeys,
+            itemIndex: field.index,
+          );
     return _Writing(
       blockId: edit.id,
       field: field.spec,
       token: edit.token,
       path: path,
       write: write,
+      where: fields.pathOf(item, field.keys),
     );
   }
 
@@ -1390,6 +1753,30 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         final lease = fields.beginGap();
         return lease != null && fields.commitGap(lease, null);
       },
+    );
+  }
+
+  /// The picked Text's sides dragged in the page, both at once, through the
+  /// panel's own field (`WebsiteInlineFieldBinding.beginWidth`): leased when
+  /// the drag starts, written once when it ends, as one step of the
+  /// history; a double click takes it back one level (`resetWidth`). The
+  /// page puts the text back as it was if the write is refused
+  /// (`vbDraftSized`).
+  void _width(WebsiteHtmlDraftWidth message) {
+    final provider = _provider;
+    final block = provider?.getBlock(message.id);
+    if (provider == null || block == null) return;
+    final fields = WebsiteInlineFieldBinding(
+      provider: provider,
+      blockId: message.id,
+      blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+    );
+    _drag(
+      message.id,
+      message.step,
+      begin: fields.beginWidth,
+      commit: (lease) => fields.commitWidth(lease, message.value!),
+      reset: fields.resetWidth,
     );
   }
 
@@ -1835,6 +2222,7 @@ class _Writing {
     required this.token,
     required this.path,
     required this.write,
+    this.where = const [],
   });
 
   final String blockId;
@@ -1842,4 +2230,255 @@ class _Writing {
   final String? token;
   final String path;
   final WebsiteInlineTextWrite write;
+
+  /// Where the text is, as the panel names it (its item, its field).
+  final List<String> where;
+}
+
+/// What a key or the page's context menu does to the picked block without
+/// asking anything (stage 4, 2026-12-10): move it, show or hide it,
+/// duplicate it, paste the copied section after it, pick the one above or
+/// below, let it go; and undo or redo, whatever is picked. `false` for an
+/// action that is none of these, or a block that is not the one picked.
+bool websiteHtmlDraftAct(
+  WebsiteEditModeProvider provider,
+  String id,
+  String action,
+) {
+  if (action == 'undo' || action == 'redo') {
+    if (action == 'undo' && provider.canUndo) provider.undo();
+    if (action == 'redo' && provider.canRedo) provider.redo();
+    return true;
+  }
+  if (provider.getBlock(id) == null || provider.selectedBlockId != id) {
+    return false;
+  }
+  switch (action) {
+    case 'up':
+      provider.moveBlockUp(id);
+    case 'down':
+      provider.moveBlockDown(id);
+    case 'visibility':
+      provider.toggleBlockVisibility(id);
+    case 'duplicate':
+      provider.duplicateBlock(id);
+    case 'paste':
+      provider.pasteSectionFromClipboard(afterBlockId: id);
+    case 'previous' || 'next':
+      final blocks = provider.blocks;
+      final at =
+          blocks.indexWhere((b) => b['id'] == id) + (action == 'next' ? 1 : -1);
+      if (at >= 0 && at < blocks.length) {
+        provider.selectBlock(blocks[at]['id']?.toString());
+      }
+    case 'unpick':
+      provider.selectBlock(null);
+    default:
+      return false;
+  }
+  return true;
+}
+
+/// A choice of the picked block's «Fondo» or «Posición» menus on the page
+/// (stage 4, 2026-12-10), written by the panel's own fields as one step of
+/// the history: a section's tone (`tone`); a layer's opacity
+/// (`overlayOpacity`, turning on `showOverlay` where the schema has it, of
+/// the slide named for a carousel); where a hero's words sit (`alignment`
+/// and `verticalAlignment` together). Rejected for a block that is not the
+/// one picked or a value its schema does not allow.
+WebsiteInlineMutationResult websiteHtmlDraftValue(
+  WebsiteEditModeProvider provider,
+  WebsiteHtmlDraftValue press,
+) {
+  const rejected = WebsiteInlineMutationResult.rejected;
+  final block = provider.getBlock(press.id);
+  if (block == null || provider.selectedBlockId != press.id) return rejected;
+  final fields = WebsiteInlineFieldBinding(
+    provider: provider,
+    blockId: press.id,
+    blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+  );
+  final item = press.list == null || press.index == null
+      ? null
+      : WebsiteInlineRepeaterTarget(
+          collectionKeys: [press.list!],
+          itemIndex: press.index!,
+        );
+  final value = press.value;
+  switch (press.field) {
+    case WebsiteHtmlDraftValueField.tone:
+      if (item != null) return rejected;
+      return fields.commitFields({'tone': value});
+    case WebsiteHtmlDraftValueField.veil:
+      return fields.commitFields({
+        'overlayOpacity': value,
+        if (fields.schemaFieldFor(item, ['showOverlay']) != null)
+          'showOverlay': true,
+      }, item: item);
+    case WebsiteHtmlDraftValueField.position:
+      if (item != null || value is! String) return rejected;
+      final parts = value.split('-');
+      if (parts.length != 2) return rejected;
+      return fields.commitFields({
+        'verticalAlignment': parts[0],
+        'alignment': parts[1],
+      });
+  }
+}
+
+/// What the picked block's «Fondo» and «Posición» menus offer, from the
+/// panel's own fields as the block is drawn: the section tones with their
+/// colors in this theme (`tone`), its photo and its layer (`overlayOpacity`
+/// of the block, or of the carousel's [slide]) and where a hero's words sit.
+/// Empty for a block with neither.
+Map<String, Object?> websiteHtmlDraftMenus(
+  WebsiteEditModeProvider provider,
+  WebsiteInlineFieldBinding fields, {
+  int? slide,
+  String? Function(WebsiteWriteScope? scope)? only,
+}) {
+  final type = fields.registeredType;
+  if (type == null) return const {};
+  final tone = fields.fieldState('tone');
+  final item = slide == null
+      ? null
+      : WebsiteInlineRepeaterTarget(
+          collectionKeys: const ['slides'],
+          itemIndex: slide,
+        );
+  final veil = fields.fieldState('overlayOpacity', item: item);
+  final photo = switch (type) {
+    WebsiteBlockType.hero => WebsiteImageFields.hero.spec(0),
+    WebsiteBlockType.cta => WebsiteImageFields.cta.spec(0),
+    WebsiteBlockType.videoBanner => WebsiteImageFields.video.spec(0),
+    WebsiteBlockType.carousel when slide != null =>
+      WebsiteImageFields.slide.spec(slide),
+    _ => null,
+  };
+  final x = fields.fieldState('alignment');
+  final y = fields.fieldState('verticalAlignment');
+  final roles = WebsiteThemeRoles.resolve(
+    (key) => provider.getEffectiveThemeSetting(key, ''),
+  );
+  final fondo = <String, Object?>{
+    if (tone != null)
+      'tones': [
+        for (final option in tone.field.options)
+          {
+            'value': option.value,
+            'label': option.label,
+            'color': WebsiteSectionPalette.resolve(
+              tone: WebsiteSectionTone.fromStorage(
+                option.value,
+                fallback: WebsiteSectionTone.light,
+              ),
+              primary: roles.primary,
+              accent: roles.accent,
+              background: roles.background,
+              onSurface: roles.onSurface,
+            ).surface.css,
+          },
+      ],
+    if (tone != null) 'tone': tone.value,
+    if (veil != null)
+      'veil': {
+        'value': switch (veil.value) {
+          final num value when value.isFinite => value.clamp(0, 1).toDouble(),
+          _ => 0.0,
+        },
+        // A layer turned off is no layer at all.
+        if (fields.fieldState('showOverlay', item: item)?.value == false)
+          'off': true,
+        'step': veil.field.step?.toDouble() ?? 0.05,
+        if (item != null) 'item': 'slides#$slide',
+        'only': only?.call(veil.scope),
+      },
+    if (photo != null) 'photo': photo,
+  };
+  return {
+    if (fondo.isNotEmpty) 'fondo': fondo,
+    if (x != null && y != null)
+      'position': {
+        'x': x.value,
+        'y': y.value,
+        'only': only?.call(x.scope),
+      },
+  };
+}
+
+/// A card of the picked block's list worked where the page draws it (stage
+/// 4, 2026-12-10): moved before or after another, duplicated, deleted, or a
+/// new one added after it, by the collection commands of the panel's list
+/// ([WebsiteEditModeProvider.commitRepeaterMutation]): one step of the
+/// history each, within the list's limits, a new card with its schema's
+/// defaults. Rejected for a block that is not the one picked, a list its
+/// schema does not have, or an item that is not there.
+WebsiteRepeaterMutationResult websiteHtmlDraftItem(
+  WebsiteEditModeProvider provider,
+  WebsiteHtmlDraftItem press,
+) {
+  const rejected = WebsiteRepeaterMutationResult.rejected;
+  final block = provider.getBlock(press.id);
+  final raw = block?['block_data'];
+  if (block == null || raw is! Map || provider.selectedBlockId != press.id) {
+    return rejected;
+  }
+  final field = WebsiteInlineFieldBinding(
+    provider: provider,
+    blockId: press.id,
+    blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+  ).schemaFieldFor(null, [press.list]);
+  if (field == null || field.type != WebsiteBlockFieldType.repeater) {
+    return rejected;
+  }
+  final keys = [field.key, ...field.migrationAliases];
+  final target = WebsiteRepeaterCollectionTarget(
+    blockId: press.id,
+    collectionKeys: keys,
+    minItems: field.minItems,
+    maxItems: field.maxItems,
+  );
+  List<dynamic>? stored;
+  for (final key in keys) {
+    if (raw[key] case final List<dynamic> list) {
+      stored = list;
+      break;
+    }
+  }
+  WebsiteRepeaterItemRef? ref(int? index) {
+    final list = stored;
+    if (list == null || index == null || index < 0 || index >= list.length) {
+      return null;
+    }
+    final item = list[index];
+    return item is Map
+        ? target.itemRef(Map<String, dynamic>.from(item), index)
+        : null;
+  }
+
+  final source = ref(press.index);
+  if (source == null) return rejected;
+  final anchor = ref(press.to);
+  final WebsiteRepeaterCommand? command = switch (press.action) {
+    WebsiteHtmlDraftItemAction.move => anchor == null
+        ? null
+        : WebsiteRepeaterMoveItem(
+            source: source,
+            anchor: anchor,
+            placement: press.before == true
+                ? WebsiteRepeaterMovePlacement.before
+                : WebsiteRepeaterMovePlacement.after,
+          ),
+    WebsiteHtmlDraftItemAction.duplicate =>
+      WebsiteRepeaterDuplicateItem(source),
+    WebsiteHtmlDraftItemAction.delete => WebsiteRepeaterDeleteItem(source),
+    WebsiteHtmlDraftItemAction.add => WebsiteRepeaterAddItem(
+        {for (final item in field.itemFields) item.key: item.defaultValue},
+        after: source,
+      ),
+  };
+  final lease =
+      command == null ? null : provider.captureRepeaterMutationLease(target);
+  if (command == null || lease == null) return rejected;
+  return provider.commitRepeaterMutation(lease, command).result;
 }

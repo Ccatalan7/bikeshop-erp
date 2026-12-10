@@ -224,6 +224,7 @@ class _Plan extends StatelessWidget {
       labelKeys: WebsiteButtonFields.plan.label,
       hrefKeys: WebsiteButtonFields.plan.href,
       variantKeys: WebsiteButtonFields.plan.variant,
+      sizeKeys: WebsiteButtonFields.plan.size,
       defaultLabel: '',
     );
     final href = action?.href.trim() ?? '';

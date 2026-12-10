@@ -2,6 +2,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
 import 'block_composition.dart';
@@ -97,6 +98,7 @@ class VideoBannerView extends StatelessComponent {
             attributes: {
               'style':
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
+              ...context.editImage(WebsiteImageFields.video),
             },
           ),
         div(
@@ -105,6 +107,10 @@ class VideoBannerView extends StatelessComponent {
             'style':
                 'background:linear-gradient(${black.withAlpha(opacity * 0.3).css},'
                 '${black.withAlpha(opacity).css})',
+            ...context.editVeil(
+              'background:linear-gradient(${black.cssWithAlpha('{0.3}')},'
+              '${black.cssWithAlpha('{1}')})',
+            ),
           },
           const [],
         ),
@@ -116,6 +122,7 @@ class VideoBannerView extends StatelessComponent {
                 ...context.editText(const ['title']),
                 ...formattedStyle(
                   data['titleFormatting'],
+                  context: context,
                   family: context.theme.headingFont,
                   weight: 700,
                   fallback: 'var(--head)',
@@ -123,7 +130,7 @@ class VideoBannerView extends StatelessComponent {
                   lineHeight: 46 / 40,
                 ),
               },
-              [.text(title)],
+              [formattedWords(context, title, data['titleFormatting'])],
             ),
           if (subtitle.isNotEmpty)
             p(
@@ -132,6 +139,7 @@ class VideoBannerView extends StatelessComponent {
                 ...context.editText(const ['subtitle']),
                 ...formattedStyle(
                   data['subtitleFormatting'],
+                  context: context,
                   family: context.theme.bodyFont,
                   weight: 600,
                   fallback: 'var(--body)',
@@ -139,12 +147,19 @@ class VideoBannerView extends StatelessComponent {
                   lineHeight: 23 / 18,
                 ),
               },
-              [.text(subtitle)],
+              [formattedWords(context, subtitle, data['subtitleFormatting'])],
             ),
           if (action != null && href != null)
             a(
-              classes: 'w-btn on-dark ${action.variant.storageValue}',
+              classes: [
+                'w-btn on-dark ${action.variant.storageValue}',
+                ?action.size?.cssClass,
+              ].join(' '),
               href: href,
+              attributes: context.editButton(
+                WebsiteButtonFields.video,
+                looks: websiteButtonLooks,
+              ),
               [.text(action.label)],
             ),
         ]),

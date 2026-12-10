@@ -13,7 +13,16 @@ void main() {
   });
 
   test('a spec the editor does not know names no photo', () {
-    for (final spec in ['', 'hero', 'about#1', 'gallery', 'team#x', 'Team#1']) {
+    for (final spec in [
+      '',
+      'portada',
+      'about#1',
+      'hero#1',
+      'gallery',
+      'slide',
+      'team#x',
+      'Team#1',
+    ]) {
       expect(WebsiteImageFields.parse(spec), isNull, reason: spec);
     }
   });

@@ -68,6 +68,7 @@ Component _slot(
   String classes,
   String text,
   Object? formatting, {
+  required BlockRenderContext context,
   required String family,
   required int weight,
   required String fallback,
@@ -79,9 +80,21 @@ Component _slot(
   tag,
   classes: classes,
   text: text,
-  attributes: attributes,
+  href: context.linkOf(formatting),
+  attributes: {
+    ...attributes,
+    ...context.formatHint(
+      family: family,
+      weight: weight,
+      fallback: fallback,
+      fontSize: fontSize,
+      lineHeight: lineHeight,
+      responsiveSize: responsiveSize,
+    ),
+  },
   style: textFormattingCss(
     _map(formatting),
+    theme: context.theme,
     family: family,
     weight: weight,
     fallback: fallback,
@@ -115,6 +128,7 @@ class FeaturesBlockView extends StatelessComponent {
           'ft-t',
           title,
           data['titleFormatting'],
+          context: context,
           family: theme.headingFont,
           weight: 700,
           fallback: 'var(--head)',
@@ -138,73 +152,32 @@ class FeaturesBlockView extends StatelessComponent {
     WebsiteThemeRoles theme,
   ) {
     final description = (item['description'] ?? '').toString();
-    return div(classes: 'ft-card', [
-      RawText(
-        materialIcon(
-          websiteBlockIcon(item['icon']?.toString()),
-          size: 48,
-          classes: 'ft-ic',
-        ),
+    return div(
+      classes: 'ft-card',
+      attributes: context.editItem(
+        const ['features', 'items'],
+        index,
+        name: (item['title'] ?? '').toString(),
       ),
-      _slot(
-        'h3',
-        'ft-ct',
-        (item['title'] ?? '').toString(),
-        item['titleFormatting'],
-        family: theme.headingFont,
-        weight: 600,
-        fallback: 'var(--head)',
-        fontSize: 18,
-        lineHeight: 28 / 22,
-        attributes: context.editText(
-          const ['title'],
-          collection: const ['features', 'items'],
-          index: index,
-        ),
-      ),
-      if (description.trim().isNotEmpty)
-        _slot(
-          'p',
-          'ft-cd',
-          description,
-          item['descriptionFormatting'],
-          family: theme.bodyFont,
-          weight: 400,
-          fallback: 'var(--body)',
-          fontSize: theme.bodySize,
-          lineHeight: 1.5,
-          attributes: context.editText(
-            const ['description'],
-            collection: const ['features', 'items'],
-            index: index,
+      [
+        RawText(
+          materialIcon(
+            websiteBlockIcon(item['icon']?.toString()),
+            size: 48,
+            classes: 'ft-ic',
           ),
         ),
-    ]);
-  }
-
-  Component _listItem(
-    Map<String, dynamic> item,
-    int index,
-    WebsiteThemeRoles theme,
-  ) {
-    final description = (item['description'] ?? '').toString();
-    return div(classes: 'ft-row', [
-      span(classes: 'ft-dot', [
-        RawText(
-          materialIcon(websiteBlockIcon(item['icon']?.toString()), size: 28),
-        ),
-      ]),
-      div(classes: 'ft-rtx', [
         _slot(
           'h3',
-          'ft-rt',
+          'ft-ct',
           (item['title'] ?? '').toString(),
           item['titleFormatting'],
+          context: context,
           family: theme.headingFont,
-          weight: 700,
+          weight: 600,
           fallback: 'var(--head)',
           fontSize: 18,
-          lineHeight: 1.5,
+          lineHeight: 28 / 22,
           attributes: context.editText(
             const ['title'],
             collection: const ['features', 'items'],
@@ -214,13 +187,14 @@ class FeaturesBlockView extends StatelessComponent {
         if (description.trim().isNotEmpty)
           _slot(
             'p',
-            'ft-rd',
+            'ft-cd',
             description,
             item['descriptionFormatting'],
+            context: context,
             family: theme.bodyFont,
             weight: 400,
             fallback: 'var(--body)',
-            fontSize: 15,
+            fontSize: theme.bodySize,
             lineHeight: 1.5,
             attributes: context.editText(
               const ['description'],
@@ -228,8 +202,68 @@ class FeaturesBlockView extends StatelessComponent {
               index: index,
             ),
           ),
-      ]),
-    ]);
+      ],
+    );
+  }
+
+  Component _listItem(
+    Map<String, dynamic> item,
+    int index,
+    WebsiteThemeRoles theme,
+  ) {
+    final description = (item['description'] ?? '').toString();
+    return div(
+      classes: 'ft-row',
+      attributes: context.editItem(
+        const ['features', 'items'],
+        index,
+        name: (item['title'] ?? '').toString(),
+      ),
+      [
+        span(classes: 'ft-dot', [
+          RawText(
+            materialIcon(websiteBlockIcon(item['icon']?.toString()), size: 28),
+          ),
+        ]),
+        div(classes: 'ft-rtx', [
+          _slot(
+            'h3',
+            'ft-rt',
+            (item['title'] ?? '').toString(),
+            item['titleFormatting'],
+            context: context,
+            family: theme.headingFont,
+            weight: 700,
+            fallback: 'var(--head)',
+            fontSize: 18,
+            lineHeight: 1.5,
+            attributes: context.editText(
+              const ['title'],
+              collection: const ['features', 'items'],
+              index: index,
+            ),
+          ),
+          if (description.trim().isNotEmpty)
+            _slot(
+              'p',
+              'ft-rd',
+              description,
+              item['descriptionFormatting'],
+              context: context,
+              family: theme.bodyFont,
+              weight: 400,
+              fallback: 'var(--body)',
+              fontSize: 15,
+              lineHeight: 1.5,
+              attributes: context.editText(
+                const ['description'],
+                collection: const ['features', 'items'],
+                index: index,
+              ),
+            ),
+        ]),
+      ],
+    );
   }
 }
 
@@ -258,6 +292,7 @@ class AboutBlockView extends StatelessComponent {
         'ab-t',
         title,
         data['titleFormatting'],
+        context: context,
         family: theme.headingFont,
         weight: 700,
         fallback: 'var(--head)',
@@ -271,6 +306,7 @@ class AboutBlockView extends StatelessComponent {
         'ab-c',
         content,
         data['contentFormatting'] ?? data['descriptionFormatting'],
+        context: context,
         family: theme.bodyFont,
         weight: 400,
         fallback: 'var(--body)',

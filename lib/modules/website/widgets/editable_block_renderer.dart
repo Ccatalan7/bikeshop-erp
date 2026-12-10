@@ -788,7 +788,7 @@ class _EditableBlockWrapperState extends State<_EditableBlockWrapper> {
           toolbarPreset: slot.toolbarPreset,
           allowWidthResize: slot.widthKeys.isNotEmpty,
           editorPadding: EdgeInsets.zero,
-          displayTransform: slot.displayTransform,
+          displayTransform: slot.shownTransform,
           onSessionStart: () {
             final target = fields.targetFor(slot.repeaterTarget, properties);
             return target == null

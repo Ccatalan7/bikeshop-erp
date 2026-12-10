@@ -4,12 +4,14 @@ import 'package:vinabike_erp/modules/website/models/website_action.dart';
 import 'package:vinabike_erp/modules/website/models/website_block_surface_style.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_action_button.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_content_presenters.dart';
+import 'package:vinabike_erp/modules/website/widgets/website_block_header_inset.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_hero_block_content.dart';
 
 Widget _host({
   required double width,
   required double viewportHeight,
   required Map<String, dynamic> data,
+  double headerInset = 0,
   bool previewMode = false,
   void Function(String route)? onNavigate,
   bool Function(String href)? isNavigationEligible,
@@ -23,18 +25,21 @@ Widget _host({
           alignment: Alignment.topLeft,
           child: SizedBox(
             width: width,
-            child: WebsiteHeroBlockContent(
-              data: data,
-              surfaceStyle: WebsiteBlockSurfaceStyle.forLogicalWidth(
+            child: WebsiteBlockHeaderInset(
+              inset: headerInset,
+              child: WebsiteHeroBlockContent(
                 data: data,
-                logicalWidth: width,
+                surfaceStyle: WebsiteBlockSurfaceStyle.forLogicalWidth(
+                  data: data,
+                  logicalWidth: width,
+                ),
+                primaryColor: const Color(0xFF143D59),
+                accentColor: const Color(0xFFF4B41A),
+                previewMode: previewMode,
+                onNavigate: onNavigate,
+                isNavigationEligible: isNavigationEligible,
+                presenters: presenters,
               ),
-              primaryColor: const Color(0xFF143D59),
-              accentColor: const Color(0xFFF4B41A),
-              previewMode: previewMode,
-              onNavigate: onNavigate,
-              isNavigationEligible: isNavigationEligible,
-              presenters: presenters,
             ),
           ),
         ),
@@ -48,6 +53,7 @@ Future<void> _pumpHero(
   required double width,
   required double viewportHeight,
   required Map<String, dynamic> data,
+  double headerInset = 0,
   bool previewMode = false,
   void Function(String route)? onNavigate,
   bool Function(String href)? isNavigationEligible,
@@ -60,6 +66,7 @@ Future<void> _pumpHero(
       width: width,
       viewportHeight: viewportHeight,
       data: data,
+      headerInset: headerInset,
       previewMode: previewMode,
       onNavigate: onNavigate,
       isNavigationEligible: isNavigationEligible,
@@ -70,6 +77,50 @@ Future<void> _pumpHero(
 }
 
 void main() {
+  testWidgets(
+      'its words at the top or the bottom of the photo keep their inset, '
+      'and clear a header floating over them (2026-12-10)', (tester) async {
+    Rect title() => tester.getRect(find.text('TALLER VIÑABIKE'));
+    Rect root() => tester.getRect(find.byKey(WebsiteHeroBlockContent.rootKey));
+    await _pumpHero(
+      tester,
+      width: 1200,
+      viewportHeight: 900,
+      data: const <String, dynamic>{
+        'title': 'Taller Viñabike',
+        'alignment': 'left',
+        'verticalAlignment': 'top',
+      },
+    );
+    expect(title().top - root().top, closeTo(64, 0.5));
+    expect(title().left - root().left, closeTo(24, 0.5));
+
+    await _pumpHero(
+      tester,
+      width: 1200,
+      viewportHeight: 900,
+      headerInset: 56,
+      data: const <String, dynamic>{
+        'title': 'Taller Viñabike',
+        'verticalAlignment': 'top',
+      },
+    );
+    expect(title().top - root().top, closeTo(64 + 56, 0.5));
+
+    await _pumpHero(
+      tester,
+      width: 390,
+      viewportHeight: 900,
+      headerInset: 56,
+      data: const <String, dynamic>{
+        'title': 'Taller Viñabike',
+        'verticalAlignment': 'bottom',
+      },
+    );
+    // At the bottom the header is not in the way.
+    expect(root().bottom - title().bottom, closeTo(40, 0.5));
+  });
+
   testWidgets('keeps canonical desktop/mobile geometry and content alignment',
       (tester) async {
     await _pumpHero(

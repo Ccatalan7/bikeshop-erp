@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 
@@ -21,7 +24,10 @@ const websiteHtmlDraftHandlerNames = <String>[
   'vbDraftLayerDrag',
   'vbDraftPadding',
   'vbDraftGap',
+  'vbDraftWidth',
   'vbDraftScroll',
+  'vbDraftItem',
+  'vbDraftValue',
 ];
 
 /// What the page of the editor's «Vista HTML» tells the editor: through the
@@ -68,6 +74,9 @@ sealed class WebsiteHtmlDraftMessage {
           'type': 'vb-draft-image',
           'id': at(0),
           'image': at(1),
+          'phase': at(2),
+          'token': at(3),
+          'value': at(4),
         },
       'vbDraftLayer' => {
           'type': 'vb-draft-layer',
@@ -87,6 +96,9 @@ sealed class WebsiteHtmlDraftMessage {
           'id': at(0),
           'button': at(1),
           'where': at(2),
+          'phase': at(3),
+          'token': at(4),
+          'value': at(5),
         },
       'vbDraftMove' => {
           'type': 'vb-draft-move',
@@ -113,7 +125,29 @@ sealed class WebsiteHtmlDraftMessage {
           'phase': at(1),
           'value': at(2),
         },
+      'vbDraftWidth' => {
+          'type': 'vb-draft-width',
+          'id': at(0),
+          'phase': at(1),
+          'value': at(2),
+        },
       'vbDraftScroll' => {'type': 'vb-draft-scroll', 'y': at(0)},
+      'vbDraftItem' => {
+          'type': 'vb-draft-item',
+          'id': at(0),
+          'item': at(1),
+          'action': at(2),
+          'token': at(3),
+          'to': at(4),
+        },
+      'vbDraftValue' => {
+          'type': 'vb-draft-value',
+          'id': at(0),
+          'field': at(1),
+          'value': at(2),
+          'token': at(3),
+          'item': at(4),
+        },
       _ => const <String, Object?>{},
     });
   }
@@ -146,6 +180,7 @@ sealed class WebsiteHtmlDraftMessage {
           'begin' => WebsiteHtmlDraftEditStep.begin,
           'commit' => WebsiteHtmlDraftEditStep.commit,
           'cancel' => WebsiteHtmlDraftEditStep.cancel,
+          'link' => WebsiteHtmlDraftEditStep.link,
           _ => null,
         };
         final written = data['text'] is String ? data['text'] as String : null;
@@ -162,13 +197,17 @@ sealed class WebsiteHtmlDraftMessage {
           return null;
         }
         // What the page's toolbar changed: a few keys, each a value or
-        // null; the editor applies them to the formatting it keeps.
+        // null; the editor applies them to the formatting it keeps (and
+        // checks each, `WebsiteInlineTextWrite.acceptsFormattingChanges`).
         final rawFormatting = data['formatting'];
         final formatting = rawFormatting is Map
             ? <String, Object?>{
                 for (final MapEntry(:key, :value) in rawFormatting.entries)
                   if (key is String &&
-                      (value == null || value is bool || value is num))
+                      (value == null ||
+                          value is bool ||
+                          value is num ||
+                          (value is String && value.length <= 2048)))
                     key: value,
               }
             : null;
@@ -265,13 +304,169 @@ sealed class WebsiteHtmlDraftMessage {
           mode: mode,
           values: values,
         );
+      case 'vb-draft-item':
+        // A card of the picked block's list (`categories#2`: its list and
+        // where it is stored) and what is done to it.
+        final spec = text('item');
+        final hash = spec == null || spec.length > 60 ? -1 : spec.indexOf('#');
+        if (id == null || hash <= 0) return null;
+        final list = spec!.substring(0, hash);
+        final index = int.tryParse(spec.substring(hash + 1));
+        if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,39}$').hasMatch(list) ||
+            index == null ||
+            index < 0 ||
+            index > 9999) {
+          return null;
+        }
+        final itemAction = switch (data['action']) {
+          'move' => WebsiteHtmlDraftItemAction.move,
+          'duplicate' => WebsiteHtmlDraftItemAction.duplicate,
+          'delete' => WebsiteHtmlDraftItemAction.delete,
+          'add' => WebsiteHtmlDraftItemAction.add,
+          _ => null,
+        };
+        final itemToken = text('token');
+        if (itemAction == null ||
+            itemToken == null ||
+            itemToken.length > 64 ||
+            !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(itemToken)) {
+          return null;
+        }
+        int? toIndex;
+        bool? before;
+        if (itemAction == WebsiteHtmlDraftItemAction.move) {
+          final to = data['to'];
+          final at = to is Map ? to['index'] : null;
+          final side = to is Map ? to['side'] : null;
+          if (at is! num ||
+              !at.isFinite ||
+              at != at.roundToDouble() ||
+              at < 0 ||
+              at > 9999 ||
+              (side != 'before' && side != 'after')) {
+            return null;
+          }
+          toIndex = at.toInt();
+          before = side == 'before';
+        }
+        return WebsiteHtmlDraftItem(
+          id,
+          list,
+          index,
+          itemAction,
+          itemToken,
+          to: toIndex,
+          before: before,
+        );
+      case 'vb-draft-value':
+        // A choice of the picked block's «Fondo» or «Posición» menus: its
+        // section tone, its layer's opacity (of a slide: `slides#2`) or
+        // where its words sit (`top-left`).
+        final valueField = switch (data['field']) {
+          'tone' => WebsiteHtmlDraftValueField.tone,
+          'veil' => WebsiteHtmlDraftValueField.veil,
+          'position' => WebsiteHtmlDraftValueField.position,
+          _ => null,
+        };
+        final valueToken = text('token');
+        final raw = data['value'];
+        final Object? value = switch (valueField) {
+          WebsiteHtmlDraftValueField.veil
+              when raw is num && raw.isFinite && raw >= 0 && raw <= 1 =>
+            raw.toDouble(),
+          WebsiteHtmlDraftValueField.tone ||
+          WebsiteHtmlDraftValueField.position
+              when raw is String &&
+                  RegExp(r'^[a-z]{1,12}(-[a-z]{1,12})?$').hasMatch(raw) =>
+            raw,
+          _ => null,
+        };
+        final itemSpec = text('item');
+        final itemMatch = itemSpec == null
+            ? null
+            : RegExp(r'^([A-Za-z_][A-Za-z0-9_]{0,39})#(\d{1,4})$')
+                .firstMatch(itemSpec);
+        if (id == null ||
+            valueField == null ||
+            value == null ||
+            valueToken == null ||
+            valueToken.length > 64 ||
+            !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(valueToken) ||
+            (itemSpec != null && itemMatch == null)) {
+          return null;
+        }
+        return WebsiteHtmlDraftValue(
+          id,
+          valueField,
+          value,
+          valueToken,
+          list: itemMatch?.group(1),
+          index: itemMatch == null ? null : int.parse(itemMatch.group(2)!),
+        );
       case 'vb-draft-image':
         final spec = text('image');
         final image = spec == null || spec.length > 40
             ? null
             : WebsiteImageFields.parse(spec);
         if (id == null || image == null) return null;
-        return WebsiteHtmlDraftImage(id, image.fields, image.index);
+        // A page that works the photo where it is says each step with its
+        // token; one without (a store drawn before it) asks for the
+        // editor's picker at once.
+        final imageStep = switch (data['phase']) {
+          null => null,
+          'begin' => WebsiteHtmlDraftImageStep.begin,
+          'pick' => WebsiteHtmlDraftImageStep.pick,
+          'focal' => WebsiteHtmlDraftImageStep.focal,
+          'alt' => WebsiteHtmlDraftImageStep.alt,
+          'file' => WebsiteHtmlDraftImageStep.file,
+          'end' => WebsiteHtmlDraftImageStep.end,
+          _ => WebsiteHtmlDraftImageStep.unknown,
+        };
+        if (imageStep == WebsiteHtmlDraftImageStep.unknown) return null;
+        final imageToken = text('token');
+        if (imageStep != null &&
+            (imageToken == null ||
+                imageToken.length > 64 ||
+                !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(imageToken))) {
+          return null;
+        }
+        final rawImageValue = data['value'];
+        ({double x, double y})? focal;
+        String? alt;
+        WebsiteHtmlDraftImageFile? file;
+        switch (imageStep) {
+          case WebsiteHtmlDraftImageStep.focal:
+            // A framing is a point of the photo: two fractions.
+            final x = rawImageValue is Map ? rawImageValue['x'] : null;
+            final y = rawImageValue is Map ? rawImageValue['y'] : null;
+            if (x is! num || y is! num || !x.isFinite || !y.isFinite) {
+              return null;
+            }
+            focal = (
+              x: x.toDouble().clamp(0.0, 1.0),
+              y: y.toDouble().clamp(0.0, 1.0),
+            );
+          case WebsiteHtmlDraftImageStep.alt:
+            if (rawImageValue is! String || rawImageValue.length > 500) {
+              return null;
+            }
+            alt = rawImageValue;
+          case WebsiteHtmlDraftImageStep.file:
+            file = WebsiteHtmlDraftImageFile.fromPage(rawImageValue);
+            if (file == null) return null;
+          default:
+            break;
+        }
+        return WebsiteHtmlDraftImage(
+          id,
+          image.fields,
+          image.index,
+          step: imageStep,
+          token: imageToken,
+          focal: focal,
+          alt: alt,
+          file: file,
+        );
       case 'vb-draft-layer':
         final layer = text('layer');
         // A slide's stored position, or -1 for a canvas block's own layers.
@@ -322,6 +517,44 @@ sealed class WebsiteHtmlDraftMessage {
             ? [for (final value in raw) (value as num).toDouble()]
             : null;
         if (id == null || button == null) return null;
+        // A page that writes the button where it is says each step with
+        // its token; one without (a store drawn before it) asks for the
+        // editor's card.
+        final buttonStep = switch (data['phase']) {
+          null => null,
+          'begin' => WebsiteHtmlDraftButtonStep.begin,
+          'pick' => WebsiteHtmlDraftButtonStep.pick,
+          'commit' => WebsiteHtmlDraftButtonStep.commit,
+          'cancel' => WebsiteHtmlDraftButtonStep.cancel,
+          _ => WebsiteHtmlDraftButtonStep.unknown,
+        };
+        if (buttonStep == WebsiteHtmlDraftButtonStep.unknown) return null;
+        final buttonToken = text('token');
+        if (buttonStep != null &&
+            (buttonToken == null ||
+                buttonToken.length > 64 ||
+                !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(buttonToken))) {
+          return null;
+        }
+        final rawValue = data['value'];
+        final value = rawValue is Map ? rawValue : const <Object?, Object?>{};
+        String? valueText(String key) {
+          final raw = value[key];
+          return raw is String && raw.length <= 2048 ? raw : null;
+        }
+        WebsiteActionValue? action;
+        if (buttonStep == WebsiteHtmlDraftButtonStep.commit) {
+          final label = valueText('label');
+          final href = valueText('href');
+          final variant = valueText('variant');
+          if (label == null || href == null || variant == null) return null;
+          action = WebsiteActionValue(
+            label: label,
+            href: href,
+            variant: WebsiteActionVariant.fromStorage(variant),
+            size: WebsiteActionSize.fromStorage(valueText('size')),
+          );
+        }
         return WebsiteHtmlDraftButton(
           id,
           button.fields,
@@ -334,6 +567,12 @@ sealed class WebsiteHtmlDraftMessage {
                   width: where[2],
                   height: where[3]
                 ),
+          step: buttonStep,
+          token: buttonToken,
+          action: action,
+          href: buttonStep == WebsiteHtmlDraftButtonStep.pick
+              ? valueText('href') ?? ''
+              : null,
         );
       case 'vb-draft-slide':
         final slide = switch (data['index']) {
@@ -395,6 +634,20 @@ sealed class WebsiteHtmlDraftMessage {
           return null;
         }
         return WebsiteHtmlDraftGap(id, step, value);
+      case 'vb-draft-width':
+        final step = _dragStep(data['phase']);
+        // The text's width, in CSS px: the binding keeps it inside the
+        // panel's range and on its step.
+        final value = switch (data['value']) {
+          final num value when value.isFinite && value > 0 && value <= 5000 =>
+            value.toDouble(),
+          _ => null,
+        };
+        if (id == null || step == null) return null;
+        if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftWidth(id, step, value);
       case 'vb-draft-scroll':
         return switch (data['y']) {
           final num y when y.isFinite && y >= 0 && y <= 1000000 =>
@@ -463,14 +716,127 @@ final class WebsiteHtmlDraftLayerDrag extends WebsiteHtmlDraftMessage {
   final Map<String, double>? values;
 }
 
-/// A click on one of the picked block's photos: its address to replace
-/// ([fields], of the item stored at [index] for a photo of a list).
+/// One of the picked block's photos ([fields], of the item stored at
+/// [index] for a photo of a list), worked where it is: a click alone asks
+/// for the editor's picker ([step] `null`, a store drawn before the photo
+/// session); otherwise a step of its session, with its [token].
 final class WebsiteHtmlDraftImage extends WebsiteHtmlDraftMessage {
-  const WebsiteHtmlDraftImage(this.id, this.fields, this.index);
+  const WebsiteHtmlDraftImage(
+    this.id,
+    this.fields,
+    this.index, {
+    this.step,
+    this.token,
+    this.focal,
+    this.alt,
+    this.file,
+  });
 
   final String id;
   final WebsiteImageFields fields;
   final int index;
+  final WebsiteHtmlDraftImageStep? step;
+  final String? token;
+
+  /// Where the photo was framed ([WebsiteHtmlDraftImageStep.focal]): its
+  /// focal point, as fractions of the photo.
+  final ({double x, double y})? focal;
+
+  /// Its description ([WebsiteHtmlDraftImageStep.alt]).
+  final String? alt;
+
+  /// The file dropped on it ([WebsiteHtmlDraftImageStep.file]).
+  final WebsiteHtmlDraftImageFile? file;
+}
+
+/// A card of the picked block's list worked where the page draws it: the
+/// item stored at [index] of [list], moved before or after the one stored
+/// at [to] ([before]), duplicated, deleted, or followed by a new one.
+final class WebsiteHtmlDraftItem extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftItem(
+    this.id,
+    this.list,
+    this.index,
+    this.action,
+    this.token, {
+    this.to,
+    this.before,
+  });
+
+  final String id;
+  final String list;
+  final int index;
+  final WebsiteHtmlDraftItemAction action;
+  final String token;
+  final int? to;
+  final bool? before;
+}
+
+/// What is done to a card of a list on the page.
+enum WebsiteHtmlDraftItemAction { move, duplicate, delete, add }
+
+/// A choice of the picked block's «Fondo» or «Posición» menus on the page
+/// (stage 4, 2026-12-10): [value] is a section tone (`band`), a layer's
+/// opacity (0–1, of the slide stored at [index] of [list] when given) or a
+/// position (`top-left`), written by the panel's own fields.
+final class WebsiteHtmlDraftValue extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftValue(
+    this.id,
+    this.field,
+    this.value,
+    this.token, {
+    this.list,
+    this.index,
+  });
+
+  final String id;
+  final WebsiteHtmlDraftValueField field;
+  final Object value;
+  final String token;
+  final String? list;
+  final int? index;
+}
+
+/// Which of the block's menus a [WebsiteHtmlDraftValue] comes from.
+enum WebsiteHtmlDraftValueField { tone, veil, position }
+
+/// The steps of a photo worked where it is: starting its session, choosing
+/// another in the editor's picker, framing it, describing it, replacing it
+/// with a file dropped on it, and leaving it.
+enum WebsiteHtmlDraftImageStep { begin, pick, focal, alt, file, end, unknown }
+
+/// A picture file dropped on a photo of the page: its name and its bytes.
+final class WebsiteHtmlDraftImageFile {
+  const WebsiteHtmlDraftImageFile(this.name, this.bytes);
+
+  final String name;
+  final Uint8List bytes;
+
+  /// The most the page sends: what the store's picker prepares (15 MB).
+  static const maxBytes = 15 * 1024 * 1024;
+
+  /// The file the page sent (`{name, data}`, its bytes as a `data:` address
+  /// of a picture), or `null` for anything else.
+  static WebsiteHtmlDraftImageFile? fromPage(Object? raw) {
+    if (raw is! Map) return null;
+    final name = raw['name'];
+    final data = raw['data'];
+    if (name is! String || name.trim().isEmpty || name.length > 200) {
+      return null;
+    }
+    if (data is! String || data.length > maxBytes * 4 ~/ 3 + 128) return null;
+    final match = RegExp(
+      r'^data:image/(png|jpe?g|webp|gif|avif|heic|heif);base64,',
+    ).firstMatch(data);
+    if (match == null) return null;
+    try {
+      final bytes = base64Decode(data.substring(match.end));
+      if (bytes.isEmpty || bytes.length > maxBytes) return null;
+      return WebsiteHtmlDraftImageFile(name.trim(), bytes);
+    } on FormatException {
+      return null;
+    }
+  }
 }
 
 /// A click on a canvas layer of the picked block: layer [layer] of carousel
@@ -538,13 +904,40 @@ final class WebsiteHtmlDraftLayerCommand extends WebsiteHtmlDraftMessage {
 /// look to edit ([fields], of the item stored at [index] for a button of a
 /// list), and where the page draws it, as fractions of its window.
 final class WebsiteHtmlDraftButton extends WebsiteHtmlDraftMessage {
-  const WebsiteHtmlDraftButton(this.id, this.fields, this.index, this.where);
+  const WebsiteHtmlDraftButton(
+    this.id,
+    this.fields,
+    this.index,
+    this.where, {
+    this.step,
+    this.token,
+    this.action,
+    this.href,
+  });
 
   final String id;
   final WebsiteButtonFields fields;
   final int index;
   final ({double left, double top, double width, double height})? where;
+
+  /// The step of the button written where it is; `null` for a page that
+  /// asks for the editor's card instead.
+  final WebsiteHtmlDraftButtonStep? step;
+
+  /// The page's token for this button's session.
+  final String? token;
+
+  /// What to write ([WebsiteHtmlDraftButtonStep.commit]).
+  final WebsiteActionValue? action;
+
+  /// The destination it has now, for the picker
+  /// ([WebsiteHtmlDraftButtonStep.pick]).
+  final String? href;
 }
+
+/// The steps of a button written where it is: starting it, choosing its
+/// destination in the editor's picker, writing it, leaving it as it was.
+enum WebsiteHtmlDraftButtonStep { begin, pick, commit, cancel, unknown }
 
 /// A carousel of the page turned to slide [index] with its arrows or dots.
 final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
@@ -554,7 +947,9 @@ final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
   final int index;
 }
 
-enum WebsiteHtmlDraftEditStep { begin, commit, cancel }
+/// The steps of a text written where it is: starting it, writing it,
+/// leaving it as it was, and choosing its link in the editor's picker.
+enum WebsiteHtmlDraftEditStep { begin, commit, cancel, link }
 
 /// The steps of a drag of the page's handles (a block's height, a side of
 /// its padding, the space after it): starting it, done with a value,
@@ -589,6 +984,17 @@ final class WebsiteHtmlDraftPadding extends WebsiteHtmlDraftMessage {
 /// the page (done at [value] CSS px), as the canvas's spacer writes it.
 final class WebsiteHtmlDraftGap extends WebsiteHtmlDraftMessage {
   const WebsiteHtmlDraftGap(this.id, this.step, [this.value]);
+
+  final String id;
+  final WebsiteHtmlDraftHeightStep step;
+  final double? value;
+}
+
+/// The operator dragging the picked Text's sides in the page, both at once
+/// (done at [value] CSS px), as the panel's «Ancho máximo» writes it (stage
+/// 5, 2026-12-10).
+final class WebsiteHtmlDraftWidth extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftWidth(this.id, this.step, [this.value]);
 
   final String id;
   final WebsiteHtmlDraftHeightStep step;

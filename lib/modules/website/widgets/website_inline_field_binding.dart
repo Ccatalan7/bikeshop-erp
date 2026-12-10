@@ -1,6 +1,7 @@
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 
 import '../models/website_action.dart';
 import '../models/website_block_capabilities.dart';
@@ -42,6 +43,42 @@ class WebsiteInlineFieldBinding {
       if (type.name.toLowerCase() == normalized) return type;
     }
     return null;
+  }
+
+  /// The names the block's panel gives its fields, for the page to name
+  /// what is under the pointer: `title`, and `slides.title` for a field of
+  /// a list's items.
+  Map<String, String> get fieldNames {
+    final type = registeredType;
+    if (type == null) return const {};
+    final names = <String, String>{};
+    for (final field in WebsiteBlockRegistry.definitionFor(type).fields) {
+      names[field.key] = field.label;
+      for (final item in field.itemFields) {
+        names['${field.key}.${item.key}'] = item.label;
+      }
+    }
+    return names;
+  }
+
+  /// Where a field of [item] (or of the block itself) is, as the panel
+  /// names it: the item's name and number in its list, then the field's
+  /// ([field] when given, else its schema's label).
+  List<String> pathOf(
+    WebsiteInlineRepeaterTarget? item,
+    List<String> keys, {
+    String? field,
+  }) {
+    final name = field ?? schemaFieldFor(item, keys)?.label ?? 'Texto';
+    final type = registeredType;
+    if (item == null || type == null) return [name];
+    String? itemName;
+    for (final key in item.collectionKeys) {
+      final list = WebsiteBlockRegistry.fieldForPath(type, key);
+      itemName = list?.itemLabel;
+      if (itemName != null) break;
+    }
+    return ['${itemName ?? 'Elemento'} ${item.itemIndex + 1}', name];
   }
 
   /// The node a write lands on: the block's own data, or one item of a
@@ -124,12 +161,14 @@ class WebsiteInlineFieldBinding {
     required List<String> labelKeys,
     required List<String> hrefKeys,
     List<String> variantKeys = const <String>[],
+    List<String> sizeKeys = const <String>[],
     String? actionsKey,
   }) {
     return WebsiteInlineActionFields._(
       label: propertyFor(item, labelKeys),
       href: propertyFor(item, hrefKeys),
       variant: propertyFor(item, variantKeys, mayLackSchema: true),
+      size: propertyFor(item, sizeKeys, mayLackSchema: true),
       actions: actionsKey == null
           ? null
           : propertyFor(item, <String>[actionsKey], mayLackSchema: true),
@@ -153,6 +192,7 @@ class WebsiteInlineFieldBinding {
       labelKeys: spec.label,
       hrefKeys: spec.href,
       variantKeys: spec.variant,
+      sizeKeys: spec.size,
       actionsKey: spec.actionsKey,
     );
     final value = _buttonValue(spec, item);
@@ -204,6 +244,104 @@ class WebsiteInlineFieldBinding {
       lease,
       url.trim(),
     );
+  }
+
+  /// The photo of [spec] (of the item stored at [index]) as the page works
+  /// it in its session: its address, its description where its schema
+  /// keeps one, and whether its framing is the operator's to move. `null`
+  /// as [beginImage] is.
+  WebsiteInlinePhoto? photo(WebsiteImageFields spec, int index) {
+    final at = _photoField(spec, index);
+    if (at == null) return null;
+    final url = textValue(at.item, spec.keys, at.viewport);
+    if (url == null) return null;
+    return WebsiteInlinePhoto(
+      url: url.trim(),
+      alt: at.field.supportsAltText
+          ? (textValue(at.item, [at.field.altTextKey], at.viewport) ?? '')
+              .trim()
+          : null,
+      framed: at.field.hasFocalPointControl,
+      label: at.field.label.trim().isEmpty ? 'Foto' : at.field.label.trim(),
+    );
+  }
+
+  ({
+    WebsiteInlineRepeaterTarget? item,
+    WebsiteBlockFieldSchema field,
+    WebsiteViewport viewport,
+  })? _photoField(WebsiteImageFields spec, int index) {
+    if (registeredType != spec.block) return null;
+    final item = spec.collection.isEmpty
+        ? null
+        : WebsiteInlineRepeaterTarget(
+            collectionKeys: spec.collection,
+            itemIndex: index,
+          );
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    final field = schemaFieldFor(item, spec.keys);
+    if (field == null || viewport == null) return null;
+    return (item: item, field: field, viewport: viewport);
+  }
+
+  /// Writes the framing the page dragged the photo to, as the panel's
+  /// «Encuadre» does: its focal point ([x], [y], fractions of the photo,
+  /// to a thousandth) for the band the block is drawn in, both axes one
+  /// step of the history. Rejected for a photo whose framing is not the
+  /// operator's.
+  WebsiteInlineMutationResult commitImageFocal(
+    WebsiteImageFields spec,
+    int index,
+    double x,
+    double y,
+  ) {
+    final at = _photoField(spec, index);
+    if (at == null ||
+        !at.field.hasFocalPointControl ||
+        !x.isFinite ||
+        !y.isFinite) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    final keys = [at.field.focalPointXKey, at.field.focalPointYKey];
+    final lease = captureLease(targetFor(at.item, [
+      for (final key in keys)
+        WebsiteInlineManipulationProperty(
+          canonicalKey: key,
+          policy: WebsiteResponsivePropertyPolicy.perViewportGeometry,
+        ),
+    ]));
+    if (lease == null) return WebsiteInlineMutationResult.rejected;
+    double axis(double value) => (value.clamp(0.0, 1.0) * 1000).round() / 1000;
+    return provider.commitInlineMutation(lease, {
+      keys[0]: axis(x),
+      keys[1]: axis(y),
+    });
+  }
+
+  /// Writes the photo's description (its `alt`, the same in every band) as
+  /// one step of the history. Rejected for a photo whose schema keeps none.
+  WebsiteInlineMutationResult commitImageAlt(
+    WebsiteImageFields spec,
+    int index,
+    String text,
+  ) {
+    final at = _photoField(spec, index);
+    if (at == null || !at.field.supportsAltText) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    final key = at.field.altTextKey;
+    final value = text.trim();
+    if ((textValue(at.item, [key], at.viewport) ?? '').trim() == value) {
+      return WebsiteInlineMutationResult.unchanged;
+    }
+    final lease = captureLease(targetFor(at.item, [
+      WebsiteInlineManipulationProperty(
+        canonicalKey: key,
+        policy: WebsiteResponsivePropertyPolicy.sharedOnly,
+      ),
+    ]));
+    if (lease == null) return WebsiteInlineMutationResult.rejected;
+    return provider.commitInlineMutation(lease, {key: value});
   }
 
   /// The item a button of [fields] belongs to: the one stored at [index]
@@ -405,6 +543,84 @@ class WebsiteInlineFieldBinding {
     return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
   }
 
+  /// A plain field of the block (or of [item]) as the panel shows it where
+  /// the block is drawn: its schema, its value there (the schema's default
+  /// when unset) and the scope a write takes; `null` when the schema has no
+  /// such field or the block is not drawn yet. The page's «Fondo» and
+  /// «Posición» read and write the panel's own fields through it (stage 4,
+  /// 2026-12-10).
+  ({WebsiteBlockFieldSchema field, Object? value, WebsiteWriteScope scope})?
+      fieldState(String key, {WebsiteInlineRepeaterTarget? item}) {
+    final field = schemaFieldFor(item, [key]);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (field == null || viewport == null) return null;
+    final node = _node(item, viewport);
+    if (node == null) return null;
+    final scope = item == null
+        ? _scopeOf(field)
+        : provider.fieldWriteScope(
+            blockId: blockId,
+            propertyKey: field.key,
+            policy: field.responsivePolicy,
+            viewport: viewport,
+          );
+    if (scope == null) return null;
+    final value = node.containsKey(field.key)
+        ? node[field.key]
+        : field.migrationAliases
+            .where(node.containsKey)
+            .map((alias) => node[alias])
+            .firstOrNull;
+    return (field: field, value: value ?? field.defaultValue, scope: scope);
+  }
+
+  /// Writes [values] (a field's key to its value) into the block, or into
+  /// [item], as one step of the history, each by its schema's policy. A
+  /// choice must be one of its options and a number inside its range,
+  /// snapped to its step, as the panel's control would write it; anything
+  /// else is rejected and nothing is written.
+  WebsiteInlineMutationResult commitFields(
+    Map<String, Object?> values, {
+    WebsiteInlineRepeaterTarget? item,
+  }) {
+    if (values.isEmpty) return WebsiteInlineMutationResult.rejected;
+    final written = <String, Object?>{};
+    final properties = <WebsiteInlineManipulationProperty>[];
+    for (final MapEntry(:key, :value) in values.entries) {
+      final field = schemaFieldFor(item, [key]);
+      if (field == null) return WebsiteInlineMutationResult.rejected;
+      final Object? checked = switch (field.type) {
+        WebsiteBlockFieldType.select =>
+          field.options.any((option) => option.value == value) ? value : null,
+        WebsiteBlockFieldType.toggle => value is bool ? value : null,
+        WebsiteBlockFieldType.number when value is num && value.isFinite =>
+          _snapped(field, value.toDouble()),
+        _ => null,
+      };
+      if (checked == null) return WebsiteInlineMutationResult.rejected;
+      written[field.key] = checked;
+      properties.add(WebsiteInlineManipulationProperty.fromSchema(field));
+    }
+    final lease = captureLease(targetFor(item, properties));
+    if (lease == null) return WebsiteInlineMutationResult.rejected;
+    return provider.commitInlineMutation(lease, written);
+  }
+
+  /// [value] inside [field]'s range and on its step, as its slider writes.
+  static double _snapped(WebsiteBlockFieldSchema field, double value) {
+    final min = field.min?.toDouble() ?? double.negativeInfinity;
+    final max = field.max?.toDouble() ?? double.infinity;
+    var next = value.clamp(min, max).toDouble();
+    final step = field.step?.toDouble();
+    if (step != null && step > 0) {
+      final base = min.isFinite ? min : 0.0;
+      next = base + ((next - base) / step).round() * step;
+      next = next.clamp(min, max).toDouble();
+    }
+    // The page's slider and the panel's write the same decimals.
+    return (next * 1000).round() / 1000;
+  }
+
   /// The scope a write of [field] takes where the block is drawn: every
   /// size, or only this one («Escribe en»).
   WebsiteWriteScope? _scopeOf(WebsiteBlockFieldSchema field) {
@@ -585,6 +801,16 @@ class WebsiteInlineFieldBinding {
       return lease != null &&
           commitPadding(lease, {for (final field in fields) field: null});
     }
+    return _clearOverrides(fields, viewport);
+  }
+
+  /// [fields] of this size back to what every size has, as one step of the
+  /// history: their overrides cleared, as the panel's «Restablecer» does,
+  /// and the scope a write takes going back to every size.
+  bool _clearOverrides(
+    List<WebsiteBlockFieldSchema> fields,
+    WebsiteViewport viewport,
+  ) {
     final target = targetFor(null, [
       WebsiteInlineManipulationProperty(
         canonicalKey: WebsiteResponsiveDataCodec.containerKey,
@@ -671,6 +897,91 @@ class WebsiteInlineFieldBinding {
     return written;
   }
 
+  /// The field the Text's sides drag in the page: its «Ancho máximo».
+  static const _widthKey = 'maxWidth';
+
+  /// A width as both renderers draw it: a number (or its text) inside the
+  /// field's range; `null` for none, the text as wide as its column.
+  static double? _drawnWidth(WebsiteBlockFieldSchema field, Object? raw) {
+    final parsed = switch (raw) {
+      final num value => value.toDouble(),
+      final String value => double.tryParse(value.trim()),
+      _ => null,
+    };
+    if (parsed == null || !parsed.isFinite) return null;
+    return parsed
+        .clamp(
+          field.min?.toDouble() ?? parsed,
+          field.max?.toDouble() ?? parsed,
+        )
+        .toDouble();
+  }
+
+  /// The Text's «Ancho máximo» where it is drawn (stage 5, 2026-12-10): its
+  /// field (range, step, default), its value there and the one every size
+  /// has (`null`: none, the text as wide as its column, as both renderers
+  /// draw a block without one) and the scope a drag of its sides writes;
+  /// `null` for a block without one, or not drawn yet.
+  ({
+    WebsiteBlockFieldSchema field,
+    double? value,
+    double? base,
+    WebsiteWriteScope scope,
+  })? get widthState {
+    final state = fieldState(_widthKey);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (state == null || viewport == null) return null;
+    return (
+      field: state.field,
+      value: _drawnWidth(state.field, _value(null, state.field.key, viewport)),
+      base: _drawnWidth(state.field, _data[state.field.key]),
+      scope: state.scope,
+    );
+  }
+
+  /// The Text's width, leased now for one drag of its sides, as the panel's
+  /// «Ancho máximo» leases it; `null` for a block without one, not drawn
+  /// yet or not picked.
+  WebsiteInlineManipulationLease? beginWidth() {
+    final field = schemaFieldFor(null, const [_widthKey]);
+    if (field == null) return null;
+    final target = targetFor(null, [
+      WebsiteInlineManipulationProperty.fromSchema(field),
+    ]);
+    return target == null ? null : provider.beginInlineManipulation(target);
+  }
+
+  /// Writes [width] with [lease], as one step of the history: inside the
+  /// field's range and on its step, as the panel's control writes it;
+  /// `false` when the draft changed under it.
+  bool commitWidth(WebsiteInlineManipulationLease lease, double width) {
+    final field = schemaFieldFor(null, const [_widthKey]);
+    final written = field != null &&
+        width.isFinite &&
+        provider.commitInlineManipulation(lease, {
+          field.key: _snapped(field, width),
+        });
+    if (!written) provider.cancelInlineManipulation(lease);
+    return written;
+  }
+
+  /// The Text's width back one level, as one step of the history: for one
+  /// size, to what every size has (its override cleared); for every size,
+  /// to its default, the width a new Text takes (800).
+  bool resetWidth() {
+    final field = schemaFieldFor(null, const [_widthKey]);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (field == null || viewport == null) return false;
+    if (viewport.supportsOverride &&
+        _scopeOf(field) == WebsiteWriteScope.viewport) {
+      return _clearOverrides([field], viewport);
+    }
+    final fallback = _drawnWidth(field, field.defaultValue);
+    if (fallback == null) return false;
+    final lease = beginWidth();
+    return lease != null && commitWidth(lease, fallback);
+  }
+
   /// Starts writing the text field of [keys] (of [item], for one in a list)
   /// where it is drawn, as the canvas's `InlineEditableTextV2` does: one
   /// transaction leased now and written once, as one step of the history.
@@ -734,12 +1045,16 @@ class WebsiteInlineActionFields {
     required this.variant,
     required this.actions,
     required this.actionsKey,
+    this.size,
   });
 
   final WebsiteInlineManipulationProperty? label;
   final WebsiteInlineManipulationProperty? href;
   final WebsiteInlineManipulationProperty? variant;
   final WebsiteInlineManipulationProperty? actions;
+
+  /// Where its size is kept; `null` for a button drawn at one size.
+  final WebsiteInlineManipulationProperty? size;
 
   /// Where the block's primary action is mirrored; `null` for a button that
   /// is not it, which never writes over the primary there.
@@ -750,6 +1065,7 @@ class WebsiteInlineActionFields {
         if (label case final property?) property,
         if (href case final property?) property,
         if (variant case final property?) property,
+        if (size case final property?) property,
         if (actions case final property?) property,
       ];
 
@@ -769,10 +1085,12 @@ class WebsiteInlineActionFields {
         (actionsKey != null && actions == null)) {
       return null;
     }
+    final size = this.size;
     return <String, Object?>{
       label.canonicalKey: action.label,
       href.canonicalKey: action.href,
       if (variant != null) variant.canonicalKey: action.variant.storageValue,
+      if (size != null) size.canonicalKey: action.size?.storageValue,
       if (actions != null && actionsKey != null)
         actions.canonicalKey: WebsiteActionValue.mergePrimary(
           owner?[actionsKey],
@@ -780,6 +1098,28 @@ class WebsiteInlineActionFields {
         ),
     };
   }
+}
+
+/// A photo as the page works it ([WebsiteInlineFieldBinding.photo]).
+class WebsiteInlinePhoto {
+  const WebsiteInlinePhoto({
+    required this.url,
+    required this.alt,
+    required this.framed,
+    this.label = 'Foto',
+  });
+
+  /// Its name, as the panel's field says it («Imagen de fondo»).
+  final String label;
+
+  /// Its address, as the block is drawn now.
+  final String url;
+
+  /// Its description, or `null` for a photo whose schema keeps none.
+  final String? alt;
+
+  /// Whether its framing (its focal point) is the operator's to move.
+  final bool framed;
 }
 
 /// A photo being replaced where the page draws it
@@ -839,11 +1179,7 @@ class WebsiteInlineButtonWrite {
   /// nothing or the draft changed since the editing began (nothing is
   /// written then).
   bool commit(WebsiteActionValue action) {
-    if (action.label == value.label &&
-        action.href == value.href &&
-        action.variant == value.variant) {
-      return false;
-    }
+    if (action.sameAs(value)) return false;
     final changes = _fields.changes(action, _owner());
     if (changes == null) return false;
     return _provider.commitInlineMutation(_lease, changes).accepted;
@@ -877,13 +1213,33 @@ class WebsiteInlineTextWrite {
   /// JSON); `null` for a text without one.
   final Map<String, Object?>? formatting;
 
-  /// The formatting a toolbar may change: bold, italic, underline and the
-  /// size, each a value or `null` for none. Anything else keeps what
+  /// The formatting a toolbar may change, each a value or `null` for
+  /// none: bold, italic, underline and the size; the theme's style and
+  /// color, the alignment and the link (2026-12-10); and, to clear them
+  /// when a theme style or color takes their place, the text's own color,
+  /// line, spacing, weight and family. Anything else keeps what
   /// [formatting] has.
-  static const formattingChanges = {'bold', 'italic', 'underline', 'fontSize'};
+  static const formattingChanges = {
+    'bold',
+    'italic',
+    'underline',
+    'fontSize',
+    WebsiteTextFormattingKeys.textStyle,
+    WebsiteTextFormattingKeys.colorRole,
+    'textAlign',
+    'linkUrl',
+    'textColor',
+    'lineHeight',
+    'letterSpacing',
+    'fontWeight',
+    'fontFamily',
+  };
 
   /// Whether [changes] are ones a toolbar may make: [formattingChanges]
-  /// only, of their kinds, a size between 6 and 200.
+  /// only, of their kinds — a size between 6 and 200, a style and a color
+  /// the theme has, an alignment the store draws, a link of up to 2.048
+  /// characters; the text's own color, line, spacing, weight and family
+  /// only cleared.
   static bool acceptsFormattingChanges(Map<String, Object?> changes) =>
       changes.entries.every(
         (entry) => switch ((entry.key, entry.value)) {
@@ -891,9 +1247,42 @@ class WebsiteInlineTextWrite {
           ('fontSize', null) => true,
           ('fontSize', final num size) =>
             size.isFinite && size >= 6 && size <= 200,
+          (WebsiteTextFormattingKeys.textStyle, null) => true,
+          (WebsiteTextFormattingKeys.textStyle, final String style) =>
+            WebsiteTextStyle.fromStorage(style) != null,
+          (WebsiteTextFormattingKeys.colorRole, null) => true,
+          (WebsiteTextFormattingKeys.colorRole, final String role) =>
+            WebsiteTextColorRole.fromStorage(role) != null,
+          ('textAlign', null) => true,
+          ('textAlign', 'center' || 'right' || 'justify') => true,
+          ('linkUrl', null) => true,
+          ('linkUrl', final String href) => _linkable(href),
+          (
+            'textColor' ||
+                'lineHeight' ||
+                'letterSpacing' ||
+                'fontWeight' ||
+                'fontFamily',
+            null
+          ) =>
+            true,
           _ => false,
         },
       );
+
+  /// A link the store may draw: a path of the site, a section, a web
+  /// address, mail or phone — never a script nor data.
+  static bool _linkable(String href) {
+    final value = href.trim();
+    return value.isNotEmpty &&
+        value.length <= 2048 &&
+        (value.startsWith('/') ||
+            value.startsWith('#') ||
+            value.startsWith('https://') ||
+            value.startsWith('http://') ||
+            value.startsWith('mailto:') ||
+            value.startsWith('tel:'));
+  }
 
   /// [formatting] with [changes] applied (see [acceptsFormattingChanges]),
   /// or `null` when they change nothing.

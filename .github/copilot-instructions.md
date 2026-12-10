@@ -1871,6 +1871,12 @@ se quedó porque tiene la app de debug viva. Lo grande sigue siendo del
 dueño: 7,1 GB de historiales de la app, la Papelera (4,3 GB) y lo de
 Android y los simuladores.
 
+En la tarde del mismo día quedaban 28 GB. Lo de la sesión fueron 94 MB
+(scratchpad y `build/test_cache` del worktree). La Papelera había llegado a
+7,9 GB, y lo que se mueve ahí no libera nada hasta que el dueño la vacía:
+con poco espacio, lo primero que se le dice es su tamaño. La app de Claude
+ocupaba 10,8 GB, 7,3 de ellos historiales.
+
 **`du` cuenta mal los worktrees.** Sumando `du` de cada carpeta de
 `.claude/worktrees`, 12 worktrees daban 11,5 GB. `get_storage_usage` dice
 3,1 GB, porque APFS comparte entre copias los bloques que no cambiaron y `du`

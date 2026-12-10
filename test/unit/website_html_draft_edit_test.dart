@@ -4,8 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_canvas_manipulation.dart';
 import 'package:vinabike_erp/modules/website/models/website_action.dart';
 import 'package:vinabike_erp/modules/website/models/website_block_surface_style.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
+import 'package:vinabike_erp/modules/website/models/website_block_type.dart';
+import 'package:vinabike_erp/modules/website/models/website_editor_capability.dart';
+import 'package:vinabike_erp/modules/website/models/website_responsive_projection.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/services/website_html_draft_picks.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_content_presenters.dart';
@@ -326,21 +330,47 @@ void main() {
       });
     });
 
-    test('a toolbar may change only bold, italic, underline and the size', () {
-      expect(
-        WebsiteInlineTextWrite.acceptsFormattingChanges({
-          'bold': true,
-          'underline': null,
-          'fontSize': 18,
-        }),
-        isTrue,
-      );
+    test(
+        'a toolbar may change bold, italic, underline, the size, the '
+        'theme\'s style and color, the alignment and a link; and only clear '
+        'what a theme style or color replaces', () {
+      for (final changes in <Map<String, Object?>>[
+        {'bold': true, 'underline': null, 'fontSize': 18},
+        {
+          'textStyle': 'title2',
+          'fontSize': null,
+          'lineHeight': null,
+          'letterSpacing': null,
+          'fontWeight': null,
+          'fontFamily': null,
+        },
+        {'colorRole': 'brand', 'textColor': null},
+        {'textStyle': null, 'colorRole': null},
+        {'textAlign': 'center'},
+        {'textAlign': null},
+        {'linkUrl': '/productos'},
+        {'linkUrl': 'https://vinabike.cl/pagina/frenos'},
+        {'linkUrl': null},
+      ]) {
+        expect(
+          WebsiteInlineTextWrite.acceptsFormattingChanges(changes),
+          isTrue,
+          reason: '$changes',
+        );
+      }
       for (final changes in <Map<String, Object?>>[
         {'textColor': 0xFF000000},
         {'bold': 'yes'},
         {'fontSize': 2},
         {'fontSize': double.infinity},
         {'linkUrl': 'javascript:alert(1)'},
+        {'linkUrl': 'data:text/html,x'},
+        {'linkUrl': ''},
+        {'textStyle': 'title9'},
+        {'colorRole': '#ff0000'},
+        {'textAlign': 'left'},
+        {'lineHeight': 1.4},
+        {'fontFamily': 'Comic Sans'},
       ]) {
         expect(
           WebsiteInlineTextWrite.acceptsFormattingChanges(changes),
@@ -492,6 +522,7 @@ void main() {
       addTearDown(provider.dispose);
       return _fields(provider, type).hasPadding;
     }
+
     expect(padded('gallery', const {}), isTrue);
     expect(padded('gallery', const {'layout': 'ribbon'}), isFalse);
     expect(padded('gallery', const {'layout': 'collage'}), isFalse);
@@ -613,7 +644,8 @@ void main() {
     });
 
     test('its height there, and where a drag of its edge writes it', () {
-      final provider = _provider('hero', {'title': 'Portada', 'blockHeight': 520});
+      final provider =
+          _provider('hero', {'title': 'Portada', 'blockHeight': 520});
       addTearDown(provider.dispose);
       expect(
         _fields(provider, 'hero').heightState,
@@ -684,6 +716,118 @@ void main() {
           WebsiteHtmlDraftMessage.fromPost({'type': 'vb-draft-scroll', 'y': y}),
           isNull,
           reason: '$y',
+        );
+      }
+    });
+  });
+
+  group('the picked Text\'s width, from its sides in the page (stage 5)', () {
+    test(
+        'its sides are the panel\'s «Ancho máximo»: on its step and inside '
+        'its range, one step of the history; a double click gives 800 back',
+        () {
+      final provider =
+          _provider('text', {'text': 'Un párrafo', 'maxWidth': 800});
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'text');
+      final state = fields.widthState!;
+      expect(state.value, 800);
+      expect(state.base, 800);
+      expect(state.field.min, 200);
+      expect(state.field.max, 1200);
+      expect(state.field.step, 10);
+      expect(state.field.defaultValue, 800);
+      expect(state.scope, WebsiteWriteScope.shared);
+
+      expect(fields.commitWidth(fields.beginWidth()!, 637), isTrue);
+      expect(_data(provider)['maxWidth'], 640);
+      expect(fields.widthState!.value, 640);
+      expect(fields.commitWidth(fields.beginWidth()!, 1500), isTrue);
+      expect(_data(provider)['maxWidth'], 1200, reason: 'its range');
+
+      expect(fields.resetWidth(), isTrue);
+      expect(_data(provider)['maxWidth'], 800);
+      provider.undo();
+      expect(_data(provider)['maxWidth'], 1200);
+    });
+
+    test('a width stored as text, or none, is the one both renderers draw', () {
+      final written =
+          _provider('text', {'text': 'Una guía', 'maxWidth': ' 900 '});
+      addTearDown(written.dispose);
+      expect(_fields(written, 'text').widthState!.value, 900);
+      final wide = _provider('text', {'text': 'Una guía', 'maxWidth': 4000});
+      addTearDown(wide.dispose);
+      expect(_fields(wide, 'text').widthState!.value, 1200);
+      // None: the text as wide as its column, not the panel's 800.
+      final none = _provider('text', {'text': 'Una guía'});
+      addTearDown(none.dispose);
+      final state = _fields(none, 'text').widthState!;
+      expect(state.value, isNull);
+      expect(state.base, isNull);
+    });
+
+    test(
+        'with «Sólo tablet» the tablet gets its own width, and a double click '
+        'gives it what every size has', () {
+      final provider = _provider('text', {'text': 'Guía', 'maxWidth': 800})
+        ..setDevicePreviewMode(DevicePreviewMode.tablet)
+        ..reportRenderedBlockViewport('b1', WebsiteViewport.tablet);
+      addTearDown(provider.dispose);
+      provider.setFieldWriteScope(
+        blockId: 'b1',
+        propertyKey: 'maxWidth',
+        policy: WebsiteResponsivePropertyPolicy.responsiveOptional,
+        scope: WebsiteWriteScope.viewport,
+        viewport: WebsiteViewport.tablet,
+      );
+      final fields = _fields(provider, 'text');
+      expect(fields.widthState!.scope, WebsiteWriteScope.viewport);
+
+      expect(fields.commitWidth(fields.beginWidth()!, 600), isTrue);
+      expect(_data(provider)['maxWidth'], 800);
+      expect(fields.widthState!.value, 600);
+      expect(fields.widthState!.base, 800);
+
+      expect(fields.resetWidth(), isTrue);
+      expect(_data(provider)['maxWidth'], 800);
+      expect(fields.widthState!.value, 800);
+      expect(fields.widthState!.scope, WebsiteWriteScope.shared);
+    });
+
+    test('a block without one has no sides to drag', () {
+      final provider = _provider('hero', {'title': 'Portada'});
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'hero');
+      expect(fields.widthState, isNull);
+      expect(fields.beginWidth(), isNull);
+      expect(fields.resetWidth(), isFalse);
+    });
+
+    test('the page\'s messages for it', () {
+      expect(websiteHtmlDraftHandlerNames, contains('vbDraftWidth'));
+      final commit = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftWidth',
+        ['b1', 'commit', 640],
+      )! as WebsiteHtmlDraftWidth;
+      expect(commit.id, 'b1');
+      expect(commit.step, WebsiteHtmlDraftHeightStep.commit);
+      expect(commit.value, 640);
+      expect(
+        (WebsiteHtmlDraftMessage.fromPost(
+          {'type': 'vb-draft-width', 'id': 'b1', 'phase': 'reset'},
+        )! as WebsiteHtmlDraftWidth)
+            .step,
+        WebsiteHtmlDraftHeightStep.reset,
+      );
+      for (final value in [null, 0, -10, 6000, double.nan, '640']) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftWidth',
+            ['b1', 'commit', value],
+          ),
+          isNull,
+          reason: '$value',
         );
       }
     });
@@ -1015,7 +1159,14 @@ void main() {
       )! as WebsiteHtmlDraftImage;
       expect(press.fields, WebsiteImageFields.gallery);
       expect(press.index, 3);
-      for (final spec in ['hero', 'imageUrl', 'gallery', 'about#1', null]) {
+      for (final spec in [
+        'portada',
+        'imageUrl',
+        'gallery',
+        'about#1',
+        'hero#1',
+        null
+      ]) {
         expect(
           WebsiteHtmlDraftMessage.fromHandler('vbDraftImage', ['b1', spec]),
           isNull,
@@ -1085,6 +1236,646 @@ void main() {
       expect(fields.beginImage(WebsiteImageFields.services, 0), isNotNull);
       expect(fields.beginImage(WebsiteImageFields.about, 0), isNull);
       expect(fields.beginImage(WebsiteImageFields.cta, 0), isNull);
+    });
+  });
+
+  group('a photo worked where the page draws it (2026-12-10)', () {
+    test(
+        'each step says its token; the framing, the description and the '
+        'file are read as the page sends them, nothing else', () {
+      WebsiteHtmlDraftImage? read(String phase, Object? value,
+              {String token = 'p.1', String spec = 'hero'}) =>
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftImage',
+            ['b1', spec, phase, token, value],
+          ) as WebsiteHtmlDraftImage?;
+
+      final begin = read('begin', null)!;
+      expect(begin.step, WebsiteHtmlDraftImageStep.begin);
+      expect(begin.token, 'p.1');
+      expect(begin.fields, WebsiteImageFields.hero);
+      final slide = read('pick', null, spec: 'slide#2')!;
+      expect(slide.fields, WebsiteImageFields.slide);
+      expect(slide.index, 2);
+
+      final framed = read('focal', {'x': 0.25, 'y': 1.4})!;
+      expect(framed.focal?.x, 0.25);
+      expect(framed.focal?.y, 1.0);
+      for (final bad in [
+        null,
+        'x',
+        {'x': 0.2},
+        {'x': 'a', 'y': 0.1}
+      ]) {
+        expect(read('focal', bad), isNull, reason: '$bad');
+      }
+
+      expect(read('alt', 'Rueda trasera')?.alt, 'Rueda trasera');
+      expect(read('alt', 12), isNull);
+      expect(read('alt', 'x' * 501), isNull);
+
+      final file = read('file', {
+        'name': 'maza.png',
+        'data': 'data:image/png;base64,iVBORw0KGgo=',
+      })!;
+      expect(file.file?.name, 'maza.png');
+      expect(file.file?.bytes.take(4), [0x89, 0x50, 0x4e, 0x47]);
+      for (final bad in [
+        {'name': 'x.html', 'data': 'data:text/html;base64,PGI+'},
+        {'name': '', 'data': 'data:image/png;base64,iVBORw0KGgo='},
+        {'name': 'x.png', 'data': 'data:image/png;base64,***'},
+        'data:image/png;base64,iVBORw0KGgo=',
+      ]) {
+        expect(read('file', bad), isNull, reason: '$bad');
+      }
+
+      expect(read('zoom', 2), isNull);
+      expect(read('begin', null, token: 'a b'), isNull);
+      // A store drawn before the session asks for the picker at once.
+      final legacy = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftImage',
+        ['b1', 'hero'],
+      )! as WebsiteHtmlDraftImage;
+      expect(legacy.step, isNull);
+    });
+
+    test(
+        'the hero\'s background is a photo of its own: what it holds, its '
+        'framing and its description, each one step of the history', () {
+      final provider = _provider('hero', {
+        'title': 'Portada',
+        'imageUrl': 'https://x/a.jpg',
+        'imageAltText': 'Rueda',
+        'focalPointX': 0.5,
+        'focalPointY': 0.5,
+      });
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'hero');
+      final photo = fields.photo(WebsiteImageFields.hero, 0)!;
+      expect(photo.url, 'https://x/a.jpg');
+      expect(photo.alt, 'Rueda');
+      expect(photo.framed, isTrue);
+      expect(photo.label, 'Imagen de fondo');
+
+      expect(
+        fields.commitImageFocal(WebsiteImageFields.hero, 0, 0.3, 0.712345),
+        WebsiteInlineMutationResult.committed,
+      );
+      final framed = WebsiteResponsiveBlockProjection.project(
+        type: WebsiteBlockType.hero,
+        data: _data(provider),
+        viewport: WebsiteViewport.desktop,
+      );
+      expect(framed['focalPointX'], 0.3);
+      expect(framed['focalPointY'], 0.712);
+      expect(_data(provider)['imageUrl'], 'https://x/a.jpg');
+
+      expect(
+        fields.commitImageAlt(WebsiteImageFields.hero, 0, '  Rueda trasera '),
+        WebsiteInlineMutationResult.committed,
+      );
+      expect(_data(provider)['imageAltText'], 'Rueda trasera');
+      expect(
+        fields.commitImageAlt(WebsiteImageFields.hero, 0, 'Rueda trasera'),
+        WebsiteInlineMutationResult.unchanged,
+      );
+
+      provider.undo();
+      expect(_data(provider)['imageAltText'], 'Rueda');
+      provider.undo();
+      final back = WebsiteResponsiveBlockProjection.project(
+        type: WebsiteBlockType.hero,
+        data: _data(provider),
+        viewport: WebsiteViewport.desktop,
+      );
+      expect(back['focalPointY'], 0.5);
+    });
+
+    test(
+        'a slide\'s framing goes to the slide stored where the page says; '
+        'a photo with no framing or description of its own refuses them', () {
+      final provider = _provider('carousel', {
+        'slides': [
+          {'title': 'Uno', 'imageUrl': 'https://x/1.jpg'},
+          {'title': 'Dos', 'imageUrl': 'https://x/2.jpg'},
+        ],
+      });
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'carousel');
+      expect(
+        fields.commitImageFocal(WebsiteImageFields.slide, 1, 0.2, 0.8),
+        WebsiteInlineMutationResult.committed,
+      );
+      final slides = WebsiteResponsiveBlockProjection.project(
+        type: WebsiteBlockType.carousel,
+        data: _data(provider),
+        viewport: WebsiteViewport.desktop,
+      )['slides'] as List;
+      expect((slides[1] as Map)['focalPointX'], 0.2);
+      expect((slides[0] as Map).containsKey('focalPointX'), isFalse);
+
+      final team = _provider('team', {
+        'members': [
+          {'name': 'Ana', 'avatarUrl': 'https://x/a.jpg'},
+        ],
+      });
+      addTearDown(team.dispose);
+      final teamFields = _fields(team, 'team');
+      expect(teamFields.photo(WebsiteImageFields.team, 0)?.framed, isFalse);
+      expect(
+        teamFields.commitImageFocal(WebsiteImageFields.team, 0, 0.2, 0.2),
+        WebsiteInlineMutationResult.rejected,
+      );
+      // Another block type's photo is not this block's.
+      expect(fields.photo(WebsiteImageFields.hero, 0), isNull);
+      provider.selectBlock(null);
+      expect(
+        fields.commitImageFocal(WebsiteImageFields.slide, 1, 0.4, 0.4),
+        WebsiteInlineMutationResult.rejected,
+      );
+    });
+  });
+
+  group('the picked block by key and by its context menu (2026-12-10)', () {
+    WebsiteEditModeProvider three() => WebsiteEditModeProvider()
+      ..enterEditMode(
+        <Map<String, dynamic>>[
+          for (final (index, id) in ['b1', 'b2', 'b3'].indexed)
+            <String, dynamic>{
+              'id': id,
+              'block_type': 'text',
+              'block_data': <String, dynamic>{'text': 'Texto $id'},
+              'is_visible': true,
+              'sort_order': index,
+            },
+        ],
+        const <String, dynamic>{},
+        pageId: 'page-a',
+        pageSlug: '/inicio',
+      )
+      ..selectBlock('b2');
+    List<String> ids(WebsiteEditModeProvider provider) =>
+        [for (final block in provider.blocks) block['id'].toString()];
+
+    test('the arrows pick the one above or below, Esc lets it go', () {
+      final provider = three();
+      addTearDown(provider.dispose);
+      expect(websiteHtmlDraftAct(provider, 'b2', 'previous'), isTrue);
+      expect(provider.selectedBlockId, 'b1');
+      expect(websiteHtmlDraftAct(provider, 'b1', 'previous'), isTrue);
+      expect(provider.selectedBlockId, 'b1');
+      websiteHtmlDraftAct(provider, 'b1', 'next');
+      websiteHtmlDraftAct(provider, 'b2', 'next');
+      expect(provider.selectedBlockId, 'b3');
+      expect(websiteHtmlDraftAct(provider, 'b3', 'unpick'), isTrue);
+      expect(provider.selectedBlockId, isNull);
+    });
+
+    test(
+        'moving, duplicating and pasting are steps of the history, undone '
+        'and redone by key', () {
+      final provider = three();
+      addTearDown(provider.dispose);
+      websiteHtmlDraftAct(provider, 'b2', 'down');
+      expect(ids(provider), ['b1', 'b3', 'b2']);
+      websiteHtmlDraftAct(provider, 'b2', 'undo');
+      expect(ids(provider), ['b1', 'b2', 'b3']);
+      websiteHtmlDraftAct(provider, 'b2', 'redo');
+      expect(ids(provider), ['b1', 'b3', 'b2']);
+      websiteHtmlDraftAct(provider, 'b2', 'undo');
+
+      websiteHtmlDraftAct(provider, 'b2', 'duplicate');
+      expect(provider.blocks.length, 4);
+      websiteHtmlDraftAct(provider, 'b2', 'undo');
+      expect(provider.blocks.length, 3);
+
+      // Nothing copied: nothing pasted.
+      provider.selectBlock('b2');
+      websiteHtmlDraftAct(provider, 'b2', 'paste');
+      expect(provider.blocks.length, 3);
+      // The copy belongs to the editor session of this identity (whose
+      // adoption notifies after a frame).
+      TestWidgetsFlutterBinding.ensureInitialized();
+      provider.adoptEditorEntryLease(
+        provider.editorEntryLeaseGeneration,
+        const WebsiteEditorCapabilitySnapshot(
+          identity: 'owner-a',
+          activeTenantId: 'tenant-a',
+          storefrontTenantId: 'tenant-a',
+          hasAuthority: true,
+        ),
+      );
+      provider.copyBlockToClipboard('b1', label: 'Texto');
+      expect(provider.hasSectionClipboard, isTrue);
+      websiteHtmlDraftAct(provider, 'b2', 'paste');
+      expect(provider.blocks.length, 4);
+      expect(provider.blocks[2]['block_data'], {'text': 'Texto b1'});
+    });
+
+    test(
+        'a block that is not the one picked does nothing; what asks first '
+        'is not done here', () {
+      final provider = three();
+      addTearDown(provider.dispose);
+      expect(websiteHtmlDraftAct(provider, 'b3', 'duplicate'), isFalse);
+      expect(provider.blocks.length, 3);
+      for (final action in ['delete', 'copy', 'insert-after', 'zoom']) {
+        expect(websiteHtmlDraftAct(provider, 'b2', action), isFalse);
+      }
+      expect(provider.blocks.length, 3);
+    });
+  });
+
+  group('a card of a list worked where the page draws it (2026-12-10)', () {
+    WebsiteEditModeProvider faq() => _provider('faq', <String, dynamic>{
+          'title': 'Preguntas',
+          'items': [
+            for (final q in ['A', 'B', 'C'])
+              <String, dynamic>{'question': q, 'answer': 'R $q'},
+          ],
+        });
+    List<String> questions(WebsiteEditModeProvider provider) => [
+          for (final item in _data(provider)['items'] as List)
+            (item as Map)['question'].toString(),
+        ];
+    WebsiteRepeaterMutationResult act(
+      WebsiteEditModeProvider provider,
+      String list,
+      int index,
+      WebsiteHtmlDraftItemAction action, {
+      int? to,
+      bool? before,
+    }) =>
+        websiteHtmlDraftItem(
+          provider,
+          WebsiteHtmlDraftItem('b1', list, index, action, 't.1',
+              to: to, before: before),
+        );
+
+    test('the page says the list, the card, what is done and where', () {
+      final move = WebsiteHtmlDraftMessage.fromHandler('vbDraftItem', [
+        'b1',
+        'items#0',
+        'move',
+        'lq.i1',
+        {'index': 1, 'side': 'after'},
+      ])! as WebsiteHtmlDraftItem;
+      expect(move.list, 'items');
+      expect(move.index, 0);
+      expect(move.action, WebsiteHtmlDraftItemAction.move);
+      expect(move.to, 1);
+      expect(move.before, isFalse);
+      expect(move.token, 'lq.i1');
+      final duplicate = WebsiteHtmlDraftMessage.fromPost({
+        'type': 'vb-draft-item',
+        'id': 'b1',
+        'item': 'categories#2',
+        'action': 'duplicate',
+        'token': 'lq.i2',
+        'to': null,
+      })! as WebsiteHtmlDraftItem;
+      expect(duplicate.list, 'categories');
+      expect(duplicate.index, 2);
+      expect(duplicate.to, isNull);
+      for (final (item, action, token, to)
+          in <(String, String, String, Object?)>[
+        ('items', 'duplicate', 't.1', null),
+        ('#1', 'duplicate', 't.1', null),
+        ('items#-1', 'delete', 't.1', null),
+        ('items#x', 'delete', 't.1', null),
+        ('a b#1', 'delete', 't.1', null),
+        ('items.x#1', 'delete', 't.1', null),
+        ('items#1', 'erase', 't.1', null),
+        ('items#1', 'add', '<x>', null),
+        ('items#1', 'move', 't.1', null),
+        ('items#1', 'move', 't.1', {'index': 0, 'side': 'inside'}),
+        ('items#1', 'move', 't.1', {'index': 0.5, 'side': 'before'}),
+        ('items#1', 'move', 't.1', {'index': -1, 'side': 'before'}),
+      ]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftItem',
+            ['b1', item, action, token, to],
+          ),
+          isNull,
+          reason: '$item $action $token $to',
+        );
+      }
+    });
+
+    test(
+        'moved, duplicated, deleted or added after: one step of the history '
+        'each, where the page showed it', () {
+      final provider = faq();
+      addTearDown(provider.dispose);
+      // Dragged below the second («A → 2.º»).
+      expect(
+        act(provider, 'items', 0, WebsiteHtmlDraftItemAction.move,
+                to: 1, before: false)
+            .changed,
+        isTrue,
+      );
+      expect(questions(provider), ['B', 'A', 'C']);
+      provider.undo();
+      expect(questions(provider), ['A', 'B', 'C']);
+      // Dragged above the first («C → 1.º»).
+      act(provider, 'items', 2, WebsiteHtmlDraftItemAction.move,
+          to: 0, before: true);
+      expect(questions(provider), ['C', 'A', 'B']);
+      provider.undo();
+
+      act(provider, 'items', 1, WebsiteHtmlDraftItemAction.duplicate);
+      expect(questions(provider), ['A', 'B', 'B', 'C']);
+      provider.undo();
+      act(provider, 'items', 0, WebsiteHtmlDraftItemAction.delete);
+      expect(questions(provider), ['B', 'C']);
+      provider.undo();
+      // «+» after the first: a new question there, with its defaults.
+      act(provider, 'items', 0, WebsiteHtmlDraftItemAction.add);
+      expect(questions(provider), ['A', 'Nueva pregunta', 'B', 'C']);
+      expect(
+        (_data(provider)['items'] as List)[1],
+        {'question': 'Nueva pregunta', 'answer': 'Respuesta detallada'},
+      );
+      provider.undo();
+      expect(questions(provider), ['A', 'B', 'C']);
+    });
+
+    test(
+        'within the list\'s limits; nothing for a block not picked, a list '
+        'its schema lacks or a card that is not there', () {
+      final provider = faq();
+      addTearDown(provider.dispose);
+      for (final refused in [
+        () => act(provider, 'images', 0, WebsiteHtmlDraftItemAction.delete),
+        () => act(provider, 'items', 3, WebsiteHtmlDraftItemAction.delete),
+        () => act(provider, 'items', 0, WebsiteHtmlDraftItemAction.move,
+            to: 7, before: true),
+        () => act(provider, 'items', 0, WebsiteHtmlDraftItemAction.move),
+      ]) {
+        expect(refused(), WebsiteRepeaterMutationResult.rejected);
+      }
+      provider.selectBlock(null);
+      expect(
+        act(provider, 'items', 0, WebsiteHtmlDraftItemAction.delete),
+        WebsiteRepeaterMutationResult.rejected,
+      );
+      expect(questions(provider), ['A', 'B', 'C']);
+
+      // At most four outings and at least one.
+      final routes = _provider('route', <String, dynamic>{
+        'routes': [
+          for (final from in ['Viña', 'Reñaca', 'Quilpué', 'Concón'])
+            <String, dynamic>{'label': 'Desde $from'},
+        ],
+      });
+      addTearDown(routes.dispose);
+      for (final action in [
+        WebsiteHtmlDraftItemAction.duplicate,
+        WebsiteHtmlDraftItemAction.add,
+      ]) {
+        expect(
+          act(routes, 'routes', 0, action),
+          WebsiteRepeaterMutationResult.rejected,
+        );
+      }
+      final one = _provider('categoryGrid', <String, dynamic>{
+        'categories': [
+          <String, dynamic>{'title': 'Bicicletas'},
+        ],
+      });
+      addTearDown(one.dispose);
+      expect(
+        act(one, 'categories', 0, WebsiteHtmlDraftItemAction.delete),
+        WebsiteRepeaterMutationResult.rejected,
+      );
+    });
+
+    test('every list the page marks is a list the editor works', () {
+      // `data-edit-item` of the store's drawing (its first collection key),
+      // by block type: the store's test checks the page side.
+      const marked = {
+        WebsiteBlockType.stats: 'metrics',
+        WebsiteBlockType.services: 'services',
+        WebsiteBlockType.pricing: 'plans',
+        WebsiteBlockType.testimonials: 'testimonials',
+        WebsiteBlockType.gallery: 'images',
+        WebsiteBlockType.team: 'members',
+        WebsiteBlockType.faq: 'items',
+        WebsiteBlockType.features: 'features',
+        WebsiteBlockType.categoryGrid: 'categories',
+      };
+      for (final MapEntry(key: type, value: list) in marked.entries) {
+        final defaults = websiteBaseBlockDefinitions[type]!.defaultData;
+        final data = Map<String, dynamic>.from(defaults);
+        // Testimonials start empty: one card to work on.
+        if (data[list] is! List || (data[list] as List).isEmpty) {
+          data[list] = [
+            <String, dynamic>{'title': 'Uno'},
+          ];
+        }
+        final provider = _provider(type.name, data);
+        addTearDown(provider.dispose);
+        final before = (_data(provider)[list] as List).length;
+        expect(
+          act(provider, list, 0, WebsiteHtmlDraftItemAction.duplicate).changed,
+          isTrue,
+          reason: type.name,
+        );
+        expect((_data(provider)[list] as List).length, before + 1,
+            reason: type.name);
+      }
+    });
+  });
+
+  group('the picked block\'s «Fondo» and «Posición» on the page (2026-12-10)',
+      () {
+    WebsiteHtmlDraftValue press(
+      WebsiteHtmlDraftValueField field,
+      Object value, {
+      String? list,
+      int? index,
+    }) =>
+        WebsiteHtmlDraftValue('b1', field, value, 't.1',
+            list: list, index: index);
+
+    test('the page says the menu, the value and, for a slide, which', () {
+      final veil = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftValue',
+        ['b1', 'veil', 0.42, 'lq.v1', 'slides#2'],
+      )! as WebsiteHtmlDraftValue;
+      expect(veil.field, WebsiteHtmlDraftValueField.veil);
+      expect(veil.value, 0.42);
+      expect(veil.list, 'slides');
+      expect(veil.index, 2);
+      final tone = WebsiteHtmlDraftMessage.fromPost({
+        'type': 'vb-draft-value',
+        'id': 'b1',
+        'field': 'tone',
+        'value': 'dark',
+        'token': 'lq.v2',
+        'item': null,
+      })! as WebsiteHtmlDraftValue;
+      expect(tone.field, WebsiteHtmlDraftValueField.tone);
+      expect(tone.value, 'dark');
+      expect(tone.list, isNull);
+      for (final (field, value, token, item)
+          in <(String, Object?, String, String?)>[
+        ('color', 'dark', 't.1', null),
+        ('veil', 1.5, 't.1', null),
+        ('veil', '0.5', 't.1', null),
+        ('tone', 'Dark', 't.1', null),
+        ('position', 'top_left', 't.1', null),
+        ('tone', 'dark', '<x>', null),
+        ('veil', 0.5, 't.1', 'slides'),
+      ]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftValue',
+            ['b1', field, value, token, item],
+          ),
+          isNull,
+          reason: '$field $value $token $item',
+        );
+      }
+    });
+
+    test('a section\'s tone, one step of the history, only one of its own', () {
+      final provider = _provider('faq', <String, dynamic>{
+        'title': 'Preguntas',
+        'tone': 'band',
+      });
+      addTearDown(provider.dispose);
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.tone, 'dark')),
+        WebsiteInlineMutationResult.committed,
+      );
+      expect(_data(provider)['tone'], 'dark');
+      provider.undo();
+      expect(_data(provider)['tone'], 'band');
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.tone, 'brand')),
+        WebsiteInlineMutationResult.rejected,
+      );
+      // A section has no position to give its words.
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.position, 'top-left')),
+        WebsiteInlineMutationResult.rejected,
+      );
+      provider.selectBlock(null);
+      expect(
+        websiteHtmlDraftValue(
+            provider, press(WebsiteHtmlDraftValueField.tone, 'dark')),
+        WebsiteInlineMutationResult.rejected,
+      );
+      expect(_data(provider)['tone'], 'band');
+    });
+
+    test(
+        'a layer turns on and lands on its slider\'s step; a slide\'s is its '
+        'own', () {
+      final hero = _provider('hero', <String, dynamic>{
+        'title': 'Portada',
+        'overlayOpacity': 0.5,
+        'showOverlay': false,
+      });
+      addTearDown(hero.dispose);
+      expect(
+        websiteHtmlDraftValue(
+                hero, press(WebsiteHtmlDraftValueField.veil, 0.87))
+            .changed,
+        isTrue,
+      );
+      expect(_data(hero)['overlayOpacity'], 0.9);
+      expect(_data(hero)['showOverlay'], isTrue);
+      // Both in one step.
+      hero.undo();
+      expect(_data(hero)['overlayOpacity'], 0.5);
+      expect(_data(hero)['showOverlay'], isFalse);
+
+      final carousel = _provider('carousel', <String, dynamic>{
+        'slides': [
+          for (final title in ['Uno', 'Dos'])
+            <String, dynamic>{'title': title, 'overlayOpacity': 0.55},
+        ],
+      });
+      addTearDown(carousel.dispose);
+      websiteHtmlDraftValue(
+        carousel,
+        press(WebsiteHtmlDraftValueField.veil, 0.33, list: 'slides', index: 1),
+      );
+      final slides = _data(carousel)['slides'] as List;
+      expect((slides[1] as Map)['overlayOpacity'], 0.35);
+      expect((slides[1] as Map)['showOverlay'], isTrue);
+      expect((slides[0] as Map)['overlayOpacity'], 0.55);
+      expect(
+        websiteHtmlDraftValue(
+          carousel,
+          press(WebsiteHtmlDraftValueField.veil, 0.3, list: 'slides', index: 7),
+        ),
+        WebsiteInlineMutationResult.rejected,
+      );
+    });
+
+    test('where a hero\'s words sit: both axes in one step', () {
+      final provider = _provider('hero', <String, dynamic>{
+        'title': 'Portada',
+        'alignment': 'center',
+      });
+      addTearDown(provider.dispose);
+      websiteHtmlDraftValue(
+          provider, press(WebsiteHtmlDraftValueField.position, 'top-left'));
+      expect(_data(provider)['alignment'], 'left');
+      expect(_data(provider)['verticalAlignment'], 'top');
+      provider.undo();
+      expect(_data(provider)['alignment'], 'center');
+      expect(_data(provider).containsKey('verticalAlignment'), isFalse);
+      for (final value in ['middle-left', 'top', 'top-left-right']) {
+        expect(
+          websiteHtmlDraftValue(
+              provider, press(WebsiteHtmlDraftValueField.position, value)),
+          WebsiteInlineMutationResult.rejected,
+          reason: value,
+        );
+      }
+    });
+
+    test('what each menu offers, from the panel\'s own fields', () {
+      final faq = _provider('faq', <String, dynamic>{'tone': 'band'});
+      addTearDown(faq.dispose);
+      final faqMenus = websiteHtmlDraftMenus(faq, _fields(faq, 'faq'));
+      final fondo = faqMenus['fondo']! as Map;
+      expect(
+        [for (final tone in fondo['tones'] as List) (tone as Map)['label']],
+        ['Claro', 'Gris', 'Oscuro'],
+      );
+      expect(
+        [for (final tone in fondo['tones'] as List) (tone as Map)['color']],
+        everyElement(startsWith('rgb(')),
+      );
+      expect(fondo['tone'], 'band');
+      expect(faqMenus.containsKey('position'), isFalse);
+
+      final hero = _provider('hero', <String, dynamic>{
+        'overlayOpacity': 0.5,
+        'showOverlay': false,
+        'alignment': 'left',
+      });
+      addTearDown(hero.dispose);
+      final heroMenus = websiteHtmlDraftMenus(hero, _fields(hero, 'hero'));
+      expect((heroMenus['fondo']! as Map)['photo'], 'hero');
+      expect(
+        (heroMenus['fondo']! as Map)['veil'],
+        {'value': 0.5, 'off': true, 'step': 0.1, 'only': null},
+      );
+      expect(heroMenus['position'], {'x': 'left', 'y': 'center', 'only': null});
+
+      final text = _provider('text', <String, dynamic>{'text': 'Hola'});
+      addTearDown(text.dispose);
+      expect(websiteHtmlDraftMenus(text, _fields(text, 'text')), isEmpty);
     });
   });
 

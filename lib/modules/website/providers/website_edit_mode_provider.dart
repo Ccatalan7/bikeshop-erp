@@ -5406,21 +5406,30 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     }
 
     switch (command) {
-      case WebsiteRepeaterAddItem(seed: final frozenSeed):
+      case WebsiteRepeaterAddItem(seed: final frozenSeed, after: final after):
         if (target.maxItems != null && next.length >= target.maxItems!) {
           return null;
         }
         final seed = Map<String, dynamic>.from(
           _deepCopyValue(frozenSeed) as Map,
         );
-        next.add(seed);
+        var index = next.length;
+        if (after != null) {
+          final afterIndex = _resolveRepeaterItemIndex(
+            next,
+            after,
+            identityKey: target.itemIdentityKey,
+          );
+          if (afterIndex == null) return null;
+          index = afterIndex + 1;
+        }
+        next.insert(index, seed);
         if (!_validRepeaterCollection(
           next,
           identityKey: target.itemIdentityKey,
         )) {
           return null;
         }
-        final index = next.length - 1;
         return result(
           WebsiteRepeaterMutationOutcome.committed(
             selectionIndex: index,

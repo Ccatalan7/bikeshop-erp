@@ -286,8 +286,8 @@ Widget websiteSectionSlot(
   final presented = presenters?.text?.call(context, slot);
   final child = presented ??
       Text(
-        slot.displayTransform?.call(slot.value) ?? slot.value,
-        style: slot.formatting.applyTo(slot.baseStyle),
+        slot.shownTransform?.call(slot.value) ?? slot.value,
+        style: slot.formatting.applyTo(slot.baseStyle, theme: WebsiteTextTheme.of(context)),
         textAlign: slot.resolvedTextAlign,
         maxLines: slot.maxLines,
       );
@@ -529,6 +529,7 @@ class WebsiteSectionButton extends StatelessWidget {
     this.icon,
     this.minHeight = 48,
     this.horizontalPadding = 24,
+    this.fontSize = 15,
     this.expand = false,
   });
 
@@ -541,6 +542,7 @@ class WebsiteSectionButton extends StatelessWidget {
   final IconData? icon;
   final double minHeight;
   final double horizontalPadding;
+  final double fontSize;
   final bool expand;
 
   @override
@@ -564,12 +566,12 @@ class WebsiteSectionButton extends StatelessWidget {
     };
     final style = TextStyle(
       fontFamily: bodyFont,
-      fontSize: 15,
+      fontSize: fontSize,
       height: 1.2,
       fontWeight: kind == WebsiteSectionButtonKind.accent
           ? FontWeight.w700
           : FontWeight.w600,
-      letterSpacing: 15 * 0.06,
+      letterSpacing: fontSize * 0.06,
       color: foreground,
     );
     final shape = RoundedRectangleBorder(
@@ -650,6 +652,12 @@ Widget websiteSectionAction(
   String? destinationHelp,
 }) {
   final href = action.href.trim();
+  // A size of its own is one step around the section's (`.sec-btn.sz-*`).
+  final step = switch (action.size) {
+    WebsiteActionSize.small => -1,
+    WebsiteActionSize.large => 1,
+    _ => 0,
+  };
   final button = WebsiteSectionButton(
     label: action.label,
     href: href,
@@ -657,8 +665,9 @@ Widget websiteSectionAction(
     colors: colors,
     bodyFont: bodyFont,
     icon: icon,
-    minHeight: minHeight,
-    horizontalPadding: horizontalPadding,
+    minHeight: minHeight + step * 8,
+    horizontalPadding: horizontalPadding + (step < 0 ? -6 : step * 8),
+    fontSize: 15.0 + step,
     expand: expand,
     // Edit owns the pointer: a valid button stays enabled-looking through a
     // no-op, as the standalone button.

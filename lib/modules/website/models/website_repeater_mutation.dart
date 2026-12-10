@@ -140,10 +140,14 @@ sealed class WebsiteRepeaterCommand {
 
 @immutable
 final class WebsiteRepeaterAddItem extends WebsiteRepeaterCommand {
-  WebsiteRepeaterAddItem(Map<String, dynamic> seed)
+  WebsiteRepeaterAddItem(Map<String, dynamic> seed, {this.after})
       : seed = _freezeRepeaterMap(seed);
 
   final Map<String, dynamic> seed;
+
+  /// The item the new one follows (the page's «+» between two, 2026-12-10);
+  /// `null` adds it at the end, as the panel does.
+  final WebsiteRepeaterItemRef? after;
 }
 
 @immutable

@@ -1,4 +1,8 @@
+import 'package:vinabike_public_core/modules/website/models/website_block_surface_spec.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
+import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 
 import 'block_composition.dart';
 import 'block_surface.dart';
@@ -20,6 +24,21 @@ String _lh(double fontSize, double height) =>
 String _n(double value) => value == value.roundToDouble()
     ? '${value.round()}'
     : value.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
+
+/// The theme's text styles (`WebsiteTextStyle`) as the page's `--ts-*`
+/// variables, a size and a line height each, by the window's band: what a
+/// text whose formatting names one is drawn at ([textFormattingCss]).
+String websiteTextStyleVars(WebsiteThemeRoles theme) {
+  String band(WebsiteTextBand band) => [
+    for (final style in WebsiteTextStyle.values) ...[
+      '${style.cssVariable}:${_n(style.size(band, headingSize: theme.headingSize, bodySize: theme.bodySize))}px',
+      '${style.cssVariable}-lh:${_n(style.lineHeightPx(band, headingSize: theme.headingSize, bodySize: theme.bodySize))}px',
+    ],
+  ].join(';');
+  return ':root{${band(WebsiteTextBand.desktop)}}\n'
+      '@media (max-width:1023.98px){:root{${band(WebsiteTextBand.tablet)}}}\n'
+      '@media (max-width:599.98px){:root{${band(WebsiteTextBand.phone)}}}';
+}
 
 /// The editor theme as CSS variables (`WebsiteThemeRoles`, the roles
 /// `WebsiteThemeBuilder` derives) and the rules every editor block shares
@@ -43,6 +62,10 @@ String websiteBlocksCss(WebsiteThemeRoles theme) {
   };
   return '''
 :root{--w-bg:${theme.background.css};--w-on:${theme.onSurface.css};--w-onv:${theme.onSurfaceVariant.css};--w-low:${theme.surfaceContainerLow.css};--w-cont:${theme.surfaceContainer.css};--w-onacc:${theme.onAccent.css};--w-ovar:${theme.outlineVariant.css};--w-prim:${theme.primary.css};--w-out:${theme.outline.css};--w-prim10:${theme.primary.withAlpha(0.1).css};--w-accent:${theme.accent.css};--w-cp:${_n(theme.containerPadding)}px;--w-btn-h:${buttonHeight}px;--w-btn-px:${buttonPadding}px;--w-btn-r:$buttonRadius}
+${websiteTextStyleVars(theme)}
+/* A text the editor links (`formattedWords`) keeps its own look. */
+.ft-a{color:inherit;text-decoration:inherit}
+.ft-a:hover{text-decoration:underline}
 /* PageComposition: one column, each block centered and as wide as its
    content (a widget that expands takes the whole width), the theme's side
    padding unless full-bleed, and the space after it. */
@@ -67,9 +90,10 @@ $blockSurfaceCss
 .hero-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;${surfacePadding(0, 24, 0, 24)};text-align:center}
 .hero-in[data-align=start]{align-items:flex-start;text-align:left}
 .hero-in[data-align=end]{align-items:flex-end;text-align:right}
-.hero-t{margin:0;max-width:100%;font:400 ${_n(heroSize)}px/${_lh(heroSize, 1.12)} var(--head);letter-spacing:3px;color:#fff;-webkit-text-stroke:.032em currentColor;overflow-wrap:anywhere}
+${_heroPositionCss()}
+.hero-t{margin:0;max-width:100%;font:400 ${_n(heroSize)}px/${_lh(heroSize, 1.12)} var(--head);letter-spacing:3px;text-transform:uppercase;color:#fff;-webkit-text-stroke:.032em currentColor;overflow-wrap:anywhere}
 .hero-s{margin:20px 0 0;font:600 ${_n(body)}px/${_lh(body, 1.33)} var(--body);color:rgb(255 255 255 / .702)}
-.hero-in .w-btn{margin-top:40px}
+.hero-in .w-btn{margin-top:40px;text-transform:uppercase}
 @container (max-width:599.98px){
 .hero-blk.auto{height:420px}
 .hero-t{font-size:${_n(heroPhone)}px;line-height:${_lh(heroPhone, 1.12)}}
@@ -78,6 +102,10 @@ $blockSurfaceCss
 /* WebsiteActionButton with the theme's button size and shape. Flutter draws
    the outline inside the padding; here the border takes 1 px of it. */
 .w-btn{display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:var(--w-btn-h);padding:0 calc(var(--w-btn-px) - 1px);border:1px solid transparent;border-radius:var(--w-btn-r);font:600 14px/20px var(--body);letter-spacing:1.5px;text-decoration:none;white-space:nowrap;transition:background-color .2s}
+/* A button's own size (`WebsiteActionSize`): the theme's three. */
+.w-btn.sz-s{--w-btn-h:32px;--w-btn-px:14px}
+.w-btn.sz-m{--w-btn-h:40px;--w-btn-px:20px}
+.w-btn.sz-l{--w-btn-h:48px;--w-btn-px:28px}
 .w-btn.on-dark{color:#fff}
 .w-btn.on-dark.outline{border-color:#fff}
 .w-btn.on-dark.outline:hover,.w-btn.on-dark.text:hover{background:rgb(255 255 255 / .08)}
@@ -360,9 +388,9 @@ String carouselCss(WebsiteThemeRoles theme) {
 .car-ov{position:absolute;inset:0;pointer-events:none}
 .car-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 32px}
 .car-col{display:flex;flex-direction:column;align-items:center;max-width:min(900px,100%);text-align:center}
-.car-t{margin:0;max-width:100%;font:400 ${_n(title)}px/${_lh(title, 1.12)} var(--head);letter-spacing:3px;color:#fff;-webkit-text-stroke:.032em currentColor;overflow-wrap:break-word}
+.car-t{margin:0;max-width:100%;font:400 ${_n(title)}px/${_lh(title, 1.12)} var(--head);letter-spacing:3px;text-transform:uppercase;color:#fff;-webkit-text-stroke:.032em currentColor;overflow-wrap:break-word}
 .car-s{margin:20px 0 0;max-width:100%;font:600 ${_n(subtitle)}px/${_lh(subtitle, 32 / 24)} var(--body);color:rgb(255 255 255 / .702)}
-.car-col .w-btn{margin-top:40px;font-size:13px}
+.car-col .w-btn{margin-top:40px;font-size:13px;text-transform:uppercase}
 
 /* Arrows at the sides and dots 32 px from the bottom; on a phone one row 16
    px from the bottom. An arrow is a 28 px glyph in 8 px of padding and a
@@ -619,4 +647,34 @@ String categoryGridCss(WebsiteThemeRoles theme) {
 .cat.light.lg .cat-name,.cat.dark.lg .cat-name{font-size:20px}
 }
 ''';
+}
+
+/// The hero's words at the top or the bottom of its photo
+/// (`verticalAlignment`): the inset `websiteBlockSurfaceDefaultPadding` gives
+/// that side at each width, under a padding the operator set (`--sp-t`,
+/// `--sp-b`, also while a padding handle is dragged).
+String _heroPositionCss() {
+  double inset(WebsiteViewport viewport, String position) {
+    final insets = websiteBlockSurfaceDefaultPadding(
+      blockType: WebsiteBlockType.hero,
+      viewport: viewport,
+      data: {'verticalAlignment': position},
+    );
+    return position == 'top' ? insets.top : insets.bottom;
+  }
+
+  // Under the header that floats over the home's first block, the words at
+  // the top clear it too (`--top-h`, its measured height), as Flutter's
+  // `WebsiteBlockHeaderInset`.
+  String rules(WebsiteViewport viewport) =>
+      '.hero-in[data-valign=start]{padding-top:var(--sp-t,${cssPx(inset(viewport, 'top'))})}'
+      'header.top.over~main .blocks>.blk:first-child .hero-in[data-valign=start]'
+      '{padding-top:calc(var(--sp-t,${cssPx(inset(viewport, 'top'))}) + var(--top-h,56px))}'
+      '.hero-in[data-valign=end]{padding-bottom:var(--sp-b,${cssPx(inset(viewport, 'bottom'))})}';
+
+  return '.hero-in[data-valign=start]{justify-content:flex-start}'
+      '.hero-in[data-valign=end]{justify-content:flex-end}'
+      '${rules(WebsiteViewport.desktop)}'
+      '@container (max-width:1023.98px){${rules(WebsiteViewport.tablet)}}'
+      '@container (max-width:599.98px){${rules(WebsiteViewport.mobile)}}';
 }

@@ -6,6 +6,7 @@ import 'package:vinabike_public_core/modules/website/models/website_action.dart'
 import 'package:vinabike_public_core/modules/website/models/website_canvas_responsive_document.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -418,11 +419,20 @@ class CarouselBlockView extends StatelessComponent {
     final authored = _authoredBackground(slide);
     final fx = (numberValue(slide['focalPointX']) ?? 0.5).clamp(0.0, 1.0);
     final fy = (numberValue(slide['focalPointY']) ?? 0.5).clamp(0.0, 1.0);
-    final overlay = showOverlay
-        ? 'background:linear-gradient('
-              '${const WebsiteRgba(1, 0, 0, 0).withAlpha(opacity * 0.4).css},'
-              '${const WebsiteRgba(1, 0, 0, 0).withAlpha(opacity * 0.7).css})'
-        : null;
+    const black = WebsiteRgba(1, 0, 0, 0);
+    // In the draft a slide without its layer draws it at zero, for its
+    // «Capa» to be dragged into view; the formula goes with it.
+    final drawn = showOverlay ? opacity : (context.draft ? 0.0 : null);
+    final overlay = drawn == null
+        ? null
+        : 'background:linear-gradient('
+              '${black.withAlpha(drawn * 0.4).css},'
+              '${black.withAlpha(drawn * 0.7).css})';
+    final veil = context.editVeil(
+      'background:linear-gradient(${black.cssWithAlpha('{0.4}')},'
+      '${black.cssWithAlpha('{0.7}')})',
+      item: 'slides#$stored',
+    );
     final video = carouselSlideVideo(slide);
     // A video slide is the dark #1a1a1a with the video over it, whatever
     // color the slide has (`_buildSlide`).
@@ -467,12 +477,17 @@ class CarouselBlockView extends StatelessComponent {
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
               if (first) 'fetchpriority': 'high',
               'decoding': first ? 'sync' : 'async',
+              ...context.editImage(WebsiteImageFields.slide, index: stored),
             },
           ),
         if (video != null) _media(video, image: image, title: title),
         if (carouselSlideUsesComposition(slide)) ...[
           if (overlay != null)
-            div(classes: 'car-ov', attributes: {'style': overlay}, const []),
+            div(
+              classes: 'car-ov',
+              attributes: {'style': overlay, ...veil},
+              const [],
+            ),
           CanvasLayersView(
             _slideDocument(slide),
             context,
@@ -486,7 +501,7 @@ class CarouselBlockView extends StatelessComponent {
         ] else
           div(
             classes: 'car-in',
-            attributes: {'style': ?overlay},
+            attributes: {'style': ?overlay, if (overlay != null) ...veil},
             [
               div(classes: 'car-col', [
                 if (title.isNotEmpty)
@@ -500,13 +515,19 @@ class CarouselBlockView extends StatelessComponent {
                         collection: const ['slides'],
                         index: stored,
                       ),
-                      'style': _textStyle(
+                      ...formattedStyle(
                         slide['titleFormatting'],
-                        size: context.theme.headingSize,
-                        height: 1.12,
+                        context: context,
+                        family: context.theme.headingFont,
+                        weight: 900,
+                        fallback: 'var(--head)',
+                        fontSize: context.theme.headingSize,
+                        lineHeight: 1.12,
                       ),
                     },
-                    children: [.text(title.toUpperCase())],
+                    children: [
+                      formattedWords(context, title, slide['titleFormatting']),
+                    ],
                   ),
                 if (subtitle.isNotEmpty)
                   p(
@@ -517,23 +538,37 @@ class CarouselBlockView extends StatelessComponent {
                         collection: const ['slides'],
                         index: stored,
                       ),
-                      'style': _textStyle(
+                      ...formattedStyle(
                         slide['subtitleFormatting'],
-                        size: context.theme.bodySize * 1.2,
-                        height: 32 / 24,
+                        context: context,
+                        family: context.theme.bodyFont,
+                        weight: 600,
+                        fallback: 'var(--body)',
+                        fontSize: context.theme.bodySize * 1.2,
+                        lineHeight: 32 / 24,
                       ),
                     },
-                    [.text(subtitle)],
+                    [
+                      formattedWords(
+                        context,
+                        subtitle,
+                        slide['subtitleFormatting'],
+                      ),
+                    ],
                   ),
                 if (action != null && href != null)
                   a(
-                    classes: 'w-btn on-dark ${action.variant.storageValue}',
+                    classes: [
+                      'w-btn on-dark ${action.variant.storageValue}',
+                      ?action.size?.cssClass,
+                    ].join(' '),
                     href: href,
                     attributes: context.editButton(
                       WebsiteButtonFields.slide,
                       index: stored,
+                      looks: websiteButtonLooks,
                     ),
-                    [.text(action.label.toUpperCase())],
+                    [.text(action.label)],
                   ),
               ]),
             ],
@@ -603,34 +638,6 @@ class CarouselBlockView extends StatelessComponent {
       const WebsiteRgba(0, 0, 0, 0),
     );
     return color.a == 0 ? null : color.css;
-  }
-
-  /// The size, line and look a slide's formatting sets on its text
-  /// (`TextFormatting.applyTo`) over the slide's own [size] and [height].
-  static String _textStyle(
-    Object? raw, {
-    required double size,
-    required double height,
-  }) {
-    final formatting = raw is Map ? raw : const {};
-    final fontSize = numberValue(formatting['fontSize']) ?? size;
-    final lineHeight = numberValue(formatting['lineHeight']) ?? height;
-    final spacing = numberValue(formatting['letterSpacing']);
-    final color = formatting['textColor'];
-    final align = switch (formatting['textAlign']) {
-      'right' || 'end' => 'right',
-      _ => null,
-    };
-    final rules = [
-      'font-size:${cssPx(fontSize)}',
-      'line-height:${lineHeightPx(fontSize, lineHeight)}',
-      if (spacing != null) 'letter-spacing:${cssPx(spacing)}',
-      if (color is int) 'color:${WebsiteRgba.fromArgb(color).css}',
-      if (formatting['italic'] == true) 'font-style:italic',
-      if (formatting['underline'] == true) 'text-decoration:underline',
-      if (align != null) 'text-align:$align',
-    ];
-    return rules.join(';');
   }
 }
 

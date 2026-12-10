@@ -97,6 +97,14 @@ class WebsiteInlineTextSlot {
 
   /// Matches the inline editor's alignment semantics: persisted formatting
   /// overrides the block's visual default, while `start` means "not set".
+  /// How its words are drawn: in the case of the theme's style its
+  /// formatting names (`TextFormatting.casedText`), the block's own way
+  /// ([displayTransform]) otherwise.
+  String Function(String value)? get shownTransform =>
+      formatting.textStyle == null
+          ? displayTransform
+          : (value) => formatting.casedText(value.trim());
+
   TextAlign get resolvedTextAlign => formatting.textAlign == TextAlign.start
       ? textAlign
       : formatting.textAlign;

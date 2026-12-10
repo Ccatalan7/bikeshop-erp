@@ -81,9 +81,23 @@ WebsiteSurfaceInsets websiteBlockSurfaceDefaultPadding({
       };
   final sectionSides = band(32, 32, 20);
   return switch (blockType) {
-    WebsiteBlockType.hero => const WebsiteSurfaceInsets.symmetric(
-      horizontal: 24,
-    ),
+    // Centered, the words need no inset above or below; at the top or the
+    // bottom of the photo they keep one (`verticalAlignment`, 2026-12-10).
+    WebsiteBlockType.hero => switch (data['verticalAlignment']) {
+      'top' => WebsiteSurfaceInsets(
+        top: band(64, 56, 40),
+        right: 24,
+        bottom: 0,
+        left: 24,
+      ),
+      'bottom' => WebsiteSurfaceInsets(
+        top: 0,
+        right: 24,
+        bottom: band(64, 56, 40),
+        left: 24,
+      ),
+      _ => const WebsiteSurfaceInsets.symmetric(horizontal: 24),
+    },
     WebsiteBlockType.carousel ||
     WebsiteBlockType.canvas ||
     WebsiteBlockType.text ||

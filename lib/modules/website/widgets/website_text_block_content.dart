@@ -95,7 +95,10 @@ class WebsiteTextBlockPresentation {
   final TextFormatting formatting;
   final double? maxWidth;
 
-  TextStyle get effectiveStyle => formatting.applyTo(baseStyle);
+  /// Its style where [context] draws the page: the theme's style and color
+  /// its formatting names, read from the page's theme.
+  TextStyle effectiveStyleIn(BuildContext context) =>
+      formatting.applyTo(baseStyle, theme: WebsiteTextTheme.of(context));
 
   TextAlign get textAlign => formatting.textAlign;
 
@@ -184,7 +187,7 @@ class WebsiteTextBlockContent extends StatelessWidget {
       maxWidth: presentation.maxWidth,
       child: Text(
         presentation.text,
-        style: presentation.effectiveStyle,
+        style: presentation.effectiveStyleIn(context),
         textAlign: presentation.textAlign,
       ),
     );

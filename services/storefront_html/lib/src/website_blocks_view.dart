@@ -7,6 +7,7 @@ import 'package:vinabike_public_core/modules/website/models/website_block_base_d
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 import 'package:vinabike_public_core/modules/website/models/website_destination.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_color_value.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -92,6 +93,45 @@ class BlockRenderContext {
     },
   };
 
+  /// For the editor's draft, the preset a formatted text is drawn with
+  /// ([textFormattingCss]'s arguments, and the declarations its `style` has
+  /// before them, [extra]), so the page's toolbar draws a change at once
+  /// as this server will (owner, 2026-12-10: «los cambios igual deben verse
+  /// inline en el momento»). [onlyFormatted]: the text has a `style` only
+  /// once it has a formatting ([formattedStyle]). Nothing for a visitor.
+  Map<String, String> formatHint({
+    required String family,
+    required int weight,
+    required String fallback,
+    required double fontSize,
+    required double lineHeight,
+    bool responsiveSize = false,
+    bool onlyFormatted = false,
+    String extra = '',
+  }) => {
+    if (draft)
+      'data-vb-fmt': jsonEncode({
+        'f': family,
+        'w': weight,
+        'b': fallback,
+        's': fontSize,
+        'h': lineHeight,
+        if (responsiveSize) 'r': 1,
+        if (onlyFormatted) 'o': 1,
+        if (extra.isNotEmpty) 'x': extra,
+        // The theme's families, for a text style that names one.
+        't': [theme.headingFont, theme.bodyFont],
+      }),
+  };
+
+  /// Where a text's formatting links it (`linkUrl`), as the public path;
+  /// `null` for none, or for one a visitor may not follow.
+  String? linkOf(Object? formatting) {
+    if (formatting is! Map) return null;
+    final raw = formatting['linkUrl'];
+    return raw is String ? publicHref(raw) : null;
+  }
+
   /// The moment the page is drawn at ([PageContext.now]): what a slide's
   /// dates are read against (R-42).
   final DateTime now;
@@ -127,9 +167,81 @@ class BlockRenderContext {
   /// [index]), so the operator edits its label, destination and look where
   /// it is, as the Flutter canvas's `WebsiteInlineActionSlot`. Nothing for a
   /// visitor.
-  Map<String, String> editButton(WebsiteButtonFields fields, {int index = 0}) {
+  ///
+  /// [looks] is the class the element takes for each look it draws apart,
+  /// for the page to draw the look chosen at once as this server will
+  /// (`data-vb-look`); its size is the `sz-*` class of its
+  /// [WebsiteActionSize].
+  Map<String, String> editButton(
+    WebsiteButtonFields fields, {
+    int index = 0,
+    Map<WebsiteActionVariant, String> looks = const {},
+  }) {
     if (!draft) return const {};
-    return {'data-edit-button': fields.spec(index)};
+    return {
+      'data-edit-button': fields.spec(index),
+      if (looks.isNotEmpty)
+        'data-vb-look': jsonEncode({
+          for (final MapEntry(:key, :value) in looks.entries)
+            key.storageValue: value,
+        }),
+    };
+  }
+
+  /// Marks, in the draft, the element that holds a button's words when it
+  /// is not the button itself (beside an icon), for the operator to write
+  /// them where they are. Nothing for a visitor.
+  Map<String, String> get buttonLabel =>
+      draft ? const {'data-vb-label': ''} : const {};
+
+  /// Marks, in the draft, the element whose width is the block's «Ancho
+  /// máximo» (`maxWidth`, drawn `width:min(Wpx,100%)` and centered): the
+  /// page puts a handle on each of its sides and shows a drag as this
+  /// server draws the value (stage 5, 2026-12-10). Nothing for a visitor.
+  Map<String, String> get editWidth =>
+      draft ? const {'data-vb-width': ''} : const {};
+
+  /// For the editor's draft, which item of the block's list an element
+  /// draws (`categories#2`: its list's canonical key and where the item is
+  /// stored) and its name, so the operator moves, duplicates, deletes or
+  /// adds one where it is (stage 4, 2026-12-10). Nothing for a visitor.
+  ///
+  /// A list drawn in groups that do not follow where items are stored (the
+  /// category grid's large cards first, then the rest) names the card's
+  /// [group], so a drag moves it only among its own; [room] is how many of
+  /// that group a window of 600 px or more shows (a card past it shows only
+  /// on the phone), and [adds] says whether a new item, which takes the
+  /// list's defaults, lands right after this one.
+  Map<String, String> editItem(
+    List<String> collection,
+    int index, {
+    String? name,
+    String? group,
+    int? room,
+    bool adds = true,
+  }) {
+    if (!draft || collection.isEmpty || index < 0) return const {};
+    final named = name?.trim() ?? '';
+    return {
+      'data-edit-item': '${collection.first}#$index',
+      if (named.isNotEmpty)
+        'data-item-name': named.length > 40
+            ? '${named.substring(0, 40)}…'
+            : named,
+      'data-item-group': ?group,
+      if (room != null) 'data-item-room': '$room',
+      if (!adds) 'data-item-adds': 'no',
+    };
+  }
+
+  /// For the editor's draft, how a layer over a photo (its «Capa»,
+  /// `overlayOpacity`) is drawn from its value: [style] is the element's
+  /// whole style with `{k}` where the value times k goes, the formula this
+  /// drawing used, so the page shows a drag as it will be drawn (stage 4,
+  /// 2026-12-10). [item] names the slide it belongs to (`slides#2`).
+  Map<String, String> editVeil(String style, {String? item}) {
+    if (!draft) return const {};
+    return {'data-vb-veil': style, 'data-vb-veil-for': ?item};
   }
 
   /// For the editor's draft, which of the block's photos an element draws
@@ -400,28 +512,35 @@ class _TextBlock extends StatelessComponent {
         ? null
         : maxWidth.clamp(200.0, 1200.0);
     final heading = preset == 'heading' || preset == 'subheading';
+    final family = heading ? context.theme.headingFont : context.theme.bodyFont;
+    final weight = switch (preset) {
+      'heading' => 700,
+      'subheading' => 600,
+      _ => 400,
+    };
+    final fallback = heading ? 'var(--head)' : 'var(--body)';
+    final fontSize = switch (preset) {
+      'heading' => context.theme.headingSize,
+      'subheading' => 18.0,
+      'caption' => context.theme.bodySize * 0.9,
+      _ => context.theme.bodySize,
+    };
+    final lineHeight = switch (preset) {
+      'heading' => 36 / 28,
+      'subheading' => 28 / 22,
+      _ => 1.5,
+    };
+    final extra = width == null ? '' : 'width:min(${_px(width)},100%)';
     final style = <String>[
-      if (width != null) 'width:min(${_px(width)},100%)',
+      if (extra.isNotEmpty) extra,
       ...textFormattingCss(
         formatting,
-        family: heading ? context.theme.headingFont : context.theme.bodyFont,
-        weight: switch (preset) {
-          'heading' => 700,
-          'subheading' => 600,
-          _ => 400,
-        },
-        fallback: heading ? 'var(--head)' : 'var(--body)',
-        fontSize: switch (preset) {
-          'heading' => context.theme.headingSize,
-          'subheading' => 18,
-          'caption' => context.theme.bodySize * 0.9,
-          _ => context.theme.bodySize,
-        },
-        lineHeight: switch (preset) {
-          'heading' => 36 / 28,
-          'subheading' => 28 / 22,
-          _ => 1.5,
-        },
+        theme: context.theme,
+        family: family,
+        weight: weight,
+        fallback: fallback,
+        fontSize: fontSize,
+        lineHeight: lineHeight,
       ),
     ];
     return flutterText(
@@ -429,10 +548,29 @@ class _TextBlock extends StatelessComponent {
       classes: 'txt $preset',
       text: text,
       style: style,
-      attributes: context.editText(const ['text']),
+      href: context.linkOf(formatting),
+      attributes: {
+        ...context.editText(const ['text']),
+        ...context.editWidth,
+        ...context.formatHint(
+          family: family,
+          weight: weight,
+          fallback: fallback,
+          fontSize: fontSize,
+          lineHeight: lineHeight,
+          extra: extra,
+        ),
+      },
     );
   }
 }
+
+/// The store's buttons (`.w-btn`): a class for each look, its own name.
+const websiteButtonLooks = {
+  WebsiteActionVariant.filled: 'filled',
+  WebsiteActionVariant.outline: 'outline',
+  WebsiteActionVariant.text: 'text',
+};
 
 /// A Flutter `Text` as an element: written whole, its line breaks as
 /// references, so its own spaces and breaks are drawn (`pre-wrap`, class
@@ -444,6 +582,9 @@ Component flutterText(
   required String text,
   List<String> style = const [],
   Map<String, String> attributes = const {},
+
+  /// Where the words link to ([formattedWords]), in their own look.
+  String? href,
 }) {
   final css = style.isEmpty
       ? ''
@@ -453,15 +594,22 @@ Component flutterText(
       ' $key="${_attribute.convert(value)}"',
   ].join();
   final lines = text.replaceAll('\r\n', '\n');
-  final content = _content.convert(lines).replaceAll('\n', '&#10;');
+  final words = _content.convert(lines).replaceAll('\n', '&#10;');
+  final content = href == null
+      ? words
+      : '<a class="ft-a" href="${_attribute.convert(href)}">$words</a>';
   final last = lines.endsWith('\n') ? ' data-break' : '';
   return RawText('<$tag class="ft $classes"$css$extra$last>$content</$tag>');
 }
 
 /// [textFormattingCss] as an element's `style`, only when the editor set
-/// something: an unformatted text keeps its class's own rules.
+/// something: an unformatted text keeps its class's own rules. In the
+/// editor's draft, the same preset is told to the page
+/// ([BlockRenderContext.formatHint]) for its toolbar to draw a change as
+/// this does.
 Map<String, String> formattedStyle(
   Object? raw, {
+  required BlockRenderContext context,
   required String family,
   required int weight,
   required String fallback,
@@ -469,9 +617,19 @@ Map<String, String> formattedStyle(
   required double lineHeight,
   bool responsiveSize = false,
 }) {
-  if (raw is! Map || raw.isEmpty) return const {};
+  final hint = context.formatHint(
+    family: family,
+    weight: weight,
+    fallback: fallback,
+    fontSize: fontSize,
+    lineHeight: lineHeight,
+    responsiveSize: responsiveSize,
+    onlyFormatted: true,
+  );
+  if (raw is! Map || raw.isEmpty) return hint;
   final rules = textFormattingCss(
     Map<String, dynamic>.from(raw),
+    theme: context.theme,
     family: family,
     weight: weight,
     fallback: fallback,
@@ -479,17 +637,25 @@ Map<String, String> formattedStyle(
     lineHeight: lineHeight,
     responsiveSize: responsiveSize,
   );
-  return rules.isEmpty ? const {} : {'style': rules.join(';')};
+  return {...hint, if (rules.isNotEmpty) 'style': rules.join(';')};
 }
 
 /// [TextFormatting.applyTo] as declarations over a preset's own style
-/// ([family] at [weight]): bold, the weight, italic, underline, the size and
-/// line height (the preset's height multiplier unless the editor set one),
-/// color, letter spacing and family. A family Flutter can only draw at its
-/// regular instance (Oswald's variable file) is emboldened from 600 up
+/// ([family] at [weight]): the theme's text style it names (`textStyle`,
+/// [WebsiteTextStyle]: family, weight, size, line height, spacing and case,
+/// the page's `--ts-*` variables), then bold, the weight, italic,
+/// underline, the size and line height (the preset's or the style's height
+/// multiplier unless the editor set one), color (a theme color by
+/// `colorRole`, [WebsiteTextColorRole], over `textColor`), letter spacing
+/// and family. A family Flutter can only draw at its regular instance
+/// (Oswald's variable file) is emboldened from 600 up
 /// (`-webkit-text-stroke`, as the hero); any other draws its own weight.
+///
+/// The editor's page draws a change with a copy of this
+/// (`draftFormattingScript`, held to it by `text_formatting_parity_test`).
 List<String> textFormattingCss(
   Map<String, dynamic> formatting, {
+  required WebsiteThemeRoles theme,
   required String family,
   required int weight,
   required String fallback,
@@ -502,22 +668,41 @@ List<String> textFormattingCss(
 }) {
   double? number(Object? raw) =>
       raw is num && raw.toDouble().isFinite ? raw.toDouble() : null;
+  final style = WebsiteTextStyle.fromStorage(
+    formatting[WebsiteTextFormattingKeys.textStyle],
+  );
+  final baseFamily = style == null
+      ? family
+      : style.usesHeadingFont
+      ? theme.headingFont
+      : theme.bodyFont;
+  final baseFallback = style == null
+      ? fallback
+      : style.usesHeadingFont
+      ? 'var(--head)'
+      : 'var(--body)';
+  final baseWeight = style?.weight ?? weight;
   final weightIndex = formatting['fontWeight'];
   final authoredWeight = formatting['bold'] == true
       ? 700
       : weightIndex is int && weightIndex >= 0 && weightIndex < 9
       ? (weightIndex + 1) * 100
       : null;
-  final effectiveWeight = authoredWeight ?? weight;
+  final effectiveWeight = authoredWeight ?? baseWeight;
   final size = number(formatting['fontSize']);
+  final sized = size != null && size > 0;
   final height = number(formatting['lineHeight']);
   final color = formatting['textColor'];
+  final role = WebsiteTextColorRole.fromStorage(
+    formatting[WebsiteTextFormattingKeys.colorRole],
+  );
   final spacing = number(formatting['letterSpacing']);
   final authoredFamily = (formatting['fontFamily'] ?? '').toString().trim();
   final safeFamily =
       authoredFamily.isNotEmpty &&
       !authoredFamily.contains(RegExp(r'[";{}<>\\]'));
-  final drawnFamily = safeFamily ? authoredFamily : family;
+  final drawnFamily = safeFamily ? authoredFamily : baseFamily;
+  final regularOnly = storefrontFontDrawsRegularOnly(drawnFamily);
   final align = switch (formatting['textAlign']) {
     'center' => 'center',
     'end' || 'right' => 'right',
@@ -526,26 +711,60 @@ List<String> textFormattingCss(
   };
   return [
     if (align != null) 'text-align:$align',
-    if (authoredWeight != null || weight != 400 || safeFamily)
-      ...storefrontFontDrawsRegularOnly(drawnFamily)
+    if (style != null) 'font-family:$baseFallback',
+    if (authoredWeight != null ||
+        baseWeight != 400 ||
+        safeFamily ||
+        style != null)
+      ...regularOnly
           ? [
               'font-weight:400',
               if (effectiveWeight >= 600)
-                '-webkit-text-stroke:.032em currentColor',
+                '-webkit-text-stroke:.032em currentColor'
+              else if (style != null)
+                '-webkit-text-stroke:0',
             ]
           : ['font-weight:$effectiveWeight'],
     if (formatting['italic'] == true) 'font-style:italic',
     if (formatting['underline'] == true) 'text-decoration:underline',
-    if (size != null && size > 0) 'font-size:${_px(size)}',
-    if (size != null && size > 0 || height != null)
-      responsiveSize && (size == null || size <= 0)
+    if (sized)
+      'font-size:${_px(size)}'
+    else if (style != null)
+      'font-size:var(${style.cssVariable})',
+    if (style != null && !sized)
+      height == null
+          ? 'line-height:var(${style.cssVariable}-lh)'
+          : 'line-height:${_num(height)}'
+    else if (sized || height != null)
+      responsiveSize && !sized
           ? 'line-height:${_num(height!)}'
           : 'line-height:'
-                '${((size != null && size > 0 ? size : fontSize) * (height ?? lineHeight)).round()}px',
-    if (color is int) 'color:${WebsiteRgba.fromArgb(color).css}',
-    if (spacing != null) 'letter-spacing:${_px(spacing)}',
-    if (safeFamily) 'font-family:"$authoredFamily",$fallback',
+                '${((sized ? size : fontSize) * (height ?? style?.lineHeight ?? lineHeight)).round()}px',
+    if (style != null)
+      'text-transform:${style.uppercase ? 'uppercase' : 'none'}',
+    if (role != null)
+      'color:${role.css}'
+    else if (color is int)
+      'color:${WebsiteRgba.fromArgb(color).css}',
+    if (spacing != null)
+      'letter-spacing:${_px(spacing)}'
+    else if (style != null)
+      'letter-spacing:${style.letterSpacingEm == 0 ? '0' : '${_num(style.letterSpacingEm)}em'}',
+    if (safeFamily) 'font-family:"$authoredFamily",$baseFallback',
   ];
+}
+
+/// A text's words: a link when its formatting has one a visitor may follow
+/// (`linkUrl`), in the text's own look; the words alone otherwise.
+Component formattedWords(
+  BlockRenderContext context,
+  String text,
+  Object? formatting,
+) {
+  final href = context.linkOf(formatting);
+  return href == null
+      ? Component.text(text)
+      : a(classes: 'ft-a', href: href, [Component.text(text)]);
 }
 
 /// The standalone button (`_buildButton`): the theme's button across the
@@ -565,6 +784,7 @@ class _ButtonBlock extends StatelessComponent {
       labelKeys: WebsiteButtonFields.button.label,
       hrefKeys: WebsiteButtonFields.button.href,
       variantKeys: WebsiteButtonFields.button.variant,
+      sizeKeys: WebsiteButtonFields.button.size,
       defaultLabel: 'Botón',
       defaultVariant: WebsiteActionVariant.fromStorage(
         composed.data['style']?.toString(),
@@ -573,9 +793,15 @@ class _ButtonBlock extends StatelessComponent {
     final href = action == null ? null : context.publicHref(action.href);
     if (action == null || href == null) return Component.fragment(const []);
     return a(
-      classes: 'w-btn b-blk ${action.variant.name}',
+      classes: [
+        'w-btn b-blk ${action.variant.name}',
+        ?action.size?.cssClass,
+      ].join(' '),
       href: href,
-      attributes: context.editButton(WebsiteButtonFields.button),
+      attributes: context.editButton(
+        WebsiteButtonFields.button,
+        looks: websiteButtonLooks,
+      ),
       [.text(action.label)],
     );
   }
@@ -659,6 +885,14 @@ class _HeroBlock extends StatelessComponent {
       'right' => 'end',
       _ => 'center',
     };
+    final vertical = switch (data['verticalAlignment']
+        ?.toString()
+        .trim()
+        .toLowerCase()) {
+      'top' => 'start',
+      'bottom' => 'end',
+      _ => null,
+    };
     final focalX =
         ((_number(data['focalPointX']) ?? 0.5).clamp(0.0, 1.0)) * 100;
     final focalY =
@@ -687,24 +921,32 @@ class _HeroBlock extends StatelessComponent {
             attributes: {
               'style': 'object-position:${_num(focalX)}% ${_num(focalY)}%',
               'fetchpriority': 'high',
+              ...context.editImage(WebsiteImageFields.hero),
             },
           )
         else
           div(classes: 'hero-fallback', const []),
-        if (showOverlay && opacity > 0)
+        // In the draft the layer is there at zero too, for its «Capa» to be
+        // dragged into view.
+        if ((showOverlay && opacity > 0) || context.draft)
           div(
             classes: 'hero-ov',
             attributes: {
               'style':
                   'background:linear-gradient('
-                  '${overlay.withAlpha(opacity * 0.5).css},'
-                  '${overlay.withAlpha(opacity * 0.8).css})',
+                  '${overlay.withAlpha((showOverlay ? opacity : 0) * 0.5).css},'
+                  '${overlay.withAlpha((showOverlay ? opacity : 0) * 0.8).css})',
+              ...context.editVeil(
+                'background:linear-gradient('
+                '${overlay.cssWithAlpha('{0.5}')},'
+                '${overlay.cssWithAlpha('{0.8}')})',
+              ),
             },
             const [],
           ),
         div(
           classes: 'hero-in',
-          attributes: {'data-align': alignment},
+          attributes: {'data-align': alignment, 'data-valign': ?vertical},
           [
             h2(
               classes: 'hero-t',
@@ -712,6 +954,7 @@ class _HeroBlock extends StatelessComponent {
                 ...context.editText(const ['title']),
                 ...formattedStyle(
                   data['titleFormatting'],
+                  context: context,
                   family: theme.headingFont,
                   weight: 900,
                   fallback: 'var(--head)',
@@ -720,7 +963,7 @@ class _HeroBlock extends StatelessComponent {
                   responsiveSize: true,
                 ),
               },
-              [.text(title.toUpperCase())],
+              [formattedWords(context, title, data['titleFormatting'])],
             ),
             if (subtitle.isNotEmpty)
               p(
@@ -729,6 +972,7 @@ class _HeroBlock extends StatelessComponent {
                   ...context.editText(const ['subtitle']),
                   ...formattedStyle(
                     data['subtitleFormatting'],
+                    context: context,
                     family: theme.bodyFont,
                     weight: 600,
                     fallback: 'var(--body)',
@@ -736,14 +980,20 @@ class _HeroBlock extends StatelessComponent {
                     lineHeight: 1.33,
                   ),
                 },
-                [.text(subtitle)],
+                [formattedWords(context, subtitle, data['subtitleFormatting'])],
               ),
             if (action != null && href != null)
               a(
-                classes: 'w-btn on-dark ${action.variant.name}',
+                classes: [
+                  'w-btn on-dark ${action.variant.name}',
+                  ?action.size?.cssClass,
+                ].join(' '),
                 href: href,
-                attributes: context.editButton(WebsiteButtonFields.hero),
-                [.text(action.label.toUpperCase())],
+                attributes: context.editButton(
+                  WebsiteButtonFields.hero,
+                  looks: websiteButtonLooks,
+                ),
+                [.text(action.label)],
               ),
           ],
         ),
