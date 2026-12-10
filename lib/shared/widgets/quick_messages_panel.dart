@@ -18,6 +18,7 @@ import '../../modules/messaging/widgets/new_chat_dialog.dart';
 import '../services/image_service.dart';
 import '../services/right_toolbar_service.dart';
 import '../services/workspace_manager.dart';
+import '../utils/internal_chat_link.dart';
 import 'conversation_inbox_host.dart';
 
 enum _MessageFilter {
@@ -168,16 +169,15 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
     final threadRootMessageId = conversation?.id == selectedConversationId
         ? selectedThreadRootMessageId
         : null;
-    final route = conversation == null
-        ? '/chat'
-        : Uri(
-            path: '/chat',
-            queryParameters: {
-              'conversation': conversation.id,
-              if (threadRootMessageId != null)
-                'thread_root': threadRootMessageId,
-            },
-          ).toString();
+    final route = InternalChatLink.fullPage(
+      Uri(
+        path: '/chat',
+        queryParameters: {
+          if (conversation != null) 'conversation': conversation.id,
+          if (threadRootMessageId != null) 'thread_root': threadRootMessageId,
+        },
+      ).toString(),
+    );
     final workspaceManager = context.read<WorkspaceManager>();
     context.read<RightToolbarService>().close();
     unawaited(workspaceManager.pushActiveWorkspace<void>(route));
@@ -270,15 +270,15 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
     return ChatWindow(
       conversation: conversation,
       compact: true,
-      // «Atrás» del sistema vuelve a la bandeja, como en WhatsApp; antes
-      // cerraba la pantalla de mensajes entera.
-      onSystemBack: () => returnToInbox(conversation.id),
+      // «Atrás» del sistema vuelve a la bandeja, como en WhatsApp —o al panel
+      // que pidió el chat—; antes cerraba la pantalla de mensajes entera.
+      onSystemBack: () => leaveConversation(conversation.id),
       initialThreadRootMessageId: selectedThreadRootMessageId,
       headerLeading: IconButton(
         key: const ValueKey('quick-messages-back-to-inbox'),
         icon: const Icon(Icons.arrow_back),
-        tooltip: 'Volver a bandeja de entrada',
-        onPressed: () => returnToInbox(conversation.id),
+        tooltip: backLabel(inbox: 'Volver a bandeja de entrada'),
+        onPressed: () => leaveConversation(conversation.id),
       ),
       headerActions: [
         // On a phone this inbox already owns the full viewport.

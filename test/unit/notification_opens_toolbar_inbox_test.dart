@@ -9,6 +9,9 @@ import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 /// contestar esto» es un rodeo — y en teléfono además pelea con la barra de
 /// estado del sistema. Ahora abre la bandeja del rail derecho, que se monta
 /// igual en escritorio y en compacto.
+///
+/// Que TODO enlace a un chat abra ahí lo cuida
+/// `test/unit/internal_chat_link_contract_test.dart` (2026-12-10).
 void main() {
   // `RightToolbarService` lee sus preferencias al construirse.
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +33,7 @@ void main() {
     );
     expect(
       service.takePendingConversation(ToolbarTool.supplierMessages),
-      (conversationId: 'conv-1', threadRootMessageId: null),
+      (conversationId: 'conv-1', threadRootMessageId: null, returnTo: null),
     );
     expect(
       service.takePendingConversation(ToolbarTool.supplierMessages),
@@ -55,7 +58,7 @@ void main() {
     );
     expect(
       service.takePendingConversation(ToolbarTool.supplierMessages),
-      (conversationId: 'conv-1', threadRootMessageId: null),
+      (conversationId: 'conv-1', threadRootMessageId: null, returnTo: null),
       reason: 'y sigue disponible para la suya',
     );
   });
@@ -75,31 +78,12 @@ void main() {
       (
         conversationId: 'tasks-channel',
         threadRootMessageId: 'task-root-527',
+        returnTo: null,
       ),
     );
   });
 
-  test('el desvío existe y distingue proveedor de cliente', () {
-    final mainSource = File('lib/main.dart').readAsStringSync();
-
-    expect(
-      mainSource,
-      contains('bool _openChatNotificationInToolbar(String route)'),
-    );
-    expect(
-      mainSource,
-      contains('if (_openChatNotificationInToolbar(route)) return;'),
-      reason: 'el desvío corre ANTES del enrutado al módulo',
-    );
-    expect(mainSource, contains('isSupplierConversation'));
-    expect(
-      mainSource,
-      contains(
-          'isSupplier ? ToolbarTool.supplierMessages : ToolbarTool.messages'),
-    );
-    // Una notificación sin hilo sólo dice «tienes mensajes».
-    expect(mainSource, contains('toolbar.openTool(ToolbarTool.messages)'));
-
+  test('el panel desmontado no sigue escuchando peticiones', () {
     final hostSource = File(
       'lib/shared/widgets/conversation_inbox_host.dart',
     ).readAsStringSync();
@@ -107,7 +91,6 @@ void main() {
     expect(
       hostSource,
       contains('toolbarService?.removeListener(_consumePendingConversation)'),
-      reason: 'el panel desmontado no puede seguir escuchando peticiones',
     );
   });
 }

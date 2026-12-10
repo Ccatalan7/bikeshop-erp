@@ -1,3 +1,4 @@
+import '../utils/internal_chat_link.dart';
 import 'workspace_manager.dart';
 
 class SharedRouteLink {
@@ -105,11 +106,13 @@ class RouteShareService {
     final path = parsed.path.isNotEmpty ? parsed.path : raw.split('?').first;
     if (!path.startsWith('/') || !_isAllowedErpPath(path)) return null;
 
-    return Uri(
-      path: path,
-      query: parsed.hasQuery ? parsed.query : null,
-      fragment: parsed.hasFragment ? parsed.fragment : null,
-    ).toString();
+    return InternalChatLink.shareable(
+      Uri(
+        path: path,
+        query: parsed.hasQuery ? parsed.query : null,
+        fragment: parsed.hasFragment ? parsed.fragment : null,
+      ).toString(),
+    );
   }
 
   static bool isShareLink(String value) {

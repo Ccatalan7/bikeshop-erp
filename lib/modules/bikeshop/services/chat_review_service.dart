@@ -226,6 +226,11 @@ class ChatReviewItem {
   String get _alreadyApprovedBy => byButton
       ? 'el cliente aprobó con el botón'
       : 'ya estaba aprobado · ${alreadyChannelLabel ?? ''}';
+
+  /// Lo mismo, para el estado de la lista: «Aprobada con el botón».
+  String get _alreadyApprovedState => byButton
+      ? 'Aprobada con el botón'
+      : 'Aprobada · ${alreadyChannelLabel ?? ''}';
   final String? skipReason;
   final String? undoNote;
   final String? jobId;
@@ -326,7 +331,7 @@ class ChatReviewItem {
         'already_paid' => 'El pago ya está registrado en el trabajo.',
         'already_added' => 'Esas líneas ya están en el trabajo.',
         'already_started' => 'El trabajo ya está en marcha: no falta nada.',
-        'already_approved' => 'El sí ya estaba registrado.',
+        'already_approved' => 'La aprobación ya estaba registrada.',
         'same_deadline' => 'El trabajo ya tiene esa entrega.',
         'job_closed' => 'El trabajo ya está cerrado.',
         'expired' => 'Esa fecha ya pasó.',
@@ -342,16 +347,17 @@ class ChatReviewItem {
   /// semana (un reclamo que nadie retomó).
   DateTime get noticedAt => createdAt;
 
-  /// La hora del mensaje, y su fecha cuando Claude lo registró otro día.
+  /// Quién escribió el mensaje y a qué hora, con su fecha cuando Claude lo
+  /// registró otro día: «Camila 16:16», «Taller 24-11 16:46».
   String get messageMoment {
     final said = happenedAt;
     final noticed = noticedAt;
     final sameDay = said.year == noticed.year &&
         said.month == noticed.month &&
         said.day == noticed.day;
-    return sameDay
-        ? chatReviewClock(said)
-        : 'mensaje del ${chatReviewStamp(said)}';
+    final who =
+        evidenceFromCustomer ? customerFirstName ?? 'Cliente' : 'Taller';
+    return '$who ${sameDay ? chatReviewClock(said) : chatReviewStamp(said)}';
   }
 
   /// La entrega que muestra la acción: la puesta, o la propuesta.
@@ -389,52 +395,35 @@ class ChatReviewItem {
   bool get canUndo =>
       isApplied && !(kind == ChatReviewKind.task && taskStatus == 'completed');
 
-  /// Lo que es, sin el estado: «el sí al presupuesto · $140.000».
+  /// « · $140.000», o nada si el trabajo todavía no tiene total.
+  String get _quoteAmount =>
+      quoteTotal == null ? '' : ' · ${chatReviewMoney(quoteTotal!)}';
+
+  /// Lo que es, dentro de una oración: «la aprobación del presupuesto ·
+  /// $140.000».
   String get subject => switch (kind) {
-        ChatReviewKind.quoteApproval => quoteTotal == null
-            ? 'el sí al presupuesto'
-            : 'el sí al presupuesto · ${chatReviewMoney(quoteTotal!)}',
+        ChatReviewKind.quoteApproval =>
+          'la aprobación del presupuesto$_quoteAmount',
         ChatReviewKind.deadline => deadline == null
             ? 'la entrega'
             : 'la entrega: ${chatReviewWhen(deadline!)}',
         ChatReviewKind.task => 'la tarea: ${taskTitle ?? 'sin título'}',
       };
 
-  /// El título en la lista de «Claude en los chats».
-  String get headline {
-    if (needsReview) {
-      return switch (kind) {
-        ChatReviewKind.quoteApproval => quoteTotal == null
-            ? '¿Registrar el sí al presupuesto?'
-            : '¿Registrar el sí al presupuesto por ${chatReviewMoney(quoteTotal!)}?',
+  /// El título en la lista de «Claude en los chats»: qué es. En qué quedó lo
+  /// dice [stateLabel].
+  String get headline => switch (kind) {
+        ChatReviewKind.quoteApproval =>
+          'Aprobación del presupuesto$_quoteAmount',
         ChatReviewKind.deadline => deadline == null
-            ? '¿Poner la entrega?'
-            : '¿Poner la entrega: ${chatReviewWhen(deadline!, long: true)}?',
-        ChatReviewKind.task => '¿Crear la tarea: ${taskTitle ?? 'sin título'}?',
+            ? 'Entrega'
+            : 'Entrega · ${chatReviewWhen(deadline!, long: true)}',
+        ChatReviewKind.task => taskTitle ?? 'Tarea sin título',
       };
-    }
-    return switch (kind) {
-      ChatReviewKind.quoteApproval => alreadyApproved && movedToName != null
-          ? 'Pasó el trabajo a $movedToName: $_alreadyApprovedBy'
-          : quoteTotal == null
-              ? 'Registró el sí al presupuesto'
-              : 'Registró el sí al presupuesto · ${chatReviewMoney(quoteTotal!)}',
-      ChatReviewKind.deadline => deadline == null
-          ? 'Puso la entrega'
-          : 'Puso la entrega: ${chatReviewWhen(deadline!, long: true)}',
-      ChatReviewKind.task => 'Tarea: ${taskTitle ?? 'sin título'}',
-    };
-  }
 
   /// La nota corta bajo el mensaje del chat, después de «Claude».
   String get noteText {
-    if (needsReview) {
-      return switch (kind) {
-        ChatReviewKind.quoteApproval => 'propone registrar $subject',
-        ChatReviewKind.deadline => 'propone $subject',
-        ChatReviewKind.task => 'propone $subject',
-      };
-    }
+    if (needsReview) return 'propone $subject';
     return switch (kind) {
       ChatReviewKind.quoteApproval => alreadyApproved && movedToName != null
           ? 'pasó el trabajo a $movedToName: $_alreadyApprovedBy'
@@ -446,7 +435,7 @@ class ChatReviewItem {
     };
   }
 
-  /// En qué quedó, en una o dos palabras.
+  /// En qué quedó: «Por revisar», «Registrada · pasó a COMENZAR».
   String get stateLabel => switch (state) {
         ChatReviewState.applied => switch (kind) {
             ChatReviewKind.task => linesAdded
@@ -455,8 +444,13 @@ class ChatReviewItem {
                     ? 'Pago registrado'
                     : taskStatus == 'completed'
                         ? 'Tarea hecha'
-                        : 'Tarea creada',
-            _ => 'Registrado',
+                        : taskIsOpen
+                            ? 'Tarea abierta'
+                            : 'Tarea cerrada',
+            ChatReviewKind.quoteApproval when movedToName != null =>
+              '${alreadyApproved ? _alreadyApprovedState : 'Registrada'}'
+                  ' · pasó a $movedToName',
+            _ => 'Registrada',
           },
         ChatReviewState.proposed => 'Por revisar',
         ChatReviewState.failed => 'No se pudo aplicar',
@@ -464,17 +458,11 @@ class ChatReviewItem {
         ChatReviewState.skipped => 'Descartado',
       };
 
-  /// Trabajo, cliente, bici y hora del mensaje: «PG-00123 · Camila · 16:16».
+  /// Trabajo, cliente y bici: «PG-00123 · Camila Rojas · Trek Marlin 5».
   String get metaLine => [
         if (jobNumber != null) jobNumber!,
         if (customerName != null) customerName!,
         if (bikeLabel != null) bikeLabel!,
-        messageMoment,
-        if (kind == ChatReviewKind.quoteApproval &&
-            isApplied &&
-            !alreadyApproved &&
-            movedToName != null)
-          'el trabajo pasó a $movedToName',
       ].join(' · ');
 
   /// Lo que se le dice a quien deshizo, según cómo quedó.
@@ -505,31 +493,24 @@ class ChatReviewFailure {
       }.contains(code);
 
   String get cause => switch (code) {
-        'sin_saldo' => 'se acabó el crédito de Claude de este mes',
-        'tope_mensual' =>
-          'el ERP llegó a su tope de gasto en Claude de este mes',
-        'clave_invalida' => 'la clave de Claude dejó de servir',
-        'sin_permiso' => 'la clave de Claude no tiene permiso',
-        'sin_configuracion' => 'falta la clave de Claude',
-        'modelo_no_disponible' => 'el modelo de Claude ya no está disponible',
-        'limite' => 'Claude está respondiendo con límite de uso',
+        'sin_saldo' => 'Crédito de Claude agotado',
+        'tope_mensual' => 'Tope mensual de Claude alcanzado',
+        'clave_invalida' => 'Clave de Claude inválida',
+        'sin_permiso' => 'Clave de Claude sin permiso',
+        'sin_configuracion' => 'Falta la clave de Claude',
+        'modelo_no_disponible' => 'Modelo de Claude no disponible',
+        'limite' => 'Claude con límite de uso',
         'timeout' => 'Claude no alcanzó a responder',
-        _ => 'el servicio de Claude no está respondiendo',
+        _ => 'Servicio de Claude sin respuesta',
       };
 
+  /// Qué pasa con los chats mientras tanto.
   String get detail => switch (code) {
         'sin_saldo' =>
-          'Los chats siguen guardados. Cuando llegue el crédito nuevo, o si se compran créditos en la Consola, Claude revisa lo que quedó pendiente. Hasta entonces, el sí escrito y las entregas hay que anotarlos a mano.',
-        'tope_mensual' =>
-          'Los chats siguen guardados y Claude los revisa cuando el tope se reinicia el día 1, o antes si se sube el tope del espacio en la Consola. Hasta entonces, el sí escrito y las entregas hay que anotarlos a mano.',
-        'clave_invalida' ||
-        'sin_configuracion' =>
-          'Hay que crear una clave en la Consola de Claude y guardarla en Supabase como ANTHROPIC_API_KEY. Los chats siguen guardados y se revisan apenas vuelva.',
-        'sin_permiso' ||
-        'modelo_no_disponible' =>
-          'Hay que revisar la clave y el modelo en la Consola de Claude. Los chats siguen guardados y se revisan apenas vuelva.',
-        _ =>
-          'Reintenta solo cada media hora. Los chats siguen guardados; mientras tanto, el sí escrito y las entregas hay que anotarlos a mano.',
+          'Los chats quedan en espera hasta la próxima carga de crédito.',
+        'tope_mensual' => 'Los chats quedan en espera hasta el día 1.',
+        _ when needsPerson => 'Los chats quedan en espera.',
+        _ => 'Reintenta cada media hora.',
       };
 
   /// Dónde se arregla, si lo arregla una persona.
@@ -690,16 +671,19 @@ class ChatReviewService {
     );
     final item = ChatReviewItem.fromMap(_map(data)['item']);
     if (item == null) {
-      throw StateError('La acción volvió sin datos. Vuelve a intentarlo.');
+      throw StateError('La acción volvió sin datos.');
     }
     return item;
   }
+
+  /// Lo que se dice de un error sin nombre.
+  static const String genericError = 'No se pudo completar.';
 
   /// El error de la base dicho al equipo.
   static String describeError(Object error) {
     if (error is PostgrestException) {
       if (error.code == '42501') {
-        return 'Tu cuenta no puede hacer esto: pídeselo a administración.';
+        return 'Sin permiso: lo hace administración.';
       }
       // Lo que no deja hacer el taller viene dicho desde la base («La tarea
       // ya está completada…», «La cotización venció…»).
@@ -709,7 +693,7 @@ class ChatReviewService {
       }
     }
     if (error is StateError) return error.message;
-    return 'No se pudo. Vuelve a intentarlo.';
+    return genericError;
   }
 
   Future<String> _requireTenantId() async {

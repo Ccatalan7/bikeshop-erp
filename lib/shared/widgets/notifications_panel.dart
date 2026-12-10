@@ -130,7 +130,10 @@ class NotificationsToolbarPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return _NotificationBriefing(
       onNavigate: (route) {
-        context.read<RightToolbarService>().close();
+        final toolbar = context.read<RightToolbarService>();
+        // Un chat se abre en esta misma barra y su flecha vuelve al resumen.
+        if (toolbar.openChatLink(route)) return;
+        toolbar.close();
         _navigateToRoute(context, route);
       },
     );

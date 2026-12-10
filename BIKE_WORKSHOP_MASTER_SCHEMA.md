@@ -5283,8 +5283,9 @@ como «Pago registrado» o con las líneas agregadas.
 ### Dónde se ve
 
 Registro completo en `docs/architecture/canonical-ui-surfaces.md` («Claude en
-los chats»). En corto: Taller › «Claude en los chats» (`/taller/claude`), una
-nota bajo el mensaje que prueba cada cosa en el chat, y en el formulario del
+los chats»). En corto: la pestaña «Claude en los chats» del Asistente IA, en
+la barra derecha (desde el 2026-12-10 la entrada de todos los días; la página
+`/taller/claude` es la misma lista a lo ancho), una nota bajo el mensaje que prueba cada cosa en el chat, y en el formulario del
 trabajo la nota de la entrega, la del sí y el bloque de líneas del adicional.
 El aviso de la campana abre el trabajo cuando todo lo que trae es de uno solo
 (20261203040000); si no, la lista.

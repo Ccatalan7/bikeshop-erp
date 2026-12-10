@@ -1475,15 +1475,39 @@ class WorkspaceManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens a link that is not a workspace page, and answers whether it did.
+  ///
+  /// The shell sets it to `RightToolbarService.openChatLink`: an internal chat
+  /// opens in the right toolbar, never in the `/chat` module (owner,
+  /// 2026-12-10; `InternalChatLink`). Every route that reaches a workspace
+  /// from outside its own router passes here first —a notification, an
+  /// assistant card, a pasted link— so none of those callers can forget the
+  /// rule.
+  bool Function(String route)? openOutsideWorkspace;
+
+  bool _opensOutsideWorkspace(String route) =>
+      openOutsideWorkspace?.call(route) ?? false;
+
+  /// Uncovers the workspace before a page asked from outside it is shown, and
+  /// answers how to cover it again on the way back; null when nothing was
+  /// covering it.
+  ///
+  /// The shell sets it to `RightToolbar.uncoverWorkspace`. On a phone an open
+  /// tool of the right toolbar, or the messages screen, covers the whole page:
+  /// a job opened from a task or from a chat stayed invisible underneath until
+  /// 2026-12-10.
+  VoidCallback? Function()? uncoverWorkspace;
+
   /// Navigate the currently active workspace to a new route
   /// This is essential for external UI elements (like global FABs)
   /// that exist outside the individual GoRouter subtrees.
   void navigateActiveWorkspace(String route) {
-    if (_workspaces.isEmpty) return;
+    if (_opensOutsideWorkspace(route) || _workspaces.isEmpty) return;
+    uncoverWorkspace?.call();
 
     final activeWorkspace = _workspaces[_activeIndex];
     if (!activeWorkspace.allowsRoute(route)) {
-      openRouteInWorkspace(route);
+      _openRouteInWorkspace(route);
       return;
     }
 
@@ -1504,11 +1528,14 @@ class WorkspaceManager extends ChangeNotifier {
   /// stack required by routed details. A pinned workspace that cannot host the
   /// destination opens a compatible workspace with a durable return milestone.
   Future<T?> pushActiveWorkspace<T>(String route) async {
-    if (_workspaces.isEmpty) return Future<T?>.value();
+    if (_opensOutsideWorkspace(route) || _workspaces.isEmpty) {
+      return Future<T?>.value();
+    }
+    final coverAgain = uncoverWorkspace?.call();
 
     final activeWorkspace = _workspaces[_activeIndex];
     if (!activeWorkspace.allowsRoute(route)) {
-      openRouteInWorkspace(route, returnRoute: activeWorkspace.currentRoute);
+      _openRouteInWorkspace(route, returnRoute: activeWorkspace.currentRoute);
       return Future<T?>.value();
     }
 
@@ -1529,6 +1556,7 @@ class WorkspaceManager extends ChangeNotifier {
     handleWorkspaceRouteChange(activeWorkspace.id, route);
 
     final result = await resultFuture;
+    coverAgain?.call();
     if (!identical(workspaceById(activeWorkspace.id)?.router, router)) {
       return result;
     }
@@ -1558,7 +1586,8 @@ class WorkspaceManager extends ChangeNotifier {
   /// milestone. If the active workspace is pinned and cannot leave its module,
   /// the destination workspace still gets a return entry back to the source.
   void navigateActiveWorkspaceFromSharedLink(String route) {
-    if (_workspaces.isEmpty) return;
+    if (_opensOutsideWorkspace(route) || _workspaces.isEmpty) return;
+    uncoverWorkspace?.call();
 
     final sourceWorkspace = _workspaces[_activeIndex];
     final returnRoute = sourceWorkspace.currentRoute;
@@ -1568,7 +1597,7 @@ class WorkspaceManager extends ChangeNotifier {
       return;
     }
 
-    openRouteInWorkspace(route, returnRoute: returnRoute);
+    _openRouteInWorkspace(route, returnRoute: returnRoute);
   }
 
   void navigateActiveWorkspaceBack() {
@@ -1597,6 +1626,12 @@ class WorkspaceManager extends ChangeNotifier {
   }
 
   void openRouteInWorkspace(String route, {String? returnRoute}) {
+    if (_opensOutsideWorkspace(route)) return;
+    uncoverWorkspace?.call();
+    _openRouteInWorkspace(route, returnRoute: returnRoute);
+  }
+
+  void _openRouteInWorkspace(String route, {String? returnRoute}) {
     final targetRoute = workspaceRouteIdentity(route);
     final existingIndex = _workspaces.indexWhere(
       (workspace) =>
@@ -1716,7 +1751,9 @@ class WorkspaceManager extends ChangeNotifier {
       final fallbackRoute = workspace.allowsRoute(workspace.currentRoute)
           ? workspace.currentRoute
           : (workspace.pinnedRouteRoot ?? workspace.initialRoute);
-      openRouteInWorkspace(newRoute);
+      // The router already went there (the menu of a pinned tab): the page
+      // itself was asked for, so it opens as one.
+      _openRouteInWorkspace(newRoute);
       return fallbackRoute;
     }
 

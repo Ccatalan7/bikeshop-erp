@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "id": "chats-open-in-the-right-toolbar",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Los chats y Claude, en la barra derecha",
+  "summary": "«Claude en los chats» es ahora una pestaña del Asistente IA de la barra derecha, y cualquier enlace a un chat abre la conversación ahí mismo, sin salir de la pantalla en que se estaba.",
+  "items": [
+    "Asistente IA › Claude en los chats reúne el modo, lo que falta por revisar y cada registro, con Aplicar, Descartar, Deshacer y Ver en el chat.",
+    "Un aviso, el buscador, una tarea o un trabajo que lleva a un chat lo abre en la barra, sin cambiar la página que estaba abierta.",
+    "En el teléfono, el trabajo abierto desde un chat o una tarea se ve de inmediato; antes quedaba tapado detrás."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "24ef3f0d92c75afe476ff399e7bd702fa682543c39d49e92710f18bfbab517c2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_panel.dart",
+      "sha256": "e2b718615cba401a63abe15147339541fac5e4982a501cff9e9e5a447866c2f3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "02c60658e4fb55f89cb7a7344cb90895f95df2013bfea1be8f59c9098061ea60"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/global_ai_button.dart",
+      "sha256": "3517d65c066b8001e2791cd0608a1ddeeb12e3d581a4ef60df0b839968841355"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/chat_review_page.dart",
+      "sha256": "3d78f925ca02b26ee2f9221d2114a188f20f58240a04e5a33eb6d47611ccf2eb"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "a7726ea3450abf825c7b48d8c8aa3d60f939bad260441cbf1af84ec6c7d6396d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_controller.dart",
+      "sha256": "e8bf1e22300e9640670073ea7c62290f5685e4265b87b368f77c7fb5de76ae89"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "e1ec438075f5d13614cbc0550b652d1481aab05765b75d9286bf976a60067602"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "86829c08ef3d073caebcbd9eaea30149686dedf9b9979fda8a7d6cae76b36128"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/customer_account_qr_dialog.dart",
+      "sha256": "5152afff81a6316adfd7b999d1b5640087667cdd3e1e022044be0b438c7340df"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/customer_whatsapp_chat_button.dart",
+      "sha256": "f9d3d5672cbb58db081b1a69db0b7a565a9b8bc2cb557eae02e9e7fcc3352b7f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/delivery_document_dialog.dart",
+      "sha256": "151fa2229d5fc23ea1517e66c2c5aa97d381ee23b5c84bd81d4e62f4908d9fe0"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "3a97026124076cb80b55c55f0b57c8ee1aec837c7b3b5f961f4f42b74f52f78c"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/share_destination_sliver.dart",
+      "sha256": "117ca7eaeca6407e325826a049ae8fda45b453664f99914b71d635de2940d40e"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_detail_page.dart",
+      "sha256": "b86a24d7bd844e35e34c9f39d611b41f3e49162855f609438a2e9b7500192b5d"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "d8493178dc49d6fae95d56e4ac2d27add30971cc3611a7ec59bf4021a1768866"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "e15c526ab1fe2da2268d26ffc82341e8c580ab4a43580149f1311347bb9910d7"
+    },
+    {
+      "path": "lib/shared/services/route_share_service.dart",
+      "sha256": "be6ca0b526183f0b7ab2468e4ca0b222bf77b4f64665b623a525bd446655636c"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "c9de1c4d2dc15a421ce898f79fabb1cbee5b212d535fb1418396595c12c70f39"
+    },
+    {
+      "path": "lib/shared/utils/internal_chat_link.dart",
+      "sha256": "85e2a505cac0d96dd9547c4928ce165fe99a4e5de936d06785dae5e574a87a85"
+    },
+    {
+      "path": "lib/shared/widgets/compact_messages_host.dart",
+      "sha256": "d75f0c6bd23ffcb86942fae7028257466a0bc8a5b0172d1c80796ca0c951bd2c"
+    },
+    {
+      "path": "lib/shared/widgets/conversation_inbox_host.dart",
+      "sha256": "922f5a19896b11530d7152b7475bc100d5182127e2dfe71bd077c72d36952dda"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_overlay.dart",
+      "sha256": "a2b834a50152e0ca71d5ad04fc3c3521d0e8df5130fae2b04796e96781e4f8f3"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "0e6d711a586c5377dae05861d32d44da155cf73e4078776ce78497678d60b60f"
+    },
+    {
+      "path": "lib/shared/widgets/quick_messages_panel.dart",
+      "sha256": "263c004ebd0cffba17e85e91807d79d1d744c360107b9fca6949b8b172f1db33"
+    },
+    {
+      "path": "lib/shared/widgets/quick_supplier_messages_panel.dart",
+      "sha256": "c72db1be0cc557d27d5d82b1dd9b9c2c1566ae9edcfdc0b3d64ac2608bd0c01a"
+    },
+    {
+      "path": "lib/shared/widgets/quick_task_panel.dart",
+      "sha256": "0bf2f55ba6e53801ae37a867f3af97bc0e98aad00514cce94351261a8ae5bed9"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "94f6858c455dd5c9b94fcf3df0e59c96aef3ad99ec1ac8fb704745b0e6c58827"
+    },
+    {
+      "path": "lib/shared/widgets/vb_view_tabs.dart",
+      "sha256": "3dec10f70993b0b2d7579cb941909f11a4aa403ecd43c3a31e93ba7d8a512218"
+    }
+  ]
+}

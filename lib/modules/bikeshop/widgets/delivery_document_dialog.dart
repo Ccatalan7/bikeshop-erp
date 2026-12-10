@@ -210,10 +210,7 @@ class _DeliveryDocumentDialogState extends State<DeliveryDocumentDialog> {
           );
           if (!mounted) return;
           navigator.pop();
-          toolbar.openConversation(
-            tool: ToolbarTool.messages,
-            conversationId: conversationId,
-          );
+          toolbar.openChat(conversationId);
         },
       );
 

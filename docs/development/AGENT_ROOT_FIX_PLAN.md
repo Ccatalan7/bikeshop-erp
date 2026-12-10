@@ -1349,8 +1349,45 @@ como «Trabajos activos» (`20261210063000`). Espera la palabra del dueño,
 porque cambia lo que pasa cuando el cliente toca su tarjeta. Liviano: no toca
 el guardado.
 
+**R-57 · La barra derecha mide su panel en cada cuadro al abrirse.** Visto el
+2026-12-10: los 250 ms de apertura pasan de 48 a 380 px y el panel entero se
+vuelve a ordenar a cada ancho intermedio; a media animación su encabezado no
+cabe (en debug, franjas amarillas; una prueba que abre la barra y espera con
+`pumpAndSettle` falla por desborde). Raíz: lo que se anima es el ancho con que
+se ordena el contenido. Arreglo: ordenarlo una vez a su ancho final, pegado a
+la derecha, y animar sólo cuánto se destapa (`right_toolbar.dart`, el
+`AnimatedContainer` del `build`). Liviano; no urge.
+
+**R-58 · El primer cuadro del ERP se dibuja con el tema de la pantalla de
+carga.** Visto el 2026-12-10 en la consola de la web, una vez por arranque:
+`Null check operator used on a null value` en `ConnectionStatusPrompt`. Raíz:
+«Cargando…» y el ERP son dos `MaterialApp` sin llave en el mismo lugar del
+árbol (`main.dart`), así que Flutter los toma por uno y anima de un tema al
+otro; en el instante cero rige el de la carga (`AppTheme.lightTheme`), que no
+trae `VinabikeThemeRoles`. Dura un cuadro y se recupera solo. Arreglo: que la
+carga use `AppTheme.resolve`, como lo que viene después
+(`vinabike_theme_resolver_test.dart` fija hoy lo contrario). Liviano; no urge.
+
 ### Cerrado
 
+- 2026-12-10 · R-56, un enlace a un chat sacaba a la persona de lo que estaba
+  haciendo, y en el teléfono lo que se abría desde un chat quedaba tapado. El
+  dueño ya había pedido que todo chat se abriera en la barra derecha y tuvo
+  que repetirlo: se había arreglado un solo caso (el toque de una
+  notificación, `a109db19b`), dos documentos decían lo contrario («route staff
+  into `/chat`») y diez lugares elegían cada uno su destino. → Un solo dueño
+  (`RightToolbarService.openChat` y `openChatLink`), lo que navega por
+  `WorkspaceManager` pasa solo por él, y una prueba que falla si una pantalla
+  vuelve a navegar a `/chat` (en el código de antes marca los diez).
+  - Al recorrerlo en el teléfono apareció la segunda raíz: la herramienta
+    abierta y la pantalla de Mensajes tapan el espacio de trabajo entero, y
+    nada las cerraba. «Agregar al trabajo» en un chat, un trabajo desde Tareas
+    o un aviso tocado con Mensajes abierto abrían la página **detrás**: en
+    pantalla no pasaba nada. → `WorkspaceManager.uncoverWorkspace`, que el
+    armazón conecta a `RightToolbar.uncoverWorkspace`: se cierra lo que tapa y,
+    si fue un paso y vuelta, reaparece al cerrar la página.
+    `test/widget/ai_assistant_panel_test.dart`,
+    `test/unit/internal_chat_link_contract_test.dart`.
 - 2026-12-10 · R-40, la tienda preguntaba «¿cambió el armazón?» armándolo
   entero: 42,5 ms y ~1.440 bloques en cada una de ~2.090 preguntas al día, el
   4,7 % del tiempo de la base. → La huella sale de las escrituras de sus

@@ -2671,10 +2671,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         customerId: order.customerId,
       );
       if (!mounted) return;
-      toolbar.openConversation(
-        tool: ToolbarTool.messages,
-        conversationId: conversationId,
-      );
+      toolbar.openChat(conversationId);
       await messages_host.loadLibrary();
       if (!mounted) return;
       messages_host.CompactMessagesHost.ensureOpen(context);

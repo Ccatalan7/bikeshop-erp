@@ -5378,8 +5378,9 @@ The customer communication platform inside the ERP should be called **Internal M
 
 Architecture rule:
 - `WhatsAppService` is a transport layer for WhatsApp Cloud API/manual fallback. It is not the screen-level workflow entrypoint for ERP modules.
-- ERP actions such as online order coordination, job updates, invoice follow-up, or customer support handoff must create or resolve an internal support conversation and route staff into `/chat?conversation=<conversation_id>`.
-- Use `MessagingService`, `ChatProvider`, `EmployeeChatPage`, and `ChatWindow` as the workflow surface. `ChatWindow` is where staff composes/sends the WhatsApp message through the internal UI.
+- ERP actions such as online order coordination, job updates, invoice follow-up, or customer support handoff must create or resolve an internal support conversation and open it **in the right toolbar's chats** with `RightToolbarService.openChat(conversationId)`; whoever only has a route calls `openChatLink(route)`.
+- **Never navigate to `/chat`** (owner, 2026-12-10: «cualquier link a chat interno, tiene que ser abierto en los chats de right toolbar (no el modulo general de chat que practicamente no lo usamos)»). Until that day this section said «route staff into `/chat?conversation=…`», which is why each screen kept taking people out of their work although he had asked for it before. The module is only for who opens it on purpose: the menu and «Abrir mensajería completa». Guard: `test/unit/internal_chat_link_contract_test.dart`.
+- Use `MessagingService`, `ChatProvider`, the toolbar inboxes (`QuickMessagesPanel`, `QuickSupplierMessagesPanel`), and `ChatWindow` as the workflow surface. `ChatWindow` is where staff composes/sends the WhatsApp message through the internal UI.
 - Preserve business context with `conversation_contexts` / `ensure_whatsapp_conversation_binding` using the existing checked `context_type` vocabulary (`order`, `job`, `invoice`, `bike`, `product`, `customer`) and `context_id`; website online orders use `context_type = 'order'`.
 - Do not add direct `WhatsAppService.sendMessage(...)` calls to operational pages just because an action says WhatsApp. If the user should review, edit, or initiate a client conversation, open the internal inbox and optionally prefill a draft there.
 

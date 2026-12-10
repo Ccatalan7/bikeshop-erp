@@ -357,9 +357,8 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
     try {
       final thread = await _tasks.openThread(task.id!);
       if (!mounted) return;
-      context.read<RightToolbarService>().openConversation(
-            tool: ToolbarTool.messages,
-            conversationId: thread.conversationId,
+      context.read<RightToolbarService>().openChat(
+            thread.conversationId,
             threadRootMessageId: thread.rootMessageId,
           );
     } catch (error) {

@@ -28,6 +28,7 @@ import 'shared/services/database_service.dart';
 import 'shared/services/inventory_service.dart';
 import 'shared/services/payment_method_service.dart';
 import 'shared/services/navigation_service.dart';
+import 'shared/services/authority_scoped_cache.dart';
 import 'shared/services/tenant_service.dart';
 import 'shared/models/current_user_profile.dart';
 import 'shared/services/current_user_profile_service.dart';
@@ -40,6 +41,7 @@ import 'shared/services/network/operation_identity.dart';
 import 'shared/widgets/deferred_load_notice.dart';
 import 'shared/widgets/workspace_tab_bar.dart';
 import 'shared/widgets/workspace_shell_scope.dart';
+import 'shared/utils/internal_chat_link.dart';
 import 'shared/utils/web_url.dart';
 import 'shared/utils/shop_clock_process.dart';
 import 'shared/utils/notification_deep_link.dart';
@@ -64,6 +66,7 @@ import 'modules/purchases/services/smart_purchase_list_service.dart';
 import 'modules/sales/services/sales_service.dart';
 import 'modules/settings/services/appearance_service.dart';
 import 'modules/bikeshop/services/bikeshop_service.dart';
+import 'modules/bikeshop/services/chat_review_controller.dart';
 import 'modules/bikeshop/services/wheel_building_service.dart';
 import 'modules/bikeshop/services/workshop_outbox_resumer.dart';
 import 'modules/bikeshop/services/smart_task_service.dart';
@@ -510,6 +513,17 @@ class VinabikeApp extends StatelessWidget {
           return service;
         }),
         ChangeNotifierProvider(create: (_) => RightToolbarService()),
+        // Claude en los chats: la pestaña del Asistente IA y la página
+        // `/taller/claude` muestran la misma lista. No lee nada hasta que se
+        // abre una de las dos.
+        ChangeNotifierProvider(
+          create: (_) => ChatReviewController(
+            scope: () => ErpAuthorityScopeKey.from(
+              userId: TenantService().currentAuthUserId,
+              tenantId: TenantService().currentTenantId,
+            ),
+          ),
+        ),
         // El índice del buscador global. Se liga a la autoridad cuando lo
         // piden y se vacía solo al cambiar de usuario o de tenant.
         ChangeNotifierProvider(create: (_) => GlobalSearchIndex()),
@@ -2053,6 +2067,37 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
     debugLabel: 'authenticated-workspace-stack',
   );
 
+  @override
+  void initState() {
+    super.initState();
+    // Un chat interno se abre en los chats de la barra derecha, lo pida quien
+    // lo pida (dueño, 2026-12-10).
+    final toolbar = context.read<RightToolbarService>();
+    final chats = context.read<ChatProvider>();
+    toolbar.isSupplierChat = (conversationId) {
+      for (final conversation in chats.conversations) {
+        if (conversation.id == conversationId) {
+          return conversation.isSupplierConversation;
+        }
+      }
+      return null;
+    };
+    toolbar.inboxToOpen = () {
+      final waiting = chats.conversations.where((conversation) =>
+          conversation.unreadCount > 0 ||
+          (conversation.type == 'support' && conversation.status == 'pending'));
+      return waiting.isNotEmpty &&
+              waiting
+                  .every((conversation) => conversation.isSupplierConversation)
+          ? ToolbarTool.supplierMessages
+          : ToolbarTool.messages;
+    };
+    context.read<WorkspaceManager>()
+      ..openOutsideWorkspace = toolbar.openChatLink
+      ..uncoverWorkspace =
+          () => mounted ? RightToolbar.uncoverWorkspace(context) : null;
+  }
+
   Widget _buildWorkspaceStack({required double topInset}) {
     return WorkspaceShellScope(
       topInset: topInset,
@@ -2268,6 +2313,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
             widget.workspace.id,
             _currentRouterLocation(),
           );
+      _handOffInitialChatLink();
     });
 
     // Listen for notification taps to navigate to specific chats
@@ -2297,52 +2343,33 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
         '🔔 [WorkspaceRouterView] Notification tap → navigating to: $route');
     try {
       if (_openChatNotificationInToolbar(route)) return;
+      context.read<WorkspaceManager>().uncoverWorkspace?.call();
       _router.go(route);
     } catch (e) {
       debugPrint('❌ [WorkspaceRouterView] Notification navigation error: $e');
     }
   }
 
-  /// Una notificación de mensaje abre la bandeja del rail derecho, no el módulo
-  /// `/chat`.
-  ///
-  /// El módulo es la bandeja completa y sirve para trabajar; para «vengo de una
-  /// notificación y quiero contestar esto» es un rodeo, y en teléfono además
-  /// pelea con la barra de estado del sistema. El panel del rail se monta igual
-  /// en escritorio y en compacto —ahí a pantalla completa, con su flecha de
-  /// volver—, así que el mismo desvío sirve para los dos.
-  ///
-  /// Devuelve `true` cuando se hizo cargo; si no, el enrutado normal sigue.
+  /// Una notificación de mensaje abre su chat en la barra derecha, como todo
+  /// enlace a un chat (`RightToolbarService.openChatLink`). `true` si se hizo
+  /// cargo; si no, el enrutado normal sigue.
   bool _openChatNotificationInToolbar(String route) {
-    final uri = Uri.tryParse(route);
-    if (uri == null || uri.path != '/chat') return false;
-
-    final toolbar = Provider.of<RightToolbarService>(context, listen: false);
-    final conversationId = uri.queryParameters['conversation'];
-    if (conversationId == null || conversationId.isEmpty) {
-      // Sin hilo, la notificación sólo dice «tienes mensajes».
-      toolbar.openTool(ToolbarTool.messages);
-      CompactMessagesHost.ensureOpen(context);
-      return true;
-    }
-
-    // Proveedores y clientes son dos bandejas: se abre la que le corresponde.
-    // Con la lista cargada lo dice la conversación; si todavía no llegó (la
-    // app arrancó en frío por la notificación) lo dice el servidor en el
-    // aviso, y si tampoco, se cae a Clientes y la bandeja espera el hilo.
-    final chat = Provider.of<ChatProvider>(context, listen: false);
-    final index = chat.conversations.indexWhere((c) => c.id == conversationId);
-    final isSupplier = index != -1
-        ? chat.conversations[index].isSupplierConversation
-        : uri.queryParameters['counterparty'] == 'supplier';
-
-    toolbar.openConversation(
-      tool: isSupplier ? ToolbarTool.supplierMessages : ToolbarTool.messages,
-      conversationId: conversationId,
-    );
+    if (!context.read<RightToolbarService>().openChatLink(route)) return false;
     // En el teléfono el chat va en su pantalla; en escritorio, en el rail.
     CompactMessagesHost.ensureOpen(context);
     return true;
+  }
+
+  /// La app que partió en el enlace de un chat (el toque de una notificación
+  /// en la web abre esa dirección) lo muestra en la barra derecha y deja
+  /// Inicio en el espacio de trabajo, no el módulo de Mensajería.
+  void _handOffInitialChatLink() {
+    if (!_isActiveWorkspace()) return;
+    final route = _currentRouterLocation();
+    // `/chat` sin hilo es el módulo, abierto desde el menú o recargado.
+    if (InternalChatLink.tryParse(route)?.conversationId == null) return;
+    _openChatNotificationInToolbar(route);
+    _router.go('/dashboard');
   }
 
   @override

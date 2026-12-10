@@ -14,7 +14,7 @@ class GlobalAIFloatingButton extends StatelessWidget {
       color: theme.colorScheme.primary,
       tooltip: 'Asistente IA Global',
       onPressed: () {
-        context.read<RightToolbarService>().openTool(ToolbarTool.aiAssistant);
+        context.read<RightToolbarService>().openAssistant();
       },
     );
   }

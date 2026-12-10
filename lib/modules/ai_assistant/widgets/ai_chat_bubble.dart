@@ -46,7 +46,7 @@ class AIAssistantButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FloatingActionButton(
       onPressed: () {
-        context.read<RightToolbarService>().openTool(ToolbarTool.aiAssistant);
+        context.read<RightToolbarService>().openAssistant();
       },
       tooltip: 'Asistente IA',
       child: const Icon(Icons.smart_toy),

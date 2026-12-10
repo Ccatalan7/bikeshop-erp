@@ -39,8 +39,7 @@ class CompactMessagesHost {
   /// proveedor vuelve a ella, no a la bandeja de clientes.
   static ToolbarTool lastTool = ToolbarTool.supplierMessages;
 
-  static bool isMessagingTool(ToolbarTool? tool) =>
-      tool == ToolbarTool.messages || tool == ToolbarTool.supplierMessages;
+  static bool isMessagingTool(ToolbarTool? tool) => tool?.isInbox ?? false;
 
   static bool get isOpen => _route?.isActive ?? false;
 
@@ -85,6 +84,19 @@ class CompactMessagesHost {
     if (route == null || !route.isActive) return;
     _leavingCompact = true;
     navigator.removeRoute(route);
+  }
+
+  /// Cierra la pantalla porque lo pedido está debajo: otra herramienta de la
+  /// barra («atrás» en un chat abierto desde el Asistente, una tarea tocada
+  /// dentro de un chat) o una página (el trabajo de ese chat).
+  static void yieldTo(NavigatorState navigator) {
+    final route = _route;
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   @visibleForTesting
@@ -148,6 +160,12 @@ class _CompactMessagesSurfaceState extends State<CompactMessagesSurface> {
     final toolbar = context.watch<RightToolbarService>();
     final chat = context.watch<ChatProvider>();
     final active = toolbar.activeTool;
+    if (active != null && !active.isInbox) {
+      final navigator = Navigator.of(context, rootNavigator: true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) CompactMessagesHost.yieldTo(navigator);
+      });
+    }
     final tool = CompactMessagesHost.isMessagingTool(active)
         ? active!
         : CompactMessagesHost.lastTool;

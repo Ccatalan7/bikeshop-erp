@@ -197,6 +197,51 @@ scripts/dev/web_preview.sh stop --local    # (stop --all also stops it)
 This is the web client. A narrow window proves the compact web layout, not the
 native phone client.
 
+### The whole ERP with made-up data, without a login or a database (2026-12-10)
+
+Para ver o capturar una pantalla del ERP sin la cuenta del dueño, sin tocar
+producción y sin sembrar la base local, se abre el bundle `--local` en Chrome
+con Playwright y **el propio script responde por el servidor**. Arranca
+autenticado en ~13 s y corre la app real: armazón, barra derecha, buscador,
+chats. El 2026-12-10 reemplazó a dos caminos que no servían (el preview de
+producción abre en `/login`; la base local no tenía las tablas) y mostró una
+falla del teléfono que ninguna prueba veía (R-56). Playwright está en
+`node_modules` de la carpeta principal; el script va en el scratchpad.
+
+```js
+const { chromium } = require('/Users/Claudio/Dev/bikeshop-erp/node_modules/playwright');
+const browser = await chromium.launch({ channel: 'chrome', headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+  hasTouch: true, colorScheme: 'dark', locale: 'es-CL', timezoneId: 'America/Santiago' });
+// La sesión: un JWT cualquiera, con `exp` a futuro. La llave sale del host local.
+await context.addInitScript((s) => localStorage.setItem('sb-127-auth-token', JSON.stringify(s)), SESSION);
+const page = await context.newPage();
+await page.clock.install({ time: new Date('2026-12-10T13:30:00-03:00') }); // la hora de los datos
+await page.routeWebSocket(/realtime\/v1\/websocket/, (ws) => ws.onMessage((raw) => { /* responde phx_reply ok */ }));
+await page.route('**/*', (r) => { /* localhost:54334 sigue; 127.0.0.1:54321 lo contesta el script; lo demás, abort */ });
+```
+
+Lo mínimo que hay que contestar: `GET user_profiles` (una fila activa con
+`tenant_id` y `role`), `GET tenants` (una fila con `shop_name`, `is_active`) y
+`rpc/get_my_erp_profile` (`userId`, `tenantId`, `profileId`, `role`,
+`permissions: {}`); `[]` sirve para todo lo demás. Con `Accept:
+application/vnd.pgrst.object+json` y sin filas va un 406 `PGRST116`. Los
+comandos que pide la app quedan en el script: se comprueba qué mandó.
+
+- **Tocar por texto:** un clic en `flt-semantics-placeholder` prende la
+  semántica; los controles se buscan con `[id^="flt-semantic-node"]` y se toca
+  en el centro de la caja más chica que tenga el texto. No con
+  `flt-semantics`: un enlace es un `<a>`, y buscándolo así se encontraba la
+  lista entera y el toque caía en otra fila. Lo que está más abajo de la
+  pantalla se desplaza antes de tocarlo. Sin semántica, coordenadas: en
+  escritorio la app se dibuja a 0,8.
+- **Una ficha que se cierra sola** es que el script no la contestó: un trabajo
+  pide su fila de `mechanic_jobs` por id, su cliente y su bicicleta.
+- **El teléfono** es el viewport angosto con `hasTouch`; sigue siendo la web,
+  no la app Android.
+- Los datos son inventados: nada de clientes en el script ni en las capturas.
+
 ### The editor's page script without the app (2026-12-10)
 
 What the editor's «Vista HTML» does on the page —marks, bar, handles, drags,

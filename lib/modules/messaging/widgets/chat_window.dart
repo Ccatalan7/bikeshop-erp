@@ -65,6 +65,7 @@ import '../../../shared/services/inventory_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/file_share.dart';
+import '../../../shared/utils/internal_chat_link.dart';
 import '../../../shared/services/media_compressor.dart';
 import '../../../shared/utils/purchase_document_pdf_generator.dart';
 import '../models/conversation_context_hint.dart';
@@ -1021,10 +1022,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
       final conversationId = provider.activeConversationId;
       if (conversationId != null && conversationId != widget.conversation.id) {
-        toolbar.openConversation(
-          tool: ToolbarTool.supplierMessages,
-          conversationId: conversationId,
-        );
+        toolbar.openChat(conversationId, supplier: true);
       }
       messenger.showSnackBar(
         SnackBar(
@@ -7943,7 +7941,7 @@ class _ChatWindowState extends State<ChatWindow> {
       sourceId: message.id,
       sourceProvider:
           isWhatsApp ? 'WhatsApp' : widget.conversation.channelLabel,
-      sourceRoute: '/messaging/conversations/${widget.conversation.id}',
+      sourceRoute: InternalChatLink.routeFor(widget.conversation.id),
       contextType: contextType,
       contextId: contextId,
       contextTitle: contextTitle,
@@ -8450,10 +8448,7 @@ class _ChatWindowState extends State<ChatWindow> {
         .getSuppliers(forceRefresh: true)
         .then((_) {}, onError: (_) {}));
     await chat.loadConversations();
-    toolbar.openConversation(
-      tool: ToolbarTool.supplierMessages,
-      conversationId: result.conversationId,
-    );
+    toolbar.openChat(result.conversationId, supplier: true);
     messenger.showSnackBar(
       SnackBar(
         content: Text('Chat pasado a Proveedores · ${result.supplierName}.'),

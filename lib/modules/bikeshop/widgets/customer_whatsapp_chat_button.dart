@@ -71,10 +71,7 @@ class _CustomerWhatsAppChatButtonState
         contextId: jobId,
       );
       if (!mounted) return;
-      toolbar.openConversation(
-        tool: ToolbarTool.messages,
-        conversationId: conversationId,
-      );
+      toolbar.openChat(conversationId);
     } catch (error) {
       debugPrint('⚠️ [Chat del cliente] no se abrió: $error');
       messenger?.showSnackBar(

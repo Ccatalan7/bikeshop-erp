@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/internal_chat_link.dart';
+
 /// The tools available in the right toolbar.
 enum ToolbarTool {
   notifications,
@@ -17,7 +19,20 @@ enum ToolbarTool {
   purchases,
   tasks,
   calculator,
-  performance,
+  performance;
+
+  /// Las dos bandejas de chat: clientes y equipo, y proveedores.
+  bool get isInbox =>
+      this == ToolbarTool.messages || this == ToolbarTool.supplierMessages;
+}
+
+/// Las pestañas del Asistente IA de la barra.
+enum AssistantTab {
+  /// La conversación con el asistente.
+  conversation,
+
+  /// Claude en los chats: lo que registró o propone, con sus acciones.
+  chats,
 }
 
 class RightToolbarService extends ChangeNotifier {
@@ -52,28 +67,79 @@ class RightToolbarService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Conversación que alguien —hoy, una notificación del teléfono— pidió abrir,
-  /// y en qué bandeja.
-  ///
-  /// Tocar una notificación llevaba al módulo `/chat`, que en compacto pelea con
-  /// la barra de estado del sistema. El panel del rail derecho ya sabe abrir una
-  /// conversación y se monta igual en escritorio y en teléfono, así que la
-  /// notificación pide una bandeja y un hilo, y el panel lo recoge al montarse.
+  /// Lo que alguien pidió abrir dentro de un panel, y en cuál: un hilo en una
+  /// bandeja de chats o una tarea en Tareas. El panel lo recoge al montarse.
   ({
     ToolbarTool tool,
     String conversationId,
     String? threadRootMessageId,
+    ToolbarTool? returnTo,
   })? _pendingConversation;
 
+  /// De qué bandeja es un hilo según la lista de chats cargada: `true` de
+  /// proveedores, `false` de clientes o del equipo, nulo si la lista todavía
+  /// no lo trae. Lo pone el armazón de la app.
+  bool? Function(String conversationId)? isSupplierChat;
+
+  /// La bandeja que se abre cuando el enlace no nombra un hilo: la que tiene
+  /// mensajes por responder. La pone el armazón de la app.
+  ToolbarTool Function()? inboxToOpen;
+
+  /// Abre un chat interno en los chats de la barra derecha: el panel en
+  /// escritorio y su pantalla en el teléfono.
+  ///
+  /// **Es el único camino a un chat interno** (dueño, 2026-12-10; ver
+  /// [InternalChatLink]). Quien lo pide da el hilo; la bandeja la decide la
+  /// lista de chats y, si todavía no lo trae (la app partió por el aviso),
+  /// [supplier]. Cada pantalla decidía la suya y varias navegaban al módulo
+  /// `/chat`, que saca a la persona de lo que estaba haciendo.
+  void openChat(
+    String conversationId, {
+    bool? supplier,
+    String? threadRootMessageId,
+  }) {
+    final isSupplier =
+        isSupplierChat?.call(conversationId) ?? supplier ?? false;
+    openConversation(
+      tool: isSupplier ? ToolbarTool.supplierMessages : ToolbarTool.messages,
+      conversationId: conversationId,
+      threadRootMessageId: threadRootMessageId,
+    );
+  }
+
+  /// Abre los chats a los que apunta [route]: su hilo o, si no lo nombra, la
+  /// bandeja. `false` si la ruta no es un enlace a un chat: quien navega sigue
+  /// su camino.
+  bool openChatLink(String route) {
+    final link = InternalChatLink.tryParse(route);
+    if (link == null) return false;
+    final conversationId = link.conversationId;
+    if (conversationId == null) {
+      openTool(inboxToOpen?.call() ?? ToolbarTool.messages);
+    } else {
+      openChat(
+        conversationId,
+        supplier: link.supplier,
+        threadRootMessageId: link.threadRootMessageId,
+      );
+    }
+    return true;
+  }
+
+  /// Abre algo dentro del panel de [tool]. Para un chat se usa [openChat].
   void openConversation({
     required ToolbarTool tool,
     required String conversationId,
     String? threadRootMessageId,
   }) {
+    final from = _activeTool;
     _pendingConversation = (
       tool: tool,
       conversationId: conversationId,
       threadRootMessageId: threadRootMessageId,
+      // Un chat abierto desde otro panel (el Asistente, el Resumen diario, una
+      // tarea) vuelve a ese panel, no a la bandeja.
+      returnTo: tool.isInbox && from != null && !from.isInbox ? from : null,
     );
     _activeTool = tool;
     notifyListeners();
@@ -81,20 +147,44 @@ class RightToolbarService extends ChangeNotifier {
 
   /// Lo entrega UNA vez: una petición ya atendida no debe reabrir el hilo cada
   /// vez que el panel se reconstruya.
-  ({String conversationId, String? threadRootMessageId})?
-      takePendingConversation(ToolbarTool tool) {
+  ({
+    String conversationId,
+    String? threadRootMessageId,
+    ToolbarTool? returnTo,
+  })? takePendingConversation(ToolbarTool tool) {
     final pending = _pendingConversation;
     if (pending == null || pending.tool != tool) return null;
     _pendingConversation = null;
     return (
       conversationId: pending.conversationId,
       threadRootMessageId: pending.threadRootMessageId,
+      returnTo: pending.returnTo,
     );
   }
 
   void openTool(ToolbarTool tool) {
     if (_activeTool == tool) return;
     _activeTool = tool;
+    notifyListeners();
+  }
+
+  AssistantTab _assistantTab = AssistantTab.conversation;
+
+  /// La pestaña del Asistente IA. Se queda donde la dejaron: quien revisa
+  /// los chats cierra la barra, la abre y sigue ahí.
+  AssistantTab get assistantTab => _assistantTab;
+
+  void selectAssistantTab(AssistantTab tab) {
+    if (_assistantTab == tab) return;
+    _assistantTab = tab;
+    notifyListeners();
+  }
+
+  /// Abre el Asistente IA en [tab].
+  void openAssistant({AssistantTab tab = AssistantTab.conversation}) {
+    if (_activeTool == ToolbarTool.aiAssistant && _assistantTab == tab) return;
+    _assistantTab = tab;
+    _activeTool = ToolbarTool.aiAssistant;
     notifyListeners();
   }
 

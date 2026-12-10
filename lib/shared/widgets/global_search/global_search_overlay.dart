@@ -14,6 +14,7 @@ import '../../services/global_search/global_search_menu_source.dart';
 import '../../services/right_toolbar_service.dart';
 import '../../services/workspace_manager.dart';
 import '../../themes/vinabike_theme_roles.dart';
+import '../../utils/internal_chat_link.dart';
 import '../../utils/responsive_breakpoints.dart';
 import '../main_layout.dart';
 import 'global_search_result_views.dart';
@@ -423,14 +424,23 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       // trabajo que acababa de hacer.
       final conversationId = entry.conversationId;
       if (conversationId != null) {
-        toolbar.openConversation(tool: tool, conversationId: conversationId);
+        toolbar.openChat(
+          conversationId,
+          supplier: tool == ToolbarTool.supplierMessages,
+        );
       } else {
         toolbar.openTool(tool);
       }
       return;
     }
     final workspaces = context.read<WorkspaceManager>();
-    workspaces.navigateActiveWorkspace(entry.route);
+    // El módulo de Mensajería, pedido por su nombre en el menú, es la página;
+    // los chats que se encuentran se abren en la barra (arriba).
+    workspaces.navigateActiveWorkspace(
+      entry.kind == GlobalSearchKind.menu
+          ? InternalChatLink.fullPage(entry.route)
+          : entry.route,
+    );
   }
 
   /// Muestra el archivo con el **mismo visor del chat**, sin montar el módulo
@@ -447,7 +457,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
   void _askAssistant() {
     final text = _controller.text.trim();
     _close();
-    context.read<RightToolbarService>().openTool(ToolbarTool.aiAssistant);
+    context.read<RightToolbarService>().openAssistant();
     debugPrint('[global-search] se abrió el asistente tras «$text».');
   }
 

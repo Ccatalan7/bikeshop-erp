@@ -114,6 +114,12 @@ sequenceDiagram
     Note over Device: Tap → Deep link to /chat?conversation=ID
 ```
 
+> **Corrección 2026-12-10:** la ruta del aviso sigue siendo
+> `/chat?conversation=ID`, pero ya no abre el módulo `/chat`: todo enlace a un
+> chat abre los chats de la barra derecha (en el teléfono, su pantalla de
+> Mensajes) por `RightToolbarService.openChatLink`. Lo que este documento dice
+> más abajo de navegar a `/chat` o de `EmployeeChatPage` es historia.
+
 ---
 
 ## Completed Implementation
@@ -688,7 +694,7 @@ dependencies:
 
 ### Deep Link Not Working
 
-1. **Check URL Query Parameter**: Should be `/chat?conversation=UUID`
+1. **Check URL Query Parameter**: Should be `/chat?conversation=UUID` (it opens the thread in the right toolbar, not the module; 2026-12-10)
 2. **Check Console Logs**: Look for `🔔 Deep link: selecting conversation`
 3. **Check Time Deduplication**: Same conversation within 2 seconds is ignored
 

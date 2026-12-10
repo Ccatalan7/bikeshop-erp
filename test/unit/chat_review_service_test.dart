@@ -45,16 +45,18 @@ Map<String, dynamic> _action({
     };
 
 void main() {
-  test('a written yes says the total, and where the job went if it moved', () {
+  test('an approval says the total, and where the job went if it moved', () {
     final plain = ChatReviewItem.fromMap(
       _action(result: {'total': 140000, 'job_status': 'COMENZAR'}),
     )!;
-    expect(plain.headline, r'Registró el sí al presupuesto · $140.000');
-    expect(plain.noteText, r'registró el sí al presupuesto · $140.000');
-    expect(plain.stateLabel, 'Registrado');
+    expect(plain.headline, r'Aprobación del presupuesto · $140.000');
+    expect(
+      plain.noteText,
+      r'registró la aprobación del presupuesto · $140.000',
+    );
+    expect(plain.stateLabel, 'Registrada');
     expect(plain.customerFirstName, 'Camila');
-    expect(plain.metaLine, startsWith('TR-0101 · Camila Rojas Soto · '));
-    expect(plain.metaLine, isNot(contains('pasó a')));
+    expect(plain.metaLine, 'TR-0101 · Camila Rojas Soto · Trek Marlin 5');
     expect(plain.canUndo, isTrue);
 
     final moved = ChatReviewItem.fromMap(
@@ -66,10 +68,11 @@ void main() {
     )!;
     expect(
       moved.noteText,
-      r'registró el sí al presupuesto · $140.000 y pasó el trabajo a COMENZAR',
+      r'registró la aprobación del presupuesto · $140.000 y pasó el trabajo a COMENZAR',
     );
-    expect(moved.metaLine, endsWith('el trabajo pasó a COMENZAR'));
+    expect(moved.stateLabel, 'Registrada · pasó a COMENZAR');
 
+    // El cliente ya había aprobado: Claude sólo sacó el trabajo de la espera.
     final button = ChatReviewItem.fromMap(
       _action(result: {
         'total': 140000,
@@ -77,31 +80,48 @@ void main() {
         'by_button': true,
       }),
     )!;
-    expect(
-      button.headline,
-      'Pasó el trabajo a COMENZAR: el cliente aprobó con el botón',
-    );
+    expect(button.headline, plain.headline);
+    expect(button.stateLabel, 'Aprobada con el botón · pasó a COMENZAR');
+    final inPerson = ChatReviewItem.fromMap(
+      _action(result: {
+        'total': 140000,
+        'moved_to_name': 'COMENZAR',
+        'already_channel': 'in_person',
+      }),
+    )!;
+    expect(inPerson.stateLabel, 'Aprobada · En persona · pasó a COMENZAR');
   });
 
   test('an old message Claude picked up today says its date', () {
     final map = _action(kind: 'task', payload: {'tarea_titulo': 'Llamar'});
+    final today = ChatReviewItem.fromMap(map)!;
+    expect(
+      today.messageMoment,
+      'Camila ${chatReviewClock(today.happenedAt)}',
+      reason: 'the same day, the hour is enough',
+    );
+
     map['created_at'] = '2026-12-03T13:00:00Z';
     (map['evidence'] as Map)['at'] = '2026-11-24T19:46:00Z';
+    (map['evidence'] as Map)['from'] = 'taller';
     final item = ChatReviewItem.fromMap(map)!;
     final said = DateTime.parse('2026-11-24T19:46:00Z').toLocal();
     expect(item.noticedAt, DateTime.parse('2026-12-03T13:00:00Z').toLocal(),
         reason: 'the list groups it under the day Claude registered it');
     expect(item.happenedAt, said);
-    expect(item.metaLine, endsWith('mensaje del ${chatReviewStamp(said)}'));
+    expect(item.messageMoment, 'Taller ${chatReviewStamp(said)}');
   });
 
-  test('a doubtful yes asks, with the job total and what to square', () {
+  test('what waits reads the same as what is done: its state tells it', () {
     final item = ChatReviewItem.fromMap(
       _action(state: 'proposed', confidence: 'media'),
     )!;
     expect(item.needsReview, isTrue);
-    expect(item.headline, r'¿Registrar el sí al presupuesto por $140.000?');
-    expect(item.noteText, r'propone registrar el sí al presupuesto · $140.000');
+    expect(item.headline, r'Aprobación del presupuesto · $140.000');
+    expect(
+      item.noteText,
+      r'propone la aprobación del presupuesto · $140.000',
+    );
     expect(item.stateLabel, 'Por revisar');
     expect(item.canUndo, isFalse);
   });
@@ -115,7 +135,7 @@ void main() {
       ),
     )!;
     expect(proposed.deadline, DateTime(2026, 12, 5, 11));
-    expect(proposed.headline, '¿Poner la entrega: sábado 05-12, 11:00?');
+    expect(proposed.headline, 'Entrega · sábado 05-12, 11:00');
     expect(proposed.noteText, 'propone la entrega: sáb 05-12, 11:00');
 
     final applied = ChatReviewItem.fromMap(
@@ -174,8 +194,8 @@ void main() {
     expect(open.erpCheck, r'Las líneas suman $16.000 y no hay caliper.');
     expect(open.canAddLines, isTrue);
     expect(open.needsReopenForLines, isFalse);
-    expect(open.headline, 'Tarea: Agregar caliper a TR-0101');
-    expect(open.stateLabel, 'Tarea creada');
+    expect(open.headline, 'Agregar caliper a TR-0101');
+    expect(open.stateLabel, 'Tarea abierta');
 
     expect(
       ChatReviewItem.fromMap(task(quotation: 'approved'))!.needsReopenForLines,
@@ -262,8 +282,8 @@ void main() {
     expect(overview.items.last.wasReverted, isTrue,
         reason: 'dismissed by a person');
     expect(overview.failure!.needsPerson, isTrue);
-    expect(
-        overview.failure!.cause, 'se acabó el crédito de Claude de este mes');
+    expect(overview.failure!.cause, 'Crédito de Claude agotado');
+    expect(overview.failure!.detail, contains('en espera'));
     expect(overview.failure!.consoleUrl, contains('billing'));
     expect(chatReviewUsd(overview.monthCostUsd), r'US$0,42');
     expect(chatReviewUsd(overview.monthCapUsd), r'US$60');
@@ -272,8 +292,8 @@ void main() {
     final capped =
         ChatReviewFailure(code: 'tope_mensual', since: DateTime(2026, 12, 20));
     expect(capped.needsPerson, isTrue);
-    expect(
-        capped.cause, 'el ERP llegó a su tope de gasto en Claude de este mes');
+    expect(capped.cause, 'Tope mensual de Claude alcanzado');
+    expect(capped.detail, contains('el día 1'));
     expect(
         capped.consoleUrl, 'https://platform.claude.com/spending/spend-limits');
     // Desde el 2026-12-05 el mes cuenta todo el ERP, y los chats van aparte.
@@ -324,14 +344,14 @@ void main() {
         message: 'chat_review_not_allowed',
         code: '42501',
       )),
-      'Tu cuenta no puede hacer esto: pídeselo a administración.',
+      'Sin permiso: lo hace administración.',
     );
     expect(
       ChatReviewService.describeError(const PostgrestException(
         message: 'chat_review_action_has_no_lines',
         code: 'P0001',
       )),
-      'No se pudo. Vuelve a intentarlo.',
+      ChatReviewService.genericError,
       reason: 'an internal code is never shown as a sentence',
     );
   });

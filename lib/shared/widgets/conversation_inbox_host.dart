@@ -10,6 +10,7 @@ import '../../modules/messaging/utils/conversation_search.dart';
 import '../services/authority_scoped_cache.dart';
 import '../services/right_toolbar_service.dart';
 import '../services/tenant_service.dart';
+import 'toolbar_tool_presentation.dart';
 
 /// Estado de vista de una bandeja que sobrevive al cierre de su panel.
 ///
@@ -78,6 +79,20 @@ mixin ConversationInboxHost<T extends StatefulWidget> on State<T> {
 
   bool isAwaitingConversation(String? conversationId) =>
       conversationId != null && conversationId == _awaitingConversationId;
+
+  /// El panel de la barra desde el que se pidió el chat que está abierto (el
+  /// Asistente, el Resumen diario, una tarea). Nulo si se abrió desde la
+  /// bandeja o desde una pantalla.
+  ToolbarTool? _returnTool;
+
+  /// A dónde lleva la flecha del chat abierto: [inbox], o el panel desde el
+  /// que se pidió.
+  String backLabel({required String inbox}) {
+    final origin = _returnTool;
+    return origin == null
+        ? inbox
+        : 'Volver a ${origin.toolbarPresentation.title}';
+  }
 
   /// Una carga del panel sólo puede publicar para el usuario y tenant que la
   /// iniciaron, aunque la sesión cambie mientras espera datos.
@@ -205,7 +220,8 @@ mixin ConversationInboxHost<T extends StatefulWidget> on State<T> {
     searchController.dispose();
   }
 
-  /// Abre el hilo que pidió una notificación, si es para esta bandeja.
+  /// Abre el hilo que alguien pidió (un aviso, «Ver en el chat», el
+  /// buscador), si es para esta bandeja.
   void _consumePendingConversation() {
     if (!mounted) return;
     final requested = _maybeToolbar()?.takePendingConversation(inboxTool);
@@ -214,6 +230,7 @@ mixin ConversationInboxHost<T extends StatefulWidget> on State<T> {
       _setSelectedConversation(requested.conversationId);
       selectedThreadRootMessageId = requested.threadRootMessageId;
       panelActiveConversationId = requested.conversationId;
+      _returnTool = requested.returnTo;
     });
     context
         .read<ChatProvider>()
@@ -382,10 +399,21 @@ mixin ConversationInboxHost<T extends StatefulWidget> on State<T> {
       _setSelectedConversation(conversationId);
       selectedThreadRootMessageId = null;
       panelActiveConversationId = conversationId;
+      _returnTool = null;
     });
   }
 
+  /// «Atrás» en un chat: vuelve a donde estaba la persona antes de abrirlo. Un
+  /// chat pedido desde otro panel de la barra vuelve a ese panel, con su
+  /// pestaña y su lugar en la lista; los demás, a la bandeja.
+  void leaveConversation(String conversationId) {
+    final origin = _returnTool;
+    returnToInbox(conversationId);
+    if (origin != null) _maybeToolbar()?.openTool(origin);
+  }
+
   void returnToInbox(String conversationId) {
+    _returnTool = null;
     final shouldClearActive = panelActiveConversationId == conversationId;
     if (_awaitingConversationId == conversationId) {
       _awaitingConversationId = null;

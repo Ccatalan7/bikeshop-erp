@@ -941,10 +941,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       if (!mounted) return;
       final conversationId = provider.activeConversationId;
       if (conversationId != null) {
-        toolbar.openConversation(
-          tool: ToolbarTool.supplierMessages,
-          conversationId: conversationId,
-        );
+        toolbar.openChat(conversationId, supplier: true);
       }
     } catch (error) {
       if (!mounted) return;

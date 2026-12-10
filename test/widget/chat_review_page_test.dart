@@ -1,194 +1,30 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:vinabike_erp/modules/bikeshop/pages/chat_review_page.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/chat_review_controller.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/chat_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/chat_review_note.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/chat_review_view.dart';
+import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/vb_segmented.dart';
 
-/// Answers like `chat_review_overview_v1`, `chat_review_set_mode_v1` and
-/// `chat_review_action_command_v1` (20261203010000) without a database.
-/// Every name, number and quote is invented.
-class _FakeReviews implements ChatReviewService {
-  _FakeReviews({
-    this.mode = 'act',
-    this.canEdit = true,
-    this.failure,
-    this.chatsCostUsd,
-    List<Map<String, dynamic>>? items,
-  }) : items = items ?? _defaultItems();
+import '../support/fake_chat_review_service.dart';
+import '../support/real_fonts.dart';
 
-  String mode;
-  final bool canEdit;
-  final double? chatsCostUsd;
-  final Map<String, dynamic>? failure;
-  final List<Map<String, dynamic>> items;
-  final commands = <String>[];
-  final modes = <ChatReviewMode>[];
-
-  /// Lo que el ERP ya muestra hecho cuando alguien toca «Aplicar»: la base
-  /// descarta la acción con su motivo en vez de aplicarla.
-  final alreadyDone = <String, String>{};
-
-  static Map<String, dynamic> _item(
-    String id,
-    String kind,
-    String state, {
-    Map<String, dynamic> payload = const {},
-    Map<String, dynamic> result = const {},
-    String number = 'TR-0101',
-    String quotation = 'pending',
-    String at = '2026-12-02T19:16:00Z',
-    String reason = 'Quedó claro en el chat.',
-    String quote = 'dale, hágale nomás',
-    Map<String, dynamic>? task,
-  }) =>
-      {
-        'id': id,
-        'kind': kind,
-        'state': state,
-        'confidence': state == 'proposed' ? 'media' : 'alta',
-        'quote': quote,
-        'reason': reason,
-        'payload': payload,
-        'result': result,
-        'conversation_id': 'conv-$number',
-        'created_at': at,
-        'job': {
-          'id': 'job-$number',
-          'number': number,
-          'status': 'COMENZAR',
-          'bike': 'Trek Marlin 5',
-          'quotation_status': quotation,
-          'total': 140000,
-        },
-        'customer': {'id': 'c-$number', 'name': 'Camila Rojas'},
-        'evidence': {'message_id': 'm-$id', 'at': at, 'from': 'cliente'},
-        if (task != null) 'task': task,
-      };
-
-  static List<Map<String, dynamic>> _defaultItems() => [
-        _item('yes', 'quote_approval', 'applied', result: {
-          'total': 140000,
-          'moved_to_name': 'COMENZAR',
-        }),
-        _item('date', 'deadline', 'applied',
-            payload: {'plazo': '2026-12-05 11:00'},
-            result: {'deadline': '2026-12-05T14:00:00Z'},
-            quote: 'la paso a buscar el sábado en la mañana'),
-        _item('extra', 'task', 'applied',
-            number: 'TR-0102',
-            payload: {
-              'tarea_titulo': 'Agregar caliper y disco a TR-0102',
-              'tarea_tipo': 'adicional',
-              'erp': r'Las líneas suman $16.000 y no hay caliper ni disco.',
-              'lineas': [
-                {
-                  'nombre': 'Caliper mecánico',
-                  'sku': 'CAL-1',
-                  'cantidad': 1,
-                  'precio': 10000,
-                },
-                {'nombre': 'Disco 160 mm', 'cantidad': 1, 'precio': 15000},
-              ],
-            },
-            result: {'task_id': 'task-1'},
-            task: {'id': 'task-1', 'status': 'pending'},
-            quote: 'el caliper a 10 y el disco a 15'),
-        _item('doubt', 'quote_approval', 'proposed',
-            number: 'TR-0099',
-            at: '2026-12-01T18:06:00Z',
-            payload: {
-              'erp': 'Sigue en ESPERANDO_APROBACION desde ayer a las 15:58.',
-            },
-            reason: 'Aceptó un monto distinto al de las líneas del trabajo.',
-            quote: 'ese sí lo puedo pagar'),
-        _item('gone', 'deadline', 'undone',
-            number: 'TR-0098',
-            at: '2026-11-30T19:08:00Z',
-            payload: {'plazo': '2026-12-01 18:00'}),
-        _item('noop', 'quote_approval', 'skipped',
-            number: 'TR-0097', result: {'skip_reason': 'already_approved'}),
-      ];
-
-  Map<String, dynamic> _data() => {
-        'mode': mode,
-        'can_edit': canEdit,
-        'enabled': true,
-        'quiet_minutes': 10,
-        'last_review_at': '2026-12-02T22:58:00Z',
-        'month_cost_usd': chatsCostUsd == null ? 0.42 : 9.8,
-        if (chatsCostUsd != null) 'month_chats_cost_usd': chatsCostUsd,
-        'month_cap_usd': 60,
-        if (failure != null) 'failure': failure,
-        'items': items,
-      };
-
-  @override
-  Future<ChatReviewOverview> load() async =>
-      ChatReviewOverview.fromMap(_data());
-
-  @override
-  Future<ChatReviewOverview> setMode(ChatReviewMode next) async {
-    modes.add(next);
-    mode = next.code;
-    return ChatReviewOverview.fromMap(_data());
-  }
-
-  @override
-  Future<ChatReviewItem> command(
-    String actionId,
-    ChatReviewCommand command,
-  ) async {
-    commands.add('${command.code}:$actionId');
-    final item = items.firstWhere((item) => item['id'] == actionId);
-    final done = alreadyDone[actionId];
-    if (command == ChatReviewCommand.apply && done != null) {
-      item['state'] = 'skipped';
-      item['result'] = {'skip_reason': done};
-      return ChatReviewItem.fromMap(item)!;
-    }
-    item['state'] = switch (command) {
-      ChatReviewCommand.apply => 'applied',
-      ChatReviewCommand.dismiss => 'skipped',
-      ChatReviewCommand.undo => 'undone',
-      _ => item['state'],
-    };
-    return ChatReviewItem.fromMap(item)!;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
+/// «Claude en los chats» a página completa (`/taller/claude`). La pestaña del
+/// Asistente IA dibuja esta misma vista: `ai_assistant_panel_test.dart`.
 void main() {
-  setUpAll(() async {
-    final loader = FontLoader('Roboto');
-    for (final asset in const <String>[
-      'assets/fonts/Barlow-Regular.ttf',
-      'assets/fonts/Barlow-Medium.ttf',
-      'assets/fonts/Barlow-SemiBold.ttf',
-    ]) {
-      loader.addFont(rootBundle.load(asset));
-    }
-    await loader.load();
-    final icons =
-        File('${Platform.environment['FLUTTER_ROOT'] ?? '.fvm/flutter_sdk'}'
-            '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-    if (icons.existsSync()) {
-      final bytes = icons.readAsBytesSync();
-      await (FontLoader('MaterialIcons')
-            ..addFont(Future.value(ByteData.view(bytes.buffer))))
-          .load();
-    }
-  });
+  setUpAll(loadRealFonts);
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   final now = DateTime.parse('2026-12-02T23:30:00Z').toLocal();
   final opened = <String>[];
+  late RightToolbarService toolbar;
 
   Future<void> open(
     WidgetTester tester,
@@ -210,22 +46,31 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => Scaffold(
-            body: ChatReviewView(service: service, now: () => now),
-          ),
+          builder: (_, __) => Scaffold(body: ChatReviewView(now: () => now)),
         ),
         GoRoute(path: '/chat', builder: (_, state) => stub(state)),
         GoRoute(path: '/taller/pegas/:id', builder: (_, state) => stub(state)),
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.resolve(
-        preset: AppearancePresets.vinabike,
-        brightness: brightness,
+    toolbar = RightToolbarService();
+    await tester.pumpWidget(MultiProvider(
+      // Cada apertura es una app nueva, con su propia lectura.
+      key: UniqueKey(),
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => ChatReviewController(service: service),
+        ),
+        ChangeNotifierProvider.value(value: toolbar),
+      ],
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.resolve(
+          preset: AppearancePresets.vinabike,
+          brightness: brightness,
+        ),
+        routerConfig: router,
       ),
-      routerConfig: router,
     ));
     await tester.pumpAndSettle();
   }
@@ -233,13 +78,18 @@ void main() {
   Finder row(String id) => find.byKey(ValueKey('chat-review-$id'));
   Finder inRow(String id, String text) =>
       find.descendant(of: row(id), matching: find.text(text));
+  Finder rowSays(String id, String text) => find.descendant(
+        of: row(id),
+        matching: find.textContaining(text, findRichText: true),
+      );
+  Finder filter(ChatReviewFilter value) =>
+      find.byKey(Key('vb-view-tab-$value'));
 
   testWidgets('the month compares the whole ERP with the cap, chats apart',
       (tester) async {
-    await open(tester, _FakeReviews(chatsCostUsd: 1.67));
+    await open(tester, FakeChatReviewService(chatsCostUsd: 1.67));
     expect(
-      find.textContaining(
-          r'diciembre, todo el ERP: US$9,80 de US$60 (chats: US$1,67)'),
+      find.text(r'Diciembre · Chats US$1,67 · ERP US$9,80 de US$60'),
       findsOneWidget,
     );
   });
@@ -247,63 +97,56 @@ void main() {
   testWidgets(
       'the list says what Claude registered, what waits and how it is going',
       (tester) async {
-    await open(tester, _FakeReviews());
+    await open(tester, FakeChatReviewService());
 
     expect(find.text('Claude en los chats'), findsOneWidget);
     expect(find.text('Revisando'), findsOneWidget);
+    expect(find.textContaining('Última revisión hoy '), findsOneWidget);
+    expect(find.text(r'Diciembre · US$0,42 de US$60'), findsOneWidget);
+
+    // Qué es, de quién, con qué mensaje y en qué quedó.
     expect(
-      find.textContaining(r'diciembre: US$0,42 de US$60'),
+        inRow('yes', r'Aprobación del presupuesto · $140.000'), findsOneWidget);
+    expect(
+        inRow('yes', 'TR-0101 · Camila Rojas · Trek Marlin 5'), findsOneWidget);
+    expect(inRow('yes', 'dale, hágale nomás'), findsOneWidget);
+    expect(
+      inRow(
+        'yes',
+        'Camila ${chatReviewClock(DateTime.parse('2026-12-02T19:16:00Z').toLocal())}',
+      ),
       findsOneWidget,
     );
-    expect(
-      find.text(r'Registró el sí al presupuesto · $140.000'),
-      findsOneWidget,
-    );
-    expect(inRow('yes', 'Registrado'), findsOneWidget);
+    expect(inRow('yes', 'Registrada · pasó a COMENZAR'), findsOneWidget);
     expect(inRow('yes', 'Deshacer'), findsOneWidget);
-    expect(inRow('extra', 'Tarea creada'), findsOneWidget);
+    expect(inRow('extra', 'Agregar caliper y disco a TR-0102'), findsOneWidget);
+    expect(inRow('extra', 'Tarea abierta'), findsOneWidget);
     expect(inRow('extra', 'Agregar al trabajo'), findsOneWidget);
+
+    // Lo que espera se titula igual que lo hecho: el estado lo distingue.
+    expect(inRow('doubt', r'Aprobación del presupuesto · $140.000'),
+        findsOneWidget);
+    expect(inRow('doubt', 'Por revisar'), findsOneWidget);
     expect(
-      find.text(r'¿Registrar el sí al presupuesto por $140.000?'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Aceptó un monto distinto al de las líneas del trabajo.'),
+      rowSays('doubt', 'Aceptó un monto distinto al de las líneas'),
       findsOneWidget,
       reason: 'what waits says what there is to square',
     );
     expect(inRow('doubt', 'Aplicar'), findsOneWidget);
     expect(inRow('doubt', 'Descartar'), findsOneWidget);
+
     // Lo que Claude comprobó en el ERP va con lo que alguien tiene que
     // decidir o hacer; lo ya registrado no lo repite.
     expect(
-      find.descendant(
-        of: row('doubt'),
-        matching: find.textContaining(
-          'En el ERP: Sigue en ESPERANDO_APROBACION desde ayer a las 15:58.',
-          findRichText: true,
-        ),
-      ),
+      rowSays('doubt',
+          'En el ERP: Sigue en ESPERANDO_APROBACION desde ayer a las 15:58.'),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: row('extra'),
-        matching: find.textContaining(
-          r'En el ERP: Las líneas suman $16.000',
-          findRichText: true,
-        ),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: row('yes'),
-        matching: find.textContaining('En el ERP', findRichText: true),
-      ),
-      findsNothing,
-    );
-    // Lo deshecho vive en su pestaña; lo que no necesitó nada, en ninguna.
+    expect(rowSays('extra', r'En el ERP: Las líneas suman $16.000'),
+        findsOneWidget);
+    expect(rowSays('yes', 'En el ERP'), findsNothing);
+
+    // Lo deshecho vive en su filtro; lo que no necesitó nada, en ninguno.
     expect(row('gone'), findsNothing);
     expect(row('noop'), findsNothing);
     expect(
@@ -316,35 +159,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('each tab is one reading of the same actions', (tester) async {
-    await open(tester, _FakeReviews());
+  testWidgets('it speaks in labels and figures, not in sentences',
+      (tester) async {
+    for (final size in const [Size(1440, 900), Size(390, 844)]) {
+      for (final service in [
+        FakeChatReviewService(),
+        FakeChatReviewService(items: []),
+        FakeChatReviewService(mode: 'off', items: []),
+      ]) {
+        await open(tester, service, size: size);
+        for (final said in [
+          '¿',
+          'Claude registra',
+          'aparece aquí',
+          'Lee cada'
+        ]) {
+          expect(find.textContaining(said, findRichText: true), findsNothing,
+              reason: '«$said» en $size');
+        }
+      }
+    }
+    expect(find.text('Sin registros'), findsOneWidget);
+    await tester.tap(filter(ChatReviewFilter.review));
+    await tester.pumpAndSettle();
+    expect(find.text('Nada por revisar'), findsOneWidget);
+  });
+
+  testWidgets('each filter is one reading of the same actions', (tester) async {
+    await open(tester, FakeChatReviewService());
     expect(row('yes'), findsOneWidget);
 
-    // «Por revisar» y «Deshecho» también son el estado de una fila: la
-    // pestaña se toca por su llave.
-    await tester.tap(find.byKey(const Key('vb-view-tab-_ReviewTab.review')));
+    // «Por revisar» y «Deshecho» también son el estado de una fila: el
+    // filtro se toca por su llave.
+    await tester.tap(filter(ChatReviewFilter.review));
     await tester.pumpAndSettle();
     expect(row('doubt'), findsOneWidget);
     expect(row('yes'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('vb-view-tab-_ReviewTab.tasks')));
+    await tester.tap(filter(ChatReviewFilter.tasks));
     await tester.pumpAndSettle();
     expect(row('extra'), findsOneWidget);
     expect(row('doubt'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('vb-view-tab-_ReviewTab.reverted')));
+    await tester.tap(filter(ChatReviewFilter.reverted));
     await tester.pumpAndSettle();
     expect(row('gone'), findsOneWidget);
     expect(inRow('gone', 'Deshecho'), findsOneWidget);
-    expect(
-      find.descendant(of: row('gone'), matching: find.text('Deshacer')),
-      findsNothing,
-      reason: 'what was undone has no action left',
-    );
+    expect(inRow('gone', 'Deshacer'), findsNothing,
+        reason: 'what was undone has no action left');
   });
 
   testWidgets('a person undoes, applies and dismisses', (tester) async {
-    final service = _FakeReviews();
+    final service = FakeChatReviewService();
     await open(tester, service);
 
     await tester.tap(inRow('date', 'Deshacer'));
@@ -356,7 +222,7 @@ void main() {
     await tester.tap(inRow('doubt', 'Aplicar'));
     await tester.pumpAndSettle();
     expect(service.commands.last, 'apply:doubt');
-    expect(inRow('doubt', 'Registrado'), findsOneWidget);
+    expect(inRow('doubt', 'Registrada'), findsOneWidget);
 
     service.items.firstWhere((item) => item['id'] == 'doubt')['state'] =
         'proposed';
@@ -369,7 +235,8 @@ void main() {
 
   testWidgets('applying what the ERP already shows done says so and drops it',
       (tester) async {
-    final service = _FakeReviews()..alreadyDone['doubt'] = 'already_started';
+    final service = FakeChatReviewService()
+      ..alreadyDone['doubt'] = 'already_started';
     await open(tester, service);
 
     await tester.tap(inRow('doubt', 'Aplicar'));
@@ -385,18 +252,28 @@ void main() {
 
   testWidgets('an admin changes how Claude works; anyone else only reads it',
       (tester) async {
-    final service = _FakeReviews();
+    ChatReviewMode shown() => tester
+        .widget<VbSegmented<ChatReviewMode>>(
+            find.byType(VbSegmented<ChatReviewMode>))
+        .value;
+
+    final service = FakeChatReviewService();
     await open(tester, service);
     await tester.tap(find.text('Sólo propone'));
+    await tester.pump();
+    expect(shown(), ChatReviewMode.shadow, reason: 'it answers at once');
     await tester.pumpAndSettle();
     expect(service.modes, [ChatReviewMode.shadow]);
-    expect(
-      find.text(
-          'Claude sólo propone: nada cambia hasta que alguien lo aplique.'),
-      findsOneWidget,
-    );
+    expect(shown(), ChatReviewMode.shadow);
 
-    final readOnly = _FakeReviews(canEdit: false);
+    // Si no se pudo guardar, vuelve a lo que es.
+    service.modeError = StateError('Sin conexión.');
+    await tester.tap(find.text('Actúa solo'));
+    await tester.pumpAndSettle();
+    expect(shown(), ChatReviewMode.shadow);
+    expect(find.text('Sin conexión.'), findsOneWidget);
+
+    final readOnly = FakeChatReviewService(canEdit: false);
     await open(tester, readOnly);
     await tester.tap(find.text('Apagado'), warnIfMissed: false);
     await tester.pumpAndSettle();
@@ -407,7 +284,7 @@ void main() {
       (tester) async {
     await open(
       tester,
-      _FakeReviews(failure: {
+      FakeChatReviewService(failure: {
         'code': 'sin_saldo',
         'since': '2026-12-02T17:20:00Z',
         'count': 4,
@@ -415,44 +292,75 @@ void main() {
     );
     expect(find.text('Revisando'), findsNothing);
     expect(
-      find.textContaining('se acabó el crédito de Claude de este mes'),
+      find.textContaining('Crédito de Claude agotado · sin revisar desde hoy '),
       findsOneWidget,
     );
     expect(find.text('Abrir la Consola de Claude'), findsOneWidget);
 
-    await open(tester, _FakeReviews(mode: 'off'));
+    await open(tester, FakeChatReviewService(mode: 'off'));
     expect(find.text('Apagado'), findsNWidgets(2),
         reason: 'the mode and the status line');
-    expect(
-      find.textContaining('Claude no está leyendo los chats'),
-      findsOneWidget,
-    );
   });
 
-  testWidgets('the proof opens its chat and an extra opens its job',
+  testWidgets('when the list cannot be read it says so and can be retried',
       (tester) async {
-    await open(tester, _FakeReviews());
-    await tester.tap(find
-        .descendant(of: row('yes'), matching: find.text('Ver en el chat'))
-        .first);
-    await tester.pumpAndSettle();
-    expect(opened, ['/chat?conversation=conv-TR-0101']);
+    final service = FakeChatReviewService()..loadError = Exception('red');
+    await open(tester, service);
+    expect(find.text('No se pudo leer la lista'), findsOneWidget);
 
-    await open(tester, _FakeReviews());
+    service.loadError = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(row('yes'), findsOneWidget);
+  });
+
+  testWidgets('the proof opens its chat in the toolbar, an extra opens its job',
+      (tester) async {
+    await open(tester, FakeChatReviewService());
+    await tester.tap(inRow('yes', 'Ver en el chat'));
+    await tester.pumpAndSettle();
+    expect(toolbar.activeTool, ToolbarTool.messages);
+    expect(
+      toolbar.takePendingConversation(ToolbarTool.messages)?.conversationId,
+      'conv-TR-0101',
+    );
+    expect(opened, isEmpty, reason: 'the page stays where it was');
+
     await tester.tap(inRow('extra', 'Agregar al trabajo'));
     await tester.pumpAndSettle();
     expect(opened, ['/taller/pegas/job-TR-0102?tab=products&claude=extra']);
   });
 
+  testWidgets('a long reason folds, and one tap reads it whole',
+      (tester) async {
+    const long = 'Después del resumen que mandó el taller, el cliente aprobó '
+        'todo sin condiciones, aunque pidió que le confirmen si los rayos '
+        'traseros van aparte o si no hacen falta, porque el presupuesto trae '
+        'únicamente el centrado de la rueda y nadie se lo ha respondido.';
+    await open(
+      tester,
+      FakeChatReviewService(items: [
+        FakeChatReviewService.item('doubt', 'quote_approval', 'proposed',
+            reason: long),
+      ]),
+      size: const Size(390, 844),
+    );
+    final text = find.descendant(
+      of: row('doubt'),
+      matching: find.textContaining('Después del resumen', findRichText: true),
+    );
+    final folded = tester.getSize(text).height;
+    await tester.tap(text);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(text).height, greaterThan(folded * 1.5));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('it fits a phone and reads in the dark', (tester) async {
-    await open(tester, _FakeReviews(), size: const Size(390, 844));
+    await open(tester, FakeChatReviewService(), size: const Size(390, 844));
     expect(tester.takeException(), isNull);
     // En el teléfono el nombre va en la barra de la app, no dos veces.
     expect(find.text('Claude en los chats'), findsNothing);
-    expect(
-      find.textContaining('lo compara con lo que el ERP ya tiene'),
-      findsOneWidget,
-    );
     await tester.scrollUntilVisible(
       inRow('doubt', 'Aplicar'),
       200,
@@ -468,22 +376,36 @@ void main() {
         reason: 'a finger-sized target on the phone');
     expect(tester.takeException(), isNull);
 
-    await open(
-      tester,
-      _FakeReviews(),
-      size: const Size(390, 844),
-      brightness: Brightness.dark,
-    );
-    expect(tester.takeException(), isNull);
-    await open(tester, _FakeReviews(), brightness: Brightness.dark);
-    expect(tester.takeException(), isNull);
+    for (final size in const [
+      Size(320, 720),
+      Size(390, 844),
+      Size(820, 1180),
+      Size(1440, 900),
+    ]) {
+      for (final brightness in Brightness.values) {
+        await open(
+          tester,
+          FakeChatReviewService(chatsCostUsd: 1.67, failure: {
+            'code': 'tope_mensual',
+            'since': '2026-12-02T17:20:00Z',
+            'count': 1,
+          }),
+          size: size,
+          brightness: brightness,
+        );
+        expect(tester.takeException(), isNull, reason: '$size $brightness');
+      }
+    }
   });
 
   testWidgets('a note under a message says what Claude did, with its undo',
       (tester) async {
-    final item = ChatReviewItem.fromMap(_FakeReviews._defaultItems().first)!;
-    final extra = ChatReviewItem.fromMap(_FakeReviews._defaultItems()[2])!;
-    final doubt = ChatReviewItem.fromMap(_FakeReviews._defaultItems()[3])!;
+    final item =
+        ChatReviewItem.fromMap(FakeChatReviewService.defaultItems().first)!;
+    final extra =
+        ChatReviewItem.fromMap(FakeChatReviewService.defaultItems()[2])!;
+    final doubt =
+        ChatReviewItem.fromMap(FakeChatReviewService.defaultItems()[3])!;
     final taps = <String>[];
 
     Future<void> pump(Size size) async {
@@ -525,7 +447,7 @@ void main() {
     await pump(const Size(1200, 800));
     expect(
       find.textContaining(
-          r'Claude registró el sí al presupuesto · $140.000 y pasó el trabajo a COMENZAR',
+          r'Claude registró la aprobación del presupuesto · $140.000 y pasó el trabajo a COMENZAR',
           findRichText: true),
       findsOneWidget,
     );

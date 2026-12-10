@@ -54,12 +54,7 @@ void openShareConversation(
   ShareDestination destination,
   String conversationId,
 ) {
-  toolbar.openConversation(
-    tool: destination.isSupplier
-        ? ToolbarTool.supplierMessages
-        : ToolbarTool.messages,
-    conversationId: conversationId,
-  );
+  toolbar.openChat(conversationId, supplier: destination.isSupplier);
 }
 
 /// Los clientes y proveedores de las fichas con un celular chileno, sólo del

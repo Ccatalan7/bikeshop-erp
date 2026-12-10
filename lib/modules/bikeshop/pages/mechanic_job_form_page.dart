@@ -6284,6 +6284,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
 
     try {
       final chatProvider = context.read<ChatProvider>();
+      final toolbar = context.read<RightToolbarService>();
       final conversationId =
           await MessagingService().openWhatsAppSupportConversation(
         phoneNumber: phone,
@@ -6308,7 +6309,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       );
 
       if (!mounted) return;
-      context.go('/chat?conversation=$conversationId');
+      toolbar.openChat(conversationId);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

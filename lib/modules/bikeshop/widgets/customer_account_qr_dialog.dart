@@ -124,10 +124,7 @@ class _CustomerAccountQrDialogState extends State<CustomerAccountQrDialog> {
       );
       if (!mounted) return;
       navigator.pop();
-      toolbar.openConversation(
-        tool: ToolbarTool.messages,
-        conversationId: conversationId,
-      );
+      toolbar.openChat(conversationId);
     } catch (error) {
       debugPrint('⚠️ [QR de cuenta] no se abrió el chat: $error');
       _say(

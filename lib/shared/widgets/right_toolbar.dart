@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../modules/hr/pages/kiosk_mode_page.dart';
 import '../../modules/ai_assistant/services/ai_assistant_context_service.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
+import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
 import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
 import '../../modules/storage/widgets/app_files_panel.dart';
@@ -17,6 +18,7 @@ import '../services/current_user_profile_service.dart';
 import '../services/right_toolbar_service.dart';
 import '../services/workspace_manager.dart';
 import '../themes/vinabike_theme_roles.dart';
+import '../utils/responsive_viewport.dart';
 import 'calculator_panel.dart';
 import 'compact_messages_host.dart';
 import 'copyable_text_scope.dart';
@@ -121,6 +123,28 @@ class RightToolbar extends StatefulWidget {
 
   static const double collapsedWidth = 48.0;
 
+  /// Deja a la vista la página del espacio de trabajo en el teléfono, donde la
+  /// herramienta abierta o la pantalla de Mensajes la tapan entera, y devuelve
+  /// cómo reabrirla al volver. Nulo si nada la tapaba: en escritorio, siempre.
+  static VoidCallback? uncoverWorkspace(BuildContext context) {
+    if (!ResponsiveViewport.usesCompactShell(context)) return null;
+    final toolbar = context.read<RightToolbarService>();
+    final tool = toolbar.activeTool;
+    CompactMessagesHost.yieldTo(Navigator.of(context, rootNavigator: true));
+    if (tool == null) return null;
+    toolbar.close();
+    final workspaces = context.read<WorkspaceManager>();
+    final workspace = workspaces.activeWorkspace;
+    return () {
+      // Si mientras tanto abrieron otra cosa, o cambiaron de espacio, manda
+      // eso.
+      if (toolbar.activeTool == null &&
+          identical(workspaces.activeWorkspace, workspace)) {
+        toolbar.openTool(tool);
+      }
+    };
+  }
+
   final RightToolbarPresentation presentation;
 
   @override
@@ -222,12 +246,14 @@ class _RightToolbarState extends State<RightToolbar> {
         if (kDebugMode) {
           debugPrint('[AI_CTX] Assistant panel context resolved.');
         }
-        return AIChatPanel(
-          jobs: useJobsContext ? aiContext.visibleJobs : const [],
-          embedded: true,
-          jobsAreCurrentView: useJobsContext,
-          jobsScopeLabel:
-              useJobsContext ? aiContext.visibleJobsScopeLabel : null,
+        return AIAssistantPanel(
+          conversation: AIChatPanel(
+            jobs: useJobsContext ? aiContext.visibleJobs : const [],
+            embedded: true,
+            jobsAreCurrentView: useJobsContext,
+            jobsScopeLabel:
+                useJobsContext ? aiContext.visibleJobsScopeLabel : null,
+          ),
         );
       case ToolbarTool.messages:
         return const QuickMessagesPanel();
@@ -260,6 +286,13 @@ class _RightToolbarState extends State<RightToolbar> {
         return const QueryPerformanceToolbarPanel();
     }
   }
+
+  /// El modelo del asistente se elige en su encabezado, mientras se conversa
+  /// con él: en «Claude en los chats» no cambia nada.
+  bool _showsModelPicker(ToolbarTool tool) =>
+      tool == ToolbarTool.aiAssistant &&
+      context.read<RightToolbarService>().assistantTab ==
+          AssistantTab.conversation;
 
   Widget _stableToolPanel(ToolbarTool tool) {
     return KeyedSubtree(
@@ -563,7 +596,7 @@ class _RightToolbarState extends State<RightToolbar> {
                             ),
                           ),
                         ),
-                        if (tool == ToolbarTool.aiAssistant)
+                        if (_showsModelPicker(tool))
                           const AIAssistantModelPicker(),
                       ],
                     ),
@@ -658,15 +691,17 @@ class _RightToolbarState extends State<RightToolbar> {
                 badgeBorderColor: panelSurface,
               ),
               const SizedBox(width: 8),
-              Text(
-                tool.toolbarPresentation.title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  tool.toolbarPresentation.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
-              // El modelo del asistente se elige en su encabezado.
-              if (tool == ToolbarTool.aiAssistant) ...<Widget>[
+              if (_showsModelPicker(tool)) ...<Widget>[
                 const AIAssistantModelPicker(),
                 const SizedBox(width: 4),
               ],

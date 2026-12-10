@@ -12,6 +12,7 @@ import '../../modules/messaging/widgets/conversation_tile.dart';
 import '../../modules/purchases/models/purchase_invoice.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../models/supplier.dart' as shared_supplier;
+import '../utils/internal_chat_link.dart';
 import '../utils/supplier_whatsapp_phone.dart';
 import '../services/authority_scoped_cache.dart';
 import '../services/right_toolbar_service.dart';
@@ -200,12 +201,11 @@ class _QuickSupplierMessagesPanelState extends State<QuickSupplierMessagesPanel>
   }
 
   void _openFullChat([Conversation? conversation]) {
-    final route = conversation == null
-        ? '/chat'
-        : Uri(
-            path: '/chat',
-            queryParameters: {'conversation': conversation.id},
-          ).toString();
+    final route = InternalChatLink.fullPage(
+      conversation == null
+          ? '/chat'
+          : InternalChatLink.routeFor(conversation.id),
+    );
     final workspaceManager = context.read<WorkspaceManager>();
     context.read<RightToolbarService>().close();
     unawaited(workspaceManager.pushActiveWorkspace<void>(route));
@@ -276,14 +276,14 @@ class _QuickSupplierMessagesPanelState extends State<QuickSupplierMessagesPanel>
     return ChatWindow(
       conversation: conversation,
       compact: true,
-      // «Atrás» del sistema vuelve a la bandeja, como en WhatsApp; antes
-      // cerraba la pantalla de mensajes entera.
-      onSystemBack: () => returnToInbox(conversation.id),
+      // «Atrás» del sistema vuelve a la bandeja, como en WhatsApp —o al panel
+      // que pidió el chat—; antes cerraba la pantalla de mensajes entera.
+      onSystemBack: () => leaveConversation(conversation.id),
       headerLeading: IconButton(
         key: const ValueKey('quick-suppliers-back-to-inbox'),
         icon: const Icon(Icons.arrow_back),
-        tooltip: 'Volver a proveedores',
-        onPressed: () => returnToInbox(conversation.id),
+        tooltip: backLabel(inbox: 'Volver a proveedores'),
+        onPressed: () => leaveConversation(conversation.id),
       ),
       headerActions: [
         // On a phone this inbox already owns the full viewport.
