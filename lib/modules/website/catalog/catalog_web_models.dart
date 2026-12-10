@@ -405,7 +405,8 @@ class CatalogWebItem {
       ].join(' ').toLowerCase();
 }
 
-/// One row of `catalog_category_counts_v1`.
+/// One category of «Categorías», counted over the catalog rows of the same
+/// pass (`catalog_web_items_with_counts_v1`).
 @immutable
 class CatalogCategoryCount {
   const CatalogCategoryCount({

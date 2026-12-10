@@ -486,8 +486,11 @@ class _FakeCatalogService extends CatalogWebService {
   }
 
   @override
-  Future<List<CatalogWebItem>> loadItems(String tenantId) async =>
-      [for (final row in rows) CatalogWebItem.fromRow(row)];
+  Future<({List<CatalogWebItem> items, List<CatalogCategoryCount> categories})>
+      loadItemsWithCounts(String tenantId) async => (
+            items: [for (final row in rows) CatalogWebItem.fromRow(row)],
+            categories: _categoryCounts,
+          );
 
   @override
   Future<({Map<String, String> services, Map<String, String> categories})>
@@ -499,10 +502,7 @@ class _FakeCatalogService extends CatalogWebService {
   @override
   Future<CatalogRules> loadRules(String tenantId) async => const CatalogRules();
 
-  @override
-  Future<List<CatalogCategoryCount>> loadCategoryCounts(
-          String tenantId) async =>
-      [
+  List<CatalogCategoryCount> get _categoryCounts => [
         CatalogCategoryCount.fromRow(const {
           'category_id': 'c-acc',
           'name': 'Accesorios',
