@@ -646,6 +646,7 @@ class WebsiteBlockRenderer {
       labelKeys: const ['label', 'text'],
       hrefKeys: const ['link'],
       variantKeys: const ['style'],
+      sizeKeys: WebsiteButtonFields.button.size,
       defaultLabel: 'Botón',
       defaultVariant: WebsiteActionVariant.fromStorage(
         data['style']?.toString(),
@@ -1201,14 +1202,17 @@ class WebsiteBlockRenderer {
               children: [
                 // Title with accent underline
                 Text(
-                  title.toUpperCase(),
+                  titleFormatting.casedText(
+                    title,
+                    (value) => value.toUpperCase(),
+                  ),
                   style: titleFormatting.applyTo(TextStyle(
                     fontFamily: headingFont,
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 2,
                     color: Colors.black87,
-                  )),
+                  ), theme: WebsiteTextTheme.of(context)),
                   textAlign: titleFormatting.textAlign,
                 ),
                 Padding(
@@ -1685,6 +1689,7 @@ class _AutoCategoryGridState extends State<_AutoCategoryGrid> {
                         color: Colors.black87,
                       ) ??
                       const TextStyle(),
+                      theme: WebsiteTextTheme.of(context),
                 ),
                 // `start` means "not set" across the product, so the block's
                 // own default wins until the author chooses an alignment.
@@ -2619,6 +2624,7 @@ class _WebsiteCarouselBlockContentState
         letterSpacing: 3,
         fontWeight: FontWeight.w900,
       ),
+      theme: WebsiteTextTheme.of(context),
     );
 
     final subtitleStyle = subtitleFormatting.applyTo(
@@ -2629,6 +2635,7 @@ class _WebsiteCarouselBlockContentState
         ),
         widget.bodyFont,
       ),
+      theme: WebsiteTextTheme.of(context),
     );
 
     final ctaTextStyle = WebsiteBlockRenderer._applyThemeFont(
@@ -2681,7 +2688,10 @@ class _WebsiteCarouselBlockContentState
                         ),
                       ) ??
                       Text(
-                        title.toUpperCase(),
+                        titleFormatting.casedText(
+                          title,
+                          (value) => value.toUpperCase(),
+                        ),
                         style: headingStyle,
                         textAlign: titleFormatting.textAlign == TextAlign.start
                             ? TextAlign.center
@@ -3709,6 +3719,11 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
     final rawTitle = contract.title.trim();
     final title = rawTitle.isEmpty ? 'Destacados' : rawTitle;
     final subtitle = contract.subtitle.trim();
+    // Their formatting, written in the page or the panel (2026-12-10).
+    final titleFormatting =
+        websiteSectionFormatting(widget.data['titleFormatting']);
+    final subtitleFormatting =
+        websiteSectionFormatting(widget.data['subtitleFormatting']);
     final showViewAll = contract.showViewAll;
     final viewAllAction = WebsiteBlockRenderer.visibleNavigationAction(
       WebsiteActionValue.resolvePrimary(
@@ -3833,15 +3848,18 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                         children: [
                           Flexible(
                             child: Text(
-                              title,
-                              style: TextStyle(
-                                fontFamily: widget.headingFont,
-                                fontSize: viewport == WebsiteViewport.mobile
-                                    ? 28
-                                    : 36,
-                                fontWeight: FontWeight.w600,
-                                height: 1.1,
-                                color: scheme.onSurface,
+                              titleFormatting.casedText(title),
+                              style: titleFormatting.applyTo(
+                                TextStyle(
+                                  fontFamily: widget.headingFont,
+                                  fontSize: viewport == WebsiteViewport.mobile
+                                      ? 28
+                                      : 36,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.1,
+                                  color: scheme.onSurface,
+                                ),
+                                theme: WebsiteTextTheme.of(context),
                               ),
                             ),
                           ),
@@ -3858,12 +3876,15 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                       if (subtitle.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontFamily: widget.bodyFont,
-                            fontSize: 16,
-                            height: 1.5,
-                            color: scheme.onSurfaceVariant,
+                          subtitleFormatting.casedText(subtitle),
+                          style: subtitleFormatting.applyTo(
+                            TextStyle(
+                              fontFamily: widget.bodyFont,
+                              fontSize: 16,
+                              height: 1.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            theme: WebsiteTextTheme.of(context),
                           ),
                         ),
                       ],
@@ -4262,6 +4283,7 @@ class _VideoBannerWidgetState extends State<_VideoBannerWidget> {
                                 color: Colors.white,
                                 letterSpacing: 2,
                               ),
+                              theme: WebsiteTextTheme.of(context),
                             ),
                             textAlign: _alignOf(widget.titleFormatting),
                           ),
@@ -4278,6 +4300,7 @@ class _VideoBannerWidgetState extends State<_VideoBannerWidget> {
                                   color: Colors.white70,
                                   fontStyle: FontStyle.italic,
                                 ),
+                                theme: WebsiteTextTheme.of(context),
                               ),
                               textAlign: _alignOf(widget.subtitleFormatting),
                             ),

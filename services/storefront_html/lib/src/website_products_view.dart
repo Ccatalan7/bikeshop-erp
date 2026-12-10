@@ -71,6 +71,46 @@ class ProductsBlockView extends StatelessComponent {
   final ComposedBlock composed;
   final BlockRenderContext context;
 
+  /// The block's title and subtitle (`.prod-head h2`, `.prod-sub`), with
+  /// the editor's formatting, written where they are in the editor's draft.
+  Component _titles(Map<String, dynamic> data, String title, String subtitle) {
+    final theme = context.theme;
+    return div(classes: 'prod-ht', [
+      h2(
+        attributes: {
+          ...context.editText(const ['title']),
+          ...formattedStyle(
+            data['titleFormatting'],
+            context: context,
+            family: theme.headingFont,
+            weight: 600,
+            fallback: 'var(--head)',
+            fontSize: 36,
+            lineHeight: 1.1,
+          ),
+        },
+        [formattedWords(context, title, data['titleFormatting'])],
+      ),
+      if (subtitle.isNotEmpty)
+        p(
+          classes: 'prod-sub',
+          attributes: {
+            ...context.editText(const ['subtitle']),
+            ...formattedStyle(
+              data['subtitleFormatting'],
+              context: context,
+              family: theme.bodyFont,
+              weight: 400,
+              fallback: 'var(--body)',
+              fontSize: 16,
+              lineHeight: 1.5,
+            ),
+          },
+          [formattedWords(context, subtitle, data['subtitleFormatting'])],
+        ),
+    ]);
+  }
+
   @override
   Component build(BuildContext _) {
     final data = composed.data;
@@ -101,12 +141,7 @@ class ProductsBlockView extends StatelessComponent {
     final band = canonical ? 'cn' : 'lg';
     if (lists.isEmpty) {
       return section(classes: 'prod-blk empty $band', [
-        div(classes: 'prod-head', [
-          div(classes: 'prod-ht', [
-            h2([.text(title)]),
-            if (subtitle.isNotEmpty) p(classes: 'prod-sub', [.text(subtitle)]),
-          ]),
-        ]),
+        div(classes: 'prod-head', [_titles(data, title, subtitle)]),
         RawText(materialIcon(mdInventory, size: 48)),
         p(classes: 'prod-none', [.text('No hay productos disponibles')]),
       ]);
@@ -130,18 +165,21 @@ class ProductsBlockView extends StatelessComponent {
       [
         div(classes: 'prod-in', [
           div(classes: 'prod-head', [
-            div(classes: 'prod-ht', [
-              h2([.text(title)]),
-              if (subtitle.isNotEmpty)
-                p(classes: 'prod-sub', [.text(subtitle)]),
-            ]),
+            _titles(data, title, subtitle),
             if (carousel || (viewAll != null && viewAllHref != null))
               div(classes: 'prod-tools', [
                 if (viewAll != null && viewAllHref != null)
-                  a(classes: 'prod-all', href: viewAllHref, [
-                    .text(viewAll.label),
-                    RawText(materialIcon(mdArrowForward, size: 18)),
-                  ]),
+                  a(
+                    classes: 'prod-all',
+                    href: viewAllHref,
+                    attributes: context.editButton(WebsiteButtonFields.viewAll),
+                    [
+                      span(attributes: context.buttonLabel, [
+                        .text(viewAll.label),
+                      ]),
+                      RawText(materialIcon(mdArrowForward, size: 18)),
+                    ],
+                  ),
                 if (carousel)
                   div(classes: 'prod-nav', [
                     if (contract.autoplay)

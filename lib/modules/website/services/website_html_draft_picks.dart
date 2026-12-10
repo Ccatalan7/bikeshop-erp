@@ -87,6 +87,9 @@ sealed class WebsiteHtmlDraftMessage {
           'id': at(0),
           'button': at(1),
           'where': at(2),
+          'phase': at(3),
+          'token': at(4),
+          'value': at(5),
         },
       'vbDraftMove' => {
           'type': 'vb-draft-move',
@@ -146,6 +149,7 @@ sealed class WebsiteHtmlDraftMessage {
           'begin' => WebsiteHtmlDraftEditStep.begin,
           'commit' => WebsiteHtmlDraftEditStep.commit,
           'cancel' => WebsiteHtmlDraftEditStep.cancel,
+          'link' => WebsiteHtmlDraftEditStep.link,
           _ => null,
         };
         final written = data['text'] is String ? data['text'] as String : null;
@@ -162,13 +166,17 @@ sealed class WebsiteHtmlDraftMessage {
           return null;
         }
         // What the page's toolbar changed: a few keys, each a value or
-        // null; the editor applies them to the formatting it keeps.
+        // null; the editor applies them to the formatting it keeps (and
+        // checks each, `WebsiteInlineTextWrite.acceptsFormattingChanges`).
         final rawFormatting = data['formatting'];
         final formatting = rawFormatting is Map
             ? <String, Object?>{
                 for (final MapEntry(:key, :value) in rawFormatting.entries)
                   if (key is String &&
-                      (value == null || value is bool || value is num))
+                      (value == null ||
+                          value is bool ||
+                          value is num ||
+                          (value is String && value.length <= 2048)))
                     key: value,
               }
             : null;
@@ -322,6 +330,44 @@ sealed class WebsiteHtmlDraftMessage {
             ? [for (final value in raw) (value as num).toDouble()]
             : null;
         if (id == null || button == null) return null;
+        // A page that writes the button where it is says each step with
+        // its token; one without (a store drawn before it) asks for the
+        // editor's card.
+        final buttonStep = switch (data['phase']) {
+          null => null,
+          'begin' => WebsiteHtmlDraftButtonStep.begin,
+          'pick' => WebsiteHtmlDraftButtonStep.pick,
+          'commit' => WebsiteHtmlDraftButtonStep.commit,
+          'cancel' => WebsiteHtmlDraftButtonStep.cancel,
+          _ => WebsiteHtmlDraftButtonStep.unknown,
+        };
+        if (buttonStep == WebsiteHtmlDraftButtonStep.unknown) return null;
+        final buttonToken = text('token');
+        if (buttonStep != null &&
+            (buttonToken == null ||
+                buttonToken.length > 64 ||
+                !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(buttonToken))) {
+          return null;
+        }
+        final rawValue = data['value'];
+        final value = rawValue is Map ? rawValue : const <Object?, Object?>{};
+        String? valueText(String key) {
+          final raw = value[key];
+          return raw is String && raw.length <= 2048 ? raw : null;
+        }
+        WebsiteActionValue? action;
+        if (buttonStep == WebsiteHtmlDraftButtonStep.commit) {
+          final label = valueText('label');
+          final href = valueText('href');
+          final variant = valueText('variant');
+          if (label == null || href == null || variant == null) return null;
+          action = WebsiteActionValue(
+            label: label,
+            href: href,
+            variant: WebsiteActionVariant.fromStorage(variant),
+            size: WebsiteActionSize.fromStorage(valueText('size')),
+          );
+        }
         return WebsiteHtmlDraftButton(
           id,
           button.fields,
@@ -334,6 +380,12 @@ sealed class WebsiteHtmlDraftMessage {
                   width: where[2],
                   height: where[3]
                 ),
+          step: buttonStep,
+          token: buttonToken,
+          action: action,
+          href: buttonStep == WebsiteHtmlDraftButtonStep.pick
+              ? valueText('href') ?? ''
+              : null,
         );
       case 'vb-draft-slide':
         final slide = switch (data['index']) {
@@ -538,13 +590,40 @@ final class WebsiteHtmlDraftLayerCommand extends WebsiteHtmlDraftMessage {
 /// look to edit ([fields], of the item stored at [index] for a button of a
 /// list), and where the page draws it, as fractions of its window.
 final class WebsiteHtmlDraftButton extends WebsiteHtmlDraftMessage {
-  const WebsiteHtmlDraftButton(this.id, this.fields, this.index, this.where);
+  const WebsiteHtmlDraftButton(
+    this.id,
+    this.fields,
+    this.index,
+    this.where, {
+    this.step,
+    this.token,
+    this.action,
+    this.href,
+  });
 
   final String id;
   final WebsiteButtonFields fields;
   final int index;
   final ({double left, double top, double width, double height})? where;
+
+  /// The step of the button written where it is; `null` for a page that
+  /// asks for the editor's card instead.
+  final WebsiteHtmlDraftButtonStep? step;
+
+  /// The page's token for this button's session.
+  final String? token;
+
+  /// What to write ([WebsiteHtmlDraftButtonStep.commit]).
+  final WebsiteActionValue? action;
+
+  /// The destination it has now, for the picker
+  /// ([WebsiteHtmlDraftButtonStep.pick]).
+  final String? href;
 }
+
+/// The steps of a button written where it is: starting it, choosing its
+/// destination in the editor's picker, writing it, leaving it as it was.
+enum WebsiteHtmlDraftButtonStep { begin, pick, commit, cancel, unknown }
 
 /// A carousel of the page turned to slide [index] with its arrows or dots.
 final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
@@ -554,7 +633,9 @@ final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
   final int index;
 }
 
-enum WebsiteHtmlDraftEditStep { begin, commit, cancel }
+/// The steps of a text written where it is: starting it, writing it,
+/// leaving it as it was, and choosing its link in the editor's picker.
+enum WebsiteHtmlDraftEditStep { begin, commit, cancel, link }
 
 /// The steps of a drag of the page's handles (a block's height, a side of
 /// its padding, the space after it): starting it, done with a value,

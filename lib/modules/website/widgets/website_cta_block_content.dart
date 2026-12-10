@@ -447,6 +447,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
         label: action.label,
         href: action.href,
         variant: variant,
+        size: fields.storedIn(data).size,
       ),
       fields: fields,
       kind: kind,

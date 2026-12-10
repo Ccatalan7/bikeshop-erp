@@ -19,6 +19,7 @@ class WebsiteActionEditor extends StatefulWidget {
     this.darkStyle = true,
     this.dense = true,
     this.showVariant = false,
+    this.showSize = false,
     this.asyncBinding,
     this.keyPrefix,
     this.destinationHelp,
@@ -30,6 +31,9 @@ class WebsiteActionEditor extends StatefulWidget {
   final bool darkStyle;
   final bool dense;
   final bool showVariant;
+
+  /// Whether it offers the button's own size (S, M, L, or the theme's).
+  final bool showSize;
 
   /// Exact authority shared by every asynchronous child of this action.
   final WebsiteAsyncFieldBinding? asyncBinding;
@@ -286,6 +290,42 @@ class _WebsiteActionEditorState extends State<WebsiteActionEditor> {
               if (variant == null) return;
               onChanged(value.copyWith(variant: variant));
             },
+          ),
+        ],
+        if (widget.showSize) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Tamaño',
+            style: TextStyle(color: foreground, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          SegmentedButton<WebsiteActionSize?>(
+            key: widget.keyPrefix == null
+                ? null
+                : ValueKey<String>('${widget.keyPrefix}-size'),
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              foregroundColor: widget.darkStyle ? Colors.white70 : null,
+              selectedForegroundColor:
+                  widget.darkStyle ? Colors.black : null,
+              selectedBackgroundColor:
+                  widget.darkStyle ? Colors.white : null,
+            ),
+            segments: [
+              const ButtonSegment<WebsiteActionSize?>(
+                value: null,
+                label: Text('Del tema'),
+              ),
+              for (final size in WebsiteActionSize.values)
+                ButtonSegment<WebsiteActionSize?>(
+                  value: size,
+                  label: Text(size.label),
+                ),
+            ],
+            selected: {value.size},
+            onSelectionChanged: (chosen) =>
+                onChanged(value.withSize(chosen.first)),
           ),
         ],
       ],

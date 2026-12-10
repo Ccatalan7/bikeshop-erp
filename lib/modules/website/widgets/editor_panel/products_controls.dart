@@ -299,6 +299,20 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
       <WebsiteInlineManipulationProperty>[_sharedProperty('subtitle')],
       recaptureAccepted: true,
     );
+    // Their formatting, as the page's toolbar writes it (2026-12-10).
+    final writeTitleFormatting = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('titleFormatting')],
+    );
+    final writeSubtitleFormatting = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[
+        _sharedProperty('subtitleFormatting'),
+      ],
+    );
+    TextFormatting formattingOf(String key) => TextFormatting.fromJson(
+          widget.data[key] is Map
+              ? Map<String, dynamic>.from(widget.data[key] as Map)
+              : null,
+        );
     final writeProductSource = _sharedMutationBinding(
       <WebsiteInlineManipulationProperty>[_sharedProperty('productSource')],
     );
@@ -389,6 +403,18 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
                 <String, Object?>{'title': value},
               ),
             ),
+            const SizedBox(height: 8),
+            TextFormattingToolbar(
+              key: const ValueKey('products-title-formatting'),
+              currentFormatting: formattingOf('titleFormatting'),
+              preset: TextToolbarPreset.basic,
+              showAdvancedOptions: false,
+              transactionIdentity: (widget.blockId, 'titleFormatting'),
+              asyncBinding: _asyncFieldBinding('root.titleFormatting'),
+              onFormattingChanged: (value) => writeTitleFormatting(
+                <String, Object?>{'titleFormatting': value.toJson()},
+              ),
+            ),
             const SizedBox(height: 12),
             _EditorTextField(
               label: 'Subtítulo',
@@ -396,6 +422,18 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls> {
               asyncBinding: _asyncFieldBinding('root.subtitle'),
               onChanged: (value) => writeSubtitle(
                 <String, Object?>{'subtitle': value},
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextFormattingToolbar(
+              key: const ValueKey('products-subtitle-formatting'),
+              currentFormatting: formattingOf('subtitleFormatting'),
+              preset: TextToolbarPreset.basic,
+              showAdvancedOptions: false,
+              transactionIdentity: (widget.blockId, 'subtitleFormatting'),
+              asyncBinding: _asyncFieldBinding('root.subtitleFormatting'),
+              onFormattingChanged: (value) => writeSubtitleFormatting(
+                <String, Object?>{'subtitleFormatting': value.toJson()},
               ),
             ),
 

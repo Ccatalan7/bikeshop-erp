@@ -159,7 +159,7 @@ class WebsiteFeaturesBlockContent extends StatelessWidget {
     return presenters?.text?.call(context, slot) ??
         Text(
           publicValue,
-          style: slot.formatting.applyTo(slot.baseStyle),
+          style: slot.formatting.applyTo(slot.baseStyle, theme: WebsiteTextTheme.of(context)),
           textAlign: slot.resolvedTextAlign,
           maxLines: slot.maxLines,
         );
@@ -461,7 +461,7 @@ Widget _presentItemText(
   return presenters?.text?.call(context, slot) ??
       Text(
         slot.value,
-        style: slot.formatting.applyTo(slot.baseStyle),
+        style: slot.formatting.applyTo(slot.baseStyle, theme: WebsiteTextTheme.of(context)),
         textAlign: slot.resolvedTextAlign,
         maxLines: slot.maxLines,
       );

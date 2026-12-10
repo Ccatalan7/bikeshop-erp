@@ -58,7 +58,15 @@ WebsiteActionValue? _resolveVisibleFieldAction(
           fallback: WebsiteActionVariant.outline,
         )
       : resolved?.variant ?? WebsiteActionVariant.outline;
-  return WebsiteActionValue(label: label, href: href, variant: variant);
+  final size = data.containsKey('actionSize')
+      ? WebsiteActionSize.fromStorage(data['actionSize'])
+      : resolved?.size;
+  return WebsiteActionValue(
+    label: label,
+    href: href,
+    variant: variant,
+    size: size,
+  );
 }
 
 /// The YouTube video id in a `youtube.com/watch?v=`, `youtube.com/embed/`,

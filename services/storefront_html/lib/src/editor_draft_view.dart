@@ -1,3 +1,5 @@
+import 'editor_draft_formatting.dart';
+
 /// The draft's own look and behaviour, added before `</body>`: the
 /// editor's marks (the only visual difference the editor contract allows),
 /// links that do not leave the page, and a click that tells the editor which
@@ -7,8 +9,9 @@
 /// theirs, never a style on the page's own elements: an outline on an
 /// element was hidden under a positioned child (the product photo), and the
 /// `position: relative` it needed took the header off its sticky place.
-const draftExtrasHtml =
-    '<style>$_draftCss</style><script>$_draftScript</script>';
+final draftExtrasHtml =
+    '<style>$_draftCss</style>'
+    '<script>$draftFormattingScript$_draftScript</script>';
 
 const _draftCss = '''
 .vb-mark{position:fixed;z-index:2147483646;pointer-events:none;display:none;box-sizing:border-box;
@@ -19,7 +22,7 @@ const _draftCss = '''
   background:#1a73e8;color:#fff;font:600 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
 .vb-mark.vb-inside>span{top:0;left:0;border-radius:0 0 4px 0}
 .vb-mark.vb-has-bar>span{display:none}
-.vb-mark.vb-writing>span{display:block}
+.vb-mark.vb-writing>span{display:none}
 .vb-mark.vb-writing .vb-bar{display:none}
 .vb-text-hot{outline:1px dashed rgb(26 115 232 / .7);outline-offset:3px;cursor:text}
 .vb-button-hot{outline:1px dashed rgb(26 115 232 / .7);outline-offset:3px;cursor:pointer}
@@ -57,9 +60,14 @@ const _draftCss = '''
 .vb-angle{position:absolute;left:50%;top:-62px;transform:translateX(-50%);padding:2px 6px;border-radius:4px;
   background:#1a73e8;color:#fff;font:600 11px/16px system-ui,-apple-system,sans-serif;display:none;white-space:nowrap}
 .vb-rotating .vb-angle{display:block}
-.vb-editing{outline:2px solid #1a73e8;outline-offset:3px;cursor:text;text-transform:none!important;
+/* The words being written are drawn as they will be (no case of their
+   own: a title in capitals is written in capitals, 2026-12-10). */
+.vb-editing{outline:2px solid #1a73e8;outline-offset:3px;cursor:text;
   -webkit-user-select:text;user-select:text;caret-color:currentColor}
 .vb-editing:focus{outline:2px solid #1a73e8}
+/* The words read back as written: a title drawn in capitals keeps the
+   case it was written in (`wordsOf`). */
+.vb-raw,.vb-raw *{text-transform:none!important}
 .vb-bar{position:absolute;right:8px;top:8px;z-index:4;display:flex;align-items:center;gap:2px;padding:2px 4px 2px 10px;
   border-radius:10px;box-shadow:0 2px 6px rgb(0 0 0 / .3);pointer-events:auto;
   font:700 12px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
@@ -112,18 +120,92 @@ const _draftCss = '''
 .vb-snap b{position:absolute;right:12px;top:-11px;padding:3px 8px;border-radius:6px;
   font:700 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
 .vb-mark.vb-writing .vb-edge,.vb-mark.vb-writing .vb-pad,.vb-mark.vb-writing .vb-gap{display:none}
-.vb-fmt{position:absolute;display:none;align-items:center;gap:2px;padding:2px 4px;border-radius:10px;
-  box-shadow:0 2px 6px rgb(0 0 0 / .3);pointer-events:auto;font:700 13px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
+/* The text's toolbar, its menus and the button's card: the editor's own
+   controls over the page, in the editor's colors (`paint`). */
+.vb-fmt,.vb-card,.vb-menu,.vb-path nav{background:var(--vb-s);color:var(--vb-on);border:1px solid var(--vb-line);
+  box-sizing:border-box;pointer-events:auto;font:600 13px/1.2 system-ui,-apple-system,sans-serif;text-transform:none;
+  letter-spacing:0;text-align:left;-webkit-text-stroke:0}
+.vb-fmt{position:absolute;display:none;align-items:center;gap:2px;height:42px;padding:0 5px;border-radius:10px;
+  box-shadow:0 6px 18px rgb(15 27 42 / .18);white-space:nowrap;z-index:5}
 .vb-mark.vb-writing .vb-fmt{display:flex}
-.vb-fmt button{all:unset;display:grid;place-items:center;min-width:30px;height:30px;padding:0 4px;box-sizing:border-box;
-  border-radius:8px;cursor:pointer;font:inherit}
-.vb-fmt button:hover,.vb-fmt button:focus-visible{background:rgb(0 0 0 / .1)}
-.vb-fmt button[aria-pressed="true"]{background:rgb(0 0 0 / .16)}
-.vb-fmt output{min-width:28px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
-.vb-fmt i{width:1px;height:18px;margin:0 4px;background:currentColor;opacity:.3}
+.vb-fmt>button,.vb-card button,.vb-menu button{all:unset;display:inline-flex;align-items:center;justify-content:center;
+  gap:4px;box-sizing:border-box;border-radius:8px;cursor:pointer;font:inherit;color:inherit}
+.vb-fmt>button,.vb-ends>button{min-width:32px;height:32px;padding:0 6px}
+.vb-ends{display:flex;align-items:center;gap:2px;margin-left:auto}
+.vb-fmt.vb-docked .vb-ends{position:sticky;right:-8px;padding:0 8px 0 6px;margin-right:-8px;align-self:stretch;
+  background:var(--vb-s);box-shadow:-10px 0 10px -8px rgb(15 27 42 / .25)}
+.vb-fmt>button.vb-wide{padding:0 6px 0 9px}
+.vb-fmt>button:hover,.vb-fmt>button:focus-visible,.vb-ends>button:hover,.vb-ends>button:focus-visible,.vb-menu button:hover,.vb-menu button:focus-visible,
+.vb-card button:hover,.vb-card button:focus-visible{background:color-mix(in srgb,var(--vb-on) 9%,transparent)}
+.vb-fmt>button[aria-pressed="true"],.vb-fmt>button[aria-expanded="true"]{background:var(--vb-sel);color:var(--vb-onsel)}
+.vb-fmt .vb-b{font-weight:800;font-size:15px}
+.vb-fmt .vb-i{font:italic 500 16px/1 Georgia,serif}
+.vb-fmt .vb-u{text-decoration:underline;font-size:15px}
+.vb-fmt>i{width:1px;height:22px;margin:0 3px;background:var(--vb-line)}
+.vb-fmt .vb-done,.vb-card .vb-done{height:30px;padding:0 12px;background:var(--vb-acc);color:var(--vb-onacc)}
+.vb-fmt .vb-done:hover,.vb-card .vb-done:hover{background:var(--vb-acc);filter:brightness(1.08)}
+.vb-dot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .2)}
+.vb-menu{position:absolute;z-index:6;display:flex;flex-direction:column;gap:2px;min-width:240px;max-width:calc(100vw - 16px);
+  max-height:min(70vh,520px);overflow:auto;padding:6px;border-radius:12px;box-shadow:0 10px 28px rgb(15 27 42 / .2)}
+/* Where the toolbar does not fit (a phone), it lies along the window's
+   bottom as the phone's other tools, scrolling sideways, and its menus
+   open over it. */
+.vb-fmt.vb-docked{position:fixed;left:0;right:0;bottom:0;top:auto!important;width:auto;height:60px;
+  padding:0 8px env(safe-area-inset-bottom,0px);border-width:1px 0 0;border-radius:0;overflow-x:auto;overflow-y:hidden;
+  box-shadow:0 -6px 20px rgb(15 27 42 / .16)}
+.vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button{flex:none;min-width:44px;height:44px}
+.vb-menu.vb-up{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:68px;min-width:0}
+/* The picked block's bar lies there too on a phone: inside the block it
+   covered a short block's words, which a finger then could not reach to
+   write them (2026-12-10). The page keeps room to scroll above it. */
+.vb-bar.vb-docked{position:fixed;left:0;right:0;bottom:0;top:auto!important;max-width:none;height:60px;gap:2px;
+  padding:0 8px env(safe-area-inset-bottom,0px);border-radius:0;box-shadow:0 -6px 20px rgb(15 27 42 / .16)}
+.vb-bar.vb-docked b{flex:1}
+.vb-bar.vb-docked button{width:44px;height:44px}
+html.vb-room{padding-bottom:60px}
+.vb-menu>button{justify-content:space-between;gap:16px;min-height:36px;padding:6px 12px}
+.vb-menu button[aria-checked="true"]{background:var(--vb-sel);color:var(--vb-onsel)}
+.vb-menu small{font:500 12px/1 system-ui,-apple-system,sans-serif;opacity:.7}
+.vb-menu .vb-row{display:inline-flex;align-items:center;gap:10px}
+.vb-menu p{margin:6px 6px 2px;padding-top:8px;border-top:1px solid var(--vb-line);font:500 12px/1.3 system-ui,-apple-system,sans-serif;opacity:.75}
+.vb-menu p.vb-cur{margin:4px 8px 6px;padding:0;border:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:6px 2px}
+.vb-swatches>button{flex-direction:column;gap:6px;padding:4px 0;font:500 11px/1.2 system-ui,-apple-system,sans-serif}
+.vb-swatches>button[aria-checked="true"]{background:none;color:inherit}
+.vb-swatches span{width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .18)}
+.vb-swatches>button[aria-checked="true"] span{box-shadow:0 0 0 2px var(--vb-s),0 0 0 4px var(--vb-acc)}
+.vb-card{position:absolute;z-index:5;width:300px;padding:14px;border-radius:12px;box-shadow:0 14px 34px rgb(15 27 42 / .3)}
+.vb-card>p{margin:0 0 6px;font:700 11px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.vb-card>p~p{margin-top:14px}
+/* The destination is a row the card's width (over its buttons' reset). */
+.vb-card .vb-dest{width:100%;justify-content:flex-start;gap:10px;height:42px;padding:0 12px;
+  border:1px solid var(--vb-line);font-size:14px}
+.vb-card .vb-dest span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;border-radius:9px;
+  background:color-mix(in srgb,var(--vb-on) 7%,transparent)}
+.vb-seg button{height:32px;border-radius:7px}
+.vb-seg button[aria-checked="true"]{background:var(--vb-s);box-shadow:0 1px 3px rgb(15 27 42 / .25)}
+.vb-card-end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.vb-card-end button{height:30px;padding:0 12px}
+.vb-path{position:absolute;right:8px;top:8px;z-index:4;display:none;flex-direction:column;align-items:flex-end;gap:6px;
+  pointer-events:none}
+.vb-mark.vb-writing .vb-path{display:flex}
+.vb-path nav{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;
+  box-shadow:0 6px 18px rgb(15 27 42 / .22);opacity:1}
+.vb-path nav span{opacity:.72}.vb-path nav .vb-here{opacity:1;font-weight:700}
+.vb-path svg{opacity:.5}
+.vb-path small,.vb-tag{padding:3px 8px;border-radius:6px;background:rgb(15 27 42 / .86);color:#fff;
+  font:500 12px/1.2 system-ui,-apple-system,sans-serif}
+.vb-path kbd{margin-right:6px;padding:0 5px;border-radius:4px;border:1px solid #8a95a3;font:600 11px/1.4 inherit}
+.vb-tag{position:fixed;z-index:2147483646;display:none;padding:2px 7px;border-radius:4px;font-weight:600;
+  font-size:11px;pointer-events:none;white-space:nowrap}
 .vb-sizing,.vb-sizing *{cursor:ns-resize!important;user-select:none!important}
 [data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
 @media (pointer:coarse){
+/* A finger's 48: the toolbar, its menus and the button's card. */
+.vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button,.vb-menu>button,.vb-card button,.vb-seg button{min-height:48px}
+.vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button{min-width:48px}
+.vb-bar.vb-docked button{width:48px;height:48px}
 .vb-grip::before,.vb-rot::before,.vb-chip::before{content:"";position:absolute;inset:-12px}
 /* A finger's target is 48 px: the edge, the «+» and the chips. */
 .vb-edge{bottom:-24px;height:48px}.vb-edge::after{top:23px}
@@ -335,33 +417,56 @@ const _draftScript = r'''
     var s = m.el.style;
     s.left = r.left + 'px'; s.top = r.top + 'px';
     s.width = r.width + 'px'; s.height = r.height + 'px';
-    m.el.firstChild.textContent = m === pick && edit && edit.on ? HINT
-      : t.getAttribute('data-block-label') || '';
+    m.el.firstChild.textContent = t.getAttribute('data-block-label') || '';
     m.el.firstChild.style.display = m.el.firstChild.textContent ? '' : 'none';
     m.el.classList.toggle('vb-inside', r.top < 24);
     m.el.classList.add('vb-on');
     var tools = m.el.querySelector('.vb-fmt');
     if (tools && edit && edit.on) {
       // Above the text being written, or below it when the header (or the
-      // block's top) leaves no room.
-      var t = edit.el.getBoundingClientRect();
-      var room = Math.max(0, cover() - r.top) + 4;
-      var y = t.top - r.top - 40;
-      if (y < room) y = t.bottom - r.top + 8;
-      tools.style.top = y + 'px';
-      tools.style.left = Math.max(4, Math.min(t.left - r.left, r.width - tools.offsetWidth - 4)) + 'px';
+      // block's top) leaves no room; along the window's bottom where it
+      // does not fit across (a phone).
+      tools.classList.remove('vb-docked');
+      if (tools.scrollWidth > innerWidth - 16) {
+        tools.classList.add('vb-docked');
+        tools.style.left = '';
+        tools.style.top = '';
+      } else {
+        var t = edit.el.getBoundingClientRect();
+        var room = Math.max(0, cover() - r.top) + 4;
+        var y = t.top - r.top - tools.offsetHeight - 10;
+        if (y < room) y = t.bottom - r.top + 10;
+        tools.style.top = y + 'px';
+        tools.style.left = Math.max(8, Math.min(t.left, innerWidth - tools.offsetWidth - 8)) - r.left + 'px';
+      }
+      placeMenu();
+    }
+    var card = m.el.querySelector('.vb-card');
+    if (card && btn && btn.on) {
+      // Beside the button: under it, or over it when the window has no
+      // room below.
+      var c = btn.el.getBoundingClientRect();
+      var below = c.bottom + 10;
+      var cy = below + card.offsetHeight > innerHeight - 8 && c.top - card.offsetHeight - 10 > cover() + 4
+        ? c.top - card.offsetHeight - 10 : below;
+      card.style.top = (cy - r.top) + 'px';
+      card.style.left = (Math.max(8, Math.min(c.left, innerWidth - card.offsetWidth - 8)) - r.left) + 'px';
     }
     if (m === pick) layoutHandles(r);
     var bar = m.el.querySelector('.vb-bar');
     if (bar) {
       // In sight while the block is: below the header that stays on top
       // (sticky, or fixed over the home's first block), inside the block,
-      // and under the «+» of its upper seam.
+      // and under the «+» of its upper seam; along the window's bottom on
+      // a phone, where inside the block it covers its words.
+      bar.classList.toggle('vb-docked', innerWidth < 600);
       var hidden = Math.max(0, cover() - r.top);
       var add = m.el.querySelector('.vb-add.vb-before');
       if (add) add.style.top = (hidden ? hidden + 18 : 0) + 'px';
       var top = hidden ? hidden + 40 : 22;
       bar.style.top = Math.min(top, Math.max(8, r.height - 52)) + 'px';
+      var path = m.el.querySelector('.vb-path');
+      if (path) path.style.top = Math.max(8, hidden + 8) + 'px';
     }
   }
   // How much of the window the header that stays on top (sticky, or fixed
@@ -415,6 +520,8 @@ const _draftScript = r'''
       if (other !== pick.target) { pick.target = other; drawBar(); }
     }
     place(pick);
+    document.documentElement.classList.toggle('vb-room',
+      pick.el.classList.contains('vb-on') && !!pick.el.querySelector('.vb-bar.vb-docked,.vb-fmt.vb-docked'));
     var held = edit ? null : shownLayer();
     // The picked layer keeps a finger's drag for itself; the rest of the
     // page still scrolls under one.
@@ -426,6 +533,7 @@ const _draftScript = r'''
     place(layerPick);
     if (hover.target && hover.target === pick.target) hover.el.classList.remove('vb-on');
     else place(hover);
+    placeTag();
   }
   var queued = false;
   function soon() {
@@ -452,10 +560,29 @@ const _draftScript = r'''
     // a click): the caret moves, nothing is picked.
     if (edit && (edit.el.contains(event.target) ||
         (event.target.tagName === 'SUMMARY' && event.target.contains(edit.el)))) return;
-    var end = event.target.closest && event.target.closest('.vb-fmt [data-end]');
+    if (btn && btn.on && btn.label.contains(event.target)) return;
+    var near = function (selector) { return event.target.closest && event.target.closest(selector); };
+    var end = near('.vb-fmt [data-end]');
     if (end) { done(end.getAttribute('data-end') === 'keep'); return; }
-    var format = event.target.closest && event.target.closest('.vb-fmt [data-fmt]');
-    if (format) { applyFormatting(format.getAttribute('data-fmt')); return; }
+    var format = near('.vb-fmt [data-fmt]');
+    if (format) { toggle(format.getAttribute('data-fmt')); return; }
+    var menu = near('.vb-fmt [data-menu]');
+    if (menu) { openMenu(menu.getAttribute('data-menu'), menu); return; }
+    var set = near('.vb-menu [data-set]');
+    if (set) { chosen(set.getAttribute('data-set'), set.getAttribute('data-value')); return; }
+    if (near('.vb-menu [data-ask]')) { askLink(); return; }
+    var choice = near('.vb-card [data-btn]');
+    if (choice) {
+      var what = choice.getAttribute('data-btn');
+      if (what === 'pick') askDestination();
+      else if (what === 'keep' || what === 'drop') finishButton(what === 'keep');
+      else setButton(what, choice.getAttribute('data-value'));
+      return;
+    }
+    if (near('.vb-fmt,.vb-card,.vb-menu')) return;
+    // A click anywhere else ends what was being written, written.
+    if (edit && edit.on && !edit.asking) done(true);
+    if (btn && btn.on && !btn.asking) finishButton(true);
     var act = event.target.closest && event.target.closest('.vb-bar [data-action],.vb-add');
     if (act) {
       var id = pick.target && pick.target.getAttribute('data-block-id');
@@ -464,10 +591,10 @@ const _draftScript = r'''
       return;
     }
     if (event.target.closest && event.target.closest('.vb-mark')) return;
-    var pressed = edit ? null : pressable(event.target);
-    if (pressed) { askButton(pressed); return; }
+    var pressed = edit || btn ? null : pressable(event.target);
+    if (pressed) { beginButton(pressed); return; }
     var text = editable(event.target);
-    if (text && !edit) { begin(text); return; }
+    if (text && !edit && !btn) { begin(text); return; }
     var layer = edit ? null : layerOf(event.target);
     if (layer) { askLayer(layer); return; }
     var photo = edit ? null : photoOf(event.target);
@@ -502,26 +629,70 @@ const _draftScript = r'''
   };
   // Writing a text where it is drawn (`data-edit-text`): a click on a text
   // of the picked block asks the editor (`vbDraftEdit … 'begin'`), which
-  // answers with the text as the draft holds it (`vbDraftEditing`, or null
-  // to refuse); leaving it (a click elsewhere, ⌘/Ctrl+Enter) writes it
-  // (`'commit'`), Escape leaves it as it was (`'cancel'`). The text written
+  // answers with the text and its formatting as the draft holds them
+  // (`vbDraftEditing`, or null to refuse) and where it is (`path`);
+  // leaving it (a click elsewhere, «Listo», ⌘/Ctrl+Enter) writes it
+  // (`'commit'`, with what its toolbar changed), Escape or ✕ leaves it as it
+  // was (`'cancel'`). The toolbar draws each change at once as the server
+  // will (`vbFmt` over the text's `data-vb-fmt`; owner, 2026-12-10: «los
+  // cambios igual deben verse inline en el momento»). The text written
   // stays until the editor redraws the page, or goes back if the editor
   // refuses it (`vbDraftEdited(false)`).
   var edit = null, written = null, hot = null;
   // A finger has no ⌘↵ nor Escape: on a touch screen the toolbar's «Listo»
   // and ✕ end it (Android, 2026-10-08).
   var TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  var HINT = TOUCH ? 'Escribiendo · Listo o toca fuera'
-    : 'Escribiendo · ' + (/Mac|iP/.test(navigator.platform) ? '⌘↵' : 'Ctrl+↵') +
-      ' listo · Esc cancela';
+  var MOD = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+  var DONE = MOD + '↵';
+  var PATHS = {
+    chev: '<path d="M7 9.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    start: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    center: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    right: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    justify: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    dest: '<path d="M4 6h6l2 2h8v10H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+    next: '<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+  };
+  function icon(name, size) {
+    var s = size || 18;
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" aria-hidden="true">' + PATHS[name] + '</svg>';
+  }
+  function escaped(text) {
+    var d = document.createElement('span');
+    d.textContent = text == null ? '' : String(text);
+    return d.innerHTML;
+  }
+  function parsed(raw) {
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (e) { return null; }
+  }
+  // What the editor says it knows (`info.can` of vbDraftPicked): the
+  // theme's styles, colors and links in the text's toolbar (`styles`), a
+  // button written where it is (`buttons`). An editor from before them gets
+  // what it knows: bold, italic and underline, and its own button card.
+  function can(what) { return !!(meta && meta.can && meta.can[what]); }
+  // The editor's colors for its own controls over the page (`info` of
+  // vbDraftPicked), light or dark as the editor is.
+  function paint(el) {
+    var m = meta || {};
+    var s = el.style;
+    s.setProperty('--vb-s', m.surface || '#fff');
+    s.setProperty('--vb-on', m.onSurface || '#0f1b2a');
+    s.setProperty('--vb-line', m.line || '#d5dce3');
+    s.setProperty('--vb-acc', m.accent || '#0b57d0');
+    s.setProperty('--vb-onacc', m.onAccent || '#fff');
+    s.setProperty('--vb-sel', m.fill || '#d3e3fd');
+    s.setProperty('--vb-onsel', m.onFill || '#041e49');
+  }
   function editable(node) {
     var text = node && node.closest ? node.closest('[data-edit-text]') : null;
     return text && pick.target && part(text) === pick.target ? text : null;
   }
-  // A button of the picked block (`data-edit-button`): a click on it asks
-  // the editor to open its label, destination and look
-  // (`vbDraftButton(id, spec, where)`, where = the button's box as
-  // fractions of the page's window, for the editor to place its card).
+  // A button of the picked block (`data-edit-button`): its words are
+  // written on it and its card opens beside it.
   function pressable(node) {
     var b = node && node.closest ? node.closest('[data-edit-button]') : null;
     return b && pick.target && part(b) === pick.target ? b : null;
@@ -554,20 +725,59 @@ const _draftScript = r'''
     var spec = f.getAttribute('data-edit-image');
     send('vbDraftImage', [id, spec], { type: 'vb-draft-image', id: id, image: spec });
   }
+  // A part's name, as the block's panel names it (`info.names` of
+  // vbDraftPicked: a text by its field, `slides.title` for one of a list's
+  // items): what the tag over it says under the pointer.
+  function nameOf(el) {
+    if (el.hasAttribute('data-edit-button')) return 'Botón';
+    if (el.hasAttribute('data-edit-image')) return 'Foto';
+    if (!el.hasAttribute('data-edit-text')) return 'Capa';
+    var raw = el.getAttribute('data-edit-text');
+    var at = raw.indexOf('@');
+    var field = (at < 0 ? raw : raw.slice(0, at)).split(',')[0];
+    var list = at < 0 ? '' : raw.slice(at + 1).split('#')[0].split(',')[0];
+    var names = (meta && meta.names) || {};
+    return names[list ? list + '.' + field : field] || names[field] || 'Texto';
+  }
+  var tag = document.createElement('div');
+  tag.className = 'vb-tag';
+  document.body.appendChild(tag);
+  function placeTag() {
+    if (!hot || !hot.isConnected || edit || btn) { tag.style.display = 'none'; return; }
+    var r = hot.getBoundingClientRect();
+    tag.textContent = nameOf(hot);
+    tag.style.display = 'block';
+    var top = r.top - 22;
+    tag.style.left = Math.max(2, r.left - 4) + 'px';
+    tag.style.top = (top < cover() + 2 ? r.top + 2 : top) + 'px';
+  }
   function heat(node) {
-    var target = edit ? null : (pressable(node) || editable(node) || layerOf(node) || photoOf(node));
+    var target = edit || btn ? null : (pressable(node) || editable(node) || layerOf(node) || photoOf(node));
     if (target === hot) return;
     if (hot) hot.classList.remove('vb-text-hot', 'vb-button-hot');
     hot = target;
     if (hot) hot.classList.add(hot.hasAttribute('data-edit-text') ? 'vb-text-hot' : 'vb-button-hot');
+    placeTag();
   }
-  function askButton(b) {
-    var id = pick.target.getAttribute('data-block-id');
-    var spec = b.getAttribute('data-edit-button');
-    var r = b.getBoundingClientRect();
-    var where = [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight];
-    send('vbDraftButton', [id, spec, where],
-      { type: 'vb-draft-button', id: id, button: spec, where: where });
+  // Where the part being edited is, as the editor names it (its block, its
+  // item in a list, the part), over the block's bar; Escape leaves it.
+  function drawPath(path) {
+    var old = pick.el.querySelector('.vb-path');
+    if (old) old.remove();
+    if (!path || !path.length) return;
+    var el = document.createElement('div');
+    el.className = 'vb-path';
+    paint(el);
+    el.innerHTML = '<nav aria-label="Ruta">' + path.map(function (p, i) {
+      return (i ? icon('next', 12) : '') + '<span' + (i === path.length - 1 ? ' class="vb-here"' : '') + '>' +
+        escaped(p) + '</span>';
+    }).join('') + '</nav>' +
+      (TOUCH || path.length < 2 ? '' : '<small><kbd>Esc</kbd>' + escaped(path[path.length - 2]) + '</small>');
+    pick.el.appendChild(el);
+  }
+  function pathFor(el, path) {
+    return path && path.length ? path
+      : [pick.target.getAttribute('data-block-label') || 'Bloque', nameOf(el)];
   }
   // Each edit carries its own token, and an answer for another one (late,
   // or for the page before a redraw) is ignored.
@@ -583,15 +793,43 @@ const _draftScript = r'''
     if (e.style === null || e.style === undefined) e.el.removeAttribute('style');
     else e.el.setAttribute('style', e.style);
   }
-  // The text's toolbar while it is written, for a text with a formatting
-  // (`vbDraftEditing`'s fourth argument): bold, italic, underline and the
-  // size, seen at once on the text and sent with it as changes.
-  function fmtValue(key) {
-    return key in edit.changes ? edit.changes[key] : edit.fmt[key];
+  // The formatting the text will be written with: as the draft holds it,
+  // with what the toolbar changed (`null`: removed), as the editor merges
+  // them (`WebsiteInlineTextWrite.formattingWith`).
+  function fmtNow() {
+    var f = {}, k;
+    for (k in (edit.fmt || {})) f[k] = edit.fmt[k];
+    for (k in edit.changes) {
+      var v = edit.changes[k];
+      if (v === null || v === false) delete f[k]; else f[k] = v;
+    }
+    return f;
   }
-  function fmtSize() {
-    return fmtValue('fontSize') || Math.round(parseFloat(getComputedStyle(edit.el).fontSize)) || 16;
+  function setFormat(values) {
+    if (!edit || !edit.on || !edit.full) return;
+    Object.keys(values).forEach(function (k) { edit.changes[k] = values[k]; });
+    var css = vbFmt.style(fmtNow(), edit.preset);
+    if (css) edit.el.setAttribute('style', css); else edit.el.removeAttribute('style');
+    showFormatting();
+    soon();
   }
+  // A theme style is the text's whole typography: choosing one clears the
+  // size, line, spacing, weight and family set for this text alone.
+  function setStyle(value) {
+    setFormat({ textStyle: value || null, fontSize: null, lineHeight: null, letterSpacing: null,
+      fontWeight: null, fontFamily: null });
+  }
+  // A theme color replaces a color of its own, and back.
+  function setColor(value) { setFormat({ colorRole: value || null, textColor: null }); }
+  function toggle(name) {
+    if (!edit || !edit.on || !edit.full) return;
+    var on = fmtNow()[name] !== true;
+    var change = {};
+    change[name] = on ? true : null;
+    setFormat(change);
+  }
+  var ALIGN = [['', 'Del bloque', 'start'], ['center', 'Centro', 'center'], ['right', 'Derecha', 'right'],
+    ['justify', 'Justificado', 'justify']];
   function drawFormatting() {
     var old = pick.el.querySelector('.vb-fmt');
     if (old) old.remove();
@@ -600,64 +838,182 @@ const _draftScript = r'''
     bar.className = 'vb-fmt';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Formato del texto');
-    bar.style.background = (meta && meta.fill) || '#d3e3fd';
-    bar.style.color = (meta && meta.onFill) || '#041e49';
-    function button(name, label, title, css) {
+    paint(bar);
+    function button(attrs, html, title, into) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.setAttribute('data-fmt', name);
+      Object.keys(attrs).forEach(function (k) { b.setAttribute(k, attrs[k]); });
       b.title = title;
       b.setAttribute('aria-label', title);
-      b.textContent = label;
-      if (css) b.style.cssText = css;
-      bar.appendChild(b);
+      b.innerHTML = html;
+      (into || bar).appendChild(b);
       return b;
     }
-    if (edit.fmt) {
-      button('bold', 'B', 'Negrita (⌘B)', 'font-weight:800');
-      button('italic', 'I', 'Cursiva (⌘I)', 'font-style:italic;font-family:Georgia,serif');
-      button('underline', 'U', 'Subrayado (⌘U)', 'text-decoration:underline');
-      bar.appendChild(document.createElement('i'));
-      button('smaller', 'A−', 'Más chico');
-      bar.appendChild(document.createElement('output'));
-      button('larger', 'A+', 'Más grande');
-      bar.appendChild(document.createElement('i'));
+    function rule() { bar.appendChild(document.createElement('i')); }
+    if (edit.full) {
+      if (edit.rich) {
+        button({ 'data-menu': 'style', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+          '<span></span>' + icon('chev', 14), 'Estilo');
+        rule();
+      }
+      button({ 'data-fmt': 'bold', 'class': 'vb-b' }, 'B', 'Negrita (' + MOD + 'B)');
+      button({ 'data-fmt': 'italic', 'class': 'vb-i' }, 'I', 'Cursiva (' + MOD + 'I)');
+      button({ 'data-fmt': 'underline', 'class': 'vb-u' }, 'U', 'Subrayado (' + MOD + 'U)');
+      rule();
+      if (edit.rich) {
+        button({ 'data-menu': 'link' }, icon('link'), 'Enlace');
+        button({ 'data-menu': 'color', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+          '<span class="vb-dot"></span>' + icon('chev', 14), 'Color');
+        rule();
+        button({ 'data-menu': 'align', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+          '<span></span>' + icon('chev', 14), 'Alineación');
+        rule();
+      }
     }
-    // Ending it without a keyboard: write it, or leave it as it was.
-    button('', 'Listo', TOUCH ? 'Listo' : 'Listo (' +
-      (/Mac|iP/.test(navigator.platform) ? '⌘↵' : 'Ctrl+↵') + ')', 'font-weight:700;padding:0 8px')
-      .setAttribute('data-end', 'keep');
-    button('', '✕', TOUCH ? 'Cancelar' : 'Cancelar (Esc)').setAttribute('data-end', 'drop');
-    [].forEach.call(bar.querySelectorAll('[data-end]'), function (b) { b.removeAttribute('data-fmt'); });
+    // «Listo» and ✕ stay in sight at the end, also where the rest scrolls.
+    var ends = document.createElement('span');
+    ends.className = 'vb-ends';
+    bar.appendChild(ends);
+    button({ 'data-end': 'keep', 'class': 'vb-done' }, 'Listo', TOUCH ? 'Listo' : 'Listo (' + DONE + ')', ends);
+    button({ 'data-end': 'drop' }, icon('close', 16), TOUCH ? 'Cancelar' : 'Cancelar (Esc)', ends);
     pick.el.appendChild(bar);
     showFormatting();
   }
   function showFormatting() {
     var bar = pick.el.querySelector('.vb-fmt');
-    if (!bar || !edit || !edit.fmt) return;
+    if (!bar || !edit || !edit.full) return;
+    var f = fmtNow();
     ['bold', 'italic', 'underline'].forEach(function (key) {
-      bar.querySelector('[data-fmt="' + key + '"]').setAttribute('aria-pressed', fmtValue(key) === true ? 'true' : 'false');
+      bar.querySelector('[data-fmt="' + key + '"]').setAttribute('aria-pressed', f[key] === true ? 'true' : 'false');
     });
-    bar.querySelector('output').textContent = fmtSize();
+    if (!edit.rich) return;
+    var style = vbFmt.styles[f.textStyle] ? f.textStyle : '';
+    bar.querySelector('[data-menu="style"] span').textContent = style ? STYLE_NAMES[style] : 'Estilo';
+    bar.querySelector('.vb-dot').style.background = getComputedStyle(edit.el).color;
+    bar.querySelector('[data-menu="link"]').setAttribute('aria-pressed', f.linkUrl ? 'true' : 'false');
+    bar.querySelector('[data-menu="link"]').title = f.linkUrl ? 'Enlace: ' + f.linkUrl : 'Enlace';
+    var align = getComputedStyle(edit.el).textAlign;
+    var shown = align === 'center' ? 'center' : align === 'right' || align === 'end' ? 'right'
+      : align === 'justify' ? 'justify' : 'start';
+    bar.querySelector('[data-menu="align"] span').innerHTML = icon(shown);
   }
-  function applyFormatting(name) {
-    if (!edit || !edit.on || !edit.fmt) return;
-    var st = edit.el.style;
-    if (name === 'bold' || name === 'italic' || name === 'underline') {
-      var on = fmtValue(name) !== true;
-      edit.changes[name] = on;
-      if (name === 'bold') st.fontWeight = on ? '700' : '400';
-      if (name === 'italic') st.fontStyle = on ? 'italic' : 'normal';
-      if (name === 'underline') st.textDecoration = on ? 'underline' : 'none';
-    } else {
-      var size = Math.max(8, Math.min(120, fmtSize() + (name === 'larger' ? 2 : -2)));
-      edit.changes.fontSize = size;
-      st.fontSize = size + 'px';
-      st.lineHeight = '1.2';
+  var STYLE_NAMES = { title1: 'Título 1', title2: 'Título 2', title3: 'Título 3', eyebrow: 'Antetítulo',
+    body: 'Párrafo', note: 'Nota' };
+  var COLOR_NAMES = { text: 'Texto', brand: 'Marca', accent: 'Acento', muted: 'Suave', white: 'Blanco' };
+  function closeMenus() {
+    // A focused element that is taken away loses its focus (a blur the
+    // session would read as leaving it): the words being written take it
+    // back first.
+    var menus = pick.el.querySelectorAll('.vb-menu');
+    var focused = document.activeElement;
+    if (focused && [].some.call(menus, function (m) { return m.contains(focused); })) {
+      if (edit && edit.on) edit.el.focus();
+      else if (btn && btn.on) btn.label.focus();
     }
-    showFormatting();
-    soon();
+    [].forEach.call(menus, function (m) { if (m.parentNode) m.remove(); });
+    [].forEach.call(pick.el.querySelectorAll('[data-menu][aria-expanded]'), function (b) {
+      b.removeAttribute('aria-expanded');
+    });
   }
+  function openMenu(name, anchor) {
+    var was = anchor.getAttribute('aria-expanded') === 'true';
+    closeMenus();
+    if (was || !edit || !edit.on) return;
+    var f = fmtNow();
+    if (name === 'link' && !f.linkUrl) { askLink(); return; }
+    var menu = document.createElement('div');
+    menu.className = 'vb-menu';
+    menu.setAttribute('role', 'menu');
+    function item(attrs, html, checked) {
+      return '<button type="button" role="menuitemradio" aria-checked="' + (checked ? 'true' : 'false') + '"' +
+        Object.keys(attrs).map(function (k) { return ' ' + k + '="' + escaped(attrs[k]) + '"'; }).join('') + '>' +
+        html + '</button>';
+    }
+    var root = getComputedStyle(document.documentElement);
+    if (name === 'style') {
+      var now = vbFmt.styles[f.textStyle] ? f.textStyle : '';
+      menu.innerHTML = item({ 'data-set': 'textStyle', 'data-value': '' }, '<span>Del bloque</span>', !now) +
+        Object.keys(STYLE_NAMES).map(function (k) {
+          var s = vbFmt.styles[k];
+          var look = 'font-family:var(' + (s.head ? '--head' : '--body') + ');font-weight:' + s.w +
+            ';font-size:' + { title1: 26, title2: 22, title3: 18, eyebrow: 12, body: 16, note: 14 }[k] + 'px' +
+            (s.up ? ';text-transform:uppercase' : '') + (s.ls ? ';letter-spacing:' + s.ls + 'em' : '');
+          var size = parseFloat(root.getPropertyValue(s.v)) || '';
+          return item({ 'data-set': 'textStyle', 'data-value': k },
+            '<span style="' + look + ';line-height:1">' + STYLE_NAMES[k] + '</span><small>' + size + '</small>', now === k);
+        }).join('');
+    } else if (name === 'color') {
+      var role = vbFmt.roles[f.colorRole] ? f.colorRole : '';
+      menu.classList.add('vb-colors');
+      menu.innerHTML = item({ 'data-set': 'colorRole', 'data-value': '' }, '<span>Del bloque</span>', !role && !f.textColor) +
+        '<div class="vb-swatches">' + Object.keys(COLOR_NAMES).map(function (k) {
+          return item({ 'data-set': 'colorRole', 'data-value': k, 'aria-label': COLOR_NAMES[k] },
+            '<span style="background:' + vbFmt.roles[k] + '"></span>' + COLOR_NAMES[k], role === k);
+        }).join('') + '</div><p>Otro color: en el panel</p>';
+    } else if (name === 'align') {
+      var align = f.textAlign === 'end' ? 'right' : f.textAlign || '';
+      menu.innerHTML = ALIGN.map(function (a) {
+        return item({ 'data-set': 'textAlign', 'data-value': a[0] }, '<span class="vb-row">' + icon(a[2]) + a[1] + '</span>',
+          align === a[0]);
+      }).join('');
+    } else if (name === 'link') {
+      var named = edit.link && edit.link.name && edit.link.href === f.linkUrl ? edit.link.name : f.linkUrl;
+      menu.innerHTML = '<p class="vb-cur" title="' + escaped(f.linkUrl) + '">' + escaped(named) + '</p>' +
+        '<button type="button" data-ask="link">Cambiar enlace</button>' +
+        '<button type="button" data-set="linkUrl" data-value="">Quitar enlace</button>';
+    }
+    anchor.setAttribute('aria-expanded', 'true');
+    paint(menu);
+    menu.setAttribute('data-for', name);
+    pick.el.appendChild(menu);
+    placeMenu();
+    var first = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button');
+    if (first) first.focus();
+  }
+  // An open menu under the button that opened it (over it when the window
+  // has no room below), or over the toolbar where it lies along the bottom.
+  function placeMenu() {
+    var menu = pick.el.querySelector('.vb-menu');
+    var anchor = pick.el.querySelector('.vb-fmt [data-menu][aria-expanded]');
+    if (!menu || !anchor) return;
+    var docked = anchor.parentNode.classList.contains('vb-docked');
+    menu.classList.toggle('vb-up', docked);
+    if (docked) return;
+    var r = pick.el.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+    var left = Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8));
+    var top = a.bottom + 6;
+    if (top + menu.offsetHeight > innerHeight - 8 && a.top - menu.offsetHeight - 6 > 8) top = a.top - menu.offsetHeight - 6;
+    menu.style.left = (left - r.left) + 'px';
+    menu.style.top = (top - r.top) + 'px';
+  }
+  function chosen(key, value) {
+    closeMenus();
+    if (key === 'textStyle') setStyle(value);
+    else if (key === 'colorRole') setColor(value);
+    else if (key === 'textAlign') setFormat({ textAlign: value || null });
+    else if (key === 'linkUrl') setFormat({ linkUrl: value || null });
+    if (edit && edit.on) edit.el.focus();
+  }
+  // The link's destination is chosen in the editor's own picker (its pages,
+  // categories, products, an address): the text keeps being written
+  // meanwhile (`vbDraftEdit … 'link'`, answered by `vbDraftLinked`).
+  function askLink() {
+    if (!edit || !edit.on) return;
+    closeMenus();
+    edit.asking = true;
+    editMessage(edit, 'link', null, { linkUrl: fmtNow().linkUrl || '' });
+  }
+  // The editor names the destination it chose (`name`, as its picker
+  // says it: «Categoría: Bicicletas»); one that does not, its address.
+  window.vbDraftLinked = function (token, href, name) {
+    if (!edit || !edit.on || token !== edit.token || !edit.asking) return;
+    edit.asking = false;
+    if (typeof href === 'string') {
+      edit.link = { href: href.trim(), name: typeof name === 'string' ? name : null };
+      setFormat({ linkUrl: href.trim() || null });
+    }
+    edit.el.focus();
+  };
   function begin(el) {
     heat(null);
     written = null;
@@ -668,7 +1024,7 @@ const _draftScript = r'''
     };
     editMessage(edit, 'begin');
   }
-  window.vbDraftEditing = function (raw, field, token, formatting) {
+  window.vbDraftEditing = function (raw, field, token, formatting, path, linkName) {
     if (!edit || edit.on || token !== edit.token) return;
     if (raw === null || raw === undefined || field !== edit.field) { edit = null; return; }
     var el = edit.el;
@@ -676,8 +1032,15 @@ const _draftScript = r'''
     edit.raw = raw;
     edit.style = el.getAttribute('style');
     edit.fmt = formatting || null;
+    edit.link = formatting && typeof formatting.linkUrl === 'string' && typeof linkName === 'string'
+      ? { href: formatting.linkUrl, name: linkName } : null;
+    edit.preset = parsed(el.getAttribute('data-vb-fmt'));
+    // The toolbar formats only what the server draws the formatting of.
+    edit.full = !!(edit.fmt && edit.preset);
+    edit.rich = edit.full && can('styles');
     edit.changes = {};
     drawFormatting();
+    drawPath(pathFor(el, path));
     el.classList.add('vb-editing');
     el.textContent = raw;
     el.setAttribute('contenteditable', 'plaintext-only');
@@ -697,6 +1060,15 @@ const _draftScript = r'''
     refresh();
     keepWriting();
   };
+  // The words as written, not as drawn: `innerText` gives a title the
+  // page draws in capitals in capitals, and they would be stored so (the
+  // case is the page's style since 2026-12-10).
+  function wordsOf(el) {
+    el.classList.add('vb-raw');
+    var text = el.innerText;
+    el.classList.remove('vb-raw');
+    return text;
+  }
   function done(keep) {
     var e = edit;
     if (!e) return;
@@ -704,13 +1076,19 @@ const _draftScript = r'''
     // that follows must not end the edit a second time.
     edit = null;
     if (!e.on) { editMessage(e, 'cancel'); return; }
-    var text = e.el.innerText;
+    var text = wordsOf(e.el);
     if (text.slice(-1) === '\n' && e.raw.slice(-1) !== '\n') text = text.slice(0, -1);
     document.documentElement.style.scrollPaddingTop = '';
     e.el.removeAttribute('contenteditable');
     e.el.removeAttribute('spellcheck');
     e.el.classList.remove('vb-editing');
     pick.el.classList.remove('vb-writing');
+    closeMenus();
+    // The toolbar goes with its text: a button written next has its own
+    // card, and the toolbar left behind showed over it (2026-12-10).
+    var tools = pick.el.querySelector('.vb-fmt');
+    if (tools) tools.remove();
+    drawPath(null);
     var formatted = Object.keys(e.changes || {}).length > 0;
     if (keep && (text !== e.raw || formatted)) {
       editMessage(e, 'commit', text, formatted ? e.changes : null);
@@ -726,13 +1104,15 @@ const _draftScript = r'''
   // the page's scroll padding is the header (the browser's own scroll keeps
   // clear of it), and once the window settles it is checked again.
   function keepWriting() {
-    if (!edit || !edit.on) return;
-    var r = edit.el.getBoundingClientRect(), top = cover() + 12;
-    if (r.top < top || r.top > innerHeight - 48) window.scrollBy(0, r.top - top);
+    var el = edit && edit.on ? edit.el : btn && btn.on ? btn.label : null;
+    if (!el) return;
+    var r = el.getBoundingClientRect(), top = cover() + 12;
+    var room = pick.el.querySelector('.vb-fmt.vb-docked') ? 60 : 0;
+    if (r.top < top || r.top > innerHeight - room - 48) window.scrollBy(0, r.top - top);
   }
   var settling = null;
   addEventListener('resize', function () {
-    if (!edit || !edit.on) return;
+    if (!(edit && edit.on) && !(btn && btn.on)) return;
     clearTimeout(settling);
     settling = setTimeout(keepWriting, 250);
   });
@@ -741,32 +1121,244 @@ const _draftScript = r'''
     if (!ok) putBack(written);
     written = null;
   };
-  // A press on the toolbar keeps the text being written in focus.
-  document.addEventListener('mousedown', function (event) {
-    if (event.target.closest && event.target.closest('.vb-fmt')) event.preventDefault();
+  // A button of the picked block: its words written on it, its
+  // destination, look and size in a card beside it (`vbDraftButton …
+  // 'begin'`, answered by `vbDraftButtoning(token, value)` or null to
+  // refuse). Each choice is drawn on the button at once as the server will
+  // (its `data-vb-look`, the `sz-*` classes); leaving it writes them as one
+  // step (`'commit'`, answered by `vbDraftButtoned`), Escape or «Cancelar»
+  // leaves it as it was.
+  var btn = null, sent = null;
+  var LOOKS = { filled: 'Relleno', outline: 'Contorno', text: 'Texto' };
+  var SIZES = [['small', 'S'], ['medium', 'M'], ['large', 'L']];
+  function buttonMessage(b, phase, value) {
+    var v = value === undefined ? null : value;
+    send('vbDraftButton', [b.id, b.spec, b.where, phase, b.token, v],
+      { type: 'vb-draft-button', id: b.id, button: b.spec, where: b.where, phase: phase, token: b.token, value: v });
+  }
+  // An editor from before it opens its own card for the button.
+  function askButton(b) {
+    var id = pick.target.getAttribute('data-block-id');
+    var spec = b.getAttribute('data-edit-button');
+    var r = b.getBoundingClientRect();
+    var where = [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight];
+    send('vbDraftButton', [id, spec, where],
+      { type: 'vb-draft-button', id: id, button: spec, where: where });
+  }
+  function beginButton(el) {
+    if (!can('buttons')) { askButton(el); return; }
+    heat(null);
+    var r = el.getBoundingClientRect();
+    var label = el.querySelector('[data-vb-label]') || el;
+    btn = {
+      el: el, label: label, id: pick.target.getAttribute('data-block-id'),
+      spec: el.getAttribute('data-edit-button'),
+      where: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight],
+      token: Date.now().toString(36) + '.' + (++editSeq), on: false,
+      cls: el.getAttribute('class'), html: label.innerHTML, look: parsed(el.getAttribute('data-vb-look'))
+    };
+    buttonMessage(btn, 'begin');
+  }
+  window.vbDraftButtoning = function (token, value) {
+    if (!btn || btn.on || token !== btn.token) return;
+    if (!value) { btn = null; return; }
+    btn.on = true;
+    btn.value = value;
+    btn.now = { label: value.label, href: value.href, variant: value.variant, size: value.size || null };
+    btn.destination = value.destination || '';
+    var l = btn.label;
+    l.textContent = value.label;
+    l.setAttribute('contenteditable', 'plaintext-only');
+    if (l.contentEditable !== 'plaintext-only') l.setAttribute('contenteditable', 'true');
+    l.setAttribute('spellcheck', 'true');
+    l.classList.add('vb-editing');
+    drawCard();
+    drawPath(pathFor(btn.el, value.path));
+    pick.el.classList.add('vb-writing');
+    l.focus();
+    var range = document.createRange();
+    range.selectNodeContents(l);
+    if (TOUCH) range.collapse(false);
+    var selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    refresh();
+    keepWriting();
+  };
+  function drawCard() {
+    var old = pick.el.querySelector('.vb-card');
+    if (old) old.remove();
+    if (!btn || !btn.on) return;
+    var v = btn.value;
+    var card = document.createElement('div');
+    card.className = 'vb-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Botón');
+    paint(card);
+    var html = '<p>Destino</p><button type="button" class="vb-dest" data-btn="pick">' + icon('dest', 16) +
+      '<span></span>' + icon('next', 16) + '</button>';
+    var looks = (v.looks || []).filter(function (k) { return btn.look && btn.look[k]; });
+    if (looks.length > 1) {
+      html += '<p>Estilo</p><div class="vb-seg" role="radiogroup" aria-label="Estilo">' + looks.map(function (k) {
+        return '<button type="button" role="radio" data-btn="variant" data-value="' + k + '">' + LOOKS[k] + '</button>';
+      }).join('') + '</div>';
+    }
+    if (v.sizes) {
+      html += '<p>Tamaño</p><div class="vb-seg" role="radiogroup" aria-label="Tamaño">' + SIZES.map(function (s) {
+        return '<button type="button" role="radio" data-btn="size" data-value="' + s[0] + '">' + s[1] + '</button>';
+      }).join('') + '</div>';
+    }
+    html += '<div class="vb-card-end"><button type="button" data-btn="drop">Cancelar</button>' +
+      '<button type="button" class="vb-done" data-btn="keep" title="' + (TOUCH ? 'Listo' : 'Listo (' + DONE + ')') +
+      '">Listo</button></div>';
+    card.innerHTML = html;
+    pick.el.appendChild(card);
+    showCard();
+  }
+  function showCard() {
+    var card = pick.el.querySelector('.vb-card');
+    if (!card || !btn || !btn.on) return;
+    card.querySelector('.vb-dest span').textContent = btn.destination || 'Sin destino';
+    var size = btn.now.size || btn.value.effectiveSize || 'medium';
+    [].forEach.call(card.querySelectorAll('[data-btn="variant"],[data-btn="size"]'), function (x) {
+      var now = x.getAttribute('data-btn') === 'variant' ? btn.now.variant : size;
+      x.setAttribute('aria-checked', x.getAttribute('data-value') === now ? 'true' : 'false');
+    });
+  }
+  function classes(el, list, on) {
+    list.split(' ').forEach(function (c) { if (c) el.classList.toggle(c, on); });
+  }
+  function setButton(key, value) {
+    if (!btn || !btn.on) return;
+    btn.now[key] = value;
+    if (key === 'variant' && btn.look) {
+      Object.keys(btn.look).forEach(function (k) { classes(btn.el, btn.look[k], false); });
+      classes(btn.el, btn.look[value] || '', true);
+    }
+    if (key === 'size') {
+      ['sz-s', 'sz-m', 'sz-l'].forEach(function (c) { btn.el.classList.remove(c); });
+      btn.el.classList.add('sz-' + value.charAt(0));
+    }
+    showCard();
+    soon();
+  }
+  function askDestination() {
+    if (!btn || !btn.on) return;
+    btn.asking = true;
+    buttonMessage(btn, 'pick', { href: btn.now.href });
+  }
+  window.vbDraftButtonPicked = function (token, href, destination) {
+    if (!btn || !btn.on || token !== btn.token || !btn.asking) return;
+    btn.asking = false;
+    if (typeof href === 'string') {
+      btn.now.href = href;
+      btn.destination = destination || href;
+      showCard();
+    }
+    btn.label.focus();
+  };
+  function restoreButton(b) {
+    b.el.setAttribute('class', b.cls);
+    b.label.innerHTML = b.html;
+  }
+  function finishButton(keep) {
+    var b = btn;
+    if (!b) return;
+    btn = null;
+    if (!b.on) { buttonMessage(b, 'cancel'); return; }
+    var l = b.label;
+    var words = wordsOf(l).replace(/\s*\n\s*/g, ' ').trim();
+    l.removeAttribute('contenteditable');
+    l.removeAttribute('spellcheck');
+    l.classList.remove('vb-editing');
+    pick.el.classList.remove('vb-writing');
+    var card = pick.el.querySelector('.vb-card');
+    if (card) card.remove();
+    drawPath(null);
+    // Empty words keep the ones it had: a button is taken away in its block.
+    var now = { label: words || b.value.label, href: b.now.href, variant: b.now.variant, size: b.now.size };
+    var changed = now.label !== b.value.label || now.href !== b.value.href ||
+      now.variant !== b.value.variant || (now.size || null) !== (b.value.size || null);
+    if (keep && changed) {
+      buttonMessage(b, 'commit', now);
+      sent = b;
+      l.textContent = now.label;
+    } else {
+      buttonMessage(b, 'cancel');
+      restoreButton(b);
+    }
+    soon();
+  }
+  window.vbDraftButtoned = function (token, ok) {
+    if (!sent || sent.token !== token) return;
+    if (!ok) restoreButton(sent);
+    sent = null;
+  };
+  // Pasted words come in as words, never with what they were copied with:
+  // a browser without `plaintext-only` gets them so, and a button's words
+  // stay on one line.
+  document.addEventListener('paste', function (event) {
+    var into = btn && btn.on ? btn.label : edit && edit.on ? edit.el : null;
+    if (!into || !event.clipboardData || !into.contains(event.target)) return;
+    var oneLine = !!(btn && btn.on);
+    if (into.contentEditable === 'plaintext-only' && !oneLine) return;
+    event.preventDefault();
+    var text = event.clipboardData.getData('text/plain') || '';
+    document.execCommand('insertText', false, oneLine ? text.replace(/\s*\n\s*/g, ' ') : text);
   }, true);
-  // The text being written and its toolbar are one session: focus moving
-  // between them keeps it; leaving both ends it (written).
+  // A press on the toolbar, its menus or the card keeps the words being
+  // written in focus.
+  document.addEventListener('mousedown', function (event) {
+    if (event.target.closest && event.target.closest('.vb-fmt,.vb-card,.vb-menu')) event.preventDefault();
+  }, true);
+  // The words being written and their toolbar (or card) are one session:
+  // focus moving between them keeps it; leaving both ends it (written),
+  // unless the editor's picker is open for it.
   function inSession(node) {
-    return !!(node && edit && edit.on &&
-      (edit.el.contains(node) || (node.closest && node.closest('.vb-fmt'))));
+    if (!node || !node.closest) return false;
+    if (edit && edit.on) return edit.el.contains(node) || !!node.closest('.vb-fmt,.vb-menu');
+    if (btn && btn.on) return btn.label.contains(node) || !!node.closest('.vb-card');
+    return false;
   }
   document.addEventListener('focusout', function (event) {
-    if (inSession(event.target) && !inSession(event.relatedTarget)) done(true);
+    if (!inSession(event.target) || inSession(event.relatedTarget)) return;
+    if (edit && edit.on && !edit.asking) done(true);
+    else if (btn && btn.on && !btn.asking) finishButton(true);
   }, true);
   document.addEventListener('keydown', function (event) {
     if (!inSession(event.target)) return;
     event.stopPropagation();
-    var shortcut = (event.metaKey || event.ctrlKey) &&
-      { b: 'bold', i: 'italic', u: 'underline' }[event.key.toLowerCase()];
-    if (shortcut) { event.preventDefault(); applyFormatting(shortcut); return; }
-    if (event.key === 'Escape') { event.preventDefault(); done(false); return; }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); done(true); return; }
-    // Tab goes from the text to its toolbar and around it, back to the text.
+    var menu = pick.el.querySelector('.vb-menu');
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (menu) {
+        var opener = pick.el.querySelector('[data-menu][aria-expanded]');
+        closeMenus();
+        if (opener) opener.focus();
+      } else if (edit) done(false);
+      else finishButton(false);
+      return;
+    }
+    if (edit) {
+      var shortcut = (event.metaKey || event.ctrlKey) &&
+        { b: 'bold', i: 'italic', u: 'underline' }[event.key.toLowerCase()];
+      if (shortcut) { event.preventDefault(); toggle(shortcut); return; }
+    }
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey ||
+        (btn && event.target === btn.label && !event.shiftKey))) {
+      event.preventDefault();
+      if (edit) done(true); else finishButton(true);
+      return;
+    }
+    // Tab goes from the words to their controls and around them, back to
+    // the words.
     if (event.key === 'Tab') {
-      var buttons = [].slice.call(pick.el.querySelectorAll('.vb-fmt button'));
+      var holder = pick.el.querySelector(edit ? '.vb-fmt' : '.vb-card');
+      var buttons = holder ? [].slice.call(holder.querySelectorAll('button')) : [];
+      var open = edit && pick.el.querySelector('.vb-menu');
+      if (open) buttons = buttons.concat([].slice.call(open.querySelectorAll('button')));
       if (!buttons.length) return;
-      var stops = [edit.el].concat(buttons);
+      var stops = [edit ? edit.el : btn.label].concat(buttons);
       var at = stops.indexOf(event.target);
       if (at < 0) at = 0;
       event.preventDefault();
@@ -1567,7 +2159,10 @@ const _draftScript = r'''
   // The same keys when the editor holds the keyboard (macOS, where a press
   // in the page does not give it the keys).
   window.vbDraftKey = function (key, shift) {
-    if (key === 'Escape') { if (!letSizeGo()) letGo(); } else nudge(key, !!shift);
+    if (key !== 'Escape') { nudge(key, !!shift); return; }
+    if (edit && edit.on) done(false);
+    else if (btn && btn.on) finishButton(false);
+    else if (!letSizeGo()) letGo();
   };
   window.vbDraftLayered = function (ok) {
     if (ok) { shifted = null; return; }
@@ -1602,7 +2197,7 @@ const _draftScript = r'''
     document.body.appendChild(line);
     document.body.appendChild(ghost);
     moving = { el: pick.target, id: pick.target.getAttribute('data-block-id'), line: line, ghost: ghost,
-      x: event.clientX, y: event.clientY, seam: null, speed: 0 };
+      x: event.clientX, y: event.clientY, y0: event.clientY, free: false, seam: null, speed: 0 };
     document.documentElement.classList.add('vb-moving');
     aim();
     requestAnimationFrame(scrollWhileMoving);
@@ -1635,8 +2230,13 @@ const _draftScript = r'''
     m.ghost.style.display = 'block';
     m.ghost.style.left = (m.x + 14) + 'px';
     m.ghost.style.top = (m.y + 14) + 'px';
+    // The page scrolls under a pointer near its edges once it has left
+    // where it was pressed: a bar along the window's bottom (a phone) is
+    // in that band.
     var top = cover() + 48, bottom = innerHeight - 48;
-    m.speed = m.y < top ? -Math.min(24, (top - m.y) / 2) : m.y > bottom ? Math.min(24, (m.y - bottom) / 2) : 0;
+    if (Math.abs(m.y - m.y0) > 24) m.free = true;
+    m.speed = !m.free ? 0
+      : m.y < top ? -Math.min(24, (top - m.y) / 2) : m.y > bottom ? Math.min(24, (m.y - bottom) / 2) : 0;
   }
   function scrollWhileMoving() {
     if (!moving) return;
@@ -1703,7 +2303,8 @@ const _draftScript = r'''
   if (window.parent && window.parent !== window &&
       !(window.flutter_inappwebview && window.flutter_inappwebview.callHandler)) {
     var CALLS = ['vbDraftPicked', 'vbDraftEditing', 'vbDraftEdited', 'vbDraftSized', 'vbDraftSlides',
-      'vbDraftLayered', 'vbDraftKey'];
+      'vbDraftLayered', 'vbDraftKey', 'vbDraftLinked', 'vbDraftButtoning', 'vbDraftButtonPicked',
+      'vbDraftButtoned'];
     addEventListener('message', function (event) {
       var data = event.data;
       if (event.source !== window.parent || !data || data.type !== 'vb-host' ||

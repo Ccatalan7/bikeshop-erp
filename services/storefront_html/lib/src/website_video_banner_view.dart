@@ -116,6 +116,7 @@ class VideoBannerView extends StatelessComponent {
                 ...context.editText(const ['title']),
                 ...formattedStyle(
                   data['titleFormatting'],
+                  context: context,
                   family: context.theme.headingFont,
                   weight: 700,
                   fallback: 'var(--head)',
@@ -123,7 +124,7 @@ class VideoBannerView extends StatelessComponent {
                   lineHeight: 46 / 40,
                 ),
               },
-              [.text(title)],
+              [formattedWords(context, title, data['titleFormatting'])],
             ),
           if (subtitle.isNotEmpty)
             p(
@@ -132,6 +133,7 @@ class VideoBannerView extends StatelessComponent {
                 ...context.editText(const ['subtitle']),
                 ...formattedStyle(
                   data['subtitleFormatting'],
+                  context: context,
                   family: context.theme.bodyFont,
                   weight: 600,
                   fallback: 'var(--body)',
@@ -139,12 +141,19 @@ class VideoBannerView extends StatelessComponent {
                   lineHeight: 23 / 18,
                 ),
               },
-              [.text(subtitle)],
+              [formattedWords(context, subtitle, data['subtitleFormatting'])],
             ),
           if (action != null && href != null)
             a(
-              classes: 'w-btn on-dark ${action.variant.storageValue}',
+              classes: [
+                'w-btn on-dark ${action.variant.storageValue}',
+                ?action.size?.cssClass,
+              ].join(' '),
               href: href,
+              attributes: context.editButton(
+                WebsiteButtonFields.video,
+                looks: websiteButtonLooks,
+              ),
               [.text(action.label)],
             ),
         ]),

@@ -420,7 +420,7 @@ class _InlineEditableTextV2State extends State<InlineEditableTextV2> {
 
   TextStyle get _effectiveStyle {
     final baseStyle = widget.baseStyle ?? const TextStyle(fontSize: 16);
-    return _currentFormatting.applyTo(baseStyle);
+    return _currentFormatting.applyTo(baseStyle, theme: WebsiteTextTheme.of(context));
   }
 
   TextAlign get _effectiveTextAlign {

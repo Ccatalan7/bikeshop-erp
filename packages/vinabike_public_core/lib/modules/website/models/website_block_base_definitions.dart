@@ -823,10 +823,39 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ],
     },
     // Only the presentation properties that a renderer actually consumes are
-    // declared. Everything else this block owns — catalogue source, category,
-    // selected ids, maxProducts, the "view all" copy and destination — is
-    // business identity and stays shared, edited by the custom controls.
+    // declared, and the words the page writes where they are drawn (title,
+    // subtitle and the «Ver todos» button, 2026-12-10), shared as the custom
+    // controls write them. Everything else this block owns — catalogue
+    // source, category, selected ids, maxProducts — is business identity and
+    // stays shared, edited by the custom controls.
     fields: [
+      WebsiteBlockFieldSchema(
+        key: 'title',
+        label: 'Título',
+        type: WebsiteBlockFieldType.text,
+        textRole: WebsiteTextRole.heading,
+        supportsFormatting: true,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'subtitle',
+        label: 'Subtítulo',
+        type: WebsiteBlockFieldType.textarea,
+        textRole: WebsiteTextRole.paragraph,
+        supportsFormatting: true,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'viewAllText',
+        label: 'Texto de «Ver todos»',
+        type: WebsiteBlockFieldType.text,
+        textRole: WebsiteTextRole.buttonLabel,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'viewAllLink',
+        label: 'Destino de «Ver todos»',
+        type: WebsiteBlockFieldType.link,
+        actionRole: WebsiteActionRole.primary,
+        actionLabelKey: 'viewAllText',
+      ),
       WebsiteBlockFieldSchema(
         key: 'layout',
         label: 'Diseño',

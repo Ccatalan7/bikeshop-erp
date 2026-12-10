@@ -16,7 +16,10 @@
 // store server (`run_local.sh`, http://localhost:4325/ by default) or
 // https://vinabike.cl/ to see what the published store answers.
 // `pick(id, only)` picks a block as the editor does; what the page sends is
-// in `__msgs`, and a drag's write is answered «written». What a picked
+// in `__msgs`, and a drag's write is answered «written». A text or a button
+// written where it is is answered as the editor would: its words from
+// `blocks.json`, the picker's choice from `__pickHref`, the write «written».
+// `?dark=1` gives the editor's dark colors. What a picked
 // block is told (`infoFor`) only approximates `_selectionInfo` of
 // website_html_draft_view.dart: its defaults are copied here, not read.
 const NONCE = 'prueba-local';
@@ -28,7 +31,24 @@ const DRAFT = QUERY.get('draft') || 'draft_home.html';
 window.__msgs = [];
 let frameWin = null;
 function tell(call, args) { frameWin.postMessage({ type: 'vb-host', nonce: NONCE, call, args }, '*'); }
-addEventListener('message', (e) => {
+let rows = null;
+async function blockRows() { return rows || (rows = await (await fetch('blocks.json')).json()); }
+// A text field as the page names it (`title`, `title@slides#0`): its words
+// and formatting in blocks.json, as the editor's write would read them.
+function fieldOf(data, spec) {
+  const at = spec.indexOf('@');
+  const key = (at < 0 ? spec : spec.slice(0, at)).split(',')[0];
+  let node = data;
+  if (at >= 0) {
+    const [list, index] = spec.slice(at + 1).split('#');
+    node = (data[list.split(',')[0]] || [])[+index] || {};
+  }
+  const formatting = node[key === 'text' ? 'formatting' : key + 'Formatting'] || {};
+  return { text: node[key] == null ? '' : String(node[key]), formatting };
+}
+// The link and the destination the editor's picker answers with.
+window.__pickHref = '/categoria/bicicletas';
+addEventListener('message', async (e) => {
   const d = e.data;
   if (!d || d.nonce !== NONCE) return;
   window.__msgs.push(d);
@@ -36,6 +56,32 @@ addEventListener('message', (e) => {
   // The editor writes a drag once and answers whether it did.
   if (['vb-draft-height', 'vb-draft-padding', 'vb-draft-gap'].includes(d.type) &&
       (d.phase === 'commit' || d.phase === 'reset')) tell('vbDraftSized', [true]);
+  // A text written where it is (`_edit` of website_html_draft_view.dart).
+  if (d.type === 'vb-draft-edit') {
+    const block = (await blockRows()).find((b) => b.id === d.id);
+    if (d.phase === 'begin') {
+      const f = fieldOf(block.block_data || {}, d.field);
+      tell('vbDraftEditing', [f.text, d.field, d.token, f.formatting, ['Título']]);
+    } else if (d.phase === 'link') {
+      tell('vbDraftLinked', [d.token, window.__pickHref, window.__pickName || null]);
+    } else if (d.phase === 'commit') {
+      tell('vbDraftEdited', [true, d.token]);
+    }
+  }
+  // A button written where it is (`_button`).
+  if (d.type === 'vb-draft-button' && d.phase) {
+    if (d.phase === 'begin') {
+      const el = { label: 'Ver más', href: '/productos', variant: 'outline', size: null };
+      // `window.__button` stands for the button's own answer (its value,
+      // looks and sizes as the editor says them).
+      tell('vbDraftButtoning', [d.token, { ...el, effectiveSize: 'medium', destination: 'Catálogo',
+        looks: ['filled', 'outline', 'text'], sizes: true, path: ['Botón'], ...(window.__button || {}) }]);
+    } else if (d.phase === 'pick') {
+      tell('vbDraftButtonPicked', [d.token, window.__pickHref, 'Categoría: Bicicletas']);
+    } else if (d.phase === 'commit') {
+      tell('vbDraftButtoned', [d.token, true]);
+    }
+  }
 });
 // What the editor sends for a picked block (`_selectionInfo`), desktop.
 const EXACT = ['hero', 'carousel', 'canvas', 'videoBanner'];
@@ -55,10 +101,20 @@ const MAX = { hero: 1600, carousel: 1600, canvas: 1600 };
 window.infoFor = (blocks, id, only) => {
   const i = blocks.findIndex((b) => b.id === id), b = blocks[i], d = b.block_data || {};
   const style = (d.style && typeof d.style === 'object') ? d.style : (d.surfaceStyle || {});
+  const dark = QUERY.get('dark') === '1';
   const t = b.block_type, info = {
     bar: { first: i === 0, last: i === blocks.length - 1, visible: b.is_visible !== false, copy: true },
-    fill: 'rgb(211 227 253 / 1.000)', onFill: 'rgb(4 30 73 / 1.000)', danger: 'rgb(179 38 30 / 1.000)',
-    accent: 'rgb(11 87 208 / 1.000)', onAccent: 'rgb(255 255 255 / 1.000)',
+    fill: dark ? 'rgb(4 62 151 / 1.000)' : 'rgb(211 227 253 / 1.000)',
+    onFill: dark ? 'rgb(211 227 253 / 1.000)' : 'rgb(4 30 73 / 1.000)', danger: 'rgb(179 38 30 / 1.000)',
+    accent: dark ? 'rgb(168 199 250 / 1.000)' : 'rgb(11 87 208 / 1.000)',
+    onAccent: dark ? 'rgb(6 46 111 / 1.000)' : 'rgb(255 255 255 / 1.000)',
+    // The editor's own controls over the page, and what it says it knows.
+    surface: dark ? 'rgb(30 31 32 / 1.000)' : 'rgb(255 255 255 / 1.000)',
+    onSurface: dark ? 'rgb(227 227 227 / 1.000)' : 'rgb(31 31 31 / 1.000)',
+    line: dark ? 'rgb(68 71 70 / 1.000)' : 'rgb(196 199 197 / 1.000)',
+    can: { styles: true, buttons: true },
+    names: { title: 'Título', subtitle: 'Subtítulo', text: 'Texto', 'slides.title': 'Título',
+      'slides.subtitle': 'Subtítulo' },
   };
   if (!INTRINSIC.includes(t)) info.height = { min: MIN[t] || 100, max: MAX[t] || 3000, exact: EXACT.includes(t),
     value: d.blockHeight || null, design: !!d.blockHeight && ['carousel', 'canvas'].includes(t), only: only || null };

@@ -110,6 +110,7 @@ class CategoryGridView extends StatelessComponent {
             ...context.editText(const ['title']),
             ...formattedStyle(
               data['titleFormatting'],
+              context: context,
               family: context.theme.headingFont,
               weight: 700,
               fallback: 'var(--head)',
@@ -117,7 +118,7 @@ class CategoryGridView extends StatelessComponent {
               lineHeight: 40 / 32,
             ),
           },
-          [.text(title)],
+          [formattedWords(context, title, data['titleFormatting'])],
         ),
         if (subtitle.isNotEmpty) p(classes: 'cat-s', [.text(subtitle)]),
       ],

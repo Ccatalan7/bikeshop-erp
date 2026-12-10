@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "website-draft-harness-writing",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "services/storefront_html/tool/draft_harness/index.html",
+      "sha256": "baced3b0e189e2de66f0c02637bbcc23ae4c160f1d474e09d0869c2654d924af"
+    }
+  ]
+}

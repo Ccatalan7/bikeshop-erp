@@ -47,6 +47,8 @@ void main() {
       ),
     );
 
+    await tester.ensureVisible(find.byTooltip('Tamaño de fuente'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Tamaño de fuente'));
     await tester.pump();
     var slider = tester.widget<Slider>(find.byType(Slider));
@@ -188,6 +190,9 @@ void main() {
       );
       await tester.pump();
 
+      // The row scrolls sideways: the theme's style leads it (2026-12-10).
+      await tester.ensureVisible(find.byTooltip('Tamaño de fuente').first);
+      await tester.pump();
       await tester.tap(find.byTooltip('Tamaño de fuente').first);
       await tester.pump();
       final toolbar = find.byType(TextFormattingToolbar).first;

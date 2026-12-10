@@ -77,6 +77,7 @@ class RibbonSectionView extends StatelessComponent {
                   ...context.editText(const ['title']),
                   ...formattedStyle(
                     data['titleFormatting'],
+                    context: context,
                     family: context.theme.headingFont,
                     weight: 600,
                     fallback: 'var(--head)',
@@ -85,7 +86,7 @@ class RibbonSectionView extends StatelessComponent {
                     responsiveSize: true,
                   ),
                 },
-                [.text(title)],
+                [formattedWords(context, title, data['titleFormatting'])],
               ),
             if (lede.isNotEmpty)
               p(

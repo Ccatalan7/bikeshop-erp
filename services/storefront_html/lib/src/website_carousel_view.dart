@@ -500,13 +500,19 @@ class CarouselBlockView extends StatelessComponent {
                         collection: const ['slides'],
                         index: stored,
                       ),
-                      'style': _textStyle(
+                      ...formattedStyle(
                         slide['titleFormatting'],
-                        size: context.theme.headingSize,
-                        height: 1.12,
+                        context: context,
+                        family: context.theme.headingFont,
+                        weight: 900,
+                        fallback: 'var(--head)',
+                        fontSize: context.theme.headingSize,
+                        lineHeight: 1.12,
                       ),
                     },
-                    children: [.text(title.toUpperCase())],
+                    children: [
+                      formattedWords(context, title, slide['titleFormatting']),
+                    ],
                   ),
                 if (subtitle.isNotEmpty)
                   p(
@@ -517,23 +523,37 @@ class CarouselBlockView extends StatelessComponent {
                         collection: const ['slides'],
                         index: stored,
                       ),
-                      'style': _textStyle(
+                      ...formattedStyle(
                         slide['subtitleFormatting'],
-                        size: context.theme.bodySize * 1.2,
-                        height: 32 / 24,
+                        context: context,
+                        family: context.theme.bodyFont,
+                        weight: 600,
+                        fallback: 'var(--body)',
+                        fontSize: context.theme.bodySize * 1.2,
+                        lineHeight: 32 / 24,
                       ),
                     },
-                    [.text(subtitle)],
+                    [
+                      formattedWords(
+                        context,
+                        subtitle,
+                        slide['subtitleFormatting'],
+                      ),
+                    ],
                   ),
                 if (action != null && href != null)
                   a(
-                    classes: 'w-btn on-dark ${action.variant.storageValue}',
+                    classes: [
+                      'w-btn on-dark ${action.variant.storageValue}',
+                      ?action.size?.cssClass,
+                    ].join(' '),
                     href: href,
                     attributes: context.editButton(
                       WebsiteButtonFields.slide,
                       index: stored,
+                      looks: websiteButtonLooks,
                     ),
-                    [.text(action.label.toUpperCase())],
+                    [.text(action.label)],
                   ),
               ]),
             ],
@@ -603,34 +623,6 @@ class CarouselBlockView extends StatelessComponent {
       const WebsiteRgba(0, 0, 0, 0),
     );
     return color.a == 0 ? null : color.css;
-  }
-
-  /// The size, line and look a slide's formatting sets on its text
-  /// (`TextFormatting.applyTo`) over the slide's own [size] and [height].
-  static String _textStyle(
-    Object? raw, {
-    required double size,
-    required double height,
-  }) {
-    final formatting = raw is Map ? raw : const {};
-    final fontSize = numberValue(formatting['fontSize']) ?? size;
-    final lineHeight = numberValue(formatting['lineHeight']) ?? height;
-    final spacing = numberValue(formatting['letterSpacing']);
-    final color = formatting['textColor'];
-    final align = switch (formatting['textAlign']) {
-      'right' || 'end' => 'right',
-      _ => null,
-    };
-    final rules = [
-      'font-size:${cssPx(fontSize)}',
-      'line-height:${lineHeightPx(fontSize, lineHeight)}',
-      if (spacing != null) 'letter-spacing:${cssPx(spacing)}',
-      if (color is int) 'color:${WebsiteRgba.fromArgb(color).css}',
-      if (formatting['italic'] == true) 'font-style:italic',
-      if (formatting['underline'] == true) 'text-decoration:underline',
-      if (align != null) 'text-align:$align',
-    ];
-    return rules.join(';');
   }
 }
 

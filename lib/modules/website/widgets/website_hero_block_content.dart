@@ -108,6 +108,7 @@ class WebsiteHeroBlockContent extends StatelessWidget {
         ),
         headingFont,
       ),
+      theme: WebsiteTextTheme.of(context),
     );
     final resolvedSubtitle = subtitleFormatting.applyTo(
       _applyFont(
@@ -117,6 +118,7 @@ class WebsiteHeroBlockContent extends StatelessWidget {
         ),
         bodyFont,
       ),
+      theme: WebsiteTextTheme.of(context),
     );
 
     final (
@@ -192,7 +194,7 @@ class WebsiteHeroBlockContent extends StatelessWidget {
 
         final titleContent = presenters?.text?.call(context, titleSlot) ??
             Text(
-              title.toUpperCase(),
+              titleFormatting.casedText(title, (value) => value.toUpperCase()),
               style: titleSlot.baseStyle,
               textAlign: titleSlot.resolvedTextAlign,
             );

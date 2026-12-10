@@ -193,7 +193,7 @@ class WebsiteAboutBlockContent extends StatelessWidget {
       maxLines: slot.maxLines,
       overflow: TextOverflow.visible,
       textAlign: slot.textAlign,
-      style: slot.formatting.applyTo(slot.baseStyle),
+      style: slot.formatting.applyTo(slot.baseStyle, theme: WebsiteTextTheme.of(context)),
     );
   }
 

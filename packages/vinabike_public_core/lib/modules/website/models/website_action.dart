@@ -11,11 +11,15 @@ class WebsiteActionValue {
     required this.label,
     required this.href,
     this.variant = WebsiteActionVariant.filled,
+    this.size,
   });
 
   final String label;
   final String href;
   final WebsiteActionVariant variant;
+
+  /// Its size; `null` is the theme's button size.
+  final WebsiteActionSize? size;
 
   bool get isConfigured => href.trim().isNotEmpty;
 
@@ -28,14 +32,31 @@ class WebsiteActionValue {
       label: label ?? this.label,
       href: href ?? this.href,
       variant: variant ?? this.variant,
+      size: size,
     );
   }
+
+  /// The same button at [size] (`null`: the theme's).
+  WebsiteActionValue withSize(WebsiteActionSize? size) => WebsiteActionValue(
+        label: label,
+        href: href,
+        variant: variant,
+        size: size,
+      );
+
+  /// Whether [other] is this same button: label, destination, look and size.
+  bool sameAs(WebsiteActionValue other) =>
+      other.label == label &&
+      other.href == href &&
+      other.variant == variant &&
+      other.size == size;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'type': 'navigate',
         'label': label.trim(),
         'to': href.trim(),
         'variant': variant.storageValue,
+        if (size case final size?) 'size': size.storageValue,
       };
 
   /// Resolves the primary navigate action from one block/item/slide.
@@ -48,6 +69,7 @@ class WebsiteActionValue {
     required List<String> labelKeys,
     required List<String> hrefKeys,
     List<String> variantKeys = const ['actionVariant'],
+    List<String> sizeKeys = const ['actionSize'],
     String defaultLabel = 'Ver más',
     String defaultHref = '',
     WebsiteActionVariant defaultVariant = WebsiteActionVariant.filled,
@@ -85,6 +107,11 @@ class WebsiteActionValue {
         ? variantField.value
         : (structured?['variant'] ?? structured?['style'])?.toString() ?? '';
 
+    final sizeField = firstField(sizeKeys);
+    final rawSize = fieldHref.present && sizeField.present
+        ? sizeField.value
+        : structured?['size']?.toString();
+
     return WebsiteActionValue(
       label: label.trim().isEmpty ? defaultLabel : label.trim(),
       href: href,
@@ -92,6 +119,7 @@ class WebsiteActionValue {
         rawVariant,
         fallback: defaultVariant,
       ),
+      size: WebsiteActionSize.fromStorage(rawSize),
     );
   }
 
@@ -165,6 +193,31 @@ enum WebsiteActionVariant {
   }
 }
 
+/// A button's size, one step around the family's own: S, M or L. The
+/// store's buttons (`.w-btn`) take the theme's three button sizes; a
+/// section's (`.sec-btn`) one step under and over its 48 px.
+enum WebsiteActionSize {
+  small('small', 'S'),
+  medium('medium', 'M'),
+  large('large', 'L');
+
+  const WebsiteActionSize(this.storageValue, this.label);
+
+  final String storageValue;
+  final String label;
+
+  static WebsiteActionSize? fromStorage(Object? raw) {
+    final value = raw?.toString().trim().toLowerCase();
+    for (final size in values) {
+      if (size.storageValue == value) return size;
+    }
+    return null;
+  }
+
+  /// The class that draws it (`sz-s`, `sz-m`, `sz-l`).
+  String get cssClass => 'sz-${storageValue[0]}';
+}
+
 /// Where a block keeps one of its buttons: the keys of its label, its
 /// destination and its look, the list it belongs to (a slide, a plan) and
 /// whether it is the block's primary action, which `actions` mirrors.
@@ -175,7 +228,7 @@ enum WebsiteActionVariant {
 /// only ask to edit a button the block has.
 enum WebsiteButtonFields {
   /// The standalone button block.
-  button(['label', 'text'], ['link'], variant: ['style']),
+  button(['label', 'text'], ['link'], variant: ['style'], size: ['size']),
 
   /// The hero's button: outlined unless the block says otherwise.
   hero(
@@ -192,8 +245,13 @@ enum WebsiteButtonFields {
     defaultVariant: WebsiteActionVariant.outline,
   ),
 
-  /// The call to action's main button.
-  cta(['buttonText', 'ctaText'], ['buttonLink', 'ctaLink']),
+  /// The call to action's main button: filled in the accent, or outlined
+  /// (its «Texto» is drawn outlined too).
+  cta(
+    ['buttonText', 'ctaText'],
+    ['buttonLink', 'ctaLink'],
+    looks: [WebsiteActionVariant.filled, WebsiteActionVariant.outline],
+  ),
 
   /// The call to action's second button: never the block's primary action,
   /// always outlined.
@@ -201,29 +259,58 @@ enum WebsiteButtonFields {
     ['secondaryText'],
     ['secondaryLink'],
     variant: [],
+    size: ['secondarySize'],
     mirrorsPrimary: false,
     defaultVariant: WebsiteActionVariant.outline,
   ),
 
-  /// A pricing plan's button.
+  /// A pricing plan's button: its look is the plan's (filled for the one
+  /// featured, outlined for the rest), not one of its own.
   plan(
     ['ctaText', 'buttonText'],
     ['ctaLink', 'buttonLink'],
     collection: ['plans', 'items'],
+    looks: [],
+  ),
+
+  /// The video banner's button, outlined as the hero's.
+  video(
+    ['ctaText', 'buttonText', 'label'],
+    ['ctaLink', 'buttonLink', 'link'],
+    defaultVariant: WebsiteActionVariant.outline,
+  ),
+
+  /// The products block's «Ver todos»: a link beside its title, with no
+  /// look or size of its own.
+  viewAll(
+    ['viewAllText'],
+    ['viewAllLink'],
+    defaultVariant: WebsiteActionVariant.outline,
+    looks: [],
+    size: [],
   );
 
   const WebsiteButtonFields(
     this.label,
     this.href, {
     this.variant = const ['actionVariant'],
+    this.size = const ['actionSize'],
     this.collection = const [],
     this.mirrorsPrimary = true,
     this.defaultVariant = WebsiteActionVariant.filled,
+    this.looks = WebsiteActionVariant.values,
   });
 
   final List<String> label;
   final List<String> href;
   final List<String> variant;
+
+  /// Where its size is kept; empty for a button drawn at one size.
+  final List<String> size;
+
+  /// The looks the page draws apart for it: the ones the operator may
+  /// choose between. Empty for a button whose look is not its own.
+  final List<WebsiteActionVariant> looks;
 
   /// The list the button's item is in (its canonical key first); empty for
   /// a button of the block itself.
@@ -254,6 +341,7 @@ enum WebsiteButtonFields {
             labelKeys: const [],
             hrefKeys: const [],
             variantKeys: const [],
+            sizeKeys: const [],
             defaultLabel: '',
             defaultVariant: defaultVariant,
           )
@@ -261,6 +349,7 @@ enum WebsiteButtonFields {
     final storedLabel = first(label);
     final storedHref = first(href);
     final storedVariant = first(variant);
+    final storedSize = first(size);
     return WebsiteActionValue(
       label: storedLabel.present ? storedLabel.value : structured?.label ?? '',
       href: storedHref.present ? storedHref.value : structured?.href ?? '',
@@ -270,6 +359,11 @@ enum WebsiteButtonFields {
               fallback: defaultVariant,
             )
           : structured?.variant ?? defaultVariant,
+      size: size.isEmpty
+          ? null
+          : storedSize.present
+              ? WebsiteActionSize.fromStorage(storedSize.value)
+              : structured?.size,
     );
   }
 
@@ -286,7 +380,18 @@ enum WebsiteButtonFields {
     slide => WebsiteBlockType.carousel,
     cta || ctaSecondary => WebsiteBlockType.cta,
     plan => WebsiteBlockType.pricing,
+    video => WebsiteBlockType.videoBanner,
+    viewAll => WebsiteBlockType.products,
   };
+
+  /// The button of [type] whose destination is kept under [hrefKey] (the
+  /// panel's link field), or `null` for none.
+  static WebsiteButtonFields? forLink(WebsiteBlockType? type, String hrefKey) {
+    for (final fields in values) {
+      if (fields.block == type && fields.href.contains(hrefKey)) return fields;
+    }
+    return null;
+  }
 
   /// How the editor's HTML names this button: `cta`, or `plan#2` for the
   /// one of the item stored at [index].

@@ -49,6 +49,12 @@ void main() {
           'showBrand',
           'showStock',
           'showViewAll',
+          // Its words, written where the page draws them (2026-12-10):
+          // shared, as the custom controls write them.
+          'title',
+          'subtitle',
+          'viewAllText',
+          'viewAllLink',
         },
         reason: 'el schema de Products declara sólo lo que se expone',
       );
@@ -106,25 +112,35 @@ void main() {
     });
 
     test('la identidad de catálogo de Products NO entró al schema', () {
-      // Fuente, categoría, selección, tope y copy/destino del "ver todos" son
-      // datos de negocio: siguen siendo compartidos y los editan los pickers
-      // existentes, no el protocolo responsive.
+      // Fuente, categoría, selección y tope son datos de negocio: siguen
+      // fuera del schema, compartidos, y los editan los pickers existentes.
       final fields = flatFieldsOf(WebsiteBlockType.products);
       for (final businessKey in const <String>[
-        'title',
-        'subtitle',
         'productSource',
         'categoryId',
         'selectedProducts',
         'productIds',
         'maxProducts',
-        'viewAllText',
-        'viewAllLink',
       ]) {
         expect(
           fields.containsKey(businessKey),
           isFalse,
           reason: '$businessKey no puede volverse responsive',
+        );
+      }
+      // Sus palabras (título, subtítulo y «Ver todos») están en el schema
+      // para escribirse donde se dibujan (2026-12-10), y siguen compartidas:
+      // ninguna se vuelve responsive.
+      for (final wordsKey in const <String>[
+        'title',
+        'subtitle',
+        'viewAllText',
+        'viewAllLink',
+      ]) {
+        expect(
+          fieldOf(WebsiteBlockType.products, wordsKey).allowsViewportOverride,
+          isFalse,
+          reason: '$wordsKey no puede volverse responsive',
         );
       }
     });

@@ -29,8 +29,11 @@ import '../models/website_block_catalog.dart';
 import '../models/website_block_geometry.dart';
 import '../models/website_block_surface_style.dart';
 import '../models/website_page_composition.dart';
+import '../models/website_action.dart';
+import '../theme/website_resolved_theme.dart';
 import 'block_action_bar.dart';
 import 'website_inline_action_editor.dart';
+import 'website_link_value_editor.dart';
 import 'website_media_picker.dart';
 import 'website_block_content_presenters.dart';
 import 'website_inline_field_binding.dart';
@@ -792,6 +795,16 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       // «Agregar aquí» as the canvas paints it (`WebsiteInsertBlockAffordance`).
       'accent': css(roles?.info.accent ?? theme.colorScheme.primary),
       'onAccent': css(roles?.info.onAccent ?? theme.colorScheme.onPrimary),
+      // The editor's own controls over the page (the text's toolbar and
+      // menus, the button's card), light or dark as the editor is.
+      'surface': css(theme.colorScheme.surfaceContainerLowest),
+      'onSurface': css(theme.colorScheme.onSurface),
+      'line': css(theme.colorScheme.outlineVariant),
+      // What the page may offer (2026-12-10): the theme's styles, colors and
+      // links in the text's toolbar; a button written where it is.
+      'can': const {'styles': true, 'buttons': true},
+      // What the panel calls each field, for the tag under the pointer.
+      'names': fields.fieldNames,
     };
   }
 
@@ -886,13 +899,141 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// The page as the editor draws it: where a button the page names is.
   final GlobalKey _pageKey = GlobalKey(debugLabel: 'editor-html-view-page');
 
-  /// A press on one of the picked block's buttons in the page: its label,
-  /// destination and look in the button's card under it
-  /// ([showWebsiteButtonCard], the canvas's action fields), written as the
-  /// canvas's action slot writes them ([WebsiteInlineFieldBinding.beginButton])
-  /// — one step of the history, guarded from when the card opens, so a
-  /// draft that changed meanwhile refuses it.
+  /// The button written where the page draws it, while it is: the page's
+  /// token, its block and the write leased when it began.
+  ({String token, String blockId, WebsiteInlineButtonWrite write})? _buttoning;
+
+  /// The editor's picker is open for the page (a button's destination, a
+  /// text's link): one at a time.
+  bool _choosingLink = false;
+
+  /// The section's buttons (`.sec-btn`), drawn at their own size: medium
+  /// unless chosen. The rest take the theme's.
+  static const _sectionButtons = {
+    WebsiteButtonFields.cta,
+    WebsiteButtonFields.ctaSecondary,
+    WebsiteButtonFields.plan,
+  };
+
+  /// A button of the picked block, written where the page draws it
+  /// (2026-12-10): its words on the button and its destination, look and
+  /// size in the page's card beside it, through the canvas's action slot
+  /// ([WebsiteInlineFieldBinding.beginButton]) — leased when it begins,
+  /// written once as one step of the history, refused if the draft changed
+  /// meanwhile. A store drawn before it asks for the editor's card instead.
   Future<void> _button(WebsiteHtmlDraftButton press) async {
+    final token = press.token;
+    switch (press.step) {
+      case null:
+        await _buttonCard(press);
+      case WebsiteHtmlDraftButtonStep.begin:
+        _beginButton(press, token!);
+      case WebsiteHtmlDraftButtonStep.pick:
+        final buttoning = _buttoning;
+        if (buttoning == null || buttoning.token != token) {
+          unawaited(_tell('vbDraftButtonPicked', [token, null, null]));
+          return;
+        }
+        final href = await _pickLink(press.href ?? '');
+        if (!mounted) return;
+        unawaited(_tell('vbDraftButtonPicked', [
+          token,
+          href,
+          href == null ? null : WebsiteLinkValueEditor.summarize(href),
+        ]));
+      case WebsiteHtmlDraftButtonStep.commit:
+        final buttoning = _buttoning;
+        _buttoning = null;
+        final action = press.action;
+        final written = buttoning != null &&
+            buttoning.token == token &&
+            buttoning.blockId == press.id &&
+            action != null &&
+            buttoning.write.commit(action);
+        unawaited(_tell('vbDraftButtoned', [token, written]));
+        if (written) _changed();
+      case WebsiteHtmlDraftButtonStep.cancel:
+        if (_buttoning?.token == token) _buttoning = null;
+      case WebsiteHtmlDraftButtonStep.unknown:
+        return;
+    }
+  }
+
+  void _beginButton(WebsiteHtmlDraftButton press, String token) {
+    _buttoning = null;
+    final provider = _provider;
+    final block = provider?.getBlock(press.id);
+    // The buttons are the picked block's: a press for another is not one.
+    final fields = provider == null ||
+            block == null ||
+            provider.selectedBlockId != press.id
+        ? null
+        : WebsiteInlineFieldBinding(
+            provider: provider,
+            blockId: press.id,
+            blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+          );
+    final write = fields?.beginButton(press.fields, press.index);
+    if (fields == null || write == null) {
+      unawaited(_tell('vbDraftButtoning', [token, null]));
+      return;
+    }
+    _buttoning = (token: token, blockId: press.id, write: write);
+    final value = write.value;
+    final themeSize = WebsiteResolvedTheme.of(context).buttonSize;
+    unawaited(_tell('vbDraftButtoning', [
+      token,
+      {
+        'label': value.label,
+        'href': value.href,
+        'variant': value.variant.storageValue,
+        'size': value.size?.storageValue,
+        // What it is drawn at without a size of its own.
+        'effectiveSize': value.size?.storageValue ??
+            (_sectionButtons.contains(press.fields)
+                ? WebsiteActionSize.medium.storageValue
+                : WebsiteActionSize.fromStorage(themeSize)?.storageValue ??
+                    WebsiteActionSize.medium.storageValue),
+        'destination': WebsiteLinkValueEditor.summarize(value.href),
+        'looks': [for (final look in press.fields.looks) look.storageValue],
+        'sizes': press.fields.size.isNotEmpty,
+        'path': fields.pathOf(
+          press.fields.collection.isEmpty
+              ? null
+              : WebsiteInlineRepeaterTarget(
+                  collectionKeys: press.fields.collection,
+                  itemIndex: press.index,
+                ),
+          press.fields.label,
+          field: 'Botón',
+        ),
+      },
+    ]));
+  }
+
+  /// The editor's link picker for the page ([WebsiteLinkValueEditor
+  /// .pickLink]: its pages, categories, products, an address), from
+  /// [current]; `null` when the operator closed it without choosing.
+  Future<String?> _pickLink(String current) async {
+    if (_choosingLink) return null;
+    _choosingLink = true;
+    try {
+      return await WebsiteLinkValueEditor.pickLink(
+        context: context,
+        initialValue: current,
+      );
+    } finally {
+      _choosingLink = false;
+    }
+  }
+
+  /// A press on one of the picked block's buttons in a page drawn before
+  /// the button was written where it is: its label, destination and look
+  /// in the button's card under it ([showWebsiteButtonCard], the canvas's
+  /// action fields), written as the canvas's action slot writes them — one
+  /// step of the history, guarded from when the card opens, so a draft
+  /// that changed meanwhile refuses it.
+  Future<void> _buttonCard(WebsiteHtmlDraftButton press) async {
     final provider = _provider;
     final block = provider?.getBlock(press.id);
     // The buttons are the picked block's: a press for another is not one.
@@ -1226,6 +1367,14 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           edit.token,
           // The toolbar starts from the formatting the text has.
           writing?.write.formatting,
+          // Where it is, as the panel names it.
+          writing?.where,
+          // Where its link goes, as the picker names it.
+          switch (writing?.write.formatting?['linkUrl']) {
+            final String href when href.trim().isNotEmpty =>
+              WebsiteLinkValueEditor.summarize(href),
+            _ => null,
+          },
         ]));
       case WebsiteHtmlDraftEditStep.commit:
         final writing = _writing;
@@ -1248,7 +1397,31 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       case WebsiteHtmlDraftEditStep.cancel:
         if (_writing?.token == edit.token) _stopWriting();
         _changed();
+      case WebsiteHtmlDraftEditStep.link:
+        // The link of the text being written, chosen in the editor's
+        // picker; the writing goes on meanwhile.
+        unawaited(_textLink(edit));
     }
+  }
+
+  Future<void> _textLink(WebsiteHtmlDraftEdit edit) async {
+    final writing = _writing;
+    if (writing == null ||
+        writing.token != edit.token ||
+        writing.blockId != edit.id) {
+      unawaited(_tell('vbDraftLinked', [edit.token, null]));
+      return;
+    }
+    final current = edit.formatting?['linkUrl'];
+    final href = await _pickLink(current is String ? current : '');
+    if (!mounted) return;
+    unawaited(_tell('vbDraftLinked', [
+      edit.token,
+      href,
+      href == null || href.trim().isEmpty
+          ? null
+          : WebsiteLinkValueEditor.summarize(href),
+    ]));
   }
 
   _Writing? _beginWriting(
@@ -1278,12 +1451,19 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       field.keys,
     );
     if (write == null) return null;
+    final item = field.collectionKeys.isEmpty
+        ? null
+        : WebsiteInlineRepeaterTarget(
+            collectionKeys: field.collectionKeys,
+            itemIndex: field.index,
+          );
     return _Writing(
       blockId: edit.id,
       field: field.spec,
       token: edit.token,
       path: path,
       write: write,
+      where: fields.pathOf(item, field.keys),
     );
   }
 
@@ -1835,6 +2015,7 @@ class _Writing {
     required this.token,
     required this.path,
     required this.write,
+    this.where = const [],
   });
 
   final String blockId;
@@ -1842,4 +2023,7 @@ class _Writing {
   final String? token;
   final String path;
   final WebsiteInlineTextWrite write;
+
+  /// Where the text is, as the panel names it (its item, its field).
+  final List<String> where;
 }

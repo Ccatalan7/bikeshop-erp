@@ -1096,12 +1096,19 @@ class _GenericBlockControls extends StatelessWidget {
         final variantKey = field.actionVariantKey;
         final editsVariantHere =
             variantKey != null && actionVariantField == null;
+        // An item's button keeps its own size too (a plan's), as the page's
+        // card writes it.
+        final itemSizeKeys =
+            WebsiteButtonFields.forLink(blockType, field.key)?.size ??
+                const <String>[];
+        final itemSizeKey = itemSizeKeys.isEmpty ? null : itemSizeKeys.first;
         Object? workingActions = currentData['actions'];
         return WebsiteActionEditor(
           value: WebsiteActionValue.resolvePrimary(
                 currentData,
                 labelKeys: labelKeys,
                 hrefKeys: hrefKeys,
+                sizeKeys: itemSizeKeys,
                 defaultLabel: label,
                 defaultHref: current,
               ) ??
@@ -1109,6 +1116,7 @@ class _GenericBlockControls extends StatelessWidget {
           darkStyle: true,
           dense: true,
           showVariant: editsVariantHere,
+          showSize: itemSizeKey != null,
           asyncBinding: asyncBinding,
           onChanged: (next) {
             final updates = <String, dynamic>{
@@ -1118,6 +1126,7 @@ class _GenericBlockControls extends StatelessWidget {
                   in actionLabelField?.migrationAliases ?? const <String>[])
                 alias: next.label,
               if (editsVariantHere) variantKey: next.variant.storageValue,
+              if (itemSizeKey != null) itemSizeKey: next.size?.storageValue,
               'actions': WebsiteActionValue.mergePrimary(workingActions, next),
             };
             final result = write(updates);
@@ -1520,12 +1529,21 @@ class _GenericBlockControls extends StatelessWidget {
           // structured `actions` mirror belongs to the primary action.
           final secondary =
               field.resolvedActionRole == WebsiteActionRole.secondary;
+          // Where the button keeps its own size, the one the page's card
+          // writes (2026-12-10); none for a button drawn at one size.
+          final sizeKeys =
+              WebsiteButtonFields.forLink(blockType, field.key)?.size ??
+                  const <String>[];
+          final sizeKey = sizeKeys.isEmpty ? null : sizeKeys.first;
           final action = secondary
               // An empty label is no second button: never a «Ver más».
               ? WebsiteActionValue(
                   label: currentData[actionLabelKey]?.toString().trim() ?? '',
                   href: current,
                   variant: fallbackVariant,
+                  size: sizeKey == null
+                      ? null
+                      : WebsiteActionSize.fromStorage(currentData[sizeKey]),
                 )
               : WebsiteActionValue.resolvePrimary(
                     currentData,
@@ -1534,6 +1552,7 @@ class _GenericBlockControls extends StatelessWidget {
                     variantKeys: variantKey == null
                         ? const ['actionVariant']
                         : [variantKey],
+                    sizeKeys: sizeKeys,
                     defaultLabel: label,
                     defaultHref: current,
                     defaultVariant: fallbackVariant,
@@ -1556,6 +1575,11 @@ class _GenericBlockControls extends StatelessWidget {
             if (editsVariantHere)
               WebsiteInlineManipulationProperty(
                 canonicalKey: variantKey,
+                policy: WebsiteResponsivePropertyPolicy.sharedOnly,
+              ),
+            if (sizeKey != null)
+              WebsiteInlineManipulationProperty(
+                canonicalKey: sizeKey,
                 policy: WebsiteResponsivePropertyPolicy.sharedOnly,
               ),
             if (!secondary)
@@ -1590,6 +1614,7 @@ class _GenericBlockControls extends StatelessWidget {
                 // in Diseño. Showing it here would create a second control
                 // with a different scope attribution for the same key.
                 showVariant: editsVariantHere,
+                showSize: sizeKey != null,
                 onChanged: (next) {
                   final updates = <String, Object?>{
                     field.key: next.href,
@@ -1597,6 +1622,9 @@ class _GenericBlockControls extends StatelessWidget {
                   };
                   if (editsVariantHere) {
                     updates[variantKey] = next.variant.storageValue;
+                  }
+                  if (sizeKey != null) {
+                    updates[sizeKey] = next.size?.storageValue;
                   }
                   if (!secondary) {
                     updates['actions'] = WebsiteActionValue.mergePrimary(

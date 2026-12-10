@@ -1,8 +1,107 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
+import '../providers/website_edit_mode_provider.dart';
+import '../services/website_service.dart';
+import '../theme/website_resolved_theme.dart';
 import 'website_color_picker.dart';
 import 'website_media_picker.dart';
+
+/// What a text's theme style and color are read from
+/// ([TextFormatting.applyTo]): the site's fonts, sizes and colors and the
+/// band of the page's width, as the store's stylesheet reads them.
+@immutable
+class WebsiteTextTheme {
+  const WebsiteTextTheme({
+    required this.headingFont,
+    required this.bodyFont,
+    required this.headingSize,
+    required this.bodySize,
+    required this.band,
+    required this.text,
+    required this.brand,
+    required this.accent,
+    required this.muted,
+  });
+
+  /// The site's theme where [context] draws a page.
+  factory WebsiteTextTheme.of(BuildContext context) {
+    final theme = WebsiteResolvedTheme.of(context);
+    return WebsiteTextTheme(
+      headingFont: theme.headingFont,
+      bodyFont: theme.bodyFont,
+      headingSize: theme.headingSize,
+      bodySize: theme.bodySize,
+      band: WebsiteTextBand.forWidth(MediaQuery.sizeOf(context).width),
+      text: theme.textColor,
+      brand: theme.primaryColor,
+      accent: theme.accentColor,
+      muted: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+  }
+
+  /// The site's theme as the editor's panel holds it (the draft's
+  /// settings over the saved ones), for a control outside the page; the
+  /// page's own where there is no site service.
+  factory WebsiteTextTheme.ofSite(BuildContext context) {
+    WebsiteService? service;
+    WebsiteEditModeProvider? provider;
+    try {
+      service = context.read<WebsiteService>();
+    } on Object {
+      service = null;
+    }
+    try {
+      provider = context.read<WebsiteEditModeProvider>();
+    } on Object {
+      provider = null;
+    }
+    final site = service;
+    if (site == null) return WebsiteTextTheme.of(context);
+    String read(String key) {
+      final saved = site.getSetting(key, '');
+      return provider != null && provider.isInEditorContext
+          ? provider.getEffectiveThemeSetting(key, saved)
+          : saved;
+    }
+
+    final roles = WebsiteThemeRoles.resolve(read);
+    Color color(WebsiteRgba value) =>
+        Color.from(alpha: value.a, red: value.r, green: value.g, blue: value.b);
+    return WebsiteTextTheme(
+      headingFont: roles.headingFont,
+      bodyFont: roles.bodyFont,
+      headingSize: roles.headingSize,
+      bodySize: roles.bodySize,
+      band: WebsiteTextBand.desktop,
+      text: color(roles.onSurface),
+      brand: color(roles.primary),
+      accent: color(roles.accent),
+      muted: color(roles.onSurfaceVariant),
+    );
+  }
+
+  final String headingFont;
+  final String bodyFont;
+  final double headingSize;
+  final double bodySize;
+  final WebsiteTextBand band;
+  final Color text;
+  final Color brand;
+  final Color accent;
+  final Color muted;
+
+  Color colorOf(WebsiteTextColorRole role) => switch (role) {
+        WebsiteTextColorRole.text => text,
+        WebsiteTextColorRole.brand => brand,
+        WebsiteTextColorRole.accent => accent,
+        WebsiteTextColorRole.muted => muted,
+        WebsiteTextColorRole.white => Colors.white,
+      };
+}
 
 /// Text formatting options that can be applied
 class TextFormatting {
@@ -18,6 +117,13 @@ class TextFormatting {
   final FontWeight? fontWeight;
   final String? fontFamily;
 
+  /// One of the theme's text styles (`textStyle`): the text's whole
+  /// typography, from the theme ([WebsiteTextStyle]).
+  final WebsiteTextStyle? textStyle;
+
+  /// One of the theme's colors (`colorRole`), drawn over [textColor].
+  final WebsiteTextColorRole? colorRole;
+
   const TextFormatting({
     this.isBold = false,
     this.isItalic = false,
@@ -30,7 +136,67 @@ class TextFormatting {
     this.lineHeight,
     this.fontWeight,
     this.fontFamily,
+    this.textStyle,
+    this.colorRole,
   });
+
+  /// The same formatting in one of the theme's styles (`null`: the
+  /// block's own): a style is the whole typography, so the size, line,
+  /// spacing, weight and family set for this text alone go.
+  TextFormatting withTextStyle(WebsiteTextStyle? style) => TextFormatting(
+        isBold: isBold,
+        isItalic: isItalic,
+        isUnderline: isUnderline,
+        textAlign: textAlign,
+        textColor: textColor,
+        linkUrl: linkUrl,
+        textStyle: style,
+        colorRole: colorRole,
+      );
+
+  /// The same formatting in one of the theme's colors (`null`: the
+  /// block's own), which replaces a color of its own.
+  TextFormatting withColorRole(WebsiteTextColorRole? role) =>
+      _withColor(role: role, color: null);
+
+  /// The same formatting in a color of its own (`null`: the block's),
+  /// which replaces a theme color.
+  TextFormatting withTextColor(Color? color) =>
+      _withColor(role: null, color: color);
+
+  /// The same formatting linking to [href] (`null`: no link).
+  TextFormatting withLink(String? href) => TextFormatting(
+        isBold: isBold,
+        isItalic: isItalic,
+        isUnderline: isUnderline,
+        fontSize: fontSize,
+        textAlign: textAlign,
+        textColor: textColor,
+        linkUrl: href,
+        letterSpacing: letterSpacing,
+        lineHeight: lineHeight,
+        fontWeight: fontWeight,
+        fontFamily: fontFamily,
+        textStyle: textStyle,
+        colorRole: colorRole,
+      );
+
+  TextFormatting _withColor({WebsiteTextColorRole? role, Color? color}) =>
+      TextFormatting(
+        isBold: isBold,
+        isItalic: isItalic,
+        isUnderline: isUnderline,
+        fontSize: fontSize,
+        textAlign: textAlign,
+        textColor: color,
+        linkUrl: linkUrl,
+        letterSpacing: letterSpacing,
+        lineHeight: lineHeight,
+        fontWeight: fontWeight,
+        fontFamily: fontFamily,
+        textStyle: textStyle,
+        colorRole: role,
+      );
 
   TextFormatting copyWith({
     bool? isBold,
@@ -57,6 +223,8 @@ class TextFormatting {
       lineHeight: lineHeight ?? this.lineHeight,
       fontWeight: fontWeight ?? this.fontWeight,
       fontFamily: fontFamily ?? this.fontFamily,
+      textStyle: textStyle,
+      colorRole: colorRole,
     );
   }
 
@@ -74,6 +242,10 @@ class TextFormatting {
       if (lineHeight != null) 'lineHeight': lineHeight,
       if (fontWeight != null) 'fontWeight': fontWeight!.index,
       if (fontFamily != null) 'fontFamily': fontFamily,
+      if (textStyle != null)
+        WebsiteTextFormattingKeys.textStyle: textStyle!.storageValue,
+      if (colorRole != null)
+        WebsiteTextFormattingKeys.colorRole: colorRole!.storageValue,
     };
   }
 
@@ -95,6 +267,12 @@ class TextFormatting {
           ? FontWeight.values[json['fontWeight'] as int]
           : null,
       fontFamily: json['fontFamily'] as String?,
+      textStyle: WebsiteTextStyle.fromStorage(
+        json[WebsiteTextFormattingKeys.textStyle],
+      ),
+      colorRole: WebsiteTextColorRole.fromStorage(
+        json[WebsiteTextFormattingKeys.colorRole],
+      ),
     );
   }
 
@@ -116,19 +294,53 @@ class TextFormatting {
     }
   }
 
-  /// Apply formatting to a TextStyle
-  TextStyle applyTo(TextStyle baseStyle) {
-    return baseStyle.copyWith(
-      fontWeight:
-          isBold ? FontWeight.bold : (fontWeight ?? baseStyle.fontWeight),
-      fontStyle: isItalic ? FontStyle.italic : baseStyle.fontStyle,
-      decoration: isUnderline ? TextDecoration.underline : baseStyle.decoration,
-      fontSize: fontSize ?? baseStyle.fontSize,
-      color: textColor ?? baseStyle.color,
-      letterSpacing: letterSpacing ?? baseStyle.letterSpacing,
-      height: lineHeight ?? baseStyle.height,
-      fontFamily: fontFamily ?? baseStyle.fontFamily,
+  /// Apply formatting to a TextStyle: the theme's style and color it names
+  /// first, read from [theme] (none without one), then what this text sets
+  /// on its own — as the store draws it (`textFormattingCss`).
+  TextStyle applyTo(TextStyle baseStyle, {WebsiteTextTheme? theme}) {
+    var base = baseStyle;
+    final style = textStyle;
+    if (style != null && theme != null) {
+      final size = style.size(
+        theme.band,
+        headingSize: theme.headingSize,
+        bodySize: theme.bodySize,
+      );
+      final line = style.lineHeightPx(
+        theme.band,
+        headingSize: theme.headingSize,
+        bodySize: theme.bodySize,
+      );
+      base = base.copyWith(
+        fontFamily: style.usesHeadingFont ? theme.headingFont : theme.bodyFont,
+        fontWeight: FontWeight.values[(style.weight ~/ 100 - 1).clamp(0, 8)],
+        fontSize: size,
+        height: size > 0 ? line / size : null,
+        letterSpacing: style.letterSpacingEm * size,
+      );
+    }
+    final role = colorRole;
+    return base.copyWith(
+      fontWeight: isBold ? FontWeight.bold : (fontWeight ?? base.fontWeight),
+      fontStyle: isItalic ? FontStyle.italic : base.fontStyle,
+      decoration: isUnderline ? TextDecoration.underline : base.decoration,
+      fontSize: fontSize ?? base.fontSize,
+      color: (role != null && theme != null ? theme.colorOf(role) : null) ??
+          textColor ??
+          base.color,
+      letterSpacing: letterSpacing ?? base.letterSpacing,
+      height: lineHeight ?? base.height,
+      fontFamily: fontFamily ?? base.fontFamily,
     );
+  }
+
+  /// The words as drawn: in capitals when the theme's style says so, in
+  /// their own case when it says not; the block's own way ([own], its
+  /// capitals) without one.
+  String casedText(String text, [String Function(String text)? own]) {
+    final style = textStyle;
+    if (style == null) return own == null ? text : own(text);
+    return style.uppercase ? text.toUpperCase() : text;
   }
 }
 
@@ -210,6 +422,17 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (_allowBasicControls) ...[
+                    // The theme's text styles (2026-12-10), as the page's
+                    // toolbar offers them.
+                    _TextStyleMenu(
+                      current: widget.currentFormatting.textStyle,
+                      onSelected: (style) => widget.onFormattingChanged(
+                        widget.currentFormatting.withTextStyle(style),
+                      ),
+                    ),
+                    _ToolbarDivider(),
+                  ],
                   if (_allowMinimalControls) ...[
                     // Bold
                     _ToolbarButton(
@@ -334,7 +557,16 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
               ),
 
             // Color picker dropdown
-            if (_showColorPicker)
+            if (_showColorPicker) ...[
+              _ThemeColorRow(
+                current: widget.currentFormatting.colorRole,
+                onSelected: (role) {
+                  widget.onFormattingChanged(
+                    widget.currentFormatting.withColorRole(role),
+                  );
+                  setState(() => _showColorPicker = false);
+                },
+              ),
               _ColorPickerPanel(
                 currentColor: widget.currentFormatting.textColor ??
                     widget.baseStyle?.color ??
@@ -344,6 +576,7 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
                   setState(() => _showColorPicker = false);
                 },
               ),
+            ],
 
             // Advanced options panel
             if (_showMoreOptions)
@@ -419,8 +652,9 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
   }
 
   void _setTextColor(Color color) {
+    // A color of its own replaces a theme color.
     widget.onFormattingChanged(
-      widget.currentFormatting.copyWith(textColor: color),
+      widget.currentFormatting.withTextColor(color),
     );
   }
 
@@ -447,7 +681,7 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
             TextButton(
               onPressed: () {
                 widget.onFormattingChanged(
-                  widget.currentFormatting.copyWith(linkUrl: null),
+                  widget.currentFormatting.withLink(null),
                 );
                 Navigator.pop(context);
               },
@@ -462,12 +696,172 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
             onPressed: () {
               final url = controller.text.trim();
               widget.onFormattingChanged(
-                widget.currentFormatting
-                    .copyWith(linkUrl: url.isEmpty ? null : url),
+                widget.currentFormatting.withLink(url.isEmpty ? null : url),
               );
               Navigator.pop(context);
             },
             child: const Text('Aplicar'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «Estilo»: the theme's text styles, as the page's toolbar offers them,
+/// and the block's own («Del bloque»).
+class _TextStyleMenu extends StatelessWidget {
+  const _TextStyleMenu({required this.current, required this.onSelected});
+
+  final WebsiteTextStyle? current;
+  final ValueChanged<WebsiteTextStyle?> onSelected;
+
+  static const _none = 'none';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = WebsiteTextTheme.ofSite(context);
+    return PopupMenuButton<String>(
+      key: const ValueKey('text-style-menu'),
+      tooltip: 'Estilo',
+      color: Colors.grey.shade900,
+      onSelected: (value) =>
+          onSelected(value == _none ? null : WebsiteTextStyle.fromStorage(value)),
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem<String>(
+          value: _none,
+          checked: current == null,
+          child: const Text(
+            'Del bloque',
+            style: TextStyle(color: Colors.white),
+          ),
+        ),
+        for (final style in WebsiteTextStyle.values)
+          CheckedPopupMenuItem<String>(
+            value: style.storageValue,
+            checked: current == style,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    style.uppercase ? style.label.toUpperCase() : style.label,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontFamily: style.usesHeadingFont
+                          ? theme.headingFont
+                          : theme.bodyFont,
+                      fontWeight:
+                          FontWeight.values[(style.weight ~/ 100 - 1).clamp(0, 8)],
+                      letterSpacing: style.letterSpacingEm * 14,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Text(
+                  style
+                      .size(
+                        WebsiteTextBand.desktop,
+                        headingSize: theme.headingSize,
+                        bodySize: theme.bodySize,
+                      )
+                      .round()
+                      .toString(),
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // The style it has, or «Del bloque» (the block's own): never
+            // a bare «Estilo», which is a section of the panel too.
+            Text(
+              current?.label ?? 'Del bloque',
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+            const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The theme's colors (`colorRole`), each with its name, over the colors
+/// of the text's own.
+class _ThemeColorRow extends StatelessWidget {
+  const _ThemeColorRow({required this.current, required this.onSelected});
+
+  final WebsiteTextColorRole? current;
+  final ValueChanged<WebsiteTextColorRole?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = WebsiteTextTheme.ofSite(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade800,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Del tema',
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              for (final role in WebsiteTextColorRole.values)
+                Semantics(
+                  button: true,
+                  selected: current == role,
+                  label: role.label,
+                  child: InkWell(
+                    key: ValueKey('theme-color-${role.storageValue}'),
+                    canRequestFocus: false,
+                    onTap: () => onSelected(current == role ? null : role),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: theme.colorOf(role),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: current == role
+                                  ? Colors.blue
+                                  : Colors.white24,
+                              width: current == role ? 2.5 : 1,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          role.label,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),

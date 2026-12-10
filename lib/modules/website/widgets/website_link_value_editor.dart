@@ -297,7 +297,14 @@ class WebsiteLinkValueEditor extends StatelessWidget {
     }
   }
 
-  String _summarizeLink(String href) {
+  /// What [href] is, in a few words («Página: frenos», «Catálogo: …»,
+  /// «Externo: …»): how the editor names a destination wherever it shows
+  /// one, the page's button card included.
+  static String summarize(String href) => _summary(href);
+
+  String _summarizeLink(String href) => _summary(href);
+
+  static String _summary(String href) {
     final destination = WebsiteDestination.parse(href);
     if (destination.kind == WebsiteDestinationKind.none) return 'Sin enlace';
     if (destination.kind == WebsiteDestinationKind.external) {

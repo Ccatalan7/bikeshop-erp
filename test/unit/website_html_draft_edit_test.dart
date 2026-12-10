@@ -326,21 +326,47 @@ void main() {
       });
     });
 
-    test('a toolbar may change only bold, italic, underline and the size', () {
-      expect(
-        WebsiteInlineTextWrite.acceptsFormattingChanges({
-          'bold': true,
-          'underline': null,
-          'fontSize': 18,
-        }),
-        isTrue,
-      );
+    test(
+        'a toolbar may change bold, italic, underline, the size, the '
+        'theme\'s style and color, the alignment and a link; and only clear '
+        'what a theme style or color replaces', () {
+      for (final changes in <Map<String, Object?>>[
+        {'bold': true, 'underline': null, 'fontSize': 18},
+        {
+          'textStyle': 'title2',
+          'fontSize': null,
+          'lineHeight': null,
+          'letterSpacing': null,
+          'fontWeight': null,
+          'fontFamily': null,
+        },
+        {'colorRole': 'brand', 'textColor': null},
+        {'textStyle': null, 'colorRole': null},
+        {'textAlign': 'center'},
+        {'textAlign': null},
+        {'linkUrl': '/productos'},
+        {'linkUrl': 'https://vinabike.cl/pagina/frenos'},
+        {'linkUrl': null},
+      ]) {
+        expect(
+          WebsiteInlineTextWrite.acceptsFormattingChanges(changes),
+          isTrue,
+          reason: '$changes',
+        );
+      }
       for (final changes in <Map<String, Object?>>[
         {'textColor': 0xFF000000},
         {'bold': 'yes'},
         {'fontSize': 2},
         {'fontSize': double.infinity},
         {'linkUrl': 'javascript:alert(1)'},
+        {'linkUrl': 'data:text/html,x'},
+        {'linkUrl': ''},
+        {'textStyle': 'title9'},
+        {'colorRole': '#ff0000'},
+        {'textAlign': 'left'},
+        {'lineHeight': 1.4},
+        {'fontFamily': 'Comic Sans'},
       ]) {
         expect(
           WebsiteInlineTextWrite.acceptsFormattingChanges(changes),

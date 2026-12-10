@@ -139,6 +139,10 @@ void main() {
         final header = find.text(title);
         if (header.evaluate().isEmpty) continue;
         final before = shellCount();
+        // A header below the fold (the panel grew a button's size,
+        // 2026-12-10) is brought into sight before it is pressed.
+        await tester.ensureVisible(header.first);
+        await settle(tester);
         await tester.tap(header.first, warnIfMissed: false);
         await settle(tester);
         if (shellCount() < before) {

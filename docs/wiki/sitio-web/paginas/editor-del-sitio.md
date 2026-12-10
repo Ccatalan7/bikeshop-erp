@@ -2,7 +2,7 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes, editores-de-sitios]
-archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
 revisado: 2026-12-10
 ---
@@ -735,6 +735,96 @@ Esc y doble clic, a 1.440 px y a 390 con el dedo. R-50 se probó en el ERP web
 local. La ida y vuelta entera con el editor y datos reales espera la app de
 prueba: la base local no tiene las funciones de la tienda.
 
+### Etapa 2 construida (2026-12-10): texto, botón y elementos sobre la página
+
+En la misma rama, sobre la etapa 1; llega a vinabike.cl con el despliegue de
+la tienda y al editor con la app que la incluya `[Repo 2026-12-10]`. Con el
+bloque elegido, un clic en uno de sus textos o botones lo escribe ahí:
+
+- **La barra del texto**: Estilo, negrita, cursiva, subrayado, Enlace, Color,
+  Alineación, «Listo» y ✕.
+  - **Estilos del tema** (capacidad nueva, `formatting.textStyle`): Título 1,
+    2 y 3, Antetítulo, Párrafo y Nota, cada uno con su cifra. Salen de los
+    tamaños de títulos y de texto del tema —Título 1 es 4/3 del de títulos,
+    Título 2 el de títulos, Título 3 3/4; Antetítulo 13/16 del de texto (12
+    en el teléfono) y Nota 7/8—, con su línea, peso y mayúsculas, y bajan con
+    la pantalla: ×0,875 en tableta y ×0,75 en teléfono (`--ts-*`). Elegir uno
+    borra el tamaño, la línea, el espaciado, el peso y la letra propios del
+    texto; «Del bloque» vuelve a lo que da el bloque.
+  - **Color del tema** (capacidad nueva, `formatting.colorRole`): Texto,
+    Marca, Acento, Suave y Blanco, que siguen al tema si cambia; borra el
+    color propio, y «Otro color» queda en el panel. Va en una clave aparte
+    porque las apps anteriores leen `textColor` como número.
+  - **Enlace** dentro del texto, elegido en el buscador del editor (páginas,
+    categorías, productos o una dirección). Su menú dice a dónde va con su
+    nombre («Página: Servicios») y ofrece cambiarlo o quitarlo. Se guarda en
+    `formatting.linkUrl`; la tienda lo dibuja con el aspecto del texto
+    (`<a class="ft-a">`, subrayado al pasar el puntero) y sólo acepta `/`,
+    `#`, `http(s)://`, `mailto:` y `tel:`.
+  - **Alineación**: izquierda, centro y derecha.
+  - El panel ofrece los mismos estilos y colores en su barra de formato.
+- **El botón se escribe sobre sí mismo**, con una tarjeta al lado: Destino
+  (el buscador del editor), Estilo (Relleno, Contorno o Texto: los que ese
+  botón dibuja distintos) y **Tamaño S, M, L** (capacidad nueva:
+  `actionSize`, `size` del bloque Botón, `secondarySize` del segundo botón
+  del llamado a la acción y `actions[].size`). Sirve en portada,
+  diapositivas, llamado a la acción (sus dos botones), Botón, video y «Ver
+  todos» de Productos. Un paso de deshacer, por la transacción del panel.
+- **La ruta** de lo que se escribe, arriba a la derecha: «Carrusel ›
+  Diapositiva 1 › Botón», como la nombra el panel. Esc termina el texto o
+  el botón y deja elegido el bloque.
+- En Productos, el título y el subtítulo llevan formato y «Ver todos» se
+  escribe sobre la página.
+- **Pegar** entra como palabras, sin el formato de donde se copió, y en un
+  botón en una sola línea.
+- **En el teléfono**, la barra del texto y la del bloque van a lo largo del
+  borde de abajo. La del texto se desliza de lado con «Listo» y ✕ siempre a
+  la vista y abre sus menús hacia arriba; los objetivos miden 48 px con el
+  dedo. Dentro del bloque, la barra del bloque tapaba entero un bloque bajo
+  (un Texto de 36 px) y el dedo no alcanzaba sus palabras.
+
+**Lo que se ve al escribir es lo que queda** `[Repo 2026-12-10]`. La página
+aplica el formato con la regla del servidor (`vbFmt`: `textFormattingCss`
+pasado a JavaScript, con sus tablas generadas de los mismos enums y una
+prueba que compara los dos en node), y cada texto lleva en el borrador cómo
+se dibuja (`data-vb-fmt`). Se midió en el inicio real, con un anfitrión que
+hace de editor, a 1.440, 1.247 y 390 px: cinco textos (portada, preguntas,
+texto, productos y carrusel) con estilo, color, alineación, negrita, cursiva
+y subrayado, seis botones (portada, los dos del llamado a la acción, Botón,
+«Ver todos» y diapositiva) con palabras, estilo y tamaño, y un enlace.
+Tamaño, línea, peso, letra, espaciado, mayúsculas, color, fondo, borde,
+radio, relleno, ancho y alto quedaron iguales en vivo y en el dibujo del
+servidor con lo escrito. Lo que lo impedía:
+
+- las mayúsculas de la portada, el carrusel, las marcas y las reseñas se
+  hacían sobre el texto (en Dart): al escribir se veían minúsculas. Ahora son
+  estilo (CSS);
+- y por eso lo escrito se lee sin ellas (`wordsOf`): `innerText` aplica las
+  mayúsculas del estilo, y un botón escrito «Reserva hoy» se habría guardado
+  «RESERVA HOY» (lo mismo un título con formato nuevo). Se encontró en el
+  anfitrión, antes de publicar.
+
+**Con una app o una tienda anterior**: el editor dice qué sabe hacer
+(`info.can = {styles, buttons}`). A un editor anterior la página le ofrece
+sólo negrita, cursiva y subrayado, y para un botón la tarjeta de Flutter; se
+publique primero la tienda o la app, ninguna edición se pierde `[Repo]`.
+
+**Falta de la etapa 2** `[Repo 2026-12-10]`: las **listas** (en un texto de
+una pieza la página no puede dibujar una viñeta por línea mientras se
+escribe; necesita escribir cada línea como elemento, y lo que se ve al
+escribir tiene que ser lo que queda) y **los textos de las secciones de
+Servicios y del catálogo** sobre la página (no son bloques: su dueño es la
+configuración del catálogo). Quedan para después de la etapa 5
+(`estado-y-pendientes.md`).
+
+**Cómo se probó** `[Repo 2026-12-10]`: el borrador, el guion y lo que no ve
+un visitante en `services/storefront_html/test/storefront_handler_test.dart`;
+Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`;
+la escritura en `test/unit/website_html_draft_edit_test.dart` y
+`test/widgets/website_text_formatting_transaction_test.dart`; y el inicio
+real, dibujado por el servidor de la rama, en el anfitrión de
+`services/storefront_html/tool/draft_harness/`.
+
 ## Guardar
 
 - Un solo **«Guardar»** global (`WebsiteSaveCoordinator`) persiste todo; ningún
@@ -939,6 +1029,23 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 
 ## Trampas
 
+- **`innerText` devuelve el texto con las mayúsculas del estilo
+  (2026-12-10).** Desde que las mayúsculas de la portada y el carrusel son
+  CSS, leer lo escrito con `innerText` daba «RESERVA HOY» por «Reserva hoy».
+  La página lo lee con `wordsOf`, que apaga `text-transform` durante la
+  lectura; la prueba de la tienda exige que sea la única lectura.
+- **`all:unset` de los botones de la tarjeta gana a una clase sola
+  (2026-12-10).** `.vb-card button` (una clase y una etiqueta) pisaba el
+  ancho y el alto de `.vb-dest`, y «Destino» se veía como una pastilla: una
+  regla de un botón de la tarjeta va con `.vb-card` delante.
+- **En el teléfono, algo dentro del bloque elegido tapa sus palabras
+  (2026-12-10).** La barra del bloque iba dentro de él y un Texto de 36 px
+  quedaba entero debajo: el dedo no podía empezar a escribirlo. Bajo 600 px
+  la barra va al borde de abajo (`vb-docked`), y la página deja ese alto al
+  final para desplazarse (`html.vb-room`).
+- **Una barra que termina su sesión se va con ella (2026-12-10).** La barra
+  del texto quedaba en la marca, escondida por CSS, y reaparecía al escribir
+  un botón (que también marca `vb-writing`): `done` la quita.
 - **Las marcas de la vista HTML son de su guion, y sus reglas alcanzan a lo
   que se les agregue (2026-12-10).** `.vb-mark span` era el rótulo del
   bloque, pero también tomó las cifras nuevas de las manijas (también
@@ -1108,6 +1215,19 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   (tope 240), la familia que rellena su envoltorio en `BlockSurface.padsWrapper`
   (`data-pad="wrap"` en el borrador) y alto y separación en
   `WebsiteBlockMetaFields` (`website_block_definition.dart`) `[Repo]`.
+- Texto y botón sobre la página (etapa 2): los estilos y colores del tema en
+  `packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart`
+  (`WebsiteTextStyle`, `WebsiteTextColorRole`, `WebsiteTextFormattingKeys`);
+  el tamaño del botón en `website_action.dart` (`WebsiteActionSize`,
+  `WebsiteButtonFields.size`/`looks`); en el servidor, `formattedStyle`,
+  `textFormattingCss` y `formatHint` de `website_blocks_view.dart`,
+  `websiteTextStyleVars` y `.ft-a`/`.sz-*` de `website_page_css.dart`, y la
+  misma regla en JavaScript en `editor_draft_formatting.dart` (`vbFmt`); la
+  barra, sus menús, la tarjeta del botón, la ruta y `wordsOf` en
+  `editor_draft_view.dart`; del lado del editor, `_textLink` y `_button` de
+  `website_html_draft_view.dart`, `WebsiteInlineButtonWrite` de
+  `website_inline_field_binding.dart` y la barra del panel en
+  `text_formatting_toolbar.dart` `[Repo 2026-12-10]`.
 - Lo que cambia con el alto o el relleno, en el borrador:
   `BlockRenderContext.sizeHints` (`website_blocks_view.dart`), usado por la
   portada, el carrusel (`website_carousel_view.dart`), el video

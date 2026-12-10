@@ -223,6 +223,19 @@ per type, from `websiteBaseBlockDefinitions[type].defaultData`, covers every
 family at once; this found R-55's six causes in one pass. Measure at the
 editor's real width too (1.247 CSS px on the owner's Mac), not only 1.440.
 
+The harness also plays the editor's part for writing (stage 2, 2026-12-10):
+it answers a text's start with its stored words and formatting, a link with
+`window.__pickHref` (named `window.__pickName`), and a button's start with
+`window.__button`, which overrides the whole answer (`label`, `href`,
+`variant`, `size`, `looks`, `sizes`). Give each button the answer the editor
+gives: its value as the **normalized** draft holds it (the editor normalizes
+on load, so a slide without a link has `/productos`) and its family's looks
+and sizes (`WebsiteButtonFields`). An empty `href` there made a slide's
+button vanish in the saved drawing, which the real editor never sends.
+`?dark=1` gives the editor's dark colors. Compare a button with the same
+probe as a text: its live computed style, then the page drawn with the
+committed value.
+
 Traps, each of which cost a round on 2026-12-10:
 
 - **The local stack does not draw the HTML view today.** Its store schema is
@@ -243,6 +256,18 @@ Traps, each of which cost a round on 2026-12-10:
   Escape on (`vbDraftKey`).
 - A worktree has no `.fvm/`: `run_local.sh` falls back to the main
   checkout's SDK.
+- **On a phone width the toolbar scrolls sideways under a sticky group.**
+  «Listo» and ✕ stay pinned at its right end, over the buttons that have not
+  scrolled into sight: a forced click on the color button there pressed
+  «Listo» and ended the session. Scroll each button into view first
+  (`scrollIntoView({ inline: 'center' })`), as a finger would.
+- **Check what the page sends, not only how it looks.** Every live drawing
+  matched while the page was about to store «RESERVA HOY» for «Reserva hoy»
+  (`innerText` applies `text-transform`): read the commit's words in
+  `__msgs` against what was typed.
+- The page scrolls smoothly: a click waits for a target that is still
+  moving. Set `document.documentElement.style.scrollBehavior = 'auto'` in
+  the frame before clicking.
 
 ### Driving Flutter web with Playwright (2026-09-30)
 

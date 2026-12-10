@@ -1,6 +1,7 @@
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 
 import '../models/website_action.dart';
 import '../models/website_block_capabilities.dart';
@@ -42,6 +43,42 @@ class WebsiteInlineFieldBinding {
       if (type.name.toLowerCase() == normalized) return type;
     }
     return null;
+  }
+
+  /// The names the block's panel gives its fields, for the page to name
+  /// what is under the pointer: `title`, and `slides.title` for a field of
+  /// a list's items.
+  Map<String, String> get fieldNames {
+    final type = registeredType;
+    if (type == null) return const {};
+    final names = <String, String>{};
+    for (final field in WebsiteBlockRegistry.definitionFor(type).fields) {
+      names[field.key] = field.label;
+      for (final item in field.itemFields) {
+        names['${field.key}.${item.key}'] = item.label;
+      }
+    }
+    return names;
+  }
+
+  /// Where a field of [item] (or of the block itself) is, as the panel
+  /// names it: the item's name and number in its list, then the field's
+  /// ([field] when given, else its schema's label).
+  List<String> pathOf(
+    WebsiteInlineRepeaterTarget? item,
+    List<String> keys, {
+    String? field,
+  }) {
+    final name = field ?? schemaFieldFor(item, keys)?.label ?? 'Texto';
+    final type = registeredType;
+    if (item == null || type == null) return [name];
+    String? itemName;
+    for (final key in item.collectionKeys) {
+      final list = WebsiteBlockRegistry.fieldForPath(type, key);
+      itemName = list?.itemLabel;
+      if (itemName != null) break;
+    }
+    return ['${itemName ?? 'Elemento'} ${item.itemIndex + 1}', name];
   }
 
   /// The node a write lands on: the block's own data, or one item of a
@@ -124,12 +161,14 @@ class WebsiteInlineFieldBinding {
     required List<String> labelKeys,
     required List<String> hrefKeys,
     List<String> variantKeys = const <String>[],
+    List<String> sizeKeys = const <String>[],
     String? actionsKey,
   }) {
     return WebsiteInlineActionFields._(
       label: propertyFor(item, labelKeys),
       href: propertyFor(item, hrefKeys),
       variant: propertyFor(item, variantKeys, mayLackSchema: true),
+      size: propertyFor(item, sizeKeys, mayLackSchema: true),
       actions: actionsKey == null
           ? null
           : propertyFor(item, <String>[actionsKey], mayLackSchema: true),
@@ -153,6 +192,7 @@ class WebsiteInlineFieldBinding {
       labelKeys: spec.label,
       hrefKeys: spec.href,
       variantKeys: spec.variant,
+      sizeKeys: spec.size,
       actionsKey: spec.actionsKey,
     );
     final value = _buttonValue(spec, item);
@@ -734,12 +774,16 @@ class WebsiteInlineActionFields {
     required this.variant,
     required this.actions,
     required this.actionsKey,
+    this.size,
   });
 
   final WebsiteInlineManipulationProperty? label;
   final WebsiteInlineManipulationProperty? href;
   final WebsiteInlineManipulationProperty? variant;
   final WebsiteInlineManipulationProperty? actions;
+
+  /// Where its size is kept; `null` for a button drawn at one size.
+  final WebsiteInlineManipulationProperty? size;
 
   /// Where the block's primary action is mirrored; `null` for a button that
   /// is not it, which never writes over the primary there.
@@ -750,6 +794,7 @@ class WebsiteInlineActionFields {
         if (label case final property?) property,
         if (href case final property?) property,
         if (variant case final property?) property,
+        if (size case final property?) property,
         if (actions case final property?) property,
       ];
 
@@ -769,10 +814,12 @@ class WebsiteInlineActionFields {
         (actionsKey != null && actions == null)) {
       return null;
     }
+    final size = this.size;
     return <String, Object?>{
       label.canonicalKey: action.label,
       href.canonicalKey: action.href,
       if (variant != null) variant.canonicalKey: action.variant.storageValue,
+      if (size != null) size.canonicalKey: action.size?.storageValue,
       if (actions != null && actionsKey != null)
         actions.canonicalKey: WebsiteActionValue.mergePrimary(
           owner?[actionsKey],
@@ -839,11 +886,7 @@ class WebsiteInlineButtonWrite {
   /// nothing or the draft changed since the editing began (nothing is
   /// written then).
   bool commit(WebsiteActionValue action) {
-    if (action.label == value.label &&
-        action.href == value.href &&
-        action.variant == value.variant) {
-      return false;
-    }
+    if (action.sameAs(value)) return false;
     final changes = _fields.changes(action, _owner());
     if (changes == null) return false;
     return _provider.commitInlineMutation(_lease, changes).accepted;
@@ -877,13 +920,33 @@ class WebsiteInlineTextWrite {
   /// JSON); `null` for a text without one.
   final Map<String, Object?>? formatting;
 
-  /// The formatting a toolbar may change: bold, italic, underline and the
-  /// size, each a value or `null` for none. Anything else keeps what
+  /// The formatting a toolbar may change, each a value or `null` for
+  /// none: bold, italic, underline and the size; the theme's style and
+  /// color, the alignment and the link (2026-12-10); and, to clear them
+  /// when a theme style or color takes their place, the text's own color,
+  /// line, spacing, weight and family. Anything else keeps what
   /// [formatting] has.
-  static const formattingChanges = {'bold', 'italic', 'underline', 'fontSize'};
+  static const formattingChanges = {
+    'bold',
+    'italic',
+    'underline',
+    'fontSize',
+    WebsiteTextFormattingKeys.textStyle,
+    WebsiteTextFormattingKeys.colorRole,
+    'textAlign',
+    'linkUrl',
+    'textColor',
+    'lineHeight',
+    'letterSpacing',
+    'fontWeight',
+    'fontFamily',
+  };
 
   /// Whether [changes] are ones a toolbar may make: [formattingChanges]
-  /// only, of their kinds, a size between 6 and 200.
+  /// only, of their kinds — a size between 6 and 200, a style and a color
+  /// the theme has, an alignment the store draws, a link of up to 2.048
+  /// characters; the text's own color, line, spacing, weight and family
+  /// only cleared.
   static bool acceptsFormattingChanges(Map<String, Object?> changes) =>
       changes.entries.every(
         (entry) => switch ((entry.key, entry.value)) {
@@ -891,9 +954,40 @@ class WebsiteInlineTextWrite {
           ('fontSize', null) => true,
           ('fontSize', final num size) =>
             size.isFinite && size >= 6 && size <= 200,
+          (WebsiteTextFormattingKeys.textStyle, null) => true,
+          (WebsiteTextFormattingKeys.textStyle, final String style) =>
+            WebsiteTextStyle.fromStorage(style) != null,
+          (WebsiteTextFormattingKeys.colorRole, null) => true,
+          (WebsiteTextFormattingKeys.colorRole, final String role) =>
+            WebsiteTextColorRole.fromStorage(role) != null,
+          ('textAlign', null) => true,
+          ('textAlign', 'center' || 'right' || 'justify') => true,
+          ('linkUrl', null) => true,
+          ('linkUrl', final String href) => _linkable(href),
+          ('textColor' ||
+                  'lineHeight' ||
+                  'letterSpacing' ||
+                  'fontWeight' ||
+                  'fontFamily',
+              null) =>
+            true,
           _ => false,
         },
       );
+
+  /// A link the store may draw: a path of the site, a section, a web
+  /// address, mail or phone — never a script nor data.
+  static bool _linkable(String href) {
+    final value = href.trim();
+    return value.isNotEmpty &&
+        value.length <= 2048 &&
+        (value.startsWith('/') ||
+            value.startsWith('#') ||
+            value.startsWith('https://') ||
+            value.startsWith('http://') ||
+            value.startsWith('mailto:') ||
+            value.startsWith('tel:'));
+  }
 
   /// [formatting] with [changes] applied (see [acceptsFormattingChanges]),
   /// or `null` when they change nothing.

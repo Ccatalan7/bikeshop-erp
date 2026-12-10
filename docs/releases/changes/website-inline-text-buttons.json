@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "id": "website-inline-text-buttons",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Textos y botones, en vivo sobre la página",
+  "summary": "En la vista HTML del editor, un texto se escribe con los estilos, colores, enlace y alineación del tema, y un botón sobre sí mismo con su destino, estilo y tamaño; lo que se ve al escribir es lo que queda.",
+  "items": [
+    "Los textos toman los estilos y colores del tema, un enlace a una página, categoría o producto, y la alineación; el panel ofrece los mismos estilos y colores.",
+    "Un botón se escribe sobre sí mismo, con su destino, su estilo y su tamaño S, M o L en una tarjeta al lado; también «Ver todos» de Productos y el del video.",
+    "En el teléfono, las barras del texto y del bloque van abajo y ya no tapan las palabras de un bloque bajo; lo pegado entra sin formato."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_view.dart",
+      "sha256": "0918316fd23a72f8feb75b7d7936d3fe07338728c9e83a801db13eeece93179e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_formatting.dart",
+      "sha256": "d913c58fc15ac64430f40e5eeb5e9dde7c5e3ac5e638d0024504bc349d7b4d6f"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_html_draft_view.dart",
+      "sha256": "0d82acf2b96eec25178eb2cf97784f86313460a49aadcd9bd8048a073594ec2d"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart",
+      "sha256": "1ca564c72d9a75efc6db208f5be5c24552cefd0054af647b09395c80319c1212"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_action.dart",
+      "sha256": "9b0101b023cb4ef3289c51d92f6a740bc2008b3d09193f217123b056b3ba01a6"
+    },
+    {
+      "path": "lib/modules/website/widgets/text_formatting_toolbar.dart",
+      "sha256": "542fae072ce79e32105fd966d85feb2081c952b4af2a317de25c3fd494800736"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_blocks_view.dart",
+      "sha256": "8c14f609776cd309a280107c01a3edc800999314a875d7d71cf21864e0957d6d"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_page_css.dart",
+      "sha256": "cb45994ec97fccb5209d84da6e7071d87b8d179092ca6144991de30219d06fb9"
+    },
+    {
+      "path": "lib/modules/website/services/website_html_draft_picks.dart",
+      "sha256": "02427c10634372ccec0aaada36291809108f0be58b7eb5329a4e030415ebe83a"
+    },
+    {
+      "path": "lib/modules/website/widgets/editable_block_renderer.dart",
+      "sha256": "0dc054de2a9dc0d1cbee19cbdcea9219783c4bb4e2b3531c803127d479b783c1"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/carousel_controls.dart",
+      "sha256": "5009050eb10df43f04b915a024a754cceedb9fa263d579b03eeaee5591c4aff9"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
+      "sha256": "6e32bd2a90a2ec1bf843171e272e4d77bee398b042fef317659899f70714bdfe"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/schema_controls.dart",
+      "sha256": "3027ca4b610c7e81c2d3da6037d94921a56a2ba9b39481841aa4342144bbefb7"
+    },
+    {
+      "path": "lib/modules/website/widgets/google_reviews_carousel.dart",
+      "sha256": "375886cc1e6c22ff9b6718c910f3e716355214a084da66ce1367465102583739"
+    },
+    {
+      "path": "lib/modules/website/widgets/inline_editable_text_v2.dart",
+      "sha256": "09012387934dd245533cbf1fa14b97ed4a4861b698704227c0d541604f661392"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_about_block_content.dart",
+      "sha256": "571914e7080ffa9b5d1b349b5f178da5e30b269003bbc05355587193f0a025ee"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_action_button.dart",
+      "sha256": "e51278ab1643c7a46a15d016355ea37759ab652200e481b549a56ac9394c837a"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_action_editor.dart",
+      "sha256": "b2a4a15f055d040258e88dc63c9a6316ee98092cad76fabd1c80227eaff91d3d"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_content_presenters.dart",
+      "sha256": "327a53cbb1ea4513f7641018024dffcf7342a009faa84a4bf743517c848814d5"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "0452afd73f457e5a7662b79075ee17912780c94e9d0d331510e2b83414783b31"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_cta_block_content.dart",
+      "sha256": "84f68f73c08d5372fa5f2da5a8bd01fef4a463d0e76e433cf099659b6544fe4b"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_features_block_content.dart",
+      "sha256": "5c6fb4497a41b134f536cf6db0ed17e28ffe9798d98c3ba23fe9c118c90b4489"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_hero_block_content.dart",
+      "sha256": "3f8743e3cb94ada906fb671bd9a25027b0e75ea1508456450aa5b4aff3c40fd3"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_inline_field_binding.dart",
+      "sha256": "8abf64a684d5a06ec87ba285f3ae1d1ef50a336c0a2f54e480beda1b3b2ca82c"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_link_value_editor.dart",
+      "sha256": "2361ae282ecaa60f28e2c162fe268bcba63f4dff8c946795a2ff36d986131771"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_pricing_block_content.dart",
+      "sha256": "dafc1ef5f95744d3eb65f26da451174f24b7233723e5dd927eee25acbff86a5c"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_section_frame.dart",
+      "sha256": "10ca314ee13c88aac068a5123014283e63f89f1b4d7bd7b1acd9841f6608c87f"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_text_block_content.dart",
+      "sha256": "84560aa66502c5992f3d588afb767e0696593bf87cdbc8890274738ff3155763"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
+      "sha256": "1102dc6014b470b4cb498a8401d044c0023e14fce52f2d34d89eb45294ed0429"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_hero_content.dart",
+      "sha256": "eee2e8a7d8eb8fa3ba662fa4e5d4e9d2901f4bae76ccfb3fa61a9067434a2ab0"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_brand_logos_view.dart",
+      "sha256": "aa94cf03b0e3debc78634cf81e4a6d379c99fa2182dcb232634ef7f06226898a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_carousel_view.dart",
+      "sha256": "5339b4841c4ba9a783b73bc68f2fb8db0b4a2f6c22f27f668ab025bb0803cdf8"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_category_grid_view.dart",
+      "sha256": "3790165a5675492a35018ac67713823d6528d83b7e007df05eeff62341391874"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_collage_view.dart",
+      "sha256": "8e023c63e5127e7fcfb78916f3bf4571132d87ff226ad42e31c2bb3b231656ed"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_content_blocks_view.dart",
+      "sha256": "90cd8a887b4854259ced1f82b6afb7e8949bb8d69a38d8232d819b4511c4b31e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_products_view.dart",
+      "sha256": "7a3b63e9a00472d360c9fead38f1296a08a1d14eee411cfaa0352ac1df93a347"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_reviews_view.dart",
+      "sha256": "321d710abf8715eaf88d9838184a1a3b889baae958374740d8fae14e41e236cd"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_ribbon_view.dart",
+      "sha256": "4b1bee534b58c1a33a779fb93a06c32d1098cb5e7d847e6505782dda6d29053c"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_section_blocks_view.dart",
+      "sha256": "d5d1b88e0fbefad46baa607bcd005b1c99c0ac5366738d56b3a3d9abd98014ff"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_video_banner_view.dart",
+      "sha256": "02f65bc44c9fff420b357a8183d31b27c07c7c1eaf77692d452f1666456f9f26"
+    }
+  ]
+}

@@ -385,6 +385,7 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
               const SizedBox(height: 12),
               WebsiteActionEditor(
                 showVariant: true,
+                showSize: true,
                 asyncBinding: _slideAsyncBinding(
                   slide,
                   slideIndex,
@@ -410,6 +411,7 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
                     'ctaLink': action.href,
                     'buttonLink': action.href,
                     'actionVariant': action.variant.storageValue,
+                    'actionSize': action.size?.storageValue,
                     'actions': WebsiteActionValue.mergePrimary(
                       workingActions,
                       action,
@@ -1639,6 +1641,7 @@ class _SlideEditorState extends State<_SlideEditor> {
         const SizedBox(height: 8),
         WebsiteActionEditor(
           showVariant: true,
+          showSize: true,
           asyncBinding: widget.asyncBinding,
           value: WebsiteActionValue.resolvePrimary(
                 widget.slide,
@@ -1659,6 +1662,7 @@ class _SlideEditorState extends State<_SlideEditor> {
             widget.onUpdate('ctaLink', action.href);
             widget.onUpdate('buttonLink', action.href);
             widget.onUpdate('actionVariant', action.variant.storageValue);
+            widget.onUpdate('actionSize', action.size?.storageValue);
             widget.onUpdate(
               'actions',
               WebsiteActionValue.mergePrimary(

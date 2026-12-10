@@ -69,6 +69,7 @@ class GoogleReviewsView extends StatelessComponent {
             ...context.editText(const ['title']),
             ...formattedStyle(
               data['titleFormatting'],
+              context: context,
               family: theme.headingFont,
               weight: 900,
               fallback: 'var(--head)',
@@ -76,7 +77,7 @@ class GoogleReviewsView extends StatelessComponent {
               lineHeight: 1.2,
             ),
           },
-          [.text(title.toUpperCase())],
+          [formattedWords(context, title, data['titleFormatting'])],
         ),
         if (rating != null)
           div(classes: 'rv-score', [
@@ -167,7 +168,7 @@ class GoogleReviewsView extends StatelessComponent {
 final googleReviewsCss =
     '''
 .rv{display:flex;flex-direction:column;align-items:center;${surfacePadding(64, 24, 64, 24)};background:var(--w-bg)}
-.rv-t{margin:0;font:400 28px/34px var(--head);letter-spacing:1.5px;color:var(--rv-ink,var(--w-on));-webkit-text-stroke:.032em currentColor;text-align:center}
+.rv-t{margin:0;font:400 28px/34px var(--head);letter-spacing:1.5px;text-transform:uppercase;color:var(--rv-ink,var(--w-on));-webkit-text-stroke:.032em currentColor;text-align:center}
 .rv-score{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:12px}
 .rv-num{font:700 18px/27px var(--body);letter-spacing:.25px;color:var(--w-prim)}
 .rv-stars{display:flex;color:#fbbc04}

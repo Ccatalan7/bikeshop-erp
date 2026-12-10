@@ -51,6 +51,7 @@ Component _text(
   String classes,
   String text,
   Object? formatting, {
+  required BlockRenderContext context,
   required String family,
   required int weight,
   required String fallback,
@@ -61,9 +62,21 @@ Component _text(
   tag,
   classes: classes,
   text: text,
-  attributes: attributes,
+  href: context.linkOf(formatting),
+  attributes: {
+    ...attributes,
+    ...context.formatHint(
+      family: family,
+      weight: weight,
+      fallback: fallback,
+      fontSize: fontSize,
+      lineHeight: lineHeight,
+      responsiveSize: true,
+    ),
+  },
   style: textFormattingCss(
     _map(formatting),
+    theme: context.theme,
     family: family,
     weight: weight,
     fallback: fallback,
@@ -115,6 +128,7 @@ Component? _header(
           'sec-t $titleClass',
           title,
           data['titleFormatting'],
+          context: context,
           family: theme.headingFont,
           weight: 500,
           fallback: 'var(--head)',
@@ -129,6 +143,7 @@ Component? _header(
         'sec-note',
         noteText,
         data['${noteKey}Formatting'],
+        context: context,
         family: theme.bodyFont,
         weight: 400,
         fallback: 'var(--body)',
@@ -178,6 +193,7 @@ class StatsSectionView extends StatelessComponent {
                       'st-num',
                       figure.value,
                       metric['valueFormatting'],
+                      context: context,
                       family: theme.headingFont,
                       weight: 500,
                       fallback: 'var(--head)',
@@ -199,6 +215,7 @@ class StatsSectionView extends StatelessComponent {
                         'st-suf',
                         figure.suffix.trim(),
                         metric['suffixFormatting'],
+                        context: context,
                         family: theme.headingFont,
                         weight: 500,
                         fallback: 'var(--head)',
@@ -219,6 +236,7 @@ class StatsSectionView extends StatelessComponent {
                       'st-l',
                       websiteSectionText(metric, const ['label']).trim(),
                       metric['labelFormatting'],
+                      context: context,
                       family: theme.bodyFont,
                       weight: 500,
                       fallback: 'var(--body)',
@@ -273,6 +291,7 @@ class ServicesSectionView extends StatelessComponent {
                   'sv-name',
                   websiteSectionText(item, const ['title']),
                   item['titleFormatting'],
+                  context: context,
                   family: theme.bodyFont,
                   weight: 600,
                   fallback: 'var(--body)',
@@ -292,6 +311,7 @@ class ServicesSectionView extends StatelessComponent {
                     'sv-d',
                     websiteSectionText(item, const ['description']).trim(),
                     item['descriptionFormatting'],
+                    context: context,
                     family: theme.bodyFont,
                     weight: 400,
                     fallback: 'var(--body)',
@@ -310,6 +330,7 @@ class ServicesSectionView extends StatelessComponent {
                   'sv-p',
                   websiteSectionText(item, const ['price']).trim(),
                   item['priceFormatting'],
+                  context: context,
                   family: theme.headingFont,
                   weight: 500,
                   fallback: 'var(--head)',
@@ -415,6 +436,7 @@ class PricingSectionView extends StatelessComponent {
           'pr-name',
           websiteSectionText(plan, const ['name']),
           plan['nameFormatting'],
+          context: context,
           family: theme.headingFont,
           weight: 500,
           fallback: 'var(--head)',
@@ -434,6 +456,7 @@ class PricingSectionView extends StatelessComponent {
           'pr-price',
           price,
           plan['priceFormatting'],
+          context: context,
           family: theme.headingFont,
           weight: 500,
           fallback: 'var(--head)',
@@ -456,7 +479,10 @@ class PricingSectionView extends StatelessComponent {
       if (label.isNotEmpty && href != null)
         div(classes: 'pr-cta', [
           a(
-            classes: 'sec-btn ${featured ? 'acc' : 'line'}',
+            classes: [
+              'sec-btn ${featured ? 'acc' : 'line'}',
+              ?WebsiteButtonFields.plan.storedIn(plan).size?.cssClass,
+            ].join(' '),
             href: href,
             attributes: context.editButton(
               WebsiteButtonFields.plan,
@@ -501,6 +527,7 @@ class TestimonialsSectionView extends StatelessComponent {
         ...context.editText(const ['subtitle']),
         ...formattedStyle(
           data['subtitleFormatting'],
+          context: context,
           family: theme.bodyFont,
           weight: 400,
           fallback: 'var(--body)',
@@ -508,7 +535,7 @@ class TestimonialsSectionView extends StatelessComponent {
           lineHeight: 1.5,
         ),
       },
-      [.text(note)],
+      [formattedWords(context, note, data['subtitleFormatting'])],
     );
     return _section('ts', tone, [
       div(classes: 'ts-cols', [
@@ -525,6 +552,7 @@ class TestimonialsSectionView extends StatelessComponent {
               'sec-t ts-t',
               title,
               data['titleFormatting'],
+              context: context,
               family: theme.headingFont,
               weight: 500,
               fallback: 'var(--head)',
@@ -595,6 +623,7 @@ class TestimonialsSectionView extends StatelessComponent {
           'ts-qt',
           quote.text,
           null,
+          context: context,
           family: theme.bodyFont,
           weight: 500,
           fallback: 'var(--body)',
@@ -780,6 +809,7 @@ class TeamSectionView extends StatelessComponent {
                     'tm-name',
                     websiteSectionText(member, const ['name']),
                     member['nameFormatting'],
+                    context: context,
                     family: theme.headingFont,
                     weight: 500,
                     fallback: 'var(--head)',
@@ -804,6 +834,7 @@ class TeamSectionView extends StatelessComponent {
                         ),
                         ...formattedStyle(
                           member['roleFormatting'],
+                          context: context,
                           family: theme.bodyFont,
                           weight: 600,
                           fallback: 'var(--body)',
@@ -812,8 +843,10 @@ class TeamSectionView extends StatelessComponent {
                         ),
                       },
                       [
-                        .text(
+                        formattedWords(
+                          context,
                           websiteSectionText(member, const ['role']).trim(),
+                          member['roleFormatting'],
                         ),
                       ],
                     ),
@@ -825,6 +858,7 @@ class TeamSectionView extends StatelessComponent {
                       'tm-bio',
                       websiteSectionText(member, const ['bio']).trim(),
                       member['bioFormatting'],
+                      context: context,
                       family: theme.bodyFont,
                       weight: 400,
                       fallback: 'var(--body)',
@@ -913,6 +947,7 @@ class FaqSectionView extends StatelessComponent {
               'sec-t fq-t',
               title,
               data['titleFormatting'],
+              context: context,
               family: theme.headingFont,
               weight: 500,
               fallback: 'var(--head)',
@@ -926,6 +961,7 @@ class FaqSectionView extends StatelessComponent {
               'fq-s',
               subtitle,
               data['subtitleFormatting'],
+              context: context,
               family: theme.bodyFont,
               weight: 400,
               fallback: 'var(--body)',
@@ -945,6 +981,7 @@ class FaqSectionView extends StatelessComponent {
                     'fq-qt',
                     websiteSectionText(item, const ['question']),
                     item['questionFormatting'],
+                    context: context,
                     family: theme.bodyFont,
                     weight: 600,
                     fallback: 'var(--body)',
@@ -964,6 +1001,7 @@ class FaqSectionView extends StatelessComponent {
                     'fq-at',
                     websiteSectionText(item, const ['answer']),
                     item['answerFormatting'],
+                    context: context,
                     family: theme.bodyFont,
                     weight: 400,
                     fallback: 'var(--body)',
@@ -1048,6 +1086,7 @@ class PartnersStripView extends StatelessComponent {
             'pb-l',
             label,
             data['titleFormatting'],
+            context: context,
             family: context.theme.bodyFont,
             weight: 600,
             fallback: 'var(--body)',
@@ -1192,6 +1231,7 @@ class CtaSectionView extends StatelessComponent {
               'ct-t',
               title.isEmpty ? '¿Necesitas ayuda?' : title,
               data['titleFormatting'],
+              context: context,
               family: theme.headingFont,
               weight: 500,
               fallback: 'var(--head)',
@@ -1205,6 +1245,7 @@ class CtaSectionView extends StatelessComponent {
                 'ct-s',
                 text,
                 data['subtitleFormatting'] ?? data['descriptionFormatting'],
+                context: context,
                 family: theme.bodyFont,
                 weight: 400,
                 fallback: 'var(--body)',
@@ -1217,27 +1258,47 @@ class CtaSectionView extends StatelessComponent {
                 if (actions.primary case final primary?
                     when primaryHref != null)
                   a(
-                    classes: 'sec-btn $primaryLook',
+                    classes: [
+                      'sec-btn $primaryLook',
+                      ?WebsiteButtonFields.cta.storedIn(data).size?.cssClass,
+                    ].join(' '),
                     href: primaryHref,
-                    attributes: context.editButton(WebsiteButtonFields.cta),
+                    attributes: context.editButton(
+                      WebsiteButtonFields.cta,
+                      looks: const {
+                        WebsiteActionVariant.filled: 'acc',
+                        WebsiteActionVariant.outline: 'ghost',
+                        WebsiteActionVariant.text: 'ghost',
+                      },
+                    ),
                     [
                       if (primary.whatsapp)
                         RawText(
                           materialIcon(mdChatBubbleOutlineRounded, size: 20),
                         ),
-                      span([.text(primary.label)]),
+                      span(attributes: context.buttonLabel, [
+                        .text(primary.label),
+                      ]),
                     ],
                   ),
                 if (actions.secondary case final secondary?
                     when secondaryHref != null)
                   a(
-                    classes: 'sec-btn ghost',
+                    classes: [
+                      'sec-btn ghost',
+                      ?WebsiteButtonFields.ctaSecondary
+                          .storedIn(data)
+                          .size
+                          ?.cssClass,
+                    ].join(' '),
                     href: secondaryHref,
                     attributes: context.editButton(
                       WebsiteButtonFields.ctaSecondary,
                     ),
                     [
-                      span([.text(secondary.label)]),
+                      span(attributes: context.buttonLabel, [
+                        .text(secondary.label),
+                      ]),
                     ],
                   ),
               ]),
@@ -1318,6 +1379,8 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 .sec-note{max-width:400px;font:400 17px/${_lh(17, 1.5)} var(--body);color:var(--s-mut)}
 .sec-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:6px;font:600 15px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:center;transition:background-color .15s,border-color .15s,color .15s}
 .sec-btn:focus-visible{outline:2px solid var(--s-mark);outline-offset:3px}
+.sec-btn.sz-s{min-height:40px;padding:0 18px;font-size:14px}
+.sec-btn.sz-l{min-height:56px;padding:0 32px;font-size:16px}
 .sec-btn.line{border:1.5px solid var(--s-ink);color:var(--s-ink)}
 .sec-btn.line:hover{background:var(--s-ink);color:var(--s-bg)}
 .sec-btn.acc{background:var(--s-acc);color:var(--s-onacc);font-weight:700}
