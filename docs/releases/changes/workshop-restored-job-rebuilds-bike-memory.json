@@ -13,7 +13,7 @@
   "title": "Un trabajo restaurado vuelve a la ficha de su bici",
   "summary": "Al restaurar un trabajo desde «Eliminados», la ficha de su bici vuelve a mostrar el diagnóstico, las partes cambiadas y el estado de cada sistema que el trabajo había dejado.",
   "items": [
-    "Desde el 2026-12-09, borrar un trabajo saca de la ficha de su bici lo que ese trabajo había escrito; al restaurarlo, la ficha lo vuelve a mostrar sin tener que guardar el trabajo."
+    "Borrar un trabajo saca de la ficha de su bici lo que había escrito; al restaurarlo desde «Eliminados», la ficha lo vuelve a mostrar sin guardarlo de nuevo."
   ],
   "evidence": [
     {
