@@ -1845,6 +1845,20 @@ Therefore:
   `flutter clean`, by editor cache clearing, or by any repo-level target, so it
   is invisible to every other cleanup path in this document.
 
+#### Medido el 2026-12-10 (36 GB libres de 460)
+
+Las sesiones dejaron poco: los restos del scratchpad (unos 3 MB) y 71 MB en
+`.dart_tool/flutter_build`; `build/test_cache` no existía. `build/` (1,8 GB)
+se quedó porque tiene la app de debug viva. Lo grande sigue siendo del
+dueño: 7,1 GB de historiales de la app, la Papelera (4,3 GB) y lo de
+Android y los simuladores.
+
+**`du` cuenta mal los worktrees.** Sumando `du` de cada carpeta de
+`.claude/worktrees`, 12 worktrees daban 11,5 GB. `get_storage_usage` dice
+3,1 GB, porque APFS comparte entre copias los bloques que no cambiaron y `du`
+los cuenta en cada una. El peso de los worktrees sale de
+`get_storage_usage`, no de `du`.
+
 #### Medido el 2026-12-09 (40 GB libres de 460)
 
 Lo de las sesiones fue poco: 0,7 GB a la Papelera. Eran los restos del
