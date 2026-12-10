@@ -1077,6 +1077,7 @@ class PartnersStripView extends StatelessComponent {
           attributes: {
             'style': 'object-position:${_focal(data)}',
             'loading': 'lazy',
+            ...context.editImage(WebsiteImageFields.partners),
           },
         ),
       div(classes: 'pb-in', [
@@ -1211,6 +1212,7 @@ class CtaSectionView extends StatelessComponent {
             attributes: {
               'style': 'object-position:${_focal(data)}',
               'loading': 'lazy',
+              ...context.editImage(WebsiteImageFields.cta),
             },
           ),
           if (opacity > 0)

@@ -859,6 +859,7 @@ class _HeroBlock extends StatelessComponent {
             attributes: {
               'style': 'object-position:${_num(focalX)}% ${_num(focalY)}%',
               'fetchpriority': 'high',
+              ...context.editImage(WebsiteImageFields.hero),
             },
           )
         else

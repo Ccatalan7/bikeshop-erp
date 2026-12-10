@@ -6,6 +6,7 @@ import 'package:vinabike_public_core/modules/website/models/website_action.dart'
 import 'package:vinabike_public_core/modules/website/models/website_canvas_responsive_document.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
@@ -467,6 +468,7 @@ class CarouselBlockView extends StatelessComponent {
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
               if (first) 'fetchpriority': 'high',
               'decoding': first ? 'sync' : 'async',
+              ...context.editImage(WebsiteImageFields.slide, index: stored),
             },
           ),
         if (video != null) _media(video, image: image, title: title),

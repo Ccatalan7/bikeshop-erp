@@ -1,11 +1,16 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 
 import 'block_composition.dart';
 import 'css_values.dart';
 import 'storefront_shell.dart';
 import 'material_icons.dart';
 import 'website_blocks_view.dart';
+
+/// Where a card the author drew is stored in the block's `categories`: a
+/// key no card has, set on the cards the grid shows.
+const storedCardKey = '\u0000stored';
 
 /// The cards of a category grid the author drew by hand.
 List<Map<String, dynamic>> categoryGridCards(Map<String, dynamic> data) => [
@@ -26,9 +31,16 @@ List<Map<String, dynamic>> categoryGridShownCards(
   if (manual.any(
     (card) => (card['imageUrl']?.toString().trim() ?? '').isNotEmpty,
   )) {
+    // Each keeps where it is stored (`storedCardKey`), so the editor's
+    // draft names its photo by that place and not by where it shows.
     return [
-      for (final card in manual)
-        if (shell.publication.allowsHref(categoryCardHref(card))) card,
+      if (data['categories'] case final List<Object?> cards)
+        for (final (index, card) in cards.indexed)
+          if (card is Map &&
+              shell.publication.allowsHref(
+                categoryCardHref(Map<String, dynamic>.from(card)),
+              ))
+            {...Map<String, dynamic>.from(card), storedCardKey: index},
     ];
   }
   int order(Map<String, dynamic> row) =>
@@ -166,6 +178,14 @@ class CategoryGridView extends StatelessComponent {
     final alt = (card['altText'] ?? '').toString().trim();
     final fx = (numberValue(card['focalPointX']) ?? 0.5).clamp(0.0, 1.0);
     final fy = (numberValue(card['focalPointY']) ?? 0.5).clamp(0.0, 1.0);
+    // Only a card the author drew has a photo of its own to work.
+    final photo = switch (card[storedCardKey]) {
+      final int stored => context.editImage(
+        WebsiteImageFields.category,
+        index: stored,
+      ),
+      _ => const <String, String>{},
+    };
     final classes = [
       'cat',
       large ? 'lg' : 'sm',
@@ -185,7 +205,7 @@ class CategoryGridView extends StatelessComponent {
               src: image,
               alt: alt,
               loading: MediaLoading.lazy,
-              attributes: {'decoding': 'async'},
+              attributes: {'decoding': 'async', ...photo},
             ),
           ]),
           span(classes: 'cat-info', [
@@ -215,6 +235,7 @@ class CategoryGridView extends StatelessComponent {
               'decoding': 'async',
               'style':
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
+              ...photo,
             },
           ),
         span(classes: 'cat-in', [

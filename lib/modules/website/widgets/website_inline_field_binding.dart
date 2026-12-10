@@ -246,6 +246,104 @@ class WebsiteInlineFieldBinding {
     );
   }
 
+  /// The photo of [spec] (of the item stored at [index]) as the page works
+  /// it in its session: its address, its description where its schema
+  /// keeps one, and whether its framing is the operator's to move. `null`
+  /// as [beginImage] is.
+  WebsiteInlinePhoto? photo(WebsiteImageFields spec, int index) {
+    final at = _photoField(spec, index);
+    if (at == null) return null;
+    final url = textValue(at.item, spec.keys, at.viewport);
+    if (url == null) return null;
+    return WebsiteInlinePhoto(
+      url: url.trim(),
+      alt: at.field.supportsAltText
+          ? (textValue(at.item, [at.field.altTextKey], at.viewport) ?? '')
+              .trim()
+          : null,
+      framed: at.field.hasFocalPointControl,
+      label: at.field.label.trim().isEmpty ? 'Foto' : at.field.label.trim(),
+    );
+  }
+
+  ({
+    WebsiteInlineRepeaterTarget? item,
+    WebsiteBlockFieldSchema field,
+    WebsiteViewport viewport,
+  })? _photoField(WebsiteImageFields spec, int index) {
+    if (registeredType != spec.block) return null;
+    final item = spec.collection.isEmpty
+        ? null
+        : WebsiteInlineRepeaterTarget(
+            collectionKeys: spec.collection,
+            itemIndex: index,
+          );
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    final field = schemaFieldFor(item, spec.keys);
+    if (field == null || viewport == null) return null;
+    return (item: item, field: field, viewport: viewport);
+  }
+
+  /// Writes the framing the page dragged the photo to, as the panel's
+  /// «Encuadre» does: its focal point ([x], [y], fractions of the photo,
+  /// to a thousandth) for the band the block is drawn in, both axes one
+  /// step of the history. Rejected for a photo whose framing is not the
+  /// operator's.
+  WebsiteInlineMutationResult commitImageFocal(
+    WebsiteImageFields spec,
+    int index,
+    double x,
+    double y,
+  ) {
+    final at = _photoField(spec, index);
+    if (at == null ||
+        !at.field.hasFocalPointControl ||
+        !x.isFinite ||
+        !y.isFinite) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    final keys = [at.field.focalPointXKey, at.field.focalPointYKey];
+    final lease = captureLease(targetFor(at.item, [
+      for (final key in keys)
+        WebsiteInlineManipulationProperty(
+          canonicalKey: key,
+          policy: WebsiteResponsivePropertyPolicy.perViewportGeometry,
+        ),
+    ]));
+    if (lease == null) return WebsiteInlineMutationResult.rejected;
+    double axis(double value) => (value.clamp(0.0, 1.0) * 1000).round() / 1000;
+    return provider.commitInlineMutation(lease, {
+      keys[0]: axis(x),
+      keys[1]: axis(y),
+    });
+  }
+
+  /// Writes the photo's description (its `alt`, the same in every band) as
+  /// one step of the history. Rejected for a photo whose schema keeps none.
+  WebsiteInlineMutationResult commitImageAlt(
+    WebsiteImageFields spec,
+    int index,
+    String text,
+  ) {
+    final at = _photoField(spec, index);
+    if (at == null || !at.field.supportsAltText) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    final key = at.field.altTextKey;
+    final value = text.trim();
+    if ((textValue(at.item, [key], at.viewport) ?? '').trim() == value) {
+      return WebsiteInlineMutationResult.unchanged;
+    }
+    final lease = captureLease(targetFor(at.item, [
+      WebsiteInlineManipulationProperty(
+        canonicalKey: key,
+        policy: WebsiteResponsivePropertyPolicy.sharedOnly,
+      ),
+    ]));
+    if (lease == null) return WebsiteInlineMutationResult.rejected;
+    return provider.commitInlineMutation(lease, {key: value});
+  }
+
   /// The item a button of [fields] belongs to: the one stored at [index]
   /// of its list, or none for a button of the block itself.
   WebsiteInlineRepeaterTarget? _buttonItem(
@@ -829,6 +927,28 @@ class WebsiteInlineActionFields {
   }
 }
 
+/// A photo as the page works it ([WebsiteInlineFieldBinding.photo]).
+class WebsiteInlinePhoto {
+  const WebsiteInlinePhoto({
+    required this.url,
+    required this.alt,
+    required this.framed,
+    this.label = 'Foto',
+  });
+
+  /// Its name, as the panel's field says it («Imagen de fondo»).
+  final String label;
+
+  /// Its address, as the block is drawn now.
+  final String url;
+
+  /// Its description, or `null` for a photo whose schema keeps none.
+  final String? alt;
+
+  /// Whether its framing (its focal point) is the operator's to move.
+  final bool framed;
+}
+
 /// A photo being replaced where the page draws it
 /// ([WebsiteInlineFieldBinding.beginImage]).
 class WebsiteInlineImageWrite {
@@ -964,12 +1084,14 @@ class WebsiteInlineTextWrite {
           ('textAlign', 'center' || 'right' || 'justify') => true,
           ('linkUrl', null) => true,
           ('linkUrl', final String href) => _linkable(href),
-          ('textColor' ||
-                  'lineHeight' ||
-                  'letterSpacing' ||
-                  'fontWeight' ||
-                  'fontFamily',
-              null) =>
+          (
+            'textColor' ||
+                'lineHeight' ||
+                'letterSpacing' ||
+                'fontWeight' ||
+                'fontFamily',
+            null
+          ) =>
             true,
           _ => false,
         },

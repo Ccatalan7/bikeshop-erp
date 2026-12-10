@@ -6,6 +6,8 @@ import 'package:vinabike_erp/modules/website/models/website_action.dart';
 import 'package:vinabike_erp/modules/website/models/website_block_surface_style.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
+import 'package:vinabike_erp/modules/website/models/website_block_type.dart';
+import 'package:vinabike_erp/modules/website/models/website_responsive_projection.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/services/website_html_draft_picks.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_content_presenters.dart';
@@ -518,6 +520,7 @@ void main() {
       addTearDown(provider.dispose);
       return _fields(provider, type).hasPadding;
     }
+
     expect(padded('gallery', const {}), isTrue);
     expect(padded('gallery', const {'layout': 'ribbon'}), isFalse);
     expect(padded('gallery', const {'layout': 'collage'}), isFalse);
@@ -639,7 +642,8 @@ void main() {
     });
 
     test('its height there, and where a drag of its edge writes it', () {
-      final provider = _provider('hero', {'title': 'Portada', 'blockHeight': 520});
+      final provider =
+          _provider('hero', {'title': 'Portada', 'blockHeight': 520});
       addTearDown(provider.dispose);
       expect(
         _fields(provider, 'hero').heightState,
@@ -1041,7 +1045,14 @@ void main() {
       )! as WebsiteHtmlDraftImage;
       expect(press.fields, WebsiteImageFields.gallery);
       expect(press.index, 3);
-      for (final spec in ['hero', 'imageUrl', 'gallery', 'about#1', null]) {
+      for (final spec in [
+        'portada',
+        'imageUrl',
+        'gallery',
+        'about#1',
+        'hero#1',
+        null
+      ]) {
         expect(
           WebsiteHtmlDraftMessage.fromHandler('vbDraftImage', ['b1', spec]),
           isNull,
@@ -1111,6 +1122,163 @@ void main() {
       expect(fields.beginImage(WebsiteImageFields.services, 0), isNotNull);
       expect(fields.beginImage(WebsiteImageFields.about, 0), isNull);
       expect(fields.beginImage(WebsiteImageFields.cta, 0), isNull);
+    });
+  });
+
+  group('a photo worked where the page draws it (2026-12-10)', () {
+    test(
+        'each step says its token; the framing, the description and the '
+        'file are read as the page sends them, nothing else', () {
+      WebsiteHtmlDraftImage? read(String phase, Object? value,
+              {String token = 'p.1', String spec = 'hero'}) =>
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftImage',
+            ['b1', spec, phase, token, value],
+          ) as WebsiteHtmlDraftImage?;
+
+      final begin = read('begin', null)!;
+      expect(begin.step, WebsiteHtmlDraftImageStep.begin);
+      expect(begin.token, 'p.1');
+      expect(begin.fields, WebsiteImageFields.hero);
+      final slide = read('pick', null, spec: 'slide#2')!;
+      expect(slide.fields, WebsiteImageFields.slide);
+      expect(slide.index, 2);
+
+      final framed = read('focal', {'x': 0.25, 'y': 1.4})!;
+      expect(framed.focal?.x, 0.25);
+      expect(framed.focal?.y, 1.0);
+      for (final bad in [
+        null,
+        'x',
+        {'x': 0.2},
+        {'x': 'a', 'y': 0.1}
+      ]) {
+        expect(read('focal', bad), isNull, reason: '$bad');
+      }
+
+      expect(read('alt', 'Rueda trasera')?.alt, 'Rueda trasera');
+      expect(read('alt', 12), isNull);
+      expect(read('alt', 'x' * 501), isNull);
+
+      final file = read('file', {
+        'name': 'maza.png',
+        'data': 'data:image/png;base64,iVBORw0KGgo=',
+      })!;
+      expect(file.file?.name, 'maza.png');
+      expect(file.file?.bytes.take(4), [0x89, 0x50, 0x4e, 0x47]);
+      for (final bad in [
+        {'name': 'x.html', 'data': 'data:text/html;base64,PGI+'},
+        {'name': '', 'data': 'data:image/png;base64,iVBORw0KGgo='},
+        {'name': 'x.png', 'data': 'data:image/png;base64,***'},
+        'data:image/png;base64,iVBORw0KGgo=',
+      ]) {
+        expect(read('file', bad), isNull, reason: '$bad');
+      }
+
+      expect(read('zoom', 2), isNull);
+      expect(read('begin', null, token: 'a b'), isNull);
+      // A store drawn before the session asks for the picker at once.
+      final legacy = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftImage',
+        ['b1', 'hero'],
+      )! as WebsiteHtmlDraftImage;
+      expect(legacy.step, isNull);
+    });
+
+    test(
+        'the hero\'s background is a photo of its own: what it holds, its '
+        'framing and its description, each one step of the history', () {
+      final provider = _provider('hero', {
+        'title': 'Portada',
+        'imageUrl': 'https://x/a.jpg',
+        'imageAltText': 'Rueda',
+        'focalPointX': 0.5,
+        'focalPointY': 0.5,
+      });
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'hero');
+      final photo = fields.photo(WebsiteImageFields.hero, 0)!;
+      expect(photo.url, 'https://x/a.jpg');
+      expect(photo.alt, 'Rueda');
+      expect(photo.framed, isTrue);
+      expect(photo.label, 'Imagen de fondo');
+
+      expect(
+        fields.commitImageFocal(WebsiteImageFields.hero, 0, 0.3, 0.712345),
+        WebsiteInlineMutationResult.committed,
+      );
+      final framed = WebsiteResponsiveBlockProjection.project(
+        type: WebsiteBlockType.hero,
+        data: _data(provider),
+        viewport: WebsiteViewport.desktop,
+      );
+      expect(framed['focalPointX'], 0.3);
+      expect(framed['focalPointY'], 0.712);
+      expect(_data(provider)['imageUrl'], 'https://x/a.jpg');
+
+      expect(
+        fields.commitImageAlt(WebsiteImageFields.hero, 0, '  Rueda trasera '),
+        WebsiteInlineMutationResult.committed,
+      );
+      expect(_data(provider)['imageAltText'], 'Rueda trasera');
+      expect(
+        fields.commitImageAlt(WebsiteImageFields.hero, 0, 'Rueda trasera'),
+        WebsiteInlineMutationResult.unchanged,
+      );
+
+      provider.undo();
+      expect(_data(provider)['imageAltText'], 'Rueda');
+      provider.undo();
+      final back = WebsiteResponsiveBlockProjection.project(
+        type: WebsiteBlockType.hero,
+        data: _data(provider),
+        viewport: WebsiteViewport.desktop,
+      );
+      expect(back['focalPointY'], 0.5);
+    });
+
+    test(
+        'a slide\'s framing goes to the slide stored where the page says; '
+        'a photo with no framing or description of its own refuses them', () {
+      final provider = _provider('carousel', {
+        'slides': [
+          {'title': 'Uno', 'imageUrl': 'https://x/1.jpg'},
+          {'title': 'Dos', 'imageUrl': 'https://x/2.jpg'},
+        ],
+      });
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'carousel');
+      expect(
+        fields.commitImageFocal(WebsiteImageFields.slide, 1, 0.2, 0.8),
+        WebsiteInlineMutationResult.committed,
+      );
+      final slides = WebsiteResponsiveBlockProjection.project(
+        type: WebsiteBlockType.carousel,
+        data: _data(provider),
+        viewport: WebsiteViewport.desktop,
+      )['slides'] as List;
+      expect((slides[1] as Map)['focalPointX'], 0.2);
+      expect((slides[0] as Map).containsKey('focalPointX'), isFalse);
+
+      final team = _provider('team', {
+        'members': [
+          {'name': 'Ana', 'avatarUrl': 'https://x/a.jpg'},
+        ],
+      });
+      addTearDown(team.dispose);
+      final teamFields = _fields(team, 'team');
+      expect(teamFields.photo(WebsiteImageFields.team, 0)?.framed, isFalse);
+      expect(
+        teamFields.commitImageFocal(WebsiteImageFields.team, 0, 0.2, 0.2),
+        WebsiteInlineMutationResult.rejected,
+      );
+      // Another block type's photo is not this block's.
+      expect(fields.photo(WebsiteImageFields.hero, 0), isNull);
+      provider.selectBlock(null);
+      expect(
+        fields.commitImageFocal(WebsiteImageFields.slide, 1, 0.4, 0.4),
+        WebsiteInlineMutationResult.rejected,
+      );
     });
   });
 

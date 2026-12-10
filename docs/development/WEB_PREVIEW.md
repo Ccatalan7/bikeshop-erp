@@ -232,6 +232,13 @@ gives: its value as the **normalized** draft holds it (the editor normalizes
 on load, so a slide without a link has `/productos`) and its family's looks
 and sizes (`WebsiteButtonFields`). An empty `href` there made a slide's
 button vanish in the saved drawing, which the real editor never sends.
+A photo's session (stage 3) is answered from `window.__photo` (what the
+editor says at its start: `url`, `alt`, `framed`, `path`),
+`window.__pickPhoto` (the picker's choice) and `window.__uploaded` (a dropped
+file's address; none plays a failed upload). A file drop is played inside
+the frame with a `DataTransfer` holding a `File` (a canvas's PNG) and
+`DragEvent('dragover')`/`DragEvent('drop')` dispatched at the point;
+`h.mouse.down/move/up` on `.vb-pan` drags the framing.
 `?dark=1` gives the editor's dark colors. Compare a button with the same
 probe as a text: its live computed style, then the page drawn with the
 committed value.

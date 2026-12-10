@@ -2,6 +2,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
 import 'block_composition.dart';
@@ -97,6 +98,7 @@ class VideoBannerView extends StatelessComponent {
             attributes: {
               'style':
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
+              ...context.editImage(WebsiteImageFields.video),
             },
           ),
         div(

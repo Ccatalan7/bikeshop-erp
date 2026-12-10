@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 
@@ -68,6 +71,9 @@ sealed class WebsiteHtmlDraftMessage {
           'type': 'vb-draft-image',
           'id': at(0),
           'image': at(1),
+          'phase': at(2),
+          'token': at(3),
+          'value': at(4),
         },
       'vbDraftLayer' => {
           'type': 'vb-draft-layer',
@@ -279,7 +285,64 @@ sealed class WebsiteHtmlDraftMessage {
             ? null
             : WebsiteImageFields.parse(spec);
         if (id == null || image == null) return null;
-        return WebsiteHtmlDraftImage(id, image.fields, image.index);
+        // A page that works the photo where it is says each step with its
+        // token; one without (a store drawn before it) asks for the
+        // editor's picker at once.
+        final imageStep = switch (data['phase']) {
+          null => null,
+          'begin' => WebsiteHtmlDraftImageStep.begin,
+          'pick' => WebsiteHtmlDraftImageStep.pick,
+          'focal' => WebsiteHtmlDraftImageStep.focal,
+          'alt' => WebsiteHtmlDraftImageStep.alt,
+          'file' => WebsiteHtmlDraftImageStep.file,
+          'end' => WebsiteHtmlDraftImageStep.end,
+          _ => WebsiteHtmlDraftImageStep.unknown,
+        };
+        if (imageStep == WebsiteHtmlDraftImageStep.unknown) return null;
+        final imageToken = text('token');
+        if (imageStep != null &&
+            (imageToken == null ||
+                imageToken.length > 64 ||
+                !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(imageToken))) {
+          return null;
+        }
+        final rawImageValue = data['value'];
+        ({double x, double y})? focal;
+        String? alt;
+        WebsiteHtmlDraftImageFile? file;
+        switch (imageStep) {
+          case WebsiteHtmlDraftImageStep.focal:
+            // A framing is a point of the photo: two fractions.
+            final x = rawImageValue is Map ? rawImageValue['x'] : null;
+            final y = rawImageValue is Map ? rawImageValue['y'] : null;
+            if (x is! num || y is! num || !x.isFinite || !y.isFinite) {
+              return null;
+            }
+            focal = (
+              x: x.toDouble().clamp(0.0, 1.0),
+              y: y.toDouble().clamp(0.0, 1.0),
+            );
+          case WebsiteHtmlDraftImageStep.alt:
+            if (rawImageValue is! String || rawImageValue.length > 500) {
+              return null;
+            }
+            alt = rawImageValue;
+          case WebsiteHtmlDraftImageStep.file:
+            file = WebsiteHtmlDraftImageFile.fromPage(rawImageValue);
+            if (file == null) return null;
+          default:
+            break;
+        }
+        return WebsiteHtmlDraftImage(
+          id,
+          image.fields,
+          image.index,
+          step: imageStep,
+          token: imageToken,
+          focal: focal,
+          alt: alt,
+          file: file,
+        );
       case 'vb-draft-layer':
         final layer = text('layer');
         // A slide's stored position, or -1 for a canvas block's own layers.
@@ -515,14 +578,76 @@ final class WebsiteHtmlDraftLayerDrag extends WebsiteHtmlDraftMessage {
   final Map<String, double>? values;
 }
 
-/// A click on one of the picked block's photos: its address to replace
-/// ([fields], of the item stored at [index] for a photo of a list).
+/// One of the picked block's photos ([fields], of the item stored at
+/// [index] for a photo of a list), worked where it is: a click alone asks
+/// for the editor's picker ([step] `null`, a store drawn before the photo
+/// session); otherwise a step of its session, with its [token].
 final class WebsiteHtmlDraftImage extends WebsiteHtmlDraftMessage {
-  const WebsiteHtmlDraftImage(this.id, this.fields, this.index);
+  const WebsiteHtmlDraftImage(
+    this.id,
+    this.fields,
+    this.index, {
+    this.step,
+    this.token,
+    this.focal,
+    this.alt,
+    this.file,
+  });
 
   final String id;
   final WebsiteImageFields fields;
   final int index;
+  final WebsiteHtmlDraftImageStep? step;
+  final String? token;
+
+  /// Where the photo was framed ([WebsiteHtmlDraftImageStep.focal]): its
+  /// focal point, as fractions of the photo.
+  final ({double x, double y})? focal;
+
+  /// Its description ([WebsiteHtmlDraftImageStep.alt]).
+  final String? alt;
+
+  /// The file dropped on it ([WebsiteHtmlDraftImageStep.file]).
+  final WebsiteHtmlDraftImageFile? file;
+}
+
+/// The steps of a photo worked where it is: starting its session, choosing
+/// another in the editor's picker, framing it, describing it, replacing it
+/// with a file dropped on it, and leaving it.
+enum WebsiteHtmlDraftImageStep { begin, pick, focal, alt, file, end, unknown }
+
+/// A picture file dropped on a photo of the page: its name and its bytes.
+final class WebsiteHtmlDraftImageFile {
+  const WebsiteHtmlDraftImageFile(this.name, this.bytes);
+
+  final String name;
+  final Uint8List bytes;
+
+  /// The most the page sends: what the store's picker prepares (15 MB).
+  static const maxBytes = 15 * 1024 * 1024;
+
+  /// The file the page sent (`{name, data}`, its bytes as a `data:` address
+  /// of a picture), or `null` for anything else.
+  static WebsiteHtmlDraftImageFile? fromPage(Object? raw) {
+    if (raw is! Map) return null;
+    final name = raw['name'];
+    final data = raw['data'];
+    if (name is! String || name.trim().isEmpty || name.length > 200) {
+      return null;
+    }
+    if (data is! String || data.length > maxBytes * 4 ~/ 3 + 128) return null;
+    final match = RegExp(
+      r'^data:image/(png|jpe?g|webp|gif|avif|heic|heif);base64,',
+    ).firstMatch(data);
+    if (match == null) return null;
+    try {
+      final bytes = base64Decode(data.substring(match.end));
+      if (bytes.isEmpty || bytes.length > maxBytes) return null;
+      return WebsiteHtmlDraftImageFile(name.trim(), bytes);
+    } on FormatException {
+      return null;
+    }
+  }
 }
 
 /// A click on a canvas layer of the picked block: layer [layer] of carousel

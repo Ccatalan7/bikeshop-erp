@@ -190,6 +190,9 @@ html.vb-room{padding-bottom:60px}
 .vb-path{position:absolute;right:8px;top:8px;z-index:4;display:none;flex-direction:column;align-items:flex-end;gap:6px;
   pointer-events:none}
 .vb-mark.vb-writing .vb-path{display:flex}
+/* On a phone the path sits over the bar along the window's bottom: at the
+   block's top it covered the words of the block (2026-12-10). */
+@media (max-width:599px){.vb-path{position:fixed;left:8px;right:auto;top:auto!important;bottom:68px;align-items:flex-start}}
 .vb-path nav{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;
   box-shadow:0 6px 18px rgb(15 27 42 / .22);opacity:1}
 .vb-path nav span{opacity:.72}.vb-path nav .vb-here{opacity:1;font-weight:700}
@@ -200,12 +203,32 @@ html.vb-room{padding-bottom:60px}
 .vb-tag{position:fixed;z-index:2147483646;display:none;padding:2px 7px;border-radius:4px;font-weight:600;
   font-size:11px;pointer-events:none;white-space:nowrap}
 .vb-sizing,.vb-sizing *{cursor:ns-resize!important;user-select:none!important}
+/* A photo being worked: outlined; its framing dragged over it, the photo
+   following the pointer; a file over it says it replaces it. */
+.vb-photo-on,.vb-photo-on img{outline:2px solid #1a73e8;outline-offset:-2px}
+.vb-pan{position:absolute;z-index:3;pointer-events:auto;cursor:grab;touch-action:none;
+  box-shadow:inset 0 0 0 2px var(--vb-acc,#0b57d0)}
+.vb-pan .vb-chip{left:50%;transform:translateX(-50%);cursor:grab}
+.vb-panning,.vb-panning *{cursor:grabbing!important;user-select:none!important}
+.vb-dropzone{position:fixed;z-index:2147483646;display:none;place-items:center;pointer-events:none;box-sizing:border-box;
+  border:2px dashed #1a73e8;background:rgb(26 115 232 / .2)}
+.vb-dropzone b,.vb-flash{padding:8px 14px;border-radius:10px;background:#1a73e8;color:#fff;
+  font:700 13px/1.2 system-ui,-apple-system,sans-serif;white-space:nowrap}
+.vb-flash{position:fixed;z-index:2147483646;transform:translateX(-50%);pointer-events:none;background:#b3261e}
+.vb-uploading img,img.vb-uploading{opacity:.55;transition:opacity .2s}
+.vb-card.vb-alt{width:320px}
+.vb-input{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--vb-line);
+  background:transparent;color:inherit;font:500 14px/1.2 system-ui,-apple-system,sans-serif}
+.vb-input:focus{outline:2px solid var(--vb-acc,#0b57d0);outline-offset:1px}
+.vb-card.vb-up{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:68px;width:auto}
 [data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
 @media (pointer:coarse){
 /* A finger's 48: the toolbar, its menus and the button's card. */
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button,.vb-menu>button,.vb-card button,.vb-seg button{min-height:48px}
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button{min-width:48px}
 .vb-bar.vb-docked button{width:48px;height:48px}
+.vb-pan .vb-chip::before{content:none}
+.vb-input{height:48px}
 .vb-grip::before,.vb-rot::before,.vb-chip::before{content:"";position:absolute;inset:-12px}
 /* A finger's target is 48 px: the edge, the «+» and the chips. */
 .vb-edge{bottom:-24px;height:48px}.vb-edge::after{top:23px}
@@ -421,7 +444,7 @@ const _draftScript = r'''
     m.el.firstChild.style.display = m.el.firstChild.textContent ? '' : 'none';
     m.el.classList.toggle('vb-inside', r.top < 24);
     m.el.classList.add('vb-on');
-    var tools = m.el.querySelector('.vb-fmt');
+    var tools = m.el.querySelector('.vb-fmt:not(.vb-pbar)');
     if (tools && edit && edit.on) {
       // Above the text being written, or below it when the header (or the
       // block's top) leaves no room; along the window's bottom where it
@@ -453,6 +476,7 @@ const _draftScript = r'''
       card.style.left = (Math.max(8, Math.min(c.left, innerWidth - card.offsetWidth - 8)) - r.left) + 'px';
     }
     if (m === pick) layoutHandles(r);
+    if (m === pick && pic && pic.on) placePhoto(r);
     var bar = m.el.querySelector('.vb-bar');
     if (bar) {
       // In sight while the block is: below the header that stays on top
@@ -467,6 +491,49 @@ const _draftScript = r'''
       bar.style.top = Math.min(top, Math.max(8, r.height - 52)) + 'px';
       var path = m.el.querySelector('.vb-path');
       if (path) path.style.top = Math.max(8, hidden + 8) + 'px';
+    }
+  }
+  // The photo's bar over its top where it is tall (a background), above it
+  // where it is not, along the window's bottom where it does not fit
+  // across; its framing layer over it; its description card under the bar.
+  function placePhoto(r) {
+    if (!pic.el.isConnected) return;
+    var pr = (pic.img || pic.el).getBoundingClientRect();
+    var bar = pick.el.querySelector('.vb-pbar');
+    if (bar) {
+      bar.classList.remove('vb-docked');
+      if (innerWidth < 600 || bar.scrollWidth > innerWidth - 16) {
+        bar.classList.add('vb-docked');
+        bar.style.left = '';
+        bar.style.top = '';
+      } else {
+        var inside = pr.height > bar.offsetHeight * 3;
+        var y = inside ? Math.max(pr.top, cover()) + 12 : pr.top - bar.offsetHeight - 10;
+        if (!inside && y < cover() + 4) y = pr.bottom + 10;
+        bar.style.top = (y - r.top) + 'px';
+        bar.style.left = (Math.max(8, Math.min(pr.left + (inside ? 12 : 0), innerWidth - bar.offsetWidth - 8)) - r.left) + 'px';
+      }
+    }
+    var pan = pick.el.querySelector('.vb-pan');
+    if (pan) {
+      pan.style.left = (pr.left - r.left) + 'px';
+      pan.style.top = (pr.top - r.top) + 'px';
+      pan.style.width = pr.width + 'px';
+      pan.style.height = pr.height + 'px';
+      // Its figure at the bottom of what shows of the photo, clear of the
+      // header and of a bar along the window's bottom.
+      var low = Math.min(pr.bottom, innerHeight - (bar && bar.classList.contains('vb-docked') ? 68 : 8));
+      pan.firstChild.style.top = Math.max(Math.max(pr.top, cover()) - pr.top + 12, low - pr.top - 40) + 'px';
+    }
+    var card = pick.el.querySelector('.vb-card.vb-alt');
+    if (card) {
+      var docked = !bar || bar.classList.contains('vb-docked');
+      card.classList.toggle('vb-up', docked);
+      if (!docked) {
+        var b = bar.getBoundingClientRect();
+        card.style.top = (b.bottom + 8 - r.top) + 'px';
+        card.style.left = (Math.max(8, Math.min(b.left, innerWidth - card.offsetWidth - 8)) - r.left) + 'px';
+      }
     }
   }
   // How much of the window the header that stays on top (sticky, or fixed
@@ -562,6 +629,8 @@ const _draftScript = r'''
         (event.target.tagName === 'SUMMARY' && event.target.contains(edit.el)))) return;
     if (btn && btn.on && btn.label.contains(event.target)) return;
     var near = function (selector) { return event.target.closest && event.target.closest(selector); };
+    var photoAct = near('.vb-pbar [data-photo],.vb-card [data-photo]');
+    if (photoAct) { photoAction(photoAct.getAttribute('data-photo')); return; }
     var end = near('.vb-fmt [data-end]');
     if (end) { done(end.getAttribute('data-end') === 'keep'); return; }
     var format = near('.vb-fmt [data-fmt]');
@@ -583,6 +652,8 @@ const _draftScript = r'''
     // A click anywhere else ends what was being written, written.
     if (edit && edit.on && !edit.asking) done(true);
     if (btn && btn.on && !btn.asking) finishButton(true);
+    if (pic && !pic.asking && !pic.el.contains(event.target) &&
+        photoOf(event.target, event.clientX, event.clientY) !== pic.el) endPhoto();
     var act = event.target.closest && event.target.closest('.vb-bar [data-action],.vb-add');
     if (act) {
       var id = pick.target && pick.target.getAttribute('data-block-id');
@@ -597,8 +668,8 @@ const _draftScript = r'''
     if (text && !edit && !btn) { begin(text); return; }
     var layer = edit ? null : layerOf(event.target);
     if (layer) { askLayer(layer); return; }
-    var photo = edit ? null : photoOf(event.target);
-    if (photo) { askPhoto(photo); return; }
+    var photo = edit ? null : photoOf(event.target, event.clientX, event.clientY);
+    if (photo) { if (!pic || pic.el !== photo) beginPhoto(photo); return; }
     var found = part(event.target);
     // A question of the picked block opens and closes, as on the store.
     var question = event.target.closest && event.target.closest('summary');
@@ -611,7 +682,7 @@ const _draftScript = r'''
   document.addEventListener('submit', function (event) { event.preventDefault(); }, true);
   document.addEventListener('mouseover', function (event) {
     hover.target = part(event.target);
-    heat(event.target);
+    heat(event.target, event.clientX, event.clientY);
     soon();
   }, true);
   document.addEventListener('mouseleave', function () { hover.target = null; soon(); });
@@ -645,6 +716,8 @@ const _draftScript = r'''
   var MOD = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+';
   var DONE = MOD + '↵';
   var PATHS = {
+    photo: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM4 15l4.5-4.5 3.5 3.5 2.5-2.5L20 17M15 9.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    frame: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     chev: '<path d="M7 9.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     start: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -716,14 +789,328 @@ const _draftScript = r'''
   // A photo of the picked block (`data-edit-image`): a click opens the
   // editor's image picker for it (`vbDraftImage(id, spec)`), as the Flutter
   // canvas's media slot.
-  function photoOf(node) {
+  function photoOf(node, x, y) {
     var f = node && node.closest ? node.closest('[data-edit-image]') : null;
-    return f && pick.target && part(f) === pick.target ? f : null;
+    if (f && pick.target && part(f) === pick.target) return f;
+    // A background lies under its veil and its words: found where the
+    // pointer is, through what is no text, button, layer or control.
+    if (x === undefined || !pick.target || !node || !pick.target.contains(node) || !can('photos')) return null;
+    if (node.closest('[data-edit-text],[data-edit-button],[data-layer],button,summary,input,select,textarea')) {
+      return null;
+    }
+    var under = document.elementsFromPoint(x, y);
+    for (var i = 0; i < under.length; i++) {
+      var g = under[i].closest && under[i].closest('[data-edit-image]');
+      if (g && part(g) === pick.target) return g;
+    }
+    return null;
   }
   function askPhoto(f) {
     var id = pick.target.getAttribute('data-block-id');
     var spec = f.getAttribute('data-edit-image');
     send('vbDraftImage', [id, spec], { type: 'vb-draft-image', id: id, image: spec });
+  }
+  // A photo of the picked block worked where it is (`can('photos')`): a
+  // click on it, or on its veil, asks the editor (`vbDraftImage … 'begin'`),
+  // which answers with what it holds (`vbDraftImaging`: its address, its
+  // description, whether its framing moves, its name). Its bar offers
+  // another photo from the editor's picker («Reemplazar»: `'pick'`,
+  // answered by `vbDraftImagePicked`), its framing dragged on it
+  // («Encuadre»: `'focal'`, written once on release and answered by
+  // `vbDraftImaged`) and its description («Texto alt.»: `'alt'`). A picture
+  // file dropped on a photo of the picked block replaces it (`'file'`).
+  // Each write is one step of the history, and what the page shows
+  // meanwhile is what the store draws (owner, 2026-12-10).
+  var pic = null, picSeq = 0, pending = {};
+  function imgIn(f) { return f.tagName === 'IMG' ? f : f.querySelector('img'); }
+  function photoMessage(p, phase, value) {
+    var v = value === undefined ? null : value;
+    send('vbDraftImage', [p.id, p.spec, phase, p.token, v],
+      { type: 'vb-draft-image', id: p.id, image: p.spec, phase: phase, token: p.token, value: v });
+  }
+  function newPhoto(f) {
+    var img = imgIn(f);
+    return {
+      el: f, img: img, id: part(f).getAttribute('data-block-id'), spec: f.getAttribute('data-edit-image'),
+      token: Date.now().toString(36) + '.p' + (++picSeq), on: false,
+      src: img && img.getAttribute('src'), srcset: img && img.getAttribute('srcset')
+    };
+  }
+  function beginPhoto(f) {
+    if (!can('photos')) { askPhoto(f); return; }
+    endPhoto();
+    heat(null);
+    pic = newPhoto(f);
+    photoMessage(pic, 'begin');
+  }
+  window.vbDraftImaging = function (token, info) {
+    if (!pic || pic.on || token !== pic.token) return;
+    if (!info) { pic = null; return; }
+    pic.on = true;
+    pic.info = info;
+    pic.el.classList.add('vb-photo-on');
+    pick.el.classList.add('vb-writing');
+    drawPhotoBar();
+    drawPath(pathFor(pic.el, info.path));
+    refresh();
+  };
+  // Its framing moves where the store draws it with `object-position` over
+  // a photo that covers its frame: dragged, the photo follows the pointer.
+  function framing(img) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+    var c = getComputedStyle(img);
+    if (c.objectFit !== 'cover') return null;
+    var r = img.getBoundingClientRect();
+    var scale = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    var at = c.objectPosition.split(' ');
+    function share(v) { var n = parseFloat(v); return /%$/.test(v) && isFinite(n) ? n / 100 : 0.5; }
+    return { ox: img.naturalWidth * scale - r.width, oy: img.naturalHeight * scale - r.height,
+      x: share(at[0] || '50%'), y: share(at[1] || at[0] || '50%') };
+  }
+  function pct(v) { return +(v * 100).toFixed(1) + '%'; }
+  function drawPhotoBar() {
+    var old = pick.el.querySelector('.vb-pbar');
+    if (old) old.remove();
+    if (!pic || !pic.on) return;
+    var bar = document.createElement('div');
+    bar.className = 'vb-fmt vb-pbar';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Foto');
+    paint(bar);
+    var html = '<button type="button" class="vb-wide" data-photo="pick">' + icon('photo') + 'Reemplazar</button>';
+    if (pic.info.framed && framing(pic.img)) {
+      html += '<button type="button" class="vb-wide" data-photo="frame" aria-pressed="false">' + icon('frame') +
+        'Encuadre</button>';
+    }
+    if (typeof pic.info.alt === 'string') html += '<button type="button" data-photo="alt">Texto alt.</button>';
+    html += '<span class="vb-ends"><button type="button" class="vb-done" data-photo="end">Listo</button></span>';
+    bar.innerHTML = html;
+    pick.el.appendChild(bar);
+  }
+  function photoAction(name) {
+    if (!pic || !pic.on) return;
+    if (name === 'pick') { pic.asking = true; pending[pic.token] = pic; photoMessage(pic, 'pick'); }
+    else if (name === 'frame') framePhoto(!pic.panning);
+    else if (name === 'alt') describePhoto();
+    else if (name === 'alt-keep' || name === 'alt-drop') describedPhoto(name === 'alt-keep');
+    else if (name === 'end') endPhoto();
+  }
+  function framePhoto(on) {
+    pic.panning = on;
+    var old = pick.el.querySelector('.vb-pan');
+    if (old) old.remove();
+    if (on) {
+      var pan = document.createElement('div');
+      pan.className = 'vb-pan';
+      pan.setAttribute('role', 'slider');
+      pan.setAttribute('aria-label', 'Encuadre');
+      pan.title = 'Arrastra la foto para encuadrarla';
+      var chip = document.createElement('span');
+      chip.className = 'vb-chip';
+      chip.style.background = (meta && meta.fill) || '#d3e3fd';
+      chip.style.color = (meta && meta.onFill) || '#041e49';
+      pan.appendChild(chip);
+      pan.addEventListener('pointerdown', startPan);
+      pick.el.appendChild(pan);
+      showFraming();
+    }
+    var b = pick.el.querySelector('.vb-pbar [data-photo="frame"]');
+    if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    soon();
+  }
+  function showFraming() {
+    var chip = pick.el.querySelector('.vb-pan .vb-chip'), f = pic && framing(pic.img);
+    if (chip && f) chip.textContent = 'Encuadre ' + Math.round(f.x * 100) + ' · ' + Math.round(f.y * 100);
+  }
+  var panning = null;
+  function startPan(event) {
+    if (event.button !== 0 || !event.isPrimary || !pic || !pic.on) return;
+    var f = framing(pic.img);
+    if (!f) return;
+    event.preventDefault();
+    event.stopPropagation();
+    panning = { px: event.clientX, py: event.clientY, f: f, x: f.x, y: f.y, moved: false };
+    document.documentElement.classList.add('vb-panning');
+  }
+  document.addEventListener('pointermove', function (event) {
+    if (!panning || !event.isPrimary) return;
+    event.preventDefault();
+    var p = panning, f = p.f, dx = event.clientX - p.px, dy = event.clientY - p.py;
+    if (!p.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    p.moved = true;
+    // A thousandth of the photo, the step the editor writes.
+    function axis(start, delta, over) {
+      return over > 0.5 ? Math.round(Math.min(1, Math.max(0, start - delta / over)) * 1000) / 1000 : start;
+    }
+    p.x = axis(f.x, dx, f.ox);
+    p.y = axis(f.y, dy, f.oy);
+    pic.img.style.objectPosition = pct(p.x) + ' ' + pct(p.y);
+    showFraming();
+  }, true);
+  document.addEventListener('pointerup', function () { endPan(true); }, true);
+  document.addEventListener('pointercancel', function () { endPan(false); }, true);
+  function endPan(keep) {
+    var p = panning;
+    if (!p) return;
+    panning = null;
+    dragged = Date.now();
+    document.documentElement.classList.remove('vb-panning');
+    if (!pic || !pic.on) return;
+    if (!keep || !p.moved || (p.x === p.f.x && p.y === p.f.y)) {
+      pic.img.style.objectPosition = pct(p.f.x) + ' ' + pct(p.f.y);
+      showFraming();
+      return;
+    }
+    pic.framed = { x: p.f.x, y: p.f.y };
+    photoMessage(pic, 'focal', { x: p.x, y: p.y });
+  }
+  function describePhoto() {
+    var old = pick.el.querySelector('.vb-card.vb-alt');
+    if (old) { old.remove(); return; }
+    var card = document.createElement('div');
+    card.className = 'vb-card vb-alt';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Texto alternativo');
+    paint(card);
+    card.innerHTML = '<p>Texto alternativo</p><input type="text" class="vb-input" maxlength="300" aria-label="Texto alternativo">' +
+      '<div class="vb-card-end"><button type="button" data-photo="alt-drop">Cancelar</button>' +
+      '<button type="button" class="vb-done" data-photo="alt-keep">Listo</button></div>';
+    var input = card.querySelector('input');
+    input.value = pic.info.alt || '';
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); describedPhoto(true); }
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); describedPhoto(false); }
+    });
+    pick.el.appendChild(card);
+    refresh();
+    input.focus();
+    input.select();
+  }
+  function describedPhoto(keep) {
+    var card = pick.el.querySelector('.vb-card.vb-alt');
+    if (!card) return;
+    var value = card.querySelector('input').value.trim();
+    card.remove();
+    if (!keep || !pic || !pic.on || value === (pic.info.alt || '')) return;
+    pic.said = pic.info.alt || '';
+    pic.info.alt = value;
+    if (pic.img) pic.img.setAttribute('alt', value);
+    photoMessage(pic, 'alt', value);
+  }
+  window.vbDraftImaged = function (token, ok) {
+    if (!pic || token !== pic.token) return;
+    if (!ok && pic.framed) {
+      pic.img.style.objectPosition = pct(pic.framed.x) + ' ' + pct(pic.framed.y);
+      showFraming();
+    }
+    if (!ok && typeof pic.said === 'string') {
+      pic.info.alt = pic.said;
+      if (pic.img) pic.img.setAttribute('alt', pic.said);
+    }
+    pic.framed = null;
+    pic.said = null;
+  };
+  window.vbDraftImagePicked = function (token, url) {
+    var d = pending[token];
+    if (!d) return;
+    delete pending[token];
+    d.asking = false;
+    d.el.classList.remove('vb-uploading');
+    if (typeof url === 'string' && url) {
+      if (d.img) { d.img.removeAttribute('srcset'); d.img.setAttribute('src', url); }
+      if (d.info) d.info.url = url;
+    } else if (d.uploading && d.img) {
+      if (d.srcset) d.img.setAttribute('srcset', d.srcset);
+      if (d.src) d.img.setAttribute('src', d.src);
+      flash(d.el, 'Sin subir');
+    }
+    if (d.uploading) { URL.revokeObjectURL(d.uploading); d.uploading = null; }
+    soon();
+  };
+  function endPhoto() {
+    var p = pic;
+    if (!p) return;
+    pic = null;
+    if (panning) endPan(false);
+    ['.vb-pbar', '.vb-pan', '.vb-card.vb-alt'].forEach(function (sel) {
+      var x = pick.el.querySelector(sel);
+      if (x) x.remove();
+    });
+    p.el.classList.remove('vb-photo-on');
+    if (!edit && !(btn && btn.on)) pick.el.classList.remove('vb-writing');
+    drawPath(null);
+    if (p.on) photoMessage(p, 'end');
+    soon();
+  }
+  // A picture file dropped on a photo of the picked block: shown at once,
+  // sent to the editor to upload and write; the photo it had comes back if
+  // it is not written. Anywhere else the page takes no file (the frame
+  // would open it).
+  function filesIn(event) {
+    var dt = event.dataTransfer;
+    return dt && dt.types && [].indexOf.call(dt.types, 'Files') >= 0 ? dt : null;
+  }
+  var dropzone = document.createElement('div');
+  dropzone.className = 'vb-dropzone';
+  dropzone.innerHTML = '<b>Soltar para reemplazar</b>';
+  document.body.appendChild(dropzone);
+  function showDrop(f) {
+    if (!f) { dropzone.style.display = 'none'; return; }
+    var r = (imgIn(f) || f).getBoundingClientRect();
+    dropzone.style.display = 'grid';
+    dropzone.style.left = r.left + 'px';
+    dropzone.style.top = r.top + 'px';
+    dropzone.style.width = r.width + 'px';
+    dropzone.style.height = r.height + 'px';
+  }
+  document.addEventListener('dragover', function (event) {
+    var dt = filesIn(event);
+    if (!dt) return;
+    event.preventDefault();
+    var f = edit || btn ? null : photoOf(event.target, event.clientX, event.clientY);
+    if (f && !can('photos')) f = null;
+    dt.dropEffect = f ? 'copy' : 'none';
+    showDrop(f);
+  }, true);
+  document.addEventListener('dragleave', function (event) {
+    if (!event.relatedTarget) showDrop(null);
+  }, true);
+  document.addEventListener('drop', function (event) {
+    var dt = filesIn(event);
+    if (!dt) return;
+    event.preventDefault();
+    showDrop(null);
+    var f = edit || btn ? null : photoOf(event.target, event.clientX, event.clientY);
+    var file = [].filter.call(dt.files || [], function (x) { return /^image\//.test(x.type); })[0];
+    if (!f || !file || !can('photos')) return;
+    dropPhoto(f, file);
+  }, true);
+  function dropPhoto(f, file) {
+    if (file.size > 15 * 1024 * 1024) { flash(f, 'Más de 15 MB'); return; }
+    var d = pic && pic.on && pic.el === f ? pic : newPhoto(f);
+    if (!d.img) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      d.uploading = URL.createObjectURL(file);
+      d.img.removeAttribute('srcset');
+      d.img.setAttribute('src', d.uploading);
+      d.el.classList.add('vb-uploading');
+      pending[d.token] = d;
+      photoMessage(d, 'file', { name: file.name, data: reader.result });
+      soon();
+    };
+    reader.readAsDataURL(file);
+  }
+  // A short state over a photo: what did not happen with it.
+  function flash(f, text) {
+    var r = (imgIn(f) || f).getBoundingClientRect();
+    var note = document.createElement('div');
+    note.className = 'vb-flash';
+    note.textContent = text;
+    note.style.left = (r.left + r.width / 2) + 'px';
+    note.style.top = (Math.max(r.top, cover()) + 16) + 'px';
+    document.body.appendChild(note);
+    setTimeout(function () { note.remove(); }, 2600);
   }
   // A part's name, as the block's panel names it (`info.names` of
   // vbDraftPicked: a text by its field, `slides.title` for one of a list's
@@ -743,7 +1130,7 @@ const _draftScript = r'''
   tag.className = 'vb-tag';
   document.body.appendChild(tag);
   function placeTag() {
-    if (!hot || !hot.isConnected || edit || btn) { tag.style.display = 'none'; return; }
+    if (!hot || !hot.isConnected || edit || btn || pic) { tag.style.display = 'none'; return; }
     var r = hot.getBoundingClientRect();
     tag.textContent = nameOf(hot);
     tag.style.display = 'block';
@@ -751,8 +1138,9 @@ const _draftScript = r'''
     tag.style.left = Math.max(2, r.left - 4) + 'px';
     tag.style.top = (top < cover() + 2 ? r.top + 2 : top) + 'px';
   }
-  function heat(node) {
-    var target = edit || btn ? null : (pressable(node) || editable(node) || layerOf(node) || photoOf(node));
+  function heat(node, x, y) {
+    var target = edit || btn || pic ? null :
+      (pressable(node) || editable(node) || layerOf(node) || photoOf(node, x, y));
     if (target === hot) return;
     if (hot) hot.classList.remove('vb-text-hot', 'vb-button-hot');
     hot = target;
@@ -1309,7 +1697,8 @@ const _draftScript = r'''
   // A press on the toolbar, its menus or the card keeps the words being
   // written in focus.
   document.addEventListener('mousedown', function (event) {
-    if (event.target.closest && event.target.closest('.vb-fmt,.vb-card,.vb-menu')) event.preventDefault();
+    if (event.target.closest && event.target.closest('.vb-fmt,.vb-card,.vb-menu') &&
+        !event.target.closest('input,textarea')) event.preventDefault();
   }, true);
   // The words being written and their toolbar (or card) are one session:
   // focus moving between them keeps it; leaving both ends it (written),
@@ -1320,6 +1709,13 @@ const _draftScript = r'''
     if (btn && btn.on) return btn.label.contains(node) || !!node.closest('.vb-card');
     return false;
   }
+  document.addEventListener('keydown', function (event) {
+    if (!pic || event.key !== 'Escape' || (event.target.closest && event.target.closest('.vb-card'))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (pic.panning) framePhoto(false);
+    else endPhoto();
+  }, true);
   document.addEventListener('focusout', function (event) {
     if (!inSession(event.target) || inSession(event.relatedTarget)) return;
     if (edit && edit.on && !edit.asking) done(true);
@@ -2162,6 +2558,7 @@ const _draftScript = r'''
     if (key !== 'Escape') { nudge(key, !!shift); return; }
     if (edit && edit.on) done(false);
     else if (btn && btn.on) finishButton(false);
+    else if (pic) { if (pic.panning) framePhoto(false); else endPhoto(); }
     else if (!letSizeGo()) letGo();
   };
   window.vbDraftLayered = function (ok) {
@@ -2271,6 +2668,7 @@ const _draftScript = r'''
     if (moving && event.key === 'Escape') { event.preventDefault(); stopMoving(false); }
   }, true);
   window.vbDraftPicked = function (id, info, show) {
+    if (pic && pic.id !== id) endPhoto();
     pickedId = id || null;
     meta = info || null;
     layerSel = meta && meta.layer && typeof meta.layer.id === 'string' ? meta.layer : null;
@@ -2304,7 +2702,7 @@ const _draftScript = r'''
       !(window.flutter_inappwebview && window.flutter_inappwebview.callHandler)) {
     var CALLS = ['vbDraftPicked', 'vbDraftEditing', 'vbDraftEdited', 'vbDraftSized', 'vbDraftSlides',
       'vbDraftLayered', 'vbDraftKey', 'vbDraftLinked', 'vbDraftButtoning', 'vbDraftButtonPicked',
-      'vbDraftButtoned'];
+      'vbDraftButtoned', 'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged'];
     addEventListener('message', function (event) {
       var data = event.data;
       if (event.source !== window.parent || !data || data.type !== 'vb-host' ||

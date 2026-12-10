@@ -19,6 +19,7 @@ import '../models/website_responsive_authoring.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../services/website_html_draft_client.dart';
 import '../services/website_html_draft_picks.dart';
+import '../services/website_media_service.dart';
 import '../services/website_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../public_store/widgets/page_composition.dart'
@@ -802,7 +803,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       'line': css(theme.colorScheme.outlineVariant),
       // What the page may offer (2026-12-10): the theme's styles, colors and
       // links in the text's toolbar; a button written where it is.
-      'can': const {'styles': true, 'buttons': true},
+      'can': const {'styles': true, 'buttons': true, 'photos': true},
       // What the panel calls each field, for the tag under the pointer.
       'names': fields.fieldNames,
     };
@@ -1185,21 +1186,91 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// written as one step of the history ([WebsiteInlineFieldBinding.beginImage]).
   /// The picker's upload and the write are guarded as the canvas guards
   /// them: an editor that changed meanwhile takes neither.
+  /// A photo of the picked block worked where the page draws it: a click
+  /// alone (a store drawn before the photo session) opens the picker at
+  /// once; otherwise each step of its session, answered with its token.
+  /// Every write is one step of the history, by the transaction the panel
+  /// uses ([WebsiteInlineFieldBinding]).
   Future<void> _photo(WebsiteHtmlDraftImage press) async {
+    switch (press.step) {
+      case null:
+        await _pickPhoto(press);
+      case WebsiteHtmlDraftImageStep.begin:
+        final photo = _photoBinding(press)?.photo(press.fields, press.index);
+        unawaited(_tell('vbDraftImaging', [
+          press.token,
+          if (photo == null)
+            null
+          else
+            {
+              'url': photo.url,
+              'alt': photo.alt,
+              'framed': photo.framed,
+              'path': [photo.label],
+            },
+        ]));
+      case WebsiteHtmlDraftImageStep.pick:
+        final url = await _pickPhoto(press);
+        if (!mounted) return;
+        unawaited(_tell('vbDraftImagePicked', [press.token, url]));
+      case WebsiteHtmlDraftImageStep.focal:
+        final focal = press.focal!;
+        final written = _photoBinding(press)?.commitImageFocal(
+              press.fields,
+              press.index,
+              focal.x,
+              focal.y,
+            ) ??
+            WebsiteInlineMutationResult.rejected;
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftImaged', [press.token, written.accepted]));
+      case WebsiteHtmlDraftImageStep.alt:
+        final written = _photoBinding(press)?.commitImageAlt(
+              press.fields,
+              press.index,
+              press.alt!,
+            ) ??
+            WebsiteInlineMutationResult.rejected;
+        if (written.changed) _changed();
+        unawaited(_tell('vbDraftImaged', [press.token, written.accepted]));
+      case WebsiteHtmlDraftImageStep.file:
+        final url = await _pickPhoto(press, file: press.file);
+        if (!mounted) return;
+        unawaited(_tell('vbDraftImagePicked', [press.token, url]));
+      case WebsiteHtmlDraftImageStep.end:
+      case WebsiteHtmlDraftImageStep.unknown:
+        break;
+    }
+  }
+
+  /// The picked block's fields, for a photo of it; `null` when the block
+  /// is not there or not the one picked.
+  WebsiteInlineFieldBinding? _photoBinding(WebsiteHtmlDraftImage press) {
     final provider = _provider;
     final block = provider?.getBlock(press.id);
-    if (_buttonOpen ||
-        provider == null ||
+    if (provider == null ||
         block == null ||
         provider.selectedBlockId != press.id) {
-      return;
+      return null;
     }
-    final write = WebsiteInlineFieldBinding(
+    return WebsiteInlineFieldBinding(
       provider: provider,
       blockId: press.id,
       blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
-    ).beginImage(press.fields, press.index);
-    if (write == null) return;
+    );
+  }
+
+  /// Replaces the photo with one chosen in the editor's picker, or with
+  /// [file] (dropped on it), uploaded and prepared as the picker's own
+  /// upload does. The address written, or `null` when nothing was.
+  Future<String?> _pickPhoto(
+    WebsiteHtmlDraftImage press, {
+    WebsiteHtmlDraftImageFile? file,
+  }) async {
+    final provider = _provider;
+    if (_buttonOpen || provider == null) return null;
+    final write = _photoBinding(press)?.beginImage(press.fields, press.index);
+    if (write == null) return null;
     final guard = WebsiteAsyncFieldBinding.pageBlock(
       provider: provider,
       target: WebsiteAsyncFieldTarget.block(
@@ -1214,27 +1285,46 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     );
     final arm = guard.capture();
     final remoteArm = guard.capture();
-    if (arm == null || remoteArm == null) return;
+    if (arm == null || remoteArm == null) return null;
+    final authority = websiteRemoteAuthorityResolver(
+      openingBinding: guard,
+      remoteArm: remoteArm,
+      liveBinding: () => mounted ? guard : null,
+      isMounted: () => mounted,
+      operation: 'subir una imagen del sitio web',
+    );
     _buttonOpen = true;
     try {
-      final chosen = await showWebsiteMediaPicker(
-        context: context,
-        currentUrl: write.url.isEmpty ? null : write.url,
-        remoteWriteAuthority: websiteRemoteAuthorityResolver(
-          openingBinding: guard,
-          remoteArm: remoteArm,
-          liveBinding: () => mounted ? guard : null,
-          isMounted: () => mounted,
-          operation: 'subir una imagen del sitio web',
-        ),
-      );
+      String? chosen;
+      if (file == null) {
+        chosen = (await showWebsiteMediaPicker(
+          context: context,
+          currentUrl: write.url.isEmpty ? null : write.url,
+          remoteWriteAuthority: authority,
+        ))
+            ?.publicUrl;
+      } else {
+        final remote = authority?.call();
+        if (authority != null && remote == null) return null;
+        final asset = await WebsiteMediaService().uploadImage(
+          bytes: file.bytes,
+          fileName: file.name,
+          tenantId: remote?.tenantId,
+          writeGuard: remote?.claimForWrite(),
+        );
+        remote?.ensureCurrent();
+        chosen = asset.publicUrl;
+      }
       final written = guard.commit(
         arm,
         () => chosen == null
             ? WebsiteInlineMutationResult.unchanged
-            : write.commit(chosen.publicUrl),
+            : write.commit(chosen),
       );
       if (mounted && written.changed) _changed();
+      return written.accepted ? chosen : null;
+    } catch (_) {
+      return null;
     } finally {
       _buttonOpen = false;
     }

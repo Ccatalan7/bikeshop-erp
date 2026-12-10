@@ -68,6 +68,21 @@ addEventListener('message', async (e) => {
       tell('vbDraftEdited', [true, d.token]);
     }
   }
+  // A photo worked where it is (`_photo`): `window.__photo` stands for what
+  // the editor answers at its start, `window.__pickPhoto` for the photo
+  // chosen in its picker, `window.__uploaded` for a dropped file's address
+  // (none: the upload failed).
+  if (d.type === 'vb-draft-image' && d.phase) {
+    if (d.phase === 'begin') {
+      tell('vbDraftImaging', [d.token, { url: '', alt: '', framed: true, path: ['Imagen'], ...(window.__photo || {}) }]);
+    } else if (d.phase === 'pick') {
+      tell('vbDraftImagePicked', [d.token, window.__pickPhoto || null]);
+    } else if (d.phase === 'file') {
+      tell('vbDraftImagePicked', [d.token, window.__uploaded || null]);
+    } else if (d.phase === 'focal' || d.phase === 'alt') {
+      tell('vbDraftImaged', [d.token, true]);
+    }
+  }
   // A button written where it is (`_button`).
   if (d.type === 'vb-draft-button' && d.phase) {
     if (d.phase === 'begin') {
@@ -112,7 +127,7 @@ window.infoFor = (blocks, id, only) => {
     surface: dark ? 'rgb(30 31 32 / 1.000)' : 'rgb(255 255 255 / 1.000)',
     onSurface: dark ? 'rgb(227 227 227 / 1.000)' : 'rgb(31 31 31 / 1.000)',
     line: dark ? 'rgb(68 71 70 / 1.000)' : 'rgb(196 199 197 / 1.000)',
-    can: { styles: true, buttons: true },
+    can: { styles: true, buttons: true, photos: true },
     names: { title: 'Título', subtitle: 'Subtítulo', text: 'Texto', 'slides.title': 'Título',
       'slides.subtitle': 'Subtítulo' },
   };

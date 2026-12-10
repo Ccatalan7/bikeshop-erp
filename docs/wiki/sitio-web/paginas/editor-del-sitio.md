@@ -817,6 +817,53 @@ Servicios y del catálogo** sobre la página (no son bloques: su dueño es la
 configuración del catálogo). Quedan para después de la etapa 5
 (`estado-y-pendientes.md`).
 
+### Etapa 3 construida (2026-12-10): la foto sobre la página
+
+En la misma rama, sobre la etapa 2 `[Repo 2026-12-10]`. Todas las fotos que
+un bloque guarda como suyas se trabajan donde se ven: Nosotros, Servicios,
+galería, equipo y, desde esta etapa, **la portada, las diapositivas del
+carrusel, el fondo del llamado a la acción, la banda de socios, la foto del
+video y las tarjetas de Categorías hechas a mano**
+(`WebsiteImageFields`; el logo de una marca y el mapa de la ruta no son una
+foto guardada y quedan en el panel). Un clic en la foto del bloque elegido
+—en un fondo, donde no hay texto, botón ni capa: sus palabras ganan el
+clic— abre su barra:
+
+- **Reemplazar**: el selector de fotos del editor.
+- **Encuadre**: la foto se arrastra y sigue al puntero, con la cifra a la
+  vista («Encuadre 50 · 60»); al soltar se escribe una vez, para el tamaño
+  que se está editando (el mismo `focalPointX`/`focalPointY` del panel).
+  Sólo en fotos con encuadre en su esquema; un retrato del equipo no lo
+  ofrece.
+- **Texto alt.**: una tarjeta con la descripción de la foto (Enter guarda,
+  Esc deja como estaba).
+- **Listo** cierra; Esc sale del encuadre y luego de la foto.
+- **Soltar un archivo** de foto sobre una foto del bloque elegido la
+  reemplaza: se ve al instante, el editor la sube y la prepara como su
+  propio selector (`WebsiteMediaService.uploadImage`, hasta 15 MB) y, si no
+  se pudo, vuelve la de antes con «Sin subir». En cualquier otro lugar la
+  página no toma archivos.
+- En el teléfono la barra va al borde de abajo y la ruta («Imagen de
+  fondo») sobre ella, no sobre las palabras del bloque.
+
+**Lo que se ve al encuadrar es lo que queda** `[Repo 2026-12-10]`: la
+página mueve `object-position`, que es lo que el servidor escribe con el
+encuadre guardado, al milésimo que guarda el editor. Medido en portada,
+diapositiva y llamado a la acción a 1.440, 1.247 y 390 px contra el dibujo
+del servidor con el valor escrito: igual. Reemplazar, describir y soltar un
+archivo se probaron en el anfitrión.
+
+Cada paso es uno del historial, por la transacción del panel
+(`WebsiteInlineFieldBinding.photo`, `commitImageFocal`, `commitImageAlt`,
+`beginImage`). Un editor anterior no dice `can.photos`: la página abre su
+selector con el clic, como antes.
+
+**Falta de la etapa 3** `[Repo 2026-12-10]`: **Capa** (la oscuridad sobre la
+foto: cada familia la dibuja con su fórmula y en vivo hay que repetirla) y
+**Zoom** (no hay campo; nace en el editor con su control en el panel y en
+los dos dibujos). «Fondo» y «Posición» de la barra del bloque pasan a la
+etapa 4, con los menús de esa barra.
+
 **Cómo se probó** `[Repo 2026-12-10]`: el borrador, el guion y lo que no ve
 un visitante en `services/storefront_html/test/storefront_handler_test.dart`;
 Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`;
@@ -1029,6 +1076,18 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 
 ## Trampas
 
+- **Un fondo está debajo de su velo y de sus palabras (2026-12-10).** El
+  clic en una portada cae en `.hero-in` o en el velo, nunca en la foto:
+  la página busca la foto bajo el puntero (`elementsFromPoint`) cuando lo
+  de arriba no es texto, botón, capa ni control. La franja del relleno de
+  abajo (etapa 1) también está sobre el fondo y gana el clic: la foto se
+  toca más arriba.
+- **Un archivo arrastrado sobre la página la abre si nadie lo detiene.** En
+  el marco del ERP web soltar una foto fuera de una foto navegaba al
+  archivo: `dragover` y `drop` se detienen en toda la página, y sólo una
+  foto del bloque elegido la toma. Mientras se arrastra, el navegador no
+  dice el nombre del archivo (sólo al soltar): el aviso dice «Soltar para
+  reemplazar», sin nombre.
 - **`innerText` devuelve el texto con las mayúsculas del estilo
   (2026-12-10).** Desde que las mayúsculas de la portada y el carrusel son
   CSS, leer lo escrito con `innerText` daba «RESERVA HOY» por «Reserva hoy».
