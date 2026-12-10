@@ -445,6 +445,19 @@ Cuesta texto en vez de una imagen, así que se puede usar seguido. Y si `read` y
 `shot` discrepan, **esa discrepancia es el defecto**: lo que anuncia un lector
 de pantalla es la semántica.
 
+**Los estados que dice (2026-12-10):**
+- `seleccionado`: una pestaña o un ítem de menú;
+- `elegido`: el segmento o la opción de radio que vale. Sólo el elegido lo lleva;
+- `marcado` / `sin marcar`: una casilla;
+- `encendido` / `apagado`: un interruptor.
+
+Antes de esa fecha, `read` sólo conocía «seleccionado». Un `SegmentedButton`,
+como el tema Sistema/Claro/Oscuro, se marca con *checked* y un interruptor con
+*toggled*, así que se leían iguales elegidos y no elegidos. Eso pasaba con la
+app, que sí los anuncia bien a VoiceOver, y no era un defecto de ella. Ese día
+hubo que recortar un `shot` para saber qué tema tenía el dueño antes de
+devolvérselo.
+
 ### Ver el frame exacto
 
 ```bash
