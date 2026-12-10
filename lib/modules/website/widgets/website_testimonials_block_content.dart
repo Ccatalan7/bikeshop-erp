@@ -26,6 +26,7 @@ class WebsiteTestimonialsBlockContent extends StatelessWidget {
     this.onNavigate,
     this.isNavigationEligible,
     this.padding,
+    this.paddingOver,
     this.paintSurface = true,
   });
 
@@ -57,6 +58,10 @@ class WebsiteTestimonialsBlockContent extends StatelessWidget {
 
   /// The padding the operator set; `null` keeps the design's.
   final EdgeInsetsGeometry? padding;
+
+  /// The sides the operator set over the design's at the block's width
+  /// (`WebsiteSectionBand.paddingOver`).
+  final EdgeInsets Function(EdgeInsets design)? paddingOver;
   final bool paintSurface;
 
   @override
@@ -75,6 +80,7 @@ class WebsiteTestimonialsBlockContent extends StatelessWidget {
         headingFont: headingFont,
         bodyFont: bodyFont,
         padding: padding,
+        paddingOver: paddingOver,
         paintSurface: paintSurface,
         builder: (context, scope) {
           final score = _score(context, scope, content);

@@ -69,6 +69,7 @@ import 'focal_point_picker.dart';
 import 'responsive_field_shell.dart';
 import 'responsive_media_field.dart';
 import 'website_canvas_field_binding.dart';
+import 'website_inline_field_binding.dart';
 import 'website_responsive_media_binding.dart';
 import 'website_responsive_scalar_binding.dart';
 import 'text_formatting_toolbar.dart';

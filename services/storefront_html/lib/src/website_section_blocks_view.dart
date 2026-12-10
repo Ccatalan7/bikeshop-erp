@@ -1152,6 +1152,13 @@ class CtaSectionView extends StatelessComponent {
         if (height != null)
           'style':
               'height:${height == height.roundToDouble() ? height.round() : height}px',
+        // With a height it is `fixed` (and `pad` with a padding set) and
+        // takes the height itself.
+        ...context.sizeHints(
+          sized: padded ? 'fixed pad' : 'fixed',
+          height: true,
+          padded: 'pad',
+        ),
       },
       [
         if (image.isNotEmpty) ...[

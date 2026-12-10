@@ -183,6 +183,7 @@ class WebsiteSectionBand extends StatelessWidget {
     this.headingFont,
     this.bodyFont,
     this.padding,
+    this.paddingOver,
     this.paintSurface = true,
     this.paddingFor,
     this.maxContentWidth = WebsiteSectionMetrics.contentMaxWidth,
@@ -196,6 +197,11 @@ class WebsiteSectionBand extends StatelessWidget {
 
   /// The padding the operator set; `null` keeps the design's.
   final EdgeInsetsGeometry? padding;
+
+  /// The sides the operator set over the design's at the block's width,
+  /// as the store draws them (`--sp-*` over the band's own): the other
+  /// sides keep the design's (2026-12-10).
+  final EdgeInsets Function(EdgeInsets design)? paddingOver;
 
   /// Whether the band paints its tone (not when the operator set a
   /// background of their own).
@@ -230,12 +236,14 @@ class WebsiteSectionBand extends StatelessWidget {
                 primary: primaryColor,
                 accent: accentColor,
               );
-        final resolved = padding?.resolve(Directionality.of(context)) ??
-            paddingFor?.call(metrics) ??
+        final design = paddingFor?.call(metrics) ??
             EdgeInsets.symmetric(
               vertical: metrics.paddingBlock,
               horizontal: metrics.paddingInline,
             );
+        final resolved = padding?.resolve(Directionality.of(context)) ??
+            paddingOver?.call(design) ??
+            design;
         final contentWidth =
             (width - resolved.horizontal).clamp(0.0, maxContentWidth);
         final scope = WebsiteSectionScope(

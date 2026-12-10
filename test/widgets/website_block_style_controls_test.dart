@@ -225,20 +225,24 @@ void main() {
     expect(dataOf(provider), before);
     expect(provider.hasUnsavedChanges, isFalse);
     expect(provider.canUndo, isFalse);
-    expect(find.text('Personalizado heredado'), findsNWidgets(2));
+    // The vertical sides are what the page's handles write too (any value,
+    // each its own): the panel says what each holds and selects no preset
+    // (2026-12-09). The horizontal ones keep their scale's notice.
+    expect(find.text('Personalizado heredado'), findsOneWidget);
     expect(
-      find.byKey(const ValueKey<String>('surface-padding-vertical')),
-      findsNothing,
-      reason: 'an unknown value must not make S-04 select a false preset',
+      find.byKey(const ValueKey<String>('surface-padding-vertical-sides')),
+      findsOneWidget,
     );
+    expect(find.text('Arriba 55 · Abajo 23 px'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('surface-padding-horizontal')),
       findsNothing,
     );
 
     await tester.tap(
-      find.byKey(
-        const ValueKey<String>('surface-padding-vertical-adjust'),
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('surface-padding-vertical')),
+        matching: find.text('32'),
       ),
     );
     await tester.pumpAndSettle();

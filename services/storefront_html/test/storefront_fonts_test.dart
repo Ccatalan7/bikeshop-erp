@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,6 +20,30 @@ void main() {
       complementOfUnicodeRange(storefrontLatinRange),
       startsWith('U+0100-0130,U+0132-0151,U+0154-02BA,'),
     );
+  });
+
+  test('the store lets another page use its fonts (R-49)', () {
+    // The editor's «Vista HTML» on the ERP on the web is a frame of another
+    // origin: a font is asked with CORS, and without this header the
+    // browser drops it (photos load: they need none). Measured 2026-12-09:
+    // the carousel's title broke into «BICICLETA / S» in the ERP's editor.
+    final repository = Directory.current.parent.parent.path;
+    final hosting =
+        (jsonDecode(File('$repository/firebase.json').readAsStringSync())
+                as Map)['hosting']
+            as List;
+    final store = hosting.cast<Map>().firstWhere((t) => t['target'] == 'store');
+    final fonts = (store['headers'] as List).cast<Map>().firstWhere(
+      (rule) => rule['source'] == '**/*.{ttf,otf,woff,woff2}',
+    );
+    final headers = {
+      for (final header in (fonts['headers'] as List).cast<Map>())
+        header['key']: header['value'],
+    };
+    expect(headers['Access-Control-Allow-Origin'], '*');
+    for (final face in storefrontFontFaces) {
+      expect(storefrontLatinFontUrl(face.file), endsWith('.woff2'));
+    }
   });
 
   test('every face has its subset in web/fonts, cut with the same range', () {

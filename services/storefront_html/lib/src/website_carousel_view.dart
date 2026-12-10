@@ -267,6 +267,8 @@ class CarouselBlockView extends StatelessComponent {
       ].join(' '),
       attributes: {
         'data-car': '',
+        // Without a height it is `auto` (520 px); with one, the block's.
+        ...context.sizeHints(unsized: 'auto'),
         'data-anim': animation,
         // In the editor's draft it stays on its slide, as on the canvas
         // (`_autoPlay` is off while editing): a text being written does not

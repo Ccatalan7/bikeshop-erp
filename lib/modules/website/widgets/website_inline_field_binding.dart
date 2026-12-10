@@ -1,11 +1,15 @@
+import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
+import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 
 import '../models/website_action.dart';
 import '../models/website_block_capabilities.dart';
 import '../models/website_block_definition.dart';
 import '../models/website_block_geometry.dart';
 import '../models/website_block_registry.dart';
+import '../models/website_block_surface_style.dart';
 import '../models/website_block_type.dart';
+import '../models/website_page_composition.dart';
 import '../models/website_responsive_authoring.dart';
 import '../models/website_responsive_projection.dart';
 import '../providers/website_edit_mode_provider.dart';
@@ -350,6 +354,11 @@ class WebsiteInlineFieldBinding {
   }
 
   /// The heights the block's handle may set, by its type.
+  ///
+  /// A minimum's top is well past any content (2026-12-10): at 800 (900 for
+  /// products) a block whose content was taller —a product grid of 1.667 px,
+  /// a gallery of 1.055, testimonials of 887 at 1.440— could not be made
+  /// taller at all, and its handle moved nothing.
   ({double min, double max}) get heightRange => (
         min: switch (blockType) {
           'hero' || 'carousel' => 200,
@@ -360,10 +369,8 @@ class WebsiteInlineFieldBinding {
           _ => 100,
         },
         max: switch (blockType) {
-          'hero' || 'carousel' => 1000,
-          'products' => 900,
-          'canvas' => 1600,
-          _ => 800,
+          'hero' || 'carousel' || 'canvas' => 1600,
+          _ => 3000,
         },
       );
 
@@ -387,6 +394,278 @@ class WebsiteInlineFieldBinding {
   bool commitHeight(WebsiteInlineManipulationLease lease, double? height) {
     final written = provider.commitInlineManipulation(lease, {
       WebsiteBlockMetaFields.blockHeight.key: height,
+    });
+    if (!written) provider.cancelInlineManipulation(lease);
+    return written;
+  }
+
+  /// The block's data as the draft holds it.
+  Map<String, dynamic> get _data {
+    final raw = provider.getBlock(blockId)?['block_data'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
+  /// The scope a write of [field] takes where the block is drawn: every
+  /// size, or only this one («Escribe en»).
+  WebsiteWriteScope? _scopeOf(WebsiteBlockFieldSchema field) {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (viewport == null) return null;
+    return provider.fieldWriteScope(
+      blockId: blockId,
+      propertyKey: field.key,
+      policy: field.responsivePolicy,
+      viewport: viewport,
+    );
+  }
+
+  /// The block's own height where it is drawn (`null`: its content's) and
+  /// the scope a drag of its handle writes; `null` for a block whose
+  /// content owns its height, or not drawn yet.
+  ({double? value, WebsiteWriteScope scope})? get heightState {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    final scope = _scopeOf(WebsiteBlockMetaFields.blockHeight);
+    if (heightBehavior == WebsitePageBlockHeightBehavior.intrinsic ||
+        viewport == null ||
+        scope == null) {
+      return null;
+    }
+    final layout = WebsiteResponsiveBlockProjection.projectMeta(
+      data: _data,
+      viewport: viewport,
+    );
+    final raw = layout[WebsiteBlockMetaFields.blockHeight.key];
+    final value = raw is num && raw.isFinite && raw > 0 ? raw.toDouble() : null;
+    return (value: value, scope: scope);
+  }
+
+  /// Whether the block has a padding that shows: every block but a canvas
+  /// and the footer, which have no surface (`WebsiteBlockSurfaceSpec`), the
+  /// route, whose map runs from edge to edge, and a gallery drawn as a
+  /// ribbon or a collage, bands of a height of their own. Measured
+  /// 2026-12-10: a padding there moved nothing, in the page or the store,
+  /// so neither the panel nor the page offers one.
+  bool get hasPadding {
+    final type = registeredType;
+    if (type == null ||
+        type == WebsiteBlockType.canvas ||
+        type == WebsiteBlockType.footer ||
+        type == WebsiteBlockType.route) {
+      return false;
+    }
+    if (type == WebsiteBlockType.gallery &&
+        (websiteGalleryIsRibbon(_data) || websiteGalleryIsCollage(_data))) {
+      return false;
+    }
+    return true;
+  }
+
+  /// One side of the block's padding where it is drawn, as the panel's
+  /// «Relleno» shows it: its value (the family's when the operator set
+  /// none), the family's own, whether the operator set it, and the scope a
+  /// write takes there; `null` for a block without padding or not drawn yet.
+  ({double value, double fallback, bool authored, WebsiteWriteScope scope})?
+      paddingState(WebsiteBlockFieldSchema side) {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    final type = registeredType;
+    final scope = _scopeOf(side);
+    if (!hasPadding || viewport == null || type == null || scope == null) {
+      return null;
+    }
+    final data = _data;
+    final surface = WebsiteBlockSurfaceStyle.resolve(
+      data: data,
+      viewport: viewport,
+    );
+    final defaults = WebsiteBlockSurfaceDefaults.paddingFor(
+      blockType: type,
+      viewport: viewport,
+      data: data,
+    );
+    final (resolved, fallback) = switch (side.key) {
+      'surfacePaddingTop' => (surface.paddingTop, defaults.top),
+      'surfacePaddingBottom' => (surface.paddingBottom, defaults.bottom),
+      'surfacePaddingLeft' => (surface.paddingLeft, defaults.left),
+      _ => (surface.paddingRight, defaults.right),
+    };
+    return (
+      value: resolved.value ?? fallback,
+      fallback: fallback,
+      authored: resolved.value != null,
+      scope: scope,
+    );
+  }
+
+  /// The padding sides of [fields] (top, bottom, or both at once), leased
+  /// now for one drag or one press, as the panel's «Relleno» leases them:
+  /// all in the first side's scope, a side written for every size going
+  /// into the block's style map (`style.paddingTop`), one for this size
+  /// into its override (`responsive.<size>.surfacePaddingTop`). `null` for
+  /// a block without padding, not drawn yet or not picked.
+  WebsiteInlineManipulationLease? beginPadding(
+    List<WebsiteBlockFieldSchema> fields,
+  ) {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (!hasPadding || viewport == null || fields.isEmpty) return null;
+    final first = _scopeOf(fields.first)!;
+    for (final field in fields.skip(1)) {
+      if (_scopeOf(field) == first) continue;
+      provider.setFieldWriteScope(
+        blockId: blockId,
+        propertyKey: field.key,
+        policy: field.responsivePolicy,
+        scope: first,
+        viewport: viewport,
+      );
+    }
+    final data = _data;
+    final properties = <String, WebsiteInlineManipulationProperty>{};
+    var needsBaseMap = false;
+    for (final field in fields) {
+      if (_scopeOf(field) == WebsiteWriteScope.shared) {
+        needsBaseMap = true;
+      } else {
+        properties[field.key] =
+            WebsiteInlineManipulationProperty.fromSchema(field);
+      }
+    }
+    if (needsBaseMap) {
+      final property = WebsiteInlineManipulationProperty(
+        canonicalKey: WebsiteBlockSurfaceFields.baseMapKey(data),
+        policy: WebsiteResponsivePropertyPolicy.sharedOnly,
+      );
+      properties[property.canonicalKey] = property;
+    }
+    final target = targetFor(null, properties.values.toList());
+    return target == null ? null : provider.beginInlineManipulation(target);
+  }
+
+  /// Writes the padding [values] with [lease], as one step of the history:
+  /// a side leased for every size into the block's style map (`null`
+  /// removes it: the family's own again), one for this size into its
+  /// override. `false` when the draft changed under it.
+  bool commitPadding(
+    WebsiteInlineManipulationLease lease,
+    Map<WebsiteBlockFieldSchema, double?> values,
+  ) {
+    final raw = lease.sourceBlock['block_data'];
+    final source =
+        raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    final shared = <WebsiteBlockFieldSchema, Object?>{};
+    final operation = <String, Object?>{};
+    for (final entry in values.entries) {
+      if (lease.writeScopes[entry.key.key] == WebsiteWriteScope.viewport) {
+        operation[entry.key.key] = entry.value;
+      } else {
+        shared[entry.key] = entry.value;
+      }
+    }
+    if (shared.isNotEmpty) {
+      operation[WebsiteBlockSurfaceFields.baseMapKey(source)] =
+          WebsiteBlockSurfaceFields.sharedMapWithValues(
+        data: source,
+        values: shared,
+      );
+    }
+    final written = provider.commitInlineManipulation(lease, operation);
+    if (!written) provider.cancelInlineManipulation(lease);
+    return written;
+  }
+
+  /// The padding sides of [fields] back one level, as one step of the
+  /// history: for every size, to the family's own (out of the style map);
+  /// for one size, to what every size has (its override cleared, as the
+  /// panel's «Restablecer» does, the scope going back to every size).
+  bool resetPadding(List<WebsiteBlockFieldSchema> fields) {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (!hasPadding || viewport == null || fields.isEmpty) return false;
+    final viewportScoped = viewport.supportsOverride &&
+        fields.any((field) => _scopeOf(field) == WebsiteWriteScope.viewport);
+    if (!viewportScoped) {
+      final lease = beginPadding(fields);
+      return lease != null &&
+          commitPadding(lease, {for (final field in fields) field: null});
+    }
+    final target = targetFor(null, [
+      WebsiteInlineManipulationProperty(
+        canonicalKey: WebsiteResponsiveDataCodec.containerKey,
+        policy: WebsiteResponsivePropertyPolicy.sharedOnly,
+      ),
+    ]);
+    final lease = captureLease(target);
+    if (lease == null) return false;
+    final raw = lease.sourceBlock['block_data'];
+    var next =
+        raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    for (final field in fields) {
+      next = WebsiteResponsiveDataCodec.clearOverride(
+        data: next,
+        propertyKey: field.key,
+        viewport: viewport,
+        policies: {field.key: field.responsivePolicy},
+      );
+    }
+    final result = provider.commitInlineMutation(lease, {
+      WebsiteResponsiveDataCodec.containerKey:
+          next[WebsiteResponsiveDataCodec.containerKey],
+    });
+    if (!result.accepted) return false;
+    for (final field in fields) {
+      provider.setFieldWriteScope(
+        blockId: blockId,
+        propertyKey: field.key,
+        policy: field.responsivePolicy,
+        scope: WebsiteWriteScope.shared,
+        viewport: viewport,
+      );
+    }
+    return true;
+  }
+
+  /// The space after the block where it is drawn, as the canvas's spacer
+  /// and the panel's «Espacio después» show it: its value (the theme's
+  /// [sectionSpacing] when the operator set none), the theme's, whether it
+  /// was set, and the scope a write takes there.
+  ({double value, double fallback, bool authored, WebsiteWriteScope scope})?
+      gapState({required double sectionSpacing}) {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    final scope = _scopeOf(WebsiteBlockMetaFields.spacingAfter);
+    if (viewport == null || scope == null) return null;
+    final layout = WebsiteResponsiveBlockProjection.projectMeta(
+      data: _data,
+      viewport: viewport,
+    );
+    final raw = layout[WebsiteBlockMetaFields.spacingAfter.key];
+    return (
+      value: WebsitePageComposition.resolveSpacingAfter(
+        raw,
+        sectionSpacing: sectionSpacing,
+      ),
+      fallback: WebsitePageComposition.resolveSectionSpacing(sectionSpacing),
+      authored: raw is num && raw.isFinite,
+      scope: scope,
+    );
+  }
+
+  /// The space after the block, leased now for one drag of its seam, as
+  /// the canvas's spacer leases it.
+  WebsiteInlineManipulationLease? beginGap() {
+    final target = targetFor(null, [
+      WebsiteInlineManipulationProperty.fromSchema(
+        WebsiteBlockMetaFields.spacingAfter,
+      ),
+    ]);
+    return target == null ? null : provider.beginInlineManipulation(target);
+  }
+
+  /// Writes the space after the block ([gap], within the canvas's bounds;
+  /// `null`: the theme's again) with [lease], as one step of the history;
+  /// `false` when the draft changed under it.
+  bool commitGap(WebsiteInlineManipulationLease lease, double? gap) {
+    final written = provider.commitInlineManipulation(lease, {
+      WebsiteBlockMetaFields.spacingAfter.key: gap?.clamp(
+        WebsitePageComposition.minimumSpacing,
+        WebsitePageComposition.maximumSpacing,
+      ),
     });
     if (!written) provider.cancelInlineManipulation(lease);
     return written;

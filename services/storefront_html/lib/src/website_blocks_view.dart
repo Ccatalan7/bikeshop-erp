@@ -71,6 +71,27 @@ class BlockRenderContext {
   /// they draw ([editText]).
   final bool draft;
 
+  /// What changes in a family's own element when its block gets a height,
+  /// said in the editor's draft so a drag of the block's edge draws it at
+  /// once as this server will (owner, 2026-12-10: «los cambios igual deben
+  /// verse inline en el momento»): the classes it takes ([sized]), the ones
+  /// it has only without a height ([unsized]), and whether it takes the
+  /// height itself ([height]). A [padded] class is the one it takes once a
+  /// padding is set. Nothing outside the draft.
+  Map<String, String> sizeHints({
+    String? sized,
+    String? unsized,
+    bool height = false,
+    String? padded,
+  }) => {
+    if (draft) ...{
+      'data-vb-sized': ?sized,
+      'data-vb-unsized': ?unsized,
+      if (height) 'data-vb-sized-height': '',
+      'data-vb-padded': ?padded,
+    },
+  };
+
   /// The moment the page is drawn at ([PageContext.now]): what a slide's
   /// dates are read against (R-42).
   final DateTime now;
@@ -191,6 +212,13 @@ Component composedBlock(
   final fit = exact != null && composed.block.type == WebsiteBlockType.carousel
       ? carouselHeightDesignWidths(composed.data)
       : null;
+  // One without a height yet says, in the editor's draft, the design widths
+  // it takes with its first one: a drag of its edge draws it as this server
+  // will (`data-vb-fit`).
+  final fitOnceSized =
+      draft && exact == null && composed.block.type == WebsiteBlockType.carousel
+      ? carouselHeightDesignWidths(composed.data)
+      : null;
   final style = [
     if (composed.gapAfter > 0) '--gap:${_px(composed.gapAfter)}',
     if (exact != null && fit != null) ...[
@@ -224,6 +252,12 @@ Component composedBlock(
             DraftHidden.everywhere => '',
           },
       if (draft) 'data-hidden-label': ?composed.hiddenLabel,
+      if (draft && surface.padsWrapper) 'data-pad': 'wrap',
+      if (fitOnceSized != null)
+        'data-vb-fit': [
+          for (final MapEntry(:key, :value) in fitOnceSized.entries)
+            '--ch$key:${_num(value)}',
+        ].join(';'),
       if (composed.bands case final bands?) 'data-bands': bands.join(' '),
       if (style.isNotEmpty) 'style': style.join(';'),
     },
@@ -639,6 +673,10 @@ class _HeroBlock extends StatelessComponent {
       attributes: {
         if (configuredHeight != null && configuredHeight > 0)
           'style': 'height:${_px(configuredHeight)}',
+        ...context.sizeHints(
+          unsized: data['isFullScreen'] == true ? 'screen' : 'auto',
+          height: true,
+        ),
       },
       [
         if (image != null && image.trim().isNotEmpty)

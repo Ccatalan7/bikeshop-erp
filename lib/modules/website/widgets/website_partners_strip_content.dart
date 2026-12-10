@@ -21,6 +21,7 @@ class WebsitePartnersStripContent extends StatelessWidget {
     this.bodyFont,
     this.presenters,
     this.padding,
+    this.paddingOver,
     this.paintSurface = true,
     this.imageProviderBuilder,
   });
@@ -40,6 +41,10 @@ class WebsitePartnersStripContent extends StatelessWidget {
 
   /// The padding the operator set; `null` keeps the design's.
   final EdgeInsetsGeometry? padding;
+
+  /// The sides the operator set over the design's at the block's width
+  /// (`WebsiteSectionBand.paddingOver`).
+  final EdgeInsets Function(EdgeInsets design)? paddingOver;
   final bool paintSurface;
   final WebsiteSectionImageProviderBuilder? imageProviderBuilder;
 
@@ -72,10 +77,12 @@ class WebsitePartnersStripContent extends StatelessWidget {
             : MediaQuery.sizeOf(context).width;
         final phone =
             WebsiteSectionWidth.of(width) == WebsiteSectionWidth.phone;
+        final design = phone
+            ? const EdgeInsets.symmetric(vertical: 32, horizontal: 20)
+            : const EdgeInsets.symmetric(vertical: 44, horizontal: 32);
         final resolved = padding?.resolve(Directionality.of(context)) ??
-            (phone
-                ? const EdgeInsets.symmetric(vertical: 32, horizontal: 20)
-                : const EdgeInsets.symmetric(vertical: 44, horizontal: 32));
+            paddingOver?.call(design) ??
+            design;
         final labelWidget = label.trim().isEmpty
             ? null
             : websiteSectionSlot(

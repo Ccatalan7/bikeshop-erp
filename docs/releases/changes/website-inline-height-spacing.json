@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "id": "website-inline-height-spacing",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Alto y espacios, en vivo sobre la página",
+  "summary": "En la vista HTML del editor, el bloque elegido cambia su alto, su relleno y la separación con el de abajo arrastrando sobre la página, y lo que se ve mientras se arrastra es lo que queda; se guarda como desde el panel y se deshace en un paso.",
+  "items": [
+    "El borde de abajo cambia el alto con la medida a la vista y se pega al contenido, a la pantalla y a la foto; bajo el contenido queda en automático.",
+    "El relleno de arriba y de abajo y la separación se arrastran sobre la página; en las secciones, cambiar un lado ya no mueve el otro.",
+    "En el ERP web la vista HTML muestra la letra del sitio, «Ir a página» recibe el clic y el teclado, y la página no vuelve arriba al redibujarse."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/widgets/website_html_draft_view.dart",
+      "sha256": "706db082d63064152cdfd7cb29eab140694e57a38c2fcbda4a9d2675f62410bc"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_view.dart",
+      "sha256": "9cbbc684e19c2291e49fba90cc59643b16edb45c418ff86a9294ba3f4887b418"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_inline_field_binding.dart",
+      "sha256": "134d22a2a30bef3e496b80f5acabd7f261d699e1bb737e3c74850810e9cc997d"
+    },
+    {
+      "path": "lib/modules/website/services/website_html_draft_picks.dart",
+      "sha256": "cf4e6d68f643e208f8cde3efd8c1a8678b9ca51ca7764aa59a8e8dae4dfa2628"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/style_controls.dart",
+      "sha256": "3f1852e84ec53d05af19a0e774039c24d066b9858601eef3754961058366a05b"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart",
+      "sha256": "d60f9ea7a42fdae190a9f9595944e1512a44d585e7a9fdf4c138baf3b64fd92a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/block_surface.dart",
+      "sha256": "78c34c5815dc51655cab78fa85a6e83c69a8077d108aba7bb081b6573d0cc099"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_blocks_view.dart",
+      "sha256": "09decd44cab4050367bf7ff91e84ee5f2cb17f5e0b32f03e9039fa7350881ed8"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_section_frame.dart",
+      "sha256": "4b7215a68520ed4ebaed564485322f231a29233e0acdf03d0364ee8713a09dcb"
+    },
+    {
+      "path": "lib/shared/navigation/open_over_app_watch.dart",
+      "sha256": "9a7b7f320181392ac71228ce244e450b074ab6972bd112ccfb8ecb4eed6169ba"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "cc8f26d0e5d930c2ca3064f16cd0d78af62b3642df685f77b23f55d4346d4c65"
+    },
+    {
+      "path": "firebase.json",
+      "sha256": "8c2352df0e2c0ffd2cadf84bdb082d7b19d82d93fb66afbd5b264d66a183b54a"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "536690cb32d144c12286eb9110f1f16533688806825738d544af2915378a705a"
+    },
+    {
+      "path": "lib/modules/website/models/website_block_surface_style.dart",
+      "sha256": "522b8efb33c791080f4be24a3ac8e8079a9ad85918870517027eeeae312bfbfd"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "cff0e6165011a07b4d6da988e4046a67320243016d0bb908e0779fd393aaeff7"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_faq_block_content.dart",
+      "sha256": "95f003ad06d1364fe07a7eee4599a369f7e34e4951d0f77235d522074416be03"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_gallery_block_content.dart",
+      "sha256": "091fac81fa2fddef6fb53d439aa2117429b898f5d2c53b98029f538aed903fd1"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_partners_strip_content.dart",
+      "sha256": "d1744b304c2fb436c905bab5c76bdc2e6fcdc050f01136f8b888282f131a2fb4"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_pricing_block_content.dart",
+      "sha256": "a91b24b85d8a8b1ac48ccd3cf50d3be8a629c72eb13dc684b9391fd3187cc0a8"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_services_block_content.dart",
+      "sha256": "1759b286c6e20ee304df47ebebacb14d92e4e8732f427308b78ffcfad27122fe"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_stats_block_content.dart",
+      "sha256": "a14efe1bc4259bb772bd69a1b42dabcc4d462f2e68233c792eda83c1427ec96a"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_team_block_content.dart",
+      "sha256": "5849f6a4b5a5af2f5f51de91f00f99cc1c5ef03842ae70c4c52bdee75fadab94"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_testimonials_block_content.dart",
+      "sha256": "39bebedf2f31f70a31c0bb3defbff58dfe40081f4f8a9576e8aafb3ac036c4a4"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_carousel_view.dart",
+      "sha256": "0f355fd06fa9822536dd96d27c37fb04fc7a4484ecda7e446e95fab824086c0b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_section_blocks_view.dart",
+      "sha256": "cc1f32524ff1bdb018f26f7d7310b964469fd16128bc97f6d2e632b123debdbe"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_video_banner_view.dart",
+      "sha256": "5bfb27164e47ef93fa2117ce401b6cb3dfcc17fe010ce37cbe0124b3ac7aeb87"
+    }
+  ]
+}

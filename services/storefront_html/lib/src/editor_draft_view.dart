@@ -15,9 +15,9 @@ const _draftCss = '''
   border:1px dashed rgb(26 115 232 / .75);border-radius:2px}
 .vb-mark.vb-on{display:block}
 .vb-mark.vb-picked{border:2px solid #1a73e8}
-.vb-mark span{position:absolute;left:-2px;top:-22px;padding:2px 8px;border-radius:4px 4px 4px 0;
+.vb-mark>span{position:absolute;left:-2px;top:-22px;padding:2px 8px;border-radius:4px 4px 4px 0;
   background:#1a73e8;color:#fff;font:600 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-mark.vb-inside span{top:0;left:0;border-radius:0 0 4px 0}
+.vb-mark.vb-inside>span{top:0;left:0;border-radius:0 0 4px 0}
 .vb-mark.vb-has-bar>span{display:none}
 .vb-mark.vb-writing>span{display:block}
 .vb-mark.vb-writing .vb-bar{display:none}
@@ -46,7 +46,7 @@ const _draftCss = '''
 .cl.unpriced::after{content:"Sin precio: no se muestra";padding:0 6px;color:#fff;
   font:500 11px/14px system-ui,-apple-system,sans-serif;text-align:center}
 .vb-mark.vb-layer{border:2px solid #1a73e8;border-radius:0}
-.vb-mark.vb-layer span{display:none}
+.vb-mark.vb-layer>span{display:none}
 .vb-grip{position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;box-sizing:border-box;border-radius:3px;
   background:#fff;border:2px solid #1a73e8;pointer-events:auto;cursor:nwse-resize}
 .vb-rot{position:absolute;left:50%;top:-34px;width:22px;height:22px;margin-left:-11px;box-sizing:border-box;
@@ -60,7 +60,7 @@ const _draftCss = '''
 .vb-editing{outline:2px solid #1a73e8;outline-offset:3px;cursor:text;text-transform:none!important;
   -webkit-user-select:text;user-select:text;caret-color:currentColor}
 .vb-editing:focus{outline:2px solid #1a73e8}
-.vb-bar{position:absolute;right:8px;top:8px;display:flex;align-items:center;gap:2px;padding:2px 4px 2px 10px;
+.vb-bar{position:absolute;right:8px;top:8px;z-index:4;display:flex;align-items:center;gap:2px;padding:2px 4px 2px 10px;
   border-radius:10px;box-shadow:0 2px 6px rgb(0 0 0 / .3);pointer-events:auto;
   font:700 12px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
 .vb-bar{max-width:calc(100% - 16px);box-sizing:border-box}
@@ -79,17 +79,39 @@ const _draftCss = '''
 .vb-bar button{all:unset;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;cursor:pointer}
 .vb-bar button:hover,.vb-bar button:focus-visible{background:rgb(0 0 0 / .1)}
 .vb-bar svg{width:18px;height:18px;fill:currentColor}
-.vb-add{all:unset;position:absolute;left:50%;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;
-  height:26px;padding:0 12px 0 4px;border-radius:999px;box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:pointer;
-  font:600 11px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
+/* «+» on each seam of the picked block: a section added there. */
+.vb-add{all:unset;position:absolute;right:16px;top:0;transform:translateY(-50%);display:grid;place-items:center;
+  width:26px;height:26px;border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:pointer;
+  font:700 17px/1 system-ui,-apple-system,sans-serif;z-index:3}
 .vb-add.vb-after{top:100%}
-.vb-add i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font:700 14px/1 system-ui,sans-serif;font-style:normal}
-.vb-add:hover,.vb-add:focus-visible{filter:brightness(1.08);outline:2px solid rgb(255 255 255 / .6)}
+.vb-add:hover,.vb-add:focus-visible{filter:brightness(1.08);outline:2px solid rgb(255 255 255 / .7)}
 .vb-mark.vb-writing .vb-add{display:none}
-.vb-size{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:4px;height:24px;padding:0 10px;
-  border-radius:8px;box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:ns-resize;user-select:none;
-  font:700 11px/1 system-ui,-apple-system,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
-.vb-mark.vb-writing .vb-size{display:none}
+/* The picked block's handles: its height on its bottom edge, its top and
+   bottom padding striped, the space after it on its seam. */
+.vb-edge{position:absolute;left:0;right:0;bottom:-6px;height:12px;pointer-events:auto;cursor:ns-resize;z-index:2}
+.vb-edge::after{content:"";position:absolute;left:0;right:0;top:5px;height:2px;background:var(--vb-acc);opacity:0;transition:opacity .12s}
+.vb-edge:hover::after,.vb-sizing .vb-edge::after{opacity:1}
+.vb-chip{position:absolute;display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:8px;box-sizing:border-box;
+  box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:ns-resize;user-select:none;white-space:nowrap;
+  font:700 11px/1 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;z-index:3}
+.vb-chip small{font:600 10px/1 system-ui,-apple-system,sans-serif;opacity:.75}
+.vb-edge .vb-chip{left:50%;top:-6px;transform:translateX(-50%)}
+.vb-pad{position:absolute;left:0;right:0;pointer-events:auto;cursor:ns-resize;z-index:1;
+  background:repeating-linear-gradient(135deg,var(--vb-hatch) 0 2px,transparent 2px 9px)}
+.vb-pad .vb-chip,.vb-gap .vb-chip{left:12px;top:50%;transform:translateY(-50%);display:none}
+/* A band's value shows under the pointer or while it is held; the handle
+   held shows its value alone, and the block's bar steps aside. */
+.vb-pad:hover .vb-chip,.vb-gap:hover .vb-chip,.vb-pad.vb-on .vb-chip,.vb-gap.vb-on .vb-chip{display:flex}
+.vb-mark[data-held] .vb-pad:not(.vb-on) .vb-chip,.vb-mark[data-held] .vb-gap:not(.vb-on) .vb-chip,
+.vb-mark[data-held]:not([data-held="height"]) .vb-edge .vb-chip{display:none}
+.vb-mark.vb-dragging .vb-bar{visibility:hidden}
+.vb-mark:has(.vb-pad:hover,.vb-gap:hover):not([data-held="height"]) .vb-edge .vb-chip{display:none}
+.vb-gap{position:absolute;left:0;right:0;pointer-events:auto;cursor:ns-resize;z-index:1;
+  background:repeating-linear-gradient(45deg,var(--vb-hatch) 0 2px,transparent 2px 9px)}
+.vb-snap{position:fixed;z-index:2147483647;height:0;border-top:1px dashed;pointer-events:none;display:none}
+.vb-snap b{position:absolute;right:12px;top:-11px;padding:3px 8px;border-radius:6px;
+  font:700 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
+.vb-mark.vb-writing .vb-edge,.vb-mark.vb-writing .vb-pad,.vb-mark.vb-writing .vb-gap{display:none}
 .vb-fmt{position:absolute;display:none;align-items:center;gap:2px;padding:2px 4px;border-radius:10px;
   box-shadow:0 2px 6px rgb(0 0 0 / .3);pointer-events:auto;font:700 13px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
 .vb-mark.vb-writing .vb-fmt{display:flex}
@@ -100,9 +122,15 @@ const _draftCss = '''
 .vb-fmt output{min-width:28px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
 .vb-fmt i{width:1px;height:18px;margin:0 4px;background:currentColor;opacity:.3}
 .vb-sizing,.vb-sizing *{cursor:ns-resize!important;user-select:none!important}
-[data-vb-touch],.vb-grip,.vb-rot,.vb-size,.vb-bar b[data-grip]{touch-action:none}
+[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
 @media (pointer:coarse){
-.vb-grip::before,.vb-rot::before,.vb-size::before{content:"";position:absolute;inset:-14px}
+.vb-grip::before,.vb-rot::before,.vb-chip::before{content:"";position:absolute;inset:-12px}
+/* A finger's target is 48 px: the edge, the «+» and the chips. */
+.vb-edge{bottom:-24px;height:48px}.vb-edge::after{top:23px}
+.vb-edge .vb-chip{top:12px}
+.vb-add{width:40px;height:40px;font-size:22px}
+.vb-add::before{content:"";position:absolute;inset:-4px}
+.vb-chip{height:32px;padding:0 12px;font-size:12px}
 .vb-grip{width:18px;height:18px;right:-10px;bottom:-10px}
 .vb-rot{width:30px;height:30px;margin-left:-15px;top:-42px}
 .vb-rot::after{top:29px;height:12px}
@@ -138,7 +166,7 @@ const _draftScript = r'''
   // The bar of the picked block, as the canvas draws it (`BlockActionBar`):
   // the editor says which buttons apply and in which colours.
   function drawBar() {
-    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-size'), function (old) { old.remove(); });
+    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap'), function (old) { old.remove(); });
     pick.el.classList.remove('vb-has-bar');
     var b = meta && meta.bar;
     if (!b || !pick.target) return;
@@ -174,41 +202,74 @@ const _draftScript = r'''
     button('delete', 'Eliminar', 'remove', true);
     pick.el.appendChild(bar);
     pick.el.classList.add('vb-has-bar');
-    // The height handle, for a block whose height is authored.
-    if (meta.height) {
-      var size = document.createElement('div');
-      size.className = 'vb-size';
-      size.setAttribute('role', 'slider');
-      size.setAttribute('aria-label', 'Alto del bloque (doble clic: automático)');
-      size.title = 'Arrastra para cambiar el alto; doble clic lo vuelve automático';
-      size.style.background = meta.fill || '#d3e3fd';
-      size.style.color = meta.onFill || '#041e49';
-      size.textContent = '↕ ' + Math.round(pick.target.getBoundingClientRect().height) + ' px';
-      size.addEventListener('pointerdown', startSizing);
-      size.addEventListener('dblclick', function (event) {
-        event.preventDefault();
-        var id = pick.target && pick.target.getAttribute('data-block-id');
-        if (id) send('vbDraftHeight', [id, 'reset', null], { type: 'vb-draft-height', id: id, phase: 'reset' });
-      });
-      pick.el.appendChild(size);
-    }
-    // «Agregar aquí» on the block's two seams, as the canvas's markers.
+    drawHandles();
+    // «+» on the block's two seams, as the canvas's markers.
     ['before', 'after'].forEach(function (side) {
       var add = document.createElement('button');
+      var label = side === 'before' ? 'Agregar una sección arriba' : 'Agregar una sección abajo';
       add.type = 'button';
       add.className = 'vb-add vb-' + side;
       add.setAttribute('data-action', 'insert-' + side);
-      add.setAttribute('aria-label', side === 'before' ? 'Agregar una sección arriba' : 'Agregar una sección abajo');
+      add.setAttribute('aria-label', label);
+      add.title = label;
       add.style.background = meta.accent || '#0b57d0';
       add.style.color = meta.onAccent || '#fff';
-      var plus = document.createElement('i');
-      plus.textContent = '+';
-      plus.style.background = meta.onAccent || '#fff';
-      plus.style.color = meta.accent || '#0b57d0';
-      add.appendChild(plus);
-      add.appendChild(document.createTextNode('Agregar aquí'));
+      add.textContent = '+';
       pick.el.appendChild(add);
     });
+  }
+  // The picked block's handles (`info.height`, `info.padding`, `info.gap`
+  // of vbDraftPicked): its height on its bottom edge, its top and bottom
+  // padding striped, the space after it on its seam below. Each says what
+  // it holds and where a drag writes («Común», or only this size).
+  function drawHandles() {
+    var accent = meta.accent || 'rgb(11 87 208 / 1)';
+    var rgb = /rgb\((\d+) (\d+) (\d+)/.exec(accent);
+    pick.el.style.setProperty('--vb-acc', accent);
+    pick.el.style.setProperty('--vb-hatch', rgb ? 'rgb(' + rgb[1] + ' ' + rgb[2] + ' ' + rgb[3] + ' / .3)' : 'rgb(11 87 208 / .3)');
+    function chip() {
+      var c = document.createElement('span');
+      c.className = 'vb-chip';
+      c.style.background = meta.fill || '#d3e3fd';
+      c.style.color = meta.onFill || '#041e49';
+      return c;
+    }
+    function handle(cls, label, title, kind, side) {
+      var el = document.createElement('div');
+      el.className = cls;
+      el.setAttribute('role', 'slider');
+      el.setAttribute('aria-label', label);
+      el.title = title;
+      if (side) el.setAttribute('data-side', side);
+      el.appendChild(chip());
+      el.addEventListener('pointerdown', function (event) { startDrag(event, kind, side); });
+      el.addEventListener('dblclick', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        resetDrag(kind, event.altKey && side ? 'both' : side);
+      });
+      pick.el.appendChild(el);
+    }
+    var keys = /Mac|iP/.test(navigator.platform) ? '⌥' : 'Alt';
+    if (meta.padding) {
+      var back = meta.padding.only ? 'como en todos los tamaños' : 'el de por defecto';
+      handle('vb-pad', 'Relleno de arriba',
+        'Arrastra para cambiar el relleno de arriba. ' + keys + ': arriba y abajo juntos; Mayús: de a 1 px; doble clic: ' + back,
+        'padding', 'top');
+      handle('vb-pad', 'Relleno de abajo',
+        'Arrastra para cambiar el relleno de abajo. ' + keys + ': arriba y abajo juntos; Mayús: de a 1 px; doble clic: ' + back,
+        'padding', 'bottom');
+    }
+    if (meta.gap) {
+      handle('vb-gap', 'Separación con el bloque de abajo',
+        'Arrastra para cambiar la separación con el bloque de abajo; Mayús: de a 1 px; doble clic: la del tema',
+        'gap', null);
+    }
+    if (meta.height) {
+      handle('vb-edge', 'Alto del bloque',
+        'Arrastra para cambiar el alto. Mayús: sin imanes; Esc: como estaba; doble clic: automático',
+        'height', null);
+    }
   }
   var meta = null;
   function tell(id) {
@@ -290,11 +351,12 @@ const _draftScript = r'''
       tools.style.top = y + 'px';
       tools.style.left = Math.max(4, Math.min(t.left - r.left, r.width - tools.offsetWidth - 4)) + 'px';
     }
+    if (m === pick) layoutHandles(r);
     var bar = m.el.querySelector('.vb-bar');
     if (bar) {
       // In sight while the block is: below the header that stays on top
       // (sticky, or fixed over the home's first block), inside the block,
-      // and under the «Agregar aquí» of its upper seam.
+      // and under the «+» of its upper seam.
       var hidden = Math.max(0, cover() - r.top);
       var add = m.el.querySelector('.vb-add.vb-before');
       if (add) add.style.top = (hidden ? hidden + 18 : 0) + 'px';
@@ -745,79 +807,433 @@ const _draftScript = r'''
     slides[id] = event.detail;
     send('vbDraftSlide', [id, event.detail], { type: 'vb-draft-slide', id: id, index: event.detail });
   });
-  // Dragging the height handle: the block takes the height as it goes (the
-  // block and, when it sets its own, its first element), snapped to 10 px
-  // between the editor's bounds; the editor writes it when the drag ends
-  // (`vbDraftHeight` begin / commit / cancel) and the page puts the block
-  // back if the write is refused (`vbDraftSized(false)`).
+  // Dragging a handle of the picked block: the block takes the new height,
+  // padding or space as it goes (its own style: the height, `--sp-t` and
+  // `--sp-b` its family reads or its wrapper's padding, `--gap`), and the
+  // editor writes it once, when the drag ends (`vbDraftHeight`,
+  // `vbDraftPadding`, `vbDraftGap`: begin at the first step, then commit or
+  // cancel), as the panel writes the same fields. The page puts the block
+  // back if the write is refused (`vbDraftSized(false)`); Escape lets the
+  // drag go; a double click takes the value back (`reset`): the height to
+  // its content's, a padding to its default, the space to the theme's.
+  //
+  // What the page does while a drag goes is what the server draws for that
+  // value, so the block is seen as it will be (owner, 2026-12-10: «los
+  // cambios igual deben verse inline en el momento»): a minimum takes the
+  // server's `minh`, and a carousel that keeps its proportions under its
+  // design width (`.car-fit`) is dragged in its design's pixels (`--chh`),
+  // the value the panel shows and the editor writes.
+  //
+  // The height snaps to 10 px and to its magnets, within 8 px (Shift: none):
+  // the content (a block with a minimum height), the window under the header,
+  // the photo whole and, for a slide or a canvas, its design. A block with a
+  // minimum height stops at its content: under it the value is «Auto», never
+  // a height that does not show. A padding goes by 8 px (Shift: 1 px; ⌥ or
+  // Alt: both sides), the space by 4 px (Shift: 1 px).
   var sizing = null, sized = null;
-  function heightMessage(id, phase, value) {
-    send('vbDraftHeight', [id, phase, value === undefined ? null : value],
-      { type: 'vb-draft-height', id: id, phase: phase, value: value });
+  var snapLine = document.createElement('div');
+  snapLine.className = 'vb-snap';
+  snapLine.appendChild(document.createElement('b'));
+  document.body.appendChild(snapLine);
+  function dragMessage(s, phase, value) {
+    var v = value === undefined ? null : value;
+    if (s.kind === 'height') {
+      send('vbDraftHeight', [s.id, phase, v], { type: 'vb-draft-height', id: s.id, phase: phase, value: v });
+    } else if (s.kind === 'padding') {
+      send('vbDraftPadding', [s.id, phase, s.side, v],
+        { type: 'vb-draft-padding', id: s.id, phase: phase, side: s.side, value: v });
+    } else {
+      send('vbDraftGap', [s.id, phase, v], { type: 'vb-draft-gap', id: s.id, phase: phase, value: v });
+    }
   }
   function restoreSize(s) {
     if (!s) return;
-    if (s.style === null) s.el.removeAttribute('style'); else s.el.setAttribute('style', s.style);
-    if (s.child) {
-      if (s.childStyle === null) s.child.removeAttribute('style'); else s.child.setAttribute('style', s.childStyle);
-    }
+    [[s.el, s.style], [s.child, s.childStyle], [s.srf, s.srfStyle]].forEach(function (pair) {
+      if (!pair[0]) return;
+      if (pair[1] === null) pair[0].removeAttribute('style'); else pair[0].setAttribute('style', pair[1]);
+    });
+    if (s.el && s.cls != null) s.el.setAttribute('class', s.cls);
+    (s.hinted || []).forEach(function (h) {
+      if (h.cls === null) h.el.removeAttribute('class'); else h.el.setAttribute('class', h.cls);
+      if (h.style === null) h.el.removeAttribute('style'); else h.el.setAttribute('style', h.style);
+    });
     soon();
   }
-  function startSizing(event) {
-    if (event.button !== 0 || !event.isPrimary || !pick.target || !meta || !meta.height || edit) return;
+  // The family's own elements as the server draws them with a height or
+  // without one, and once a padding is set (`BlockRenderContext.sizeHints`).
+  function hintsOf(el) {
+    return [].map.call(el.querySelectorAll('[data-vb-sized],[data-vb-unsized],[data-vb-sized-height],[data-vb-padded]'),
+      function (e) { return { el: e, cls: e.getAttribute('class'), style: e.getAttribute('style') }; });
+  }
+  function sizeHinted(s, sized, height) {
+    (s.hinted || []).forEach(function (h) {
+      var e = h.el, add = e.getAttribute('data-vb-sized'), drop = e.getAttribute('data-vb-unsized');
+      if (add) add.split(' ').forEach(function (c) { e.classList.toggle(c, sized); });
+      if (drop) drop.split(' ').forEach(function (c) { e.classList.toggle(c, !sized); });
+      if (e.hasAttribute('data-vb-sized-height')) e.style.height = sized ? height + 'px' : '';
+    });
+  }
+  // A slide show that goes with its composition takes the server's
+  // proportions (`car-fit`) with its first height: its design widths come
+  // with the draft (`data-vb-fit`), and the drag goes on in its design's
+  // pixels from where it is.
+  function startFit(s) {
+    var el = s.el;
+    el.classList.add('car-fit');
+    el.getAttribute('data-vb-fit').split(';').forEach(function (pair) {
+      var at = pair.indexOf(':');
+      if (at > 0) el.style.setProperty(pair.slice(0, at), pair.slice(at + 1));
+    });
+    el.style.setProperty('--chh', '1000');
+    var k = el.getBoundingClientRect().height / 1000;
+    if (!(k > 0)) return;
+    s.fit = true;
+    s.scale = k;
+    s.from = Math.round(s.from / k);
+    s.to = s.from;
+    el.style.setProperty('--chh', String(s.from));
+    s.magnets = heightMagnets(s);
+  }
+  // A block with a minimum height, as tall as its content: measured with
+  // its minimum taken off for an instant.
+  function naturalHeight(el) {
+    var was = el.style.minHeight;
+    el.style.minHeight = '0px';
+    var h = el.getBoundingClientRect().height;
+    el.style.minHeight = was;
+    return h;
+  }
+  // The height at which the block's photo shows whole: its widest image,
+  // when it spans most of the block.
+  function photoHeight(el) {
+    var width = el.getBoundingClientRect().width, best = null;
+    [].forEach.call(el.querySelectorAll('img'), function (img) {
+      if (!img.naturalWidth || !img.naturalHeight || !img.getClientRects().length) return;
+      var w = img.getBoundingClientRect().width;
+      if (w < width * 0.6 || (best && w <= best.w)) return;
+      best = { w: w, h: Math.round(width * img.naturalHeight / img.naturalWidth) };
+    });
+    return best ? best.h : null;
+  }
+  // In the drag's units: the page's pixels over the design's (`s.scale`).
+  function heightMagnets(s) {
+    var list = [], k = s.scale || 1;
+    if (s.natural != null) list.push({ label: 'Contenido', at: Math.round(s.natural) });
+    var screen = Math.round((innerHeight - cover()) / k);
+    if (screen > 0) list.push({ label: 'Pantalla', at: screen });
+    var photo = photoHeight(s.el);
+    if (photo) list.push({ label: 'Foto', at: Math.round(photo / k) });
+    if (meta.height.design && s.was) list.push({ label: 'Diseño', at: Math.round(s.was) });
+    return list;
+  }
+  function startDrag(event, kind, side) {
+    if (event.button !== 0 || !event.isPrimary || !pick.target || !meta || edit || sizing || moving) return;
+    if (!meta[kind]) return;
     event.preventDefault();
     event.stopPropagation();
-    var el = pick.target, child = el.firstElementChild;
-    sizing = {
-      id: el.getAttribute('data-block-id'), el: el,
-      child: child && child.style.height ? child : null,
-      style: el.getAttribute('style'),
-      childStyle: child ? child.getAttribute('style') : null,
-      y: event.clientY, from: el.getBoundingClientRect().height, to: null
+    // The page takes the keys, as a click in it does: Escape lets the drag
+    // go (where the editor holds them, it passes Escape on: `vbDraftKey`).
+    if (!document.hasFocus()) window.focus();
+    var el = pick.target, child = el.firstElementChild, srf = el.querySelector(':scope>.srf');
+    var s = {
+      kind: kind, side: side || null, id: el.getAttribute('data-block-id'), el: el,
+      child: kind === 'height' && child && child.style.height ? child : null, srf: srf,
+      style: el.getAttribute('style'), childStyle: child ? child.getAttribute('style') : null,
+      srfStyle: srf ? srf.getAttribute('style') : null, cls: el.getAttribute('class'), hinted: hintsOf(el),
+      y: event.clientY, begun: false, auto: false, hit: null, scale: 1, fit: false
     };
-    sizing.to = Math.round(sizing.from);
+    if (kind === 'height') {
+      s.from = Math.round(el.getBoundingClientRect().height);
+      s.exact = !!meta.height.exact;
+      s.was = meta.height.value;
+      if (s.exact && el.classList.contains('car-fit')) {
+        // Drawn at a share of its design height under its design width.
+        var design = parseFloat(getComputedStyle(el).getPropertyValue('--chh'));
+        var shown = el.getBoundingClientRect().height;
+        if (design > 0 && shown > 0) {
+          s.fit = true;
+          s.scale = shown / design;
+          s.from = Math.round(design);
+        }
+      }
+      s.natural = s.exact ? null : naturalHeight(el);
+      s.magnets = heightMagnets(s);
+    } else if (kind === 'padding') {
+      s.from = Math.round(meta.padding[side]);
+    } else {
+      s.from = Math.round(meta.gap.value);
+    }
+    s.to = s.from;
+    sizing = s;
     sized = null;
     document.documentElement.classList.add('vb-sizing');
+    soon();
+  }
+  // The block as the drag leaves it, in its own style.
+  function applySize(s) {
+    if (s.kind === 'height') {
+      sizeHinted(s, !s.auto, s.to);
+      if (s.fit) {
+        s.el.style.setProperty('--chh', String(s.to));
+      } else if (s.exact) {
+        s.el.style.height = s.to + 'px';
+        if (s.child) s.child.style.height = s.to + 'px';
+      } else {
+        s.el.style.minHeight = s.auto ? '0px' : s.to + 'px';
+        // As the server draws a minimum (`minh`): its content laid out in
+        // it, not left at its top.
+        if (s.auto) s.el.setAttribute('class', s.cls); else s.el.classList.add('minh');
+      }
+    } else if (s.kind === 'padding') {
+      (s.hinted || []).forEach(function (h) {
+        var cls = h.el.getAttribute('data-vb-padded');
+        if (cls) cls.split(' ').forEach(function (c) { h.el.classList.add(c); });
+      });
+      var wrap = s.el.getAttribute('data-pad') === 'wrap';
+      (s.side === 'both' ? ['top', 'bottom'] : [s.side]).forEach(function (side) {
+        if (wrap) (s.srf || s.el).style[side === 'top' ? 'paddingTop' : 'paddingBottom'] = s.to + 'px';
+        else s.el.style.setProperty(side === 'top' ? '--sp-t' : '--sp-b', s.to + 'px');
+      });
+    } else {
+      s.el.style.setProperty('--gap', s.to + 'px');
+    }
+  }
+  function showSnap(s) {
+    if (!s || !s.hit) { snapLine.style.display = 'none'; return; }
+    var r = s.el.getBoundingClientRect(), label = snapLine.firstChild;
+    snapLine.style.display = 'block';
+    snapLine.style.left = r.left + 'px';
+    snapLine.style.width = r.width + 'px';
+    snapLine.style.top = (r.top + s.hit.at * (s.scale || 1)) + 'px';
+    snapLine.style.borderColor = (meta && meta.accent) || '#0b57d0';
+    label.textContent = s.hit.label + ' · ' + Math.round(s.hit.at);
+    label.style.background = (meta && meta.accent) || '#0b57d0';
+    label.style.color = (meta && meta.onAccent) || '#fff';
   }
   document.addEventListener('pointermove', function (event) {
-    if (!sizing || !event.isPrimary) return;
+    var s = sizing;
+    if (!s || !event.isPrimary) return;
     event.preventDefault();
-    var h = sizing.from + event.clientY - sizing.y;
-    h = Math.max(meta.height.min, Math.min(meta.height.max, Math.round(h / 10) * 10));
-    if (h === sizing.to) return;
-    // The editor leases the height at the first step, not at a mere press
-    // (a double click asks for the automatic height instead).
-    if (!sizing.begun) { sizing.begun = true; heightMessage(sizing.id, 'begin'); }
-    sizing.to = h;
-    sizing.el.style[meta.height.exact ? 'height' : 'minHeight'] = h + 'px';
-    if (sizing.child) sizing.child.style.height = h + 'px';
-    var label = pick.el.querySelector('.vb-size');
-    if (label) label.textContent = '↕ ' + h + ' px';
+    var dy = event.clientY - s.y;
+    if (!s.begun) {
+      if (Math.abs(dy) < 3) return;
+      // Which padding moves is decided as the drag starts: ⌥ (Alt), both.
+      if (s.kind === 'padding' && event.altKey) s.side = 'both';
+      if (s.kind === 'height' && s.exact && !s.fit && s.el.hasAttribute('data-vb-fit')) startFit(s);
+      // The editor leases the value at the first step, not at a mere press
+      // (a double click asks for its default instead).
+      s.begun = true;
+      dragMessage(s, 'begin');
+    }
+    var v = s.from + dy / (s.scale || 1);
+    if (s.kind === 'height') {
+      var hit = null, reach = 8 / (s.scale || 1);
+      if (!event.shiftKey) {
+        s.magnets.forEach(function (m) {
+          var d = Math.abs(v - m.at);
+          if (d <= reach && (!hit || d < Math.abs(v - hit.at))) hit = m;
+        });
+      }
+      v = hit ? hit.at : Math.round(v / 10) * 10;
+      if (!s.exact && (v <= s.natural + 4 || s.natural >= meta.height.max)) {
+        s.auto = true;
+        v = Math.round(s.natural);
+        hit = { label: 'Contenido', at: v };
+      } else {
+        s.auto = false;
+        var low = s.exact ? meta.height.min : Math.max(meta.height.min, Math.ceil(s.natural));
+        v = Math.max(low, Math.min(meta.height.max, v));
+        if (hit && hit.at !== v) hit = null;
+      }
+      s.hit = hit;
+    } else {
+      var step = event.shiftKey ? 1 : s.kind === 'padding' ? 8 : 4;
+      var top = s.kind === 'padding' ? meta.padding.max || 240 : meta.gap.max || 200;
+      v = Math.max(0, Math.min(top, Math.round(v / step) * step));
+    }
+    if (v === s.to && s.begun && s.kind !== 'height') return;
+    s.to = v;
+    applySize(s);
+    showSnap(s);
     soon();
   }, true);
-  function endSizing() {
-    if (!sizing) return;
+  function endDrag() {
     var s = sizing;
+    if (!s) return;
     sizing = null;
-    if (s.begun) dragged = Date.now();
     document.documentElement.classList.remove('vb-sizing');
-    if (!s.begun) return;
-    if (s.to === Math.round(s.from)) { heightMessage(s.id, 'cancel'); restoreSize(s); return; }
+    showSnap(null);
+    if (!s.begun) { restoreSize(s); return; }
+    dragged = Date.now();
+    if (s.kind === 'height' && s.auto) {
+      // Down to its content the block is as tall as its content: «Auto».
+      dragMessage(s, 'cancel');
+      if (s.was == null) { restoreSize(s); return; }
+      sized = s;
+      dragMessage(s, 'reset');
+      return;
+    }
+    if (s.to === s.from) { dragMessage(s, 'cancel'); restoreSize(s); return; }
     sized = s;
-    heightMessage(s.id, 'commit', s.to);
+    dragMessage(s, 'commit', s.to);
   }
-  document.addEventListener('pointerup', endSizing, true);
-  document.addEventListener('pointercancel', endSizing, true);
+  document.addEventListener('pointerup', endDrag, true);
+  document.addEventListener('pointercancel', function () { letSizeGo(); }, true);
   // A release the page never sees (outside its frame) ends the drag too.
-  addEventListener('blur', endSizing);
+  addEventListener('blur', endDrag);
+  function letSizeGo() {
+    var s = sizing;
+    if (!s) return false;
+    sizing = null;
+    document.documentElement.classList.remove('vb-sizing');
+    showSnap(null);
+    if (s.begun) { dragged = Date.now(); dragMessage(s, 'cancel'); }
+    restoreSize(s);
+    return true;
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && sizing) {
+      event.preventDefault();
+      event.stopPropagation();
+      letSizeGo();
+    }
+  }, true);
+  // The double click's result is seen at once, as the server will draw it,
+  // where the page knows it (a value common to every size); the editor
+  // writes it (`reset`) and the page puts it back if that is refused.
+  function resetDrag(kind, side) {
+    if (!pick.target || !meta || !meta[kind] || edit || sizing) return;
+    var el = pick.target, child = el.firstElementChild, srf = el.querySelector(':scope>.srf');
+    var s = {
+      kind: kind, side: side || null, id: el.getAttribute('data-block-id'), el: el, reset: true,
+      child: kind === 'height' && child && child.style.height ? child : null, srf: srf,
+      style: el.getAttribute('style'), childStyle: child ? child.getAttribute('style') : null,
+      srfStyle: srf ? srf.getAttribute('style') : null, cls: el.getAttribute('class'), hinted: hintsOf(el)
+    };
+    if (!meta[kind].only) {
+      if (kind === 'height') {
+        el.style.removeProperty('height');
+        el.style.removeProperty('min-height');
+        if (s.child) s.child.style.removeProperty('height');
+        el.classList.remove('minh');
+        if (el.classList.contains('car-fit')) {
+          el.classList.remove('car-fit');
+          ['--chh', '--chm', '--cht', '--chd'].forEach(function (name) { el.style.removeProperty(name); });
+        }
+        sizeHinted(s, false, 0);
+      } else if (kind === 'padding') {
+        var wrap = el.getAttribute('data-pad') === 'wrap';
+        (s.side === 'both' ? ['top', 'bottom'] : [s.side]).forEach(function (one) {
+          if (wrap) (srf || el).style[one === 'top' ? 'paddingTop' : 'paddingBottom'] = '';
+          else el.style.removeProperty(one === 'top' ? '--sp-t' : '--sp-b');
+        });
+      } else {
+        el.style.setProperty('--gap', Math.round(meta.gap.default) + 'px');
+      }
+    }
+    s.was = JSON.parse(JSON.stringify(meta[kind]));
+    if (!meta[kind].only) keepSize(s);
+    sized = s;
+    dragMessage(s, 'reset');
+    soon();
+  }
+  // The values a written drag left until the page is drawn again.
+  function keepSize(s) {
+    if (!s || !meta) return;
+    if (s.reset) {
+      if (s.kind === 'height' && meta.height) meta.height.value = null;
+      if (s.kind === 'padding' && meta.padding) {
+        if (s.side !== 'bottom') meta.padding.top = meta.padding.topDefault;
+        if (s.side !== 'top') meta.padding.bottom = meta.padding.bottomDefault;
+      }
+      if (s.kind === 'gap' && meta.gap) meta.gap.value = meta.gap.default;
+      return;
+    }
+    if (s.kind === 'height' && meta.height) meta.height.value = s.auto ? null : s.to;
+    if (s.kind === 'padding' && meta.padding) {
+      if (s.side !== 'bottom') meta.padding.top = s.to;
+      if (s.side !== 'top') meta.padding.bottom = s.to;
+    }
+    if (s.kind === 'gap' && meta.gap) meta.gap.value = s.to;
+  }
   window.vbDraftSized = function (ok) {
-    if (ok) { sized = null; return; }
-    // Refused at the start (the block cannot be sized now) or at the end.
+    if (ok) { keepSize(sized); sized = null; soon(); return; }
+    // Refused at the start (the block cannot be changed now) or at the end.
     var s = sizing || sized;
-    if (sizing) { sizing = null; document.documentElement.classList.remove('vb-sizing'); }
+    if (sizing) { sizing = null; document.documentElement.classList.remove('vb-sizing'); showSnap(null); }
     sized = null;
+    if (s && s.reset && s.was && meta) meta[s.kind] = s.was;
     restoreSize(s);
   };
+  // What each handle says, where it is, as the block is now or as a drag
+  // leaves it.
+  function chipText(c, main, small) {
+    c.textContent = main;
+    if (!small) return;
+    var x = document.createElement('small');
+    x.textContent = small;
+    c.appendChild(x);
+  }
+  function layoutHandles(r) {
+    if (!meta) return;
+    var h = r.height, s = sizing || sized;
+    var live = function (kind) { return s && s.kind === kind && s.begun ? s : null; };
+    // The handle held (pressed, dragged or being written) and its band.
+    if (s) pick.el.setAttribute('data-held', s.kind); else pick.el.removeAttribute('data-held');
+    pick.el.classList.toggle('vb-dragging', !!(s && s.begun));
+    // A block thinner than its bands (a divider, 1 px) has them outside it,
+    // above and below, the space after it under them: on it they lay one
+    // over another and a press on the padding took the space.
+    var sizes = {};
+    [].forEach.call(pick.el.querySelectorAll('.vb-pad'), function (band) {
+      var side = band.getAttribute('data-side'), d = s && s.kind === 'padding' && !s.reset ? s : null;
+      var moving = !!(d && (d.side === side || d.side === 'both'));
+      sizes[side] = Math.max(8, Math.round(moving ? d.to : meta.padding[side]));
+    });
+    var thin = sizes.top != null && sizes.bottom != null && h < sizes.top + sizes.bottom;
+    [].forEach.call(pick.el.querySelectorAll('.vb-pad'), function (band) {
+      var side = band.getAttribute('data-side'), d = s && s.kind === 'padding' && !s.reset ? s : null;
+      var moving = !!(d && (d.side === side || d.side === 'both'));
+      var v = Math.round(moving ? d.to : meta.padding[side]);
+      var size = Math.max(8, v);
+      band.style.height = size + 'px';
+      band.style.top = (side === 'top' ? (thin ? -size : 0) : (thin ? h : h - size)) + 'px';
+      band.classList.toggle('vb-on', moving);
+      var def = Math.round(meta.padding[side + 'Default']);
+      chipText(band.firstChild, (side === 'top' ? 'Arriba ' : 'Abajo ') + v,
+        (v === def ? 'por defecto' : def + ' por defecto') + ' · ' + (meta.padding.only || 'Común'));
+    });
+    var gap = pick.el.querySelector('.vb-gap');
+    if (gap && meta.gap) {
+      var g = s && s.kind === 'gap' && !s.reset ? s : null, gv = Math.round(g ? g.to : meta.gap.value);
+      gap.classList.toggle('vb-on', !!g);
+      gap.style.top = (h + (thin ? sizes.bottom : 0)) + 'px';
+      gap.style.height = Math.max(8, gv) + 'px';
+      chipText(gap.firstChild, 'Separación · ' + gv,
+        (gv === Math.round(meta.gap.default) ? 'la del tema · ' : '') + (meta.gap.only || 'Común'));
+    }
+    var edge = pick.el.querySelector('.vb-edge');
+    if (edge && meta.height) {
+      var e = live('height'), only = meta.height.only;
+      if (e && e.auto) {
+        chipText(edge.firstChild, 'Auto · ' + Math.round(e.natural), 'contenido + relleno' + (only ? ' · ' + only : ''));
+      } else if (e) {
+        chipText(edge.firstChild, e.to + ' px', (e.exact
+          ? (e.was ? 'exacto · era ' + Math.round(e.was) : 'exacto')
+          : '+' + Math.round(e.to - e.natural) + ' sobre el contenido') + (only ? ' · ' + only : ''));
+      } else if (meta.height.value == null) {
+        chipText(edge.firstChild, 'Auto · ' + Math.round(h), only);
+      } else if (!meta.height.exact && Math.round(h) > Math.round(meta.height.value) + 1) {
+        // A minimum its content passes: the block is as tall as its content.
+        chipText(edge.firstChild, 'Auto · ' + Math.round(h),
+          'mínimo ' + Math.round(meta.height.value) + (only ? ' · ' + only : ''));
+      } else {
+        // The saved value, as the panel says it: a carousel drawn at a share
+        // of its design height says its design's.
+        chipText(edge.firstChild, Math.round(meta.height.exact ? meta.height.value : h) + ' px', only);
+      }
+    }
+  }
   // Moving the picked canvas layer (a press inside it and a drag) or
   // resizing it (its corner grip): the layer follows the pointer in the
   // canvas's own units (`--x`/`--y`/`--w`/`--h`) and lands as the canvas
@@ -924,6 +1340,8 @@ const _draftScript = r'''
   }
   document.addEventListener('pointerdown', function (event) {
     if (event.button !== 0 || !event.isPrimary || edit || sizing || shifting || !layerPick.target || !layerSel) return;
+    // A press on the picked block's own handles or bar is theirs.
+    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-add,.vb-bar')) return;
     var el = layerPick.target;
     var turn = !!(event.target.closest && event.target.closest('.vb-rot'));
     var grip = !turn && !!(event.target.closest && event.target.closest('.vb-grip'));
@@ -1149,7 +1567,7 @@ const _draftScript = r'''
   // The same keys when the editor holds the keyboard (macOS, where a press
   // in the page does not give it the keys).
   window.vbDraftKey = function (key, shift) {
-    if (key === 'Escape') letGo(); else nudge(key, !!shift);
+    if (key === 'Escape') { if (!letSizeGo()) letGo(); } else nudge(key, !!shift);
   };
   window.vbDraftLayered = function (ok) {
     if (ok) { shifted = null; return; }
@@ -1262,6 +1680,22 @@ const _draftScript = r'''
     refresh();
     return !!pick.target;
   };
+  // On the ERP on the web the editor cannot read this frame's place: the
+  // page tells it as it scrolls, and the next drawing of the same page
+  // opens there (R-51).
+  if (window.parent && window.parent !== window &&
+      !(window.flutter_inappwebview && window.flutter_inappwebview.callHandler)) {
+    var toldScroll = -1, tellingScroll = null;
+    addEventListener('scroll', function () {
+      clearTimeout(tellingScroll);
+      tellingScroll = setTimeout(function () {
+        var y = Math.max(0, Math.round(scrollY));
+        if (y === toldScroll) return;
+        toldScroll = y;
+        send('vbDraftScroll', [y], { type: 'vb-draft-scroll', y: y });
+      }, 120);
+    }, { passive: true });
+  }
   // In the ERP on the web the page is a frame of another origin, which the
   // editor cannot script: it says it is ready, and the editor calls these
   // functions as messages signed with the view's nonce, only from the page
