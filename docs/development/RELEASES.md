@@ -221,6 +221,16 @@ bash scripts/publish_macos_update.sh --prepared-state auto &
 node scripts/releases/publish_android_workflow.mjs --prepared-state auto &
 ```
 
+**Después de publicar, unas horas con uso real (2026-12-10).**
+- `gh run list --commit <sha>`: tienen que terminar en verde las ocho corridas.
+- Los `release.json` de la web del ERP y de vinabike.cl dicen el commit.
+- `just db-logs --since 5h --file scripts/db/log_queries/erp_failed_requests.sql`
+  muestra lo que el ERP pidió y la base rechazó. Con la 1.0.94 no dio ninguna
+  fila en 4.086 pedidos.
+- La versión que usa el Mac del taller se lee en
+  `workshop_command_attempts.app_version`. Le llega al día siguiente, no al
+  publicar.
+
 **`prepare_erp_update.sh` publica todo lo que hay en la carpeta (2026-11-06).**
 Hace `git add -A`, que también suma los archivos sin seguimiento, y empuja
 en la misma corrida, sin preguntar. Imprime la lista «Files to commit and

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "erp-failed-requests-log-query",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/log_queries/erp_failed_requests.sql",
+      "sha256": "61fa6ff4fe3216ffc5a6666acd1c4574a31c1018cb2fda96ffcb4aef57a5e0b8"
+    }
+  ]
+}
