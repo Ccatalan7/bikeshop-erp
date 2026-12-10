@@ -194,6 +194,13 @@ class BlockRenderContext {
   Map<String, String> get buttonLabel =>
       draft ? const {'data-vb-label': ''} : const {};
 
+  /// Marks, in the draft, the element whose width is the block's «Ancho
+  /// máximo» (`maxWidth`, drawn `width:min(Wpx,100%)` and centered): the
+  /// page puts a handle on each of its sides and shows a drag as this
+  /// server draws the value (stage 5, 2026-12-10). Nothing for a visitor.
+  Map<String, String> get editWidth =>
+      draft ? const {'data-vb-width': ''} : const {};
+
   /// For the editor's draft, which item of the block's list an element
   /// draws (`categories#2`: its list's canonical key and where the item is
   /// stored) and its name, so the operator moves, duplicates, deletes or
@@ -544,6 +551,7 @@ class _TextBlock extends StatelessComponent {
       href: context.linkOf(formatting),
       attributes: {
         ...context.editText(const ['text']),
+        ...context.editWidth,
         ...context.formatHint(
           family: family,
           weight: weight,

@@ -949,6 +949,42 @@ la escritura en `test/unit/website_html_draft_edit_test.dart` y
 real, dibujado por el servidor de la rama, en el anfitrión de
 `services/storefront_html/tool/draft_harness/`.
 
+### Etapa 5 (2026-12-10): el ancho de un texto
+
+En la misma rama, sobre la etapa 4 `[Repo 2026-12-10]`, como en el lienzo
+«Etapa 5 · ancho del texto». El Texto elegido marca sus dos lados y lleva
+una manija a media altura en cada uno. Se arrastran las dos a la vez y el
+texto sigue centrado: es su «Ancho máximo», el mismo campo del panel
+(`maxWidth`).
+
+- De 10 en 10 entre 200 y 1.200, con imanes en 640, 800 (el de siempre) y
+  1.000 a 12 px; Mayús los apaga.
+- Esc lo deja como estaba. Doble clic vuelve a 800 o, con «Sólo tablet», a
+  lo que tienen todos los tamaños.
+- Mientras se arrastra, el texto se angosta con `min(Wpx,100%)`, lo mismo
+  que dibuja el servidor. Los lados de antes quedan punteados con su valor
+  («800 · por defecto») y la cifra dice «640 px · era 800 · Común».
+- Más ancho que su columna, el texto se ve del ancho de la columna y la
+  cifra lo dice («Ancho · 800 · se ve 720» en una tablet de 768).
+- Bajo 600 px no hay manijas: el texto ya ocupa todo.
+- Se escribe una vez al soltar, un paso del historial, por la transacción
+  del panel (`WebsiteInlineFieldBinding.beginWidth`, `commitWidth`,
+  `resetWidth`).
+
+Con el mouse, una franja arriba a la derecha dice las teclas del arrastre;
+sale también con el alto, los rellenos y la separación.
+
+**Lo que se ve es lo que queda** `[Repo 2026-12-10]`: a 1.440 px, un
+párrafo de la guía de la cadena arrastrado a 640 quedó en vivo entre 400 y
+1.040 px, con 144 de alto. El servidor lo dibuja igual con `maxWidth` 640.
+
+**Medido** `[Prod 2026-12-10]`: los 27 Textos del sitio guardan
+`maxWidth` 800, como número, sin ancho propio por tamaño. Ninguno de los
+cuatro «Sobre nosotros» tiene foto, y sin foto es una sola columna: sus
+columnas no se construyeron. El ancho de las secciones (preguntas,
+características…) lo fija su diseño. Los dos se agregan cuando un bloque lo
+pida.
+
 ## Guardar
 
 - Un solo **«Guardar»** global (`WebsiteSaveCoordinator`) persiste todo; ningún
@@ -1153,6 +1189,17 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 
 ## Trampas
 
+- **Una clase de la página del editor choca con una de la tienda
+  (2026-12-10).** El banner de video usa `vb-img`, `vb-in`, `vb-media`,
+  `vb-ov`, `vb-s` y `vb-t`, el mismo prefijo de la página. La cifra del
+  ancho tomó `.vb-in` para ir adentro del texto, heredó
+  `flex-direction:column` del banner y en tablet se partía en dos líneas.
+  Antes de nombrar una clase: `grep -rhoE "\.vb-[a-z0-9-]+"
+  services/storefront_html/lib`.
+- **Un Texto sin `maxWidth` y el panel no dicen lo mismo (2026-12-10).** Los
+  dos dibujos lo hacen del ancho de su columna; el panel muestra 800, el
+  valor por defecto del esquema. Por eso el doble clic en sus lados escribe
+  800, no borra el campo, y la cifra dice «sin máximo» cuando no lo hay.
 - **Un fondo está debajo de su velo y de sus palabras (2026-12-10).** El
   clic en una portada cae en `.hero-in` o en el velo, nunca en la foto:
   la página busca la foto bajo el puntero (`elementsFromPoint`) cuando lo
@@ -1415,6 +1462,13 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   `websiteHtmlDraftItem` (`website_html_draft_view.dart`) sobre los comandos
   de `website_repeater_mutation.dart`, con `WebsiteRepeaterAddItem.after`
   para la nueva después de otra `[Repo 2026-12-10]`.
+- El ancho del Texto sobre la página (etapa 5): la marca `editWidth`
+  (`data-vb-width`) de `website_blocks_view.dart`; `widthState`,
+  `beginWidth`, `commitWidth` y `resetWidth` de
+  `website_inline_field_binding.dart`; el mensaje `vbDraftWidth`
+  (`WebsiteHtmlDraftWidth`, `website_html_draft_picks.dart`); y en el guion
+  de `editor_draft_view.dart`, `layoutWidth`, `widthMagnets` y la franja de
+  teclas `showKeys` `[Repo 2026-12-10]`.
 - Un diálogo de la app sobre la vista HTML web (R-50): `OpenOverAppWatch`
   (`lib/shared/navigation/open_over_app_watch.dart`), registrado en el
   `MaterialApp` de afuera (`lib/main.dart`); la letra en el marco (R-49): el

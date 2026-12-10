@@ -721,6 +721,118 @@ void main() {
     });
   });
 
+  group('the picked Text\'s width, from its sides in the page (stage 5)', () {
+    test(
+        'its sides are the panel\'s «Ancho máximo»: on its step and inside '
+        'its range, one step of the history; a double click gives 800 back',
+        () {
+      final provider =
+          _provider('text', {'text': 'Un párrafo', 'maxWidth': 800});
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'text');
+      final state = fields.widthState!;
+      expect(state.value, 800);
+      expect(state.base, 800);
+      expect(state.field.min, 200);
+      expect(state.field.max, 1200);
+      expect(state.field.step, 10);
+      expect(state.field.defaultValue, 800);
+      expect(state.scope, WebsiteWriteScope.shared);
+
+      expect(fields.commitWidth(fields.beginWidth()!, 637), isTrue);
+      expect(_data(provider)['maxWidth'], 640);
+      expect(fields.widthState!.value, 640);
+      expect(fields.commitWidth(fields.beginWidth()!, 1500), isTrue);
+      expect(_data(provider)['maxWidth'], 1200, reason: 'its range');
+
+      expect(fields.resetWidth(), isTrue);
+      expect(_data(provider)['maxWidth'], 800);
+      provider.undo();
+      expect(_data(provider)['maxWidth'], 1200);
+    });
+
+    test('a width stored as text, or none, is the one both renderers draw', () {
+      final written =
+          _provider('text', {'text': 'Una guía', 'maxWidth': ' 900 '});
+      addTearDown(written.dispose);
+      expect(_fields(written, 'text').widthState!.value, 900);
+      final wide = _provider('text', {'text': 'Una guía', 'maxWidth': 4000});
+      addTearDown(wide.dispose);
+      expect(_fields(wide, 'text').widthState!.value, 1200);
+      // None: the text as wide as its column, not the panel's 800.
+      final none = _provider('text', {'text': 'Una guía'});
+      addTearDown(none.dispose);
+      final state = _fields(none, 'text').widthState!;
+      expect(state.value, isNull);
+      expect(state.base, isNull);
+    });
+
+    test(
+        'with «Sólo tablet» the tablet gets its own width, and a double click '
+        'gives it what every size has', () {
+      final provider = _provider('text', {'text': 'Guía', 'maxWidth': 800})
+        ..setDevicePreviewMode(DevicePreviewMode.tablet)
+        ..reportRenderedBlockViewport('b1', WebsiteViewport.tablet);
+      addTearDown(provider.dispose);
+      provider.setFieldWriteScope(
+        blockId: 'b1',
+        propertyKey: 'maxWidth',
+        policy: WebsiteResponsivePropertyPolicy.responsiveOptional,
+        scope: WebsiteWriteScope.viewport,
+        viewport: WebsiteViewport.tablet,
+      );
+      final fields = _fields(provider, 'text');
+      expect(fields.widthState!.scope, WebsiteWriteScope.viewport);
+
+      expect(fields.commitWidth(fields.beginWidth()!, 600), isTrue);
+      expect(_data(provider)['maxWidth'], 800);
+      expect(fields.widthState!.value, 600);
+      expect(fields.widthState!.base, 800);
+
+      expect(fields.resetWidth(), isTrue);
+      expect(_data(provider)['maxWidth'], 800);
+      expect(fields.widthState!.value, 800);
+      expect(fields.widthState!.scope, WebsiteWriteScope.shared);
+    });
+
+    test('a block without one has no sides to drag', () {
+      final provider = _provider('hero', {'title': 'Portada'});
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'hero');
+      expect(fields.widthState, isNull);
+      expect(fields.beginWidth(), isNull);
+      expect(fields.resetWidth(), isFalse);
+    });
+
+    test('the page\'s messages for it', () {
+      expect(websiteHtmlDraftHandlerNames, contains('vbDraftWidth'));
+      final commit = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftWidth',
+        ['b1', 'commit', 640],
+      )! as WebsiteHtmlDraftWidth;
+      expect(commit.id, 'b1');
+      expect(commit.step, WebsiteHtmlDraftHeightStep.commit);
+      expect(commit.value, 640);
+      expect(
+        (WebsiteHtmlDraftMessage.fromPost(
+          {'type': 'vb-draft-width', 'id': 'b1', 'phase': 'reset'},
+        )! as WebsiteHtmlDraftWidth)
+            .step,
+        WebsiteHtmlDraftHeightStep.reset,
+      );
+      for (final value in [null, 0, -10, 6000, double.nan, '640']) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftWidth',
+            ['b1', 'commit', value],
+          ),
+          isNull,
+          reason: '$value',
+        );
+      }
+    });
+  });
+
   group('a button of the HTML view, written as the canvas writes it', () {
     test('the page names it by its fields and says where it is', () {
       final press = WebsiteHtmlDraftMessage.fromHandler('vbDraftButton', [

@@ -13,14 +13,14 @@
   "title": "Textos, botones, fotos y tarjetas sobre la página",
   "summary": "En la vista HTML del editor, textos, botones, fotos, el fondo del bloque y las tarjetas de cada lista se trabajan sobre la página y lo que se ve es lo que queda; el bloque elegido responde a las teclas de un editor y al clic derecho, y en el teléfono las barras van abajo.",
   "items": [
-    "Los textos toman estilos, colores, enlace y alineación del tema, y un botón se escribe sobre sí mismo con su destino, estilo y tamaño S, M o L.",
+    "Un texto toma estilos, colores, enlace y alineación del tema y se angosta o ensancha desde sus lados; un botón se escribe con su destino, estilo y tamaño.",
     "Una foto, también la de la portada y el carrusel, se reemplaza, se encuadra arrastrándola y se describe en su lugar; soltar un archivo encima la cambia.",
     "El bloque cambia su fondo, su capa y dónde van sus palabras desde su barra, y cada tarjeta de una lista se mueve, duplica o borra en su lugar."
   ],
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/editor_draft_view.dart",
-      "sha256": "ab98dc554b9e319e581031fae5e85cfa640cf32ac5c63215579378dd0139d7f8"
+      "sha256": "8ff4587ec25fdcad85119fb9ea2bd1d4cc161c831c3f80006db66bbe77fdcf9a"
     },
     {
       "path": "services/storefront_html/lib/src/editor_draft_formatting.dart",
@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/modules/website/widgets/website_html_draft_view.dart",
-      "sha256": "fc712f777045d39028dbf9c39809742353ec4b88ce0e98eb937acdd1e1bb66d4"
+      "sha256": "600591ca817a8904058dd005b1c538a51d04e1559b06e3d12a9849edac65fd83"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart",
@@ -44,7 +44,7 @@
     },
     {
       "path": "services/storefront_html/lib/src/website_blocks_view.dart",
-      "sha256": "dd9ce1c13b8a6708d525ff4dbf549a4027387b09496fe1b7697dac2042cfee16"
+      "sha256": "dac36f44fabe78e2879ed6d2520fe9bc46116cbfd448d042245d80bc843a9e46"
     },
     {
       "path": "services/storefront_html/lib/src/website_page_css.dart",
@@ -52,7 +52,7 @@
     },
     {
       "path": "lib/modules/website/services/website_html_draft_picks.dart",
-      "sha256": "9ac627d19d41f8fc8921c3b84927aabeaf153afb1ceb4317d1f69300a32f666c"
+      "sha256": "c211a54e150cc05d07e3e3891092fa9361783449ead0155ab7bdcc87b3621990"
     },
     {
       "path": "lib/modules/website/widgets/editable_block_renderer.dart",
@@ -112,7 +112,7 @@
     },
     {
       "path": "lib/modules/website/widgets/website_inline_field_binding.dart",
-      "sha256": "c570b2536e05ed6982d735973a2bb36011e51568f1894d4b9680d77278b11a31"
+      "sha256": "126f9f370fa40c5276c0e9dafa2e3af09fe3c5d70fd498c88444271ccef8ec61"
     },
     {
       "path": "lib/modules/website/widgets/website_link_value_editor.dart",

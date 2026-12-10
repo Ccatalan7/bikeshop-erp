@@ -143,6 +143,31 @@ const _draftCss = '''
 .vb-snap b{position:absolute;right:12px;top:-11px;padding:3px 8px;border-radius:6px;
   font:700 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
 .vb-mark.vb-writing .vb-edge,.vb-mark.vb-writing .vb-pad,.vb-mark.vb-writing .vb-gap{display:none}
+/* The Text's width (stage 5): its two sides marked, a pill on each at half
+   its height; while dragged, the sides it had, dashed and named. Under 600
+   px a text already spans the page: no handles. */
+.vb-wbox,.vb-wghost{position:absolute;box-sizing:border-box;pointer-events:none;z-index:1}
+.vb-wbox{border-left:1.5px dashed var(--vb-acc);border-right:1.5px dashed var(--vb-acc)}
+.vb-wbox.vb-on{border-left-style:solid;border-right-style:solid;background:color-mix(in srgb,var(--vb-acc) 5%,transparent)}
+.vb-wghost{display:none;border-left:1.5px dashed #8a95a3;border-right:1.5px dashed #8a95a3}
+.vb-wghost.vb-on{display:block}
+.vb-wghost b{position:absolute;left:100%;top:0;margin-left:8px;padding:3px 8px;border-radius:6px;background:#fff;
+  border:1px solid #8a95a3;color:#3f4b59;font:600 11px/1.2 system-ui,-apple-system,sans-serif;white-space:nowrap}
+.vb-wid{position:absolute;width:12px;height:48px;margin:-24px 0 0 -6px;border-radius:999px;box-sizing:border-box;
+  background:var(--vb-acc);box-shadow:0 0 0 2px #fff,0 2px 8px rgb(0 0 0 / .3);pointer-events:auto;cursor:ew-resize;z-index:3}
+.vb-wid::before{content:"";position:absolute;inset:-4px -8px}
+.vb-wid .vb-chip{left:22px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.vb-wid .vb-chip.vb-flip{left:auto;right:22px}
+.vb-wid[data-side="left"] .vb-chip{display:none}
+.vb-mark[data-held]:not([data-held="width"]) .vb-wid .vb-chip{display:none}
+.vb-mark.vb-writing .vb-wid,.vb-mark.vb-writing .vb-wbox,.vb-mark.vb-writing .vb-wghost{display:none}
+@media (max-width:599.98px){.vb-wid,.vb-wbox,.vb-wghost{display:none!important}}
+/* A handle dragged with a mouse shows its keys. */
+.vb-keys{position:fixed;right:16px;top:16px;z-index:2147483647;display:none;gap:14px;padding:7px 12px;border-radius:8px;
+  background:rgb(15 27 42 / .86);color:#fff;font:500 12px/1.2 system-ui,-apple-system,sans-serif;pointer-events:none;white-space:nowrap}
+.vb-keys.vb-on{display:flex}
+.vb-keys span{display:inline-flex;align-items:center;gap:6px}
+.vb-keys kbd{padding:1px 6px;border-radius:4px;border:1px solid #8a95a3;font:600 12px/1.2 system-ui,-apple-system,sans-serif}
 /* The text's toolbar, its menus and the button's card: the editor's own
    controls over the page, in the editor's colors (`paint`). */
 .vb-fmt,.vb-card,.vb-menu,.vb-path nav{background:var(--vb-s);color:var(--vb-on);border:1px solid var(--vb-line);
@@ -253,6 +278,7 @@ html.vb-room{padding-bottom:60px}
 .vb-tag{position:fixed;z-index:2147483646;display:none;padding:2px 7px;border-radius:4px;font-weight:600;
   font-size:11px;pointer-events:none;white-space:nowrap}
 .vb-sizing,.vb-sizing *{cursor:ns-resize!important;user-select:none!important}
+.vb-sizing.vb-sizing-x,.vb-sizing.vb-sizing-x *{cursor:ew-resize!important}
 /* A photo being worked: outlined; its framing dragged over it, the photo
    following the pointer; a file over it says it replaces it. */
 .vb-photo-on,.vb-photo-on img{outline:2px solid #1a73e8;outline-offset:-2px}
@@ -271,7 +297,7 @@ html.vb-room{padding-bottom:60px}
   background:transparent;color:inherit;font:500 14px/1.2 system-ui,-apple-system,sans-serif}
 .vb-input:focus{outline:2px solid var(--vb-acc,#0b57d0);outline-offset:1px}
 .vb-card.vb-up{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:68px;width:auto}
-[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
+[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
 @media (pointer:coarse){
 /* A finger's 48: the toolbar, its menus and the button's card. */
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button,.vb-menu>button,.vb-card button,.vb-seg button{min-height:48px}
@@ -284,6 +310,7 @@ html.vb-room{padding-bottom:60px}
 .vb-grip::before,.vb-rot::before,.vb-chip::before{content:"";position:absolute;inset:-12px}
 /* A finger's target is 48 px: the edge, the «+» and the chips. */
 .vb-edge{bottom:-24px;height:48px}.vb-edge::after{top:23px}
+.vb-wid{width:16px;height:56px;margin:-28px 0 0 -8px}.vb-wid::before{inset:-4px -16px}
 .vb-edge .vb-chip{top:12px}
 .vb-add{width:40px;height:40px;font-size:22px}
 .vb-add::before{content:"";position:absolute;inset:-4px}
@@ -323,7 +350,7 @@ const _draftScript = r'''
   // The bar of the picked block, as the canvas draws it (`BlockActionBar`):
   // the editor says which buttons apply and in which colours.
   function drawBar() {
-    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap,.vb-bmenu'), function (old) { old.remove(); });
+    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-wbox,.vb-wghost,.vb-bmenu'), function (old) { old.remove(); });
     pick.el.classList.remove('vb-has-bar');
     var b = meta && meta.bar;
     if (!b || !pick.target) return;
@@ -445,6 +472,37 @@ const _draftScript = r'''
         'Arrastra para cambiar el alto. Mayús: sin imanes; Esc: como estaba; doble clic: automático',
         'height', null);
     }
+    // The Text's sides (`info.width`), dragged together: the text stays
+    // centered, as the server draws its «Ancho máximo».
+    if (meta.width && widthOf(pick.target)) {
+      var box = document.createElement('div');
+      box.className = 'vb-wbox';
+      pick.el.appendChild(box);
+      var ghost = document.createElement('div');
+      ghost.className = 'vb-wghost';
+      ghost.appendChild(document.createElement('b'));
+      pick.el.appendChild(ghost);
+      var tip = 'Arrastra para cambiar el ancho; el texto sigue centrado. Mayús: sin imanes; Esc: como estaba; doble clic: ' +
+        widthBack();
+      handle('vb-wid', 'Ancho del texto, lado izquierdo', tip, 'width', 'left');
+      handle('vb-wid', 'Ancho del texto, lado derecho', tip, 'width', 'right');
+      [].forEach.call(pick.el.querySelectorAll('.vb-wid'), function (pill) {
+        pill.setAttribute('aria-valuemin', String(meta.width.min || 200));
+        pill.setAttribute('aria-valuemax', String(meta.width.max || 1200));
+      });
+    }
+  }
+  // The element whose width is the picked block's «Ancho máximo»
+  // (`data-vb-width`), where it shows.
+  function widthOf(el) {
+    var w = el && el.querySelector('[data-vb-width]');
+    return w && w.getClientRects().length ? w : null;
+  }
+  // What a double click on the Text's sides gives back: every size's width
+  // where this size has its own, the width a new Text takes otherwise.
+  function widthBack() {
+    if (meta.width.only) return 'como en todos los tamaños';
+    return meta.width['default'] == null ? 'sin máximo' : Math.round(meta.width['default']) + ' px';
   }
   var meta = null;
   function tell(id) {
@@ -1926,11 +1984,55 @@ const _draftScript = r'''
   // minimum height stops at its content: under it the value is «Auto», never
   // a height that does not show. A padding goes by 8 px (Shift: 1 px; ⌥ or
   // Alt: both sides), the space by 4 px (Shift: 1 px).
+  //
+  // A Text's sides (stage 5, 2026-12-10) move together, the text centered:
+  // its width goes by 10 px, the panel's step, within its range, pulled to
+  // 640, 800 and 1000 within 12 px (Shift: none), and is drawn as the server
+  // draws its «Ancho máximo», `min(Wpx,100%)` (`vbDraftWidth`). Wider than
+  // its column, the text shows at the column's width, and its value says so.
   var sizing = null, sized = null;
   var snapLine = document.createElement('div');
   snapLine.className = 'vb-snap';
   snapLine.appendChild(document.createElement('b'));
   document.body.appendChild(snapLine);
+  // A handle dragged with a mouse shows its keys, as the editor's canvas.
+  var keysStrip = document.createElement('div');
+  keysStrip.className = 'vb-keys';
+  keysStrip.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(keysStrip);
+  function showKeys(s) {
+    var list = s.kind === 'height' ? [['⇧', 'sin imanes'], ['Esc', 'como estaba'], ['Doble clic', 'automático']]
+      : s.kind === 'width' ? [['⇧', 'sin imanes'], ['Esc', 'como estaba'], ['Doble clic', widthBack()]]
+      : s.kind === 'padding' ? [['⇧', 'de a 1 px'], [MAC ? '⌥' : 'Alt', 'arriba y abajo'], ['Esc', 'como estaba'],
+        ['Doble clic', meta.padding.only ? 'como en todos los tamaños' : 'por defecto']]
+      : [['⇧', 'de a 1 px'], ['Esc', 'como estaba'], ['Doble clic', 'la del tema']];
+    keysStrip.textContent = '';
+    list.forEach(function (k) {
+      var item = document.createElement('span'), key = document.createElement('kbd');
+      key.textContent = k[0];
+      item.appendChild(key);
+      item.appendChild(document.createTextNode(k[1]));
+      keysStrip.appendChild(item);
+    });
+    keysStrip.classList.add('vb-on');
+  }
+  // The page as it is when no handle is held.
+  function unsize() {
+    document.documentElement.classList.remove('vb-sizing', 'vb-sizing-x');
+    showSnap(null);
+    keysStrip.classList.remove('vb-on');
+  }
+  // The widths a Text's sides are pulled to: 640, 800 and 1000, and the
+  // width a new Text takes, within the field's range.
+  function widthMagnets() {
+    var list = [640, 800, 1000], def = meta.width['default'];
+    if (def != null && list.indexOf(Math.round(def)) < 0) list.push(Math.round(def));
+    return list.filter(function (at) {
+      return at >= (meta.width.min || 200) && at <= (meta.width.max || 1200);
+    }).map(function (at) {
+      return { at: at, label: def != null && at === Math.round(def) ? 'por defecto' : '' };
+    });
+  }
   function dragMessage(s, phase, value) {
     var v = value === undefined ? null : value;
     if (s.kind === 'height') {
@@ -1938,13 +2040,15 @@ const _draftScript = r'''
     } else if (s.kind === 'padding') {
       send('vbDraftPadding', [s.id, phase, s.side, v],
         { type: 'vb-draft-padding', id: s.id, phase: phase, side: s.side, value: v });
+    } else if (s.kind === 'width') {
+      send('vbDraftWidth', [s.id, phase, v], { type: 'vb-draft-width', id: s.id, phase: phase, value: v });
     } else {
       send('vbDraftGap', [s.id, phase, v], { type: 'vb-draft-gap', id: s.id, phase: phase, value: v });
     }
   }
   function restoreSize(s) {
     if (!s) return;
-    [[s.el, s.style], [s.child, s.childStyle], [s.srf, s.srfStyle]].forEach(function (pair) {
+    [[s.el, s.style], [s.child, s.childStyle], [s.srf, s.srfStyle], [s.txt, s.txtStyle]].forEach(function (pair) {
       if (!pair[0]) return;
       if (pair[1] === null) pair[0].removeAttribute('style'); else pair[0].setAttribute('style', pair[1]);
     });
@@ -2025,6 +2129,8 @@ const _draftScript = r'''
   function startDrag(event, kind, side) {
     if (event.button !== 0 || !event.isPrimary || !pick.target || !meta || edit || sizing || moving) return;
     if (!meta[kind]) return;
+    var txt = kind === 'width' ? widthOf(pick.target) : null;
+    if (kind === 'width' && !txt) return;
     event.preventDefault();
     event.stopPropagation();
     // The page takes the keys, as a click in it does: Escape lets the drag
@@ -2036,7 +2142,8 @@ const _draftScript = r'''
       child: kind === 'height' && child && child.style.height ? child : null, srf: srf,
       style: el.getAttribute('style'), childStyle: child ? child.getAttribute('style') : null,
       srfStyle: srf ? srf.getAttribute('style') : null, cls: el.getAttribute('class'), hinted: hintsOf(el),
-      y: event.clientY, begun: false, auto: false, hit: null, scale: 1, fit: false
+      txt: txt, txtStyle: txt ? txt.getAttribute('style') : null, mouse: event.pointerType === 'mouse',
+      x: event.clientX, y: event.clientY, begun: false, auto: false, hit: null, scale: 1, fit: false
     };
     if (kind === 'height') {
       s.from = Math.round(el.getBoundingClientRect().height);
@@ -2056,6 +2163,14 @@ const _draftScript = r'''
       s.magnets = heightMagnets(s);
     } else if (kind === 'padding') {
       s.from = Math.round(meta.padding[side]);
+    } else if (kind === 'width') {
+      // From the width it shows: a value wider than its column shows at
+      // the column's.
+      var tr = txt.getBoundingClientRect();
+      s.from = Math.round(tr.width);
+      s.left0 = tr.left - el.getBoundingClientRect().left;
+      s.width0 = tr.width;
+      s.magnets = widthMagnets();
     } else {
       s.from = Math.round(meta.gap.value);
     }
@@ -2063,6 +2178,7 @@ const _draftScript = r'''
     sizing = s;
     sized = null;
     document.documentElement.classList.add('vb-sizing');
+    if (kind === 'width') document.documentElement.classList.add('vb-sizing-x');
     soon();
   }
   // The block as the drag leaves it, in its own style.
@@ -2090,12 +2206,16 @@ const _draftScript = r'''
         if (wrap) (s.srf || s.el).style[side === 'top' ? 'paddingTop' : 'paddingBottom'] = s.to + 'px';
         else s.el.style.setProperty(side === 'top' ? '--sp-t' : '--sp-b', s.to + 'px');
       });
+    } else if (s.kind === 'width') {
+      s.txt.style.width = 'min(' + s.to + 'px,100%)';
     } else {
       s.el.style.setProperty('--gap', s.to + 'px');
     }
   }
+  // The magnet a height drag is on, as a line across the block (a width
+  // says its own on its value).
   function showSnap(s) {
-    if (!s || !s.hit) { snapLine.style.display = 'none'; return; }
+    if (!s || !s.hit || s.kind === 'width') { snapLine.style.display = 'none'; return; }
     var r = s.el.getBoundingClientRect(), label = snapLine.firstChild;
     snapLine.style.display = 'block';
     snapLine.style.left = r.left + 'px';
@@ -2110,7 +2230,11 @@ const _draftScript = r'''
     var s = sizing;
     if (!s || !event.isPrimary) return;
     event.preventDefault();
-    var dy = event.clientY - s.y;
+    // A side of a Text moves out to the right on the right, to the left on
+    // the left.
+    var dy = s.kind === 'width'
+      ? (event.clientX - s.x) * (s.side === 'left' ? -1 : 1)
+      : event.clientY - s.y;
     if (!s.begun) {
       if (Math.abs(dy) < 3) return;
       // Which padding moves is decided as the drag starts: ⌥ (Alt), both.
@@ -2120,8 +2244,10 @@ const _draftScript = r'''
       // (a double click asks for its default instead).
       s.begun = true;
       dragMessage(s, 'begin');
+      if (s.mouse) showKeys(s);
     }
-    var v = s.from + dy / (s.scale || 1);
+    // Both sides move: the width changes twice what one does.
+    var v = s.kind === 'width' ? s.from + 2 * dy : s.from + dy / (s.scale || 1);
     if (s.kind === 'height') {
       var hit = null, reach = 8 / (s.scale || 1);
       if (!event.shiftKey) {
@@ -2142,6 +2268,17 @@ const _draftScript = r'''
         if (hit && hit.at !== v) hit = null;
       }
       s.hit = hit;
+    } else if (s.kind === 'width') {
+      var near = null;
+      if (!event.shiftKey) {
+        s.magnets.forEach(function (m) {
+          var d = Math.abs(v - m.at);
+          if (d <= 12 && (!near || d < Math.abs(v - near.at))) near = m;
+        });
+      }
+      v = near ? near.at : Math.round(v / 10) * 10;
+      v = Math.max(meta.width.min || 200, Math.min(meta.width.max || 1200, v));
+      s.hit = near && near.at === v ? near : null;
     } else {
       var step = event.shiftKey ? 1 : s.kind === 'padding' ? 8 : 4;
       var top = s.kind === 'padding' ? meta.padding.max || 240 : meta.gap.max || 200;
@@ -2157,8 +2294,7 @@ const _draftScript = r'''
     var s = sizing;
     if (!s) return;
     sizing = null;
-    document.documentElement.classList.remove('vb-sizing');
-    showSnap(null);
+    unsize();
     if (!s.begun) { restoreSize(s); return; }
     dragged = Date.now();
     if (s.kind === 'height' && s.auto) {
@@ -2181,8 +2317,7 @@ const _draftScript = r'''
     var s = sizing;
     if (!s) return false;
     sizing = null;
-    document.documentElement.classList.remove('vb-sizing');
-    showSnap(null);
+    unsize();
     if (s.begun) { dragged = Date.now(); dragMessage(s, 'cancel'); }
     restoreSize(s);
     return true;
@@ -2206,7 +2341,15 @@ const _draftScript = r'''
       style: el.getAttribute('style'), childStyle: child ? child.getAttribute('style') : null,
       srfStyle: srf ? srf.getAttribute('style') : null, cls: el.getAttribute('class'), hinted: hintsOf(el)
     };
-    if (!meta[kind].only) {
+    if (kind === 'width') {
+      // Every size's width where this size has its own (none: as wide as
+      // its column), the width a new Text takes otherwise.
+      s.txt = widthOf(el);
+      s.txtStyle = s.txt ? s.txt.getAttribute('style') : null;
+      var back = meta.width.only ? meta.width.base : meta.width['default'];
+      if (s.txt && back == null) s.txt.style.removeProperty('width');
+      else if (s.txt) s.txt.style.width = 'min(' + Math.round(back) + 'px,100%)';
+    } else if (!meta[kind].only) {
       if (kind === 'height') {
         el.style.removeProperty('height');
         el.style.removeProperty('min-height');
@@ -2243,6 +2386,9 @@ const _draftScript = r'''
         if (s.side !== 'top') meta.padding.bottom = meta.padding.bottomDefault;
       }
       if (s.kind === 'gap' && meta.gap) meta.gap.value = meta.gap.default;
+      if (s.kind === 'width' && meta.width) {
+        meta.width.value = meta.width.only ? meta.width.base : meta.width['default'];
+      }
       return;
     }
     if (s.kind === 'height' && meta.height) meta.height.value = s.auto ? null : s.to;
@@ -2251,12 +2397,13 @@ const _draftScript = r'''
       if (s.side !== 'top') meta.padding.bottom = s.to;
     }
     if (s.kind === 'gap' && meta.gap) meta.gap.value = s.to;
+    if (s.kind === 'width' && meta.width) meta.width.value = s.to;
   }
   window.vbDraftSized = function (ok) {
     if (ok) { keepSize(sized); sized = null; soon(); return; }
     // Refused at the start (the block cannot be changed now) or at the end.
     var s = sizing || sized;
-    if (sizing) { sizing = null; document.documentElement.classList.remove('vb-sizing'); showSnap(null); }
+    if (sizing) { sizing = null; unsize(); }
     sized = null;
     if (s && s.reset && s.was && meta) meta[s.kind] = s.was;
     restoreSize(s);
@@ -2329,6 +2476,57 @@ const _draftScript = r'''
         chipText(edge.firstChild, Math.round(meta.height.exact ? meta.height.value : h) + ' px', only);
       }
     }
+    layoutWidth(r, live('width'));
+  }
+  // The Text's sides where it is drawn now: its box, a pill on each side at
+  // half its height and, while dragged ([w]), the sides it had. The value
+  // says what the panel holds, and the width it shows where its column is
+  // narrower.
+  function layoutWidth(r, w) {
+    var box = pick.el.querySelector('.vb-wbox'), txt = box && widthOf(pick.target);
+    if (!box || !txt || !meta.width) return;
+    var t = txt.getBoundingClientRect(), left = t.left - r.left, top = t.top - r.top;
+    box.style.left = left + 'px';
+    box.style.top = (top - 6) + 'px';
+    box.style.width = t.width + 'px';
+    box.style.height = (t.height + 12) + 'px';
+    box.classList.toggle('vb-on', !!w);
+    var seen = Math.round(t.width), value = w ? w.to : meta.width.value;
+    [].forEach.call(pick.el.querySelectorAll('.vb-wid'), function (pill) {
+      pill.style.left = (pill.getAttribute('data-side') === 'left' ? left : left + t.width) + 'px';
+      pill.style.top = (top + t.height / 2) + 'px';
+      pill.setAttribute('aria-valuenow', String(Math.round(value == null ? seen : value)));
+    });
+    var ghost = pick.el.querySelector('.vb-wghost');
+    if (ghost) {
+      ghost.classList.toggle('vb-on', !!w && w.to !== w.from);
+      if (w) {
+        ghost.style.left = w.left0 + 'px';
+        ghost.style.top = (top - 6) + 'px';
+        ghost.style.width = w.width0 + 'px';
+        ghost.style.height = (t.height + 12) + 'px';
+        var def = meta.width['default'];
+        ghost.firstChild.textContent = w.from + (def != null && w.from === Math.round(def) ? ' · por defecto' : ' · antes');
+      }
+    }
+    var chip = pick.el.querySelector('.vb-wid[data-side="right"] .vb-chip');
+    if (!chip) return;
+    var only = meta.width.only, notes = [];
+    if (value != null && Math.round(value) > seen + 1) notes.push('se ve ' + seen);
+    if (w) {
+      if (w.hit && w.hit.label) notes.push(w.hit.label);
+      notes.push(meta.width.value == null ? 'era sin máximo' : 'era ' + Math.round(meta.width.value));
+      notes.push(only || 'Común');
+      chipText(chip, w.to + ' px', notes.join(' · '));
+    } else {
+      if (value == null) notes.push('sin máximo');
+      if (only) notes.push(only);
+      chipText(chip, 'Ancho · ' + (value == null ? seen : Math.round(value)), notes.join(' · '));
+    }
+    // Where the window has no room past the text, the value goes inside it.
+    // (Not `vb-in`: the store's video banner has that class.)
+    chip.classList.remove('vb-flip');
+    if (t.right + 22 + chip.offsetWidth > innerWidth - 8) chip.classList.add('vb-flip');
   }
   // Moving the picked canvas layer (a press inside it and a drag) or
   // resizing it (its corner grip): the layer follows the pointer in the
@@ -2437,7 +2635,7 @@ const _draftScript = r'''
   document.addEventListener('pointerdown', function (event) {
     if (event.button !== 0 || !event.isPrimary || edit || sizing || shifting || !layerPick.target || !layerSel) return;
     // A press on the picked block's own handles or bar is theirs.
-    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-add,.vb-bar,.vb-menu')) return;
+    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-add,.vb-bar,.vb-menu')) return;
     var el = layerPick.target;
     var turn = !!(event.target.closest && event.target.closest('.vb-rot'));
     var grip = !turn && !!(event.target.closest && event.target.closest('.vb-grip'));

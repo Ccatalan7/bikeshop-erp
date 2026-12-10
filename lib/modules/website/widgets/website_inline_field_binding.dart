@@ -801,6 +801,16 @@ class WebsiteInlineFieldBinding {
       return lease != null &&
           commitPadding(lease, {for (final field in fields) field: null});
     }
+    return _clearOverrides(fields, viewport);
+  }
+
+  /// [fields] of this size back to what every size has, as one step of the
+  /// history: their overrides cleared, as the panel's «Restablecer» does,
+  /// and the scope a write takes going back to every size.
+  bool _clearOverrides(
+    List<WebsiteBlockFieldSchema> fields,
+    WebsiteViewport viewport,
+  ) {
     final target = targetFor(null, [
       WebsiteInlineManipulationProperty(
         canonicalKey: WebsiteResponsiveDataCodec.containerKey,
@@ -885,6 +895,91 @@ class WebsiteInlineFieldBinding {
     });
     if (!written) provider.cancelInlineManipulation(lease);
     return written;
+  }
+
+  /// The field the Text's sides drag in the page: its «Ancho máximo».
+  static const _widthKey = 'maxWidth';
+
+  /// A width as both renderers draw it: a number (or its text) inside the
+  /// field's range; `null` for none, the text as wide as its column.
+  static double? _drawnWidth(WebsiteBlockFieldSchema field, Object? raw) {
+    final parsed = switch (raw) {
+      final num value => value.toDouble(),
+      final String value => double.tryParse(value.trim()),
+      _ => null,
+    };
+    if (parsed == null || !parsed.isFinite) return null;
+    return parsed
+        .clamp(
+          field.min?.toDouble() ?? parsed,
+          field.max?.toDouble() ?? parsed,
+        )
+        .toDouble();
+  }
+
+  /// The Text's «Ancho máximo» where it is drawn (stage 5, 2026-12-10): its
+  /// field (range, step, default), its value there and the one every size
+  /// has (`null`: none, the text as wide as its column, as both renderers
+  /// draw a block without one) and the scope a drag of its sides writes;
+  /// `null` for a block without one, or not drawn yet.
+  ({
+    WebsiteBlockFieldSchema field,
+    double? value,
+    double? base,
+    WebsiteWriteScope scope,
+  })? get widthState {
+    final state = fieldState(_widthKey);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (state == null || viewport == null) return null;
+    return (
+      field: state.field,
+      value: _drawnWidth(state.field, _value(null, state.field.key, viewport)),
+      base: _drawnWidth(state.field, _data[state.field.key]),
+      scope: state.scope,
+    );
+  }
+
+  /// The Text's width, leased now for one drag of its sides, as the panel's
+  /// «Ancho máximo» leases it; `null` for a block without one, not drawn
+  /// yet or not picked.
+  WebsiteInlineManipulationLease? beginWidth() {
+    final field = schemaFieldFor(null, const [_widthKey]);
+    if (field == null) return null;
+    final target = targetFor(null, [
+      WebsiteInlineManipulationProperty.fromSchema(field),
+    ]);
+    return target == null ? null : provider.beginInlineManipulation(target);
+  }
+
+  /// Writes [width] with [lease], as one step of the history: inside the
+  /// field's range and on its step, as the panel's control writes it;
+  /// `false` when the draft changed under it.
+  bool commitWidth(WebsiteInlineManipulationLease lease, double width) {
+    final field = schemaFieldFor(null, const [_widthKey]);
+    final written = field != null &&
+        width.isFinite &&
+        provider.commitInlineManipulation(lease, {
+          field.key: _snapped(field, width),
+        });
+    if (!written) provider.cancelInlineManipulation(lease);
+    return written;
+  }
+
+  /// The Text's width back one level, as one step of the history: for one
+  /// size, to what every size has (its override cleared); for every size,
+  /// to its default, the width a new Text takes (800).
+  bool resetWidth() {
+    final field = schemaFieldFor(null, const [_widthKey]);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (field == null || viewport == null) return false;
+    if (viewport.supportsOverride &&
+        _scopeOf(field) == WebsiteWriteScope.viewport) {
+      return _clearOverrides([field], viewport);
+    }
+    final fallback = _drawnWidth(field, field.defaultValue);
+    if (fallback == null) return false;
+    final lease = beginWidth();
+    return lease != null && commitWidth(lease, fallback);
   }
 
   /// Starts writing the text field of [keys] (of [item], for one in a list)

@@ -54,7 +54,7 @@ addEventListener('message', async (e) => {
   window.__msgs.push(d);
   if (d.type === 'vb-draft-ready') { frameWin = e.source; window.__ready = true; }
   // The editor writes a drag once and answers whether it did.
-  if (['vb-draft-height', 'vb-draft-padding', 'vb-draft-gap'].includes(d.type) &&
+  if (['vb-draft-height', 'vb-draft-padding', 'vb-draft-gap', 'vb-draft-width'].includes(d.type) &&
       (d.phase === 'commit' || d.phase === 'reset')) tell('vbDraftSized', [true]);
   // A text written where it is (`_edit` of website_html_draft_view.dart).
   if (d.type === 'vb-draft-edit') {
@@ -168,6 +168,12 @@ window.infoFor = (blocks, id, only) => {
     top: style.paddingTop ?? pads[0], bottom: style.paddingBottom ?? pads[1],
     topDefault: pads[0], bottomDefault: pads[1], max: 240, only: only || null };
   if (i < blocks.length - 1) info.gap = { value: d.spacingAfter ?? 64, default: 64, max: 200, only: only || null };
+  // A Text's sides (stage 5): its «Ancho máximo» (none: as wide as its
+  // column), as `WebsiteInlineFieldBinding.widthState` reads it.
+  if (t === 'text') {
+    const width = d.maxWidth == null || d.maxWidth === '' ? null : Math.min(1200, Math.max(200, +d.maxWidth));
+    info.width = { value: width, base: width, default: 800, min: 200, max: 1200, only: only || null };
+  }
   return info;
 };
 window.pick = async (id, only) => {

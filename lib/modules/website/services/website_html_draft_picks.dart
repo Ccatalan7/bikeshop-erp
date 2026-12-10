@@ -24,6 +24,7 @@ const websiteHtmlDraftHandlerNames = <String>[
   'vbDraftLayerDrag',
   'vbDraftPadding',
   'vbDraftGap',
+  'vbDraftWidth',
   'vbDraftScroll',
   'vbDraftItem',
   'vbDraftValue',
@@ -120,6 +121,12 @@ sealed class WebsiteHtmlDraftMessage {
         },
       'vbDraftGap' => {
           'type': 'vb-draft-gap',
+          'id': at(0),
+          'phase': at(1),
+          'value': at(2),
+        },
+      'vbDraftWidth' => {
+          'type': 'vb-draft-width',
           'id': at(0),
           'phase': at(1),
           'value': at(2),
@@ -627,6 +634,20 @@ sealed class WebsiteHtmlDraftMessage {
           return null;
         }
         return WebsiteHtmlDraftGap(id, step, value);
+      case 'vb-draft-width':
+        final step = _dragStep(data['phase']);
+        // The text's width, in CSS px: the binding keeps it inside the
+        // panel's range and on its step.
+        final value = switch (data['value']) {
+          final num value when value.isFinite && value > 0 && value <= 5000 =>
+            value.toDouble(),
+          _ => null,
+        };
+        if (id == null || step == null) return null;
+        if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftWidth(id, step, value);
       case 'vb-draft-scroll':
         return switch (data['y']) {
           final num y when y.isFinite && y >= 0 && y <= 1000000 =>
@@ -963,6 +984,17 @@ final class WebsiteHtmlDraftPadding extends WebsiteHtmlDraftMessage {
 /// the page (done at [value] CSS px), as the canvas's spacer writes it.
 final class WebsiteHtmlDraftGap extends WebsiteHtmlDraftMessage {
   const WebsiteHtmlDraftGap(this.id, this.step, [this.value]);
+
+  final String id;
+  final WebsiteHtmlDraftHeightStep step;
+  final double? value;
+}
+
+/// The operator dragging the picked Text's sides in the page, both at once
+/// (done at [value] CSS px), as the panel's «Ancho máximo» writes it (stage
+/// 5, 2026-12-10).
+final class WebsiteHtmlDraftWidth extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftWidth(this.id, this.step, [this.value]);
 
   final String id;
   final WebsiteHtmlDraftHeightStep step;

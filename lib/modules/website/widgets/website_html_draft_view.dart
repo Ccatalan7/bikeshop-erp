@@ -836,6 +836,20 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           'max': WebsitePageComposition.maximumSpacing,
           'only': only(gap.scope),
         },
+      // The Text's sides (stage 5, 2026-12-10): its «Ancho máximo» there
+      // and every size's (`null`: none), as the panel holds it.
+      if (fields.widthState case final width?)
+        'width': {
+          'value': width.value,
+          'base': width.base,
+          'default': switch (width.field.defaultValue) {
+            final num value => value.toDouble(),
+            _ => null,
+          },
+          'min': width.field.min,
+          'max': width.field.max,
+          'only': only(width.scope),
+        },
       // The canvas layer picked in the panel, marked in the page.
       if (_layerOf(provider, id) case final layer?)
         'layer': {'slide': layer.slide, 'id': layer.id},
@@ -903,6 +917,8 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         _padding(padding);
       case final WebsiteHtmlDraftGap gap:
         _gap(gap);
+      case final WebsiteHtmlDraftWidth width:
+        _width(width);
       case WebsiteHtmlDraftScroll(:final y):
         _webScroll = y;
       case WebsiteHtmlDraftMove(:final id, :final anchor, :final side):
@@ -1737,6 +1753,30 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         final lease = fields.beginGap();
         return lease != null && fields.commitGap(lease, null);
       },
+    );
+  }
+
+  /// The picked Text's sides dragged in the page, both at once, through the
+  /// panel's own field (`WebsiteInlineFieldBinding.beginWidth`): leased when
+  /// the drag starts, written once when it ends, as one step of the
+  /// history; a double click takes it back one level (`resetWidth`). The
+  /// page puts the text back as it was if the write is refused
+  /// (`vbDraftSized`).
+  void _width(WebsiteHtmlDraftWidth message) {
+    final provider = _provider;
+    final block = provider?.getBlock(message.id);
+    if (provider == null || block == null) return;
+    final fields = WebsiteInlineFieldBinding(
+      provider: provider,
+      blockId: message.id,
+      blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+    );
+    _drag(
+      message.id,
+      message.step,
+      begin: fields.beginWidth,
+      commit: (lease) => fields.commitWidth(lease, message.value!),
+      reset: fields.resetWidth,
     );
   }
 

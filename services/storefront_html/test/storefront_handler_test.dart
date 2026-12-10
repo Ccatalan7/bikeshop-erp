@@ -9609,7 +9609,7 @@ void main() {
           html,
           contains(
             '[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,'
-            '.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
+            '.vb-wid,.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
           ),
         );
         final preview = Platform.environment['DRAFT_PREVIEW_OUT'];
@@ -10038,6 +10038,66 @@ void main() {
       expect(visit, isNot(contains('data-vb-veil')));
       expect(visit, isNot(contains('class="hero-ov"')));
       expect(visit, isNot(contains('class="ct-ov"')));
+    });
+
+    test('a Text marks the element its width is drawn on, for its sides to '
+        'be dragged as the server draws them; a visitor sees only the '
+        'drawing', () async {
+      final blocks = [
+        {
+          'id': 't-1',
+          'block_type': 'text',
+          'block_data': {
+            'text': 'La cadena no se estira',
+            'preset': 'paragraph',
+            'maxWidth': 640,
+          },
+          'is_visible': true,
+          'order_index': 0,
+        },
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      expect(
+        RegExp(
+          r'<p class="[^"]*txt paragraph"[^>]*style="width:min\(640px,100%\)"'
+          r'[^>]*data-vb-width=""',
+        ).hasMatch(html),
+        isTrue,
+      );
+      // The page draws a drag as the server draws the value, and the editor
+      // hears it once, when it ends.
+      for (final part in [
+        "s.txt.style.width = 'min(' + s.to + 'px,100%)';",
+        "send('vbDraftWidth', [s.id, phase, v],",
+        "handle('vb-wid', 'Ancho del texto, lado derecho', tip, 'width', 'right');",
+        '@media (max-width:599.98px){.vb-wid,.vb-wbox,.vb-wghost{display:none!important}}',
+        "var list = [640, 800, 1000], def = meta.width['default'];",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+      // `vb-in` is the video banner's: the page's classes keep clear of it.
+      expect(html, isNot(contains("classList.add('vb-in')")));
+
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('width:min(640px,100%)'));
+      expect(visit, isNot(contains('data-vb-width')));
     });
 
     test('the home named by its row, as the editor names it', () async {
