@@ -1795,6 +1795,10 @@ Future<Response> _localAsset(String root, String relative) async {
     headers: {
       'content-type': type,
       'cache-control': 'public, max-age=31536000, immutable',
+      // As Firebase Hosting serves them (`firebase.json`, R-49): a font is
+      // asked with CORS, and the editor's draft on the web is a frame of
+      // another origin.
+      if (type.startsWith('font/')) 'access-control-allow-origin': '*',
     },
   );
 }

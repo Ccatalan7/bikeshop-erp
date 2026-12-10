@@ -295,6 +295,17 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   3. Copiar `user.name` y `user.email` de `.git/config`. Sin eso, el commit de
      versión `854dec90` salió a nombre de «Claudio Catalan» con el nombre del
      Mac como correo, en un repo público, y no se reescribe lo publicado.
+     **Volvió a pasar el 2026-12-10**, esta vez en el armado de la 1.0.94:
+     14 commits del clon con el correo del equipo y un merge con la ruta del
+     disco en el mensaje. Se atrapó antes del push y se rehízo en un clon
+     nuevo con la identidad del repo: merges con `-m` y
+     `git cherry-pick -n` más `git commit -C <commit> --reset-author`. Se
+     comprobó que el árbol quedara idéntico al de antes más lo que avanzó
+     `main`, y la suite no hubo que repetirla. Costó ~25 minutos. Desde ese día
+     `prepare_erp_update.sh` corre `check_public_history.sh` sobre lo que va a
+     empujar: se niega con un autor o committer sin la identidad del repo, o con
+     una ruta del disco en un mensaje. El paso se hace al clonar, porque la
+     guardia avisa recién al final.
   4. El enlace `.fvm/flutter_sdk` y `supabase/.temp/`: la revisión de
      funciones contra producción usa `scripts/db/query.sh`.
   5. `flutter pub get --offline`, la suite completa, `prepare_erp_update.sh`,
@@ -624,6 +635,26 @@ fundir; se pasó el del catálogo a «General», que su evidencia
 al fallar (`version-<x>.json` y `pubspec.yaml`) se deshace sin
 `git restore --staged`, que el hook niega: `git rm --cached -q <registro>` y
 `git show HEAD:pubspec.yaml > pubspec.yaml && git add pubspec.yaml`.
+
+**El candidato juntado se mide entero antes de decir «lista» (2026-12-10).**
+La suite verde no mira los registros. La 1.0.94 se dio por lista con la suite
+pasada, y al medirla traía cinco fallas que habrían parado
+`prepare_erp_update.sh`:
+- un registro con cuatro ítems;
+- el módulo Taller con cuatro, sumando dos registros de inspección;
+- un ítem de 182 letras;
+- dos scripts de agente sin registro;
+- las huellas viejas de un registro escrito en una rama de inspección.
+
+La última es nueva. Una rama nacida de un `main` viejo trae su registro con
+las huellas de sus archivos de entonces, y al juntarla con lo publicado
+después, los archivos citados cambian («needs review after its source
+changed»). Se revisa que la regla siga entera en lo juntado y se ponen las
+huellas al día; el registro sigue `A` desde la base, así que se puede editar.
+En el clon, después del último merge y del último commit:
+`node scripts/releases/generate_release_notes.mjs --check-index --from-commit
+<commit de la etiqueta anterior>`. Ese día dijo «verified … 6» recién con todo
+corregido.
 
 **Una reversa dentro del rango no lleva registro nuevo (2026-11-07).** La
 1.0.50 llegó sólo a la web; al día siguiente Inicio volvió a como estaba:

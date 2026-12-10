@@ -66,7 +66,7 @@ abstract final class WebsiteBlockSurfaceFields {
     label: 'Relleno superior',
     type: WebsiteBlockFieldType.number,
     min: 0,
-    max: 64,
+    max: 240,
     responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
     propertyFamily: WebsiteResponsivePropertyFamily.spacing,
     authoringSurfaces: {
@@ -94,7 +94,7 @@ abstract final class WebsiteBlockSurfaceFields {
     label: 'Relleno inferior',
     type: WebsiteBlockFieldType.number,
     min: 0,
-    max: 64,
+    max: 240,
     responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
     propertyFamily: WebsiteResponsivePropertyFamily.spacing,
     authoringSurfaces: {

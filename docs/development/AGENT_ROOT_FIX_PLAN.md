@@ -1186,32 +1186,46 @@ comando de estado, y alinear los cinco con su historial.
 del dueño: el título «BICICLETAS PARA NIÑOS» del carrusel se rompe en
 «BICICLETA / S» y monta las líneas de abajo, y los títulos de Servicios y de
 las guías salen en otra letra. vinabike.cl y el lienzo Flutter se ven bien.
-- Causa probable: en la web, `InAppWebView.loadData` pone el borrador en un
-  marco `data:`, que no tiene origen. La página declara la letra con
-  direcciones relativas (`/fonts/…`, `/assets/assets/fonts/…`,
-  `storefrontFontFacesCss`), y desde un `data:` no se resuelven: el
-  `baseUrl` que se le pasa no rige en la web. Las fotos sí cargan porque
-  vienen con dirección completa.
-- Arreglo: que el borrador (`draft: true`) declare sus archivos con la
-  dirección completa del servidor que lo dibuja, una sola regla para todo lo
-  relativo, y comprobarlo en el ERP web y en Safari del iPhone.
-- Dónde: `storefront_fonts.dart`, `editor_draft_route.dart` y
-  `website_html_draft_view.dart` (`loadData`). Se arregla en la etapa 1 de
-  la edición directa; publicar la tienda pide la palabra del dueño.
+- Causa (medida 2026-12-10): en la web, `InAppWebView.loadData` pone el
+  borrador en `iframe.src = 'data:text/html,…'` (flutter_inappwebview_web
+  1.1.2), un marco de origen opaco. Las direcciones relativas sí se
+  resuelven (el editor ya le pone `<base>`), pero una letra se pide con CORS
+  y los archivos de letra de vinabike.cl salían sin
+  `Access-Control-Allow-Origin`: el navegador la bota. Las fotos no piden
+  CORS y por eso cargaban. La primera sospecha (las direcciones relativas)
+  era falsa.
+- Arreglo (rama `claude/modest-cori-ab3a1c`, 2026-12-10): la regla de
+  `firebase.json` para `**/*.{ttf,otf,woff,woff2}` de la tienda lleva
+  `Access-Control-Allow-Origin: *`, como cualquier servicio de letras
+  público; la prueba `storefront_fonts_test.dart` lo exige (el servidor local
+  lo da también, en `_localAsset`). Se publica con la tienda (Firebase
+  Hosting), con la palabra del dueño. Verificado en el anfitrión de
+  `services/storefront_html/tool/draft_harness/`: contra vinabike.cl las 12
+  caras de Oswald y Barlow dan error y el título se desarma; con el permiso,
+  las 6 que usa la portada cargan.
 
 **R-50 · En el ERP web, un diálogo del editor sobre la vista HTML no recibe
 el puntero ni el teclado (2026-12-09).** Con «Ir a página» abierto, un clic
 en su buscador eligió «Productos Destacados» en la página de abajo, Esc lo
 recibió la página y la rueda la desplazó; el diálogo sólo se cerró con un
 clic fuera de la página.
-- Raíz: §2, «quién tiene el puntero» con dos dueños. La vista le quita el
-  puntero a su marco sólo cuando la ruta del armazón deja de ser la actual
-  (`websiteHtmlDraftFramePointer`, `ModalRoute.isCurrentOf`); este diálogo
-  no cambia eso.
-- Arreglo: un solo dueño de «hay algo del editor encima de la página»
-  (ruta, diálogo, menú o capa) que le devuelve el puntero y el teclado al
-  marco sólo cuando no queda nada encima.
-- Dónde: `website_html_draft_view.dart` y el selector de páginas. Etapa 1.
+- Raíz (medida 2026-12-10): el ERP autenticado es una app de afuera
+  (`MaterialApp` de `main.dart`) con una app por espacio de trabajo
+  adentro (`MaterialApp.router` de `app_workspace_container.dart`). La
+  vista se suelta cuando su ruta deja de ser la actual de su navegador, el
+  del espacio; `showDialog` usa por defecto el de afuera
+  (`useRootNavigator: true`), y un diálogo ahí deja la ruta del espacio como
+  actual. Las hojas del editor se abren en el del espacio: por eso sí
+  funcionaban.
+- Arreglo (misma rama): un solo dueño de «hay algo abierto sobre la app»,
+  `OpenOverAppWatch` (`lib/shared/navigation/`), observador del navegador
+  de afuera que cuenta sus `PopupRoute` (diálogo, hoja, menú); la vista
+  toma el puntero sólo si su ruta es la actual y no hay nada abierto
+  afuera. Prueba: `test/unit/open_over_app_watch_test.dart`, y el cableado
+  en `website_html_draft_frame_pointer_contract_test.dart`. Verificado en
+  el ERP web local: con «Ir a página» abierto el marco queda sin puntero y
+  el buscador recibe lo escrito; al cerrarlo, el marco lo recupera. Queda
+  fuera un menú hecho con `OverlayPortal` (`MenuAnchor`), que no es ruta.
 
 **R-51 · En el ERP web, cada redibujo de la vista HTML vuelve la página
 arriba (2026-12-09).** Medido arrastrando el alto de «Productos destacados»
@@ -1221,11 +1235,11 @@ editando.
 - Raíz: en la web el editor no puede leer el desplazamiento de un marco de
   otro origen, y la página no se lo cuenta. `websiteHtmlDraftOpenedAt` sólo
   lo restituye donde puede leerlo (macOS y Android).
-- Arreglo: que la página mande su desplazamiento con el mensaje firmado que
-  ya usa (`vb-draft-…`, con la ficha de la vista) y que el editor lo pase al
-  dibujo siguiente, como en las apps.
-- Dónde: `editor_draft_view.dart` (el guion), `website_html_draft_picks_web.dart`
-  y `website_html_draft_view.dart`. Etapa 1.
+- Arreglo (misma rama, 2026-12-10): en un marco, la página manda su
+  desplazamiento con el mensaje firmado (`vbDraftScroll`, cada 120 ms de
+  quietud) y el editor abre el dibujo siguiente de la misma página ahí
+  (`websiteHtmlDraftOpenedAt`), como en las apps. El lado de la página,
+  visto en el anfitrión de prueba; la vuelta entera, con la app de prueba.
 
 **R-52 · El lienzo Flutter del editor y la tienda no cuentan los mismos
 productos en `/productos` (2026-12-09).** En el editor del ERP web publicado,
@@ -1237,6 +1251,43 @@ es el que ve el cliente: dos dueños de «qué productos están en la tienda».
   el servidor HTML para esa página y sus categorías, y si R-39 (del mismo
   día) cambió una de las dos.
 - Arreglo: que los dos dibujos lean el catálogo público de un solo dueño.
+
+**R-55 · Lo que se arrastraba en la vista HTML no era lo que quedaba
+(2026-12-10).** El dueño, con el editor publicado: «no puede ser que le
+cambie la altura a un bloque y no tengo el preview en vivo de ese resultado
+antes de guardar». Medido con el anfitrión de
+`services/storefront_html/tool/draft_harness/`: una página de un bloque por
+tipo (27) y el inicio real, a 1.440, 1.247 y 390 px, cada arrastre contra el
+dibujo del servidor con el valor escrito.
+- Causas, cada una con su dueño:
+  - el carrusel `.car-fit` se arrastraba en píxeles de pantalla y se
+    guardaba ese número como alto de diseño: a 1.247 px quedaba un 13 % más
+    bajo (el guion de la página);
+  - el paso de «Auto» a un alto cambia la forma en el servidor (`minh`,
+    `auto`, `fixed`) y la página no lo sabía (cada familia);
+  - el tope del alto mínimo, 800 (900 productos), estaba bajo el contenido de
+    tres familias: el borde no movía nada (`heightRange`);
+  - las secciones tomaban los cuatro lados al definir uno, desde
+    `websiteBlockSurfaceDefaultPadding`, que decía 56–64 donde el diseño
+    dibuja 112/88/64: el otro lado saltaba, en el servidor y en Flutter, y el
+    panel decía un «por defecto» falso;
+  - la cinta, el collage y la ruta ofrecían un relleno que no se dibuja.
+- Arreglo (rama `claude/modest-cori-ab3a1c`): el borrador declara lo que
+  cambia con un alto (`BlockRenderContext.sizeHints`, `data-vb-fit`) y la
+  página lo aplica; el carrusel va en `--chh`; el doble clic se ve al
+  instante; topes 3.000 y 1.600; un lado definido va sobre el diseño en los
+  dos dibujos (`BlockSurface.paddingVars`, `WebsiteSectionBand.paddingOver`)
+  y la tabla dice el diseño; `hasPadding` deja fuera lo que no lo dibuja.
+  Ningún bloque de producción tenía relleno (lectura del 2026-12-10): el
+  sitio no cambia.
+- Verificado: igual en vivo y al guardar en los 20 tipos con alto, los 22
+  con relleno y la separación de todos; pruebas en
+  `storefront_handler_test.dart`, `block_surface_test.dart`,
+  `website_block_surface_spec_test.dart`,
+  `website_section_blocks_content_test.dart` y
+  `website_html_draft_edit_test.dart`.
+- Queda: que esa comparación sea una herramienta que corre sola, no
+  guiones de una sesión.
 
 **R-47 · El inicio de un trabajo se inventa al terminarlo y se mostraba como
 hora exacta (2026-12-09).** `normalize_mechanic_job_lifecycle_timestamps`, al

@@ -53,6 +53,7 @@ class VideoBannerView extends StatelessComponent {
         'vb',
         if (composed.block.geometry.exactHeight != null) 'fixed',
       ].join(' '),
+      attributes: context.sizeHints(sized: 'fixed'),
       [
         if (youtube != null)
           div(classes: 'vb-media', [

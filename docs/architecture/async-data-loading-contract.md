@@ -951,6 +951,32 @@ RLS, la vuelta de un corte (qué se pregunta, cuándo se relee y cuándo no) y
 el respaldo. `tenant_broadcast_hub_test.dart` cubre el camino entero desde el
 socket.
 
+### Un número que cambia con la hora: el servidor dice cuándo (2026-12-09)
+
+El número de «Correo» se pedía cada 3 minutos desde cada ERP abierto, y la
+pantalla del correo cada minuto, porque su estado cambia con otros registros
+(un pago, una compra, una respuesta) sin tocar el correo, y además con la
+hora (un recordatorio vence a los tres días). Desde `20261209234100` la base
+guarda ese estado con las escrituras que lo cambian y avisa por el tema de la
+tienda (`mail_messages`, `mail_message_states` y el encendido de una
+casilla); `MailWatch` (`lib/modules/mail/work/mail_watch.dart`) junta eso
+para el número del menú y la pantalla:
+
+- se lee cuando avisa la base, una vez por ráfaga (1,5 s de espera);
+- lo que cambia sólo con la hora lo dice el conteo: `changes_at`, el próximo
+  instante en que algún número cambia sin que nadie escriba, y `as_of`, la
+  hora de la base. Se espera `changes_at - as_of` desde que llegó la
+  respuesta, nunca con el reloj del equipo, que puede ir adelantado;
+- la red de seguridad: cada 30 minutos con los avisos vivos y cada 3 sin
+  ellos, como en las tareas.
+
+El gestor de cuentas de la bandeja antigua (`MailAccountManager`) le
+preguntaba a Gmail y a Zoho cada 3 minutos en cada equipo. Ahora escucha
+`mail_messages`: cuando la sincronización del servidor guarda correo, mira
+sus cuentas. Si todas son casillas encendidas de la empresa y el aviso está
+vivo, pregunta por su cuenta sólo cada 30 minutos; si alguna no lo es, o el
+aviso cayó, como antes. Pruebas: `test/unit/mail_watch_test.dart`.
+
 ## 9. Regresiones mínimas por consumidor
 
 1. Respuesta A empieza, B empieza, A termina última: sólo B publica.

@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
@@ -5475,7 +5476,7 @@ void main() {
         ),
       );
       // The questions band leaves its tone to the block's gradient and, on a
-      // phone, takes the side set and the surface's defaults for the rest.
+      // phone, takes the side set; the others keep its design.
       expect(
         html,
         contains(
@@ -5483,7 +5484,8 @@ void main() {
         ),
       );
       expect(html, contains('blk fill own-bg'));
-      expect(html, contains('--sp-t:16px;--sp-r:16px;--sp-b:64px;--sp-l:16px'));
+      expect(html, contains('--sp-t:16px'));
+      expect(html, isNot(contains('--sp-b:64px')));
       expect(html, contains('var(--sp-t,112px)'));
     });
 
@@ -8796,6 +8798,194 @@ void main() {
       expect(reads.requested, ['can edit', 'draft']);
     });
 
+    test(
+      'a family whose drawing changes with a height says how, in the draft '
+      'only, so a drag shows it as this server will draw it',
+      () async {
+        Map<String, dynamic> block(String id, WebsiteBlockType type, int at) => {
+          'id': id,
+          'block_type': type.name,
+          'block_data': Map<String, dynamic>.from(
+            jsonDecode(jsonEncode(websiteBaseBlockDefinitions[type]!.defaultData))
+                as Map,
+          ),
+          'is_visible': true,
+          'order_index': at,
+        };
+        final (status, answer, _) = await draft(_FakeReads(), {
+          'page': {'home': true},
+          'blocks': [
+            {
+              ...block('b-car', WebsiteBlockType.carousel, 0),
+              // Its slide drawn as layers, at 1.440 and 390 px, and its
+              // height going with them.
+              'block_data': {
+                'scaleHeight': true,
+                'slides': [
+                  {
+                    'title': 'Niños',
+                    'useComposition': true,
+                    'canvasResponsiveVersion': 2,
+                    'designWidth': 1440,
+                    'designHeight': 750,
+                    'responsive': {
+                      'mobile': {'designWidth': 390},
+                      'tablet': {'designWidth': 390},
+                      'version': 2,
+                    },
+                    'elements': const <Object?>[],
+                  },
+                ],
+              },
+            },
+            block('b-video', WebsiteBlockType.videoBanner, 1),
+            block('b-cta', WebsiteBlockType.cta, 2),
+          ],
+          'settings': const <String, Object?>{},
+        });
+        expect(status, 200);
+        final html = answer['html'] as String;
+        String tag(String pattern) => RegExp(pattern).firstMatch(html)![0]!;
+        // The slide show: `auto` (520 px) until it has a height, and the
+        // design widths it takes with its first one.
+        expect(tag(r'<section[^>]*class="car [^"]*"[^>]*>'),
+            contains('data-vb-unsized="auto"'));
+        expect(tag(r'<div[^>]*data-block-id="b-car"[^>]*>'),
+            contains('data-vb-fit="--chm:390;--cht:390;--chd:1440"'));
+        // The video: `fixed` with a height.
+        expect(tag(r'<section[^>]*class="vb[ "][^>]*>'),
+            contains('data-vb-sized="fixed"'));
+        // The call to action: `fixed`, its height on itself, `pad` once a
+        // padding is set.
+        expect(
+          tag(r'<section[^>]*class="ct[ "][^>]*>'),
+          allOf(
+            contains('data-vb-sized="fixed"'),
+            contains('data-vb-sized-height'),
+            contains('data-vb-padded="pad"'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'the picked block\'s handles: its height on its bottom edge, its '
+      'paddings striped, the space after it on its seam; a block that pads '
+      'its wrapper says so, and a finger gets 48 px',
+      () async {
+        final (status, answer, _) = await draft(_FakeReads(), {
+          'page': {'home': true},
+          'blocks': [
+            hero('b-hero', 'Portada'),
+            {
+              'id': 'b-text',
+              'block_type': 'text',
+              'block_data': {'content': 'Un párrafo'},
+              'is_visible': true,
+              'order_index': 1,
+            },
+          ],
+          'settings': const <String, Object?>{},
+        });
+        expect(status, 200);
+        final html = answer['html'] as String;
+        // The text pads its wrapper; the hero reads its family's --sp-*.
+        expect(
+          RegExp(r'<div[^>]*data-block-id="b-text"[^>]*>').firstMatch(html)![0],
+          contains('data-pad="wrap"'),
+        );
+        expect(
+          RegExp(r'<div[^>]*data-block-id="b-hero"[^>]*>').firstMatch(html)![0],
+          isNot(contains('data-pad')),
+        );
+        // Each handle writes through the editor, once, when its drag ends.
+        for (final call in [
+          "send('vbDraftHeight'",
+          "send('vbDraftPadding'",
+          "send('vbDraftGap'",
+          "send('vbDraftScroll'",
+        ]) {
+          expect(html, contains(call));
+        }
+        expect(html, contains("handle('vb-edge', 'Alto del bloque'"));
+        expect(html, contains("handle('vb-gap', 'Separación con el bloque de abajo'"));
+        // Under its content a block with a minimum height is «Auto».
+        expect(html, contains("chipText(edge.firstChild, 'Auto · '"));
+        // What a drag shows is what this server draws for the value (owner,
+        // 2026-12-10: «los cambios igual deben verse inline en el
+        // momento»): a hero without a height says what it changes with one,
+        // a minimum takes `minh`, a slide show that keeps its proportions
+        // goes in its design's pixels, and a double click shows its result.
+        expect(
+          RegExp(r'<section[^>]*class="hero-blk auto"[^>]*>').firstMatch(html)![0],
+          allOf(contains('data-vb-unsized="auto"'), contains('data-vb-sized-height')),
+        );
+        for (final piece in [
+          'function sizeHinted(s, sized, height)',
+          "if (s.auto) s.el.setAttribute('class', s.cls); else s.el.classList.add('minh');",
+          "s.el.style.setProperty('--chh', String(s.to));",
+          'function startFit(s)',
+          "if (!meta[kind].only) {",
+        ]) {
+          expect(html, contains(piece));
+        }
+        // A saved minimum its content passes says so: the block is «Auto».
+        expect(html, contains("'mínimo ' + Math.round(meta.height.value)"));
+        // «+» on each seam instead of a label over the block.
+        expect(html, contains("add.textContent = '+'"));
+        expect(html, isNot(contains('Agregar aquí')));
+        // A finger's target.
+        expect(html, contains('.vb-edge{bottom:-24px;height:48px}'));
+        // The block's label rule is its own: a handle's value is a span
+        // too, and a label rule reaching it pinned it to the left under the
+        // header and let a press go through it (2026-12-10).
+        expect(html, contains('.vb-mark>span{position:absolute;'));
+        expect(html, contains('.vb-mark.vb-inside>span{'));
+        expect(html, isNot(contains('.vb-mark span{')));
+        expect(html, isNot(contains('.vb-mark.vb-inside span{')));
+        // The bar's buttons over the top padding band, which took them.
+        expect(html, contains('.vb-bar{position:absolute;right:8px;top:8px;z-index:4;'));
+        // One value at a time: a band's under the pointer or held, the
+        // height's at rest; nothing shown always on a touch screen.
+        expect(
+          html,
+          contains('.vb-mark[data-held]:not([data-held="height"]) .vb-edge .vb-chip{display:none}'),
+        );
+        expect(html, isNot(contains('.vb-pad .vb-chip{display:flex}')));
+        // Escape lets a handle go in the page, and from the editor where it
+        // holds the keys.
+        expect(html, contains("if (key === 'Escape') { if (!letSizeGo()) letGo(); }"));
+        expect(html, contains('if (!document.hasFocus()) window.focus();'));
+        // A visitor never sees any of it.
+        final public = await _get(
+          _FakeReads(
+            homeRow: {
+              'id': 'home-row',
+              'slug': 'inicio',
+              'title': 'Inicio',
+              'is_published': true,
+              'website_blocks': [
+                hero('b-hero', 'Portada'),
+                {
+                  'id': 'b-text',
+                  'block_type': 'text',
+                  'block_data': {'content': 'Un párrafo'},
+                  'is_visible': true,
+                  'order_index': 1,
+                },
+              ],
+            },
+          ),
+          '/_html/',
+        );
+        final page = await public.readAsString();
+        expect(page, contains('PORTADA'));
+        expect(page, isNot(contains('data-pad')));
+        expect(page, isNot(contains('vbDraftPadding')));
+        expect(page, isNot(contains('data-vb-')));
+      },
+    );
+
     test('its texts name the field they draw, so the operator writes them '
         'where they are; a visitor never sees the names', () async {
       final blocks = [
@@ -9187,8 +9377,8 @@ void main() {
         expect(
           html,
           contains(
-            '[data-vb-touch],.vb-grip,.vb-rot,.vb-size,'
-            '.vb-bar b[data-grip]{touch-action:none}',
+            '[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,'
+            '.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
           ),
         );
         final preview = Platform.environment['DRAFT_PREVIEW_OUT'];

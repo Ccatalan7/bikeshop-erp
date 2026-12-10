@@ -2,9 +2,9 @@
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
 fuentes: [repositorio, referentes, editores-de-sitios]
-archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
+archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-12-09
+revisado: 2026-12-10
 ---
 
 # El editor del sitio
@@ -655,7 +655,85 @@ página de octubre se llama ahora «Ya construido · editor de octubre». Orden:
 
 Cada control escribe el mismo campo que el panel: un paso de deshacer, las
 versiones y «Ver como cliente» lo ven igual (regla 1 de
-[principios](principios.md)). Espera el visto bueno del dueño `[Repo 2026-12-09]`.
+[principios](principios.md)). El dueño dio el sí para seguir sin esperarlo:
+«tu toma las desiciones en pos de lo mejor para el negocio (viñabike) y
+sigue, no esperes a mi aprobacion» `[Dueño 2026-12-10, por la sesión principal]`.
+
+### Etapa 1 construida (2026-12-10): alto y espaciado sobre la página
+
+En la rama `claude/modest-cori-ab3a1c`; llega a vinabike.cl con el despliegue
+de la tienda y al editor con la app que lo incluya (1.0.94) `[Repo 2026-12-10]`.
+Con un bloque elegido en la vista HTML:
+
+- **Alto**, en su borde de abajo. En reposo dice cuánto mide: «Auto · 650»,
+  «750 px», o «Auto · 700 · mínimo 590» cuando el contenido pasa un mínimo
+  guardado (Categorías del inicio, hoy). Al arrastrar va de 10 en 10 y se
+  pega a 8 px de sus imanes —Contenido, Pantalla (la ventana bajo el
+  encabezado), Foto (la foto entera) y, en carrusel y lienzo, Diseño—; Mayús
+  los suelta. Un bloque de alto mínimo dice «+N sobre el contenido» y bajo su
+  contenido se detiene en «Auto» (si tenía un mínimo guardado, lo borra); uno
+  exacto dice «exacto · era N». Esc lo deja como estaba y el doble clic lo
+  vuelve automático.
+- **Relleno de arriba y de abajo**, en franjas rayadas dentro del bloque: de
+  8 en 8 (Mayús de a 1, ⌥ los dos lados juntos), de 0 a 240; el doble clic
+  vuelve al de por defecto, o al común si se estaba escribiendo sólo para
+  un tamaño. El panel subió su tope de 64 a 240 y, cuando los lados no son
+  un mismo valor de la lista, dice «Arriba 96 · Abajo 48 px».
+- **Separación** con el bloque de abajo (no en el último), en la franja bajo
+  el borde: de 4 en 4, de 0 a 200; el doble clic vuelve a la del tema.
+- «+» en cada costura en vez de «Agregar aquí».
+- Una sola cifra a la vista: la del alto en reposo, la de una franja al pasar
+  el puntero o mientras se toma; la barra del bloque se aparta mientras se
+  arrastra. Con el dedo, objetivos de 48 px.
+- Cada arrastre se escribe una vez, al soltar, por la misma transacción que
+  el panel (`WebsiteInlineFieldBinding`): un paso de deshacer, en «Común» o
+  en el tamaño que diga «Escribe en», que la cifra nombra («Sólo teléfono»).
+
+**Lo que se ve al arrastrar es lo que queda** (dueño, 2026-12-10: «todo lo
+que sea inline, los cambios igual deben verse inline en el momento, al igual
+que wix o cualquier otro editor»). Se midió con una página de prueba de un
+bloque por tipo (27) y el inicio real, a 1.440, 1.247 (el ancho del editor en
+el Mac del dueño) y 390 px: cada arrastre en vivo contra el dibujo del
+servidor con el valor escrito, elemento por elemento. Quedó igual en los 20
+tipos con alto (también desde «Auto»), en los 22 con relleno y en la
+separación de todos `[Repo 2026-12-10]`. Lo que lo impedía, y su arreglo:
+
+- el carrusel que se achica bajo su ancho de diseño (`.car-fit`, el del
+  inicio) se arrastraba en píxeles de pantalla y se guardaba ese número: a
+  1.247 px, arrastrado a 736 quedaba en 637. Ahora va en los píxeles de su
+  diseño (`--chh`), la cifra que dice el panel;
+- un bloque que pasa de «Auto» a un alto cambia su forma en el servidor
+  (`minh`; la portada y el carrusel pierden `auto`, el video y el llamado a
+  la acción toman `fixed`): el borrador lo dice con `sizeHints` y la página lo
+  aplica al instante;
+- el doble clic muestra su resultado en el momento, sin esperar el redibujo;
+- el alto mínimo tenía tope 800 (900 en productos), bajo el contenido de la
+  grilla de productos, la galería o los testimonios: su borde no movía nada.
+  Ahora 3.000 (1.600 portada, carrusel y lienzo);
+- las secciones (servicios, testimonios, galería, preguntas, planes, equipo,
+  cifras, socios) tomaban los cuatro lados apenas se definía uno, desde una
+  tabla que decía 56–64 px donde el sitio dibuja 112, 88 o 64 según el ancho:
+  tocar el relleno de arriba encogía el de abajo. Ahora cada lado definido va
+  sobre el diseño, en el servidor y en el lienzo Flutter, y la tabla dice el
+  diseño. Ningún bloque publicado tenía relleno: el sitio no cambia;
+- la cinta de Instagram, el collage y la ruta no leen el relleno: ni la
+  página ni el panel lo ofrecen ahí;
+- en un bloque de 1 px (separador) las franjas se tapaban; van por fuera.
+
+Y los tres arreglos del ERP web: la letra del sitio carga en la vista HTML
+(R-49: con la tienda publicada, el título del carrusel se desarma en el
+editor web), «Ir a página» y los demás diálogos reciben el puntero y el
+teclado (R-50) y un redibujo deja la página donde estaba (R-51).
+
+**Cómo se probó** `[Repo 2026-12-10]`: pruebas de la escritura en
+`test/unit/website_html_draft_edit_test.dart`, del guion en
+`services/storefront_html/test/storefront_handler_test.dart`, y la página real
+del inicio dibujada por el servidor de la rama con lecturas públicas de
+producción, dentro de un marco `data:` como el del ERP web y con un anfitrión
+que hace de editor: arrastres de alto, imanes, «Auto», relleno, ⌥, separación,
+Esc y doble clic, a 1.440 px y a 390 con el dedo. R-50 se probó en el ERP web
+local. La ida y vuelta entera con el editor y datos reales espera la app de
+prueba: la base local no tiene las funciones de la tienda.
 
 ## Guardar
 
@@ -861,6 +939,26 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
 
 ## Trampas
 
+- **Las marcas de la vista HTML son de su guion, y sus reglas alcanzan a lo
+  que se les agregue (2026-12-10).** `.vb-mark span` era el rótulo del
+  bloque, pero también tomó las cifras nuevas de las manijas (también
+  `span`): les quitaba el puntero y, con el bloque bajo el encabezado
+  (`.vb-inside`), las pegaba a la izquierda, encima de la separación. Las
+  reglas del rótulo van con `>`. Igual con las capas: una franja con
+  `z-index` tapó los botones de la barra hasta que la barra subió a 4. Se
+  encontraron en el anfitrión de prueba, antes de publicar.
+- **Un tipo de bloque cuyo dibujo cambia con un alto o un relleno lo dice
+  en el borrador (`BlockRenderContext.sizeHints`), o la vista en vivo
+  miente (2026-12-10).** La página no sabe que la portada sin alto es
+  `auto` (520 px) ni que el llamado a la acción con alto es `fixed`: aplica
+  lo que el servidor declara (`data-vb-sized`, `data-vb-unsized`,
+  `data-vb-sized-height`, `data-vb-padded`, `data-vb-fit`). Una familia
+  nueva que cambie clases con el alto declara las suyas, y se comprueba
+  arrastrando en el anfitrión de prueba contra el dibujo del servidor
+  (`docs/development/WEB_PREVIEW.md`).
+- **En macOS el editor tiene el teclado, no la página.** Una tecla que la
+  página necesita durante un arrastre (Esc) la pasa el editor
+  (`vbDraftKey`); en la web, la página se da el foco al empezar el arrastre.
 - Una guía no cae a Flutter (Flutter no tiene `/guias`): un bloque que el HTML
   no dibuja —hoy sólo el pie como bloque o una capa desconocida de un
   lienzo— se omite en público. En el editor sale marcado («La vista HTML
@@ -994,15 +1092,37 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   `WebsitePageComposition`; render público: `WebsiteBlockRenderer`.
 - Edición directa sobre la vista HTML: el guion de la página en
   `services/storefront_html/lib/src/editor_draft_view.dart` (marcas, barra,
-  «Agregar aquí», manija de alto, escritura, capas, arrastre); el lado del
-  editor en `lib/modules/website/widgets/website_html_draft_view.dart`
-  (`_selectionInfo` decide qué recibe cada parte) y
+  «+» de cada costura, manijas de alto, relleno y separación con sus imanes,
+  escritura, capas, arrastre); el lado del editor en
+  `lib/modules/website/widgets/website_html_draft_view.dart`
+  (`_selectionInfo` decide qué recibe cada parte: `height`, `padding`, `gap`;
+  `_drag` lleva el arriendo de cada arrastre) y
   `lib/modules/website/services/website_html_draft_picks.dart` (los
-  mensajes); la escritura en `website_inline_field_binding.dart`
-  (`beginHeight`/`commitHeight`, `beginText`, `beginButton`, `beginImage`);
-  el alto de cada tipo en `website_block_capabilities.dart`, el relleno en
-  `website_block_surface_spec.dart` y alto y separación en
+  mensajes: `vbDraftHeight`, `vbDraftPadding`, `vbDraftGap`,
+  `vbDraftScroll`); la escritura en `website_inline_field_binding.dart`
+  (`beginHeight`/`commitHeight`, `beginPadding`/`commitPadding`/
+  `resetPadding`, `beginGap`/`commitGap`, `beginText`, `beginButton`,
+  `beginImage`), que también usa el panel (`style_controls.dart`); el alto de
+  cada tipo en `website_block_capabilities.dart`, el relleno en
+  `website_block_surface_spec.dart` y `website_block_surface_style.dart`
+  (tope 240), la familia que rellena su envoltorio en `BlockSurface.padsWrapper`
+  (`data-pad="wrap"` en el borrador) y alto y separación en
   `WebsiteBlockMetaFields` (`website_block_definition.dart`) `[Repo]`.
+- Lo que cambia con el alto o el relleno, en el borrador:
+  `BlockRenderContext.sizeHints` (`website_blocks_view.dart`), usado por la
+  portada, el carrusel (`website_carousel_view.dart`), el video
+  (`website_video_banner_view.dart`) y el llamado a la acción
+  (`website_section_blocks_view.dart`), y `data-vb-fit` del carrusel sin
+  alto; los lados definidos sobre el diseño de una sección en Flutter:
+  `WebsiteSectionBand.paddingOver` (`website_section_frame.dart`) desde
+  `_authoredOver` de `website_block_renderer.dart`; la tabla de valores por
+  defecto, `websiteBlockSurfaceDefaultPadding`
+  (`website_block_surface_spec.dart`) `[Repo]`.
+- Un diálogo de la app sobre la vista HTML web (R-50): `OpenOverAppWatch`
+  (`lib/shared/navigation/open_over_app_watch.dart`), registrado en el
+  `MaterialApp` de afuera (`lib/main.dart`); la letra en el marco (R-49): el
+  permiso de origen de las fuentes en `firebase.json` y en `_localAsset` del
+  servidor `[Repo]`.
 - Vista HTML: `WebsiteHtmlDraftView`
   (`lib/modules/website/widgets/website_html_draft_view.dart`) y
   `WebsiteHtmlDraftClient`; en el servidor, `POST /_html/editor/borrador`

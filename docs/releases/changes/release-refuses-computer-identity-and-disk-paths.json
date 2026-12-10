@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "release-refuses-computer-identity-and-disk-paths",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/check_public_history.sh",
+      "sha256": "ad0dcaff7bc7368a391a91749427d45d2a315956126ae2148fb310c0a45dfb6b"
+    },
+    {
+      "path": "scripts/releases/prepare_erp_update.sh",
+      "sha256": "fa3b98d450c4a613a4314e242b4f2ab471ce511ee28385b8f8c05403ad0f875d"
+    }
+  ]
+}

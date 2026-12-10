@@ -197,6 +197,53 @@ scripts/dev/web_preview.sh stop --local    # (stop --all also stops it)
 This is the web client. A narrow window proves the compact web layout, not the
 native phone client.
 
+### The editor's page script without the app (2026-12-10)
+
+What the editor's «Vista HTML» does on the page —marks, bar, handles, drags,
+writing— is the script of `services/storefront_html/lib/src/editor_draft_view.dart`,
+and it can be driven in a browser without the ERP:
+
+1. Draw the draft with this checkout's server and the store's public reads:
+   `dart run tool/draft_harness/render_draft.dart <blocks.json> <draft_home.html>`
+   from `services/storefront_html` (its header says the environment). The
+   blocks are the page's `website_blocks` rows from a production read.
+2. Serve `tool/draft_harness/index.html` with `draft_home.html` and the same
+   rows as `blocks.json` beside it. It loads the draft in a `data:` frame as
+   the ERP on the web does, signs its messages, answers a drag's write and
+   keeps what the page sent in `__msgs`; `pick(id)` picks a block.
+3. `?base=` names where fonts and pictures come from: `run_local.sh` (the
+   store on production reads, port 4325) or `https://vinabike.cl/` to see the
+   published store's answer (R-49 was exactly that difference).
+
+**Live must equal final** (owner, 2026-12-10). To check a handle, drag it
+in the harness, note the value the page wrote (`__msgs`), draw the page again
+with that value in its rows (`render_draft.dart`) and load it with `?draft=`:
+the block's elements must sit where the drag left them. A page of one block
+per type, from `websiteBaseBlockDefinitions[type].defaultData`, covers every
+family at once; this found R-55's six causes in one pass. Measure at the
+editor's real width too (1.247 CSS px on the owner's Mac), not only 1.440.
+
+Traps, each of which cost a round on 2026-12-10:
+
+- **The local stack does not draw the HTML view today.** Its store schema is
+  older than production's: first `PGRST200` (no `website_blocks_page_id_fkey`,
+  because `add column if not exists` skips its `references`; now added in
+  `core_schema.sql`), then 404 for `get_public_storefront_shell_if_changed_v1`
+  and 15 more store functions missing. `tool/seed_local_editor.sh` seeds the
+  production home and a synthetic admin, but the editor there shows the
+  panel, not the page.
+- **The local database is shared and gets reset.** Hours after seeding it was
+  empty (another session's reset): seed again before relying on it.
+- **A phone emulation needs a viewport.** Without
+  `<meta name="viewport" content="width=device-width">` in the harness page,
+  Chrome's mobile emulation lays it out at 980 px and the frame with it.
+- **The page needs the keys for Escape.** A drag's `pointerdown` is cancelled,
+  so a test (or a person) never focuses the frame by pressing a handle; the
+  script focuses itself at the drag start, and on macOS the editor passes
+  Escape on (`vbDraftKey`).
+- A worktree has no `.fvm/`: `run_local.sh` falls back to the main
+  checkout's SDK.
+
 ### Driving Flutter web with Playwright (2026-09-30)
 
 Ten runs of the task-form journey found these. Each one looked like an

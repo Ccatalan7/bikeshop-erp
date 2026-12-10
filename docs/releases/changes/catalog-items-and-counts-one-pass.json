@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "catalog-items-and-counts-one-pass",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/website/catalog/catalog_web_service.dart",
+      "sha256": "e41074c0db1572ba3882f5db10d39f78eb5d20fba54cf0b359dd646cbe09fea7"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_controller.dart",
+      "sha256": "888a08c0b64483c4513ba5d0362a660ca5f4568f1624f638e8b3717a44ba8fce"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_models.dart",
+      "sha256": "6ec81a1d1805582b15f7038bdea3f82f258958521b6ba753c02d88574c6bc6db"
+    }
+  ]
+}

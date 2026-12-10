@@ -56,7 +56,8 @@ void main() {
           data: data,
         ),
       ),
-      const WebsiteSurfaceInsets(top: 32, right: 24, bottom: 64, left: 24),
+      // The band's design at the sides left unset: 112 below, 32 aside.
+      const WebsiteSurfaceInsets(top: 32, right: 32, bottom: 112, left: 32),
     );
     expect(desktop.borderRadius, 50);
     expect(desktop.hasAuthoredBackground, isTrue);
@@ -74,7 +75,7 @@ void main() {
           data: data,
         ),
       ),
-      const WebsiteSurfaceInsets(top: 16, right: 16, bottom: 64, left: 8),
+      const WebsiteSurfaceInsets(top: 16, right: 20, bottom: 64, left: 8),
     );
     expect(phone.isPaddingAuthored(WebsiteSurfaceSide.left), isTrue);
   });
@@ -86,7 +87,45 @@ void main() {
         viewport: WebsiteViewport.tablet,
         data: {'blockHeight': 420},
       ),
-      const WebsiteSurfaceInsets.symmetric(horizontal: 24),
+      const WebsiteSurfaceInsets.symmetric(horizontal: 32),
     );
+  });
+
+  test('a section band\'s default is the padding the store draws it with', () {
+    // `.sec`, `.sec.st`, `.pb` and `.ct-in` (website_section_blocks_view):
+    // until 2026-12-10 this said 56 or 64 while the page showed 112, and a
+    // side set made the band's other sides jump to it.
+    WebsiteSurfaceInsets of(WebsiteBlockType type, WebsiteViewport viewport) =>
+        websiteBlockSurfaceDefaultPadding(
+          blockType: type,
+          viewport: viewport,
+          data: const {},
+        );
+    for (final type in [
+      WebsiteBlockType.services,
+      WebsiteBlockType.testimonials,
+      WebsiteBlockType.gallery,
+      WebsiteBlockType.faq,
+      WebsiteBlockType.pricing,
+      WebsiteBlockType.team,
+    ]) {
+      expect(of(type, WebsiteViewport.desktop),
+          const WebsiteSurfaceInsets.symmetric(vertical: 112, horizontal: 32),
+          reason: type.name);
+      expect(of(type, WebsiteViewport.tablet),
+          const WebsiteSurfaceInsets.symmetric(vertical: 88, horizontal: 32),
+          reason: type.name);
+      expect(of(type, WebsiteViewport.mobile),
+          const WebsiteSurfaceInsets.symmetric(vertical: 64, horizontal: 20),
+          reason: type.name);
+    }
+    expect(of(WebsiteBlockType.stats, WebsiteViewport.desktop),
+        const WebsiteSurfaceInsets(top: 104, right: 32, bottom: 96, left: 32));
+    expect(of(WebsiteBlockType.stats, WebsiteViewport.mobile),
+        const WebsiteSurfaceInsets(top: 64, right: 20, bottom: 56, left: 20));
+    expect(of(WebsiteBlockType.partnersBanner, WebsiteViewport.desktop),
+        const WebsiteSurfaceInsets.symmetric(vertical: 44, horizontal: 32));
+    expect(of(WebsiteBlockType.cta, WebsiteViewport.mobile),
+        const WebsiteSurfaceInsets(top: 72, right: 20, bottom: 64, left: 20));
   });
 }

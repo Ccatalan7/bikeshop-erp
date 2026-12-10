@@ -2209,7 +2209,9 @@ class _PegasTablePageState extends State<PegasTablePage>
           }
           break;
         case 'unpaid':
-          if (isPaidEffective || !isInvoicedEffective) return false;
+          if (!isMechanicJobAwaitingPayment(job, invoice: invoice)) {
+            return false;
+          }
           break;
         case 'deleted':
           break;
@@ -2264,7 +2266,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (_showOnlyOverdue && !job.isOverdue) return false;
 
       // Unpaid filter
-      if (_showOnlyUnpaid && (isPaidEffective || !isInvoicedEffective)) {
+      if (_showOnlyUnpaid &&
+          !isMechanicJobAwaitingPayment(job, invoice: invoice)) {
         return false;
       }
 
@@ -5236,6 +5239,7 @@ class _PegasTablePageState extends State<PegasTablePage>
   }) _financialSummaryForJobs(Iterable<MechanicJob> jobs) {
     var total = 0.0;
     var paid = 0.0;
+    var outstanding = 0.0;
     var budgets = 0.0;
     var quotations = 0.0;
     for (final job in jobs) {
@@ -5248,13 +5252,21 @@ class _PegasTablePageState extends State<PegasTablePage>
         continue;
       }
       final invoice = job.invoiceId == null ? null : _invoices[job.invoiceId];
+      // Por cobrar es lo que cada trabajo debe, no el total menos lo pagado:
+      // un trabajo anulado no factura nada y un pago de más en un trabajo no
+      // descuenta la deuda de otro (2026-12-07).
+      outstanding += mechanicJobAmountOwed(job, invoice: invoice);
+      if (job.status == JobStatus.cancelado ||
+          invoice?.status == InvoiceStatus.cancelled) {
+        continue;
+      }
       total += invoice?.total ?? job.totalCost;
       paid += invoice?.paidAmount ?? 0;
     }
     return (
       total: total,
       paid: paid,
-      outstanding: (total - paid).clamp(0.0, double.infinity).toDouble(),
+      outstanding: outstanding,
       budgets: budgets,
       quotations: quotations,
     );
@@ -5648,8 +5660,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     final invoice = job.invoiceId == null ? null : _invoices[job.invoiceId];
     final displayTotal = invoice?.total ?? job.totalCost;
     final paidAmount = invoice?.paidAmount ?? (job.isPaid ? displayTotal : 0.0);
-    final outstanding =
-        (displayTotal - paidAmount).clamp(0.0, double.infinity).toDouble();
+    final outstanding = mechanicJobAmountOwed(job, invoice: invoice);
     final jobKey = job.id ?? job.jobNumber ?? 'sin-id';
     final isOverdue = job.isOverdue;
     final request =

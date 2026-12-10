@@ -22,7 +22,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "c8e05492ca6081626ea32938c9459e047f581d00fc302b051a84815eb68b4212"
+      "sha256": "78ab1bdbaff5a585de317c35daf24396bf48e9ba0caa6e62185466e918d8a082"
     },
     {
       "path": "lib/modules/bikeshop/widgets/pega_detail_view.dart",
@@ -38,7 +38,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "c8dbdb46800cfaeeb4921af0f63b253ead1f6199511e2a2c562eb89bc3c2686f"
+      "sha256": "cc8987faaa710f11582cd6572974a586888b095808bde1ab882522bb741b0975"
     },
     {
       "path": "lib/modules/bikeshop/services/mechanic_job_cache_reconciler.dart",

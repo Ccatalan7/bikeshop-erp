@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_canvas_manipulation.dart';
 import 'package:vinabike_erp/modules/website/models/website_action.dart';
+import 'package:vinabike_erp/modules/website/models/website_block_surface_style.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
@@ -420,7 +421,13 @@ void main() {
       final provider = _provider('hero', {'title': 'Portada'});
       addTearDown(provider.dispose);
       final fields = _fields(provider, 'hero');
-      expect(fields.heightRange, (min: 200.0, max: 1000.0));
+      expect(fields.heightRange, (min: 200.0, max: 1600.0));
+      // A minimum reaches well past any content: a taller product grid can
+      // still be made taller (2026-12-10).
+      expect(
+        _fields(_provider('products', const {}), 'products').heightRange,
+        (min: 250.0, max: 3000.0),
+      );
 
       final lease = fields.beginHeight()!;
       expect(fields.commitHeight(lease, 520), isTrue);
@@ -472,6 +479,211 @@ void main() {
           ),
           isNull,
           reason: '$value',
+        );
+      }
+    });
+  });
+
+  test('a padding is offered only where it shows', () {
+    // Measured 2026-12-10 in the store: a ribbon, a collage and the route
+    // drew the same with a padding as without one.
+    bool padded(String type, Map<String, dynamic> data) {
+      final provider = _provider(type, data);
+      addTearDown(provider.dispose);
+      return _fields(provider, type).hasPadding;
+    }
+    expect(padded('gallery', const {}), isTrue);
+    expect(padded('gallery', const {'layout': 'ribbon'}), isFalse);
+    expect(padded('gallery', const {'layout': 'collage'}), isFalse);
+    expect(padded('route', const {}), isFalse);
+    expect(padded('canvas', const {}), isFalse);
+    expect(padded('faq', const {}), isTrue);
+  });
+
+  group('the picked block\'s padding and the space after it, from the page',
+      () {
+    const top = WebsiteBlockSurfaceFields.paddingTop;
+    const bottom = WebsiteBlockSurfaceFields.paddingBottom;
+    // The shared sides, where the panel keeps them: `style`, or
+    // `surfaceStyle` for a block that has no style map of its own.
+    Map<String, dynamic> style(WebsiteEditModeProvider provider) =>
+        WebsiteBlockSurfaceFields.baseMap(_data(provider));
+
+    test(
+        'a side dragged in the page is the panel\'s field: one step of the '
+        'history, and a double click gives the family\'s back', () {
+      final provider = _provider('products', {'title': 'Destacados'});
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'products');
+      final state = fields.paddingState(top)!;
+      expect(state.value, 48);
+      expect(state.fallback, 48);
+      expect(state.authored, isFalse);
+      expect(state.scope, WebsiteWriteScope.shared);
+
+      final lease = fields.beginPadding([top])!;
+      expect(fields.commitPadding(lease, {top: 96}), isTrue);
+      expect(style(provider)['paddingTop'], 96);
+      expect(style(provider).containsKey('paddingBottom'), isFalse);
+      expect(fields.paddingState(top)!.value, 96);
+      expect(fields.paddingState(top)!.authored, isTrue);
+      expect(fields.paddingState(bottom)!.value, 48);
+
+      // ⌥ in the page: both sides at once, one step.
+      final both = fields.beginPadding([top, bottom])!;
+      expect(fields.commitPadding(both, {top: 24, bottom: 24}), isTrue);
+      expect(style(provider)['paddingTop'], 24);
+      expect(style(provider)['paddingBottom'], 24);
+
+      expect(fields.resetPadding([top, bottom]), isTrue);
+      expect(style(provider).containsKey('paddingTop'), isFalse);
+      expect(style(provider).containsKey('paddingBottom'), isFalse);
+      expect(fields.paddingState(top)!.value, 48);
+      provider.undo();
+      expect(style(provider)['paddingTop'], 24);
+    });
+
+    test(
+        'with «Sólo teléfono» the phone gets its own side, and a double click '
+        'gives it what every size has', () {
+      final provider = _provider('products', {
+        'title': 'Destacados',
+        'style': {'paddingTop': 64},
+      })
+        ..setDevicePreviewMode(DevicePreviewMode.mobile)
+        ..reportRenderedBlockViewport('b1', WebsiteViewport.mobile);
+      addTearDown(provider.dispose);
+      provider.setFieldWriteScope(
+        blockId: 'b1',
+        propertyKey: top.key,
+        policy: top.responsivePolicy,
+        scope: WebsiteWriteScope.viewport,
+        viewport: WebsiteViewport.mobile,
+      );
+      final fields = _fields(provider, 'products');
+      expect(fields.paddingState(top)!.scope, WebsiteWriteScope.viewport);
+
+      final lease = fields.beginPadding([top])!;
+      expect(fields.commitPadding(lease, {top: 16}), isTrue);
+      final responsive = _data(provider)['responsive'] as Map;
+      expect((responsive['mobile'] as Map)['surfacePaddingTop'], 16);
+      expect(style(provider)['paddingTop'], 64);
+      expect(fields.paddingState(top)!.value, 16);
+
+      expect(fields.resetPadding([top]), isTrue);
+      final after = _data(provider)['responsive'];
+      final mobile = after is Map ? after['mobile'] : null;
+      expect(
+        mobile is Map && mobile.containsKey('surfacePaddingTop'),
+        isFalse,
+      );
+      expect(style(provider)['paddingTop'], 64);
+      expect(fields.paddingState(top)!.value, 64);
+      expect(fields.paddingState(top)!.scope, WebsiteWriteScope.shared);
+    });
+
+    test('a canvas and the footer have no padding to drag', () {
+      for (final type in ['canvas', 'footer']) {
+        final provider = _provider(type, const <String, dynamic>{});
+        addTearDown(provider.dispose);
+        final fields = _fields(provider, type);
+        expect(fields.hasPadding, isFalse, reason: type);
+        expect(fields.paddingState(top), isNull, reason: type);
+        expect(fields.beginPadding([top]), isNull, reason: type);
+      }
+    });
+
+    test('the space after it, as the canvas\'s spacer writes it', () {
+      final provider = _provider('products', {'title': 'Destacados'});
+      addTearDown(provider.dispose);
+      final fields = _fields(provider, 'products');
+      final gap = fields.gapState(sectionSpacing: 36)!;
+      expect(gap.value, 36);
+      expect(gap.fallback, 36);
+      expect(gap.authored, isFalse);
+
+      expect(fields.commitGap(fields.beginGap()!, 500), isTrue);
+      expect(_data(provider)['spacingAfter'], 200, reason: 'the bounds');
+      expect(fields.gapState(sectionSpacing: 36)!.value, 200);
+      expect(fields.gapState(sectionSpacing: 36)!.authored, isTrue);
+
+      expect(fields.commitGap(fields.beginGap()!, null), isTrue);
+      expect(_data(provider)['spacingAfter'], isNull);
+      expect(fields.gapState(sectionSpacing: 36)!.value, 36);
+    });
+
+    test('its height there, and where a drag of its edge writes it', () {
+      final provider = _provider('hero', {'title': 'Portada', 'blockHeight': 520});
+      addTearDown(provider.dispose);
+      expect(
+        _fields(provider, 'hero').heightState,
+        (value: 520.0, scope: WebsiteWriteScope.shared),
+      );
+      final auto = _provider('products', {'title': 'Destacados'});
+      addTearDown(auto.dispose);
+      expect(_fields(auto, 'products').heightState?.value, isNull);
+      final text = _provider('text', {'text': 'Un párrafo'});
+      addTearDown(text.dispose);
+      expect(_fields(text, 'text').heightState, isNull);
+    });
+
+    test('the page\'s messages for them', () {
+      final both = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftPadding',
+        ['b1', 'commit', 'both', 96],
+      )! as WebsiteHtmlDraftPadding;
+      expect(both.side, WebsiteHtmlDraftPaddingSide.both);
+      expect(both.step, WebsiteHtmlDraftHeightStep.commit);
+      expect(both.value, 96);
+      expect(
+        (WebsiteHtmlDraftMessage.fromHandler(
+          'vbDraftPadding',
+          ['b1', 'reset', 'top', null],
+        )! as WebsiteHtmlDraftPadding)
+            .step,
+        WebsiteHtmlDraftHeightStep.reset,
+      );
+      for (final bad in [
+        ['b1', 'commit', 'top', -8],
+        ['b1', 'commit', 'top', 300],
+        ['b1', 'commit', 'top', null],
+        ['b1', 'commit', 'left', 8],
+        ['b1', 'drag', 'top', 8],
+        [null, 'commit', 'top', 8],
+      ]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler('vbDraftPadding', bad),
+          isNull,
+          reason: '$bad',
+        );
+      }
+      final gap = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftGap',
+        ['b1', 'commit', 36],
+      )! as WebsiteHtmlDraftGap;
+      expect(gap.value, 36);
+      for (final value in [-4, 201, double.infinity, '36', null]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftGap',
+            ['b1', 'commit', value],
+          ),
+          isNull,
+          reason: '$value',
+        );
+      }
+      expect(
+        (WebsiteHtmlDraftMessage.fromPost(
+          {'type': 'vb-draft-scroll', 'y': 640.4, 'nonce': 'n'},
+        )! as WebsiteHtmlDraftScroll)
+            .y,
+        640,
+      );
+      for (final y in [-1, double.nan, '640', null]) {
+        expect(
+          WebsiteHtmlDraftMessage.fromPost({'type': 'vb-draft-scroll', 'y': y}),
+          isNull,
+          reason: '$y',
         );
       }
     });

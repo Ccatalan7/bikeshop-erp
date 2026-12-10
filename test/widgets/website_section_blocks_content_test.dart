@@ -227,6 +227,42 @@ void main() {
       expect(recorder.text['stats.metric.0.value']?.value, '4,5');
     });
 
+    testWidgets(
+        'a side set goes over the band\'s design at its width; the others '
+        'keep it, as the store draws them', (tester) async {
+      // Until 2026-12-10 one side set took the other three from the
+      // surface's table, which said 64 where the band draws 112 and 96.
+      EdgeInsets band() => tester
+          .widgetList<Padding>(find.descendant(
+            of: find.byKey(WebsiteStatsBlockContent.rootKey),
+            matching: find.byType(Padding),
+          ))
+          .first
+          .padding
+          .resolve(TextDirection.ltr);
+      await _pump(
+        tester,
+        WebsiteStatsBlockContent(
+          primaryColor: _primary,
+          accentColor: _accent,
+          data: const {'metrics': metrics},
+          paddingOver: (design) => design.copyWith(top: 16),
+        ),
+      );
+      expect(band(), const EdgeInsets.fromLTRB(32, 16, 32, 96));
+      await _pump(
+        tester,
+        WebsiteStatsBlockContent(
+          primaryColor: _primary,
+          accentColor: _accent,
+          data: const {'metrics': metrics},
+          paddingOver: (design) => design.copyWith(top: 16),
+        ),
+        width: 390,
+      );
+      expect(band(), const EdgeInsets.fromLTRB(20, 16, 20, 56));
+    });
+
     testWidgets('the light tone and an authored background paint otherwise',
         (tester) async {
       await _pump(

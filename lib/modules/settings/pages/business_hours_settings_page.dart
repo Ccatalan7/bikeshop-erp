@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../../website/services/google_business_service.dart';
 import '../../website/services/website_service.dart';
+import '../widgets/workshop_closed_days_panel.dart';
 
 class BusinessHoursSettingsPage extends StatefulWidget {
   const BusinessHoursSettingsPage({super.key});
@@ -25,6 +27,9 @@ class _BusinessHoursSettingsPageState extends State<BusinessHoursSettingsPage> {
   bool _isPublishing = false;
   String _sourceLabel = 'Ajuste manual';
   List<_PublishResult> _publishResults = const [];
+
+  /// En pantalla angosta, qué mitad se ve: la semana o los días cerrados.
+  bool _showClosedDays = false;
 
   @override
   void initState() {
@@ -411,7 +416,17 @@ class _BusinessHoursSettingsPageState extends State<BusinessHoursSettingsPage> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(child: _buildSchedulePanel(context)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _buildSchedulePanel(context),
+                                    const SizedBox(height: 18),
+                                    const WorkshopClosedDaysPanel(),
+                                  ],
+                                ),
+                              ),
                               const SizedBox(width: 18),
                               SizedBox(
                                 width: 320,
@@ -420,9 +435,24 @@ class _BusinessHoursSettingsPageState extends State<BusinessHoursSettingsPage> {
                             ],
                           )
                         else ...[
-                          _buildSchedulePanel(context),
+                          VbSubTabs<bool>(
+                            tabs: const [
+                              VbSubTab(value: false, label: 'Semana'),
+                              VbSubTab(value: true, label: 'Días cerrados'),
+                            ],
+                            value: _showClosedDays,
+                            onChanged: (value) =>
+                                setState(() => _showClosedDays = value),
+                            density: VbSubTabsDensity.comfortable,
+                          ),
                           const SizedBox(height: 18),
-                          _buildUsagePanel(context),
+                          if (_showClosedDays)
+                            const WorkshopClosedDaysPanel()
+                          else ...[
+                            _buildSchedulePanel(context),
+                            const SizedBox(height: 18),
+                            _buildUsagePanel(context),
+                          ],
                         ],
                       ],
                     ),

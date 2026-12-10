@@ -10,26 +10,44 @@ void main() {
     WebsiteViewport viewport = WebsiteViewport.desktop,
   ]) => BlockSurface(type, data, viewport);
 
-  test('a section band takes all four sides once one is set', () {
+  test(
+    'the draft knows which blocks pad their wrapper: a drag of a padding '
+    'handle moves that box, the others move their family\'s --sp-*',
+    () {
+      for (final type in [
+        WebsiteBlockType.carousel,
+        WebsiteBlockType.text,
+        WebsiteBlockType.button,
+        WebsiteBlockType.divider,
+      ]) {
+        expect(surface(type, const {}).padsWrapper, isTrue, reason: type.name);
+      }
+      for (final type in [
+        WebsiteBlockType.products,
+        WebsiteBlockType.categoryGrid,
+        WebsiteBlockType.hero,
+        WebsiteBlockType.faq,
+        WebsiteBlockType.canvas,
+        WebsiteBlockType.footer,
+      ]) {
+        expect(surface(type, const {}).padsWrapper, isFalse, reason: type.name);
+      }
+    },
+  );
+
+  test('a section band takes only the sides set; the others keep its '
+      'design at its width', () {
+    // Until 2026-12-10 a band took all four once one was set, from a table
+    // that did not say the design's: a side set made the others jump.
     final band = surface(WebsiteBlockType.faq, {
       'style': {'paddingTop': 16},
     });
-    expect(band.paddingVars, [
-      '--sp-t:16px',
-      '--sp-r:24px',
-      '--sp-b:64px',
-      '--sp-l:24px',
-    ]);
+    expect(band.paddingVars, ['--sp-t:16px']);
     expect(band.wraps, isFalse);
     final phone = surface(WebsiteBlockType.services, {
       'style': {'paddingTop': 16},
     }, WebsiteViewport.mobile);
-    expect(phone.paddingVars, [
-      '--sp-t:16px',
-      '--sp-r:16px',
-      '--sp-b:56px',
-      '--sp-l:16px',
-    ]);
+    expect(phone.paddingVars, ['--sp-t:16px']);
   });
 
   test('another family takes only the sides set; a header or a row inset '

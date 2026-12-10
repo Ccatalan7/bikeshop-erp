@@ -54,15 +54,26 @@ class CatalogWebService {
 
   final SupabaseClient _client;
 
-  Future<List<CatalogWebItem>> loadItems(String tenantId) async {
-    final rows = await _client.rpc(
-      'catalog_web_items_v1',
+  /// The catalog rows (`catalog_web_items_v1`) and the «Categorías» counts
+  /// worked out from those same rows, in one call: each product's web state
+  /// is computed once per opening (R-39).
+  Future<({List<CatalogWebItem> items, List<CatalogCategoryCount> categories})>
+      loadItemsWithCounts(String tenantId) async {
+    final result = await _client.rpc(
+      'catalog_web_items_with_counts_v1',
       params: {'p_tenant_id': tenantId},
     );
-    return [
-      for (final row in rows as List)
-        CatalogWebItem.fromRow(Map<String, dynamic>.from(row as Map)),
-    ];
+    final body = Map<String, dynamic>.from(result as Map);
+    return (
+      items: [
+        for (final row in body['items'] as List? ?? const [])
+          CatalogWebItem.fromRow(Map<String, dynamic>.from(row as Map)),
+      ],
+      categories: [
+        for (final row in body['categories'] as List? ?? const [])
+          CatalogCategoryCount.fromRow(Map<String, dynamic>.from(row as Map)),
+      ],
+    );
   }
 
   /// The services' «qué incluye» and the categories' texts, which the
@@ -263,17 +274,6 @@ class CatalogWebService {
       'p_product_ids': productIds.toSet().toList(),
     });
     return int.tryParse((result as Map)['archived']?.toString() ?? '') ?? 0;
-  }
-
-  Future<List<CatalogCategoryCount>> loadCategoryCounts(String tenantId) async {
-    final rows = await _client.rpc(
-      'catalog_category_counts_v1',
-      params: {'p_tenant_id': tenantId},
-    );
-    return [
-      for (final row in rows as List)
-        CatalogCategoryCount.fromRow(Map<String, dynamic>.from(row as Map)),
-    ];
   }
 
   /// The categories the header menu places (`website_navigation`), so

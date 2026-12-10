@@ -71,6 +71,15 @@ WebsiteSurfaceInsets websiteBlockSurfaceDefaultPadding({
   required Map<String, dynamic> data,
 }) {
   final standardHorizontal = viewport == WebsiteViewport.mobile ? 16.0 : 24.0;
+  // The section bands' own design (`WebsiteSectionMetrics`, `.sec` and its
+  // kin in the store), by the viewport's width band.
+  double band(double desktop, double tablet, double phone) =>
+      switch (viewport) {
+        WebsiteViewport.mobile => phone,
+        WebsiteViewport.tablet => tablet,
+        _ => desktop,
+      };
+  final sectionSides = band(32, 32, 20);
   return switch (blockType) {
     WebsiteBlockType.hero => const WebsiteSurfaceInsets.symmetric(
       horizontal: 24,
@@ -87,25 +96,40 @@ WebsiteSurfaceInsets websiteBlockSurfaceDefaultPadding({
       vertical: 48,
       horizontal: standardHorizontal,
     ),
-    WebsiteBlockType.services => WebsiteSurfaceInsets.symmetric(
-      vertical: 56,
-      horizontal: standardHorizontal,
-    ),
-    WebsiteBlockType.about ||
+    // The section bands draw 112 px above and below on a desktop, 88 on a
+    // tablet and 64 on a phone. Until 2026-12-10 this said 56 or 64: the
+    // editor named a default the page did not show, and a side set made the
+    // band's other sides jump to it.
+    WebsiteBlockType.services ||
     WebsiteBlockType.testimonials ||
-    WebsiteBlockType.features ||
     WebsiteBlockType.gallery ||
-    WebsiteBlockType.contact ||
     WebsiteBlockType.faq ||
     WebsiteBlockType.pricing ||
-    WebsiteBlockType.team ||
-    WebsiteBlockType.stats => WebsiteSurfaceInsets.symmetric(
+    WebsiteBlockType.team => WebsiteSurfaceInsets.symmetric(
+      vertical: band(112, 88, 64),
+      horizontal: sectionSides,
+    ),
+    // The stats band: a little more above than below.
+    WebsiteBlockType.stats => WebsiteSurfaceInsets(
+      top: band(104, 88, 64),
+      right: sectionSides,
+      bottom: band(96, 80, 56),
+      left: sectionSides,
+    ),
+    WebsiteBlockType.about ||
+    WebsiteBlockType.features ||
+    WebsiteBlockType.contact => WebsiteSurfaceInsets.symmetric(
       vertical: 64,
       horizontal: standardHorizontal,
     ),
-    WebsiteBlockType.cta => WebsiteSurfaceInsets.symmetric(
-      vertical: _positiveFinite(data['blockHeight']) == null ? 56 : 0,
-      horizontal: standardHorizontal,
+    // The call to action's column; none above and below at a height of its
+    // own, where its content is centered.
+    WebsiteBlockType.cta => WebsiteSurfaceInsets(
+      top: _positiveFinite(data['blockHeight']) == null ? band(120, 96, 72) : 0,
+      right: sectionSides,
+      bottom:
+          _positiveFinite(data['blockHeight']) == null ? band(120, 96, 64) : 0,
+      left: sectionSides,
     ),
     WebsiteBlockType.categoryGrid => const WebsiteSurfaceInsets.symmetric(
       vertical: 48,
@@ -117,8 +141,8 @@ WebsiteSurfaceInsets websiteBlockSurfaceDefaultPadding({
       left: 24,
     ),
     WebsiteBlockType.partnersBanner => WebsiteSurfaceInsets.symmetric(
-      vertical: 64,
-      horizontal: standardHorizontal,
+      vertical: band(44, 44, 32),
+      horizontal: sectionSides,
     ),
     WebsiteBlockType.brandLogos => const WebsiteSurfaceInsets.symmetric(
       vertical: 48,

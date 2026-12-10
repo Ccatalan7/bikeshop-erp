@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "shape-template-lock-and-site-wiki-lint",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "e73fbd5326e34b5ebc7ced49cb84f3807a45b9bc1ead8fc66ec3d32c585dad38"
+    },
+    {
+      "path": "scripts/knowledge/lint_site_wiki.py",
+      "sha256": "88e6361dd33de8e874273249101938426c83b81d168e31c031f102e32d45d59b"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "website-local-editor-harness",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "393981a31806bf46c191d29ebc1665bbc29d33f1be9cb1256a134a1eabe7eda2"
+    },
+    {
+      "path": "services/storefront_html/run_local.sh",
+      "sha256": "f86b3f2d2160c2b3ed57ca1a6176b83cd56886ae968993b6e3542a98a2d20fd0"
+    },
+    {
+      "path": "services/storefront_html/tool/seed_local_editor.sh",
+      "sha256": "0eefc53b1ce67e9740fd87df8b30b23ac643bd434e75a3a8840cab5321b601dc"
+    },
+    {
+      "path": "services/storefront_html/tool/draft_harness/render_draft.dart",
+      "sha256": "c7e0d00a48b5f1373185d587dcb2831435871c20df831d428dc64fa80c35c70e"
+    },
+    {
+      "path": "services/storefront_html/tool/draft_harness/index.html",
+      "sha256": "04e8384c92aec5d65ae59d07ca1fb7c0ab2cd4b1a3f40bd8df89e9f41b72d8e1"
+    }
+  ]
+}

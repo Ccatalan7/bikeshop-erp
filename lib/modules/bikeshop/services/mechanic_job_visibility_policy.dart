@@ -77,6 +77,37 @@ bool isMechanicJobOperationallyActive(
   return !isFinishedWarranty;
 }
 
+/// Lo que el trabajo todavía le debe al taller: el saldo de su factura
+/// vigente, o su total si está marcado facturado y no hay factura cargada.
+///
+/// No deben nada un trabajo o una factura anulados, una propuesta
+/// (presupuesto o cotización suelta), lo ya pagado y una garantía en $0. Es la
+/// única regla de «Sin pagar» y de «Por cobrar» en Trabajos. Hasta el
+/// 2026-12-07 esas dos cifras sumaban las facturas de los trabajos anulados:
+/// con los datos de esa noche, «Sin pagar» mostraba 32 trabajos y sólo 3 le
+/// debían algo al taller, y su «Por cobrar» era 7,5 veces lo debido.
+double mechanicJobAmountOwed(MechanicJob job, {Invoice? invoice}) {
+  if (job.deletedAt != null) return 0;
+  if (job.status == JobStatus.cancelado) return 0;
+  if (job.workflowKind == JobWorkflowKind.quotation) return 0;
+  if (invoice != null) {
+    if (invoice.status == InvoiceStatus.cancelled ||
+        invoice.status == InvoiceStatus.paid) {
+      return 0;
+    }
+    final owed = invoice.total - invoice.paidAmount;
+    return owed > 0.01 ? owed : 0;
+  }
+  if (job.invoiceId == null && !job.isInvoiced) return 0;
+  if (job.isPaid) return 0;
+  return job.totalCost > 0.01 ? job.totalCost : 0;
+}
+
+/// Si el trabajo aparece en «Sin pagar»: le debe algo al taller.
+bool isMechanicJobAwaitingPayment(MechanicJob job, {Invoice? invoice}) {
+  return mechanicJobAmountOwed(job, invoice: invoice) > 0;
+}
+
 bool mechanicJobMatchesTestFixture(
   MechanicJob job, {
   String? customerName,
@@ -132,11 +163,12 @@ bool isMechanicJobBikeInWorkshop(
 /// La misma regla que [isMechanicJobBikeInWorkshop] cuando la bici se sabe por
 /// `mechanic_job_bikes` y no por `mechanic_jobs.bike_id`.
 ///
-/// En producción (2026-10-02) 15 trabajos no tienen `bike_id` y 50 tienen uno
-/// que no está entre sus bicis: los de varias bicis guardan una sola en la
-/// cabecera, y otros (de diciembre de 2025 a mayo de 2026) no tienen filas por
-/// bici. El directorio de bicicletas une las dos fuentes y juzga el trabajo
-/// con esto.
+/// Medido en producción el 2026-12-09, de 669 trabajos vivos: 53 de diciembre
+/// de 2025 a mayo de 2026 tienen la bici sólo en la cabecera, sin filas por
+/// bici; 29 no tienen bici (ventas, componentes y cotizaciones sueltas); y
+/// ninguno tiene en la cabecera una bici que no esté entre sus filas (eran 50
+/// el 2026-10-02). El directorio de bicicletas une las dos fuentes y juzga el
+/// trabajo con esto.
 bool isMechanicJobIntakeInWorkshop(
   MechanicJob job, {
   String? customerName,

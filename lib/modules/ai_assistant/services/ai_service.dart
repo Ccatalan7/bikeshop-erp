@@ -13,6 +13,7 @@ import '../../bikeshop/models/bikeshop_models.dart';
 import '../../inventory/services/product_identity/product_identity_extractor.dart'
     show nonManufacturerBrandWords;
 import '../../bikeshop/services/bikeshop_service.dart';
+import '../../bikeshop/services/mechanic_job_visibility_policy.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
 import '../../inventory/services/inventory_service.dart';
@@ -5919,7 +5920,8 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
       emptyMessage = 'No encontré $scopeLabel para resumir ahora.';
       detailHeading = _jobSummaryDetailHeading(scopeLabel);
     } else {
-      selectedJobs = summarySourceJobs.where(_isActiveJob).toList();
+      selectedJobs =
+          summarySourceJobs.where(_isActiveJobForSummary).toList();
       emptyMessage = 'No encontré trabajos activos para resumir ahora.';
       scopeLabel = 'trabajos activos';
       detailHeading = _jobSummaryDetailHeading(scopeLabel);
@@ -5962,7 +5964,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
         highPriorityCount++;
       }
       final deadline = job.deliveryDeadline;
-      if (deadline != null && _isActiveJob(job)) {
+      if (deadline != null && _isActiveJobForSummary(job)) {
         final deadlineDate = DateTime(
           deadline.year,
           deadline.month,
@@ -6220,29 +6222,15 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
     }
   }
 
-  bool _isActiveJob(MechanicJob job) {
-    if (job.status == JobStatus.cancelado) {
-      return false;
-    }
-
-    final customStatusCode = job.customStatus?.code.toLowerCase();
-    final isDelivered = job.deliveredAt != null ||
-        job.status == JobStatus.entregado ||
-        customStatusCode == 'entregado';
-    final isInvoiced = job.invoiceId != null || job.isInvoiced;
-    final isPaid = job.isPaid;
-
-    if (isDelivered && isInvoiced && isPaid) {
-      return false;
-    }
-
-    if (job.isWarrantyJob &&
-        isDelivered &&
-        (job.totalCost <= 0 || (isInvoiced && isPaid))) {
-      return false;
-    }
-
-    return true;
+  /// «Activo» es la regla de la tabla de Trabajos y de la base
+  /// (`isMechanicJobOperationallyActive` y `workshop_active_jobs_internal_v1`),
+  /// no una copia. Hasta el 2026-12-07 este resumen tenía la suya: con los
+  /// datos de esa noche contaba 27 activos contra 14 en la tabla, porque no
+  /// cerraba los presupuestos sueltos rechazados o vencidos ni las ventas
+  /// pagadas. Los trabajos de prueba ya los filtra quien llama según lo que
+  /// se pidió, por eso aquí se juzgan con las mismas reglas que los reales.
+  bool _isActiveJobForSummary(MechanicJob job) {
+    return isMechanicJobOperationallyActive(job, includeTestFixtures: true);
   }
 
   int _compareJobsForSummary(MechanicJob a, MechanicJob b) {

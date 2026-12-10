@@ -14,19 +14,16 @@ import 'css_values.dart';
 ///   background of its own leaves it to the block's (`.own-bg`);
 /// - the padding is the family's: a side the operator set replaces the
 ///   family's own through `--sp-t`, `--sp-r`, `--sp-b` and `--sp-l`, which
-///   each family's stylesheet reads with its design as the fallback. A
-///   section band takes all four sides once one is set (the others are the
-///   surface's defaults, not the band's design), as `WebsiteSectionBand`.
+///   each family's stylesheet reads with its design as the fallback, a
+///   section band's too (`WebsiteSectionBand.paddingOver`).
 ///
 /// Canvas and footer have no surface (`paintDecoration: false`).
 class BlockSurface {
   BlockSurface(this.type, Map<String, dynamic> data, WebsiteViewport viewport)
-    : _data = data,
-      spec = WebsiteBlockSurfaceSpec.resolve(data: data, viewport: viewport);
+    : spec = WebsiteBlockSurfaceSpec.resolve(data: data, viewport: viewport);
 
   final WebsiteBlockType? type;
   final WebsiteBlockSurfaceSpec spec;
-  final Map<String, dynamic> _data;
 
   bool get _ignored =>
       type == null ||
@@ -42,18 +39,11 @@ class BlockSurface {
     WebsiteBlockType.divider,
   }.contains(type);
 
-  /// The section bands (`WebsiteSectionBand.padding`): all four sides once
-  /// one is set.
-  bool get _padsWholeBand => const {
-    WebsiteBlockType.services,
-    WebsiteBlockType.testimonials,
-    WebsiteBlockType.pricing,
-    WebsiteBlockType.gallery,
-    WebsiteBlockType.faq,
-    WebsiteBlockType.stats,
-    WebsiteBlockType.team,
-    WebsiteBlockType.partnersBanner,
-  }.contains(type);
+  /// Whether the block's padding is its wrapper's (`.srf`, or the block
+  /// itself while there is none) rather than its family's `--sp-*`: the
+  /// editor's draft says so (`data-pad="wrap"`), so a drag of a padding
+  /// handle moves the right box as it goes.
+  bool get padsWrapper => !_ignored && _padsWrapper;
 
   /// Whether the operator set a side of the block's padding at this
   /// viewport: a call to action of a fixed height then keeps its design at
@@ -125,24 +115,17 @@ class BlockSurface {
     return parts.join(';');
   }
 
-  /// The `--sp-*` sides for the family's stylesheet: those the operator set,
-  /// or all four for a section band once one is set.
+  /// The `--sp-*` sides for the family's stylesheet: those the operator set.
+  /// The others keep the family's design at the block's width, also in a
+  /// section band (`WebsiteSectionBand.paddingOver`): until 2026-12-10 a band
+  /// took all four once one was set, from a table that did not say the
+  /// design's, and a side set made the others jump.
   List<String> get paddingVars {
     if (_ignored || _padsWrapper || !spec.hasAuthoredPadding) return const [];
-    final type = this.type!;
-    final whole = _padsWholeBand
-        ? spec.paddingWithFallback(
-            websiteBlockSurfaceDefaultPadding(
-              blockType: type,
-              viewport: spec.viewport,
-              data: _data,
-            ),
-          )
-        : null;
     return [
       for (final side in WebsiteSurfaceSide.values)
-        if (whole != null || spec.isPaddingAuthored(side))
-          '--sp-${side.name[0]}:${cssPx(whole?.sides[side.index] ?? spec.padding(side).value ?? 0)}',
+        if (spec.isPaddingAuthored(side))
+          '--sp-${side.name[0]}:${cssPx(spec.padding(side).value ?? 0)}',
       if (_dropsInsetAtSetSide) ...[
         if (spec.isPaddingAuthored(WebsiteSurfaceSide.right)) '--sp-rx:0px',
         if (spec.isPaddingAuthored(WebsiteSurfaceSide.left)) '--sp-lx:0px',

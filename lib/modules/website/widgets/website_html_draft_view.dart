@@ -27,6 +27,8 @@ import '../../../public_store/widgets/website_insertion_host.dart';
 import '../models/website_editor_drag_payload.dart';
 import '../models/website_block_catalog.dart';
 import '../models/website_block_geometry.dart';
+import '../models/website_block_surface_style.dart';
+import '../models/website_page_composition.dart';
 import 'block_action_bar.dart';
 import 'website_inline_action_editor.dart';
 import 'website_media_picker.dart';
@@ -34,6 +36,7 @@ import 'website_block_content_presenters.dart';
 import 'website_inline_field_binding.dart';
 import 'website_editor_host_theme.dart';
 import '../../../shared/services/window_zoom_service.dart';
+import '../../../shared/navigation/open_over_app_watch.dart';
 import 'website_editor_chrome_geometry.dart';
 
 /// The «Vista HTML» of the editor (phase 5c of the move to HTML): the page
@@ -119,6 +122,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     super.initState();
     if (kIsWeb) {
       _webPicks = websiteHtmlDraftPicks(_nonce).listen(_received);
+      OpenOverAppWatch.instance.open.addListener(_syncFramePointer);
     }
   }
 
@@ -136,21 +140,26 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       _provider = provider..addListener(_changed);
       _changed(immediately: true);
     }
+    _routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
     _syncFramePointer();
   }
 
   /// On the ERP on the web the frame takes the pointer only while nothing of
   /// Flutter's is open over it. The view lives in the store's shell, a route
-  /// of the root navigator, where the editor's sheets, dialogs and menus
-  /// open: one of them on top makes this route not current
-  /// ([ModalRoute.isCurrentOf] calls this again when that changes).
+  /// of the workspace's navigator: a sheet, dialog or menu opened there makes
+  /// this route not current ([ModalRoute.isCurrentOf] calls this again when
+  /// that changes). One opened on the ERP's outer navigator, over the whole
+  /// workspace («Ir a página»), leaves it current: [OpenOverAppWatch] says
+  /// so (R-50).
   void _syncFramePointer() {
-    if (!kIsWeb) return;
+    if (!kIsWeb || !mounted) return;
     _frameBack?.cancel();
-    final takes = ModalRoute.isCurrentOf(context) ?? true;
+    final takes = _routeCurrent() && !OpenOverAppWatch.instance.open.value;
     if (takes && _frameTakes == false) {
       _frameBack = Timer(_frameBackDelay, () {
-        if (mounted && (ModalRoute.isCurrentOf(context) ?? true)) {
+        if (mounted &&
+            _routeCurrent() &&
+            !OpenOverAppWatch.instance.open.value) {
           _frameTakesPointer(true);
         }
       });
@@ -158,6 +167,12 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       _frameTakesPointer(takes);
     }
   }
+
+  /// Whether the view's route is the current one of its navigator, as last
+  /// told: read (and depended on) while dependencies change, kept for the
+  /// outer watch's calls.
+  bool _routeIsCurrent = true;
+  bool _routeCurrent() => _routeIsCurrent;
 
   void _frameTakesPointer(bool takes) {
     final id = _frameId;
@@ -173,6 +188,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     _stopShifting();
     _keys.dispose();
     _webPicks?.cancel();
+    if (kIsWeb) {
+      OpenOverAppWatch.instance.open.removeListener(_syncFramePointer);
+    }
     _debounce?.cancel();
     _frameBack?.cancel();
     _provider?.removeListener(_changed);
@@ -345,14 +363,16 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     if (web == null) return; // Shown by `onWebViewCreated`.
     final turn = ++_showing;
     // The operator keeps their place on the page across redraws; another
-    // page opens at its top. (A frame of another origin, on the web, keeps
-    // no place to read.) While a page is still loading its place is the one
-    // it was opened at.
-    final scroll = kIsWeb || path != _shownPath
+    // page opens at its top. A frame of another origin, on the web, cannot
+    // be read: there the page tells its place as it scrolls (R-51). While a
+    // page is still loading its place is the one it was opened at.
+    final scroll = path != _shownPath
         ? 0
-        : _pageLoading
-            ? _restoreScroll
-            : await _pageScroll(web);
+        : kIsWeb
+            ? _webScroll
+            : _pageLoading
+                ? _restoreScroll
+                : await _pageScroll(web);
     // A newer redraw asked meanwhile, or the view was built again: this one
     // would load over it.
     if (turn != _showing || !identical(web, _web) || !mounted) return;
@@ -390,6 +410,10 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   }
 
   int _restoreScroll = 0;
+
+  /// The page's place on the ERP on the web, as it last told it
+  /// (`vbDraftScroll`): the editor cannot read a frame of another origin.
+  int _webScroll = 0;
 
   /// Which [_show] is the latest, and whether its page is still loading.
   int _showing = 0;
@@ -579,9 +603,16 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
 
   /// A key on the picked canvas layer, as on the canvas: the arrows nudge
   /// it one unit (ten with Shift), done by the page as its own arrows
-  /// (`vbDraftKey`); Escape lets a drag in progress go; Delete removes the
-  /// layer and ⌘D (Ctrl+D) duplicates it.
+  /// (`vbDraftKey`); Escape lets a drag in progress go (the layer's, or a
+  /// block's height, padding or space); Delete removes the layer and ⌘D
+  /// (Ctrl+D) duplicates it.
   KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        _sizing != null) {
+      unawaited(_tell('vbDraftKey', ['Escape', false]));
+      return KeyEventResult.handled;
+    }
     final provider = _provider;
     final target = provider?.selectedCanvasLayerTarget;
     if (event is KeyUpEvent ||
@@ -692,13 +723,55 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           .toString(),
     );
     final behavior = fields.heightBehavior;
+    final height = fields.heightState;
+    final top = fields.paddingState(WebsiteBlockSurfaceFields.paddingTop);
+    final bottom = fields.paddingState(WebsiteBlockSurfaceFields.paddingBottom);
+    // The last block of the page has no space after it.
+    final gap = index == blocks.length - 1
+        ? null
+        : fields.gapState(sectionSpacing: _sectionSpacing(provider));
+    final viewport = provider.renderedBlockViewportFor(id);
+    // Where a handle's drag writes: every size, or only this one
+    // («Escribe en»); the page says it next to the value.
+    String? only(WebsiteWriteScope? scope) =>
+        scope != WebsiteWriteScope.viewport
+            ? null
+            : switch (viewport) {
+                WebsiteViewport.mobile => 'Sólo teléfono',
+                WebsiteViewport.tablet => 'Sólo tablet',
+                _ => null,
+              };
     return {
-      // The height handle, for a block whose height is authored.
+      // The height handle, for a block whose height is authored: its own
+      // height there (`null`: its content's, «Auto»).
       if (behavior != WebsitePageBlockHeightBehavior.intrinsic)
         'height': {
           'min': fields.heightRange.min,
           'max': fields.heightRange.max,
           'exact': behavior == WebsitePageBlockHeightBehavior.exact,
+          'value': height?.value,
+          // A slide or a canvas is composed at a height: its magnet.
+          'design': height?.value != null &&
+              const {'carousel', 'canvas'}.contains(fields.blockType),
+          'only': only(height?.scope),
+        },
+      // Its top and bottom padding, as the panel's «Relleno» holds them.
+      if (top != null && bottom != null)
+        'padding': {
+          'top': top.value,
+          'bottom': bottom.value,
+          'topDefault': top.fallback,
+          'bottomDefault': bottom.fallback,
+          'max': WebsiteBlockSurfaceFields.paddingTop.max,
+          'only': only(top.scope),
+        },
+      // The space after it, as the canvas's spacer holds it.
+      if (gap != null)
+        'gap': {
+          'value': gap.value,
+          'default': gap.fallback,
+          'max': WebsitePageComposition.maximumSpacing,
+          'only': only(gap.scope),
         },
       // The canvas layer picked in the panel, marked in the page.
       if (_layerOf(provider, id) case final layer?)
@@ -740,6 +813,12 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         _edit(edit);
       case final WebsiteHtmlDraftHeight height:
         _height(height);
+      case final WebsiteHtmlDraftPadding padding:
+        _padding(padding);
+      case final WebsiteHtmlDraftGap gap:
+        _gap(gap);
+      case WebsiteHtmlDraftScroll(:final y):
+        _webScroll = y;
       case WebsiteHtmlDraftMove(:final id, :final anchor, :final side):
         _move(id, anchor, side);
       case final WebsiteHtmlDraftButton press:
@@ -1236,31 +1315,114 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       blockId: message.id,
       blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
     );
+    final range = fields.heightRange;
+    _drag(
+      message.id,
+      message.step,
+      begin: fields.beginHeight,
+      // The page snaps to 10 px and to its magnets (the window, the photo,
+      // the content), which need not be a ten: a whole pixel is written.
+      commit: (lease) => fields.commitHeight(
+        lease,
+        message.value!.roundToDouble().clamp(range.min, range.max).toDouble(),
+      ),
+      reset: () {
+        final lease = fields.beginHeight();
+        return lease != null && fields.commitHeight(lease, null);
+      },
+    );
+  }
+
+  /// A side of the picked block's padding dragged in the page, through the
+  /// panel's own transaction (`WebsiteInlineFieldBinding.beginPadding`):
+  /// leased when the drag starts, written once when it ends, as one step of
+  /// the history; a double click takes it back one level
+  /// (`resetPadding`). The page puts the block back as it was if the write
+  /// is refused (`vbDraftSized`).
+  void _padding(WebsiteHtmlDraftPadding message) {
+    final provider = _provider;
+    final block = provider?.getBlock(message.id);
+    if (provider == null || block == null) return;
+    final fields = WebsiteInlineFieldBinding(
+      provider: provider,
+      blockId: message.id,
+      blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+    );
+    final sides = switch (message.side) {
+      WebsiteHtmlDraftPaddingSide.top => [WebsiteBlockSurfaceFields.paddingTop],
+      WebsiteHtmlDraftPaddingSide.bottom => [
+          WebsiteBlockSurfaceFields.paddingBottom,
+        ],
+      WebsiteHtmlDraftPaddingSide.both => [
+          WebsiteBlockSurfaceFields.paddingTop,
+          WebsiteBlockSurfaceFields.paddingBottom,
+        ],
+    };
+    _drag(
+      message.id,
+      message.step,
+      begin: () => fields.beginPadding(sides),
+      commit: (lease) => fields.commitPadding(lease, {
+        for (final side in sides) side: message.value!,
+      }),
+      reset: () => fields.resetPadding(sides),
+    );
+  }
+
+  /// The space after the picked block dragged on its seam in the page, as
+  /// the canvas's spacer writes it (`WebsiteInlineFieldBinding.beginGap`);
+  /// a double click gives it the theme's space back.
+  void _gap(WebsiteHtmlDraftGap message) {
+    final provider = _provider;
+    final block = provider?.getBlock(message.id);
+    if (provider == null || block == null) return;
+    final fields = WebsiteInlineFieldBinding(
+      provider: provider,
+      blockId: message.id,
+      blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+    );
+    _drag(
+      message.id,
+      message.step,
+      begin: fields.beginGap,
+      commit: (lease) => fields.commitGap(lease, message.value),
+      reset: () {
+        final lease = fields.beginGap();
+        return lease != null && fields.commitGap(lease, null);
+      },
+    );
+  }
+
+  /// One drag of a handle of block [id] in the page, in [step]: its lease
+  /// taken when it starts ([begin]), written once when it ends ([commit]),
+  /// let go, or a double click's [reset]. The page hears whether it was
+  /// written (`vbDraftSized`) and puts the block back if not.
+  void _drag(
+    String id,
+    WebsiteHtmlDraftHeightStep step, {
+    required WebsiteInlineManipulationLease? Function() begin,
+    required bool Function(WebsiteInlineManipulationLease lease) commit,
+    required bool Function() reset,
+  }) {
+    final provider = _provider;
+    if (provider == null) return;
     final sizing = _sizing;
-    switch (message.step) {
+    switch (step) {
       case WebsiteHtmlDraftHeightStep.begin:
         _stopSizing();
         final path = _path(
           provider.document.pageId,
           provider.document.pageSlug,
         );
-        final lease = path == null ? null : fields.beginHeight();
-        _sizing = lease == null
-            ? null
-            : (blockId: message.id, path: path!, lease: lease);
+        final lease = path == null ? null : begin();
+        _sizing =
+            lease == null ? null : (blockId: id, path: path!, lease: lease);
         if (lease == null) unawaited(_tell('vbDraftSized', [false]));
       case WebsiteHtmlDraftHeightStep.commit:
         _sizing = null;
-        final range = fields.heightRange;
-        final written = sizing != null &&
-            sizing.blockId == message.id &&
-            fields.commitHeight(
-              sizing.lease,
-              ((message.value! / 10).round() * 10)
-                  .clamp(range.min, range.max)
-                  .toDouble(),
-            );
-        if (sizing != null && sizing.blockId != message.id) {
+        final written =
+            sizing != null && sizing.blockId == id && commit(sizing.lease);
+        if (sizing != null && sizing.blockId != id) {
           provider.cancelInlineManipulation(sizing.lease);
         }
         unawaited(_tell('vbDraftSized', [written]));
@@ -1272,10 +1434,22 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       case WebsiteHtmlDraftHeightStep.reset:
         if (sizing != null) provider.cancelInlineManipulation(sizing.lease);
         _sizing = null;
-        final lease = fields.beginHeight();
-        if (lease != null) fields.commitHeight(lease, null);
+        // A drag that ends in «Auto» waits for this answer, as a commit.
+        final written = reset();
+        unawaited(_tell('vbDraftSized', [written]));
+        _changed();
     }
   }
+
+  /// The theme's space between sections, the space after a block that sets
+  /// none (as the panel's «Espacio después» reads it).
+  double _sectionSpacing(WebsiteEditModeProvider provider) =>
+      WebsitePageComposition.resolveSectionSpacing(
+        provider.getEffectiveThemeSetting(
+          'theme_section_spacing',
+          WebsitePageComposition.defaultSectionSpacing.toString(),
+        ),
+      );
 
   /// Lets the text being written go, as it was.
   void _stopWriting() {

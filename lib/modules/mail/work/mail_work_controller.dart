@@ -2,20 +2,33 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../shared/services/tenant_service.dart';
 import 'mail_today_badge.dart';
+import 'mail_watch.dart';
 import 'mail_work_models.dart';
 import 'mail_work_service.dart';
 
 /// El estado de la pantalla del correo: la vista, la búsqueda, la lista, el
-/// correo abierto y sus conteos. Se refresca solo cada minuto mientras está
-/// abierta, porque el estado de cada correo depende de otros registros (un
-/// pago o una compra registrados por otra persona lo cambian sin tocar el
-/// correo).
+/// correo abierto y sus conteos.
+///
+/// El estado de cada correo depende de otros registros (un pago o una compra
+/// registrados por otra persona lo cambian sin tocar el correo). Desde
+/// `20261209234100` la base avisa esos cambios, y la pantalla se vuelve a leer
+/// cuando avisa o cuando el conteo dice que cambia por el reloj
+/// ([MailWatch]); antes se leía cada minuto mientras estaba abierta (R-08).
 class MailWorkController extends ChangeNotifier {
-  MailWorkController({MailWorkService? service, this.followsList = true})
-      : _service = service ?? MailWorkService();
+  MailWorkController({
+    MailWorkService? service,
+    this.followsList = true,
+    MailWatch Function(VoidCallback onDue)? watch,
+    Future<String?> Function()? tenantId,
+  })  : _service = service ?? MailWorkService(),
+        _newWatch = watch ?? ((onDue) => MailWatch(onDue: onDue)),
+        _tenantId = tenantId ?? _currentTenantId;
 
   final MailWorkService _service;
+  final MailWatch Function(VoidCallback onDue) _newWatch;
+  final Future<String?> Function() _tenantId;
 
   /// Falso para leer un correo suelto encima de un registro (la historia de
   /// un trabajo, un cliente o una compra): no carga la bandeja ni salta al
@@ -39,7 +52,7 @@ class MailWorkController extends ChangeNotifier {
 
   int _loadEpoch = 0;
   int _detailEpoch = 0;
-  Timer? _refreshTimer;
+  MailWatch? _watch;
   Timer? _queryDebounce;
   bool _disposed = false;
 
@@ -62,16 +75,28 @@ class MailWorkController extends ChangeNotifier {
   Future<void> start() async {
     await refresh();
     unawaited(syncNow());
-    _refreshTimer ??= Timer.periodic(
-      const Duration(seconds: 60),
-      (_) => unawaited(refresh(silent: true)),
-    );
+    if (_watch != null || _disposed) return;
+    final watch = _newWatch(() => unawaited(refresh(silent: true)));
+    _watch = watch;
+    String? tenantId;
+    try {
+      tenantId = await _tenantId();
+    } catch (_) {}
+    // Sin la tienda no hay avisos, pero la defensa lee igual.
+    if (_disposed || !identical(_watch, watch)) return;
+    await watch.start(tenantId: tenantId);
+  }
+
+  static Future<String?> _currentTenantId() async {
+    final tenants = TenantService();
+    return tenants.currentTenantId ?? await tenants.getTenantId();
   }
 
   Future<void> refresh({bool silent = false}) async {
     if (!followsList) {
       final selected = _selectedId;
       if (selected != null) await _loadDetail(selected, silent: true);
+      _watch?.read();
       return;
     }
     final epoch = ++_loadEpoch;
@@ -88,8 +113,9 @@ class MailWorkController extends ChangeNotifier {
       _items = results[0] as List<MailItem>;
       _counts = results[1] as MailCounts;
       _error = null;
+      _watch?.counted(_counts);
       // El número del menú es siempre el de todas las casillas.
-      if (_mailbox == null) MailTodayBadge.instance.set(_counts.today);
+      if (_mailbox == null) MailTodayBadge.instance.counted(_counts);
     } catch (error) {
       if (epoch != _loadEpoch || _disposed) return;
       _error = error;
@@ -280,7 +306,9 @@ class MailWorkController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _refreshTimer?.cancel();
+    final watch = _watch;
+    _watch = null;
+    if (watch != null) unawaited(watch.stop());
     _queryDebounce?.cancel();
     super.dispose();
   }

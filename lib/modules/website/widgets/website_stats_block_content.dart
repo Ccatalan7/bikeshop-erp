@@ -23,6 +23,7 @@ class WebsiteStatsBlockContent extends StatelessWidget {
     this.bodyFont,
     this.presenters,
     this.padding,
+    this.paddingOver,
     this.paintSurface = true,
     this.setting,
   });
@@ -48,6 +49,10 @@ class WebsiteStatsBlockContent extends StatelessWidget {
 
   /// The padding the operator set; `null` keeps the design's.
   final EdgeInsetsGeometry? padding;
+
+  /// The sides the operator set over the design's at the block's width
+  /// (`WebsiteSectionBand.paddingOver`).
+  final EdgeInsets Function(EdgeInsets design)? paddingOver;
   final bool paintSurface;
 
   /// The store's settings, where a Google figure reads the synced score and
@@ -77,6 +82,7 @@ class WebsiteStatsBlockContent extends StatelessWidget {
         headingFont: headingFont,
         bodyFont: bodyFont,
         padding: padding,
+        paddingOver: paddingOver,
         paintSurface: paintSurface,
         paddingFor: (metrics) => switch (metrics.width) {
           WebsiteSectionWidth.desktop =>

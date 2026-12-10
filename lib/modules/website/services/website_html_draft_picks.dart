@@ -19,6 +19,9 @@ const websiteHtmlDraftHandlerNames = <String>[
   'vbDraftLayerCommand',
   'vbDraftImage',
   'vbDraftLayerDrag',
+  'vbDraftPadding',
+  'vbDraftGap',
+  'vbDraftScroll',
 ];
 
 /// What the page of the editor's «Vista HTML» tells the editor: through the
@@ -97,6 +100,20 @@ sealed class WebsiteHtmlDraftMessage {
           'phase': at(1),
           'value': at(2),
         },
+      'vbDraftPadding' => {
+          'type': 'vb-draft-padding',
+          'id': at(0),
+          'phase': at(1),
+          'side': at(2),
+          'value': at(3),
+        },
+      'vbDraftGap' => {
+          'type': 'vb-draft-gap',
+          'id': at(0),
+          'phase': at(1),
+          'value': at(2),
+        },
+      'vbDraftScroll' => {'type': 'vb-draft-scroll', 'y': at(0)},
       _ => const <String, Object?>{},
     });
   }
@@ -336,13 +353,7 @@ sealed class WebsiteHtmlDraftMessage {
         if (id == null || anchor == null || side == null) return null;
         return WebsiteHtmlDraftMove(id, anchor, side);
       case 'vb-draft-height':
-        final step = switch (data['phase']) {
-          'begin' => WebsiteHtmlDraftHeightStep.begin,
-          'commit' => WebsiteHtmlDraftHeightStep.commit,
-          'cancel' => WebsiteHtmlDraftHeightStep.cancel,
-          'reset' => WebsiteHtmlDraftHeightStep.reset,
-          _ => null,
-        };
+        final step = _dragStep(data['phase']);
         final value = switch (data['value']) {
           final num value when value.isFinite && value > 0 => value.toDouble(),
           _ => null,
@@ -352,6 +363,44 @@ sealed class WebsiteHtmlDraftMessage {
           return null;
         }
         return WebsiteHtmlDraftHeight(id, step, value);
+      case 'vb-draft-padding':
+        final step = _dragStep(data['phase']);
+        final side = switch (data['side']) {
+          'top' => WebsiteHtmlDraftPaddingSide.top,
+          'bottom' => WebsiteHtmlDraftPaddingSide.bottom,
+          'both' => WebsiteHtmlDraftPaddingSide.both,
+          _ => null,
+        };
+        // A side's padding, in CSS px: within what the page's handle and
+        // the panel let it be.
+        final value = switch (data['value']) {
+          final num value when value.isFinite && value >= 0 && value <= 240 =>
+            value.toDouble(),
+          _ => null,
+        };
+        if (id == null || step == null || side == null) return null;
+        if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftPadding(id, step, side, value);
+      case 'vb-draft-gap':
+        final step = _dragStep(data['phase']);
+        final value = switch (data['value']) {
+          final num value when value.isFinite && value >= 0 && value <= 200 =>
+            value.toDouble(),
+          _ => null,
+        };
+        if (id == null || step == null) return null;
+        if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftGap(id, step, value);
+      case 'vb-draft-scroll':
+        return switch (data['y']) {
+          final num y when y.isFinite && y >= 0 && y <= 1000000 =>
+            WebsiteHtmlDraftScroll(y.round()),
+          _ => null,
+        };
     }
     return null;
   }
@@ -507,7 +556,53 @@ final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
 
 enum WebsiteHtmlDraftEditStep { begin, commit, cancel }
 
+/// The steps of a drag of the page's handles (a block's height, a side of
+/// its padding, the space after it): starting it, done with a value,
+/// leaving it as it was, or a double click that takes it back (the height
+/// to its content's, a padding to its default, the space to the theme's).
 enum WebsiteHtmlDraftHeightStep { begin, commit, cancel, reset }
+
+WebsiteHtmlDraftHeightStep? _dragStep(Object? phase) => switch (phase) {
+      'begin' => WebsiteHtmlDraftHeightStep.begin,
+      'commit' => WebsiteHtmlDraftHeightStep.commit,
+      'cancel' => WebsiteHtmlDraftHeightStep.cancel,
+      'reset' => WebsiteHtmlDraftHeightStep.reset,
+      _ => null,
+    };
+
+/// Which of the picked block's paddings a drag moves: one side, or both
+/// at once (⌥, or Alt).
+enum WebsiteHtmlDraftPaddingSide { top, bottom, both }
+
+/// The operator dragging one of the picked block's paddings in the page
+/// ([side]; done at [value] CSS px), as the panel's «Relleno» writes it.
+final class WebsiteHtmlDraftPadding extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftPadding(this.id, this.step, this.side, [this.value]);
+
+  final String id;
+  final WebsiteHtmlDraftHeightStep step;
+  final WebsiteHtmlDraftPaddingSide side;
+  final double? value;
+}
+
+/// The operator dragging the space after the picked block, on its seam in
+/// the page (done at [value] CSS px), as the canvas's spacer writes it.
+final class WebsiteHtmlDraftGap extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftGap(this.id, this.step, [this.value]);
+
+  final String id;
+  final WebsiteHtmlDraftHeightStep step;
+  final double? value;
+}
+
+/// Where the page is scrolled to ([y] CSS px), told on the ERP on the web,
+/// where the editor cannot read a frame of another origin: the next
+/// drawing of the same page opens there (R-51).
+final class WebsiteHtmlDraftScroll extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftScroll(this.y);
+
+  final int y;
+}
 
 enum WebsiteHtmlDraftSide { before, after }
 

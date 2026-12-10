@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "settings",
+  "id": "workshop-closed-days",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "«Días cerrados» en Horario de atención",
+  "summary": "Horario de atención muestra, bajo la semana, los días que el taller cierra en los próximos 12 meses: los feriados, los que el taller trabaja y sus cierres propios.",
+  "items": [
+    "Los feriados nacionales entran solos: de lunes a viernes, cerrados; un sábado, abierto, salvo los irrenunciables.",
+    "Un feriado se abre o se cierra con un toque, salvo los irrenunciables; un cierre propio se agrega con su fecha y su nombre y se quita desde su fila.",
+    "Los recordatorios a los clientes y las métricas del taller cuentan con estos días cerrados."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/settings/pages/business_hours_settings_page.dart",
+      "sha256": "f64c85f193eb3706223f1adae9d437cff0246d09f5801f2837b704b77eb94d63"
+    },
+    {
+      "path": "lib/modules/settings/services/workshop_calendar_service.dart",
+      "sha256": "5aa0ca839b4b0b74483d9e2f2184e3757e4dd0da0bf6e7ae8fe92d733362ca20"
+    },
+    {
+      "path": "lib/modules/settings/widgets/workshop_closed_days_panel.dart",
+      "sha256": "8a3bfa5ae8a14e094a1dc6d7f7e678ffcb465524841df3e3eb00108081b558ba"
+    }
+  ]
+}

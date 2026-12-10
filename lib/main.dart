@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'firebase_options.dart';
+import 'shared/navigation/open_over_app_watch.dart';
 import 'shared/services/deferred_load_failure.dart';
 import 'shared/services/memory_hygiene.dart';
 import 'shared/services/notification_service.dart';
@@ -978,6 +979,10 @@ class VinabikeApp extends StatelessWidget {
             themeMode: appearanceService.themeMode,
             scrollBehavior: AppScrollBehavior(),
             debugShowCheckedModeBanner: false,
+            // Un diálogo de este navegador queda encima del espacio de
+            // trabajo sin que su página deje de ser la actual: la vista
+            // HTML del editor lo pregunta aquí (R-50).
+            navigatorObservers: [OpenOverAppWatch.instance],
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,

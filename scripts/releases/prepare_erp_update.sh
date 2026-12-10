@@ -267,6 +267,13 @@ if [[ -n "$(git status --porcelain)" || "$(git rev-parse HEAD)" != "$head_sha" ]
   exit 1
 fi
 
+# What is pushed goes to a public repository. A clone without the repository
+# identity signs with this computer's name, and a merge fetched from the
+# shared checkout writes its disk path; the 1.0.94 was rebuilt for both
+# before its push (2026-12-10).
+step "Checking $remote_before..$head_sha for this computer's name and disk paths"
+bash "$SCRIPT_DIR/check_public_history.sh" "$remote_before..$head_sha"
+
 # Secret Scan judges exactly the pushed commits, after the push. On
 # 2026-10-25 be5a9b6e went red for a synthetic test key, the third time for
 # the same value; scanning the range here stops before main moves.

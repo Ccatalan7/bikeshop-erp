@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:ui' show Tristate;
+import 'dart:ui' show CheckedState, Tristate;
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
@@ -305,6 +305,17 @@ void _describeSemantics(
     if (f.isHeader) 'encabezado',
     if (f.isEnabled == Tristate.isFalse) 'DESHABILITADO',
     if (f.isSelected == Tristate.isTrue) 'seleccionado',
+    // Un segmento o una opción de radio dice su estado con «checked» (en un
+    // grupo excluyente), una casilla también, y un interruptor con
+    // «toggled». Hasta el 2026-12-10 no se leían: el tema elegido se veía
+    // igual que los otros y un día de la semana sin su interruptor.
+    if (f.isChecked == CheckedState.isTrue)
+      f.isInMutuallyExclusiveGroup ? 'elegido' : 'marcado',
+    if (f.isChecked == CheckedState.isFalse && !f.isInMutuallyExclusiveGroup)
+      'sin marcar',
+    if (f.isChecked == CheckedState.mixed) 'en parte',
+    if (f.isToggled == Tristate.isTrue) 'encendido',
+    if (f.isToggled == Tristate.isFalse) 'apagado',
     if (f.isFocused == Tristate.isTrue) 'con foco',
     if (f.isExpanded != Tristate.none)
       (f.isExpanded == Tristate.isTrue ? 'abierto' : 'cerrado'),
