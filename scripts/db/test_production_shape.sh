@@ -24,7 +24,8 @@
 # rebuilt when either changed: a run never tests against a shape older than
 # production, nor against a copy that lacks what this script now brings
 # (reference rows, pg_cron). Use it while iterating on one change; without it
-# every run dumps again, as before.
+# every run dumps again, as before. Runs from several sessions or worktrees
+# take turns with the template; each one tests in its own copy.
 
 set -euo pipefail
 
@@ -87,7 +88,39 @@ export PGCONNECT_TIMEOUT=20 PGAPPNAME=vinabike_shape_test
 scratch="forma_prod_$(date +%s)_$$"
 mkdir -p "$DB_ROOT/.tmp/db"
 log="$DB_ROOT/.tmp/db/production-shape-$(date +%Y%m%d-%H%M%S)-$$.log"
+# The template lock (--reuse): one for every worktree of this repository,
+# kept in the git directory they share, because they all use this one
+# container. It holds the owner's process id, so a lock left by a run that
+# died is taken over instead of waited on forever.
+template_lock="$(git -C "$DB_ROOT" rev-parse --path-format=absolute --git-common-dir)/vinabike-shape-template.lock"
+template_lock_held=false
+take_template_lock() {
+  local owner waited=0
+  until mkdir "$template_lock" 2>/dev/null; do
+    owner="$(cat "$template_lock/pid" 2>/dev/null || true)"
+    if [[ -n "$owner" ]] && ! ps -p "$owner" >/dev/null 2>&1; then
+      echo "Taking over the template lock of a run that ended (pid $owner)"
+      rm -f "$template_lock/pid"
+      rmdir "$template_lock" 2>/dev/null || true
+      continue
+    fi
+    if (( waited % 60 == 0 )); then
+      echo "Waiting for another run to finish with the template (pid ${owner:-?})…"
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  echo "$$" > "$template_lock/pid"
+  template_lock_held=true
+}
+release_template_lock() {
+  [[ "$template_lock_held" == true ]] || return 0
+  rm -f "$template_lock/pid"
+  rmdir "$template_lock" 2>/dev/null || true
+  template_lock_held=false
+}
 cleanup() {
+  release_template_lock
   docker exec "$container" dropdb -U postgres --if-exists --force "$scratch" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -413,6 +446,12 @@ if [[ "$reuse" == true ]]; then
   # last migration production had then, and is rebuilt when production has
   # another one now.
   readonly TEMPLATE_DB="forma_prod_plantilla"
+  # Reading the stamp, rebuilding and cloning hold the template lock. On
+  # 2026-12-10 two sessions found the template stale at once: the second
+  # dropped it with --force while the first was restoring into it, and the
+  # first went on to stamp a half-built copy. A run that waits finds the
+  # stamp fresh and reuses it.
+  take_template_lock
   production_stamp="$(bash "$DB_ROOT/scripts/db/query.sh" production --format csv --max-rows 0 \
     --sql "select coalesce(max(version)::text, 'none') as stamp from supabase_migrations.schema_migrations" |
     tail -n 1 | tr -d '\r"')"
@@ -438,6 +477,7 @@ if [[ "$reuse" == true ]]; then
       "comment on database $TEMPLATE_DB is '$wanted_stamp'" >/dev/null
   fi
   docker exec "$container" createdb -U postgres -T "$TEMPLATE_DB" "$scratch"
+  release_template_lock
 else
   build_structure_into "$scratch"
 fi

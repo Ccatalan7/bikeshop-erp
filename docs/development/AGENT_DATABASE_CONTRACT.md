@@ -138,6 +138,21 @@ plantilla, el `--reuse` siguiente copió de nuevo, otros ~13 minutos.
 - Se aplica a producción después de la corrida, no durante: además de la
   regla de arriba, cada aplicación vuelve vieja la plantilla.
 
+**Dos corridas a la vez se turnan la plantilla (2026-12-10).** Dos sesiones
+encontraron vieja la plantilla al mismo tiempo. La segunda la borró con
+`dropdb --force` mientras la primera restauraba en ella. La primera siguió
+sin enterarse, porque `pg_restore` siempre termina con errores, y le puso su
+sello a una copia a medias.
+
+Desde ese día, leer el sello, reconstruir y clonar toman un candado. Está en
+el directorio git que comparten todos los worktrees
+(`.git/vinabike-shape-template.lock`) y guarda el pid de quien lo tiene; uno
+de una corrida muerta se toma. Una corrida que espera encuentra el sello al
+día y reusa la plantilla. Cada una prueba en su propia copia.
+
+Un worktree con el script viejo no conoce el candado: trae main antes de
+correrlo.
+
 **Un archivo de `query.sh --file` termina su última sentencia con `;`
 (2026-12-06).** La lectura le agrega `rollback;` al final, y sin el punto y
 coma la base lee «…order by x rollback» y responde «syntax error at or near
