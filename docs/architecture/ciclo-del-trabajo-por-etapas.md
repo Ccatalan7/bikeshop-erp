@@ -210,9 +210,7 @@ Pasa si nadie tiene que acordarse de avisar ni de recordar.
 
 Primer bloque pendiente: **la revisión del 2026-12-14**. Lee la semana en
 sombra (B4.1, B5.1, B5.2 y los recordatorios de B6.2) y enciende lo que la
-sombra apruebe. Antes de encender los recordatorios, el horario del taller
-tiene que conocer los feriados (R-48 de `docs/development/AGENT_ROOT_FIX_PLAN.md`):
-el 25-dic y el 1-ene caen en las primeras semanas encendidas.
+sombra apruebe.
 
 B3.3 cerró el 2026-12-09. Su base y sus funciones están en producción desde
 las 08:09, y la app salió en la 1.0.92. Sus dos plantillas y las tres de la
@@ -786,6 +784,19 @@ etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a la
   - ningún recordatorio en sombra todavía, como se leyó al aplicar. Los
     primeros posibles: los presupuestos de hoy el viernes 11 si siguen sin
     decisión, y el retiro de la bici lista hoy el sábado 12.
+- 2026-12-09 · R-48, el calendario del taller, en la base (20:56 de Chile,
+  `20261209214700_workshop_calendar_days.sql`, con su relectura):
+  - los recordatorios se anotan en el turno abierto siguiente del calendario
+    del taller (`workshop_calendar_days`), no de la tabla nacional: el 25-dic
+    y el 1-ene van al sábado siguiente a las 10:30, como ya iban, y el Sábado
+    Santo (27-mar-2027), que el taller trabaja, ya no los corre al lunes;
+  - un día que pasa a cerrado corre lo que iba a salir ese día, también lo
+    anotado en sombra, con la misma vida; la sombra anota igual;
+  - leído al aplicar: la próxima pasada de los avisos vuelve sola el viernes
+    11 a las 17:15, con los presupuestos de hoy; ninguna pasada con error;
+  - probado en la forma de producción: la suite nueva 39 de 39 y la de
+    recordatorios 42 de 42, igual que sin el cambio;
+  - volver atrás: `rollback_20261209214700_workshop_calendar_days.sql`.
 
 ## 5. Decisiones del dueño que faltan
 

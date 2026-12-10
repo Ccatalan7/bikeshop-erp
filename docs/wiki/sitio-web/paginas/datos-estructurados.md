@@ -77,7 +77,7 @@ El nodo tiene **dos escritores, cada propiedad uno** `[Repo]`:
 | `logo` | el logo que pinta la tienda (`storefrontFirstLogoSource`: `logo_url` del sitio → logo del tenant → el empaquetado de Viñabike) |
 | `image` | `seo_og_image` |
 | `hasMap` | `seo_google_maps_url` (o sus alias) |
-| `openingHoursSpecification` | `business_hours_json` (ERP › «Horario del local»), leído por `parsePublicBusinessHours`, el mismo que usa `/contacto`; días con igual horario van juntos |
+| `openingHoursSpecification` | `business_hours_json` (ERP › «Horario del local»), leído por `parsePublicBusinessHours`, el mismo que usa `/contacto`; días con igual horario van juntos. Todavía sin los días cerrados del calendario del taller (`workshop_calendar_days`, R-48): agregarlos con `validFrom`/`validThrough` publica la tienda ([estado](estado-y-pendientes.md#depende-del-dueño)) |
 | `hasMerchantReturnPolicy` | **sólo** `merchantReturnLink` a `/devoluciones`, y sólo si esa página está publicada con contenido |
 
 **El envío no se declara, a propósito (2026-10-04).** La tienda despacha a

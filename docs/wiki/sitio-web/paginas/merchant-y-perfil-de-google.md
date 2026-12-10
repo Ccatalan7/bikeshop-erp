@@ -142,6 +142,12 @@ productos (dígito verificador correcto, sin el prefijo interno 2) `[Prod
   enrayado, fundas y piolas, tubeless y cámara) los guardó Codex el mismo día
   por encargo del dueño; los servicios quedaron «pendientes» hasta un día
   `[Consola 2026-10-08]`.
+  **El 31-oct no estuvo cerrado (2026-12-09):** ese sábado el taller trabajó
+  (5 cambios de estado, 2 ventas y 3 pagos), igual que el 4-abr y el 15-ago,
+  y Maps lo mostró cerrado. Desde R-48 el calendario del taller está en la base
+  (`workshop_calendar_days`: un sábado feriado abre salvo los irrenunciables);
+  la ficha sólo lo tendrá cuando «Publicar» de Horario de atención mande
+  también los días cerrados (`specialHours`) `[Prod 2026-12-09]`.
 - **Fotos de la ficha (2026-10-09)** `[Consola]`: la empresa sólo ha subido
   el logo y la foto del frente del local (33,1 mil vistas) y **no tiene foto
   de portada**. Buscando «taller de bicicletas viña del mar», la miniatura del

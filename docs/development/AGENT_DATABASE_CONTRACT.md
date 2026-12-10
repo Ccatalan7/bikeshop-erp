@@ -2873,6 +2873,15 @@ interruptores que los agentes leen (`workshop_notice_documents_enabled`,
 Se listan sólo las claves (`select key`). El valor se lee filtrando por una
 clave nombrada que no sea credencial.
 
+**`website_settings` también (2026-12-09).** Buscando el horario del taller
+listé `key` y `left(value, 200)` de las claves `google%` y `business_%`, y
+salió entera `google_places_api_key`. La regla es la misma: primero
+`select key`, después el valor de una clave nombrada. El horario vive ahí
+(`business_hours_json`), no en `company_settings`; con
+`business_hours_source = google_places` lo reescribe cada mañana
+`google-public-data-refresh` desde Google, salvo que el ERP lo haya fijado
+(`erp_settings`).
+
 ## Un secreto de Edge Function se mira por su nombre, en JSON (2026-12-02)
 
 `scripts/supabase_cli.sh secrets list --project-ref …` no imprime la tabla del

@@ -4099,7 +4099,11 @@ immutable `mechanic_job_delivery_events` + server-side capture). Migration
 The operational clocks remain deliberately distinct:
 
 - business open hours come from the database-backed
-  `website_settings.business_hours_json` schedule in America/Santiago;
+  `website_settings.business_hours_json` week in the tenant's zone, minus the
+  days the workshop calendar closes (`workshop_calendar_days`, R-48,
+  20261209214700). `workshop_open_hours_internal(tenant, from, to)` is the one
+  function that counts them, and `workshop_open_periods_internal` lists the
+  open shifts day by day;
 - mechanic attendance person-hours come from `attendances`, limited to active
   employees whose job title begins with `Mecánico`;
 - productive hours come only from the nullable
@@ -4529,8 +4533,12 @@ de nombres compuestos.
     los últimos 3 días.
 
   Un recordatorio vencido se anota para la hora abierta siguiente del taller
-  (`workshop_notice_open_slot_internal`: los periodos de
-  `business_hours_json`, sin los feriados de `chile_public_holidays`). Lo que
+  (`workshop_notice_open_slot_internal`: los turnos de `business_hours_json`
+  menos los días cerrados del calendario del taller desde 20261209214700;
+  antes saltaba todos los feriados de `chile_public_holidays`, también los
+  sábados que el taller trabaja). Si un día pasa a cerrado, lo que iba a
+  salir ese día, y lo anotado en sombra, se corre al turno abierto siguiente
+  con la misma vida (`trg_workshop_calendar_moves_reminders`). Lo que
   no sale anota por qué (`customer_replied`, `customer_in_contact`,
   `no_mobile`, `customer_opted_out`), así no vuelve a vencer. Parten en sombra:
   con `company_settings.workshop_notice_reminders_mode` sin fila o en
@@ -4539,6 +4547,17 @@ de nombres compuestos.
   `reminders_mode`). Desde entonces la fila es una por trabajo, tipo, canal y
   vez (`occurrence`, en `workshop_customer_notices_once`); todo lo de antes
   es la vez 1.
+- **El calendario del taller (R-48, 20261209214700).** `workshop_calendar_days`
+  guarda, por taller, sus días cerrados y los feriados que trabaja
+  (`closed = false`). Cada feriado de `chile_public_holidays` entra solo a
+  cada taller con la regla medida con Viñabike en 2025–2026: cerrado de lunes
+  a viernes, abierto un sábado salvo los irrenunciables del comercio (1-ene,
+  1-may, 18 y 19-sep, 25-dic). Entran los del año que traiga la pasada de
+  cada hora y, en un taller nuevo, todos; lo que el taller decidió no se pisa.
+  Se lee con `workshop_calendar_v1` (con las horas que la semana abre ese día)
+  y se corrige con `set_workshop_calendar_day_v1` (permiso de ajustes): un
+  feriado se abre o se cierra, uno irrenunciable no se abre, y un cierre
+  propio se anota con su nombre y se borra al abrirlo.
 - **El enlace** lleva a `/cuenta/servicios` si el cliente ya tiene cuenta, o a
   `/cuenta/vincular#c=<código>` con un código nuevo de 120 días
   (`customer_portal_claim_codes`, `reception` o `delivery`).

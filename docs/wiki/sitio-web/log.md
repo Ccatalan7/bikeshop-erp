@@ -4,6 +4,10 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-09 — consulta archivada — [estado](paginas/estado-y-pendientes.md#depende-del-dueño),
+  [datos estructurados](paginas/datos-estructurados.md) y [merchant](paginas/merchant-y-perfil-de-google.md): el calendario
+  del taller (R-48) ya está en la base, pero el sitio y la ficha de Google siguen con la semana sola. Mostrar los días
+  cerrados en `/contacto` y en el `BikeStore` publica la tienda; el 31-oct Google mostró cerrado un sábado que se trabajó.
 - 2026-12-06 — corrección — [rendimiento](paginas/rendimiento.md) y [estado](paginas/estado-y-pendientes.md#hecho): el
   menú del teléfono una vez por sitio, publicado con «Sí, publica» (Cloud Run `storefront-html-00149-qfl`) y comprobado en vivo.
 - 2026-12-06 — corrección — [rendimiento](paginas/rendimiento.md), [rutas y navegación](paginas/rutas-y-navegacion.md)

@@ -1175,25 +1175,50 @@ rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
 desconocido o inferido con su fuente; nunca inventado) están en
 `docs/architecture/metricas-de-operacion-del-taller.md`.
 
-**R-48 · El horario del taller no conoce los feriados (2026-12-09).** El
-taller cierra los feriados: no hubo ni un cambio de estado el 18 y 19-sep,
-el 12-oct ni el 8-dic, y sí los sábados 15-ago y 31-oct, que también fueron
-feriados. Pero `company_settings.business_hours_json` sólo tiene la semana
-tipo.
-- La pasada de los avisos anota cada recordatorio en «la hora abierta
-  siguiente» (`workshop_notices_next_due_internal`). Con los recordatorios
-  encendidos desde la revisión del 14-dic, el 25-dic y el 1-ene, que son
-  viernes, saldrían con el taller cerrado.
-- Las métricas cuentan horas de taller abierto. Sin el calendario, un
-  feriado suma 8,5 h de espera que no existieron. En el lienzo de métricas se
-  descontaron a mano.
-
-Raíz: §2, el mismo dato con dos dueños. El calendario del taller, con sus
-días cerrados, va una vez en la base, y lo leen la pasada de los avisos, las
-métricas y el sitio (`business_hours_source`). Cuándo: antes de encender los
-recordatorios, en la revisión del 2026-12-14.
-
 ### Cerrado
+
+- 2026-12-09 · R-48, el horario del taller no conocía los feriados. → Un solo
+  calendario por taller en la base (`workshop_calendar_days`,
+  `20261209214700`), aplicado a las 20:56 de Chile, fuera de horario.
+  - La premisa era a medias. La pasada de los recordatorios ya saltaba los
+    feriados nacionales desde `20261209100000`: ejecutada en producción, un
+    recordatorio del 25-dic iba al sábado 26 a las 10:30. Saltaba todos,
+    también los sábados que el taller trabaja; no había dónde anotar un
+    cierre propio, y las métricas no tenían calendario. El dato de la semana
+    vive en `website_settings.business_hours_json`, no en `company_settings`.
+  - Medido con los cambios de estado, trabajos, ventas y pagos desde
+    nov-2025: el taller cerró los doce feriados de lunes a viernes (el 16-jul
+    sólo hubo trabajos anotados de noche, sin pagos) y el sábado 19-sep;
+    trabajó los sábados 4-abr, 15-ago y 31-oct. La regla con que entra cada
+    feriado calza con los quince: cerrado, salvo un sábado que no es
+    irrenunciable (1-ene, 1-may, 18 y 19-sep, 25-dic). Quedan los 33 de la
+    tabla nacional (2026 y 2027) en los diez talleres. Los de cada año nuevo
+    entran solos, un taller nuevo recibe todos, y lo que el taller decidió
+    no se pisa. También cerró el martes 20 y miércoles 21-ene y el viernes
+    17-jul (puente); no se sembraron: ninguna métrica mira tan atrás.
+  - La pasada lee el calendario (`workshop_notice_open_slot_internal`): un
+    día cerrado pasa el recordatorio al turno abierto siguiente, y un día
+    que pasa a cerrado corre lo que iba a salir ese día, también la sombra,
+    con la misma vida. Las métricas tienen `workshop_open_hours_internal`:
+    la semana de Navidad tiene 39 h abiertas, no 47,5.
+  - Se corrige con `set_workshop_calendar_day_v1` (permiso de ajustes); los
+    irrenunciables no se abren. La pantalla, «Días cerrados» en Horario de
+    atención, está en el lienzo «Ciclo del trabajo, rediseñado» y en la rama
+    `claude/lucid-yonath-78e2aa`, sin publicar.
+  - Probado en la forma de producción: la suite nueva 39 de 39, y las de
+    recordatorios, despertares, pedido a proveedor, alta de talleres y el
+    contrato permanente con los mismos conteos que sin el cambio. El ensayo
+    en `begin … rollback` leyó las 11 comprobaciones del read-back en 1; el
+    primero se quedó esperando `tenants`: `drop trigger if exists` pide la
+    tabla entera aunque el disparador no exista, y se cambió por `create or
+    replace trigger`.
+  - Queda: el sitio y la ficha de Google muestran sólo la semana (publicar la
+    tienda es del dueño; `docs/wiki/sitio-web`, «Depende del dueño»); el
+    Inicio (`get_strategic_dashboard_metrics`) y la nómina
+    (`payroll_period_operational_close_date`) cuentan la semana sin el
+    calendario; el «Puedes pasar…» de los avisos no nombra un cierre
+    cercano.
+  - Volver atrás: `rollback_20261209214700_workshop_calendar_days.sql`.
 
 - 2026-12-09 · R-46, la tienda calculaba las facetas de cada producto en cada
   visita (la ficha era el 17,5 % del tiempo de la base). → Se guardan con el
