@@ -106,7 +106,10 @@ El árbol, el índice y `main` local son compartidos:
   en el `main` local (`git merge --no-ff origin/main`, sin reescribir nada) y
   empujando esa combinación. El orden que no deja nada a medias:
   `git push origin <sha>:refs/heads/main` y, cuando pasa,
-  `git -C <checkout compartido> merge --ff-only origin/main`.
+  `git -C <checkout compartido> merge --ff-only origin/main`. Con el sha en
+  una variable, en zsh van llaves: `"${H}:refs/heads/main"`. `$H:r…` se lee
+  como el modificador `:r` de la variable, se come la `r` y el push falla con
+  «src refspec … does not match any».
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
 - **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una
