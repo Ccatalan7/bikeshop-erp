@@ -246,12 +246,57 @@ trabajo con la regla de la sección 4, sin inventar ninguno. Medido el
 - La función responde los 671 trabajos del taller en 0,1 s. Nadie la lee
   todavía.
 
+### Lo que leen la app y la sección (2026-12-10)
+
+Desde `20261210081853` tres lecturas para un empleado con sesión leen los
+hitos y el calendario: el tramo de cada trabajo abierto
+(`workshop_job_tramos_v1`), el detalle de un trabajo
+(`workshop_job_stage_detail_v1`) y los agregados de la sección
+(`workshop_operation_metrics_v1`). La regla está en la sección 4. Medido el
+10-dic a las 04:45, con los trabajos reales desde el 5 de agosto:
+
+| Tramo | Trabajos | Mediana | Mitad central |
+|---|---|---|---|
+| Respuesta del presupuesto | 20 | 12,7 h | 6,2–21,8 h |
+| Decisión del cliente | 14 | 3,2 h | 0,4–18,1 h |
+| Cola | 43 | 11,5 h | 4,8–24,1 h |
+| Paso en taller | 47 | 5,4 h | 1,9–11,2 h |
+| Espera de retiro | 150 | 7,8 h | 2,8–17,1 h |
+| Recibida → lista | 155 | 21,4 h (3,2 días calendario) | 6,4–43,8 h |
+
+- **La cola baja de 54 trabajos y 17,5 h a 43 y 11,5 h.** La del lienzo
+  partía de la aprobación guardada en el trabajo; ahora un sello del cierre
+  no es una aprobación, y un trabajo que pide presupuesto sin aprobación
+  conocida queda fuera de la cola. Los demás tramos calzan con la sección
+  «Con la regla nueva».
+- **Presupuestos:** 20 enviados, 16 aprobados, 3 no y 1 esperando. 4 de 20
+  salieron el mismo día en que llegó la bici.
+- **Entregas:** 14,9 por semana en las 8 semanas completas hasta el 6-dic;
+  11,8 desde agosto. El lienzo decía 13,4: contaba sólo bicis recibidas desde
+  agosto, y una entrega se cuenta la semana que sale, venga de cuando venga.
+- **Estadía:** mediana de 4,0 días; el 90 % antes de 13,9.
+- **De dónde sale cada hito:** la aprobación se conoce en 89 de 183 (13 con
+  su canal; 94 eran sellos del cierre); el inicio se midió en 47 de 155
+  terminados (30 %) y se infiere en 10; 104 tienen guardado el inicio del
+  término; 150 de 216 entregas pasaron por «lista»; 43 de 155 «lista» se
+  marcaron en tanda.
+- **Los 20 trabajos abiertos, por tramo:** 9 por diagnosticar, 1 por enviar
+  presupuesto, 1 con el cliente, 3 en cola, 1 en curso (inferido), 2 en
+  pausa y 3 por retirar. Siete de los «por diagnosticar» llevan entre 80 y
+  1.550 horas de taller: trabajos en «Pendiente» desde abril, julio, octubre
+  y noviembre. PG-00673 se aprobó con el registro el 8-nov y sigue en
+  «Esperando aprobación»: la celda lo dice como cola, 207 h.
+- Sin contar el viaje (~0,2 s), la celda de los trabajos abiertos tarda unos
+  0,05 s en la base; el detalle de un trabajo, unos 0,03 s; la sección
+  completa, unos 0,2 s.
+
 ### Además, lo que cuesta hoy
 
 La tabla ya no muestra esos tramos, pero el tablero todavía los pide para
 todos los trabajos en cada carga (`_hydrateJobTimeMetrics`). Es lo mismo que
 R-04 de `docs/development/AGENT_ROOT_FIX_PLAN.md`. El detalle los necesita
-sólo del trabajo abierto.
+sólo del trabajo abierto. `workshop_job_tramos_v1` sin ids responde sólo los
+trabajos abiertos (20 de 671).
 
 ## 3. Conceptos de gestión de operaciones que se usan aquí
 
@@ -340,6 +385,41 @@ sólo del trabajo abierto.
 - **Un solo calendario del taller, con sus feriados** (R-48). Lo leen las
   métricas y la pasada de los avisos.
 
+- **Los tramos de un trabajo (2026-12-10).** Salen de los hitos, no del
+  estado que marcó el coworker. El estado sólo dice si la bici ya está lista
+  o cerrada, y si está en pausa. Los tramos van sin huecos ni cruces:
+
+  | Tramo | Desde → hasta | De quién |
+  |---|---|---|
+  | Respuesta | recibida → presupuesto enviado | taller |
+  | Decisión | enviado → aprobado | cliente |
+  | Con el cliente | enviado, todavía sin respuesta | cliente |
+  | Sin repartir | recibida (o enviado) → aprobado, sin envío o sin hora de la decisión | los dos |
+  | Por diagnosticar | recibida, en «Recepción» | taller |
+  | Por enviar presupuesto | recibida, pide presupuesto y no salió | taller |
+  | Cola | aprobado (o recibida, si no pide) → inicio | taller |
+  | En curso | inicio → lista; el inicio estimado lo hereda | taller |
+  | En el taller | aprobado → lista, sin inicio conocido | taller |
+  | Pausa | «En pausa» o «Repuestos» | taller |
+  | Por retirar | lista → entregada | cliente |
+
+  - Pide presupuesto: un trabajo de cotización, o uno con presupuesto enviado
+    o con aprobación.
+  - Una pausa se saca de los tramos del taller; de los del cliente, no.
+  - Un trabajo que vuelve de «lista» al taller sigue en curso (retrabajo)
+    desde que volvió.
+  - Cerrado es la etapa cerrada o, como `isMechanicJobCurrentlyDelivered`
+    de la app, el estado en texto «Entregado» o «Cancelado». PG-00005 (2025)
+    tiene el estado en texto «Entregado» y el nuevo en «Terminado».
+  - Las pausas van por el código del estado (`EN_PAUSA`,
+    `ESPERANDO_REPUESTOS`), como «Comenzar» en los hitos. Un estado de pausa
+    propio de otro taller no cuenta hasta que el estado tenga esa marca.
+- **Cada cifra cuenta cuando termina.** Un tramo entra en la ventana cuando
+  termina; una entrega, la semana en que sale; un presupuesto, la semana en
+  que se envía, con lo que pasó después con ese presupuesto (aprobado: tiene
+  aprobación, o el trabajo siguió; no aprobado: se cerró o se rechazó;
+  esperando: lo demás).
+
 ## 5. Lo que viene
 
 1. **Un lienzo de Claude Design con datos reales.** Hecho el 2026-12-09, con
@@ -361,8 +441,9 @@ sólo del trabajo abierto.
    «presupuesto enviado» desde los avisos, horas de taller abierto. Primero
    en sombra. Hecho el 2026-12-10: los hitos en
    `mechanic_job_milestones_internal_v1` (sección 2, «Los hitos en sombra»)
-   y las horas abiertas en `workshop_open_hours_internal` (R-48). Falta que
-   la sección de métricas los lea, y cambiar uno por uno los 17 lectores del
+   y las horas abiertas en `workshop_open_hours_internal` (R-48). Las
+   lecturas de la app, el 2026-12-10 (`20261210081853`, sección 2, «Lo que
+   leen la app y la sección»). Falta cambiar uno por uno los 17 lectores del
    inicio guardado.
 3. **La app:** la sección y el detalle, por bloques publicados. Con el
    tramo nuevo se va la línea vieja del teléfono, y el tablero deja de pedir
@@ -396,3 +477,7 @@ Sólo lectura, `scripts/db/query.sh production`, filtrando `tenant_id`:
   conversión anotada antes del cierre sí vale. La tabla de trabajos
   activos responde lo mismo que antes, comprobado fila por fila en la
   migración. Lo que ve el taller no cambia.
+- 2026-12-10, madrugada · Las lecturas de la app (`20261210081853`): el
+  tramo de cada trabajo abierto, el detalle de un trabajo y los agregados de
+  la sección. Ensayadas en `begin … rollback` contra producción y aplicadas a
+  las 04:50 con su read-back. Nadie las lee todavía.

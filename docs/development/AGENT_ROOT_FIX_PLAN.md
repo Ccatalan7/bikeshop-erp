@@ -180,6 +180,10 @@ Va con R-03. Medido el
 `get_mechanic_job_time_metrics` 464 veces (132 s de la base), hasta 28 en
 20 segundos desde un equipo. Lunes 12-07, mismo horario, con los equipos en
 la 1.0.79: 287 veces, más 279 de `mechanic_job_supply_attention_v1`.
+- 2026-12-10: los tiempos tienen su lectura de raíz, `workshop_job_tramos_v1`
+  (`20261210081853`): sin ids responde sólo los trabajos abiertos (20 de
+  671), y el detalle se pide del trabajo que se abre. Falta que la app deje
+  de llamar `get_mechanic_job_time_metrics` (métricas del taller, bloque 3).
 
 **R-05 · Un comando escribe la misma fila seis veces.** Medido 2026-12-04:
 un guardado mandaba seis avisos del trabajo y cuatro de su bici. La base ya
@@ -1259,8 +1263,12 @@ desconocido o inferido con su fuente; nunca inventado) están en
     sola función (`mechanic_job_is_test_fixture_internal`). En Dart sigue
     con dos: `mechanic_job_visibility_policy.dart` y una copia en
     `ai_service.dart`.
+- **2026-12-10, segundo paso: las lecturas de la app** (`20261210081853`):
+  el tramo de cada trabajo abierto (`workshop_job_tramos_v1`), el detalle de
+  un trabajo y los agregados de la sección «Métricas del taller», todas desde
+  los hitos y el calendario del taller (R-48).
 - **Lo que falta:**
-  - la sección de métricas lee los hitos;
+  - la app las lee (la sección, la celda «Etapa» y la tarjeta del teléfono);
   - cada uno de los 17 lectores de `started_at` pasa a leerlos, uno por uno,
     con el dueño al tanto de lo que cambia en su Inicio;
   - después, `normalize_mechanic_job_lifecycle_timestamps` deja de inventar.
