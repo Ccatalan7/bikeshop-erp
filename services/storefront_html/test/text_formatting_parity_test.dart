@@ -117,9 +117,11 @@ final _formattings = <Map<String, Object?>>[
   {'fontFamily': 'Oswald', 'bold': true},
   {'fontFamily': 'Bad"Family'},
   {'linkUrl': '/productos'},
-  for (final role in WebsiteTextColorRole.values) {'colorRole': role.storageValue},
+  for (final role in WebsiteTextColorRole.values)
+    {'colorRole': role.storageValue},
   {'colorRole': 'brand', 'textColor': 0xFF00FF00},
-  for (final style in WebsiteTextStyle.values) {'textStyle': style.storageValue},
+  for (final style in WebsiteTextStyle.values)
+    {'textStyle': style.storageValue},
   for (final style in WebsiteTextStyle.values)
     {'textStyle': style.storageValue, 'bold': true, 'italic': true},
   {'textStyle': 'title2', 'fontSize': 40.0},
@@ -156,6 +158,10 @@ String _serverStyle(
 
 void main() {
   final hasNode = Process.runSync('which', ['node']).exitCode == 0;
+  // It runs in CI («ERP Integrity Gate» sets Node up before `dart test`) and
+  // never skips there: without Node it fails, since a skip would let the
+  // page's copy and the server drift apart unseen.
+  final ci = Platform.environment['CI'] == 'true';
 
   test(
     'the page draws every formatting as the server does',
@@ -172,8 +178,7 @@ void main() {
         ..writeAsStringSync('''
 $draftFormattingScript
 var cases = ${jsonEncode([
-          for (final c in cases)
-            {
+          for (final c in cases) {
               'f': c.formatting,
               'p': {
                 'f': c.preset.family,
@@ -192,17 +197,19 @@ process.stdout.write(JSON.stringify(cases.map(function (c) { return vbFmt.style(
 ''');
       final result = await Process.run('node', [script.path]);
       expect(result.exitCode, 0, reason: '${result.stderr}');
-      final drawn = (jsonDecode(result.stdout as String) as List).cast<String>();
+      final drawn = (jsonDecode(result.stdout as String) as List)
+          .cast<String>();
       expect(drawn, hasLength(cases.length));
       for (var i = 0; i < cases.length; i++) {
         expect(
           drawn[i],
           _serverStyle(theme, cases[i].preset, cases[i].formatting),
-          reason: 'preset ${cases[i].preset}, formatting ${cases[i].formatting}',
+          reason:
+              'preset ${cases[i].preset}, formatting ${cases[i].formatting}',
         );
       }
     },
-    skip: hasNode ? false : 'node is not installed',
+    skip: hasNode || ci ? false : 'node is not installed',
   );
 
   test('a theme style is drawn from the page variables, by the band', () {

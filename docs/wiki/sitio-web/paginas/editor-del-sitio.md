@@ -943,7 +943,9 @@ libre. También falta «Posición» en otros bloques con alto propio.
 
 **Cómo se probó** `[Repo 2026-12-10]`: el borrador, el guion y lo que no ve
 un visitante en `services/storefront_html/test/storefront_handler_test.dart`;
-Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`;
+Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`
+(corre en el «ERP Integrity Gate», que instala Node antes de `dart test`; en
+CI no se salta: sin Node falla);
 la escritura en `test/unit/website_html_draft_edit_test.dart` y
 `test/widgets/website_text_formatting_transaction_test.dart`; y el inicio
 real, dibujado por el servidor de la rama, en el anfitrión de
