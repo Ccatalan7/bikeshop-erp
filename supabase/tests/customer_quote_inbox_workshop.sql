@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(10);
 
 -- La bandeja de cotizaciones trae las del taller (20261102100000): una
 -- «Cotización» sin bicicleta recibida se lista con su estado leído como el de
@@ -91,6 +91,12 @@ insert into public.mechanic_jobs (
   ('c0a90000-0000-4000-8000-000000000041', 'c0a90000-0000-4000-8000-000000000001',
    'c0a90000-0000-4000-8000-000000000011', 'QA-BIKE-CONV', 'service', 'service', 'bike',
    null, null, 80000, 'EN_CURSO', null, null),
+  ('c0a90000-0000-4000-8000-000000000043', 'c0a90000-0000-4000-8000-000000000001',
+   'c0a90000-0000-4000-8000-000000000011', 'QA-CANCEL', 'quotation', 'quotation', 'unspecified',
+   'pending', now() + interval '7 days', 15000, 'CANCELADO', null, null),
+  ('c0a90000-0000-4000-8000-000000000044', 'c0a90000-0000-4000-8000-000000000001',
+   'c0a90000-0000-4000-8000-000000000011', 'QA-CONV-CANCEL', 'service', 'service', 'component',
+   null, null, 22000, 'CANCELADO', null, null),
   ('c0a90000-0000-4000-8000-000000000042', 'c0a90000-0000-4000-8000-000000000002',
    'c0a90000-0000-4000-8000-000000000012', 'QB-OFFER', 'quotation', 'quotation', 'unspecified',
    'pending', now() + interval '7 days', 5000, 'PENDIENTE', null, null);
@@ -110,7 +116,9 @@ insert into public.mechanic_job_mode_events (
   ('c0a90000-0000-4000-8000-000000000001', 'c0a90000-0000-4000-8000-000000000037',
    'converted_to_billable', 'quotation', 'service', 'unspecified', 'component', 'inbox-conv-1'),
   ('c0a90000-0000-4000-8000-000000000001', 'c0a90000-0000-4000-8000-000000000041',
-   'converted_to_billable', 'quotation', 'service', 'bike', 'bike', 'inbox-conv-2');
+   'converted_to_billable', 'quotation', 'service', 'bike', 'bike', 'inbox-conv-2'),
+  ('c0a90000-0000-4000-8000-000000000001', 'c0a90000-0000-4000-8000-000000000044',
+   'converted_to_billable', 'quotation', 'service', 'unspecified', 'component', 'inbox-conv-3');
 set local session_replication_role = origin;
 
 select set_config('request.jwt.claims', '{"sub":"c0a90000-0000-4000-8000-000000000091","role":"authenticated"}', true);
@@ -125,7 +133,7 @@ select is(
   (select string_agg((e ->> 'number') || ':' || (e ->> 'status'), ',' order by e ->> 'number' collate "C")
      from jsonb_array_elements(current_setting('inbox.a')::jsonb -> 'quotes') e
     where e ->> 'source' = 'workshop'),
-  'QA-CONV:accepted,QA-EMPTY:confirming,QA-LATE:expired,QA-NO:rejected,QA-OFFER:offered,QA-OLD:expired,QA-YES:accepted',
+  'QA-CANCEL:cancelled,QA-CONV:accepted,QA-CONV-CANCEL:cancelled,QA-EMPTY:confirming,QA-LATE:expired,QA-NO:rejected,QA-OFFER:offered,QA-OLD:expired,QA-YES:accepted',
   'every shop quotation is listed with its state read as the inbox state');
 select ok(
   not exists (select 1 from jsonb_array_elements(current_setting('inbox.a')::jsonb -> 'quotes') e
@@ -152,6 +160,13 @@ select is(
      from jsonb_array_elements(current_setting('inbox.a')::jsonb -> 'quotes') e
     where e ->> 'number' = 'QA-CONV'),
   'true|none', 'a converted quotation is accepted and says so');
+-- Cancelado con la regla de «Trabajos activos» (inspección 2026-12-10).
+select is(
+  (select string_agg((e ->> 'number') || ':' || coalesce(e ->> 'expiresAt', 'none'), ',' order by e ->> 'number' collate "C")
+     from jsonb_array_elements(current_setting('inbox.a')::jsonb -> 'quotes') e
+    where e ->> 'status' = 'cancelled' and e ->> 'source' = 'workshop'),
+  'QA-CANCEL:none,QA-CONV-CANCEL:none',
+  'a cancelled job is listed as cancelled, without validity, converted or not');
 select is(
   (select string_agg((e ->> 'notifyEmail') || '|' || (e ->> 'notifyWhatsapp'), ',')
      from jsonb_array_elements(current_setting('inbox.a')::jsonb -> 'quotes') e
@@ -159,7 +174,7 @@ select is(
   'false|true', 'the web quote is still listed beside them, with the notices its customer chose');
 select is(
   current_setting('inbox.a')::jsonb -> 'counts',
-  '{"accepted": 2, "confirming": 2, "expired": 2, "offered": 1, "rejected": 1}'::jsonb,
+  '{"accepted": 2, "cancelled": 2, "confirming": 2, "expired": 2, "offered": 1, "rejected": 1}'::jsonb,
   'the counts add the shop and the site');
 select is(
   (select string_agg(e ->> 'number', ',')

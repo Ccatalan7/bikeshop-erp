@@ -352,3 +352,82 @@ Propuestas:
    bicis del trabajo» queda en una sola regla y esos seis meses entran a la
    memoria de sus bicis. Pasa por la guardia de trabajos pagados (47 de 53):
    fuera de horario y ensayado. Es el arreglo de R-44.
+
+### 2026-12-10 · Taller · presupuestos y cotizaciones (tarea nocturna)
+
+Medido entre las 03:00 y las 03:40 de Chile, con 38 trabajos en modo
+presupuesto, 208 conversiones a servicio y 17 aprobaciones anotadas (16
+vigentes). De los 38, 9 son de prueba según la regla de la base (R-47).
+
+Lo que calza:
+- Cada presupuesto `approved` tiene su aprobación vigente, y ningún
+  `pending` tiene una. Ningún presupuesto quedó en `expired`: el vencido se
+  calcula al leer, en todas partes.
+- «Vencido» se decide en 8 lugares (la app, «Trabajos activos», la bandeja
+  de cotizaciones, el envío, el botón, el enlace del cliente, los avisos y
+  `whatsapp-send`) con la misma idea: pendiente y con la fecha pasada. Sólo
+  difieren en el instante exacto del vencimiento (`<` o `<=`).
+- Desde el botón de WhatsApp, el taller tarda de 2 min a 2 h 25 min en
+  mover el trabajo a COMENZAR (8 casos reales).
+
+Encontrado:
+- **«Este presupuesto sigue vivo» se decide en 6 lugares, y sólo los avisos
+  miran si el trabajo se canceló.** Cancelar un trabajo no cierra su
+  presupuesto: 20 cancelados siguen `pending` y uno `approved`.
+  - El envío (`send_job_quote_v1`), el botón de WhatsApp
+    (`apply_whatsapp_job_action`) y el enlace del cliente
+    (`respond_to_action_request`) sólo miran el presupuesto y la fecha.
+  - Así, **3 trabajos reales cancelados (17-nov, 30-nov y 2-dic) tienen en el
+    WhatsApp de su cliente una tarjeta vigente hasta el 12, el 26 y el 30 de
+    diciembre.** Si el cliente toca «Revisar y aprobar», recibe el resumen;
+    con «Sí, apruebo», el sí queda anotado y el presupuesto aprobado en un
+    trabajo cancelado.
+  - Las tarjetas salieron antes de cancelar y nadie las tocó después: hoy es
+    un hueco, no un daño.
+  - Raíz: no hay una regla de «presupuesto vivo». Cada camino copia la suya.
+    El arreglo sería una función de la base que digan los seis (cancelado,
+    entregado, retiro sin servicio, aprobado, rechazado, vencido). El toque
+    rechazado ya llega a la campana del taller
+    (`whatsapp_job_action_refused`) y al cliente no le sale nada. Queda
+    propuesto, no aplicado: cambia lo que le pasa al cliente cuando toca su
+    tarjeta. Es R-54.
+- **La bandeja de cotizaciones no miraba el estado del trabajo**
+  (`customer_quote_inbox_v1`). Un presupuesto suelto cancelado salía
+  «Ofrecida» o «Vencida», y uno convertido y después cancelado, «Aceptada».
+  Hoy son 0 de sus 5 filas del taller. **Arreglado esa noche** (abajo).
+- **Cuando el cliente aprueba, el ERP no avisa a nadie.** En 60 días hay
+  avisos de pagos (235), trabajos nuevos (134) y toques rechazados (2), pero
+  ninguno de un sí. El taller se entera leyendo el chat. PG-00750 se aprobó
+  con el botón el 9-dic a las 17:43 y al cierre seguía en «Esperando
+  aprobación». La cola «Revisar una vez» tampoco lo marca: busca el trabajo
+  avanzado sin el sí, no el sí sin avanzar.
+- **PG-00455, presupuesto suelto rechazado el 29 de julio, sigue en el
+  estado «Presupuesto».** No sale en «Trabajos activos» (la regla saca lo
+  rechazado), pero su estado dice que espera.
+- **Columna sin uso:** `mechanic_jobs.converted_from_id` está vacía en los
+  671 trabajos; la lee el modelo de la app y nadie la escribe. La
+  conversión vive en `mechanic_job_mode_events` (208) y `converted_at`.
+- **14 conversiones de abril a octubre no tienen `approved_at`**, y 2 de
+  ellas tampoco su evento de conversión. Son entregadas y de antes de B1:
+  quedan como historia, sin arreglo.
+
+Arreglado esa noche:
+- Base, `20261210063000_quote_inbox_closes_cancelled_jobs`: la bandeja
+  decide «cancelado» con la regla de «Trabajos activos» (el estado viejo
+  `CANCELADO`), lo muestra «Anulada» y sin vencimiento. Ensayado en
+  `begin … rollback` contra producción: la bandeja dio la misma respuesta
+  antes y después. La prueba `customer_quote_inbox_workshop.sql` suma un
+  presupuesto cancelado y uno convertido y cancelado.
+  Aplicada a las 03:39 de Chile con su `--verify` y releída; las cinco
+  suites de cotizaciones pasan en la forma de producción (194 de 194).
+
+Propuestas:
+1. **Una regla de «presupuesto vivo» en la base**, usada por el envío, el
+   botón, el enlace, los avisos, la bandeja y la app. Un trabajo cancelado,
+   entregado o en retiro sin servicio deja de aceptar el sí por WhatsApp; el
+   toque llega a la campana como los vencidos. Nace de las 3 tarjetas
+   vigentes de trabajos cancelados.
+2. **Avisar en la campana cuando el cliente aprueba** (botón, enlace o sí
+   escrito), con el trabajo y el monto, y que la cola «Revisar una vez»
+   marque el sí que lleva más de una hora sin pasar a COMENZAR. Nace de
+   PG-00750 y de los 8 casos que dependieron de leer el chat.

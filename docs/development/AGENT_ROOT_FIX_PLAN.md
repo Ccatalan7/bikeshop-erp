@@ -1224,6 +1224,23 @@ desconocido o inferido con su fuente; nunca inventado) están en
     con el dueño al tanto de lo que cambia en su Inicio;
   - después, `normalize_mechanic_job_lifecycle_timestamps` deja de inventar.
 
+**R-54 · «El presupuesto sigue vivo» se decide en seis lugares, y sólo los
+avisos miran si el trabajo se canceló (2026-12-10).** Medido esa noche en la
+inspección (`INSPECCION_DEL_ERP.md`): cancelar un trabajo no cierra su
+presupuesto (20 cancelados siguen `pending`), y el envío
+(`send_job_quote_v1`), el botón de WhatsApp (`apply_whatsapp_job_action`) y
+el enlace del cliente (`respond_to_action_request`) sólo miran el presupuesto
+y la fecha. Tres trabajos reales cancelados tienen en el WhatsApp de su
+cliente una tarjeta que todavía aprueba (vigentes hasta el 12, el 26 y el 30
+de diciembre). Raíz: no hay una regla de «presupuesto vivo»; cada camino
+copia la suya. Arreglo: una función de la base que digan los seis y la app
+(cancelado, entregado, retiro sin servicio, aprobado, rechazado, vencido); el
+toque rechazado ya llega a la campana (`whatsapp_job_action_refused`) sin
+mandarle nada al cliente. La bandeja de cotizaciones ya decide el cancelado
+como «Trabajos activos» (`20261210063000`). Espera la palabra del dueño,
+porque cambia lo que pasa cuando el cliente toca su tarjeta. Liviano: no toca
+el guardado.
+
 ### Cerrado
 
 - 2026-12-10 · R-40, la tienda preguntaba «¿cambió el armazón?» armándolo
