@@ -261,7 +261,10 @@ void main() {
 
     // One projection and one rule, the ones the store reads: the ERP never
     // works out on its own what the store shows, and writes are commands.
-    expect(service, contains("'catalog_web_items_v1'"));
+    // The list and «Categorías» come from one pass of that projection
+    // (`catalog_web_items_with_counts_v1` reads `catalog_web_items_v1`, R-39).
+    expect(service, contains("'catalog_web_items_with_counts_v1'"));
+    expect(service, isNot(contains("'catalog_category_counts_v1'")));
     expect(service, contains("'catalog_set_web_sale_v1'"));
     expect(service, contains("'catalog_replace_featured_v1'"));
     expect(service, contains("'replace_website_category_visibility'"));

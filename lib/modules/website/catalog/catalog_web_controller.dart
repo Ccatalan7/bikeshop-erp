@@ -127,9 +127,9 @@ class CatalogWebController extends ChangeNotifier {
         throw StateError('No se pudo determinar la tienda activa.');
       }
       final results = await Future.wait<Object>([
-        _service.loadItems(tenantId),
+        // The list and «Categorías» from one pass (R-39).
+        _service.loadItemsWithCounts(tenantId),
         _service.loadRules(tenantId),
-        _service.loadCategoryCounts(tenantId),
         _service.loadFeaturedIds(tenantId),
         _service.loadServiceTexts(tenantId),
         _service
@@ -142,16 +142,20 @@ class CatalogWebController extends ChangeNotifier {
       ]);
       if (generation != _generation) return;
       _tenantId = tenantId;
-      _items = results[0] as List<CatalogWebItem>;
+      final catalog = results[0] as ({
+        List<CatalogWebItem> items,
+        List<CatalogCategoryCount> categories
+      });
+      _items = catalog.items;
+      _categories = catalog.categories;
       _rules = results[1] as CatalogRules;
-      _categories = results[2] as List<CatalogCategoryCount>;
-      _featuredIds = results[3] as List<String>;
-      final texts = results[4] as ({
+      _featuredIds = results[2] as List<String>;
+      final texts = results[3] as ({
         Map<String, String> services,
         Map<String, String> categories
       });
-      _featuredBlockLimits = results[5] as List<int>;
-      _menuCategoryIds = results[6] as Set<String>;
+      _featuredBlockLimits = results[4] as List<int>;
+      _menuCategoryIds = results[5] as Set<String>;
       _serviceTexts = texts.services;
       _categoryTexts = texts.categories;
       _error = null;
