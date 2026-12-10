@@ -229,4 +229,87 @@ void main() {
       isFalse,
     );
   });
+
+  group('Sin pagar y Por cobrar (2026-12-07)', () {
+    test('a cancelled job or invoice owes nothing', () {
+      final cancelledJob = bikeJob(
+        status: JobStatus.cancelado,
+        invoiceId: 'invoice-1',
+        isInvoiced: true,
+        totalCost: 10000,
+      );
+      expect(mechanicJobAmountOwed(cancelledJob, invoice: invoice()), 0);
+      expect(
+        mechanicJobAmountOwed(
+          bikeJob(invoiceId: 'invoice-1', isInvoiced: true, totalCost: 10000),
+          invoice: invoice(status: InvoiceStatus.cancelled),
+        ),
+        0,
+      );
+    });
+
+    test('a zero-cost warranty and a proposal owe nothing', () {
+      final warranty = bikeJob(
+        status: JobStatus.entregado,
+        invoiceId: 'invoice-1',
+        isInvoiced: true,
+        isWarrantyJob: true,
+      );
+      expect(
+        isMechanicJobAwaitingPayment(warranty, invoice: invoice(total: 0)),
+        isFalse,
+      );
+      final proposal = bikeJob(
+        workflowKind: JobWorkflowKind.quotation,
+        invoiceId: 'invoice-1',
+        isInvoiced: true,
+        totalCost: 10000,
+      );
+      expect(
+          isMechanicJobAwaitingPayment(proposal, invoice: invoice()), isFalse);
+    });
+
+    test('owes the balance of a live invoice, a draft included', () {
+      final job = bikeJob(
+        status: JobStatus.entregado,
+        invoiceId: 'invoice-1',
+        isInvoiced: true,
+        totalCost: 10000,
+      );
+      expect(mechanicJobAmountOwed(job, invoice: invoice(paidAmount: 4000)),
+          6000);
+      expect(
+        mechanicJobAmountOwed(job,
+            invoice: invoice(status: InvoiceStatus.draft)),
+        10000,
+      );
+      expect(
+        mechanicJobAmountOwed(job,
+            invoice: invoice(status: InvoiceStatus.paid, paidAmount: 10000)),
+        0,
+      );
+    });
+
+    test('an overpaid invoice does not owe a negative amount', () {
+      final job = bikeJob(invoiceId: 'invoice-1', isInvoiced: true);
+      expect(
+        mechanicJobAmountOwed(job,
+            invoice: invoice(total: 6000, paidAmount: 18000)),
+        0,
+      );
+    });
+
+    test('without the invoice loaded, the job flags decide', () {
+      expect(mechanicJobAmountOwed(bikeJob(totalCost: 10000)), 0);
+      expect(
+        mechanicJobAmountOwed(bikeJob(isInvoiced: true, totalCost: 10000)),
+        10000,
+      );
+      expect(
+        mechanicJobAmountOwed(
+            bikeJob(isInvoiced: true, isPaid: true, totalCost: 10000)),
+        0,
+      );
+    });
+  });
 }

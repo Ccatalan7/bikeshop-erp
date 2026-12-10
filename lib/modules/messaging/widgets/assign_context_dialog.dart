@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
+import '../../bikeshop/services/mechanic_job_visibility_policy.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
 import '../../sales/models/sales_models.dart';
@@ -918,18 +919,19 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   }
 
   bool _jobMatchesStatusFilter(MechanicJob job, String statusFilter) {
-    final isInvoiced = _isJobInvoicedEffective(job);
-    final isPaid = _isJobPaidEffective(job);
     final isDelivered = _isJobDelivered(job);
     final isFinishedWarranty = _isFinishedWarrantyJob(job);
     final jobPhase = _jobPhase(job);
 
     switch (statusFilter) {
       case 'active':
-        if (job.status == JobStatus.cancelado) return false;
-        if (isDelivered && isInvoiced && isPaid) return false;
-        if (isFinishedWarranty) return false;
-        return true;
+        // La regla de la tabla de Trabajos, no una copia (2026-12-07).
+        return isMechanicJobOperationallyActive(
+          job,
+          invoice: _invoiceForJob(job),
+          customerName: _customersById[job.customerId]?.name,
+          includeTestFixtures: kWorkshopTestJobsSelectable,
+        );
       case 'completed':
         return jobPhase == StatusPhase.complete &&
             !isDelivered &&
@@ -939,7 +941,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
       case 'warranty_completed':
         return isFinishedWarranty;
       case 'unpaid':
-        return isInvoiced && !isPaid;
+        return isMechanicJobAwaitingPayment(job, invoice: _invoiceForJob(job));
       case 'all':
       default:
         return true;
