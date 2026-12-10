@@ -864,6 +864,35 @@ foto: cada familia la dibuja con su fórmula y en vivo hay que repetirla) y
 los dos dibujos). «Fondo» y «Posición» de la barra del bloque pasan a la
 etapa 4, con los menús de esa barra.
 
+### Etapa 4 (2026-12-10): teclas y clic derecho
+
+En la misma rama, sobre la etapa 3 `[Repo 2026-12-10]`. El bloque elegido
+responde a las teclas de un editor de escritorio, en la página (el ERP web)
+y en el editor donde éste tiene el teclado (la app del Mac):
+
+| Tecla | Qué hace |
+|---|---|
+| Supr / ⌫ | Eliminar (el editor pregunta primero) |
+| ⌘D | Duplicar |
+| ⌘C | Copiar para otra página (salvo que haya palabras elegidas: ésas las copia el navegador) |
+| ⌘V | Pegar la sección copiada después del bloque |
+| ⌥↑ / ⌥↓ | Subir / bajar |
+| ↑ / ↓ | Elegir el de arriba / el de abajo |
+| Esc | Soltar el bloque |
+| ⌘Z / ⇧⌘Z | Deshacer / rehacer |
+
+Ctrl y Alt fuera del Mac. Mientras se escribe un texto, un botón, una foto
+o se arrastra algo, las teclas son de eso; con una capa del lienzo
+elegida, Supr, ⌘D y las flechas siguen siendo de la capa.
+
+**El clic derecho** sobre un bloque lo elige y abre sus acciones donde está
+el puntero, cada una con su tecla: Subir, Bajar, Duplicar, Copiar para otra
+página, Pegar la copiada, Ocultar o Mostrar, Agregar arriba, Agregar abajo
+y Eliminar. El menú nombra su bloque: una fila apretada antes de que el
+editor lo haya elegido no hace nada. Las acciones que no preguntan nada
+están en `websiteHtmlDraftAct` (con su prueba); copiar, eliminar y agregar
+siguen siendo las de la barra.
+
 **Cómo se probó** `[Repo 2026-12-10]`: el borrador, el guion y lo que no ve
 un visitante en `services/storefront_html/test/storefront_handler_test.dart`;
 Dart contra JavaScript en `services/storefront_html/test/text_formatting_parity_test.dart`;

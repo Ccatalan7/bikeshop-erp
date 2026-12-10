@@ -619,6 +619,24 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     }
     final provider = _provider;
     final target = provider?.selectedCanvasLayerTarget;
+    final picked = provider?.selectedBlockId;
+    if (target == null && event is KeyDownEvent && picked != null) {
+      final action = _blockKey(event.logicalKey);
+      if (action == null) return KeyEventResult.ignored;
+      if (action == 'delete') {
+        unawaited(confirmWebsiteBlockDelete(context, picked));
+      } else if (action == 'copy') {
+        final block = provider?.getBlock(picked);
+        copyWebsiteBlockForPaste(
+          context,
+          blockId: picked,
+          blockType: (block?['block_type'] ?? block?['type'] ?? '').toString(),
+        );
+      } else {
+        _acted(picked, action);
+      }
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent ||
         provider == null ||
         target == null ||
@@ -664,6 +682,42 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       kind,
     );
     return KeyEventResult.handled;
+  }
+
+  /// The picked block's action a key names where the editor has the keys
+  /// (the desktop app), as the page names it where it has them: Supr,
+  /// ⌘D, ⌘C, ⌘V, ⌥↑/⌥↓, ↑/↓, Esc, ⌘Z and ⇧⌘Z (Ctrl elsewhere).
+  String? _blockKey(LogicalKeyboardKey key) {
+    final keyboard = HardwareKeyboard.instance;
+    final command = keyboard.isMetaPressed || keyboard.isControlPressed;
+    final alt = keyboard.isAltPressed;
+    final shift = keyboard.isShiftPressed;
+    if (command && !alt && key == LogicalKeyboardKey.keyZ) {
+      return shift ? 'redo' : 'undo';
+    }
+    if (command && !alt && !shift) {
+      return switch (key) {
+        LogicalKeyboardKey.keyD => 'duplicate',
+        LogicalKeyboardKey.keyC => 'copy',
+        LogicalKeyboardKey.keyV => 'paste',
+        _ => null,
+      };
+    }
+    if (alt && !command && !shift) {
+      return switch (key) {
+        LogicalKeyboardKey.arrowUp => 'up',
+        LogicalKeyboardKey.arrowDown => 'down',
+        _ => null,
+      };
+    }
+    if (command || alt || shift) return null;
+    return switch (key) {
+      LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace => 'delete',
+      LogicalKeyboardKey.arrowUp => 'previous',
+      LogicalKeyboardKey.arrowDown => 'next',
+      LogicalKeyboardKey.escape => 'unpick',
+      _ => null,
+    };
   }
 
   void _layerCommand(
@@ -785,6 +839,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         'last': index == blocks.length - 1,
         'visible': blocks[index]['is_visible'] != false,
         'copy': true,
+        // A section copied to paste after this one (its context menu's
+        // «Pegar», ⌘V).
+        'paste': provider.hasSectionClipboard,
       },
       'fill': css(
         roles?.selectionContainer ?? theme.colorScheme.primaryContainer,
@@ -863,24 +920,17 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         if (message != null) _received(message);
       };
 
-  /// A press on the picked block's bar in the page: the same actions as the
-  /// bar on the Flutter canvas.
+  /// A press on the picked block's bar in the page, its context menu or a
+  /// key (stage 4, 2026-12-10): what asks nothing is
+  /// [websiteHtmlDraftAct]'s; copying tells where to paste, deleting asks
+  /// first and adding opens the catalog of sections, as the canvas's bar.
   void _acted(String id, String action) {
     final provider = _provider;
-    final block = provider?.getBlock(id);
+    if (provider == null || websiteHtmlDraftAct(provider, id, action)) return;
+    final block = provider.getBlock(id);
     // The bar is the picked block's: a press for any other is not one.
-    if (provider == null || block == null || provider.selectedBlockId != id) {
-      return;
-    }
+    if (block == null || provider.selectedBlockId != id) return;
     switch (action) {
-      case 'up':
-        provider.moveBlockUp(id);
-      case 'down':
-        provider.moveBlockDown(id);
-      case 'visibility':
-        provider.toggleBlockVisibility(id);
-      case 'duplicate':
-        provider.duplicateBlock(id);
       case 'copy':
         copyWebsiteBlockForPaste(
           context,
@@ -2116,4 +2166,48 @@ class _Writing {
 
   /// Where the text is, as the panel names it (its item, its field).
   final List<String> where;
+}
+
+/// What a key or the page's context menu does to the picked block without
+/// asking anything (stage 4, 2026-12-10): move it, show or hide it,
+/// duplicate it, paste the copied section after it, pick the one above or
+/// below, let it go; and undo or redo, whatever is picked. `false` for an
+/// action that is none of these, or a block that is not the one picked.
+bool websiteHtmlDraftAct(
+  WebsiteEditModeProvider provider,
+  String id,
+  String action,
+) {
+  if (action == 'undo' || action == 'redo') {
+    if (action == 'undo' && provider.canUndo) provider.undo();
+    if (action == 'redo' && provider.canRedo) provider.redo();
+    return true;
+  }
+  if (provider.getBlock(id) == null || provider.selectedBlockId != id) {
+    return false;
+  }
+  switch (action) {
+    case 'up':
+      provider.moveBlockUp(id);
+    case 'down':
+      provider.moveBlockDown(id);
+    case 'visibility':
+      provider.toggleBlockVisibility(id);
+    case 'duplicate':
+      provider.duplicateBlock(id);
+    case 'paste':
+      provider.pasteSectionFromClipboard(afterBlockId: id);
+    case 'previous' || 'next':
+      final blocks = provider.blocks;
+      final at =
+          blocks.indexWhere((b) => b['id'] == id) + (action == 'next' ? 1 : -1);
+      if (at >= 0 && at < blocks.length) {
+        provider.selectBlock(blocks[at]['id']?.toString());
+      }
+    case 'unpick':
+      provider.selectBlock(null);
+    default:
+      return false;
+  }
+  return true;
 }

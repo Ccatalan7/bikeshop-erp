@@ -7,6 +7,7 @@ import 'package:vinabike_erp/modules/website/models/website_block_surface_style.
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_erp/modules/website/models/website_block_type.dart';
+import 'package:vinabike_erp/modules/website/models/website_editor_capability.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_projection.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/services/website_html_draft_picks.dart';
@@ -1279,6 +1280,96 @@ void main() {
         fields.commitImageFocal(WebsiteImageFields.slide, 1, 0.4, 0.4),
         WebsiteInlineMutationResult.rejected,
       );
+    });
+  });
+
+  group('the picked block by key and by its context menu (2026-12-10)', () {
+    WebsiteEditModeProvider three() => WebsiteEditModeProvider()
+      ..enterEditMode(
+        <Map<String, dynamic>>[
+          for (final (index, id) in ['b1', 'b2', 'b3'].indexed)
+            <String, dynamic>{
+              'id': id,
+              'block_type': 'text',
+              'block_data': <String, dynamic>{'text': 'Texto $id'},
+              'is_visible': true,
+              'sort_order': index,
+            },
+        ],
+        const <String, dynamic>{},
+        pageId: 'page-a',
+        pageSlug: '/inicio',
+      )
+      ..selectBlock('b2');
+    List<String> ids(WebsiteEditModeProvider provider) =>
+        [for (final block in provider.blocks) block['id'].toString()];
+
+    test('the arrows pick the one above or below, Esc lets it go', () {
+      final provider = three();
+      addTearDown(provider.dispose);
+      expect(websiteHtmlDraftAct(provider, 'b2', 'previous'), isTrue);
+      expect(provider.selectedBlockId, 'b1');
+      expect(websiteHtmlDraftAct(provider, 'b1', 'previous'), isTrue);
+      expect(provider.selectedBlockId, 'b1');
+      websiteHtmlDraftAct(provider, 'b1', 'next');
+      websiteHtmlDraftAct(provider, 'b2', 'next');
+      expect(provider.selectedBlockId, 'b3');
+      expect(websiteHtmlDraftAct(provider, 'b3', 'unpick'), isTrue);
+      expect(provider.selectedBlockId, isNull);
+    });
+
+    test(
+        'moving, duplicating and pasting are steps of the history, undone '
+        'and redone by key', () {
+      final provider = three();
+      addTearDown(provider.dispose);
+      websiteHtmlDraftAct(provider, 'b2', 'down');
+      expect(ids(provider), ['b1', 'b3', 'b2']);
+      websiteHtmlDraftAct(provider, 'b2', 'undo');
+      expect(ids(provider), ['b1', 'b2', 'b3']);
+      websiteHtmlDraftAct(provider, 'b2', 'redo');
+      expect(ids(provider), ['b1', 'b3', 'b2']);
+      websiteHtmlDraftAct(provider, 'b2', 'undo');
+
+      websiteHtmlDraftAct(provider, 'b2', 'duplicate');
+      expect(provider.blocks.length, 4);
+      websiteHtmlDraftAct(provider, 'b2', 'undo');
+      expect(provider.blocks.length, 3);
+
+      // Nothing copied: nothing pasted.
+      provider.selectBlock('b2');
+      websiteHtmlDraftAct(provider, 'b2', 'paste');
+      expect(provider.blocks.length, 3);
+      // The copy belongs to the editor session of this identity (whose
+      // adoption notifies after a frame).
+      TestWidgetsFlutterBinding.ensureInitialized();
+      provider.adoptEditorEntryLease(
+        provider.editorEntryLeaseGeneration,
+        WebsiteEditorCapabilitySnapshot(
+          identity: 'owner-a',
+          activeTenantId: 'tenant-a',
+          storefrontTenantId: 'tenant-a',
+          hasAuthority: true,
+        ),
+      );
+      provider.copyBlockToClipboard('b1', label: 'Texto');
+      expect(provider.hasSectionClipboard, isTrue);
+      websiteHtmlDraftAct(provider, 'b2', 'paste');
+      expect(provider.blocks.length, 4);
+      expect(provider.blocks[2]['block_data'], {'text': 'Texto b1'});
+    });
+
+    test(
+        'a block that is not the one picked does nothing; what asks first '
+        'is not done here', () {
+      final provider = three();
+      addTearDown(provider.dispose);
+      expect(websiteHtmlDraftAct(provider, 'b3', 'duplicate'), isFalse);
+      expect(provider.blocks.length, 3);
+      for (final action in ['delete', 'copy', 'insert-after', 'zoom']) {
+        expect(websiteHtmlDraftAct(provider, 'b2', action), isFalse);
+      }
+      expect(provider.blocks.length, 3);
     });
   });
 

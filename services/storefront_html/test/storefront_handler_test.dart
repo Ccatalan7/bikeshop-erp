@@ -9637,121 +9637,128 @@ void main() {
       },
     );
 
-    test(
-      'its photos name the block photo they draw, so the operator '
-      'replaces them where they are; a visitor never sees the names',
-      () async {
-        final blocks = [
-          {
-            'id': 'b-gal',
-            'block_type': 'gallery',
-            'block_data': {
-              'title': 'Galería',
-              'images': [
-                {'imageUrl': 'https://img.test/a.jpg', 'caption': 'Taller'},
-                {'imageUrl': 'https://img.test/b.jpg'},
-              ],
-            },
-            'is_visible': true,
-            'order_index': 0,
+    test('its photos name the block photo they draw, so the operator '
+        'replaces them where they are; a visitor never sees the names', () async {
+      final blocks = [
+        {
+          'id': 'b-gal',
+          'block_type': 'gallery',
+          'block_data': {
+            'title': 'Galería',
+            'images': [
+              {'imageUrl': 'https://img.test/a.jpg', 'caption': 'Taller'},
+              {'imageUrl': 'https://img.test/b.jpg'},
+            ],
           },
-          {
-            'id': 'b-team',
-            'block_type': 'team',
-            'block_data': {
-              'title': 'Equipo',
-              'members': [
-                {'name': 'Ana', 'role': 'Mecánica'},
-              ],
-            },
-            'is_visible': true,
-            'order_index': 1,
+          'is_visible': true,
+          'order_index': 0,
+        },
+        {
+          'id': 'b-team',
+          'block_type': 'team',
+          'block_data': {
+            'title': 'Equipo',
+            'members': [
+              {'name': 'Ana', 'role': 'Mecánica'},
+            ],
           },
-          // Backgrounds are photos of their own since 2026-12-10.
-          {
-            'id': 'b-hero',
-            'block_type': 'hero',
-            'block_data': {
-              'title': 'Portada',
-              'imageUrl': 'https://img.test/h.jpg',
-              'focalPointY': 0.4,
-            },
-            'is_visible': true,
-            'order_index': 2,
+          'is_visible': true,
+          'order_index': 1,
+        },
+        // Backgrounds are photos of their own since 2026-12-10.
+        {
+          'id': 'b-hero',
+          'block_type': 'hero',
+          'block_data': {
+            'title': 'Portada',
+            'imageUrl': 'https://img.test/h.jpg',
+            'focalPointY': 0.4,
           },
-          {
-            'id': 'b-car',
-            'block_type': 'carousel',
-            'block_data': {
-              'slides': [
-                {'title': 'Uno', 'imageUrl': 'https://img.test/s1.jpg'},
-                {'title': 'Dos', 'imageUrl': 'https://img.test/s2.jpg'},
-              ],
-            },
-            'is_visible': true,
-            'order_index': 3,
+          'is_visible': true,
+          'order_index': 2,
+        },
+        {
+          'id': 'b-car',
+          'block_type': 'carousel',
+          'block_data': {
+            'slides': [
+              {'title': 'Uno', 'imageUrl': 'https://img.test/s1.jpg'},
+              {'title': 'Dos', 'imageUrl': 'https://img.test/s2.jpg'},
+            ],
           },
-          {
-            'id': 'b-cta',
-            'block_type': 'cta',
-            'block_data': {
-              'title': 'Agenda',
-              'backgroundImage': 'https://img.test/c.jpg',
-            },
-            'is_visible': true,
-            'order_index': 4,
+          'is_visible': true,
+          'order_index': 3,
+        },
+        {
+          'id': 'b-cta',
+          'block_type': 'cta',
+          'block_data': {
+            'title': 'Agenda',
+            'backgroundImage': 'https://img.test/c.jpg',
           },
-        ];
-        final (status, answer, _) = await draft(_FakeReads(), {
-          'page': {'home': true},
-          'blocks': blocks,
-        });
-        expect(status, 200);
-        final html = answer['html'] as String;
-        for (final spec in [
-          'gallery#0',
-          'gallery#1',
-          'team#0',
-          'hero',
-          'slide#0',
-          'slide#1',
-          'cta',
-        ]) {
-          expect(html, contains('data-edit-image="$spec"'), reason: spec);
-        }
-        expect(html, contains("send('vbDraftImage'"));
-        // The photo's session: its bar, its framing dragged over it and
-        // written once on release, its description, a file dropped on it.
-        for (final part in [
-          'window.vbDraftImaging = function',
-          'window.vbDraftImagePicked = function',
-          'window.vbDraftImaged = function',
-          "photoMessage(pic, 'focal', { x: p.x, y: p.y });",
-          "photoMessage(pic, 'alt', value);",
-          "photoMessage(d, 'file', { name: file.name, data: reader.result });",
-          "'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged'",
-          '<b>Soltar para reemplazar</b>',
-        ]) {
-          expect(html, contains(part), reason: part);
-        }
+          'is_visible': true,
+          'order_index': 4,
+        },
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      for (final spec in [
+        'gallery#0',
+        'gallery#1',
+        'team#0',
+        'hero',
+        'slide#0',
+        'slide#1',
+        'cta',
+      ]) {
+        expect(html, contains('data-edit-image="$spec"'), reason: spec);
+      }
+      expect(html, contains("send('vbDraftImage'"));
+      // The picked block by key and by its context menu (stage 4).
+      for (final part in [
+        "{ d: 'duplicate', D: 'duplicate', c: 'copy', C: 'copy', v: 'paste', V: 'paste' }",
+        "{ ArrowUp: 'up', ArrowDown: 'down' }",
+        "{ Delete: 'delete', Backspace: 'delete', ArrowUp: 'previous', ArrowDown: 'next', Escape: 'unpick' }",
+        "document.addEventListener('contextmenu', function (event) {",
+        "row('delete', 'Eliminar', 'Supr', false, true)",
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
+      // The photo's session: its bar, its framing dragged over it and
+      // written once on release, its description, a file dropped on it.
+      for (final part in [
+        'window.vbDraftImaging = function',
+        'window.vbDraftImagePicked = function',
+        'window.vbDraftImaged = function',
+        "photoMessage(pic, 'focal', { x: p.x, y: p.y });",
+        "photoMessage(pic, 'alt', value);",
+        "photoMessage(d, 'file', { name: file.name, data: reader.result });",
+        "'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged'",
+        '<b>Soltar para reemplazar</b>',
+      ]) {
+        expect(html, contains(part), reason: part);
+      }
 
-        final public = await _get(
-          _FakeReads(
-            homeRow: {
-              'id': 'home-row',
-              'slug': 'inicio',
-              'title': 'Inicio',
-              'is_published': true,
-              'website_blocks': blocks,
-            },
-          ),
-          '/_html/',
-        );
-        final visit = await public.readAsString();
-        expect(visit, contains('https://img.test/a.jpg'));
-        expect(visit, isNot(contains('data-edit-image')));
-      },
-    );
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final visit = await public.readAsString();
+      expect(visit, contains('https://img.test/a.jpg'));
+      expect(visit, isNot(contains('data-edit-image')));
+    });
 
     test('the home named by its row, as the editor names it', () async {
       final reads = _FakeReads(

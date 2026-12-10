@@ -118,7 +118,8 @@ window.infoFor = (blocks, id, only) => {
   const style = (d.style && typeof d.style === 'object') ? d.style : (d.surfaceStyle || {});
   const dark = QUERY.get('dark') === '1';
   const t = b.block_type, info = {
-    bar: { first: i === 0, last: i === blocks.length - 1, visible: b.is_visible !== false, copy: true },
+    bar: { first: i === 0, last: i === blocks.length - 1, visible: b.is_visible !== false, copy: true,
+      paste: !!window.__paste },
     fill: dark ? 'rgb(4 62 151 / 1.000)' : 'rgb(211 227 253 / 1.000)',
     onFill: dark ? 'rgb(211 227 253 / 1.000)' : 'rgb(4 30 73 / 1.000)', danger: 'rgb(179 38 30 / 1.000)',
     accent: dark ? 'rgb(168 199 250 / 1.000)' : 'rgb(11 87 208 / 1.000)',

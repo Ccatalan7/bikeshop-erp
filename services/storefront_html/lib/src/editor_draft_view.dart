@@ -166,6 +166,11 @@ html.vb-room{padding-bottom:60px}
 .vb-menu>button{justify-content:space-between;gap:16px;min-height:36px;padding:6px 12px}
 .vb-menu button[aria-checked="true"]{background:var(--vb-sel);color:var(--vb-onsel)}
 .vb-menu small{font:500 12px/1 system-ui,-apple-system,sans-serif;opacity:.7}
+/* The block's context menu, at the pointer, with each action's key. */
+.vb-ctx{position:fixed;z-index:2147483647;min-width:250px}
+.vb-ctx>i{height:1px;margin:4px 6px;background:var(--vb-line)}
+.vb-ctx>button[disabled]{opacity:.4;cursor:default;background:none}
+.vb-ctx>button.vb-danger{color:var(--vb-danger,#b3261e)}
 .vb-menu .vb-row{display:inline-flex;align-items:center;gap:10px}
 .vb-menu p{margin:6px 6px 2px;padding-top:8px;border-top:1px solid var(--vb-line);font:500 12px/1.3 system-ui,-apple-system,sans-serif;opacity:.75}
 .vb-menu p.vb-cur{margin:4px 8px 6px;padding:0;border:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -629,6 +634,13 @@ const _draftScript = r'''
         (event.target.tagName === 'SUMMARY' && event.target.contains(edit.el)))) return;
     if (btn && btn.on && btn.label.contains(event.target)) return;
     var near = function (selector) { return event.target.closest && event.target.closest(selector); };
+    var row = near('.vb-ctx [data-ctx]');
+    if (row) {
+      if (!row.disabled) blockAct(row.closest('.vb-ctx').getAttribute('data-id'), row.getAttribute('data-ctx'));
+      closeCtx();
+      return;
+    }
+    if (near('.vb-ctx')) return;
     var photoAct = near('.vb-pbar [data-photo],.vb-card [data-photo]');
     if (photoAct) { photoAction(photoAct.getAttribute('data-photo')); return; }
     var end = near('.vb-fmt [data-end]');
@@ -2667,6 +2679,99 @@ const _draftScript = r'''
   document.addEventListener('keydown', function (event) {
     if (moving && event.key === 'Escape') { event.preventDefault(); stopMoving(false); }
   }, true);
+  // The picked block's actions by key and in its context menu, as its bar's
+  // (`vbDraftAction`; stage 4, 2026-12-10): Supr deletes it (the editor
+  // asks first), ⌘D duplicates it, ⌘C copies it for another page, ⌘V
+  // pastes the copied section after it, ⌥↑/⌥↓ move it, ↑/↓ pick the one
+  // above or below, Esc lets it go, ⌘Z/⇧⌘Z undo and redo (Ctrl and Alt
+  // elsewhere). Where the editor has the keys (the desktop app) it does
+  // the same. A block of the catalog's sections has no bar: no keys.
+  var MAC = /Mac|iP/.test(navigator.platform);
+  var KEYS = MAC ? { cmd: '⌘', alt: '⌥' } : { cmd: 'Ctrl+', alt: 'Alt+' };
+  function blockAct(id, action) {
+    if (id) send('vbDraftAction', [id, action], { type: 'vb-draft-action', id: id, action: action });
+  }
+  function busyNow() { return !!(edit || (btn && btn.on) || pic || sizing || moving || shifting || panning); }
+  function keyAction(event) {
+    var cmd = MAC ? event.metaKey : event.ctrlKey, k = event.key;
+    if (cmd && !event.altKey && (k === 'z' || k === 'Z')) return event.shiftKey ? 'redo' : 'undo';
+    if (!pick.target || !(meta && meta.bar)) return null;
+    if (cmd && !event.shiftKey && !event.altKey) {
+      return { d: 'duplicate', D: 'duplicate', c: 'copy', C: 'copy', v: 'paste', V: 'paste' }[k] || null;
+    }
+    if (event.altKey && !cmd && !event.shiftKey) return { ArrowUp: 'up', ArrowDown: 'down' }[k] || null;
+    if (cmd || event.altKey || event.shiftKey) return null;
+    return { Delete: 'delete', Backspace: 'delete', ArrowUp: 'previous', ArrowDown: 'next', Escape: 'unpick' }[k] || null;
+  }
+  var ctx = null;
+  function closeCtx() { if (ctx) { ctx.remove(); ctx = null; } }
+  document.addEventListener('keydown', function (event) {
+    if (ctx) {
+      // The menu's own keys: its rows by the arrows, Esc closes it.
+      var rows = [].slice.call(ctx.querySelectorAll('button:not([disabled])'));
+      var at = rows.indexOf(document.activeElement);
+      if (event.key === 'Escape') { event.preventDefault(); closeCtx(); }
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        var next = rows[(at + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
+        if (next) next.focus();
+      }
+      return;
+    }
+    if (event.defaultPrevented || busyNow()) return;
+    var t = event.target;
+    if (t && t.closest && t.closest('input,textarea,select,[contenteditable]')) return;
+    var action = keyAction(event);
+    if (!action) return;
+    // A layer picked in the panel keeps its own keys.
+    if (layerSel && /^(delete|duplicate|previous|next|unpick)$/.test(action)) return;
+    // Copying words chosen on the page stays the browser's.
+    if (action === 'copy' && String(getSelection() || '').length) return;
+    if (action === 'paste' && !meta.bar.paste) return;
+    event.preventDefault();
+    blockAct(action === 'undo' || action === 'redo' ? pickedId || 'page' : pick.target.getAttribute('data-block-id'), action);
+  });
+  // A right click on a block: it is picked, and its actions open where the
+  // pointer is, with their keys. The menu names its block: a row pressed
+  // before the editor picked it does nothing (the editor acts only on the
+  // block picked).
+  document.addEventListener('contextmenu', function (event) {
+    var found = part(event.target);
+    if (!found || busyNow() || (event.target.closest && event.target.closest('input,textarea,[contenteditable]'))) return;
+    event.preventDefault();
+    closeCtx();
+    var id = found.getAttribute('data-block-id');
+    var bar = found === pick.target ? meta && meta.bar : null;
+    if (found === pick.target && !bar) return;
+    if (found !== pick.target) tell(id);
+    var b = bar || { copy: true, visible: !found.hasAttribute('data-hidden'), paste: !!(meta && meta.bar && meta.bar.paste) };
+    var m = document.createElement('div');
+    m.className = 'vb-menu vb-ctx';
+    m.setAttribute('role', 'menu');
+    m.setAttribute('data-id', id);
+    paint(m);
+    m.style.setProperty('--vb-danger', (meta && meta.danger) || '#b3261e');
+    function row(action, label, key, off, danger) {
+      return '<button type="button" role="menuitem" data-ctx="' + action + '"' + (off ? ' disabled' : '') +
+        (danger ? ' class="vb-danger"' : '') + '><span>' + label + '</span>' + (key ? '<small>' + key + '</small>' : '') + '</button>';
+    }
+    m.innerHTML = row('up', 'Subir', KEYS.alt + '↑', b.first) + row('down', 'Bajar', KEYS.alt + '↓', b.last) + '<i></i>' +
+      row('duplicate', 'Duplicar', KEYS.cmd + 'D') + row('copy', 'Copiar para otra página', KEYS.cmd + 'C', b.copy === false) +
+      row('paste', 'Pegar la copiada', KEYS.cmd + 'V', !b.paste) + '<i></i>' +
+      row('visibility', b.visible === false ? 'Mostrar' : 'Ocultar', '') +
+      row('insert-before', 'Agregar arriba', '') + row('insert-after', 'Agregar abajo', '') + '<i></i>' +
+      row('delete', 'Eliminar', 'Supr', false, true);
+    document.body.appendChild(m);
+    ctx = m;
+    m.style.left = Math.max(8, Math.min(event.clientX, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(event.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+    var first = m.querySelector('button:not([disabled])');
+    if (first) first.focus();
+  }, true);
+  document.addEventListener('pointerdown', function (event) {
+    if (ctx && !(event.target.closest && event.target.closest('.vb-ctx'))) closeCtx();
+  }, true);
+  addEventListener('scroll', function () { closeCtx(); }, { passive: true, capture: true });
   window.vbDraftPicked = function (id, info, show) {
     if (pic && pic.id !== id) endPhoto();
     pickedId = id || null;

@@ -10,17 +10,17 @@
     "web"
   ],
   "module": "website",
-  "title": "Textos, botones y fotos, en vivo sobre la página",
-  "summary": "En la vista HTML del editor, textos, botones y fotos se trabajan sobre la página y lo que se ve es lo que queda; en el teléfono las barras van al borde de abajo y ya no tapan las palabras de un bloque.",
+  "title": "Textos, botones, fotos y teclas sobre la página",
+  "summary": "En la vista HTML del editor, textos, botones y fotos se trabajan sobre la página y lo que se ve es lo que queda; el bloque elegido responde a las teclas de un editor y al clic derecho, y en el teléfono las barras van abajo.",
   "items": [
-    "Los textos toman los estilos y colores del tema, un enlace a una página, categoría o producto, y la alineación; el panel ofrece los mismos estilos y colores.",
-    "Un botón se escribe sobre sí mismo, con su destino, su estilo y su tamaño S, M o L en una tarjeta al lado; también «Ver todos» de Productos y el del video.",
-    "Una foto, también la de la portada y el carrusel, se reemplaza, se encuadra arrastrándola y se describe en su lugar; soltar un archivo encima la cambia."
+    "Los textos toman estilos, colores, enlace y alineación del tema, y un botón se escribe sobre sí mismo con su destino, estilo y tamaño S, M o L.",
+    "Una foto, también la de la portada y el carrusel, se reemplaza, se encuadra arrastrándola y se describe en su lugar; soltar un archivo encima la cambia.",
+    "El bloque elegido responde a Supr, ⌘D, ⌘C, ⌘V, ⌥↑/⌥↓, ↑/↓, Esc y ⌘Z, y el clic derecho abre sus acciones con su tecla."
   ],
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/editor_draft_view.dart",
-      "sha256": "e0d9f8b99583aab31d1b31d9586785a064c4f3971fa0f17c4e7c6a30a52c5037"
+      "sha256": "df8d99b73d8c453512f6c13bb7b1a730a95fd782031c6c1c8251f14ebe194dc9"
     },
     {
       "path": "services/storefront_html/lib/src/editor_draft_formatting.dart",
@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/modules/website/widgets/website_html_draft_view.dart",
-      "sha256": "7e51c07aef96ddd4bb4e4d27d1a48e73bf83c4820d64b7a53364106bea034d19"
+      "sha256": "6b970d900b7c08f0a1116ff7f5b239c7a48054edbf034fbb0bf099539738f4c8"
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart",
