@@ -20,7 +20,7 @@
   "evidence": [
     {
       "path": "services/storefront_html/lib/src/editor_draft_view.dart",
-      "sha256": "f51544e46d52329010f73585539c58f6cc303d9620458490b1fa78cba5cc2292"
+      "sha256": "2c3744bda27ef391a0b415f43288fdacd449f6acdc0781c199dc6f6b7eb6f79d"
     },
     {
       "path": "services/storefront_html/lib/src/editor_draft_formatting.dart",

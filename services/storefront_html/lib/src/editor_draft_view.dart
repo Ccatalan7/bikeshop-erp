@@ -179,6 +179,10 @@ html.vb-room{padding-bottom:60px}
 .vb-ibar button{all:unset;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;cursor:pointer}
 .vb-ibar button:hover,.vb-ibar button:focus-visible{background:rgb(0 0 0 / .1)}
 .vb-ibar button[disabled]{opacity:.35;cursor:default;background:none}
+.vb-ibar.vb-across [data-item=prev] svg,.vb-ibar.vb-across [data-item=next] svg{transform:rotate(-90deg)}
+.vb-icopy{position:fixed!important;z-index:2147483646;margin:0!important;pointer-events:none;transform-origin:0 0;
+  opacity:.94;box-shadow:0 18px 40px rgb(15 27 42 / .35);border-radius:6px;overflow:hidden}
+.vb-item-moving{opacity:.35}
 .vb-ibar svg{width:16px;height:16px;fill:currentColor}
 .vb-iadd{all:unset;position:fixed;z-index:2147483645;display:none;place-items:center;width:24px;height:24px;margin:-12px 0 0 -12px;
   border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0 / .3);cursor:pointer;font:700 16px/1 system-ui,-apple-system,sans-serif}
@@ -654,7 +658,16 @@ const _draftScript = r'''
     var near = function (selector) { return event.target.closest && event.target.closest(selector); };
     var cardButton = near('.vb-ibar [data-item],.vb-iadd');
     if (cardButton) {
-      if (card && !cardButton.disabled) cardAct(card, cardButton.getAttribute('data-item'));
+      if (card && !cardButton.disabled) {
+        var act = cardButton.getAttribute('data-item');
+        if (act === 'prev' || act === 'next') {
+          var row = siblingsOf(card), here = row.indexOf(card);
+          var past = row[act === 'prev' ? here - 1 : here + 1];
+          if (past) cardAct(card, 'move', { index: storedOf(past), side: act === 'prev' ? 'before' : 'after' });
+        } else {
+          cardAct(card, act);
+        }
+      }
       return;
     }
     if (near('.vb-ibar')) return;
@@ -2816,6 +2829,8 @@ const _draftScript = r'''
   ibar.className = 'vb-ibar';
   ibar.setAttribute('role', 'toolbar');
   ibar.innerHTML = '<b data-item-grip title="Arrastra para mover"></b>' +
+    '<button type="button" data-item="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.up + '"/></svg></button>' +
+    '<button type="button" data-item="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.down + '"/></svg></button>' +
     '<button type="button" data-item="duplicate" title="Duplicar" aria-label="Duplicar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.duplicate + '"/></svg></button>' +
     '<button type="button" data-item="delete" title="Eliminar" aria-label="Eliminar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.remove + '"/></svg></button>';
   document.body.appendChild(ibar);
@@ -2897,6 +2912,15 @@ const _draftScript = r'''
     ibar.style.color = m.onFill || '#041e49';
     ibar.lastChild.style.color = m.danger || '#b3261e';
     ibar.firstChild.textContent = card.getAttribute('data-item-name') || 'Tarjeta';
+    var sibs = siblingsOf(card), at = sibs.indexOf(card), row = across(card, sibs);
+    var prev = ibar.querySelector('[data-item="prev"]'), next = ibar.querySelector('[data-item="next"]');
+    ibar.classList.toggle('vb-across', row);
+    prev.disabled = at <= 0;
+    next.disabled = at < 0 || at >= sibs.length - 1;
+    prev.title = row ? 'Mover a la izquierda' : 'Subir';
+    next.title = row ? 'Mover a la derecha' : 'Bajar';
+    prev.setAttribute('aria-label', prev.title);
+    next.setAttribute('aria-label', next.title);
     var room = roomFor(card), copy = ibar.querySelector('[data-item="duplicate"]');
     copy.disabled = !room;
     copy.title = room ? 'Duplicar' : 'En pantalla ancha caben ' + card.getAttribute('data-item-room');
@@ -2911,7 +2935,7 @@ const _draftScript = r'''
     iadd.style.background = m.accent || '#0b57d0';
     iadd.style.color = m.onAccent || '#fff';
     iadd.style.display = room && card.getAttribute('data-item-adds') !== 'no' ? 'grid' : 'none';
-    if (across(card, siblingsOf(card))) {
+    if (row) {
       iadd.style.left = (r.right + 2) + 'px';
       iadd.style.top = (r.top + r.height / 2) + 'px';
     } else {
@@ -2925,6 +2949,33 @@ const _draftScript = r'''
     event.stopPropagation();
     cardDrag = { el: card, items: siblingsOf(card), x: event.clientX, y: event.clientY, to: null };
     cardDrag.across = across(card, cardDrag.items);
+    // A copy of the card follows the pointer (beside it, so the block's
+    // rules still dress it), without the marks that would count it.
+    var r = card.getBoundingClientRect(), copy = card.cloneNode(true);
+    [copy].concat([].slice.call(copy.querySelectorAll('*'))).forEach(function (n) {
+      [].slice.call(n.attributes).forEach(function (a) {
+        if (/^(id$|data-edit-|data-item-|data-block-id|data-vb)/.test(a.name)) n.removeAttribute(a.name);
+      });
+    });
+    copy.classList.remove('vb-item-hot', 'vb-item-busy');
+    copy.classList.add('vb-icopy');
+    // A card without a background of its own takes what is behind it, or
+    // the page would show through its words.
+    for (var under = card; under && under.nodeType === 1; under = under.parentElement) {
+      var paint = getComputedStyle(under).backgroundColor;
+      if (paint && !/rgba\([^)]*,\s*0\)|transparent/.test(paint)) { copy.style.backgroundColor = paint; break; }
+    }
+    // Smaller than the card, never so small its words cannot be read.
+    cardDrag.scale = Math.min(0.84, Math.max(0.6, 300 / Math.max(1, r.width)));
+    cardDrag.dx = event.clientX - r.left;
+    cardDrag.dy = event.clientY - r.top;
+    cardDrag.h = r.height;
+    copy.style.width = r.width + 'px';
+    copy.style.height = r.height + 'px';
+    copy.style.transform = 'scale(' + cardDrag.scale + ') rotate(-2deg)';
+    card.parentNode.appendChild(copy);
+    cardDrag.copy = copy;
+    card.classList.add('vb-item-moving');
     document.documentElement.classList.add('vb-moving');
     ibar.style.display = 'none';
     iadd.style.display = 'none';
@@ -2941,9 +2992,12 @@ const _draftScript = r'''
       if (dist < far) { far = dist; best = { el: x, r: r }; }
     });
     var name = d.el.getAttribute('data-item-name') || 'Tarjeta';
+    var left = d.x - d.dx * d.scale, top = d.y - d.dy * d.scale;
+    d.copy.style.left = left + 'px';
+    d.copy.style.top = top + 'px';
     ighost.style.display = 'block';
-    ighost.style.left = (d.x + 14) + 'px';
-    ighost.style.top = (d.y + 14) + 'px';
+    ighost.style.left = Math.max(4, left) + 'px';
+    ighost.style.top = (top + d.h * d.scale + 10) + 'px';
     d.to = null;
     iline.style.display = 'none';
     if (!best || best.el === d.el) { ighost.textContent = name; return; }
@@ -2977,6 +3031,8 @@ const _draftScript = r'''
     document.documentElement.classList.remove('vb-moving');
     iline.style.display = 'none';
     ighost.style.display = 'none';
+    d.copy.remove();
+    d.el.classList.remove('vb-item-moving');
     if (keep && d.to) cardAct(d.el, 'move', { index: storedOf(d.to.el), side: d.to.before ? 'before' : 'after' });
     soon();
   }

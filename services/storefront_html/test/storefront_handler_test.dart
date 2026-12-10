@@ -9890,6 +9890,10 @@ void main() {
         'window.vbDraftListed = function (token, ok) {',
         "'vbDraftImaged', 'vbDraftListed'];",
         "copy.disabled = !room;",
+        // One place with the arrows; a copy of the card under the pointer.
+        "'<button type=\"button\" data-item=\"prev\">",
+        "prev.title = row ? 'Mover a la izquierda' : 'Subir';",
+        "copy.classList.add('vb-icopy');",
         "card.getAttribute('data-item-adds') !== 'no'",
       ]) {
         expect(html, contains(part), reason: part);

@@ -898,10 +898,12 @@ elemento de una lista —una pregunta, una característica, una cifra, un
 servicio, un plan, un testimonio, una foto de la galería, una persona del
 equipo, una tarjeta de categoría hecha a mano— muestra al pasar el puntero
 (o al tocarla) su barra sobre el borde de arriba: su nombre, que se arrastra
-para moverla, Duplicar y Eliminar; y un «+» en el borde que agrega una nueva
-justo después, con lo que la lista trae por defecto. Arrastrada, una línea
-dice dónde cae y una etiqueta en qué lugar queda («Frenos → 5.º»); al soltar
-se escribe una sola vez. Cada acción es un paso del historial con los mismos
+para moverla, las flechas que la mueven un lugar (← → en una fila, ↑ ↓ en una
+columna), Duplicar y Eliminar; y un «+» en el borde que agrega una nueva
+justo después, con lo que la lista trae por defecto. Arrastrada, una copia
+de la tarjeta sigue al puntero, su lugar queda atenuado, una línea dice
+dónde cae y una etiqueta en qué lugar queda («Frenos → 5.º»); al soltar se
+escribe una sola vez. Cada acción es un paso del historial con los mismos
 comandos de la lista del panel (`commitRepeaterMutation`), con sus límites
 (las salidas de una ruta van de 1 a 4) y su deshacer; lo que el editor
 rechaza vuelve a su lugar con «Sin cambios».
