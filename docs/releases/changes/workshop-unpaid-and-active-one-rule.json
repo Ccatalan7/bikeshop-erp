@@ -13,8 +13,7 @@
   "title": "«Sin pagar» y «Por cobrar» muestran sólo lo que se debe",
   "summary": "En Trabajos, «Sin pagar» deja de listar trabajos anulados y garantías en $0, y «Por cobrar» suma sólo el saldo de cada trabajo; el asistente cuenta los trabajos activos igual que la tabla.",
   "items": [
-    "El filtro «Sin pagar» de Trabajos muestra sólo los trabajos que todavía le deben algo al taller: ya no aparecen los trabajos anulados ni las garantías en $0.",
-    "«Por cobrar» en los totales de Trabajos y en la tarjeta del teléfono es la suma de lo que debe cada trabajo: un trabajo anulado no suma y un pago de más en un trabajo no descuenta la deuda de otro.",
+    "«Sin pagar» deja fuera los trabajos anulados y las garantías en $0, y «Por cobrar» suma lo que debe cada trabajo: un pago de más no descuenta otra deuda.",
     "El resumen de «trabajos activos» del asistente y el filtro «Activos» al asignar una conversación a un trabajo cuentan los mismos trabajos que la tabla."
   ],
   "evidence": [

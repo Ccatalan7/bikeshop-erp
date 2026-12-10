@@ -14,8 +14,7 @@
   "summary": "Horario de atención muestra, bajo la semana, los días que el taller cierra en los próximos 12 meses: los feriados, los que el taller trabaja y sus cierres propios.",
   "items": [
     "Los feriados nacionales entran solos: de lunes a viernes, cerrados; un sábado, abierto, salvo los irrenunciables.",
-    "Un feriado se abre o se cierra con un toque; un irrenunciable se ve cerrado y no se puede abrir.",
-    "Un cierre propio del taller se agrega con su fecha y su nombre, y se quita desde su fila.",
+    "Un feriado se abre o se cierra con un toque, salvo los irrenunciables; un cierre propio se agrega con su fecha y su nombre y se quita desde su fila.",
     "Los recordatorios a los clientes y las métricas del taller cuentan con estos días cerrados."
   ],
   "evidence": [
