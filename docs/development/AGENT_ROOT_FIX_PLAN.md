@@ -193,15 +193,56 @@ sentencia (`broadcast_financial_projection_change`). Chico; toca disparadores
 de tablas contables: fuera de horario.
 
 **R-08 · El correo se sondea desde cada ERP abierto.** Cada equipo con una
-cuenta llama a `zoho-oauth` y `gmail-oauth` cada minuto y medio a tres
-minutos. Es un respaldo diseñado, no un error, pero la raíz es que el correo
-nuevo debería avisarlo el servidor una vez. Arreglo: aviso de Gmail
-verificado y una sola sincronización del lado del servidor; Zoho no tiene
-aviso. Mediano. Medido el
-2026-12-06 sobre el viernes 12-04 en horario del taller: `mail_counts_v2`
-518 veces, 168 s de la base. Lunes 12-07: 533 veces. Desde el 12-04 es el
-6,2 % del tiempo de la base, a 83 ms por llamada; tras el arreglo del 12-04
-se habían medido unos 64 ms.
+cuenta llamaba a `zoho-oauth` y `gmail-oauth` cada tres minutos (el gestor de
+la bandeja, que arranca con la sesión para avisar correo nuevo) y pedía el
+número de «Correo» (`mail_counts_v2`) cada tres minutos, cada minuto con la
+pantalla del correo abierta. El 2026-12-09 ese número era el tercer
+consumidor de la base: 8.387 llamadas desde el 12-04, el 6,2 % de su tiempo,
+a 82,6 ms. De los 150 ms de su cuerpo, 148 eran recalcular el estado de 61
+correos en cada llamada; y la app preguntaba seguido porque un pago, una
+compra o una cartola cambian ese estado sin tocar el correo, y nadie avisaba.
+Detalle y cifras en `AGENT_DATABASE_CONTRACT.md` (R-08).
+- **Hecho en la base (`20261209234100`, aplicada el 2026-12-10 a las
+  03:40):** el estado de cada correo que puede pedir algo se guarda
+  (`mail_message_states`) y lo mantienen las escrituras. 20 disparadores en
+  10 tablas anotan qué quedó viejo; el trabajador `mail_states` lo recalcula
+  en la pasada de cada minuto, y mientras tanto lo anotado se calcula en el
+  momento. La base avisa por el tema de la tienda (correo, estado guardado,
+  casilla que se enciende o se apaga) y el conteo dice cuándo cambia sólo
+  por la hora (`changes_at`, `as_of`). Defensa: una revisión diaria a las
+  05:00 deja en `work_runs` cuántos estados difirieron (`drift`). Ensayado
+  sobre producción: el número, de 44,8 a 11,3 ms (su cuerpo, de 150 ms y
+  4.641 bloques a 5,4 ms y 924), y las 11 lecturas comparadas respondieron
+  igual. En vivo, a las 03:41: el número, de 11,4 a 12,9 ms y 1.298
+  bloques; la bandeja de «Para hoy», 76 ms (eran 107); 121 estados
+  guardados y la primera pasada del trabajador sin nada que recalcular. Las
+  223 suites de la base que escriben esas tablas pasan en la copia de
+  producción, salvo las tres del camino antiguo de restauración (R-34), que
+  fallan igual sin la migración.
+- **Hecho en la app, sin publicar** (rama `claude/quirky-wescoff-13bc91`,
+  registro `mail-reads-when-something-changes`): el número del menú y la
+  pantalla del correo leen cuando la base avisa y a la hora de `changes_at`
+  (`MailWatch`), con una lectura de resguardo cada 30 minutos. Cada equipo
+  deja de preguntarle a Gmail y a Zoho cada 3 minutos cuando todas sus
+  cuentas son casillas de la empresa que sincroniza el servidor; sigue igual
+  con una cuenta que no lo es o con el aviso caído. Espera el «publica» del
+  dueño; hasta entonces la base avisa de tres tablas que nadie escucha, y
+  `table_changes_broadcast_contract_test.dart` las cuenta como escuchadas.
+- **Falta:** el aviso de Gmail no llega desde el 2026-01-19. Los equipos
+  renuevan el `watch` cada día y Gmail lo acepta, pero nada entra a
+  `gmail-push-webhook`: lo más probable es que Pub/Sub haya borrado la
+  suscripción push por inactividad (lo hace a los 31 días si no se le dice
+  «nunca»). **Para el dueño, en Google Cloud (proyecto `vinabikeapp`):**
+  Pub/Sub → tema `gmail-push-notifications` → crear una suscripción push
+  hacia la dirección de `gmail-push-webhook` del proyecto de Supabase, con
+  vencimiento «nunca». Con eso verificado: que el webhook despierte la
+  sincronización del servidor (`dispatch_mail_sync_v1('gmail_push')`) en vez
+  de marcar a cada equipo, y que el `watch` lo renueve `mail-sync` y no cada
+  equipo. Zoho sigue con el reloj de 2 minutos. El despacho
+  (`dispatch_mail_sync_v1`, 2,1 % de la base) cuesta 5 a 9 ms; sus 55 ms de
+  promedio son la sesión nueva que abre `pg_cron` en cada corrida: la raíz
+  es sumarlo como trabajador a la pasada de cada minuto, con su reloj de
+  Zoho y el aviso de Gmail, y sacar su tarea propia.
 
 **R-09 · La mitad de los avisos de WhatsApp de Meta se procesan lejos de la
 base.** Arreglo: `?forceFunctionRegion=sa-east-1` en la dirección del

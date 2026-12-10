@@ -241,11 +241,19 @@ select is(pg_temp.woken(), '', 'a message that ended wakes nobody');
 -- The defense: every worker is called, and work nobody announced is said.
 -- ---------------------------------------------------------------------------
 delete from public.work_runs;
-select is(public.work_heartbeat_v1(), 7, 'the defense wakes the seven workers');
-select is(public.run_due_work_v1(), 7, 'and the pass calls the seven');
+select is(public.work_heartbeat_v1(), 8, 'the defense wakes the eight workers');
+select is(public.run_due_work_v1(), 8, 'and the pass calls the eight');
 select is((select count(*)::integer from public.work_runs), 0,
   'a defense that finds nothing leaves nothing written');
-select is((select count(*)::integer from public.work_wakeups), 0, 'nor anybody to call');
+-- The state of the mail checks everything once a day, at 05:00 of Chile
+-- (20261209234100): its own clock, read by this pass, is the only call left.
+select is((select count(*)::integer from public.work_wakeups where worker <> 'mail_states'), 0,
+  'nor anybody to call');
+select is(
+  (select string_agg(source || '@' || (due_at = public.mail_states_verify_due_internal(clock_timestamp()))::text, ',')
+     from public.work_wakeups where worker = 'mail_states'),
+  'rearm@true', 'but the daily check of the mail state, at its hour');
+delete from public.work_wakeups;
 
 -- A note for the search written with its signal asleep.
 alter table public.catalog_search_documents_pending disable trigger work_wake_insert;
@@ -253,8 +261,8 @@ insert into public.catalog_search_documents_pending (tenant_id, product_id) valu
   ('b0d70000-0000-4000-8000-000000000001', 'b0d70000-0000-4000-8000-0000000000a2');
 alter table public.catalog_search_documents_pending enable always trigger work_wake_insert;
 select is(public.run_due_work_v1(), 0, 'without its signal, the minute does not see the note');
-select is(public.work_heartbeat_v1(), 7, '(five minutes later)');
-select is(public.run_due_work_v1(), 7, 'the defense calls everyone');
+select is(public.work_heartbeat_v1(), 8, '(five minutes later)');
+select is(public.run_due_work_v1(), 8, 'the defense calls everyone');
 select is(
   (select string_agg(worker || ':' || unannounced::text, ',' order by worker) from public.work_runs),
   'catalog_search:true', 'and says which worker had work nobody announced');

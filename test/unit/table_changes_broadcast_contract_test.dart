@@ -97,6 +97,16 @@ void main() {
       }
     }
     expect(announced, contains('problem_reports'));
+    // Una casilla del correo avisa sólo cuando se enciende o se apaga
+    // (20261209234100): sus otras escrituras, las de la sincronización cada
+    // dos minutos, no le cambian nada a nadie que mire.
+    final mailState = File(
+      'supabase/migrations/20261209234100_mail_state_kept_by_its_writes.sql',
+    ).readAsStringSync();
+    expect(mailState, contains("'table-changes:' || new.tenant_id::text"));
+    expect(mailState,
+        contains('when (old.is_active is distinct from new.is_active)'));
+    announced.add('mail_mailboxes');
 
     final listened = <String, Set<String>>{};
     final call = RegExp(
@@ -132,6 +142,17 @@ void main() {
     listened
       ..putIfAbsent('sales_invoices', () => {})
       ..putIfAbsent('sales_payments', () => {});
+    // El correo avisa desde 20261209234100; la app que lo escucha
+    // (`MailWatch`, rama `claude/quirky-wescoff-13bc91`) espera su
+    // publicación. Al publicarla, esto pasa a leer la lista de
+    // `MailWatch.tables`.
+    for (final table in const [
+      'mail_messages',
+      'mail_message_states',
+      'mail_mailboxes',
+    ]) {
+      listened.putIfAbsent(table, () => {});
+    }
 
     expect(
       listened.keys.toSet().difference(announced),
@@ -345,6 +366,9 @@ void main() {
         // Lleva la fila entera de la notificación: cada escritura es otro
         // aviso, y no pasa por la memoria.
         'broadcast_erp_notification_change',
+        // Una casilla del correo que se enciende o se apaga
+        // (20261209234100).
+        'mail_state_stale_from_mailbox',
       },
       reason: 'Hay un emisor de avisos nuevo: tiene que preguntarle a '
           'notice_repeats_in_transaction_internal antes de mandar, y sumarse '
