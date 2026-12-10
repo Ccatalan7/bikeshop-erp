@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "workshop-stage-shows-current-tramo",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "«Etapa» dice en qué va cada trabajo",
+  "summary": "La celda «Etapa» suma en qué tramo va cada trabajo abierto y cuántas horas de taller abierto lleva; al pasar el mouse muestra cada hito con su hora y de dónde sale.",
+  "items": [
+    "En el teléfono la tarjeta dice el mismo tramo y al abrirla muestra los hitos, en vez de «Espera · Ejecución · Ciclo», que tomaba un «Comenzar» como inicio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_stage_times.dart",
+      "sha256": "8512ce12729a5b8bafc5cf4728c065b4511b2ee4c760468bd48d6fd781474aa6"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "83ed424f50cd7b57c857d40787fe6bdf063fbf06df3a82e9b197fb6923dfefe8"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pega_detail_view.dart",
+      "sha256": "6d065a73804d884f9a386d3d50cc79b040d686463660a94cb96df6a1c71adc74"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_stage_indicator.dart",
+      "sha256": "7c852bf348b1a2d1ed410748f46b7646abc88a3b2a056097e43087445a1e6899"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "a47247c90ebc7f16828c7a426c50e40c1b0f30387314fc8edf1ae057ba82fab4"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "c8dbdb46800cfaeeb4921af0f63b253ead1f6199511e2a2c562eb89bc3c2686f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_cache_reconciler.dart",
+      "sha256": "096b16a9fd650730119f6e52e92b37d28b1516a916911dfa32101327f4e1254f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_time_metrics_widget.dart",
+      "sha256": "28c724984c62507f37926dc80592be1845a8e1b1d06e78f3d05a158f90b705eb"
+    }
+  ]
+}

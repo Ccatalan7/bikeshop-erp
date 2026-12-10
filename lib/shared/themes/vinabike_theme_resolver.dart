@@ -957,6 +957,26 @@ abstract final class VinabikeThemeResolver {
       avatarSoftB: avatarSoft(avatarB),
       avatarSoftC: avatarSoft(avatarC),
       avatarSoftD: avatarSoft(avatarD),
+      // Métricas del taller: añil para el taller y ámbar para el cliente, los
+      // del lienzo «Métricas del taller». En oscuro suben de tono para seguir
+      // separándose de la superficie y entre sí.
+      chart: isDark
+          ? const VinabikeChartRoles(
+              workshop: Color(0xFF8B93F8),
+              workshopInk: Color(0xFFC7CCFD),
+              customer: Color(0xFFF0A23B),
+              customerInk: Color(0xFFFBD38D),
+              neutral: Color(0xFFAEB9C7),
+              shared: Color(0xFF7D8896),
+            )
+          : const VinabikeChartRoles(
+              workshop: Color(0xFF4338CA),
+              workshopInk: Color(0xFF3730A3),
+              customer: Color(0xFFB45309),
+              customerInk: Color(0xFF92400E),
+              neutral: Color(0xFF334155),
+              shared: Color(0xFF7A8594),
+            ),
     );
   }
 

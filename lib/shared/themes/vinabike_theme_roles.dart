@@ -85,6 +85,55 @@ class VinabikeShellRoles {
   }
 }
 
+/// Los colores de los datos en un gráfico, resueltos para claro y oscuro.
+///
+/// Un gráfico de operación separa de quién es cada hora: del taller o del
+/// cliente (métricas del taller, 20261210081853). Los dos tonos son una
+/// pareja: se distinguen entre sí, contra la superficie (3:1 o más para la
+/// marca) y en su tinta de texto (4,5:1 o más). [neutral] es la serie única
+/// de un gráfico de una sola idea (entregas por semana) y [shared] lo que no
+/// se puede repartir entre los dos dueños.
+@immutable
+class VinabikeChartRoles {
+  const VinabikeChartRoles({
+    required this.workshop,
+    required this.workshopInk,
+    required this.customer,
+    required this.customerInk,
+    required this.neutral,
+    required this.shared,
+  });
+
+  /// La marca de lo que es tiempo del taller (barra, punto, leyenda).
+  final Color workshop;
+
+  /// El texto del taller sobre la superficie.
+  final Color workshopInk;
+
+  /// La marca de lo que es tiempo del cliente.
+  final Color customer;
+
+  /// El texto del cliente sobre la superficie.
+  final Color customerInk;
+
+  /// La serie única de un gráfico sin dueños.
+  final Color neutral;
+
+  /// Lo que no se puede repartir entre el taller y el cliente.
+  final Color shared;
+
+  VinabikeChartRoles lerp(VinabikeChartRoles other, double t) {
+    return VinabikeChartRoles(
+      workshop: Color.lerp(workshop, other.workshop, t)!,
+      workshopInk: Color.lerp(workshopInk, other.workshopInk, t)!,
+      customer: Color.lerp(customer, other.customer, t)!,
+      customerInk: Color.lerp(customerInk, other.customerInk, t)!,
+      neutral: Color.lerp(neutral, other.neutral, t)!,
+      shared: Color.lerp(shared, other.shared, t)!,
+    );
+  }
+}
+
 /// Product-wide roles that do not fit directly into Material [ColorScheme].
 ///
 /// This extension is the shared boundary for shell, semantic states and
@@ -122,6 +171,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
     required this.avatarSoftB,
     required this.avatarSoftC,
     required this.avatarSoftD,
+    required this.chart,
   });
 
   final String presetCode;
@@ -189,6 +239,9 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
   final Color avatarSoftC;
   final Color avatarSoftD;
 
+  /// Los colores de los datos en un gráfico (ver [VinabikeChartRoles]).
+  final VinabikeChartRoles chart;
+
   static VinabikeThemeRoles of(BuildContext context) {
     final roles = maybeOf(context);
     assert(
@@ -233,6 +286,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
     Color? avatarSoftB,
     Color? avatarSoftC,
     Color? avatarSoftD,
+    VinabikeChartRoles? chart,
   }) {
     return VinabikeThemeRoles(
       presetCode: presetCode ?? this.presetCode,
@@ -264,6 +318,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
       avatarSoftB: avatarSoftB ?? this.avatarSoftB,
       avatarSoftC: avatarSoftC ?? this.avatarSoftC,
       avatarSoftD: avatarSoftD ?? this.avatarSoftD,
+      chart: chart ?? this.chart,
     );
   }
 
@@ -305,6 +360,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
       avatarSoftB: Color.lerp(avatarSoftB, other.avatarSoftB, t)!,
       avatarSoftC: Color.lerp(avatarSoftC, other.avatarSoftC, t)!,
       avatarSoftD: Color.lerp(avatarSoftD, other.avatarSoftD, t)!,
+      chart: chart.lerp(other.chart, t),
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../../crm/models/crm_models.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../models/bikeshop_models.dart';
-import 'job_time_metrics_widget.dart';
+import 'job_stage_times.dart';
 import 'tasks_tab_view.dart';
 
 class PegaDetailView extends StatefulWidget {
@@ -240,10 +240,17 @@ class _PegaDetailViewState extends State<PegaDetailView>
           ),
           const SizedBox(height: 24),
 
-          // Canonical lifecycle evidence shared with the workshop table.
-          _buildSectionHeader('Tiempos del trabajo'),
-          const SizedBox(height: 12),
-          JobTimeMetricsPanel(job: widget.job),
+          // Los hitos y tramos del trabajo, la misma regla de la celda
+          // «Etapa» (métricas del taller): se piden sólo de este trabajo.
+          if ((widget.job.id ?? '').isNotEmpty) ...[
+            _buildSectionHeader('Tiempos del trabajo'),
+            const SizedBox(height: 12),
+            JobStageDetailPanel(
+              jobId: widget.job.id!,
+              version: '${widget.job.statusId ?? widget.job.status.name}|'
+                  '${widget.job.updatedAt.toIso8601String()}',
+            ),
+          ],
           const SizedBox(height: 24),
 
           // Received object information

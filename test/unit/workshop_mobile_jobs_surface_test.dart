@@ -415,7 +415,8 @@ void main() {
       'workshop-job-open-',
       'workshop-job-expand-',
       'workshop-job-expanded-',
-      'workshop-job-time-',
+      'workshop-job-stage-',
+      'workshop-job-stage-times-',
       'workshop-job-items-',
       'workshop-job-invoice-',
       'workshop-job-more-',
@@ -1060,7 +1061,7 @@ void main() {
 
     final actionStart = table.indexOf('Widget _buildMobileCardAction');
     final actionEnd =
-        table.indexOf('Widget _buildMobileTimeSummary', actionStart);
+        table.indexOf('String _jobStageVersion', actionStart);
     expect(actionStart, greaterThanOrEqualTo(0));
     expect(actionEnd, greaterThan(actionStart));
     expect(
@@ -1085,7 +1086,7 @@ void main() {
     final expanded = _section(
       table,
       'Widget _buildMobileExpandedJobDetails',
-      'Widget _buildMobileTimeSummary',
+      'String _jobStageVersion',
     );
 
     expect(card, contains(': job.clientRequest'));

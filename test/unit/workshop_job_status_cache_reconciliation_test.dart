@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/workshop_operation_metrics.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/mechanic_job_cache_reconciler.dart';
 import 'package:vinabike_erp/modules/purchases/services/intelligent_purchasing_service.dart';
 
@@ -26,11 +27,14 @@ void main() {
       state: ServiceWarrantyState.active,
       daysRemaining: 8,
     );
-    const metrics = MechanicJobTimeMetrics(
+    final tramo = JobTramo(
       jobId: 'job-1',
-      currentIsCompleted: false,
-      currentIsDelivered: false,
-      reopenedAfterDelivery: false,
+      kind: WorkshopTramoKind.queue,
+      owner: WorkshopTimeOwner.workshop,
+      since: recordedAt,
+      openHours: 2.5,
+      source: WorkshopTimeSource.measured,
+      asOf: recordedAt,
     );
     final targetStatus = JobStatusCustom(
       id: 'status-active',
@@ -50,7 +54,7 @@ void main() {
         status: JobStatus.pendiente,
         subjectData: subject,
         serviceWarranty: warranty,
-        timeMetrics: metrics,
+        tramo: tramo,
         finalCost: 100,
       );
       final authoritative = MechanicJob(
@@ -77,7 +81,36 @@ void main() {
       expect(merged.customStatus, same(targetStatus));
       expect(merged.subjectData, same(subject));
       expect(merged.serviceWarranty, same(warranty));
-      expect(merged.timeMetrics, same(metrics));
+      expect(merged.tramo, isNull,
+          reason: 'the tramo depends on the status: a new status asks again');
+    });
+
+    test('keeps the tramo while the status stays the same', () {
+      final cached = MechanicJob(
+        id: 'job-1',
+        tenantId: 'tenant-1',
+        customerId: 'customer-1',
+        statusId: 'status-active',
+        status: JobStatus.enCurso,
+        tramo: tramo,
+      );
+      final authoritative = MechanicJob(
+        id: 'job-1',
+        tenantId: 'tenant-1',
+        customerId: 'customer-1',
+        statusId: 'status-active',
+        status: JobStatus.enCurso,
+        finalCost: 125,
+        updatedAt: recordedAt,
+      );
+
+      final merged = reconcileMechanicJobCacheProjection(
+        authoritative: authoritative,
+        cached: cached,
+        targetStatus: targetStatus,
+      );
+
+      expect(merged.tramo, same(tramo));
     });
 
     test('never borrows projections from a different tenant or job', () {
@@ -87,7 +120,7 @@ void main() {
         customerId: 'customer-1',
         subjectData: subject,
         serviceWarranty: warranty,
-        timeMetrics: metrics,
+        tramo: tramo,
       );
       final authoritative = MechanicJob(
         id: 'job-1',
@@ -105,7 +138,7 @@ void main() {
 
       expect(merged.subjectData, isNull);
       expect(merged.serviceWarranty, isNull);
-      expect(merged.timeMetrics, isNull);
+      expect(merged.tramo, isNull);
       expect(merged.customStatus, same(targetStatus));
     });
   });

@@ -4050,8 +4050,11 @@ into a reporting table and it does not infer missing historical events. Every
 ratio returns its sample or coverage so the UI can render `sin muestra` rather
 than a false zero.
 
-The workshop table and every shared job-detail host consume a second read-only
-projection, `get_mechanic_job_time_metrics(job_ids)`. It resolves the earliest
+Until 2026-12-10 the workshop table and every shared job-detail host consumed
+a second read-only projection, `get_mechanic_job_time_metrics(job_ids)`. Since
+then they read the tramos of the shadow milestones (below), only for the open
+jobs and, in detail, only for the job that is opened (R-04); the function stays
+in the base while apps installed before that version still call it. It resolves the earliest
 credible start and completion from recorded timestamps or the historical
 status bitácora and stops the full cycle only at the first append-only delivery
 event. Every milestone carries its source and quality flags. This is
@@ -4124,9 +4127,21 @@ The operational clocks remain deliberately distinct:
   and the stored `approved_at` come back apart as legacy values; a stored
   approval within 2 minutes of ready or delivery is the closing stamp, not
   the customer's decision, and the milestone leaves it unknown
-  (20261210021700). No reader yet:
-  `get_mechanic_job_time_metrics` and the 17 readers of `started_at` are
-  unchanged until each one is compared and moved. The test-job rule of the
+  (20261210021700). Its readers (20261210081853):
+  `mechanic_job_tramos_internal_v1` cuts each job into contiguous tramos
+  (respuesta, decisión, con el cliente, sin repartir, por diagnosticar, por
+  enviar presupuesto, cola, en curso, en el taller, pausa, por retirar), each
+  with its owner (taller, cliente or both), open-shop hours and source, pauses
+  cut out of the workshop's time; `workshop_job_tramos_v1(job_ids)` gives the
+  running tramo of each open job to the `Etapa` cell and the phone card,
+  `workshop_job_stage_detail_v1(job)` the milestones of one job to its hover
+  card, the expanded phone card and «Tiempos del trabajo», and
+  `workshop_operation_metrics_v1(from, to)` the aggregates to
+  `/taller/metricas`. The three take the tenant from the session
+  (`user_tenant_id`), refuse anything but an employee session and carry no
+  money; the rules and the live figures are in
+  `docs/architecture/metricas-de-operacion-del-taller.md`. The 17 readers of
+  `started_at` are unchanged until each one is compared and moved. The test-job rule of the
   database is `mechanic_job_is_test_fixture_internal`
   (`mechanicJobMatchesTestFixture`), read by it and by
   `workshop_active_jobs_internal_v1`.

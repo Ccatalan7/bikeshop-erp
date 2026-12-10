@@ -127,6 +127,11 @@ const List<MenuSubItem> _workshopMenuItems = [
     route: '/taller/calendario',
   ),
   MenuSubItem(
+    icon: Icons.insights_outlined,
+    title: 'Métricas',
+    route: '/taller/metricas',
+  ),
+  MenuSubItem(
     icon: Icons.tune_outlined,
     title: 'Estados personalizados',
     route: '/taller/estados',
@@ -353,6 +358,7 @@ String _getTitleFromRoute(String route) {
     '/taller/estados': 'Estados personalizados',
     '/taller/sujetos': 'Catálogo de elementos',
     '/taller/avisos': 'Avisos y garantía',
+    '/taller/metricas': 'Métricas del taller',
     '/taller/claude': 'Claude en los chats',
     '/taller/wheel-builder': 'Wheel Builder',
     '/taller/wheel-hubs': 'Hubs',
