@@ -1143,23 +1143,6 @@ Raíz: §2, «una misma cosa escrita en dos lugares». Arreglo: un solo dueño
 escritura. Antes, encontrar qué escribió el 2026-12-06 sin pasar por el
 comando de estado, y alinear los cinco con su historial.
 
-**R-47 · El inicio de un trabajo se inventa al terminarlo y se mostraba como
-hora exacta (2026-12-09).** `normalize_mechanic_job_lifecycle_timestamps`, al
-terminar o entregar un trabajo sin inicio, guarda como inicio la hora del
-término. `get_mechanic_job_time_metrics` la toma como hito registrado, con
-prioridad.
-- Pasa en 55 de los 156 trabajos terminados desde agosto. «Flujo» mostraba
-  esos trabajos con ~0 minutos de ejecución y con «Hito registrado con hora
-  exacta».
-- Ninguno de los 156 tiene horas de mecánico.
-- El tablero sigue pidiendo esos tiempos para todos los trabajos, aunque la
-  tabla ya no los muestra (R-04).
-
-Raíz: §2, «un dato depende de que una persona se acuerde» y una regla que
-rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
-desconocido o inferido con su fuente; nunca inventado) están en
-`docs/architecture/metricas-de-operacion-del-taller.md`.
-
 **R-49 · En el ERP web, la vista HTML del editor no carga la letra del sitio
 (2026-12-09).** Medido en Chrome, en `project-vinabike.web.app` con la sesión
 del dueño: el título «BICICLETAS PARA NIÑOS» del carrusel se rompe en
@@ -1216,6 +1199,23 @@ es el que ve el cliente: dos dueños de «qué productos están en la tienda».
   el servidor HTML para esa página y sus categorías, y si R-39 (del mismo
   día) cambió una de las dos.
 - Arreglo: que los dos dibujos lean el catálogo público de un solo dueño.
+
+**R-47 · El inicio de un trabajo se inventa al terminarlo y se mostraba como
+hora exacta (2026-12-09).** `normalize_mechanic_job_lifecycle_timestamps`, al
+terminar o entregar un trabajo sin inicio, guarda como inicio la hora del
+término. `get_mechanic_job_time_metrics` la toma como hito registrado, con
+prioridad.
+- Pasa en 55 de los 156 trabajos terminados desde agosto. «Flujo» mostraba
+  esos trabajos con ~0 minutos de ejecución y con «Hito registrado con hora
+  exacta».
+- Ninguno de los 156 tiene horas de mecánico.
+- El tablero sigue pidiendo esos tiempos para todos los trabajos, aunque la
+  tabla ya no los muestra (R-04).
+
+Raíz: §2, «un dato depende de que una persona se acuerde» y una regla que
+rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
+desconocido o inferido con su fuente; nunca inventado) están en
+`docs/architecture/metricas-de-operacion-del-taller.md`.
 
 ### Cerrado
 
