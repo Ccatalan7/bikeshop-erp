@@ -312,6 +312,56 @@ void main() {
       expect(dispatchedTaps, 2);
     });
 
+    testWidgets('a switch, a checkbox and a segment say their state',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('Lunes'),
+                  value: true,
+                  onChanged: (_) {},
+                ),
+                SwitchListTile(
+                  title: const Text('Domingo'),
+                  value: false,
+                  onChanged: (_) {},
+                ),
+                CheckboxListTile(
+                  title: const Text('Avisar'),
+                  value: false,
+                  onChanged: (_) {},
+                ),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Claro')),
+                    ButtonSegment(value: 1, label: Text('Oscuro')),
+                  ],
+                  selected: const {0},
+                  onSelectionChanged: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final root = tester.binding.rootElement!.renderObject!.debugSemantics!;
+      String line(String filter) =>
+          describeAgentSemanticsForTesting(root, filter: filter).join('\n');
+      // Hasta el 2026-12-10 `read` no decía el estado de ninguno: el tema
+      // elegido se veía igual que los otros y un día sin su interruptor.
+      expect(line('lunes'), contains('encendido'));
+      expect(line('domingo'), contains('apagado'));
+      expect(line('avisar'), contains('sin marcar'));
+      expect(line('claro'), contains('elegido'));
+      expect(line('oscuro'), isNot(contains('elegido')));
+      semantics.dispose();
+    });
+
     testWidgets('an icon button reads and taps by its tooltip', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(

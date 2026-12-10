@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "agent-reader-says-switch-and-segment-state",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/dev/agent_input.dart",
+      "sha256": "38e977cebe709ad8fe82e591d1e200c69a879159a7bf9f3216fe94d4fa22be6e"
+    }
+  ]
+}
