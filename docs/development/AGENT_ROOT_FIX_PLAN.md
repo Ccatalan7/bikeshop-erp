@@ -1265,6 +1265,13 @@ el guardado.
   - Medido antes → después en producción, como la llave pública y con la
     huella vigente: de 31 ms y ~1.190 bloques a 1,6–1,9 ms y 375
     (`explain`). Cuando sí cambió, armar cuesta 15–18 ms.
+  - En el tráfico real de esa madrugada, en los registros del borde: la
+    mediana de cada pregunta bajó de 42–50 ms a 15–24 ms, viaje hasta la
+    base incluido. En la primera hora hubo una sola respuesta con el armazón,
+    la del cambio de fórmula. En la base, la primera llamada de cada conexión
+    de la API compila la función y arma su plan (~10 ms y ~2.300 bloques);
+    desde la segunda, 1,6–1,7 ms y 375 bloques, medido con la consulta
+    exacta de la API.
   - No llegó a «menos de un milisegundo». Para ser exacta mira ~700 filas.
     Las variantes de ~1,1 ms dejaban fuentes afuera o cambiaban exactitud
     por un hash de 64 bits, por ~1 s de base al día.

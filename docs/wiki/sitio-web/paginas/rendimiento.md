@@ -461,6 +461,11 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
     como la llave pública: de 31 ms y ~1.190 bloques a 1,6–1,9 ms y 375,
     medido con `explain` en producción; cuando sí cambió, armarlo cuesta
     15–18 ms `[Prod 2026-12-10]`.
+  - En el tráfico real, en los registros del borde (`edge_logs`): la mediana
+    de cada pregunta bajó de 42–50 ms a 15–24 ms, viaje hasta la base
+    incluido, y en la primera hora hubo una sola respuesta con el armazón.
+    La primera llamada de cada conexión de la API compila la función y arma
+    su plan (~10 ms); desde la segunda, ~1,7 ms `[Prod 2026-12-10]`.
   - La huella se lee en la misma foto (snapshot) que arma el armazón: nunca es
     más nueva que el armazón que acompaña. Por eso no usa los contadores de
     `pg_stat` de la huella de las páginas, que se leen fuera de la foto.
