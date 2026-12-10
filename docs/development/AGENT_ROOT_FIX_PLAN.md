@@ -1052,21 +1052,6 @@ llaves, columnas) con lo vivo. Lo que ya está se anota como aplicado; lo que
 falta se despliega con su prueba o se declara reemplazado por una posterior.
 Un bloque propio: cada una que falte es un arreglo de comportamiento.
 
-**R-39 · «Catálogo de la tienda» calcula dos veces el estado web de todo el
-inventario en cada apertura (2026-12-09).** Medido en `pg_stat_statements`
-desde el 2026-12-04: `catalog_web_items_v1` y `catalog_category_counts_v1`
-tardan 2,16 s cada una por llamada (87 llamadas cada una, el 3,6 % del
-tiempo de la base juntas). La pantalla pide las dos al abrir, y el conteo por
-categoría vuelve a calcular los ~1.700 productos que la lista ya calculó. Son
-el 27 % del límite de 8 s de una sesión; el 2026-10-25 el conteo solo tardó
-8,1 s y la pantalla decía «No se pudo leer el catálogo». Raíz: el estado web
-de cada producto se calcula en cada lectura, y dos veces. Arreglo: el conteo
-sale de la misma pasada (una función que devuelva las dos cosas, o la app
-cuenta sobre la lista), y medir con `explain` qué cuesta los 2 s antes de
-decidir si el estado se guarda al escribir el producto: falta medir. Dónde:
-`catalog_web_service.dart` (`loadItems`, `loadCategoryCounts`),
-`20261011030000`, `20261025030000`. No es brusco: lecturas.
-
 **R-40 · La tienda pregunta «¿cambió el armazón?» armándolo entero
 (2026-12-09).** `get_public_storefront_shell_if_changed_v1` arma el armazón
 completo (menús, categorías, ajustes públicos, tramos de despacho: ~200 kB) y
@@ -1219,6 +1204,38 @@ desconocido o inferido con su fuente; nunca inventado) están en
     calendario; el «Puedes pasar…» de los avisos no nombra un cierre
     cercano.
   - Volver atrás: `rollback_20261209214700_workshop_calendar_days.sql`.
+
+- 2026-12-09 · R-39, «Catálogo de la tienda» calculaba dos veces el estado
+  web de todo el inventario al abrir: la lista y el conteo por categoría
+  tardaban 2,16 s cada una (el 3,6 % del tiempo de la base), y el conteo
+  volvía a calcular la lista entera. → Medido con `explain (analyze,
+  buffers)` y `track_functions`: lo caro no era el estado web (70 ms de
+  1,80 s) sino la marca sugerida desde el nombre (1,59 s). Guardar el estado
+  al escribir el producto no hacía falta. `20261209214300`:
+  - La regla de la marca normaliza el nombre una vez por llamada (2,1 → 0,14
+    ms) y la lista la corre una vez por producto (205 llamadas; antes 754).
+    Las dos causas eran CTE que Postgres desplegaba y copiaba.
+  - La lista lee la política una vez, como valor, y el estado web entra en
+    la consulta en vez de llamarse 1.863 veces.
+  - `catalog_web_items_with_counts_v1` da la lista y las categorías de la
+    misma pasada; el conteo tiene un dueño
+    (`catalog_category_counts_internal_v1`). `catalog_category_counts_v1`
+    queda para la app publicada, que pide las dos.
+  - Se aplicó a las 20:56. Antes y después, con los datos reales, la
+    migración leyó como alguien de cada taller la lista y las categorías de
+    los dos talleres, y salieron iguales; la pasada única respondió lo mismo
+    que las dos. La prueba nueva dio 18 de 18, y las tres suites del
+    catálogo (4, 19 y 31) también pasaron.
+  - Medido antes → después en producción, con el mismo script: la lista,
+    de 2,77 s y 11.618 bloques a 0,16 s y 2.699; las categorías, de 2,02 s
+    y 7.135 bloques a 0,16 s y 2.608; la pasada única, 0,18 s. Abrir la
+    pantalla pedía ~4,3 s de base (2,16 s × 2); con la pasada única, 0,18 s.
+  - La app que pide una sola vez (`loadItemsWithCounts`) está commiteada en
+    la rama `claude/nifty-kare-553a99`, con su registro `internal`, y espera
+    la palabra del dueño para publicarse. Hasta entonces la app publicada
+    pide las dos lecturas, ahora de 0,16 s cada una.
+  - Queda: borrar `catalog_category_counts_v1` cuando ningún equipo use una
+    versión anterior (se lee en `workshop_command_attempts.app_version`).
 
 - 2026-12-09 · R-46, la tienda calculaba las facetas de cada producto en cada
   visita (la ficha era el 17,5 % del tiempo de la base). → Se guardan con el

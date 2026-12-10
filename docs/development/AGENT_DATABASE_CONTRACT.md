@@ -1164,6 +1164,17 @@ que no estoy en la casa»). Lo arregla cambiar de red: con internet compartido
 desde su celular conectó al primer intento. Esperar no sirve. Se le dice apenas aparece el
 timeout, antes de investigar a Supabase. No se levanta un bloqueo que no existe.
 
+**Otra falla distinta: el nombre no se resuelve (2026-12-09).** `psql` dijo
+«could not translate host name "aws-1-sa-east-1.pooler.supabase.com"»: el DNS
+de la red respondía REFUSED para ese nombre, aunque resolvía otros y
+`nc -z -G 5 <ip> 5432` conectaba. Se resuelve en un minuto, sin cambiar la
+red ni la configuración del Mac:
+- `host aws-1-sa-east-1.pooler.supabase.com 1.1.1.1` da las IP del pooler;
+- `PGHOSTADDR=<ip> scripts/db/query.sh production …` conecta a esa IP por el
+  mismo wrapper, con todas sus guardias (`PGHOST` sigue siendo el nombre).
+Diez minutos después el DNS de la red volvió solo. Si es esto, no es un
+problema de puertos y no hace falta cambiar de red.
+
 ## Credentials
 
 **Formato de resultados (2026-09-15).** `query.sh --format json` envuelve la
@@ -3240,6 +3251,15 @@ hasta cambiarla.
 1. Una subconsulta `lateral` con una función `stable` no se calcula una vez
    por fila: el planificador la mete en cada lugar donde se usa su columna.
    Tres usos son tres llamadas. Se fija con un CTE `materialized`.
+   **Lo mismo con un CTE sin `materialized` (2026-12-09, R-39).** Una
+   columna calculada en un CTE que se lee en varios CTE siguientes se copia
+   en cada uno. La marca sugerida de `catalog_web_items_v1` corría 754
+   veces para 205 productos, porque la sugerencia se leía en cuatro lugares.
+   **Y dentro de una función SQL, un CTE de una fila se despliega en la
+   búsqueda:** `with text_words as (select normalizar(p_text))` volvía a
+   normalizar el nombre para cada una de las 178 marcas, 2,1 ms por llamada.
+   Con `as materialized`, 0,14 ms. El `explain` de la función no lo
+   muestra: se ve en las llamadas de `pg_stat_xact_user_functions`.
 2. Pasarle una fila entera a una función (`f(m)`, `m as msg`, `select * into`)
    trae todas sus columnas, también las guardadas aparte (TOAST). A una regla
    se le pasan los campos que mira; a quien arma una respuesta, el id.
@@ -3247,6 +3267,11 @@ hasta cambiarla.
    incrusta en la consulta que la llama: ~10 µs por llamada. Una regla que
    corre por fila y sólo usa operadores del sistema va sin `set`, nadie de
    afuera la puede ejecutar y quien la llama fija su propio `search_path`.
+   **Tampoco se incrusta si un argumento que usa varias veces le llega como
+   subconsulta (2026-12-09, R-39).** `catalog_product_web_block_v1(p, (select
+   policy.v from policy))` se llamaba 1.863 veces (70 ms). Con la política
+   leída antes en una variable de plpgsql, que llega como valor, se incrusta,
+   también en el plan genérico.
 4. Un `or` entre «lo último, por la llave» y «todo» no puede usar la llave:
    recorre la tabla. Fue el error del aviso propio (`20261204021000`): 3.158
    bloques por pasada, 423 ms de promedio y hasta 2 s cuando esos 22 MB
@@ -3259,7 +3284,12 @@ hasta cambiarla.
 que no piden privilegios: `pg_stat_get_xact_numscans('<índice>'::regclass)`
 antes y después dice cuántas veces se fue por esa llave, y
 `pg_stat_xact_all_tables` da `seq_tup_read` e `idx_tup_fetch`.
-`track_functions` pide superusuario y aquí no lo hay. En un archivo de
+**`track_functions` sí se puede (corregido el 2026-12-09):** por defecto es
+`none` y `postgres` no es superusuario, pero `set local track_functions =
+'all'` funciona en una lectura de `query.sh production`, como dice «Medir una
+función en producción sin dejar rastro». Con eso,
+`pg_stat_xact_user_functions` da las llamadas y el tiempo de cada función
+anidada, también las SQL que no se incrustan. En un archivo de
 verificación va todo en **una** sentencia (CTE `materialized` encadenados:
 antes, llamada, después, para que el orden sea ése); un bloque
 `do $$ begin … end $$` lo rechaza el lector de sólo lectura («cannot manage

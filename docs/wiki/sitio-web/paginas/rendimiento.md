@@ -145,6 +145,18 @@ con datos reales anonimizados `[Prod 2026-10-06]` `[Repo 2026-10-06]`.
   - Las copias de páginas no lo arreglaban: el sello de la tienda estuvo diez
     minutos sin cambiar, pero casi todas esas fichas son páginas distintas.
     Lo que baja la carga es el costo de cada una.
+- **«Catálogo de la tienda» calculaba la lista dos veces al abrir**
+  (2026-12-09, R-39). Es una pantalla del ERP, no de la tienda: la lista
+  (`catalog_web_items_v1`) y el conteo por categoría
+  (`catalog_category_counts_v1`) tardaban 2,16 s cada una, el 3,6 % del
+  tiempo de la base. El conteo volvía a calcular la lista entera.
+  - Lo caro no era el estado web (70 ms), sino la marca sugerida desde el
+    nombre: 1,59 s de 1,80 s, corrida 754 veces para 205 productos y
+    normalizando el nombre otra vez para cada una de las 178 marcas.
+  - Desde `20261209214300`, la lista tarda 0,16 s (antes 2,77 s, con un
+    cuarto de los bloques) y la pasada única
+    (`catalog_web_items_with_counts_v1`) da la lista y las categorías en
+    0,18 s, con las mismas respuestas. `[Prod 2026-12-09]`
 - **Muchas visitas a la vez** (2026-10-07): doce páginas de categoría
   simultáneas daban 503 en 8 de 12 (antes de `20261007020000`) y todavía en 5
   de 12 en una de tres ráfagas después: el servidor mandaba unas ochenta

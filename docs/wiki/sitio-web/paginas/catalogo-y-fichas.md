@@ -1656,6 +1656,13 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
   Postgres guarda pocas expresiones compiladas y recompilaba todas. Buscar la
   marca como palabra con `position` en el texto normalizado, normalizando las
   marcas una vez por lista, dejó la lista en ~2 s (`20261011020000`).
+- La misma regla seguía costando 2,1 ms por producto (2026-12-09, R-39).
+  Postgres desplegaba el nombre normalizado dentro de la búsqueda y lo
+  normalizaba otra vez para cada una de las 178 marcas, y la lista copiaba
+  la sugerencia en cuatro lugares: 754 llamadas para 205 productos. Con los
+  dos CTE `materialized` es una llamada por producto de 0,14 ms, y la lista
+  bajó de 1,8–2,8 s a 0,16 s con la misma respuesta (`20261209214300`)
+  `[Prod 2026-12-09]`.
 
 ## En el código y la base
 
@@ -1704,12 +1711,18 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
   Búsquedas —`catalog_search_view.dart`, `catalog_search_controller.dart`,
   2026-10-24— y Reglas), `catalog_web_controller.dart` (una proyección para todas las
   pestañas), `catalog_web_service.dart` (sólo comandos `catalog_*`) y cada
-  vista con su vista previa de la página real. Base: `catalog_web_items_v1`,
+  vista con su vista previa de la página real. Base: `catalog_web_items_v1`
+  (la lista con el estado web de cada producto),
+  `catalog_web_items_with_counts_v1` (2026-12-09, R-39: la lista y
+  «Categorías» de una sola pasada, contadas por
+  `catalog_category_counts_internal_v1`, interna),
   `catalog_set_web_sale_v1`, `catalog_copy_sku_to_gtin_v1` (y deshacer),
   `catalog_set_clearance_v1`, `catalog_set_price_mode_v1`,
   `catalog_classify_tax_v1`, `catalog_convert_item_v1`,
   `catalog_dismiss_issue_v1` (tabla `catalog_issue_dismissals`),
-  `catalog_archive_empty_records_v1`, `catalog_category_counts_v1`,
+  `catalog_archive_empty_records_v1`, `catalog_category_counts_v1` (las
+  categorías por separado, para la app publicada hasta la 1.0.93, que pide
+  las dos lecturas; la app que pide la pasada única espera publicarse),
   `catalog_featured_suggestions_v1`, `catalog_replace_featured_v1`,
   `catalog_apply_brand_from_name_v1` y `catalog_restore_brands_v1` (con
   `catalog_brand_words_v1`, `catalog_brand_from_words_v1`,
