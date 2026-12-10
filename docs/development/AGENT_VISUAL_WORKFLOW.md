@@ -251,6 +251,32 @@ la app: `test/widget/customer_quote_detail_dialog_test.dart` (`QUOTE_SHOTS`) y
 - No es la app real, y se dice así en el reporte. La captura real se saca
   cuando exista el primer dato.
 
+### Igualar el lienzo a lo construido: los textos salen del widget (2026-12-10)
+
+Al terminar «Métricas del taller», el lienzo tenía que decir lo mismo que la
+app con las cifras del día. Copiar los textos a mano del código deja
+diferencias que nadie ve hasta la captura (en el detalle de «Etapa» cambió en
+qué hito va cada duración, y el estado se llama «Terminado», no
+«Finalizado»). Lo que funcionó, sin tocar la sesión nativa ni el repo:
+
+- Una prueba desechable **fuera del repo** (en el scratchpad) que arma el
+  widget real con el JSON vivo de la lectura (`scripts/db/query.sh
+  production --format csv --sql "select jsonb_pretty(…)"`) y lista
+  `find.byType(RichText)` con `toPlainText()`. Se corre desde la raíz del
+  paquete con `flutter test /ruta/absoluta/al/archivo_test.dart`: resuelve
+  `package:vinabike_erp` aunque el archivo esté afuera. Imprime «Resolving
+  dependencies» pero no cambia `pubspec.lock`. Un `￼` en la lista es un
+  `WidgetSpan` (una marca de color con su propio texto en la línea
+  siguiente).
+- Las cifras con el mismo formateador de la app, en la misma prueba
+  (`NumberFormat('#,##0.0', 'es_CL')` redondea 3,15 a «3,1» y 4,05 a «4,0»:
+  calcularlas a mano daba «3,2»).
+- Cada tablero se dibuja con `scripts/dev/design_board_shot.cjs` del
+  checkout principal (el worktree no tiene `node_modules`) y se mira antes
+  de subirlo. Un recorte de ese PNG sin PIL ni ImageMagick: una página de
+  Chrome sin ventana con la imagen en `data:` y `screenshot({clip})`; con
+  `file://` dentro de `setContent` sale en blanco.
+
 ### La confirmación de algo destructivo no se toca en la sesión (2026-10-31)
 
 La sesión escribe en producción, y el clasificador del agente niega el toque

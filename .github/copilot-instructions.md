@@ -283,6 +283,13 @@ las 21:00; el día del taller es `(col at time zone tenants.timezone)::date`.
 noche del último día del mes caía en el mes siguiente en la barra; ahora usan
 el día y el mes del taller, y la barra calza con su detalle.
 
+**2026-12-10, restar días del calendario:** `dia.subtract(Duration(days: n))`
+resta horas, no días. En la zona del Mac (PST) cruzó el cambio de hora del
+1 de noviembre y el lunes de hace ocho semanas quedó a la 01:00: la prueba de
+la ventana de «Métricas del taller» pedía una fecha corrida. Los días se
+restan con `DateTime(dia.year, dia.month, dia.day - n)`, que sigue en
+medianoche aunque cambie la hora (en Chile cambia en abril y septiembre).
+
 Si el aprendizaje no calza en ninguno, va acá — y si acá crece demasiado, se
 extrae a un documento propio **con su puntero desde acá**.
 

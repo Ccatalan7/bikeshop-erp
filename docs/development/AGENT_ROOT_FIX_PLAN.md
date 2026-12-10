@@ -184,6 +184,13 @@ la 1.0.79: 287 veces, más 279 de `mechanic_job_supply_attention_v1`.
   (`20261210081853`): sin ids responde sólo los trabajos abiertos (20 de
   671), y el detalle se pide del trabajo que se abre. Falta que la app deje
   de llamar `get_mechanic_job_time_metrics` (métricas del taller, bloque 3).
+- 2026-12-10, mañana: la app ya no la llama (rama
+  `claude/determined-franklin-b2ebea`, sin publicar): una lectura del tramo
+  por carga, de los trabajos que tiene o, sobre 50, sólo de los abiertos, y
+  el detalle del trabajo que se abre o se pasa el mouse, recordado un
+  minuto. Falta publicarla, medir las llamadas en un día de taller y borrar
+  `get_mechanic_job_time_metrics` cuando Mac, Windows y Android tengan la
+  versión. Lo de insumos (`mechanic_job_supply_attention_v1`) sigue igual.
 
 **R-05 · Un comando escribe la misma fila seis veces.** Medido 2026-12-04:
 un guardado mandaba seis avisos del trabajo y cuatro de su bici. La base ya
@@ -1268,7 +1275,8 @@ desconocido o inferido con su fuente; nunca inventado) están en
   un trabajo y los agregados de la sección «Métricas del taller», todas desde
   los hitos y el calendario del taller (R-48).
 - **Lo que falta:**
-  - la app las lee (la sección, la celda «Etapa» y la tarjeta del teléfono);
+  - la app las lee (la sección, la celda «Etapa» y la tarjeta del teléfono):
+    construida el 2026-12-10, espera publicarse;
   - cada uno de los 17 lectores de `started_at` pasa a leerlos, uno por uno,
     con el dueño al tanto de lo que cambia en su Inicio;
   - después, `normalize_mechanic_job_lifecycle_timestamps` deja de inventar.
