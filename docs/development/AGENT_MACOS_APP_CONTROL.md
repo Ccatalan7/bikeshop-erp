@@ -340,6 +340,14 @@ from the same session:
   Simulator when what you need is touch behaviour or the real safe areas, not
   just the breakpoint.
 
+  **Anota `geometry` antes y devuelve tamaño y posición (2026-12-10).** El
+  tamaño de partida no siempre es 1672x928; ese día era 1498x858. `resize`
+  cambia sólo el tamaño, y después de una ronda de capturas la ventana quedó
+  igual de grande pero corrida a `x = -133`, con un borde fuera de la
+  pantalla del dueño. La posición se devuelve con System Events sobre el pid
+  exacto, igual que hace `resize`: `set position of window <la más grande>
+  to {x, y}`.
+
   Do not address `front window` yourself. On 2026-08-01 the exact debug process
   retained a residual 66×20 window while its real Flutter frame was 1360×768;
   `window 1`, process-frontmost, and name-based resizing all selected the
