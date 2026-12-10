@@ -1217,6 +1217,27 @@ rellena con la hora equivocada. La auditoría completa y el arreglo (un hito
 desconocido o inferido con su fuente; nunca inventado) están en
 `docs/architecture/metricas-de-operacion-del-taller.md`.
 
+- **2026-12-10, primer paso: los hitos en sombra.**
+  `mechanic_job_milestones_internal_v1` (20261210004300) da cada hito con su
+  fuente, y nadie la lee todavía.
+  - Con la regla completa, el inicio guardado es el del término en 104 de
+    los 150 trabajos con «lista» desde agosto. Los 55 contaban sólo los
+    trabajos sin «Comenzar».
+  - La aprobación guardada en el trabajo tiene el mismo defecto. En 93 de
+    168 es un sello del cierre: la conversión del presupuesto al entregar
+    (70) o la marca de quien cerró (23). Los hitos la dejan desconocida
+    (20261210021700); antes la contaban como la decisión del cliente, y el
+    tramo «decisión» del lienzo decía 13,6 h donde son 3,2.
+  - La regla de «trabajo de prueba» tenía dos dueños en SQL y queda en una
+    sola función (`mechanic_job_is_test_fixture_internal`). En Dart sigue
+    con dos: `mechanic_job_visibility_policy.dart` y una copia en
+    `ai_service.dart`.
+- **Lo que falta:**
+  - la sección de métricas lee los hitos;
+  - cada uno de los 17 lectores de `started_at` pasa a leerlos, uno por uno,
+    con el dueño al tanto de lo que cambia en su Inicio;
+  - después, `normalize_mechanic_job_lifecycle_timestamps` deja de inventar.
+
 ### Cerrado
 
 - 2026-12-09 · R-48, el horario del taller no conocía los feriados. → Un solo

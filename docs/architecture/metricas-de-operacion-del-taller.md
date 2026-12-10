@@ -180,14 +180,22 @@ el 5-nov, cuando el aviso empezó a guardar su envío:
 | Tramo | Dueño | Desde → hasta | Trabajos | Mediana | Mitad central |
 |---|---|---|---|---|---|
 | Respuesta del presupuesto | taller | recibida → presupuesto enviado | 20 | 12,7 h | 6,1–21,8 h |
-| Decisión del cliente | cliente | enviado → aprobado | 15 | 13,6 h | 4,1–29,5 h |
-| Cola | taller | aprobada (o recibida) → primer «En curso» | 54 | 18,1 h | 5,1–26,3 h |
+| Decisión del cliente | cliente | enviado → aprobado | 14 | 3,2 h | 0,4–18,1 h |
+| Cola | taller | aprobada (o recibida) → primer «En curso» | 54 | 17,5 h | 5,1–26,6 h |
 | Paso en taller | taller | primer «En curso» → «Finalizado» | 45 | 5,4 h | 1,5–11,0 h |
-| Espera de retiro | cliente | «Finalizado» → entregada | 148 | 7,8 h | 2,6–17,0 h |
+| Espera de retiro | cliente | «Finalizado» → entregada | 146 | 7,8 h | 2,6–17,1 h |
 | Recibida → lista | — | recepción → «Finalizado» | 150 | 21,0 h (3,1 días calendario) | 6,4–41,5 h |
 
+- **Corregido el 2026-12-10 con los hitos en sombra y el calendario del
+  taller (R-48).** La decisión del cliente decía 13,6 h con 15 aprobados: se
+  midió con la aprobación guardada en el trabajo, que en 93 de 168 casos es
+  el sello del cierre. Con el registro de aprobaciones (8 casos, casi todos
+  con el botón de WhatsApp) la mediana es 0,6 h. Las 6 que el taller anotó a
+  mano dan 21,9 h, porque se anotaron tarde. La cola y la espera de retiro
+  cambian poco.
 - **La cola pesa más que el trabajo.** Eso sí, sale del 30 % que marca «En
-  curso», y se confirma con el inicio inferido.
+  curso». Con los 16 inicios estimados (un «Comenzar» desde las 17:00), la
+  cola es de 14,3 h.
 - **Presupuestos:** de los 20 enviados, 15 aprobados, 3 no y 2 esperando:
   el 83 % de los decididos.
 - **Rendimiento:** en las 8 semanas hasta el 6-dic se entregaron 13,4 bicis
@@ -202,6 +210,41 @@ el 5-nov, cuando el aviso empezó a guardar su envío:
 Los feriados cuentan como taller cerrado. El 18 y 19-sep, el 12-oct y el
 8-dic no hubo ni un cambio de estado; el sábado 15-ago y el 31-oct sí se
 trabajó. El horario de la base no los conoce (R-48).
+
+### Los hitos en sombra (2026-12-10)
+
+`mechanic_job_milestones_internal_v1` (20261210004300) da los hitos de cada
+trabajo con la regla de la sección 4, sin inventar ninguno. Medido el
+2026-12-10, con los trabajos reales recibidos desde el 5 de agosto:
+
+| Hito o marca | Trabajos |
+|---|---|
+| Recibidos | 238 |
+| Con «lista» | 150 |
+| Entregados | 209 |
+| Inicio medido («En curso») | 54 |
+| Inicio estimado («Comenzar» desde las 17:00) | 16 |
+| Con «lista» y sin inicio conocido | 95 de 150 |
+| Inicio guardado inventado al terminar | 104 de 150 con «lista» |
+| «Lista» marcada en tanda | 43 de 150 (29 %) |
+| Entregados sin pasar por «lista» | 63 de 209 |
+| Reabiertos después de «lista» | 10 |
+| Presupuesto enviado (aviso) | 20 |
+| Aprobación del registro | 13 |
+| Aprobación guardada que vale | 75 |
+| Aprobación guardada que es un sello del cierre | 93 |
+
+- El inicio inventado sube de 55 a 104 porque la auditoría de la mañana
+  contaba sólo los trabajos sin «Comenzar»: la regla vieja tomaba ese
+  «Comenzar» como inicio. El inicio guardado de los otros 49 también es el
+  del término.
+- «En tanda» quiere decir que la misma persona terminó otro trabajo a menos
+  de 3 minutos. La hora de «lista» de esos trabajos puede ser la hora en que
+  alguien se acordó de marcarla, no la de cuando quedó lista.
+- Todos los trabajos desde el 5 de agosto tienen sus cambios de estado
+  registrados. Los 415 anteriores usan las horas guardadas en el trabajo.
+- La función responde los 671 trabajos del taller en 0,1 s. Nadie la lee
+  todavía.
 
 ### Además, lo que cuesta hoy
 
@@ -274,11 +317,25 @@ sólo del trabajo abierto.
 - **«Presupuesto enviado» es el envío real.** Desde B3 y B6 los avisos al
   cliente guardan cuándo salieron (`workshop_customer_notices.sent_at`). Antes
   no existía ese dato.
+- **«Aprobado» es la decisión del cliente, no un sello.** Medido el
+  2026-12-10 con los trabajos reales desde agosto. De las 168 aprobaciones
+  guardadas en el trabajo sin registro:
+  - 93 se marcaron a menos de 2 minutos de «lista» o de la entrega. 70 son
+    la conversión del presupuesto al cerrar y 23, la marca de quien cerró.
+    Son sellos: la decisión queda desconocida;
+  - 75 se anotaron antes del cierre, 47 de ellas como conversión del
+    presupuesto (PG-00718: el viernes 4 a las 19:15, con la bici todavía en
+    el taller). Es cuando el taller anotó el sí, y valen.
+
+  Primero vale el registro de aprobaciones (`mechanic_job_approvals`, desde
+  noviembre, con su canal). La primera versión de los hitos (20261210004300)
+  dejaba desconocida también toda conversión; la corrigió 20261210021700.
 - **Horas de mecánico sin trabajo extra para el coworker.** Una estimación por
   servicio, el tiempo estándar de cada servicio del catálogo, ajustada con lo
   medido. Un registro manual que nadie llena no sirve (H4).
 - **Los trabajos de prueba no entran.** Se usa la misma regla de la tabla
-  «Trabajos activos». Siete presupuestos de prueba, enviados al minuto, bajaban
+  «Trabajos activos», que desde el 2026-12-10 es una sola función de la base
+  (`mechanic_job_is_test_fixture_internal`). Siete presupuestos de prueba, enviados al minuto, bajaban
   a la mitad la mediana de respuesta.
 - **Un solo calendario del taller, con sus feriados** (R-48). Lo leen las
   métricas y la pasada de los avisos.
@@ -302,7 +359,11 @@ sólo del trabajo abierto.
      mismo día en que recién se aprobó su presupuesto.
 2. **La base:** hitos con fuente y confianza, sin inventar el inicio,
    «presupuesto enviado» desde los avisos, horas de taller abierto. Primero
-   en sombra.
+   en sombra. Hecho el 2026-12-10: los hitos en
+   `mechanic_job_milestones_internal_v1` (sección 2, «Los hitos en sombra»)
+   y las horas abiertas en `workshop_open_hours_internal` (R-48). Falta que
+   la sección de métricas los lea, y cambiar uno por uno los 17 lectores del
+   inicio guardado.
 3. **La app:** la sección y el detalle, por bloques publicados. Con el
    tramo nuevo se va la línea vieja del teléfono, y el tablero deja de pedir
    los tiempos de todos los trabajos en cada carga (R-04): el detalle los pide
@@ -327,3 +388,11 @@ Sólo lectura, `scripts/db/query.sh production`, filtrando `tenant_id`:
 - 2026-12-09, tarde · El lienzo de la sección 5 y «Con la regla nueva»
   (sección 2): las cifras sin trabajos de prueba y sin feriados. Sólo
   lectura.
+- 2026-12-10 · Los hitos en sombra (R-47, 20261210004300 y la aprobación en
+  20261210021700) y la regla de «trabajo de prueba» en una sola función de
+  la base. La última comprobación de
+  `verify_mechanic_job_milestones_in_shadow.sql` (`no_approval_from_a_stamp`)
+  quedó reemplazada por la de 20261210021700 y ahora falla a propósito: una
+  conversión anotada antes del cierre sí vale. La tabla de trabajos
+  activos responde lo mismo que antes, comprobado fila por fila en la
+  migración. Lo que ve el taller no cambia.

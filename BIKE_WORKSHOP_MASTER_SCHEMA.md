@@ -4112,7 +4112,24 @@ The operational clocks remain deliberately distinct:
   elapsed time;
 - lifecycle cycle time continues to use the canonical proposal decision,
   started/completed fields and first immutable delivery event. Time in the
-  process includes waiting; it is not presented as technician labor.
+  process includes waiting; it is not presented as technician labor;
+- the milestones with their source, in shadow (R-47, 20261210004300):
+  `mechanic_job_milestones_internal_v1(tenant, job_ids)` reads them from the
+  ledger, the sent customer notices and `mechanic_job_approvals`, and invents
+  none. The start is the first `En Curso` before ready (measured) or, after a
+  `COMENZAR` marked from 17:00 and already approved, the next open shift of
+  the workshop calendar (estimated); otherwise unknown. Ready and delivered
+  are the first status with the completion or delivery flag. The stored
+  `started_at` (filled at completion when nobody passed through `En Curso`)
+  and the stored `approved_at` come back apart as legacy values; a stored
+  approval within 2 minutes of ready or delivery is the closing stamp, not
+  the customer's decision, and the milestone leaves it unknown
+  (20261210021700). No reader yet:
+  `get_mechanic_job_time_metrics` and the 17 readers of `started_at` are
+  unchanged until each one is compared and moved. The test-job rule of the
+  database is `mechanic_job_is_test_fixture_internal`
+  (`mechanicJobMatchesTestFixture`), read by it and by
+  `workshop_active_jobs_internal_v1`.
 
 `actual_labor_hours` is an operational total only. It does not post payroll,
 revenue, tax, accounting or inventory, and it remains editable as an
