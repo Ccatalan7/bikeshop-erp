@@ -120,6 +120,15 @@ partir llega como un solo nombre y la herramienta termina callada.
   `customer_quote_purchase_orders`. La transacción se devolvió entera y el
   segundo intento, ya sin la copia corriendo, pasó. **No se despliega
   mientras corre `test_production_shape.sh`.**
+- **Para saber si hay una copia en curso no sirve `pgrep -f`
+  (2026-12-09).** `pgrep -f test_production_shape` también encuentra el
+  `zsh -c` de otra sesión que está esperando, porque su texto nombra el
+  script: dos esperas así se ven una a la otra y no parten. Desde
+  `f8184c340` la corrida espera sola su turno (el candado de la plantilla,
+  más abajo), así que no se espera a mano. Para no desplegar durante un
+  `pg_dump` se mira el candado (`.git/vinabike-shape-template.lock/pid`,
+  vivo si `ps -p <pid>` lo encuentra) o, en producción, una conexión
+  `vinabike_shape_test` en `pg_stat_activity` (su `PGAPPNAME`).
 - **Si la conexión se corta a mitad de la copia** («SSL SYSCALL error: EOF
   detected»), la base desechable queda sin la mitad de las tablas. La
   migración fallaba entonces en «relation … does not exist», que parece un
@@ -519,6 +528,47 @@ zona y capturar `invalid_parameter_value`:
 llamada. Está APPLIED y su read-back de producción pasa completo. La lección de
 arriba sigue vigente; el defecto que la produjo, no.
 
+## Una función plpgsql no siempre guarda su plan (2026-12-09)
+
+Que plpgsql guarda el plan entre llamadas es verdad a medias. Con
+`plan_cache_mode = auto`, el de producción, las cinco primeras ejecuciones
+llevan un plan hecho para ese valor, y después Postgres compara: si el plan
+genérico le parece más caro que el promedio de los otros, sigue planificando
+en cada llamada. La estampa del armazón de la tienda (R-40), una consulta de
+doce subconsultas, gastaba así ~1 ms de cada 2,7 en planificar.
+- **Cómo se ve:** `prepare s(uuid) as select …;` y `explain (analyze,
+  timing off) execute s(…)` con `set local plan_cache_mode` en
+  `force_custom_plan` y en `force_generic_plan`. Si `auto` mide como el
+  primero, está planificando cada vez.
+- **Arreglo:** si el plan no depende del valor (aquí, el taller), la función
+  lleva `set plan_cache_mode = force_generic_plan`. Si el mejor plan cambia
+  con el valor, no.
+- **Para medir filas chicas, `timing off`:** con `timing`, cada nodo mide
+  cada fila, y en una consulta de cientos de filas chicas esa medición pesa
+  más que la diferencia entre dos variantes.
+
+## Una estampa que viaja con un valor sale de la misma foto (2026-12-09)
+
+Cuando una función devuelve un valor junto con la estampa que dice si cambió
+(`get_public_storefront_shell_if_changed_v1`), las dos salen de la misma foto
+(snapshot) de la base.
+- **Las versiones de fila sí:** `xmin` y `ctid`, leídos en la misma consulta
+  que arma el valor.
+- **Los contadores de `pg_stat` no.** `pg_stat_get_tuples_*` se leen fuera de
+  toda foto. Una escritura que se confirma entre la foto y esa lectura deja
+  un valor viejo guardado bajo una estampa nueva, y nada lo corrige hasta la
+  escritura siguiente. La estampa de las páginas los usa bien porque el
+  servidor la lee *antes* de armar, en otra transacción.
+- **`xmin` solo no ve la segunda escritura** de una fila en la misma
+  transacción: sus versiones comparten `xmin`. Una prueba pgTAP, que escribe
+  y lee en una sola transacción, no vio ninguna. Con `xmin:ctid` sí.
+- **Para afirmar que una función no se llamó:** en el read-back de producción,
+  `set local track_functions = 'all'` y `pg_stat_xact_user_functions`, con
+  otra función contada al menos una vez para probar que el conteo está
+  prendido. En la copia, `postgres` no puede fijar `track_functions`
+  («permission denied»): la prueba reemplaza la función, dentro de su
+  transacción, por una que revienta, y usa `lives_ok` y `throws_ok`.
+
 ## Pendiente: `complete_run_v2` rechaza a veces la respuesta final (2026-08-23)
 
 4 corridas en toda la historia mueren con
@@ -860,6 +910,14 @@ APPLIED»), así que no se pisó nada, pero hubo que renombrar el archivo, el
 `--verify` y la prueba. Antes de nombrar una migración, mira
 `supabase_migrations.schema_migrations` y `supabase/migrations/` del checkout
 compartido, no sólo los del worktree, y usa minutos no redondos (`…031500`).
+
+**2026-12-09 — minutos no redondos tampoco bastaron.** Dos sesiones eligieron
+`20261209234100` la misma noche (R-08, el correo, y R-40, el armazón de la
+tienda); se vio porque la otra corría su copia con ese archivo
+(`pgrep -fl test_production_shape`). Además del checkout compartido se miran
+los `supabase/migrations/` de **todos** los worktrees
+(`.claude/worktrees/*/supabase/migrations`), y la versión lleva segundos
+distintos de cero (`…235117`): nadie más los usa.
 
 **2026-09-10 — una migración que otra migración «salta» sigue pendiente, y el
 cliente ya la llama.** `20260723023000_add_audited_sales_payment_corrections`

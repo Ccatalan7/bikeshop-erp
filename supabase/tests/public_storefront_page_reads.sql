@@ -244,6 +244,8 @@ select is(
 
 -- The store server asks whether the shell changed before reading it
 -- (20261031010000): the shell travels only when the stamp it knows is stale.
+-- Since R-40 (20261209235117) the stamp comes from the writes of the shell's
+-- sources (public_storefront_shell_write_stamp.sql), not from its value.
 select is(
   public.get_public_storefront_shell_if_changed_v1(
     'b4a90000-0000-4000-8000-000000000001') -> 'shell',
@@ -253,16 +255,16 @@ select is(
 select is(
   public.get_public_storefront_shell_if_changed_v1(
     'b4a90000-0000-4000-8000-000000000001') ->> 'stamp',
-  md5(public.get_public_storefront_shell_v1(
-    'b4a90000-0000-4000-8000-000000000001')::text),
-  'la huella es la del armazón');
+  public.get_public_storefront_shell_stamp_v1(
+    'b4a90000-0000-4000-8000-000000000001'),
+  'la huella es la de las escrituras del armazón');
 select is(
   public.get_public_storefront_shell_if_changed_v1(
     'b4a90000-0000-4000-8000-000000000001',
-    md5(public.get_public_storefront_shell_v1(
-      'b4a90000-0000-4000-8000-000000000001')::text)),
-  jsonb_build_object('stamp', md5(public.get_public_storefront_shell_v1(
-    'b4a90000-0000-4000-8000-000000000001')::text)),
+    public.get_public_storefront_shell_stamp_v1(
+      'b4a90000-0000-4000-8000-000000000001')),
+  jsonb_build_object('stamp', public.get_public_storefront_shell_stamp_v1(
+    'b4a90000-0000-4000-8000-000000000001')),
   'con la huella vigente sólo vuelve la huella');
 select ok(
   public.get_public_storefront_shell_if_changed_v1(

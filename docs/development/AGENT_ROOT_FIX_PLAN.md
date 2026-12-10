@@ -1052,33 +1052,6 @@ llaves, columnas) con lo vivo. Lo que ya está se anota como aplicado; lo que
 falta se despliega con su prueba o se declara reemplazado por una posterior.
 Un bloque propio: cada una que falte es un arreglo de comportamiento.
 
-**R-40 · La tienda pregunta «¿cambió el armazón?» armándolo entero
-(2026-12-09).** `get_public_storefront_shell_if_changed_v1` arma el armazón
-completo (menús, categorías, ajustes públicos, tramos de despacho: ~200 kB) y
-le saca su md5 para responder «no cambió»: 42 ms por llamada, 11.533
-llamadas desde el 2026-12-04, el 4,7 % del tiempo de la base. Ahorró el
-tráfico (2026-10-31), no el trabajo. Raíz: la estampa sale del valor y no de
-las escrituras (§2, «se baja todo para enterarse de uno»). Arreglo: una
-estampa que muevan las escrituras de sus fuentes, con la misma señal de
-cambio que ya usan las demás tablas, leída en menos de un milisegundo, y el
-armazón se arma sólo cuando cambia. Antes, medir qué fuentes entran: si el
-armazón trae cifras que cambian con el stock, la estampa se movería con cada
-venta. Dónde: `20261031010000`, `services/storefront_html`. Liviano y sin
-cambiar la respuesta, pero sirve a la tienda: con su huella antes y después.
-- **Medido el 2026-12-09 a las 18:00:** el armazón entero cuesta 21,9 ms y
-  1.639 bloques.
-  - `get_public_store_data` pone 4,1 ms, aunque el armazón sólo usa sus
-    `settings`.
-  - Los tramos de despacho, 3,8 ms y 412 bloques.
-  - El resto son categorías, menús, páginas y marcas, más armar el JSON y su
-    md5.
-- **Ninguna fuente cambia con el stock:** ajustes, menús, páginas,
-  categorías, tramos y marcas.
-- **Las dos funciones son SQL con `SET`:** Postgres 17 las planifica en cada
-  llamada, y por eso `pg_stat_statements` ve 42 ms y no 22.
-- **La estampa nueva tiene que nombrar todas las fuentes de los ajustes y de
-  los tramos:** una que falte dejaría la tienda con un menú viejo, sin aviso.
-
 **R-41 · El modo quiosco de asistencia relee empleados y presentes cada
 minuto (2026-12-09).** `kiosk_mode_page.dart` pide `employees` y
 `get_checked_in_employees` con un reloj de un minuto mientras está abierto:
@@ -1087,6 +1060,19 @@ abierto (un tercio de lo que pidió el ERP ese día); el lunes no estuvo
 abierto. Raíz: reloj en vez de señal; `attendances` y `employees` no avisan
 por su tema. Ojo: ese latido es el testigo de los cortes de VTR que cita
 `request_safety.dart`; quitarlo pide otro testigo. Chico.
+
+**R-53 · La huella de las páginas se planifica en cada llamada
+(2026-12-09).** `get_public_storefront_change_stamp_v1`, la pregunta que la
+tienda hace antes de entregar una página guardada, es SQL con `SET`: Postgres
+17 la planifica de nuevo en cada llamada. Son unas 4.700 al día, a 3,37 ms de
+promedio en `pg_stat_statements` (el 0,84 % del tiempo de la base). Medido el
+2026-12-09 con `explain (analyze, timing off)`: la función, 1,8–2,0 ms; su
+consulta con el plan guardado y genérico, 1,15 ms. Raíz: la misma de R-40 y
+R-46, una función SQL con `SET` en un camino caliente. Arreglo: como la
+huella del armazón (`20261209235117`), plpgsql con
+`set plan_cache_mode = force_generic_plan`, y en su comprobación la forma, para
+que falle antes de aplicar. Liviano; fuera de horario porque sirve a la
+tienda.
 
 **R-43 · Cada bici de un trabajo tiene un segundo estado, escrito sin el
 comando de estado.** Medido el 2026-12-09 (inspección nocturna). En un
@@ -1239,6 +1225,44 @@ desconocido o inferido con su fuente; nunca inventado) están en
   - después, `normalize_mechanic_job_lifecycle_timestamps` deja de inventar.
 
 ### Cerrado
+
+- 2026-12-10 · R-40, la tienda preguntaba «¿cambió el armazón?» armándolo
+  entero: 42,5 ms y ~1.440 bloques en cada una de ~2.090 preguntas al día, el
+  4,7 % del tiempo de la base. → La huella sale de las escrituras de sus
+  fuentes, leída en la misma foto que arma el armazón
+  (`get_public_storefront_shell_stamp_v1`, `20261209235117`): la versión
+  (`xmin` y `ctid`) de cada fila que leen las funciones del armazón, más su
+  código (`pg_proc`) y sus políticas (`pg_policy`). Las fuentes son el taller
+  y, del taller, sus ajustes, bloques, menús, páginas, categorías, zonas,
+  tramos y categorías de bicicleta del despacho, más las marcas de sus menús;
+  ninguna cambia con el stock. El armazón se arma sólo cuando la huella
+  cambió.
+  - Se aplicó el jueves 10 a las 03:27, con el taller cerrado. Al aplicarse,
+    la migración comparó, como la llave pública, lo que respondían los 10
+    talleres antes y después: el mismo armazón, byte a byte. La prueba nueva
+    dio 33 de 33: cada fuente escrita mueve la huella, y una venta, el stock
+    o el sitio de otra tienda no; con la huella vigente, la función del
+    armazón ni se llama. Las suites de las páginas (33) y de la huella de las
+    páginas (12) también pasaron, y las dos vueltas atrás dejan los cuerpos
+    con el md5 de antes.
+  - Medido antes → después en producción, como la llave pública y con la
+    huella vigente: de 31 ms y ~1.190 bloques a 1,6–1,9 ms y 375
+    (`explain`). Cuando sí cambió, armar cuesta 15–18 ms.
+  - No llegó a «menos de un milisegundo». Para ser exacta mira ~700 filas.
+    Las variantes de ~1,1 ms dejaban fuentes afuera o cambiaban exactitud
+    por un hash de 64 bits, por ~1 s de base al día.
+  - De paso: la comprobación de la huella de las páginas fallaba en
+    producción desde R-46 (el 09 a las 19:56), porque no vigilaba
+    `catalog_search_documents_pending`. `20261209235343`, aplicada a las
+    03:28, la agrega, y la comprobación vuelve a pasar: 82 funciones
+    recorridas, 44 tablas, todas vigiladas.
+  - Queda: armar el armazón cuesta 15–30 ms. `get_public_online_shipping_tiers`
+    llama 24 veces a `online_shipping_bike_category_ids_internal`, y
+    `get_public_store_data` 142 veces a `website_setting_is_sensitive` y arma
+    unos bloques que el armazón no usa. Ahora pasa sólo cuando algo cambió.
+    Y los dos recorridos de cuerpos de función (de esta huella y de la de las
+    páginas) podrían correr en cada copia (`STANDING_TESTS`): nadie corrió
+    el de las páginas al aplicar R-46, y quedó rojo sin que nadie lo viera.
 
 - 2026-12-09 · R-48, el horario del taller no conocía los feriados. → Un solo
   calendario por taller en la base (`workshop_calendar_days`,

@@ -2,9 +2,9 @@
 titulo: Rendimiento y carga
 resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra contenido antes de Flutter, el borde, las imágenes y cómo se mide contra las Core Web Vitals
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
-archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
+archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-12-04
+revisado: 2026-12-09
 ---
 
 # Rendimiento y carga
@@ -444,6 +444,31 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   pie (`get_public_checkout_capabilities`) quedan un minuto. Cada página
   decodifica su propia copia del texto: ninguna comparte filas con otra
   `[Repo 2026-10-31]`.
+- **La pregunta ya no arma el armazón (2026-12-10, R-40).** Para responder
+  «no cambió», la función armaba el armazón entero y le sacaba su md5:
+  ~2.090 preguntas al día a 42,5 ms y ~1.440 bloques cada una, el 4,7 % del
+  tiempo de la base. Ahorraba el tráfico, no el trabajo.
+  - Desde `20261209235117` (aplicada el 10-dic a las 03:27), la huella sale
+    de las escrituras de sus fuentes
+    (`get_public_storefront_shell_stamp_v1`): la versión (`xmin` y `ctid`) de
+    cada fila que leen sus funciones, más el código y las políticas que las
+    leen. Las fuentes: el taller, y del taller sus ajustes, bloques, menús,
+    páginas, categorías, zonas, tramos y categorías de bicicleta del
+    despacho, más las marcas que nombran sus menús. Ninguna cambia con el
+    stock; desde el 04-12 sólo se escribieron con la sincronización diaria de
+    reseñas y una página.
+  - El armazón se arma sólo cuando la huella cambió. Con la huella vigente,
+    como la llave pública: de 31 ms y ~1.190 bloques a 1,6–1,9 ms y 375,
+    medido con `explain` en producción; cuando sí cambió, armarlo cuesta
+    15–18 ms `[Prod 2026-12-10]`.
+  - La huella se lee en la misma foto (snapshot) que arma el armazón: nunca es
+    más nueva que el armazón que acompaña. Por eso no usa los contadores de
+    `pg_stat` de la huella de las páginas, que se leen fuera de la foto.
+  - No baja de 1 ms: para ser exacta mira ~700 filas. Las variantes que
+    bajaban a ~1,1 ms dejaban fuentes afuera o cambiaban exactitud por un hash
+    de 64 bits; el ahorro sería ~1 s de base al día.
+  - Un servidor que guardaba la huella de antes recibe el armazón una vez:
+    la estampa es texto opaco para él.
 - `web/index.html` precarga `get_public_store_data` desde el Worker de Cloudflare
   `vinabike-edge-cache` (caché 5 min por región): ~50 ms en caché frente a
   ~700 ms a Supabase `[Repo: cloudflare-worker/README.md]`.
@@ -709,7 +734,8 @@ igual que CI, antes de subir.
   `storefront_handler.dart` dice qué rutas se guardan y
   `SupabasePublicReads.changeStamp` pregunta la huella, fuera de la
   `DatabaseGate`. En la base, `get_public_storefront_change_stamp_v1` y
-  `private.public_storefront_watched_tables_v1` (`20261128083000`), con su
+  `private.public_storefront_watched_tables_v1` (`20261128083000`; vigila
+  `catalog_search_documents_pending` desde `20261209235343`), con su
   pgTAP `supabase/tests/public_storefront_change_stamp.sql` y su comprobación
   `supabase/manual_checks/verify_public_storefront_change_stamp.sql`.
 - Turno de los programas y base atrasada: `isMachineAgent`, `DatabaseStrain`
@@ -724,7 +750,12 @@ igual que CI, antes de subir.
   `services/storefront_html/lib/src/site_layout.dart`.
 - Armazón con huella: `SupabasePublicReads._shell` en
   `services/storefront_html/lib/src/public_reads.dart` y la función
-  `get_public_storefront_shell_if_changed_v1` (`20261031010000`).
+  `get_public_storefront_shell_if_changed_v1` (`20261031010000`); su huella,
+  `get_public_storefront_shell_stamp_v1` (`20261209235117`, R-40), con su
+  pgTAP `supabase/tests/public_storefront_shell_write_stamp.sql` y su
+  comprobación `supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql`,
+  que falla si el armazón lee una tabla o llama una función que la huella no
+  nombra.
 - Buscador: `catalog_search_documents`, las anotaciones
   `catalog_search_documents_pending`, `catalog_search_documents_refresh_v1`
   (la llama la pasada única `vinabike_due_work` cuando hay anotaciones) y
