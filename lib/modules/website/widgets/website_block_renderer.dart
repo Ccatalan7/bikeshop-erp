@@ -279,7 +279,7 @@ class WebsiteBlockRenderer {
             bodyFont: bodyFont,
             presenters: contentPresenters,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.services,
               data: data,
@@ -341,7 +341,7 @@ class WebsiteBlockRenderer {
             onNavigate: onNavigate,
             isNavigationEligible: isNavigationEligible,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.testimonials,
               data: data,
@@ -359,7 +359,7 @@ class WebsiteBlockRenderer {
             isNavigationEligible: isNavigationEligible,
             presenters: contentPresenters,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.pricing,
               data: data,
@@ -399,7 +399,7 @@ class WebsiteBlockRenderer {
             bodyFont: bodyFont,
             presenters: contentPresenters,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.gallery,
               data: data,
@@ -434,7 +434,7 @@ class WebsiteBlockRenderer {
             presenters: contentPresenters,
             onNavigate: onNavigate,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.faq,
               data: data,
@@ -450,7 +450,7 @@ class WebsiteBlockRenderer {
             presenters: contentPresenters,
             setting: _settingReader(context),
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.stats,
               data: data,
@@ -468,7 +468,7 @@ class WebsiteBlockRenderer {
             isNavigationEligible: isNavigationEligible,
             presenters: contentPresenters,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.team,
               data: data,
@@ -511,7 +511,7 @@ class WebsiteBlockRenderer {
             bodyFont: bodyFont,
             presenters: contentPresenters,
             paintSurface: !surfaceStyle.hasAuthoredBackground,
-            padding: _authoredPadding(
+            paddingOver: _authoredOver(
               surfaceStyle,
               blockType: WebsiteBlockType.partnersBanner,
               data: data,
@@ -812,15 +812,18 @@ class WebsiteBlockRenderer {
     );
   }
 
-  /// The padding the operator set on a section block; `null` keeps the
-  /// section's own design (`WebsiteSectionBand`).
-  static EdgeInsets? _authoredPadding(
+  /// The sides the operator set on a section block, over the section's own
+  /// design at its width (`WebsiteSectionBand.paddingOver`); `null` keeps the
+  /// design whole. The store draws the same (`--sp-*` over the band's own).
+  /// Until 2026-12-10 one side set took the other three from the surface's
+  /// table, which did not say the design's, and they jumped.
+  static EdgeInsets Function(EdgeInsets design)? _authoredOver(
     WebsiteBlockSurfaceStyle surfaceStyle, {
     required WebsiteBlockType blockType,
     required Map<String, dynamic> data,
   }) {
     if (!surfaceStyle.hasAuthoredPadding) return null;
-    return _surfacePadding(surfaceStyle, blockType: blockType, data: data);
+    return (design) => surfaceStyle.paddingWithFallback(design);
   }
 
   /// The store's settings as the editor shows them (its pending changes

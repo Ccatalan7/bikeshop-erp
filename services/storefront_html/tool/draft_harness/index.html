@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anfitrión de prueba del borrador</title>
+<style>html,body{margin:0;height:100%;background:#e8eaed}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head><body>
+<iframe id="page"></iframe>
+<script>
+// Plays the editor's part for the «Vista HTML» on the ERP on the web: the
+// draft in a `data:` frame (as flutter_inappwebview_web loads it), told
+// things by signed messages, and listening to what it says.
+//
+// Serve this folder with `draft_home.html` (render_draft.dart) and
+// `blocks.json` (the rows it was drawn from) beside it, and open it:
+//   python3 -m http.server 4401 --bind 127.0.0.1
+// `?draft=` loads another drawing of this folder instead of draft_home.html.
+// `?base=` is where the page's fonts and pictures come from: the local
+// store server (`run_local.sh`, http://localhost:4325/ by default) or
+// https://vinabike.cl/ to see what the published store answers.
+// `pick(id, only)` picks a block as the editor does; what the page sends is
+// in `__msgs`, and a drag's write is answered «written». What a picked
+// block is told (`infoFor`) only approximates `_selectionInfo` of
+// website_html_draft_view.dart: its defaults are copied here, not read.
+const NONCE = 'prueba-local';
+const QUERY = new URLSearchParams(location.search);
+const BASE = QUERY.get('base') || 'http://localhost:4325/';
+// Another drawing of the page beside this one (`?draft=`), to compare a
+// drag's live result with the server's for the same value.
+const DRAFT = QUERY.get('draft') || 'draft_home.html';
+window.__msgs = [];
+let frameWin = null;
+function tell(call, args) { frameWin.postMessage({ type: 'vb-host', nonce: NONCE, call, args }, '*'); }
+addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.nonce !== NONCE) return;
+  window.__msgs.push(d);
+  if (d.type === 'vb-draft-ready') { frameWin = e.source; window.__ready = true; }
+  // The editor writes a drag once and answers whether it did.
+  if (['vb-draft-height', 'vb-draft-padding', 'vb-draft-gap'].includes(d.type) &&
+      (d.phase === 'commit' || d.phase === 'reset')) tell('vbDraftSized', [true]);
+});
+// What the editor sends for a picked block (`_selectionInfo`), desktop.
+const EXACT = ['hero', 'carousel', 'canvas', 'videoBanner'];
+const INTRINSIC = ['text', 'button', 'divider', 'footer'];
+// The defaults `websiteBlockSurfaceDefaultPadding` gives (top, bottom), by
+// the width's band: the section bands' own design.
+const BAND = innerWidth < 600 ? 2 : innerWidth < 1024 ? 1 : 0;
+const SEC = [[112, 112], [88, 88], [64, 64]][BAND];
+const PADS = { carousel: [0, 0], products: [48, 48], categoryGrid: [48, 48], brandLogos: [48, 48],
+  videoBanner: [24, 24], googleReviews: [64, 64], text: [0, 0], button: [0, 0], divider: [0, 0], hero: [0, 0],
+  about: [64, 64], features: [64, 64], contact: [64, 64], route: [0, 0],
+  services: SEC, testimonials: SEC, gallery: SEC, faq: SEC, pricing: SEC, team: SEC,
+  stats: [[104, 96], [88, 80], [64, 56]][BAND], cta: [[120, 120], [96, 96], [72, 64]][BAND],
+  partnersBanner: [[44, 44], [44, 44], [32, 32]][BAND] };
+const MIN = { hero: 200, carousel: 200, canvas: 100, products: 250, services: 150, features: 150, testimonials: 200, gallery: 200 };
+const MAX = { hero: 1600, carousel: 1600, canvas: 1600 };
+window.infoFor = (blocks, id, only) => {
+  const i = blocks.findIndex((b) => b.id === id), b = blocks[i], d = b.block_data || {};
+  const style = (d.style && typeof d.style === 'object') ? d.style : (d.surfaceStyle || {});
+  const t = b.block_type, info = {
+    bar: { first: i === 0, last: i === blocks.length - 1, visible: b.is_visible !== false, copy: true },
+    fill: 'rgb(211 227 253 / 1.000)', onFill: 'rgb(4 30 73 / 1.000)', danger: 'rgb(179 38 30 / 1.000)',
+    accent: 'rgb(11 87 208 / 1.000)', onAccent: 'rgb(255 255 255 / 1.000)',
+  };
+  if (!INTRINSIC.includes(t)) info.height = { min: MIN[t] || 100, max: MAX[t] || 3000, exact: EXACT.includes(t),
+    value: d.blockHeight || null, design: !!d.blockHeight && ['carousel', 'canvas'].includes(t), only: only || null };
+  const pads = PADS[t] || [0, 0];
+  const noPad = ['canvas', 'footer', 'route'].includes(t) || (t === 'gallery' && ['ribbon', 'collage'].includes(d.layout));
+  if (!noPad) info.padding = {
+    top: style.paddingTop ?? pads[0], bottom: style.paddingBottom ?? pads[1],
+    topDefault: pads[0], bottomDefault: pads[1], max: 240, only: only || null };
+  if (i < blocks.length - 1) info.gap = { value: d.spacingAfter ?? 64, default: 64, max: 200, only: only || null };
+  return info;
+};
+window.pick = async (id, only) => {
+  const blocks = await (await fetch('blocks.json')).json();
+  tell('vbDraftPicked', [id, window.infoFor(blocks, id, only), true]);
+};
+(async () => {
+  let html = await (await fetch(DRAFT)).text();
+  // As the editor does on the web (`_withBase`): the store's address and the
+  // view's nonce, first in the head.
+  html = html.replace(/<head[^>]*>/i, (m) => m + `<base href="${BASE}"><script>window.vbDraftNonce=${JSON.stringify(NONCE)};<\/script>`);
+  document.getElementById('page').src = 'data:text/html,' + encodeURIComponent(html);
+})();
+</script>
+</body></html>

@@ -30,6 +30,7 @@ class WebsiteGalleryBlockContent extends StatelessWidget {
     this.bodyFont,
     this.presenters,
     this.padding,
+    this.paddingOver,
     this.paintSurface = true,
     this.imageProviderBuilder,
   });
@@ -46,6 +47,10 @@ class WebsiteGalleryBlockContent extends StatelessWidget {
 
   /// The padding the operator set; `null` keeps the design's.
   final EdgeInsetsGeometry? padding;
+
+  /// The sides the operator set over the design's at the block's width
+  /// (`WebsiteSectionBand.paddingOver`).
+  final EdgeInsets Function(EdgeInsets design)? paddingOver;
   final bool paintSurface;
 
   /// Allows focused widget tests to exercise media without network access.
@@ -82,6 +87,7 @@ class WebsiteGalleryBlockContent extends StatelessWidget {
         headingFont: headingFont,
         bodyFont: bodyFont,
         padding: padding,
+        paddingOver: paddingOver,
         paintSurface: paintSurface,
         builder: (context, scope) {
           final header = WebsiteSectionHeader(

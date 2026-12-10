@@ -29,6 +29,7 @@ class WebsiteFaqBlockContent extends StatelessWidget {
     this.presenters,
     this.onNavigate,
     this.padding,
+    this.paddingOver,
     this.paintSurface = true,
   });
 
@@ -59,6 +60,10 @@ class WebsiteFaqBlockContent extends StatelessWidget {
 
   /// The padding the operator set; `null` keeps the design's.
   final EdgeInsetsGeometry? padding;
+
+  /// The sides the operator set over the design's at the block's width
+  /// (`WebsiteSectionBand.paddingOver`).
+  final EdgeInsets Function(EdgeInsets design)? paddingOver;
   final bool paintSurface;
 
   @override
@@ -73,6 +78,7 @@ class WebsiteFaqBlockContent extends StatelessWidget {
         headingFont: headingFont,
         bodyFont: bodyFont,
         padding: padding,
+        paddingOver: paddingOver,
         paintSurface: paintSurface,
         builder: (context, scope) {
           final side = _side(context, scope);

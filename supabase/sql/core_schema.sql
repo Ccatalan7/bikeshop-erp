@@ -20905,6 +20905,21 @@ grant execute on function public.ensure_default_footer_navigation(uuid)
 -- ============================================================================
 alter table website_blocks add column if not exists page_id uuid references website_pages(id) on delete cascade;
 create index if not exists idx_website_blocks_page on website_blocks(page_id);
+-- The column comes from the table's own definition above, so «add column if
+-- not exists» skips its REFERENCES too and the key never existed locally:
+-- PostgREST could not embed a page's blocks (PGRST200) and the local store
+-- answered 503 (2026-10-08, put back by hand; again 2026-12-10). The key, as
+-- production has it:
+do $$ begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'website_blocks_page_id_fkey'
+       and conrelid = 'public.website_blocks'::regclass
+  ) then
+    alter table website_blocks add constraint website_blocks_page_id_fkey
+      foreign key (page_id) references website_pages(id) on delete cascade;
+  end if;
+end $$;
 
 -- ============================================================================
 -- SEED DEFAULT PAGES FOR NEW TENANTS
