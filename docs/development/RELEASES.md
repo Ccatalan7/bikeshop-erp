@@ -625,6 +625,26 @@ al fallar (`version-<x>.json` y `pubspec.yaml`) se deshace sin
 `git restore --staged`, que el hook niega: `git rm --cached -q <registro>` y
 `git show HEAD:pubspec.yaml > pubspec.yaml && git add pubspec.yaml`.
 
+**El candidato juntado se mide entero antes de decir «lista» (2026-12-10).**
+La suite verde no mira los registros. La 1.0.94 se dio por lista con la suite
+pasada, y al medirla traía cinco fallas que habrían parado
+`prepare_erp_update.sh`:
+- un registro con cuatro ítems;
+- el módulo Taller con cuatro, sumando dos registros de inspección;
+- un ítem de 182 letras;
+- dos scripts de agente sin registro;
+- las huellas viejas de un registro escrito en una rama de inspección.
+
+La última es nueva. Una rama nacida de un `main` viejo trae su registro con
+las huellas de sus archivos de entonces, y al juntarla con lo publicado
+después, los archivos citados cambian («needs review after its source
+changed»). Se revisa que la regla siga entera en lo juntado y se ponen las
+huellas al día; el registro sigue `A` desde la base, así que se puede editar.
+En el clon, después del último merge y del último commit:
+`node scripts/releases/generate_release_notes.mjs --check-index --from-commit
+<commit de la etiqueta anterior>`. Ese día dijo «verified … 6» recién con todo
+corregido.
+
 **Una reversa dentro del rango no lleva registro nuevo (2026-11-07).** La
 1.0.50 llegó sólo a la web; al día siguiente Inicio volvió a como estaba:
 `dashboard_screen.dart` y `strategic_dashboard_deck.dart` quedaron iguales
