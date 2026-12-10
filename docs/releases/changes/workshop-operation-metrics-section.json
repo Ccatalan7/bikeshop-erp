@@ -10,11 +10,11 @@
     "web"
   ],
   "module": "workshop",
-  "title": "Métricas del taller, en su propia sección",
-  "summary": "En el menú del taller, «Métricas» muestra dónde se va el tiempo de cada bici y de quién es, cuántas bicis se entregan por semana, cuánto se quedan y cómo van los presupuestos.",
+  "title": "Métricas del taller y la etapa de cada trabajo",
+  "summary": "En el menú del taller, «Métricas» muestra dónde se va el tiempo de cada bici y de quién es, las entregas, cuánto se quedan las bicis y los presupuestos; «Etapa» dice en qué tramo va cada trabajo.",
   "items": [
-    "El camino de una bici por tramo, en horas de taller abierto, separa el tiempo del taller del tiempo del cliente y dice con cuántos trabajos se midió.",
-    "Entregas por semana, cuánto se queda una bici, presupuestos enviados y aprobados y cuánto tarda en salir uno, para 8 semanas, desde agosto o el último mes."
+    "«Métricas» separa el tiempo del taller del del cliente, en horas de taller abierto, y muestra entregas por semana, estadía y presupuestos aprobados.",
+    "«Etapa» dice en qué tramo va cada trabajo y cuántas horas lleva; al pasar el mouse muestra cada hito con su hora, y en el teléfono la tarjeta dice lo mismo."
   ],
   "evidence": [
     {
@@ -56,6 +56,38 @@
     {
       "path": "lib/shared/themes/vinabike_theme_resolver.dart",
       "sha256": "95375eab63acc1da6948e497097333444abb0d8e566382bc733c7c7759f1d1c6"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_stage_times.dart",
+      "sha256": "31241a72250582bfa68b8cee0c6c71a01a533e73837d2a218301737b294cb855"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "78ab1bdbaff5a585de317c35daf24396bf48e9ba0caa6e62185466e918d8a082"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pega_detail_view.dart",
+      "sha256": "6d065a73804d884f9a386d3d50cc79b040d686463660a94cb96df6a1c71adc74"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_stage_indicator.dart",
+      "sha256": "7c852bf348b1a2d1ed410748f46b7646abc88a3b2a056097e43087445a1e6899"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "a47247c90ebc7f16828c7a426c50e40c1b0f30387314fc8edf1ae057ba82fab4"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "cc8987faaa710f11582cd6572974a586888b095808bde1ab882522bb741b0975"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_cache_reconciler.dart",
+      "sha256": "096b16a9fd650730119f6e52e92b37d28b1516a916911dfa32101327f4e1254f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_time_metrics_widget.dart",
+      "sha256": "28c724984c62507f37926dc80592be1845a8e1b1d06e78f3d05a158f90b705eb"
     }
   ]
 }

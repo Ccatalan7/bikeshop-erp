@@ -10,11 +10,10 @@
     "android",
     "web"
   ],
-  "title": "«Sin pagar» y «Por cobrar» muestran sólo lo que se debe",
-  "summary": "En Trabajos, «Sin pagar» deja de listar trabajos anulados y garantías en $0, y «Por cobrar» suma sólo el saldo de cada trabajo; el asistente cuenta los trabajos activos igual que la tabla.",
+  "title": "Cobros al día y trabajos restaurados",
+  "summary": "«Sin pagar» y «Por cobrar» cuentan sólo lo que se debe, el asistente cuenta los trabajos activos como la tabla, y un trabajo restaurado desde «Eliminados» vuelve a la ficha de su bici.",
   "items": [
-    "«Sin pagar» deja fuera los trabajos anulados y las garantías en $0, y «Por cobrar» suma lo que debe cada trabajo: un pago de más no descuenta otra deuda.",
-    "El resumen de «trabajos activos» del asistente y el filtro «Activos» al asignar una conversación a un trabajo cuentan los mismos trabajos que la tabla."
+    "«Sin pagar» y «Por cobrar» cuentan sólo lo que se debe, el asistente cuenta los activos como la tabla y un trabajo restaurado vuelve a la ficha de su bici."
   ],
   "evidence": [
     {
@@ -23,7 +22,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "4795f92243309d2ca50c06423f0c1a22379d85d033b530f59558b9b0c68cdcda"
+      "sha256": "78ab1bdbaff5a585de317c35daf24396bf48e9ba0caa6e62185466e918d8a082"
     },
     {
       "path": "lib/modules/messaging/widgets/assign_context_dialog.dart",
@@ -32,6 +31,10 @@
     {
       "path": "lib/modules/ai_assistant/services/ai_service.dart",
       "sha256": "db5f53ed2af010634c4db937612aeea81aaf9f1c1f71fde4fefdcd8f701ab9d0"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "cc8987faaa710f11582cd6572974a586888b095808bde1ab882522bb741b0975"
     }
   ]
 }
