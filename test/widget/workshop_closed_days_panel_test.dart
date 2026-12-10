@@ -17,11 +17,13 @@ class _FakeCalendar extends WorkshopCalendarService {
   Completer<void>? pending;
 
   @override
-  Future<List<WorkshopCalendarDay>> load({DateTime? from, DateTime? to}) async =>
+  Future<List<WorkshopCalendarDay>> load(
+          {DateTime? from, DateTime? to}) async =>
       days;
 
   @override
-  Future<void> setDay(DateTime day, {required bool closed, String? name}) async {
+  Future<void> setDay(DateTime day,
+      {required bool closed, String? name}) async {
     calls.add((day: day, closed: closed, name: name));
     final wait = pending;
     if (wait != null) await wait.future;
@@ -39,6 +41,40 @@ class _FakeCalendar extends WorkshopCalendarService {
             : current,
     ];
   }
+}
+
+/// Un calendario que todavía no contesta.
+class _SlowCalendar extends WorkshopCalendarService {
+  final gate = Completer<List<WorkshopCalendarDay>>();
+
+  @override
+  Future<List<WorkshopCalendarDay>> load({DateTime? from, DateTime? to}) =>
+      gate.future;
+}
+
+/// Un calendario que no se pudo leer.
+class _BrokenCalendar extends WorkshopCalendarService {
+  @override
+  Future<List<WorkshopCalendarDay>> load(
+          {DateTime? from, DateTime? to}) async =>
+      throw Exception('sin red');
+}
+
+Future<void> _pumpLoading(
+    WidgetTester tester, WorkshopCalendarService service) async {
+  tester.view.physicalSize = const Size(430, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpWidget(MaterialApp(
+    theme: AppTheme.resolve(
+        preset: AppearancePresets.vinabike, brightness: Brightness.light),
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: WorkshopClosedDaysPanel(service: service),
+      ),
+    ),
+  ));
+  await tester.pump();
 }
 
 WorkshopCalendarDay _day(String date, String name, double hours,
@@ -92,6 +128,27 @@ void main() {
     expect(find.textContaining('25,5 h'), findsOneWidget);
     expect(find.textContaining('vie 25 dic'), findsWidgets);
     expect(find.text('Domingo'), findsOneWidget);
+  });
+
+  testWidgets('sin el calendario leído no hay cifras que parezcan datos',
+      (tester) async {
+    final slow = _SlowCalendar();
+    await _pumpLoading(tester, slow);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.textContaining('sin abrir'), findsNothing,
+        reason: 'mientras carga se veía «0 días · 0 h sin abrir»');
+
+    slow.gate.complete(service.days);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('25,5 h'), findsOneWidget);
+  });
+
+  testWidgets('si la lectura falla, tampoco: se ve el error y su reintento',
+      (tester) async {
+    await _pumpLoading(tester, _BrokenCalendar());
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo leer el calendario'), findsOneWidget);
+    expect(find.textContaining('sin abrir'), findsNothing);
   });
 
   testWidgets('un irrenunciable se ve cerrado y no tiene control',

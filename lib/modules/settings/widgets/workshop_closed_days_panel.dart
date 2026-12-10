@@ -112,6 +112,9 @@ class _WorkshopClosedDaysPanelState extends State<WorkshopClosedDaysPanel> {
             children: [
               _Header(
                 wide: wide,
+                // Sin el calendario leído no hay cifras: un «0 días» mientras
+                // carga, o cuando la lectura falla, parece un dato.
+                known: !_loading && _loadError == null,
                 count: shut.length,
                 lostHours: lostHours,
                 next: shut.isEmpty ? null : shut.first,
@@ -158,6 +161,7 @@ class _WorkshopClosedDaysPanelState extends State<WorkshopClosedDaysPanel> {
 class _Header extends StatelessWidget {
   const _Header({
     required this.wide,
+    required this.known,
     required this.count,
     required this.lostHours,
     required this.next,
@@ -165,6 +169,7 @@ class _Header extends StatelessWidget {
   });
 
   final bool wide;
+  final bool known;
   final int count;
   final double lostHours;
   final WorkshopCalendarDay? next;
@@ -191,17 +196,19 @@ class _Header extends StatelessWidget {
         ),
       ],
     );
-    final figures = Wrap(
-      spacing: 20,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.end,
-      children: [
-        _Figure(value: '$count', label: count == 1 ? 'día' : 'días'),
-        _Figure(value: '${formatHours(lostHours)} h', label: 'sin abrir'),
-        if (next != null)
-          _Figure(value: shortDate(next!.day), label: 'próximo'),
-      ],
-    );
+    final figures = !known
+        ? null
+        : Wrap(
+            spacing: 20,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              _Figure(value: '$count', label: count == 1 ? 'día' : 'días'),
+              _Figure(value: '${formatHours(lostHours)} h', label: 'sin abrir'),
+              if (next != null)
+                _Figure(value: shortDate(next!.day), label: 'próximo'),
+            ],
+          );
     final add = VbButton(
       label: 'Agregar cierre',
       icon: Icons.add,
@@ -215,8 +222,7 @@ class _Header extends StatelessWidget {
         children: [
           title,
           const Spacer(),
-          figures,
-          const SizedBox(width: 20),
+          if (figures != null) ...[figures, const SizedBox(width: 20)],
           add,
         ],
       );
@@ -225,8 +231,7 @@ class _Header extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         title,
-        const SizedBox(height: 10),
-        figures,
+        if (figures != null) ...[const SizedBox(height: 10), figures],
         const SizedBox(height: 12),
         add,
       ],
