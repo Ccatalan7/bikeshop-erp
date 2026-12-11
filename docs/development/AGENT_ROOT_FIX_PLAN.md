@@ -1399,9 +1399,27 @@ existía, y no hay comando para unir dos fichas (contrato de identidad,
 «Stock negativo publicado…», 2026-11-13). Arreglo: un comando de la base que
 una dos fichas —stock, ventas, compras, códigos del proveedor como alias, la
 URL web con 301 a la que queda y Merchant— con su pantalla, y que el alta
-desde una factura proponga la ficha existente antes de crear otra. Falta
-medir cuántos grupos así hay en todo el catálogo. Brusco: fuera de horario y
-ensayado en `begin … rollback`.
+desde una factura proponga la ficha existente antes de crear otra. Medido
+en todo el catálogo el mismo día (1.866 fichas, revisadas a mano tras
+agruparlas por marca, tipo de pieza y modelo): 29 productos seguros en 64
+fichas y 18 grupos por revisar, casi todos Shimano y KMC; 12 vienen del
+catálogo viejo de Betta («NNV…»). El dueño pidió unirlos de la forma más
+limpia, con costo promedio ponderado (lienzo «Costo promedio y productos
+repetidos», 2026-12-11). Brusco: fuera de horario y ensayado en
+`begin … rollback`.
+
+**R-73 · La cuenta Inventarios (1105) está en −$7,4 millones con la bodega
+valorizada en +$5,8 millones.** Medido el 2026-12-11: 1105 suma las compras
+contabilizadas (+$6,8 M) y resta los costos de venta (−$4,4 M), los pasos a
+consumible del taller (−$8,0 M, abril a julio) y los ajustes de conteo
+(−$1,7 M neto), pero el stock inicial cargado en noviembre de 2025 (623
+movimientos `initial`) nunca entró a la cuenta. Además el costo de cada
+producto es el último que alguien anotó, no un método que acepte el SII
+(FIFO o promedio ponderado, art. 30 LIR). Arreglo: adoptar costo promedio
+ponderado con su tarjeta de existencias y, al adoptarlo, un asiento de
+regularización que deje 1105 igual a la bodega valorizada. La contrapartida
+(patrimonio o resultado) cambia el impuesto: se decide con el contador antes
+de registrarlo.
 
 ### Cerrado
 
