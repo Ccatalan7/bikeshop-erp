@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../models/website_page_models.dart';
 import '../providers/website_edit_mode_provider.dart';
 
 /// Provenance of a routed page's loaded content.
@@ -24,9 +25,10 @@ class WebsiteEditorDocumentBinding {
 
   ///
   /// [publisher] is the page State. While its page is the one on the canvas
-  /// and owns the open document, it is published as the block canvas — what
-  /// the «Secciones» list reads to know the open document is the page in
-  /// view. Anything else takes it back; [release] does so on dispose.
+  /// and owns the open document, it is published as the block canvas (with
+  /// the [page] as it was read) — what the «Secciones» list reads to know
+  /// the open document is the page in view. Anything else takes it back;
+  /// [release] does so on dispose.
   static void bind(
     BuildContext context, {
     required WebsiteEditModeProvider editProvider,
@@ -35,6 +37,7 @@ class WebsiteEditorDocumentBinding {
     required Map<String, dynamic> Function() settings,
     String? pageId,
     String? pageSlug,
+    WebsitePage? page,
     required Object publisher,
   }) {
     // A kept-alive offstage page (persistent shell) must never rebind the
@@ -52,7 +55,7 @@ class WebsiteEditorDocumentBinding {
       );
     }
     if (editProvider.ownsPageDocument(pageId: pageId, pageSlug: pageSlug)) {
-      editProvider.publishBlockCanvas(publisher: publisher);
+      editProvider.publishBlockCanvas(publisher: publisher, page: page);
     } else {
       editProvider.releaseBlockCanvas(publisher);
     }

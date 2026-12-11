@@ -129,27 +129,29 @@ void main() {
       );
     });
 
-    test('Contact: dos interruptores de disponibilidad, no de composición', () {
+    test('Contact: interruptores de lo que muestra, no de composición', () {
       final fields = flatFieldsOf(WebsiteBlockType.contact);
       expect(
-        fields.keys.toSet(),
-        <String>{'title', 'subtitle', 'showForm', 'showMap'},
+        fields.keys.where((key) => key.startsWith('show')).toSet(),
+        <String>{
+          'showForm',
+          'showInfo',
+          'showHours',
+          'showWhatsapp',
+          'showSocial',
+        },
       );
       for (final entry in fields.entries) {
+        if (entry.value.measure != null) continue;
         expect(entry.value.allowsViewportOverride, isFalse, reason: entry.key);
       }
 
-      // El renderer ya resuelve tres composiciones por ancho…
-      expect(contactSource, contains('_ContactLayout.resolve('));
-      expect(contactSource, contains('availableWidth >= 1088'));
-      expect(contactSource, contains('availableWidth >= 552'));
-      // …y lee los interruptores una sola vez, sin mirar el ancho.
-      expect(contactSource, contains("data['showForm'] != false"));
-      expect(contactSource, contains("data['showMap'] == true"));
+      // La composición sale del ancho que tiene el bloque, y los
+      // interruptores se leen sin mirarlo.
+      expect(contactSource, contains('width >= besideWidth'));
       expect(
         contactSource,
-        isNot(contains('compact && showMap')),
-        reason: 'ninguna rama por ancho los reinterpreta',
+        contains('bool _shows(String key) => data[key] != false;'),
       );
     });
 

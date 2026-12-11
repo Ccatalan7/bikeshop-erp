@@ -195,11 +195,11 @@ class _WebsiteBlockEditSheetState extends State<WebsiteBlockEditSheet> {
     // header — `_EditBlockTab` branches on the reserved id before it looks the
     // selection up — so the only thing wrong here was the title falling
     // through to the generic word for a surface that has a real name.
-    final catalogLabel = WebsiteEditorContextualDock.catalogSectionLabelFor(
+    final partLabel = WebsiteEditorContextualDock.partLabelFor(
       provider,
       selectedId,
     );
-    final title = catalogLabel ??
+    final title = partLabel ??
         (chrome != null || block != null
             ? WebsiteEditorContextualDock.identityLabelForSelection(
                 chrome: chrome,
@@ -213,9 +213,9 @@ class _WebsiteBlockEditSheetState extends State<WebsiteBlockEditSheet> {
     // viewport. One sheet-level sentence would lie for at least one control.
     // Chrome is the exception because header/footer settings are site-wide by
     // contract and therefore always common.
-    // A catalog page's presentation has no per-viewport value either.
+    // What a page draws around its blocks has no per-viewport value either.
     final scope =
-        chrome == null && catalogLabel == null ? null : 'Escribe en: común';
+        chrome == null && partLabel == null ? null : 'Escribe en: común';
     final hasCanvasLayerTarget = provider.selectedCanvasLayerTarget != null;
 
     return WebsiteContextualSheetScaffold(
@@ -227,7 +227,7 @@ class _WebsiteBlockEditSheetState extends State<WebsiteBlockEditSheet> {
       // section, so mounting three tabs there would offer navigation that
       // changes nothing — a control that lies about being a control. A
       // surface with one group shows no tabs.
-      headerExtras: chrome != null || catalogLabel != null || isCanvasLayerTask
+      headerExtras: chrome != null || partLabel != null || isCanvasLayerTask
           ? [Divider(height: 1, color: theme.dividerColor)]
           : [
               Divider(height: 1, color: theme.dividerColor),

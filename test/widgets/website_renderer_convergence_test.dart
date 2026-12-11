@@ -2149,11 +2149,8 @@ void main() {
 
       // The SEO write fails late with a 5xx.
       await runCase(
-        draft: (provider) => provider.updatePageSeo(
-          routeKey: '/page-a',
-          metaTitle: 'SEO',
-          metaDescription: 'desc',
-        ),
+        draft: (provider) => provider.updatePage(
+            '/page-a', {'meta_title': 'SEO', 'meta_description': 'desc'}),
         arm: (gateway) => gateway
           ..seoGate = Completer<void>()
           ..seoError = const PostgrestException(message: 'boom', code: '500'),

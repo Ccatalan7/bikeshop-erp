@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-10 — ingesta — [editor](paginas/editor-del-sitio.md#la-app-de-verdad-2026-12-10-lo-que-faltaba-de-las-cinco-etapas),
+  [rutas](paginas/rutas-y-navegacion.md): `/contacto` y las cinco páginas de información son páginas de bloques, y los
+  títulos de página, el menú y el pie se escriben tocándolos. Sin publicar.
 - 2026-12-09 — ingesta — [editores de sitios](fuentes/editores-de-sitios.md) y [editor](paginas/editor-del-sitio.md#edición-directa-2026-12-09-medida-y-propuesta):
   la edición directa medida en el ERP web publicado (inicio, Servicios, Productos, una guía) contra la ayuda de Wix Studio,
   Squarespace, Framer, Webflow, Elementor y Shopify; la propuesta en cinco etapas, alto y espaciado primero, espera su visto

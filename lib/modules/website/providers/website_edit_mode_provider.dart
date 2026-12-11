@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:uuid/uuid.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 
 import '../models/website_drawn_letters.dart';
@@ -677,6 +678,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   /// outlive its page — a cart or a product page binds none — so a list of
   /// the page's sections reads this, never the document alone.
   Object? _blockCanvasPublisher;
+  WebsitePage? _blockCanvasPage;
   Map<String, dynamic> _settings = {};
 
   // Screenshot capability
@@ -2405,14 +2407,21 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   bool _selectionStillExists(String selectionId) =>
       _isReservedSelection(selectionId) || _documentContainsBlock(selectionId);
 
-  /// Editor chrome and a catalog page's sections: selected like blocks, never
-  /// in the page document, and never dangling while their page is drawn.
+  /// Whether [selectionId] is a part of the page on the canvas: a block of
+  /// its document, or what it draws around them.
+  bool isOnCanvas(String selectionId) => _selectionStillExists(selectionId);
+
+  /// Editor chrome, a catalog page's sections and a page's heading: selected
+  /// like blocks, never in the page document, and never dangling while their
+  /// page is drawn.
   bool _isReservedSelection(String selectionId) {
     if (WebsiteEditorChromeTarget.forSelection(selectionId) != null) {
       return true;
     }
     final catalog = WebsiteCatalogSectionTarget.parse(selectionId);
     if (catalog != null) return isCatalogSectionAvailable(catalog);
+    final heading = WebsitePageHeading.parse(selectionId);
+    if (heading != null) return heading == pageHeading;
     // The product page's sections, while a product page is drawn.
     return WebsiteProductSectionTarget.parse(selectionId) != null &&
         _productCanvas != null;
@@ -2794,6 +2803,48 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// What the entry [id] of one of the site's menus says in the draft, where
+  /// a person changed it.
+  String? menuLabel(String id) =>
+      _sitewideDraft.pendingFooterNavLabels[id] ??
+      (_sitewideDraft.pendingFooterNavCreates[id] ??
+              _sitewideDraft.pendingFooterNavItems[id])
+          ?.label;
+
+  /// What every entry renamed in the draft says, each by its id.
+  Map<String, String> get draftedMenuLabels =>
+      Map<String, String>.unmodifiable(_sitewideDraft.pendingFooterNavLabels);
+
+  /// Changes what the entry [id] of one of the site's menus says, drawn as
+  /// [drawn] until now: a step of the history, saved with the rest.
+  void updateMenuLabel(String id, String label, {required String drawn}) {
+    final drafted = menuLabel(id);
+    final before = drafted ?? drawn;
+    if (before == label) return;
+    if (drafted == null) _sitewideDraft.savedMenuLabels[id] = drawn;
+    _menuBefore.putIfAbsent(id, () => before);
+    _setMenuLabel(id, label);
+    _recordSiteStep({'menu#$id'});
+    notifyListeners();
+  }
+
+  void _setMenuLabel(String id, String label) {
+    final draft = _sitewideDraft;
+    if (draft.pendingFooterNavCreates[id] case final created?) {
+      draft.pendingFooterNavCreates[id] = created.copyWith(label: label);
+      draft.pendingFooterNavLabels.remove(id);
+    } else if (draft.pendingFooterNavItems[id] case final item?) {
+      draft.pendingFooterNavItems[id] = item.copyWith(label: label);
+      draft.pendingFooterNavLabels.remove(id);
+    } else if (label == draft.savedMenuLabels[id]) {
+      draft.pendingFooterNavLabels.remove(id);
+    } else {
+      draft.pendingFooterNavLabels[id] = label;
+    }
+    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.footer);
+    _recomputeFooterChanges();
+  }
+
   /// Update a footer navigation destination (live preview + saved with Guardar).
   void updateFooterNavDestination(
     String navId, {
@@ -2825,6 +2876,8 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     } else {
       _sitewideDraft.pendingFooterNavItems[nav.id] = storedNavigation;
     }
+    // It carries its own label.
+    _sitewideDraft.pendingFooterNavLabels.remove(nav.id);
     _sitewideDraft.hasFooterChanges = true;
     debugPrint('🦶 [EditProvider] Footer nav item updated: ${nav.id}');
     notifyListeners();
@@ -3092,6 +3145,9 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     required Map<String, WebsiteNavigation> navigationItems,
   }) {
     _markSitewideBucketMutation(WebsiteSitewideDraftBucket.footer);
+    if (navigationLabels[navigationId] case final saved?) {
+      _sitewideDraft.savedMenuLabels[navigationId] = saved;
+    }
     _removeMatchingMapEntry(
       _sitewideDraft.pendingFooterNavLabels,
       navigationLabels,
@@ -3179,6 +3235,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       linkOrder,
       equals: _deepEquals,
     );
+    _sitewideDraft.savedMenuLabels.addAll(navigationLabels);
     _removeMatchingMapEntries(
         _sitewideDraft.pendingFooterNavLabels, navigationLabels);
     _removeMatchingMapEntries(
@@ -3298,6 +3355,15 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _sitewideDraft.hasSiteSettingsChanges = true;
     debugPrint(
         '🏁 [EditProvider] Site settings updated: ${settings.keys.join(', ')}');
+    notifyListeners();
+  }
+
+  /// [updateSiteSetting], where a value equal to the saved one is no change.
+  void stageSiteSetting(String key, String value) {
+    _changeSite(WebsiteSitewideDraftBucket.siteSettings, {key: value});
+    final pending = _sitewideDraft.pendingSiteSettings;
+    if (value == (_settings[key]?.toString() ?? '')) pending.remove(key);
+    _sitewideDraft.hasSiteSettingsChanges = pending.isNotEmpty;
     notifyListeners();
   }
 
@@ -3422,11 +3488,26 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   /// Whether the page on the canvas is the open block document.
   bool get hasBlockCanvas => _blockCanvasPublisher != null;
 
-  /// Called by the block composition while it is on the canvas; like the
-  /// catalog description, it never counts as a change.
-  void publishBlockCanvas({required Object publisher}) {
-    if (identical(_blockCanvasPublisher, publisher)) return;
+  /// The page on the canvas as the base has it, where the composition knows
+  /// it.
+  WebsitePage? get canvasPage => hasBlockCanvas ? _blockCanvasPage : null;
+
+  /// The heading the page on the canvas draws around its blocks.
+  WebsitePageHeading? get pageHeading => switch (canvasPage) {
+        final page? => WebsitePageHeading.of(page.toJson()),
+        null => null,
+      };
+
+  /// Called by the block composition while it is on the canvas, with the
+  /// [page] it draws; like the catalog description, it never counts as a
+  /// change.
+  void publishBlockCanvas({required Object publisher, WebsitePage? page}) {
+    if (identical(_blockCanvasPublisher, publisher) &&
+        identical(_blockCanvasPage, page)) {
+      return;
+    }
     _blockCanvasPublisher = publisher;
+    _blockCanvasPage = page;
     _notifyAfterFrame();
   }
 
@@ -3437,6 +3518,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   void releaseBlockCanvas(Object publisher) {
     if (!identical(_blockCanvasPublisher, publisher)) return;
     _blockCanvasPublisher = null;
+    _blockCanvasPage = null;
     final selected = _selectedBlockId;
     if (selected != null &&
         WebsiteEditorChromeTarget.forSelection(selected) == null &&
@@ -3575,33 +3657,86 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     return values == null ? null : Map<String, String>.unmodifiable(values);
   }
 
-  /// Stage page-level SEO changes (saved on global Guardar).
+  /// What the page [routeKey] says of itself in the draft as [name]
+  /// (`title`, `meta_title`, `meta_description`…), [saved] being what the
+  /// base has.
+  String pageWords(String routeKey, String name, {String? saved}) =>
+      _pageValue(routeKey, name) ?? saved ?? '';
+
+  /// [page] as the draft has it.
+  WebsitePage draftedPage(WebsitePage page) {
+    final words = _seoDraft.pendingByRoute[page.slug];
+    return words == null
+        ? page
+        : page.copyWith(
+            title: words['title'],
+            metaTitle: words['meta_title'],
+            metaDescription: words['meta_description'],
+            ogImageUrl: words['og_image_url'],
+          );
+  }
+
+  /// Changes in the draft what the page [routeKey] says of itself ([values]),
+  /// as a step of the history; saved on the global Guardar. [saved] is what
+  /// the base has of them, and a value equal to it is no change.
   ///
   /// We keep this keyed by route key so users can adjust multiple pages
   /// without losing edits when navigating inside the persistent editor.
-  void updatePageSeo({
-    required String routeKey,
-    required String metaTitle,
-    required String metaDescription,
+  void updatePage(
+    String routeKey,
+    Map<String, String> values, {
+    Map<String, String> saved = const {},
   }) {
-    _seoDraft.pendingByRoute[routeKey] = {
-      'meta_title': metaTitle,
-      'meta_description': metaDescription,
+    final route = routeKey.trim();
+    if (route.isEmpty) return;
+    final known = _seoDraft.savedByRoute.putIfAbsent(route, () => {});
+    for (final MapEntry(:key, :value) in saved.entries) {
+      // What this session saved is newer than what the page was read with.
+      known.putIfAbsent(key, () => value);
+    }
+    final changed = {
+      for (final MapEntry(:key, :value) in values.entries)
+        if (_pageValue(route, key) != value) key,
     };
-    _seoDraft.hasChanges = true;
-    debugPrint('🔎 [EditProvider] Page SEO updated (pending save): $routeKey');
+    if (changed.isEmpty) return;
+    // The page may be the first one opened: its history begins here.
+    if (_pageDraft.history.isEmpty) {
+      _pageDraft.history.add(_deepCopyBlocks(_pageDraft.blocks));
+      _pageDraft.historyIndex = 0;
+    }
+    for (final name in changed) {
+      _pageBefore.putIfAbsent((route, name), () => _pageValue(route, name));
+      _setPageValue(route, name, values[name]);
+    }
+    _recordSiteStep({for (final name in changed) 'page:$route:$name'});
+    debugPrint('🔎 [EditProvider] Page updated (pending save): $route');
     notifyListeners();
   }
 
+  String? _pageValue(String route, String name) =>
+      _seoDraft.pendingByRoute[route]?[name] ??
+      _seoDraft.savedByRoute[route]?[name];
+
+  void _setPageValue(String route, String name, String? value) {
+    if (value == null || value == _seoDraft.savedByRoute[route]?[name]) {
+      final pending = _seoDraft.pendingByRoute[route]?..remove(name);
+      if (pending?.isEmpty ?? false) _seoDraft.pendingByRoute.remove(route);
+    } else {
+      _seoDraft.pendingByRoute.putIfAbsent(route, () => {})[name] = value;
+    }
+  }
+
+  /// Records what a save wrote of some pages: what was changed meanwhile
+  /// stays pending.
   void acknowledgeSavedPageSeo(
     Map<String, Map<String, String>> savedSnapshot,
   ) {
-    _removeMatchingMapEntries(
-      _seoDraft.pendingByRoute,
-      savedSnapshot,
-      equals: _deepEquals,
-    );
-    _seoDraft.hasChanges = _seoDraft.pendingByRoute.isNotEmpty;
+    for (final MapEntry(key: route, value: values) in savedSnapshot.entries) {
+      _seoDraft.savedByRoute.putIfAbsent(route, () => {}).addAll(values);
+      final pending = _seoDraft.pendingByRoute[route]
+        ?..removeWhere((name, value) => values[name] == value);
+      if (pending?.isEmpty ?? false) _seoDraft.pendingByRoute.remove(route);
+    }
     notifyListeners();
   }
 
@@ -3634,7 +3769,6 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _forgetSiteSteps();
     _sitewideDraft.hasHeaderChanges = false;
     _sitewideDraft.hasSiteSettingsChanges = false;
-    _seoDraft.hasChanges = false;
     _sitewideDraft.hasThemeChanges = false;
     _sitewideDraft.hasFooterChanges = false;
 
@@ -3645,6 +3779,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _sitewideDraft.pendingFooterSectionOrder = null;
     _sitewideDraft.pendingFooterLinkOrder = {};
     _sitewideDraft.pendingFooterNavLabels.clear();
+    _sitewideDraft.savedMenuLabels.clear();
     _sitewideDraft.pendingFooterNavLinkTypes.clear();
     _sitewideDraft.pendingFooterNavLinkValues.clear();
     _sitewideDraft.pendingFooterNavOpenInNewTab.clear();
@@ -3652,6 +3787,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _sitewideDraft.pendingFooterNavCreates.clear();
     _sitewideDraft.pendingFooterNavDeletes.clear();
     _seoDraft.pendingByRoute.clear();
+    _seoDraft.savedByRoute.clear();
     _catalogDrafts.clear();
     // The page on the canvas describes itself again on its next frame.
     _catalogCanvas = null;
@@ -6859,9 +6995,34 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   final Map<String, WebsiteCatalogPresentation> _catalogNow = {};
   final Map<String, WebsiteCatalogPresentation> _catalogSaved = {};
 
+  /// The same of what the pages say of themselves, each by its page and its
+  /// name ([updatePage]).
+  final Expando<Map<(String, String), String?>> _stepPages =
+      Expando('pages of a step');
+  final Map<(String, String), String?> _pageBefore = {};
+
+  /// The same of what the entries of the site's menus say, each by its id
+  /// ([updateMenuLabel]).
+  final Expando<Map<String, String>> _stepMenu = Expando('menus of a step');
+  final Map<String, String> _menuBefore = {};
+
   /// The last step that was only of settings: one more change of the same
   /// ones right after it (a drag, a word being typed) is the same step.
   ({Object step, Set<String> keys, DateTime at})? _lastSiteStep;
+
+  /// What [change] changes is one step of the history.
+  void asOneStep(VoidCallback change) {
+    if (_joined != null) return change();
+    _joined = <Object>[];
+    try {
+      change();
+    } finally {
+      _joined = null;
+    }
+  }
+
+  /// The step the changes being made together are in, once there is one.
+  List<Object>? _joined;
 
   Map<String, String> _pendingSite(WebsiteSitewideDraftBucket bucket) =>
       switch (bucket) {
@@ -6887,6 +7048,8 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _catalogBefore.clear();
     _catalogNow.clear();
     _catalogSaved.clear();
+    _pageBefore.clear();
+    _menuBefore.clear();
     _lastSiteStep = null;
   }
 
@@ -6894,6 +7057,13 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   void _keepInStep(Object step) {
     _stepSite[step] = _siteNow();
     _stepCatalog[step] = Map.of(_catalogNow);
+    _stepPages[step] = {
+      for (final of in _pageBefore.keys) of: _pageValue(of.$1, of.$2),
+    };
+    _stepMenu[step] = {
+      for (final MapEntry(key: id, value: before) in _menuBefore.entries)
+        id: menuLabel(id) ?? _sitewideDraft.savedMenuLabels[id] ?? before,
+    };
   }
 
   /// Changes settings of the site ([values]) in the draft, as a step of the
@@ -6920,12 +7090,16 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     if (history.isEmpty || _activeContinuousFieldEdit != null) return;
     final now = DateTime.now();
     final last = _lastSiteStep;
-    final same = last != null &&
-        _pageDraft.historyIndex == history.length - 1 &&
-        identical(last.step, history.last) &&
-        setEquals(last.keys, keys) &&
-        (_siteEdit != null ||
-            now.difference(last.at) < const Duration(seconds: 1));
+    final atEnd = _pageDraft.historyIndex == history.length - 1;
+    final joined = atEnd &&
+        (_joined?.any((step) => identical(step, history.last)) ?? false);
+    final same = joined ||
+        last != null &&
+            atEnd &&
+            identical(last.step, history.last) &&
+            setEquals(last.keys, keys) &&
+            (_siteEdit != null ||
+                now.difference(last.at) < const Duration(seconds: 1));
     if (!same) {
       if (_pageDraft.historyIndex < history.length - 1) {
         history.removeRange(_pageDraft.historyIndex + 1, history.length);
@@ -6936,7 +7110,12 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       _pageDraft.historyIndex = history.length - 1;
     }
     _keepInStep(history.last);
-    _lastSiteStep = (step: history.last, keys: keys, at: now);
+    _joined?.add(history.last);
+    _lastSiteStep = (
+      step: history.last,
+      keys: joined ? {...?last?.keys, ...keys} : keys,
+      at: now,
+    );
   }
 
   /// The site's settings and the pages of the catalog as the step the
@@ -6944,6 +7123,8 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   void _restoreSite() {
     _lastSiteStep = null;
     _restoreCatalogPages();
+    _restorePages();
+    _restoreMenus();
     if (_siteBefore.isEmpty) return;
     final index = _pageDraft.historyIndex;
     final step = _stepSite[_pageDraft.history[index]];
@@ -6966,6 +7147,30 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     for (final bucket in buckets) {
       _markSitewideBucketMutation(bucket);
       _refreshSiteDirtyState(bucket);
+    }
+  }
+
+  void _restorePages() {
+    if (_pageBefore.isEmpty) return;
+    final index = _pageDraft.historyIndex;
+    final step = _stepPages[_pageDraft.history[index]];
+    if (step == null && index > 0) return;
+    for (final MapEntry(key: of, value: before) in _pageBefore.entries) {
+      _setPageValue(
+        of.$1,
+        of.$2,
+        step != null && step.containsKey(of) ? step[of] : before,
+      );
+    }
+  }
+
+  void _restoreMenus() {
+    if (_menuBefore.isEmpty) return;
+    final index = _pageDraft.historyIndex;
+    final step = _stepMenu[_pageDraft.history[index]];
+    if (step == null && index > 0) return;
+    for (final MapEntry(key: id, value: before) in _menuBefore.entries) {
+      _setMenuLabel(id, step?[id] ?? before);
     }
   }
 
@@ -7713,6 +7918,10 @@ class _WebsiteEditorSitewideDraftState {
   List<String>? pendingFooterSectionOrder;
   Map<String, List<String>> pendingFooterLinkOrder = {};
   final Map<String, String> pendingFooterNavLabels = {};
+
+  /// What the base has of the entries renamed on the page
+  /// ([WebsiteEditModeProvider.updateMenuLabel]).
+  final Map<String, String> savedMenuLabels = {};
   final Map<String, NavLinkType> pendingFooterNavLinkTypes = {};
   final Map<String, String?> pendingFooterNavLinkValues = {};
   final Map<String, bool> pendingFooterNavOpenInNewTab = {};
@@ -7739,9 +7948,14 @@ class _CatalogPresentationDraft {
       .hasSamePersistedValue(baseline.normalizedForOwner());
 }
 
+/// What the pages say of themselves (`website_pages`: their title, what
+/// Google shows of them) in the draft, and what the base has of it as far
+/// as this session knows, each page by its route.
 class _WebsiteEditorSeoDraftState {
-  bool hasChanges = false;
   final Map<String, Map<String, String>> pendingByRoute = {};
+  final Map<String, Map<String, String>> savedByRoute = {};
+
+  bool get hasChanges => pendingByRoute.isNotEmpty;
 }
 
 String _normalizePageSlug(String? value) {

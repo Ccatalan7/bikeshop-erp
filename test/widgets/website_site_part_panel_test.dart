@@ -70,7 +70,8 @@ Finder _slider(String key) => find.descendant(
     );
 
 void main() {
-  testWidgets('the header\'s sizes are sliders, and only what is moved is '
+  testWidgets(
+      'the header\'s sizes are sliders, and only what is moved is '
       'written', (tester) async {
     final editor = await _open(tester, part: 'header');
     expect(find.text('MEDIDAS'), findsOneWidget);
@@ -101,7 +102,8 @@ void main() {
     );
     expect(tester.widget<Slider>(_slider('footer_logo_height')).value, 80);
     await tester.tap(
-      find.byKey(const ValueKey('website-site-measure-footer_logo_height-reset')),
+      find.byKey(
+          const ValueKey('website-site-measure-footer_logo_height-reset')),
     );
     await tester.pumpAndSettle();
     expect(editor.pendingFooterSettings, {'footer_logo_height': ''});
@@ -149,6 +151,59 @@ void main() {
     });
   });
 
+  testWidgets(
+      'the texts of the footer are written in the panel, with the '
+      'letters of each', (tester) async {
+    final editor = await _open(
+      tester,
+      part: 'footer',
+      saved: {'store_name': 'Taller Norte'},
+    );
+    final legal = find.descendant(
+      of: find.byKey(const ValueKey('website-footer-footer_legal')),
+      matching: find.byType(EditableText),
+    );
+    await tester.ensureVisible(legal);
+    final year = DateTime.now().year;
+    expect(
+      find.text('© $year Taller Norte. Todos los derechos reservados.'),
+      findsOneWidget,
+      reason: 'the design\'s, while it has none of its own',
+    );
+    await tester.enterText(legal, '© $year Taller Norte, Viña del Mar');
+    await tester.pumpAndSettle();
+    expect(
+      editor.pendingFooterSettings,
+      {'footer_legal': '© {año} {tienda}, Viña del Mar'},
+    );
+
+    // Each has its letter; those that share a name, one for all.
+    for (final name in ['footTitle', 'footLink', 'footAbout', 'footContact']) {
+      expect(
+        find.byKey(ValueKey('website-letters-$name')),
+        findsOneWidget,
+        reason: name,
+      );
+    }
+    final links = find.byKey(const ValueKey('website-letters-footLink'));
+    await tester.ensureVisible(links);
+    await tester.tap(links);
+    await tester.pumpAndSettle();
+    final bold = find.byTooltip('Negrita');
+    await tester.ensureVisible(bold);
+    await tester.tap(bold);
+    await tester.pumpAndSettle();
+    expect(
+      editor.pendingFooterSettings['footer_letters'],
+      '{"footLink":{"bold":true}}',
+    );
+    editor
+      ..undo()
+      ..undo();
+    await tester.pumpAndSettle();
+    expect(editor.hasUnsavedChanges, isFalse);
+  });
+
   test('a size is written inside its range', () {
     final editor = WebsiteEditModeProvider()
       ..enterEditMode(const <Map<String, dynamic>>[], const {});
@@ -173,7 +228,8 @@ void main() {
   // style, its colors, its shadow, its capitals, the footer's line and
   // TikTok were in the panel and the store did not read them: a control
   // that moves nothing.
-  test('every setting of the header, the footer and the theme is read by the '
+  test(
+      'every setting of the header, the footer and the theme is read by the '
       'store', () {
     final store = StringBuffer();
     for (final root in [
@@ -210,7 +266,10 @@ void main() {
     };
     expect(keys.length, greaterThan(25));
     expect(
-      [for (final key in keys) if (!read.contains("'$key'")) key],
+      [
+        for (final key in keys)
+          if (!read.contains("'$key'")) key
+      ],
       isEmpty,
     );
   });

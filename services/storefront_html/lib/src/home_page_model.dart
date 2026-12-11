@@ -12,6 +12,7 @@ import 'photo_sources.dart';
 import 'public_reads.dart';
 import 'shared_files.dart';
 import 'site_layout.dart';
+import 'storefront_shell.dart';
 import 'website_blocks_view.dart';
 import 'website_carousel_view.dart';
 
@@ -48,6 +49,25 @@ const homeBands = <WidthBand>[
 /// «available only» keeps it, as the catalog does (2026-11-30).
 bool pageRowSoldOnOrder(Map<Object?, Object?> row) =>
     PublicOnOrderLead.fromJson(row['on_order'])?.buyable ?? false;
+
+/// The products among [rows] that a page's blocks may show, by id: those
+/// the site's policy lets a visitor see.
+Map<String, Product> pageProducts(StorefrontShell shell, List<Object?> rows) {
+  final policy = PublicProductVisibilityPolicy.hasAnySetting(shell.settings)
+      ? PublicProductVisibilityPolicy.fromSettings(shell.settings)
+      : null;
+  final products = <String, Product>{};
+  for (final row in rows) {
+    if (row is! Map) continue;
+    final product = Product.fromJson(Map<String, dynamic>.from(row));
+    if (policy != null &&
+        !policy.allowsProduct(product, soldOnOrder: pageRowSoldOnOrder(row))) {
+      continue;
+    }
+    products[product.id] = product;
+  }
+  return products;
+}
 
 List<Map<String, dynamic>> _rows(Map<String, dynamic>? page) =>
     normalizeWebsiteBlockRows([
@@ -110,23 +130,7 @@ class HomePageModel {
     final shell = page.shell;
     final theme = WebsiteThemeRoles.resolve(shell.setting);
     final rows = _rows(reads.page);
-    final policy = PublicProductVisibilityPolicy.hasAnySetting(shell.settings)
-        ? PublicProductVisibilityPolicy.fromSettings(shell.settings)
-        : null;
-    final products = {
-      for (final row in reads.products)
-        if (row is Map)
-          ...() {
-            final product = Product.fromJson(Map<String, dynamic>.from(row));
-            return policy == null ||
-                    policy.allowsProduct(
-                      product,
-                      soldOnOrder: pageRowSoldOnOrder(row),
-                    )
-                ? {product.id: product}
-                : const <String, Product>{};
-          }(),
-    };
+    final products = pageProducts(shell, reads.products);
     final storeName = shell.storeName;
     final title = shell.setting(
       'seo_meta_title',

@@ -40,6 +40,11 @@ const _draftCss = '''
   background:var(--vb-k);color:var(--vb-on);line-height:22px}
 .vb-mark>span::before,.vb-bar b::before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;
   background:var(--vb-acc);vertical-align:1px}
+/* A part narrower than the window is framed around it: its words start at
+   its very edge. (A block's frame is where its handles are.) */
+.vb-mark.vb-out:is(*,.vb-picked.vb-writing){border-color:transparent;box-shadow:none;outline:1px solid rgb(61 220 151 / .75);outline-offset:6px}
+.vb-mark.vb-out.vb-picked:not(.vb-writing,.vb-chose){outline:2px solid var(--vb-acc)}
+.vb-mark.vb-out>span{left:-8px;top:-30px}
 .vb-mark.vb-inside>span{top:0;left:0;border-radius:0 0 8px 0}
 .vb-mark.vb-below>span{top:100%;left:-1px;border-radius:0 0 6px 0}
 .vb-mark.vb-has-bar>span{display:none}
@@ -663,6 +668,14 @@ const _draftScript = r'''
   // which of its edges the handle goes. One that changes nothing at this
   // width has no handle.
   var seams = [];
+  // What carries a size's number: the block, or the page's content for one
+  // that changes what is around the block too (`spec.page`).
+  function carrierOf(key) {
+    var page = (parsed(pick.target.getAttribute('data-vb-measures')) || []).some(function (spec) {
+      return spec.k === key && spec.page;
+    });
+    return page ? document.getElementById('contenido') || pick.target : pick.target;
+  }
   function seamSize(m) {
     var r = m.node.getBoundingClientRect();
     if (m.spec.of === 'height') return r.height;
@@ -704,7 +717,7 @@ const _draftScript = r'''
     return seen;
   }
   function measured(m) {
-    var st = m.block.style, name = m.info['var'], unit = m.info.unit || '', was = st.getPropertyValue(name);
+    var st = m.carrier.style, name = m.info['var'], unit = m.info.unit || '', was = st.getPropertyValue(name);
     var low = m.info.min, high = m.info.max, by = Math.min((m.info.step || 1) * 4, (high - low) / 4);
     var px = unit === 'px' && m.spec.of !== 'gap' ? seamSize(m) : null;
     // From its block's top: at the page's end a block that shrinks moves
@@ -737,9 +750,10 @@ const _draftScript = r'''
     if (!info || !pick.target) return;
     (parsed(pick.target.getAttribute('data-vb-measures')) || []).forEach(function (spec) {
       if (!info[spec.k] || seamOf(spec.k)) return;
-      (spec.on === ':scope' ? [pick.target] : [].slice.call(pick.target.querySelectorAll(spec.on), 0, 8)).some(function (node) {
+      (spec.on === ':scope' ? [pick.target] : spec.on === ':parent' ? [pick.target.parentElement] :
+        [].slice.call(pick.target.querySelectorAll(spec.on), 0, 8)).some(function (node) {
         if (!node.getClientRects().length) return false;
-        var m = { spec: spec, info: info[spec.k], node: node, block: pick.target };
+        var m = { spec: spec, info: info[spec.k], node: node, block: pick.target, carrier: carrierOf(spec.k) };
         m.edge = seamSide(node, spec.at);
         m.dir = m.edge === 'top' || m.edge === 'bottom' ? 'y' : 'x';
         if (!tuneSeam(m)) return false;
@@ -786,8 +800,10 @@ const _draftScript = r'''
       var next = m.spec.of === 'gap' ? besideOf(m.node) : null;
       var x = next ? (Math.min(n.right, next.right) + Math.max(n.left, next.left)) / 2 : m.edge === 'left' ? n.left : n.right;
       var y = m.edge === 'top' ? n.top : n.bottom;
+      // One of what holds the block, or beside it, is past the block's edge.
+      var past = m.spec.on === ':parent' || (m.spec.on === ':scope' && m.spec.of === 'gap');
       var seen = m.node.getClientRects().length > 0 && (m.spec.of !== 'gap' || !!next) &&
-        (m.dir === 'x' ? x >= r.left - 1 && x <= r.right + 1 : y >= r.top - 1 && y <= r.bottom + 1);
+        (past || (m.dir === 'x' ? x >= r.left - 1 && x <= r.right + 1 : y >= r.top - 1 && y <= r.bottom + 1));
       m.el.style.display = seen ? 'block' : 'none';
       if (!seen) return;
       if (by && !next) {
@@ -918,9 +934,13 @@ const _draftScript = r'''
     s.width = r.width + 'px'; s.height = r.height + 'px';
     m.el.firstChild.textContent = t.getAttribute('data-block-label') || '';
     m.el.firstChild.style.display = m.el.firstChild.textContent ? '' : 'none';
-    m.el.classList.toggle('vb-inside', r.top < 24);
-    // The header's name would be over its logo: under it.
-    m.el.classList.toggle('vb-below', r.top < 24 && r.height < 160);
+    m.el.classList.toggle('vb-out', m !== layerPick && !t.classList.contains('blk') && r.left > 12 && r.right < innerWidth - 12);
+    // The header's name would be over its logo: under it. Another's that
+    // would be over the header, inside the part, where the header leaves it.
+    var head = t.getAttribute('data-block-id') === 'header', under = head ? 0 : cover();
+    m.el.classList.toggle('vb-inside', r.top < under + 24);
+    m.el.classList.toggle('vb-below', head && r.top < 24);
+    m.el.firstChild.style.top = r.top < under ? (under - r.top) + 'px' : '';
     m.el.classList.add('vb-on');
     if (m === pick) frameWords(r);
     var tools = m.el.querySelector('.vb-fmt:not(.vb-pbar)');
@@ -1958,6 +1978,19 @@ const _draftScript = r'''
     e.el.innerHTML = e.html;
     if (e.style === null || e.style === undefined) e.el.removeAttribute('style');
     else e.el.setAttribute('style', e.style);
+    drawMates(e, e.fmt || {});
+  }
+  // The header and the footer: those of their texts that share a name (the
+  // links) share their letters, and are drawn with one of them.
+  function ofSite(block) {
+    return !!block && /^(header|footer)$/.test(block.getAttribute('data-block-id'));
+  }
+  function drawMates(e, as) {
+    var block = part(e.el);
+    if (!ofSite(block)) return;
+    textsOf(block, e.field.split('@')[0]).forEach(function (el) {
+      if (el !== e.el) drawnAs(el, as, parsed(el.getAttribute('data-vb-fmt')));
+    });
   }
   // The formatting the text will be written with: as the draft holds it,
   // with what the toolbar changed (`null`: removed), as the editor merges
@@ -1987,8 +2020,9 @@ const _draftScript = r'''
   // The text in its formatting, as the server will draw it.
   function dress() {
     if (edit.btn) { dressButton(); return; }
-    var css = vbFmt.style(fmtNow(), edit.preset);
+    var as = fmtNow(), css = vbFmt.style(as, edit.preset);
     if (css) edit.el.setAttribute('style', css); else edit.el.removeAttribute('style');
+    drawMates(edit, as);
   }
   // What the toolbar changes of a text that is picked and not being
   // written is written as it is changed, a moment after the last change.
@@ -2175,7 +2209,8 @@ const _draftScript = r'''
       button({ 'data-fmt': 'underline', 'class': 'vb-u' }, 'U', 'Subrayado (' + MOD + 'U)');
       rule();
       if (edit.rich) {
-        if (!edit.layer) button({ 'data-menu': 'link' }, icon('link'), 'Enlace');
+        // (What the header and the footer say already goes where it goes.)
+        if (!edit.layer && !ofSite(pick.target)) button({ 'data-menu': 'link' }, icon('link'), 'Enlace');
         button({ 'data-menu': 'color', 'class': 'vb-wide', 'aria-haspopup': 'true' },
           '<span class="vb-dot"></span>' + icon('chev', 14), edit.layer && edit.layer.kind === 'button' ? 'Color de la letra' : 'Color');
         if (edit.layer && edit.layer.kind === 'button') {
@@ -3155,9 +3190,16 @@ const _draftScript = r'''
       send('vbDraftGap', [s.id, phase, v], { type: 'vb-draft-gap', id: s.id, phase: phase, value: v });
     }
   }
+  // What carries the number of a size that is not its block's is put back
+  // as it was too.
+  function carried(s) {
+    if (s.m.carrier === s.el) return;
+    s.carrier = s.m.carrier;
+    s.carrierStyle = s.carrier.getAttribute('style');
+  }
   function restoreSize(s) {
     if (!s) return;
-    [[s.el, s.style], [s.child, s.childStyle], [s.srf, s.srfStyle], [s.txt, s.txtStyle]].forEach(function (pair) {
+    [[s.el, s.style], [s.child, s.childStyle], [s.srf, s.srfStyle], [s.txt, s.txtStyle], [s.carrier, s.carrierStyle]].forEach(function (pair) {
       if (!pair[0]) return;
       if (pair[1] === null) pair[0].removeAttribute('style'); else pair[0].setAttribute('style', pair[1]);
     });
@@ -3319,6 +3361,7 @@ const _draftScript = r'''
     } else if (kind === 'measure') {
       if (!tuneSeam(seam)) return;
       s.m = seam;
+      carried(s);
       s.from = Math.round(seamValue(seam));
     } else {
       s.from = Math.round(meta.gap.value);
@@ -3356,7 +3399,7 @@ const _draftScript = r'''
     } else if (s.kind === 'width') {
       s.txt.style.width = 'min(calc(' + s.to + 'px / var(--cz,1)),100%)';
     } else if (s.kind === 'measure') {
-      s.el.style.setProperty(s.m.info['var'], s.to + (s.m.info.unit || ''));
+      s.m.carrier.style.setProperty(s.m.info['var'], s.to + (s.m.info.unit || ''));
     } else {
       s.el.style.setProperty('--gap', s.to + 'px');
     }
@@ -3372,7 +3415,7 @@ const _draftScript = r'''
     var el = pick.target;
     Object.keys(now.measure || {}).forEach(function (k) {
       var a = (was.measure || {})[k], b = now.measure[k];
-      if (a && a.value !== b.value) live['measure ' + k] = { name: b['var'], to: b.value == null ? null : b.value + (b.unit || '') };
+      if (a && a.value !== b.value) live['measure ' + k] = { size: k, name: b['var'], to: b.value == null ? null : b.value + (b.unit || '') };
     });
     if (was.padding && now.padding) {
       ['top', 'right', 'bottom', 'left'].forEach(function (side) {
@@ -3404,7 +3447,8 @@ const _draftScript = r'''
     Object.keys(live).forEach(function (k) {
       var n = live[k];
       if (n.name) {
-        if (n.to == null) el.style.removeProperty(n.name); else el.style.setProperty(n.name, n.to);
+        var st = (n.size ? carrierOf(n.size) : el).style;
+        if (n.to == null) st.removeProperty(n.name); else st.setProperty(n.name, n.to);
       } else if (n.pad) {
         padded(el, n.pad, n.to);
       } else if (n.width) {
@@ -3420,12 +3464,14 @@ const _draftScript = r'''
     });
   }
   // The texts of a block the editor names [name]: `title`, or
-  // `title@slides#0` for an item's.
+  // `title@slides#0` for an item's; of the header and the footer, all those
+  // of that name.
   function textsOf(block, name) {
-    var field = name.split('@')[0], at = (name.split('@')[1] || '').split('#');
+    var field = name.split('@')[0], at = (name.split('@')[1] || '').split('#'), all = ofSite(block);
     return [].filter.call(block.querySelectorAll('[data-edit-text][data-vb-fmt]'), function (el) {
       var raw = el.getAttribute('data-edit-text').split('@'), place = (raw[1] || '').split('#');
-      return raw[0].split(',').indexOf(field) >= 0 && place[0].split(',').indexOf(at[0]) >= 0 && place[1] === at[1];
+      return raw[0].split(',').indexOf(field) >= 0 &&
+        (all || place[0].split(',').indexOf(at[0]) >= 0 && place[1] === at[1]);
     });
   }
   // A text drawn as the server will with the letters [as].
@@ -3652,9 +3698,10 @@ const _draftScript = r'''
     if (kind === 'measure') {
       if (!seam) return;
       s.m = seam;
+      carried(s);
       s.was = seam.info.value;
       if (!seam.info.only) {
-        el.style.removeProperty(seam.info['var']);
+        seam.carrier.style.removeProperty(seam.info['var']);
         seam.info.value = null;
       }
       sized = s;

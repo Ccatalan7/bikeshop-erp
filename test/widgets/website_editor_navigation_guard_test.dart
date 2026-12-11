@@ -391,11 +391,10 @@ void main() {
         )
         ..updateBlockData('block-1', 'title', 'Page draft')
         ..updateSiteSetting('store_name', 'Sitewide draft')
-        ..updatePageSeo(
-          routeKey: '/page-a',
-          metaTitle: 'SEO draft',
-          metaDescription: 'Draft description',
-        );
+        ..updatePage('/page-a', {
+          'meta_title': 'SEO draft',
+          'meta_description': 'Draft description'
+        });
       addTearDown(provider.dispose);
       var replacedDocument = false;
 
@@ -816,11 +815,10 @@ void main() {
         )
         ..updateBlockData('block-1', 'title', 'Page draft')
         ..updateSiteSetting('store_name', 'Sitewide draft')
-        ..updatePageSeo(
-          routeKey: '/page-a',
-          metaTitle: 'SEO draft',
-          metaDescription: 'Description draft',
-        );
+        ..updatePage('/page-a', {
+          'meta_title': 'SEO draft',
+          'meta_description': 'Description draft'
+        });
       addTearDown(provider.dispose);
 
       Page<void> guardedPage(GoRouterState state, Widget child) {

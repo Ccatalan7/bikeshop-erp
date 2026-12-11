@@ -352,7 +352,7 @@ void main() {
       expect(find.text('Agregar sección'), findsNothing);
       expect(_row('header'), findsOneWidget);
       expect(_row('footer'), findsOneWidget);
-      expect(find.textContaining('no tiene secciones propias'), findsOneWidget);
+      expect(find.text('Sin secciones'), findsOneWidget);
     });
   });
 

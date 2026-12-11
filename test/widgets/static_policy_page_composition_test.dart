@@ -32,7 +32,7 @@ void main() {
   });
 
   testWidgets(
-    'public origin uses the policy shell and adapted canonical composition',
+    'public origin uses the policy shell and the canonical composition',
     (tester) async {
       final snapshot = _policySnapshot(isPublished: true);
       final result = PageSnapshotLoadResult.origin(snapshot);
@@ -50,9 +50,7 @@ void main() {
       );
       expect(
         find.byKey(
-          const ValueKey<String>(
-            'static-policy-adapted-content-visible-policy',
-          ),
+          const ValueKey<String>('page-composition-block-visible-policy'),
         ),
         findsOneWidget,
       );
@@ -216,7 +214,7 @@ void main() {
   }
 
   testWidgets(
-    'Preview renders the draft through policy shell and contentAdapter',
+    'Preview renders the draft through the policy shell',
     (tester) async {
       final draft = _policySnapshot(isPublished: false);
 
@@ -233,9 +231,7 @@ void main() {
       );
       expect(
         find.byKey(
-          const ValueKey<String>(
-            'static-policy-adapted-content-visible-policy',
-          ),
+          const ValueKey<String>('page-composition-block-visible-policy'),
         ),
         findsOneWidget,
       );
@@ -260,7 +256,7 @@ void main() {
   );
 
   testWidgets(
-    'Edit renders the SAME public shell and adapted content, adding the '
+    'Edit renders the SAME public shell and content, adding the '
     'hidden draft block and editor chrome on top',
     (tester) async {
       final draft = _policySnapshot(isPublished: false);
@@ -272,32 +268,22 @@ void main() {
         editorSnapshot: draft,
       );
 
-      // Edit -> Preview -> Public parity: the trust shell and the adapted
-      // canonical content are the SAME tree in all three modes.
+      // Edit -> Preview -> Public parity: the trust shell and the block are
+      // the same in all three modes.
       expect(
         find.byKey(const ValueKey<String>('static-policy-public-view')),
         findsOneWidget,
       );
       expect(
         find.byKey(
-          const ValueKey<String>(
-            'static-policy-adapted-content-visible-policy',
-          ),
+          const ValueKey<String>('page-composition-block-visible-policy'),
         ),
         findsOneWidget,
       );
       expect(find.text('Texto verificable del documento.'), findsOneWidget);
 
-      // Edit-only additions: the hidden draft block stays editable and the
-      // canvas chrome wraps the SAME adapted content — chrome, never a
-      // second content tree.
+      // Edit-only additions: the hidden draft block stays editable.
       expect(find.text('Borrador oculto.'), findsOneWidget);
-      expect(
-        find.byKey(
-          const ValueKey<String>('page-composition-block-visible-policy'),
-        ),
-        findsOneWidget,
-      );
       expect(
         find.byKey(
           const ValueKey<String>('page-composition-block-hidden-policy'),
@@ -318,11 +304,11 @@ void main() {
   );
 
   testWidgets(
-    'a persisted style block keeps identical adapted geometry across '
+    'a persisted style block keeps identical geometry across '
     'Public, Preview and Edit at the same viewport',
     (tester) async {
-      const adaptedKey =
-          ValueKey<String>('static-policy-adapted-content-styled-policy');
+      const styledKey =
+          ValueKey<String>('page-composition-block-styled-policy');
 
       Future<Rect> rectFor(_PolicyMode mode) async {
         final snapshot = _policySnapshot(
@@ -337,8 +323,8 @@ void main() {
               : const PageSnapshotLoadResult.originMissing(),
           editorSnapshot: snapshot,
         );
-        expect(find.byKey(adaptedKey), findsOneWidget);
-        return tester.getRect(find.byKey(adaptedKey));
+        expect(find.byKey(styledKey), findsOneWidget);
+        return tester.getRect(find.byKey(styledKey));
       }
 
       final publicRect = await rectFor(_PolicyMode.public);
@@ -346,19 +332,18 @@ void main() {
       final editRect = await rectFor(_PolicyMode.edit);
 
       expect(previewRect, publicRect,
-          reason: 'Preview must not move or resize the adapted content.');
+          reason: 'Preview must not move or resize the block.');
       // The hidden draft block sits BELOW this one, so Edit shares the full
       // Rect too: any offset or size drift would mean chrome or a second
-      // style decoration changed the adapted geometry.
+      // style decoration changed its geometry.
       expect(editRect, publicRect,
-          reason: 'Edit chrome may wrap the adapted content but must not '
+          reason: 'Edit chrome may wrap the block but must not '
               'change its geometry (no double style decoration).');
     },
   );
 
   testWidgets(
-    'an empty metaDescription with a hidden draft never alters the public '
-    'shell summary in any mode',
+    'a page without a description has nothing under its title, in any mode',
     (tester) async {
       Future<void> pumpMode(_PolicyMode mode) async {
         final snapshot = _policySnapshot(
@@ -375,22 +360,19 @@ void main() {
         );
       }
 
-      // With no configured metaDescription the shell summary derives from
-      // PUBLICLY visible content only: the visible text appears exactly
-      // twice (summary + body) in every mode.
+      // Its words are the blocks' alone: what a person took from under the
+      // title does not come back with them.
       await pumpMode(_PolicyMode.public);
-      expect(find.text('Texto verificable del documento.'), findsNWidgets(2));
+      expect(find.text('Texto verificable del documento.'), findsOneWidget);
       expect(find.text('Borrador oculto.'), findsNothing);
 
       await pumpMode(_PolicyMode.preview);
-      expect(find.text('Texto verificable del documento.'), findsNWidgets(2));
+      expect(find.text('Texto verificable del documento.'), findsOneWidget);
       expect(find.text('Borrador oculto.'), findsNothing);
 
       await pumpMode(_PolicyMode.edit);
-      expect(find.text('Texto verificable del documento.'), findsNWidgets(2),
-          reason: 'The hidden draft must not leak into the shell summary.');
-      expect(find.text('Borrador oculto.'), findsOneWidget,
-          reason: 'Exactly the canvas draft block — never the summary.');
+      expect(find.text('Texto verificable del documento.'), findsOneWidget);
+      expect(find.text('Borrador oculto.'), findsOneWidget);
     },
   );
 

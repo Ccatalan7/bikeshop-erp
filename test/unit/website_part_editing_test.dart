@@ -1,18 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_catalog_canvas.dart';
+import 'package:vinabike_erp/modules/website/models/website_page_models.dart';
 import 'package:vinabike_erp/modules/website/models/website_product_canvas.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/services/website_part_editing.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_button_look.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_measures.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 
-/// The pages that are not made of blocks — a page of the catalog, the
-/// product page — are written, formatted and sized as a block is (owner,
-/// 2026-12-10: «toda implementación, recuadro o elemento del website debe
-/// ser ajustable»).
+/// What a page draws that is not a block — a page of the catalog, the
+/// product page, the heading of a page, the site's header and footer — is
+/// written, formatted and sized as a block is (owner, 2026-12-10: «toda implementación, recuadro o elemento
+/// del website debe ser ajustable»).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -104,6 +107,29 @@ void main() {
     )!;
   }
 
+  WebsitePage page(
+    String slug, {
+    String title = 'Sobre Nosotros',
+    String? description = 'Quiénes somos.',
+    PageTemplate template = PageTemplate.defaultTemplate,
+  }) =>
+      WebsitePage(
+        id: 'page-$slug',
+        tenantId: 't',
+        slug: slug,
+        title: title,
+        metaDescription: description,
+        template: template,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+
+  WebsitePartEditing onPage(
+      WebsiteEditModeProvider provider, WebsitePage page) {
+    provider.publishBlockCanvas(publisher: 'page', page: page);
+    return WebsitePartEditing.of(provider, provider.pageHeading?.selectionId)!;
+  }
+
   test('only a part on the canvas is edited, and only its own texts', () {
     final provider = editor();
     final hero = const WebsiteCatalogSectionTarget(
@@ -132,6 +158,9 @@ void main() {
       ...onCategory(provider, WebsiteCatalogSection.guide).names.keys,
       for (final section in WebsiteProductPageSection.values)
         ...onProduct(provider, section).names.keys,
+      ...onPage(provider, page('nosotros')).names.keys,
+      for (final site in WebsiteSitePart.values)
+        ...WebsitePartEditing.of(provider, site.id)!.names.keys,
     ];
     expect(named.toSet(), WebsitePartText.values.toSet());
     expect(named, hasLength(WebsitePartText.values.length));
@@ -201,7 +230,7 @@ void main() {
       'words are its own', () {
     final provider = editor();
     final part = onCategory(provider, WebsiteCatalogSection.hero);
-    expect(part.sharesLetters, isTrue);
+    expect(part.lettersOfAll, 'todas las categorías');
     part.write(
       WebsitePartText.heroTitle,
       words: 'Tubos',
@@ -232,7 +261,7 @@ void main() {
       WebsiteCatalogSection.hero,
       ownLook: true,
     );
-    expect(part.sharesLetters, isFalse);
+    expect(part.lettersOfAll, isNull);
     part
       ..write(WebsitePartText.heroTitle, letters: {'italic': true})
       ..resize(part.measures.single, 9000);
@@ -297,5 +326,303 @@ void main() {
       onProduct(provider, WebsiteProductPageSection.related).measures,
       isEmpty,
     );
+  });
+
+  group('the heading of a page', () {
+    test('is the one of its kind, and a page of blocks alone has none', () {
+      final provider = editor();
+      expect(provider.pageHeading, isNull);
+      void of(WebsitePage? page, WebsitePageHeading? heading) {
+        provider.publishBlockCanvas(publisher: 'page', page: page);
+        expect(provider.pageHeading, heading);
+        for (final each in WebsitePageHeading.values) {
+          expect(provider.isOnCanvas(each.selectionId), each == heading);
+        }
+      }
+
+      of(page('nosotros'), WebsitePageHeading.info);
+      of(page('guias'), WebsitePageHeading.guides);
+      of(
+        page('cadena', template: PageTemplate.blog),
+        WebsitePageHeading.guide,
+      );
+      of(page('packs-lo-vasquez'), null);
+      of(null, null);
+      of(page('envios'), WebsitePageHeading.info);
+      provider
+        ..selectBlock(WebsitePageHeading.info.selectionId)
+        ..releaseBlockCanvas('page');
+      expect(provider.pageHeading, isNull);
+      expect(provider.selectedBlockId, isNull);
+    });
+
+    test(
+        'its words are the page\'s and its letters every page\'s of its kind, '
+        'written as one step', () {
+      final provider = editor();
+      final part = onPage(provider, page('nosotros'));
+      expect(part.lettersOfAll, 'todas las páginas de información');
+      final write = part.begin('pageTitle', drawn: 'Sobre Nosotros')!;
+      expect(write.text, 'Sobre Nosotros');
+      expect(
+        write.commit(
+          'Quiénes\nsomos',
+          formatting: write.formattingWith({'fontSize': 40}),
+        ),
+        isTrue,
+      );
+      expect(provider.pendingPageSeo, {
+        'nosotros': {'title': 'Quiénes somos'},
+      });
+      expect(
+        provider.pendingSiteSettings,
+        {'page_heading_info': '{"letters":{"pageTitle":{"fontSize":40.0}}}'},
+      );
+      expect(provider.draftedPage(page('nosotros')).title, 'Quiénes somos');
+
+      provider.undo();
+      expect(provider.hasUnsavedChanges, isFalse);
+      expect(part.wordsOf(WebsitePartText.pageTitle), 'Sobre Nosotros');
+      expect(part.letters, isEmpty);
+      expect(provider.canUndo, isFalse);
+      provider.redo();
+      expect(part.wordsOf(WebsitePartText.pageTitle), 'Quiénes somos');
+      expect(part.lettersOf(WebsitePartText.pageTitle), {'fontSize': 40});
+    });
+
+    test('what is written back as it was leaves nothing to save', () {
+      final provider = editor();
+      final part = onPage(provider, page('nosotros'));
+      part
+        ..write(WebsitePartText.pageLead, words: 'Otra')
+        ..write(WebsitePartText.pageLead, words: 'Quiénes somos.')
+        ..write(WebsitePartText.pageLead, letters: {'bold': true})
+        ..write(WebsitePartText.pageLead, letters: {});
+      expect(provider.hasUnsavedChanges, isFalse);
+    });
+
+    test('a page without a name is not one; its text may be none', () {
+      final provider = editor();
+      final part = onPage(provider, page('nosotros'));
+      expect(part.begin('pageTitle')!.commit('  '), isFalse);
+      part.write(WebsitePartText.pageTitle, words: '');
+      expect(part.wordsOf(WebsitePartText.pageTitle), 'Sobre Nosotros');
+      expect(part.begin('pageLead')!.commit(''), isTrue);
+      expect(part.wordsOf(WebsitePartText.pageLead), '');
+      expect(provider.pendingPageSeo, {
+        'nosotros': {'meta_description': ''},
+      });
+    });
+
+    test('its sizes are every page\'s of its kind', () {
+      final provider = editor();
+      final part = onPage(provider, page('nosotros'));
+      final width = part.measures.first;
+      expect(part.designOf(width), 1120);
+      part.resize(width, 1300);
+      onPage(provider, page('envios'));
+      final other = WebsitePartEditing.of(
+        provider,
+        WebsitePageHeading.info.selectionId,
+      )!;
+      expect(other.sizeOf(width), 1300);
+      other.resize(width, null);
+      expect(provider.hasUnsavedChanges, isFalse);
+    });
+
+    test('a save keeps what was written meanwhile', () {
+      final provider = editor();
+      final part = onPage(provider, page('nosotros'));
+      part
+        ..write(WebsitePartText.pageTitle, words: 'Uno')
+        ..write(WebsitePartText.pageLead, words: 'Dos');
+      final saving = {
+        for (final entry in provider.pendingPageSeo.entries)
+          entry.key: Map.of(entry.value),
+      };
+      part.write(WebsitePartText.pageLead, words: 'Tres');
+      provider.acknowledgeSavedPageSeo(saving);
+      expect(provider.pendingPageSeo, {
+        'nosotros': {'meta_description': 'Tres'},
+      });
+      // The page still says what it was read with: what was saved since is
+      // what it is compared with.
+      expect(part.wordsOf(WebsitePartText.pageTitle), 'Uno');
+      part.write(WebsitePartText.pageTitle, words: 'Sobre Nosotros');
+      expect(
+        provider.pendingPageSeo['nosotros']!['title'],
+        'Sobre Nosotros',
+      );
+    });
+  });
+
+  group('the site\'s header and footer', () {
+    WebsiteEditModeProvider site([Map<String, dynamic> saved = const {}]) {
+      final provider = WebsiteEditModeProvider()
+        ..enterEditMode(
+          [
+            {
+              'id': 'texto',
+              'block_type': 'text',
+              'block_data': <String, dynamic>{'text': 'Hola'},
+            },
+          ],
+          Map<String, dynamic>.of(saved),
+        );
+      addTearDown(provider.dispose);
+      return provider;
+    }
+
+    test('are written where they are, each text where it is kept', () {
+      final provider = site({'store_description': 'Taller'});
+      final header = WebsitePartEditing.of(provider, 'header')!;
+      final footer = WebsitePartEditing.of(provider, 'footer')!;
+      expect(header.label, 'Encabezado');
+      expect(footer.label, 'Pie de página');
+
+      final about = footer.begin(
+        'footAbout@site#store_description',
+        drawn: 'Taller',
+      )!;
+      expect(about.text, 'Taller');
+      expect(about.commit('Taller y tienda'), isTrue);
+      expect(
+        provider.pendingFooterSettings,
+        {'store_description': 'Taller y tienda'},
+      );
+
+      final login = header.begin(
+        'loginLabel@site#header_login_label',
+        drawn: 'Iniciar sesión',
+      )!;
+      // The design's own words are nothing to write.
+      expect(login.text, 'Iniciar sesión');
+      expect(login.commit('Iniciar sesión'), isFalse);
+      expect(provider.pendingHeaderSettings, isEmpty);
+
+      // The year goes on changing by itself.
+      final year = DateTime.now().year;
+      final legal = footer.begin(
+        'footLegal@site#footer_legal',
+        drawn: '© $year. Todos los derechos reservados.',
+      )!;
+      expect(legal.commit('© $year Taller Norte'), isTrue);
+      expect(
+        provider.pendingFooterSettings['footer_legal'],
+        '© {año} Taller Norte',
+      );
+      expect(
+        footer.begin('footLegal@site#footer_legal')!.text,
+        '© $year Taller Norte',
+      );
+
+      // A text that is not one of theirs, or that says not where it is.
+      for (final name in [
+        'footAbout',
+        'footAbout@site#store_name',
+        'footAbout@menu#',
+        'pageTitle@site#store_description',
+        'menuLink@menu#a1',
+      ]) {
+        expect(footer.begin(name), isNull, reason: name);
+      }
+    });
+
+    test(
+        'an entry of a menu is renamed as a step of the history, and is '
+        'saved with the rest', () {
+      final provider = site();
+      final header = WebsitePartEditing.of(provider, 'header')!;
+      final footer = WebsitePartEditing.of(provider, 'footer')!;
+      expect(
+        header.begin('menuLink@menu#m1', drawn: 'Bicicletas')!.commit('Bicis'),
+        isTrue,
+      );
+      expect(
+        footer.begin('footLink@menu#f1', drawn: 'Envíos')!.commit('Despachos'),
+        isTrue,
+      );
+      expect(
+        provider.draftedMenuLabels,
+        {'m1': 'Bicis', 'f1': 'Despachos'},
+      );
+      expect(provider.pendingFooterNavLabels, provider.draftedMenuLabels);
+      expect(provider.hasUnsavedChanges, isTrue);
+      // An entry says something.
+      final empty = footer.begin('footLink@menu#f1', drawn: 'Despachos')!;
+      expect(empty.commit('  '), isFalse);
+
+      provider.undo();
+      expect(provider.draftedMenuLabels, {'m1': 'Bicis'});
+      provider.undo();
+      expect(provider.draftedMenuLabels, isEmpty);
+      expect(provider.hasUnsavedChanges, isFalse);
+      provider
+        ..redo()
+        ..redo();
+      expect(
+        provider.draftedMenuLabels,
+        {'m1': 'Bicis', 'f1': 'Despachos'},
+      );
+
+      // Written back as the base has it, it is no change.
+      provider.updateMenuLabel('f1', 'Envíos', drawn: 'Despachos');
+      expect(provider.draftedMenuLabels, {'m1': 'Bicis'});
+
+      // Once saved, undoing it is a change of what is saved.
+      provider.acknowledgeSavedNavigationUpdate(
+        navigationId: 'm1',
+        navigationLabels: {'m1': 'Bicis'},
+        navigationLinkTypes: const {},
+        navigationLinkValues: const {},
+        navigationOpenInNewTab: const {},
+        navigationItems: const {},
+      );
+      expect(provider.hasFooterChanges, isFalse);
+      provider
+        ..undo()
+        ..undo()
+        ..undo();
+      expect(provider.draftedMenuLabels, {'m1': 'Bicicletas'});
+    });
+
+    test('the texts that share a name share their letters', () {
+      final provider = site();
+      final footer = WebsitePartEditing.of(provider, 'footer')!;
+      final write = footer.begin('footLink@menu#f1', drawn: 'Envíos')!;
+      expect(
+        write.commit(
+          'Despachos',
+          formatting: write.formattingWith({'fontSize': 20}),
+        ),
+        isTrue,
+      );
+      expect(
+        provider.pendingFooterSettings,
+        {'footer_letters': '{"footLink":{"fontSize":20.0}}'},
+      );
+      expect(
+        footer.begin('footLink@menu#f2', drawn: 'Nosotros')!.formatting,
+        {'fontSize': 20},
+      );
+      expect(footer.lettersOf(WebsitePartText.footTitle), isEmpty);
+      // The words and the letters are one step.
+      provider.undo();
+      expect(provider.hasUnsavedChanges, isFalse);
+      expect(footer.letters, isEmpty);
+    });
+
+    test('their sizes are changed as a block\'s', () {
+      final provider = site();
+      final footer = WebsitePartEditing.of(provider, 'footer')!;
+      final width =
+          footer.measures.firstWhere((field) => field.key == 'footer_width');
+      expect(footer.sizeOf(width), isNull);
+      expect(footer.designOf(width), 1200);
+      footer.resize(width, 900);
+      expect(footer.sizeOf(width), 900);
+      provider.undo();
+      expect(footer.sizeOf(width), isNull);
+    });
   });
 }

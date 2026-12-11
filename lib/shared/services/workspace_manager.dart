@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/web_url.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 
 import 'navigation_service.dart' show NavigationChromeMode;
 
@@ -98,9 +99,17 @@ String workspaceRoutePath(String route) {
 /// contextual command bar and canvas, but still participates in workspace
 /// tabs and the right toolbar. Reserving the ordinary drawer width for it
 /// creates an empty strip because no `MainLayout` exists on these routes.
-bool workspaceRouteUsesAppNavigation(String route) {
+bool workspaceRouteUsesAppNavigation(String route) =>
+    !workspaceRouteIsStore(route);
+
+/// Whether [route] is the store as the ERP mounts it: `/tienda` and what is
+/// under it, and its information pages, which keep their own addresses
+/// (`/nosotros`, `/envios`…).
+bool workspaceRouteIsStore(String route) {
   final path = workspaceRoutePath(route);
-  return path != '/tienda' && !path.startsWith('/tienda/');
+  return path == '/tienda' ||
+      path.startsWith('/tienda/') ||
+      path.startsWith('/') && publicPolicySlugs.contains(path.substring(1));
 }
 
 /// Returns the durable identity of an ERP workspace route.
@@ -243,6 +252,7 @@ bool isRestorableBrowserWorkspaceUri(Uri uri) {
 }
 
 String inferWorkspaceModuleRoot(String route) {
+  if (workspaceRouteIsStore(route)) return '/tienda';
   final path = workspaceRoutePath(route);
   const moduleRoots = [
     '/accounting',
@@ -255,7 +265,6 @@ String inferWorkspaceModuleRoot(String route) {
     '/pos',
     '/hr',
     '/website',
-    '/tienda',
     '/mail',
     '/storage',
     '/chat',
@@ -608,6 +617,7 @@ class Workspace {
     final root = pinnedRouteRoot ?? inferWorkspaceModuleRoot(currentRoute);
     final path = workspaceRoutePath(route);
     if (root == '/dashboard') return path == '/dashboard';
+    if (root == '/tienda') return workspaceRouteIsStore(route);
     return path == root || path.startsWith('$root/');
   }
 

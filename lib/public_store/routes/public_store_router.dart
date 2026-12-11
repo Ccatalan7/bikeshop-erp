@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/pages/auth_callback_page.dart';
 import '../pages/cart_page.dart';
-import '../pages/contact_page.dart';
 import '../pages/dynamic_website_page.dart';
 import '../pages/product_catalog_page.dart';
 import '../pages/product_detail_page.dart';
@@ -452,7 +451,7 @@ class PublicStoreRouter {
           pageBuilder: (context, state) => _buildPage(
             context,
             state,
-            const ContactPage(),
+            const DynamicWebsitePage(slug: 'contacto'),
           ),
         ),
 

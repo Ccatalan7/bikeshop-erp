@@ -1,438 +1,198 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/website/models/website_block_registry.dart';
+import 'package:vinabike_erp/modules/website/models/website_block_type.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_content_presenters.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_contact_block_content.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 
-const _completeContact = <String, dynamic>{
-  'title': 'Conversemos',
-  'subtitle': 'Te ayudamos a preparar tu próxima salida.',
-  'phone': '+56 9 1234 5678',
-  'email': 'hola@vinabike.cl',
-  'address': 'Curicó, Chile',
-  'showForm': true,
-  'showMap': true,
-  'mapUrl': '/mapa',
+/// The contact block on the editor's own canvas (Windows, iPhone). The store
+/// draws it with `ContactBlockView`.
+const _site = PublicWebsiteContactFacts(
+  phone: '+56 9 1111 2222',
+  email: 'hola@taller.example',
+  address: 'Alvarez 1, Viña del Mar',
+  whatsapp: '+56 9 1111 2222',
+  mapsUrl: 'https://maps.example/taller',
+);
+
+final _settings = <String, String>{
+  'business_hours_json': jsonEncode({
+    'periods': [
+      for (var day = 1; day <= 5; day++)
+        {
+          'open': {'day': day, 'time': '1030'},
+          'close': {'day': day, 'time': '1900'},
+        },
+    ],
+  }),
+  'instagram': 'taller.norte',
 };
 
-Future<void> _pumpContact(
-  WidgetTester tester, {
-  required double width,
-  Map<String, dynamic> data = _completeContact,
-  bool previewMode = false,
-  void Function(String route)? onNavigate,
-  bool Function(String href)? isNavigationEligible,
-  WebsiteBlockContentPresenters? presenters,
-  PublicWebsiteContactFacts siteContact = const PublicWebsiteContactFacts(),
-}) async {
-  await tester.binding.setSurfaceSize(Size(width, 1800));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+Map<String, dynamic> _data([Map<String, dynamic> over = const {}]) => {
+      ...WebsiteBlockRegistry.definitionFor(WebsiteBlockType.contact)
+          .defaultData,
+      ...over,
+    };
 
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(useMaterial3: true),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: WebsiteContactBlockContent(
-            data: data,
-            primaryColor: Colors.indigo,
-            accentColor: Colors.orange,
-            previewMode: previewMode,
-            onNavigate: onNavigate,
-            isNavigationEligible: isNavigationEligible,
-            presenters: presenters,
-            siteContact: siteContact,
+void main() {
+  Future<void> pump(
+    WidgetTester tester, {
+    double width = 1440,
+    Map<String, dynamic>? data,
+    PublicWebsiteContactFacts site = _site,
+    Map<String, String>? settings,
+    WebsiteBlockContentPresenters? presenters,
+  }) async {
+    await tester.binding.setSurfaceSize(Size(width, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final held = settings ?? _settings;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(useMaterial3: true),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: WebsiteContactBlockContent(
+              data: data ?? _data(),
+              primaryColor: Colors.indigo,
+              siteContact: site,
+              setting: (key) => held[key] ?? '',
+              presenters: presenters,
+            ),
           ),
         ),
       ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
 
-Size _sizeOf(WidgetTester tester, Key key) {
-  return tester.getSize(find.byKey(key));
-}
+  Rect rect(WidgetTester tester, Key key) => tester.getRect(find.byKey(key));
 
-Offset _topLeftOf(WidgetTester tester, Key key) {
-  return tester.getTopLeft(find.byKey(key));
-}
+  testWidgets(
+      'the form goes beside the cards where there is room, and under '
+      'them where there is not', (tester) async {
+    await pump(tester);
+    final form = rect(tester, WebsiteContactBlockContent.formKey);
+    final info = rect(tester, WebsiteContactBlockContent.infoKey);
+    expect(form.top, info.top);
+    expect(info.left - form.right, 48);
+    expect(form.width / (form.width + info.width), closeTo(.6, .01));
+    // Writing on WhatsApp is under the form, in its column.
+    final whatsapp = rect(tester, WebsiteContactBlockContent.whatsappKey);
+    expect(whatsapp.left, form.left);
+    expect(whatsapp.top - form.bottom, 24);
 
-void main() {
-  group('WebsiteContactBlockContent responsive geometry', () {
-    testWidgets('1440 frame uses canonical 320/360/360 desktop columns',
-        (tester) async {
-      await _pumpContact(tester, width: 1440);
-
-      expect(
-        _sizeOf(tester, WebsiteContactBlockContent.infoCardKey).width,
-        320,
-      );
-      expect(
-        _sizeOf(tester, WebsiteContactBlockContent.formCardKey).width,
-        360,
-      );
-      expect(
-        _sizeOf(tester, WebsiteContactBlockContent.mapCardKey).width,
-        360,
-      );
-
-      final info = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.infoCardKey,
-      );
-      final form = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.formCardKey,
-      );
-      final map = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.mapCardKey,
-      );
-      expect(form.dx - (info.dx + 320), 24);
-      expect(map.dx - (form.dx + 360), 24);
-      expect(form.dy, info.dy);
-      expect(map.dy, info.dy);
-
-      final heading = tester.widget<Text>(find.text('Conversemos'));
-      expect(heading.style?.fontSize, 40);
-      final subtitle = tester.widget<Text>(
-        find.text('Te ayudamos a preparar tu próxima salida.'),
-      );
-      expect(subtitle.style?.fontSize, 17);
-    });
-
-    testWidgets('834 frame uses two columns then a full-width last row',
-        (tester) async {
-      await _pumpContact(tester, width: 834);
-
-      final infoSize = _sizeOf(tester, WebsiteContactBlockContent.infoCardKey);
-      final formSize = _sizeOf(tester, WebsiteContactBlockContent.formCardKey);
-      final mapSize = _sizeOf(tester, WebsiteContactBlockContent.mapCardKey);
-      expect(infoSize.width, 381);
-      expect(formSize.width, 381);
-      expect(mapSize.width, 786);
-
-      final info = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.infoCardKey,
-      );
-      final form = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.formCardKey,
-      );
-      final map = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.mapCardKey,
-      );
-      expect(info.dy, form.dy);
-      expect(form.dx - (info.dx + infoSize.width), 24);
-      expect(map.dy, greaterThan(info.dy + infoSize.height));
-
-      final heading = tester.widget<Text>(find.text('Conversemos'));
-      expect(heading.style?.fontSize, 34);
-    });
-
-    testWidgets('390 frame stacks full-width cards in stable semantic order',
-        (tester) async {
-      await _pumpContact(tester, width: 390);
-
-      for (final key in [
-        WebsiteContactBlockContent.infoCardKey,
-        WebsiteContactBlockContent.formCardKey,
-        WebsiteContactBlockContent.mapCardKey,
-      ]) {
-        expect(
-          _sizeOf(tester, key).width,
-          342,
-          reason: 'Expected $key to fill the compact content width.',
-        );
-      }
-
-      final infoY = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.infoCardKey,
-      ).dy;
-      final formY = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.formCardKey,
-      ).dy;
-      final mapY = _topLeftOf(
-        tester,
-        WebsiteContactBlockContent.mapCardKey,
-      ).dy;
-      expect(infoY, lessThan(formY));
-      expect(formY, lessThan(mapY));
-
-      final heading = tester.widget<Text>(find.text('Conversemos'));
-      expect(heading.style?.fontSize, 26);
-    });
-
-    testWidgets('info-only mode is centered and capped at 520', (tester) async {
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: const <String, dynamic>{
-          'title': 'Información',
-          'phone': '+56 9 1234 5678',
-          'showForm': false,
-          'showMap': false,
-        },
-      );
-
-      final infoFinder = find.byKey(WebsiteContactBlockContent.infoCardKey);
-      expect(tester.getSize(infoFinder).width, 520);
-      expect(tester.getCenter(infoFinder).dx, 720);
-      expect(
-        find.byKey(WebsiteContactBlockContent.formCardKey),
-        findsNothing,
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.mapCardKey),
-        findsNothing,
-      );
-    });
+    await pump(tester, width: 390);
+    final below = rect(tester, WebsiteContactBlockContent.formKey);
+    for (final key in [
+      WebsiteContactBlockContent.socialKey,
+      WebsiteContactBlockContent.whatsappKey,
+    ]) {
+      expect(below.top, greaterThan(rect(tester, key).bottom));
+    }
   });
 
-  group('WebsiteContactBlockContent behavior', () {
-    testWidgets('showForm and showMap remove their nodes without reordering',
-        (tester) async {
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: <String, dynamic>{
-          ..._completeContact,
-          'showForm': false,
-        },
-      );
+  testWidgets('its sizes are the block\'s', (tester) async {
+    await pump(
+      tester,
+      data: _data({
+        'contentWidth': 1000,
+        'sideWidth': 50,
+        'columnGap': 100,
+        'itemGap': 10,
+      }),
+    );
+    final form = rect(tester, WebsiteContactBlockContent.formKey);
+    final info = rect(tester, WebsiteContactBlockContent.infoKey);
+    final hours = rect(tester, WebsiteContactBlockContent.hoursKey);
+    expect(info.right - form.left, 1000);
+    expect(info.left - form.right, 100);
+    expect(form.width, info.width);
+    expect(hours.top - info.bottom, 10);
+  });
 
-      expect(
-        find.byKey(WebsiteContactBlockContent.formCardKey),
-        findsNothing,
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.infoCardKey),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.mapCardKey),
-        findsOneWidget,
-      );
-      expect(
-        _topLeftOf(tester, WebsiteContactBlockContent.infoCardKey).dx,
-        lessThan(
-          _topLeftOf(tester, WebsiteContactBlockContent.mapCardKey).dx,
-        ),
-      );
+  testWidgets('it says what the store has of it, and shows what it is told to',
+      (tester) async {
+    await pump(tester);
+    for (final words in [
+      'Alvarez 1, Viña del Mar',
+      '+56 9 1111 2222',
+      'hola@taller.example',
+      'Lunes a Viernes',
+      '10:30 - 19:00',
+      'Instagram',
+      'Nombre completo',
+      'Dirección',
+    ]) {
+      expect(find.text(words), findsOneWidget, reason: words);
+    }
+    expect(find.text('Facebook'), findsNothing);
 
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: <String, dynamic>{
-          ..._completeContact,
-          'showMap': false,
-        },
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.mapCardKey),
-        findsNothing,
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.mapActionKey),
-        findsNothing,
-      );
-    });
+    await pump(
+      tester,
+      data: _data({
+        'showForm': false,
+        'showHours': false,
+        'showWhatsapp': false,
+        'showSocial': false,
+      }),
+    );
+    expect(find.byKey(WebsiteContactBlockContent.formKey), findsNothing);
+    expect(find.byKey(WebsiteContactBlockContent.hoursKey), findsNothing);
+    expect(find.byKey(WebsiteContactBlockContent.whatsappKey), findsNothing);
+    expect(find.byKey(WebsiteContactBlockContent.socialKey), findsNothing);
+    final info = rect(tester, WebsiteContactBlockContent.infoKey);
+    expect(info.width, 520);
+    expect(info.center.dx, 720);
+  });
 
-    testWidgets('map action exists only for an eligible non-empty map URL',
-        (tester) async {
-      await _pumpContact(
-        tester,
-        width: 1440,
-        isNavigationEligible: (_) => false,
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.mapActionKey),
-        findsNothing,
-      );
+  testWidgets('what the store has none of is left out', (tester) async {
+    await pump(
+      tester,
+      data: _data({'showForm': false, 'title': '', 'subtitle': ''}),
+      site: const PublicWebsiteContactFacts(),
+      settings: const {},
+    );
+    expect(find.byType(Text), findsNothing);
+  });
 
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: <String, dynamic>{
-          ..._completeContact,
-          'mapUrl': '',
-        },
-        isNavigationEligible: (_) => true,
-      );
-      expect(
-        find.byKey(WebsiteContactBlockContent.mapActionKey),
-        findsNothing,
-      );
-    });
+  testWidgets('the block\'s own data wins over the store\'s', (tester) async {
+    await pump(tester, data: _data({'email': 'privacidad@taller.example'}));
+    expect(find.text('privacidad@taller.example'), findsOneWidget);
+    expect(find.text('hola@taller.example'), findsNothing);
+  });
 
-    testWidgets('public map action delegates to the injected navigator',
-        (tester) async {
-      final navigations = <String>[];
-      await _pumpContact(
-        tester,
-        width: 1440,
-        isNavigationEligible: (_) => true,
-        onNavigate: navigations.add,
-      );
-
-      await tester.tap(
-        find.byKey(WebsiteContactBlockContent.mapActionKey),
-      );
-      await tester.pump();
-      expect(navigations, ['/mapa']);
-    });
-
-    testWidgets(
-        'Preview navigates the map action as a visitor; Edit presenters '
-        'keep it inert', (tester) async {
-      final previewNavigations = <String>[];
-      await _pumpContact(
-        tester,
-        width: 1440,
-        previewMode: true,
-        isNavigationEligible: (_) => true,
-        onNavigate: previewNavigations.add,
-      );
-      await tester.tap(
-        find.byKey(WebsiteContactBlockContent.mapActionKey),
-      );
-      expect(previewNavigations, ['/mapa'],
-          reason: 'Preview keeps visitor navigation semantics');
-
-      final slots = <WebsiteInlineTextSlot>[];
-      final editNavigations = <String>[];
-      final presenters = WebsiteBlockContentPresenters(
+  testWidgets('each of its texts is written where it is, with its letters',
+      (tester) async {
+    final slots = <WebsiteInlineTextSlot>[];
+    await pump(
+      tester,
+      data: _data({
+        'subtitle': 'Te esperamos.',
+        'formTitleFormatting': {'fontSize': 30},
+      }),
+      presenters: WebsiteBlockContentPresenters(
         text: (context, slot) {
           slots.add(slot);
-          final displayValue =
-              slot.displayTransform?.call(slot.value) ?? slot.value;
-          return Text(
-            displayValue,
-            style: slot.baseStyle,
-            textAlign: slot.textAlign,
-          );
+          return Text(slot.value, style: slot.baseStyle);
         },
-      );
-      await _pumpContact(
-        tester,
-        width: 1440,
-        presenters: presenters,
-        isNavigationEligible: (_) => true,
-        onNavigate: editNavigations.add,
-      );
-      await tester.tap(
-        find.byKey(WebsiteContactBlockContent.mapActionKey),
-      );
-
-      expect(editNavigations, isEmpty);
-      expect(
-        slots.map((slot) => slot.id).toSet(),
-        {'contact-title', 'contact-subtitle'},
-      );
-      expect(slots.first.valueKeys, ['title']);
-      expect(slots.last.valueKeys, ['subtitle']);
-      expect(
-        _sizeOf(tester, WebsiteContactBlockContent.infoCardKey).width,
-        320,
-      );
-      expect(
-        _sizeOf(tester, WebsiteContactBlockContent.formCardKey).width,
-        360,
-      );
-      expect(
-        _sizeOf(tester, WebsiteContactBlockContent.mapCardKey).width,
-        360,
-      );
-    });
-
-    testWidgets('public contact form remains visibly disabled', (tester) async {
-      await _pumpContact(tester, width: 390);
-
-      final fields = tester.widgetList<TextField>(find.byType(TextField));
-      expect(fields, hasLength(3));
-      expect(fields.every((field) => field.enabled == false), isTrue);
-
-      final sendButton = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, 'Enviar consulta'),
-      );
-      expect(sendButton.onPressed, isNull);
-    });
-  });
-
-  group('WebsiteContactBlockContent contact data', () {
-    // /nosotros, /terminos and /privacidad (2026-10-05) showed visitors the
-    // card that asks the editor to fill in the data, while the settings had
-    // the store's address, phone and email.
-    const withoutOwnData = <String, dynamic>{
-      'title': 'Visítanos',
-      'subtitle': 'Atendemos de lunes a sábado.',
-      'showForm': false,
-      'showMap': false,
-    };
-    const site = PublicWebsiteContactFacts(
-      phone: '+56 9 9835 7797',
-      email: 'contacto@vinabike.cl',
-      address: 'Alvarez 32, Local 17, Viña del Mar, Chile',
+      ),
     );
-
-    testWidgets('a block without its own data shows the store settings',
-        (tester) async {
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: withoutOwnData,
-        siteContact: site,
-      );
-
-      expect(find.text('+56 9 9835 7797'), findsOneWidget);
-      expect(find.text('contacto@vinabike.cl'), findsOneWidget);
-      expect(
-        find.text('Alvarez 32, Local 17, Viña del Mar, Chile'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Completa tus datos de contacto desde el editor.'),
-        findsNothing,
-      );
-    });
-
-    testWidgets('the block own data wins over the settings', (tester) async {
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: {...withoutOwnData, 'email': 'privacidad@vinabike.cl'},
-        siteContact: site,
-      );
-
-      expect(find.text('privacidad@vinabike.cl'), findsOneWidget);
-      expect(find.text('contacto@vinabike.cl'), findsNothing);
-      expect(find.text('+56 9 9835 7797'), findsNothing);
-    });
-
-    testWidgets('without any data a visitor sees no card; Edit asks for it',
-        (tester) async {
-      await _pumpContact(tester, width: 1440, data: withoutOwnData);
-
-      expect(find.byKey(WebsiteContactBlockContent.infoCardKey), findsNothing);
-      expect(find.byKey(WebsiteContactBlockContent.layoutKey), findsNothing);
-      expect(find.text('Visítanos'), findsOneWidget);
-
-      await _pumpContact(
-        tester,
-        width: 1440,
-        data: withoutOwnData,
-        presenters: const WebsiteBlockContentPresenters(),
-      );
-
-      expect(
-        find.text('Completa tus datos de contacto desde el editor.'),
-        findsOneWidget,
-      );
-    });
+    expect(
+      {for (final slot in slots) slot.valueKeys.single},
+      {
+        for (final field
+            in WebsiteBlockRegistry.definitionFor(WebsiteBlockType.contact)
+                .fields)
+          if (field.supportsFormatting) field.key,
+      },
+    );
+    final title =
+        slots.firstWhere((slot) => slot.valueKeys.single == 'formTitle');
+    expect(title.formattingKeys, ['formTitleFormatting']);
+    expect(title.formatting.fontSize, 30);
   });
 }

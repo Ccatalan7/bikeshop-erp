@@ -327,10 +327,19 @@ class _PageSettingsTabState extends State<_PageSettingsTab> {
     }
     final routeKey = stamp.route.split('/').first;
     if (routeKey.isEmpty) return;
-    stamp.provider.updatePageSeo(
-      routeKey: routeKey,
-      metaTitle: _metaTitleController.text,
-      metaDescription: _metaDescriptionController.text,
+    final page = _currentPage;
+    stamp.provider.updatePage(
+      routeKey,
+      {
+        'meta_title': _metaTitleController.text,
+        'meta_description': _metaDescriptionController.text,
+      },
+      saved: {
+        if (page != null) ...{
+          'meta_title': page.metaTitle ?? '',
+          'meta_description': page.metaDescription ?? '',
+        },
+      },
     );
   }
 

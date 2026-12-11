@@ -22,7 +22,6 @@ import 'package:vinabike_public_core/shared/models/product.dart';
 import 'block_composition.dart';
 import 'block_measures.dart';
 import 'block_surface.dart';
-import 'material_icons.dart';
 import 'photo_sources.dart';
 import 'storefront_fonts.dart';
 import 'storefront_shell.dart';
@@ -30,6 +29,7 @@ import 'website_brand_logos_view.dart';
 import 'website_canvas_view.dart';
 import 'website_carousel_view.dart';
 import 'website_category_grid_view.dart';
+import 'website_contact_view.dart';
 import 'website_content_blocks_view.dart';
 import 'website_products_view.dart';
 import 'website_section_blocks_view.dart';
@@ -482,14 +482,8 @@ String draftBlockName(ComposedBlock composed) {
       : websiteBaseBlockDefinitions[type]?.title ?? composed.block.blockType;
 }
 
-/// The block types an information page draws with [sharedBlock].
-const coveredSharedBlockTypes = {
-  WebsiteBlockType.hero,
-  WebsiteBlockType.contact,
-};
-
-/// The block types a page drawn at the window's width (the home and the
-/// editor's own pages) draws with [sharedBlock].
+/// The block types a page (the home, the editor's own pages, the
+/// information pages) draws with [sharedBlock].
 const pageCoveredBlockTypes = {
   WebsiteBlockType.hero,
   WebsiteBlockType.contact,
@@ -541,7 +535,7 @@ final Expando<bool> _contentIsCovered = Expando('a block the HTML draws');
 Component? sharedBlock(ComposedBlock composed, BlockRenderContext context) {
   return switch (composed.block.type) {
     WebsiteBlockType.hero => _HeroBlock(composed, context),
-    WebsiteBlockType.contact => _ContactBlock(composed, context),
+    WebsiteBlockType.contact => ContactBlockView(composed, context),
     WebsiteBlockType.carousel => CarouselBlockView(composed, context),
     WebsiteBlockType.products => ProductsBlockView(composed, context),
     WebsiteBlockType.categoryGrid => CategoryGridView(composed, context),
@@ -567,6 +561,12 @@ Component? sharedBlock(ComposedBlock composed, BlockRenderContext context) {
     _ => null,
   };
 }
+
+/// How wide a Text is at most, unless the operator says otherwise.
+final _textWidth =
+    (websiteBaseBlockDefinitions[WebsiteBlockType.text]!.defaultData['maxWidth']
+            as num)
+        .toDouble();
 
 /// `WebsiteTextBlockContent`: the text in the theme's style for its preset
 /// (heading, subheading, caption or paragraph) with the editor's
@@ -618,9 +618,12 @@ class _TextBlock extends StatelessComponent {
       'subheading' => 28 / 22,
       _ => 1.5,
     };
+    // As the design has it, as wide as the page's column where it has one
+    // (a guide's).
+    final column = width == _textWidth ? 'var(--g-col,${_px(width!)})' : null;
     final extra = width == null
         ? ''
-        : 'width:min(calc(${_px(width)} / var(--cz,1)),100%)';
+        : 'width:min(calc(${column ?? _px(width)} / var(--cz,1)),100%)';
     final style = <String>[
       if (extra.isNotEmpty) extra,
       ...textFormattingCss(
@@ -1164,139 +1167,6 @@ class _HeroBlock extends StatelessComponent {
       ],
     );
   }
-}
-
-/// `website_contact_block_content.dart`: the title and subtitle centered,
-/// then the contact card (the block's data, or the store's settings), the
-/// form and the map, laid out by the width the block has.
-class _ContactBlock extends StatelessComponent {
-  const _ContactBlock(this.composed, this.context);
-
-  final ComposedBlock composed;
-  final BlockRenderContext context;
-
-  @override
-  Component build(BuildContext _) {
-    final data = composed.data;
-    final rawTitle = (data['title'] ?? 'Contáctanos').toString().trim();
-    final title = rawTitle.isEmpty ? 'Contáctanos' : rawTitle;
-    final subtitle = (data['subtitle'] ?? '').toString().trim();
-    final facts = resolveWebsiteContactBlockFacts(
-      data,
-      site: context.siteContact,
-    );
-    final showForm = data['showForm'] != false;
-    final showMap = data['showMap'] == true;
-    final mapUrl = (data['mapUrl'] ?? '').toString().trim();
-    final mapHref = showMap ? context.publicHref(mapUrl) : null;
-    final cards = <Component>[
-      if (facts.hasAny)
-        div(classes: 'c-card info', [
-          h3([.text('Información de contacto')]),
-          if (facts.phone.isNotEmpty)
-            _detail(
-              mdPhone,
-              'Teléfono',
-              facts.phone,
-              'tel:${_digits(facts.phone)}',
-            ),
-          if (facts.email.isNotEmpty)
-            _detail(
-              mdEmailOutlined,
-              'Correo',
-              facts.email,
-              'mailto:${facts.email}',
-            ),
-          if (facts.address.isNotEmpty)
-            _detail(mdLocationOnOutlined, 'Dirección', facts.address, null),
-        ]),
-      if (showForm)
-        div(classes: 'c-card form', [
-          h3([.text('Envíanos un mensaje')]),
-          for (final name in const ['Nombre', 'Correo electrónico'])
-            label(classes: 'c-field', [
-              span([.text(name)]),
-              const input(disabled: true),
-            ]),
-          label(classes: 'c-field', [
-            span([.text('Mensaje')]),
-            const textarea([], rows: 4, disabled: true),
-          ]),
-          button(
-            classes: 'c-send',
-            attributes: {'disabled': ''},
-            [.text('Enviar consulta')],
-          ),
-        ]),
-      if (showMap)
-        div(classes: 'c-card map', [
-          h3([.text('Cómo llegar')]),
-          div(classes: 'c-map', [
-            RawText(materialIcon(mdMapOutlined, size: 64)),
-          ]),
-          if (mapHref != null)
-            a(classes: 'c-map-link', href: mapHref, [
-              RawText(materialIcon(mdArrowOutward, size: 18)),
-              .text('Abrir mapa'),
-            ]),
-        ]),
-    ];
-    return section(classes: 'contact-blk', [
-      div(classes: 'contact-in', [
-        h2(
-          classes: 'contact-t',
-          attributes: writtenText(
-            context,
-            const ['title'],
-            data['titleFormatting'],
-            heading: true,
-            weight: 600,
-            fontSize: 40,
-            lineHeight: 1.12,
-            responsiveSize: true,
-          ),
-          [formattedWords(context, title, data['titleFormatting'])],
-        ),
-        if (subtitle.isNotEmpty)
-          p(
-            classes: 'contact-s',
-            attributes: writtenText(
-              context,
-              const ['subtitle'],
-              data['subtitleFormatting'],
-              weight: 400,
-              fontSize: 17,
-              lineHeight: 1.45,
-            ),
-            [formattedWords(context, subtitle, data['subtitleFormatting'])],
-          ),
-        if (cards.isNotEmpty)
-          div(
-            classes: 'contact-cards',
-            attributes: {'data-count': '${cards.length}'},
-            cards,
-          ),
-      ]),
-    ]);
-  }
-
-  Component _detail(String icon, String label, String value, String? href) {
-    return div(classes: 'c-detail', [
-      RawText(materialIcon(icon, size: 22)),
-      div([
-        p(classes: 'c-label', [.text(label)]),
-        if (href == null)
-          p(classes: 'c-value', [.text(value)])
-        else
-          p(classes: 'c-value', [
-            a(href: href, [.text(value)]),
-          ]),
-      ]),
-    ]);
-  }
-
-  static String _digits(String phone) =>
-      phone.replaceAll(RegExp(r'[^\d+]'), '');
 }
 
 const _content = HtmlEscape(HtmlEscapeMode.element);

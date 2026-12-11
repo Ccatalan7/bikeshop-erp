@@ -107,7 +107,7 @@ class EditableBlockRenderer {
     void Function(String route)? onNavigate,
     bool isVisible = true,
     String? tenantId,
-    Widget? contentOverride,
+    @visibleForTesting Widget? contentOverride,
   }) {
     headingFont = WebsiteFontRegistry.resolveOptionalHeadingFont(headingFont);
     bodyFont = WebsiteFontRegistry.resolveOptionalBodyFont(bodyFont);
@@ -157,10 +157,7 @@ class _EditableBlockWrapper extends StatefulWidget {
   final bool isVisible;
   final String? tenantId;
 
-  /// Shared adapted content that MUST be the block's content subtree in Edit
-  /// (identical tree/keys to Preview/Public, e.g. the static-policy adapted
-  /// composition). Editor chrome still wraps it; only the inner content
-  /// build is overridden so the three modes share one semantics.
+  /// What a test puts inside the chrome instead of the block's own content.
   final Widget? contentOverride;
 
   const _EditableBlockWrapper({
@@ -634,9 +631,6 @@ class _EditableBlockWrapperState extends State<_EditableBlockWrapper> {
   }
 
   Widget _buildEditableBlock(BuildContext context) {
-    // A shared adapted-content override (contentAdapter surface such as the
-    // static-policy composition) IS the canonical content tree in every
-    // mode; Edit adds only the surrounding chrome.
     if (widget.contentOverride != null) return widget.contentOverride!;
     for (final type in WebsiteBlockType.values) {
       if (type.name.toLowerCase() == widget.blockType.trim().toLowerCase() &&

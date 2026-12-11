@@ -171,7 +171,6 @@ void main() {
       'lib/public_store/pages/public_home_page.dart',
       'lib/public_store/pages/static_policy_page.dart',
       'lib/public_store/pages/dynamic_website_page.dart',
-      'lib/public_store/pages/contact_page.dart',
     ];
 
     for (final path in consumers) {

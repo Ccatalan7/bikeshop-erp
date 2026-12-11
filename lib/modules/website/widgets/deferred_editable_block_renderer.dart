@@ -34,7 +34,6 @@ class DeferredEditableBlockRenderer {
     void Function(String route)? onNavigate,
     bool isVisible = true,
     String? tenantId,
-    Widget? contentOverride,
   }) {
     // If the type is not recognized, loading the editor library is pointless.
     final normalised = blockType.trim().toLowerCase();
@@ -61,7 +60,6 @@ class DeferredEditableBlockRenderer {
         onNavigate: onNavigate,
         isVisible: isVisible,
         tenantId: tenantId,
-        contentOverride: contentOverride,
       );
     }
 
@@ -107,7 +105,6 @@ class DeferredEditableBlockRenderer {
           onNavigate: onNavigate,
           isVisible: isVisible,
           tenantId: tenantId,
-          contentOverride: contentOverride,
         );
       },
     );

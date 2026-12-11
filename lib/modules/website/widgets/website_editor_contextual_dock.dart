@@ -6,9 +6,9 @@ import '../../../shared/widgets/vb_status_badge.dart';
 import '../models/website_block_registry.dart';
 import '../models/website_block_type.dart';
 import '../models/website_responsive_authoring.dart';
-import '../models/website_catalog_canvas.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../models/website_canvas_manipulation.dart';
+import '../services/website_part_editing.dart';
 import 'website_editor_block_sheet.dart';
 import 'website_editor_undo.dart';
 
@@ -144,12 +144,12 @@ class WebsiteEditorContextualDock extends StatelessWidget {
     // had no dock, and therefore no `Editar`, on the contextual host: its id
     // is reserved chrome, so the lookup was always -1 and the dock vanished.
     final chrome = provider.selectedChromeTarget;
-    // A catalog page's section is selected like the header: it names itself
-    // and has a fixed place in its page.
-    final catalogLabel = catalogSectionLabelFor(provider, selectedId);
+    // A part of a page that is not a block is selected like the header: it
+    // names itself and has a fixed place in its page.
+    final partLabel = partLabelFor(provider, selectedId);
     final blocks = provider.blocks;
     final index = blocks.indexWhere((block) => block['id'] == selectedId);
-    if (chrome == null && catalogLabel == null && index == -1) {
+    if (chrome == null && partLabel == null && index == -1) {
       return const SizedBox.shrink();
     }
 
@@ -192,7 +192,7 @@ class WebsiteEditorContextualDock extends StatelessWidget {
                   blockId: selectedId,
                   block: block,
                   chrome: chrome,
-                  catalogLabel: catalogLabel,
+                  partLabel: partLabel,
                 ),
                 _ActionRow(
                   provider: provider,
@@ -201,7 +201,7 @@ class WebsiteEditorContextualDock extends StatelessWidget {
                   isLast: index == blocks.length - 1,
                   isVisible: isVisible,
                   chrome: chrome,
-                  catalogLabel: catalogLabel,
+                  partLabel: partLabel,
                 ),
               ],
             ),
@@ -252,21 +252,18 @@ class WebsiteEditorContextualDock extends StatelessWidget {
     };
   }
 
-  /// What a catalog page's selected section is called («Portada»), or null
-  /// when the selection is not one.
-  static String? catalogSectionLabelFor(
+  /// What the selected part of a page that is not a block is called
+  /// («Portada», «Título de la página»), or null when the selection is not
+  /// one.
+  static String? partLabelFor(
     WebsiteEditModeProvider provider,
     String? selectionId,
-  ) {
-    final target = WebsiteCatalogSectionTarget.parse(selectionId);
-    if (target == null || !provider.isCatalogSectionAvailable(target)) {
-      return null;
-    }
-    final canvas = provider.catalogCanvas;
-    return target.labelFor(
-      noun: canvas?.ownerId == target.ownerId ? canvas!.noun : 'servicios',
-    );
-  }
+  ) =>
+      switch (WebsitePartEditing.of(provider, selectionId)) {
+        // The site's own name themselves (`WebsiteEditorChromeTarget`).
+        null || WebsiteSitePartEditing() => null,
+        final part => part.label,
+      };
 
   /// What the dock and the sheet call the current selection.
   ///
@@ -299,18 +296,18 @@ class _IdentityRow extends StatelessWidget {
     required this.blockId,
     required this.block,
     required this.chrome,
-    required this.catalogLabel,
+    required this.partLabel,
   });
 
   final WebsiteEditModeProvider provider;
   final String blockId;
   final Map<String, dynamic> block;
   final WebsiteEditorChromeTarget? chrome;
-  final String? catalogLabel;
+  final String? partLabel;
 
   @override
   Widget build(BuildContext context) {
-    var identity = catalogLabel ??
+    var identity = partLabel ??
         WebsiteEditorContextualDock.identityLabelForSelection(
           chrome: chrome,
           block: block,
@@ -340,7 +337,7 @@ class _IdentityRow extends StatelessWidget {
     }
     final scope = layerTarget != null && effectiveCanvasViewport == null
         ? 'Preparando el lienzo'
-        : catalogLabel != null
+        : partLabel != null
             // A catalog page's presentation has no per-viewport value.
             ? 'Escribe en: común'
             : WebsiteEditorContextualDock.scopeLabelForSelection(
@@ -383,7 +380,7 @@ class _ActionRow extends StatelessWidget {
     required this.isLast,
     required this.isVisible,
     required this.chrome,
-    required this.catalogLabel,
+    required this.partLabel,
   });
 
   final WebsiteEditModeProvider provider;
@@ -392,7 +389,7 @@ class _ActionRow extends StatelessWidget {
   final bool isLast;
   final bool isVisible;
   final WebsiteEditorChromeTarget? chrome;
-  final String? catalogLabel;
+  final String? partLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -405,8 +402,8 @@ class _ActionRow extends StatelessWidget {
     // than it does.
     final chromeReason = chrome != null
         ? '${chrome!.label} es del sitio, no de esta página.'
-        : catalogLabel != null
-            ? '$catalogLabel tiene un lugar fijo en esta página.'
+        : partLabel != null
+            ? '$partLabel tiene un lugar fijo en esta página.'
             : null;
     final isChrome = chromeReason != null;
     // A Canvas layer is selected when the block owns one and the operator

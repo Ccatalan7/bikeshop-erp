@@ -30,12 +30,6 @@ typedef WebsitePageSpacingChanged = void Function(
   double spacing,
 );
 
-typedef WebsitePageBlockContentAdapter = Widget Function(
-  BuildContext context,
-  WebsitePageCompositionBlock block,
-  Widget sharedContent,
-);
-
 /// The only page-level content composer for Website Builder blocks.
 ///
 /// [WebsitePageComposition] owns visibility, ordering and geometry. This
@@ -61,7 +55,6 @@ class PageComposition extends StatelessWidget {
     this.isNavigationEligible,
     this.onAddBlock,
     this.onSpacingChanged,
-    this.contentAdapter,
     this.emptyState,
     this.visibleBlockLimit,
   });
@@ -82,7 +75,6 @@ class PageComposition extends StatelessWidget {
   final bool Function(String href)? isNavigationEligible;
   final WebsitePageAddBlock? onAddBlock;
   final WebsitePageSpacingChanged? onSpacingChanged;
-  final WebsitePageBlockContentAdapter? contentAdapter;
   final Widget? emptyState;
   final int? visibleBlockLimit;
 
@@ -413,36 +405,6 @@ class PageComposition extends StatelessWidget {
 
     Widget content;
     if (_isEditMode) {
-      // Edit -> Preview -> Public parity: when a page-level contentAdapter
-      // exists (static policies), Edit renders the SAME adapted shared
-      // content as the other two modes and only layers editor chrome around
-      // it. Non-adapted blocks keep the converged shared path.
-      Widget? adaptedOverride;
-      final adapter = contentAdapter;
-      if (adapter != null) {
-        final sharedContent = WebsiteBlockRenderer.build(
-          context: context,
-          blockType: block.blockType,
-          data: data,
-          effectiveViewport: viewport,
-          primaryColor: primaryColor,
-          accentColor: accentColor,
-          featuredProducts: block.blockType.toLowerCase() == 'products'
-              ? featuredProducts
-              : null,
-          featuredProductsReady: featuredProductsReady,
-          previewMode: true,
-          headingFont: headingFont,
-          bodyFont: bodyFont,
-          headingSize: headingSize,
-          bodySize: bodySize,
-          onNavigate: onNavigate,
-          isNavigationEligible: isNavigationEligible,
-          tenantId: tenantId,
-        );
-        final adapted = adapter.call(context, block, sharedContent);
-        if (!identical(adapted, sharedContent)) adaptedOverride = adapted;
-      }
       content = DeferredEditableBlockRenderer.build(
         context: context,
         blockId: block.id,
@@ -461,10 +423,9 @@ class PageComposition extends StatelessWidget {
         onNavigate: onNavigate,
         isVisible: block.isGloballyVisible,
         tenantId: tenantId,
-        contentOverride: adaptedOverride,
       );
     } else {
-      final sharedContent = WebsiteBlockRenderer.build(
+      content = WebsiteBlockRenderer.build(
         context: context,
         blockType: block.blockType,
         data: data,
@@ -484,8 +445,6 @@ class PageComposition extends StatelessWidget {
         isNavigationEligible: isNavigationEligible,
         tenantId: tenantId,
       );
-      content =
-          contentAdapter?.call(context, block, sharedContent) ?? sharedContent;
     }
 
     final exactHeight = block.geometry.exactHeight;

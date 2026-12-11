@@ -116,6 +116,21 @@ class _SectionsOutline extends StatelessWidget {
             ),
           ),
         ),
+        if (WebsitePartEditing.of(provider, provider.pageHeading?.selectionId)
+            case final heading?)
+          SliverPadding(
+            padding: gutter,
+            sliver: SliverToBoxAdapter(
+              child: _SectionRow(
+                key: ValueKey('website-sections-row-${heading.selectionId}'),
+                icon: Icons.title_rounded,
+                label: heading.label,
+                subtitle: heading.wordsOf(WebsitePartText.pageTitle),
+                selected: selected == heading.selectionId,
+                onTap: () => provider.selectBlock(heading.selectionId),
+              ),
+            ),
+          ),
         if (catalog != null)
           SliverPadding(
             padding: gutter,
@@ -140,14 +155,9 @@ class _SectionsOutline extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
             sliver: SliverToBoxAdapter(
               child: Text(
-                blocks != null
-                    ? 'La página está vacía. Agrega su primera sección.'
-                    : 'Esta página la arma la tienda con sus datos: no tiene '
-                        'secciones propias. Aquí se editan el encabezado y el '
-                        'pie de página.',
+                'Sin secciones',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
-                  height: 1.4,
                 ),
               ),
             ),

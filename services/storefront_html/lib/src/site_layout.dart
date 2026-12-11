@@ -5,6 +5,8 @@ import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_page_models.dart';
 import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
 import 'package:vinabike_public_core/modules/website/models/website_site_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_texts.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/header_menu_help.dart';
 import 'package:vinabike_public_core/public_store/models/public_business_hours.dart';
@@ -20,6 +22,7 @@ import 'package:vinabike_public_core/shared/models/public_product_visibility_pol
 import 'block_measures.dart';
 import 'material_icons.dart';
 import 'mega_menu_view.dart';
+import 'part_text.dart';
 import 'phone_menu_view.dart';
 import 'search_overlay_view.dart';
 import 'shared_files.dart';
@@ -204,6 +207,9 @@ Component sitePage({
   /// Flutter's pages that scroll on their own (`_buildPageNoScroll`: the
   /// customer portal) show no store footer.
   bool showFooter = true,
+
+  /// What the page's content carries for all of it ([PageHeading.style]).
+  String? contentStyle,
 }) {
   final s = context.shell;
   final roles = WebsiteThemeRoles.resolve(s.setting);
@@ -381,7 +387,7 @@ Component sitePage({
         ),
         api: context.searchOrigin,
       ),
-      main_(id: 'contenido', content),
+      main_(id: 'contenido', attributes: {'style': ?contentStyle}, content),
       if (showFooter) SiteFooter(context),
       ...afterFooter,
       a(
@@ -447,16 +453,22 @@ Map<String, dynamic> _businessNode(PageContext context) {
 /// The desktop menu only while it fits (2026-11-21). From 1080 px the bar
 /// shows the whole menu; when the menu and the 24 px between its last entry
 /// and the tools are longer than the room the logo and the tools leave
-/// (eight entries need ~1310 px), the page is marked
-/// `menu-compact` and the bar turns compact, as on a phone, instead of the
-/// menu running under the search and the cart. Measured while the page is
-/// parsed, again when the fonts arrive and on every resize; without scripts
-/// the bar stays as it was.
+/// (eight entries need ~1310 px), its entries come closer, down to 10 px
+/// between them (`--hd-fit`, 2026-12-10: the menu fits the bar it is in, so
+/// a 1280 px laptop keeps it). Only when that is not enough, the page is
+/// marked `menu-compact` and the bar turns compact, as on a phone, instead
+/// of the menu running under the search and the cart. Measured while the
+/// page is parsed, again when the fonts arrive and on every resize; without
+/// scripts the bar stays as it was.
 const _menuFitScript =
     '(function(h){var r=document.documentElement,n=h.querySelector("nav.menu"),'
     'u=n&&n.querySelector(":scope>ul");if(!u)return;function f(){'
-    'r.classList.remove("menu-compact");if(innerWidth>=1080&&'
-    'u.scrollWidth+24>n.clientWidth)r.classList.add("menu-compact")}'
+    'var s=r.style,o,g;r.classList.remove("menu-compact");'
+    's.removeProperty("--hd-fit");if(innerWidth<1080)return;'
+    'o=u.scrollWidth+24-n.clientWidth;if(o<=0)return;'
+    'g=parseFloat(getComputedStyle(u).columnGap)-o/(u.children.length-1||1);'
+    'if(g>=10)s.setProperty("--hd-fit",g+"px");'
+    'else r.classList.add("menu-compact")}'
     'f();addEventListener("resize",f);addEventListener("vb-patched",f);'
     'document.fonts&&document.fonts.ready.then(f)})'
     '(document.currentScript.parentNode)';
@@ -465,6 +477,46 @@ const _overlayHeaderScript =
     '(function(h){function f(){h.classList.toggle("clear",scrollY<=50)}'
     'f();addEventListener("scroll",f,{passive:true})})'
     '(document.currentScript.parentNode)';
+
+/// The texts of the site's header, or of its footer, with the letters a
+/// person gave them in the editor; in its draft, each is written where it
+/// is.
+class _SiteTexts {
+  _SiteTexts(PageContext page, WebsiteSitePart part)
+    : _shell = page.shell,
+      _texts = PartTexts(page, websiteSiteLetters(part, page.shell.setting));
+
+  final StorefrontShell _shell;
+  final PartTexts _texts;
+
+  /// The words of the site's setting [key], or its design's.
+  String setting(String key) => _shell.setting(key, websiteSiteTexts[key]!);
+
+  /// The attributes of the element that draws [text], of design [fontSize]
+  /// at [weight]; its words are kept at [place].
+  Map<String, String> of(
+    WebsitePartText text,
+    WebsiteSiteTextPlace place, {
+    int weight = 400,
+    required double fontSize,
+    double lineHeight = 1.5,
+    bool heading = false,
+  }) => _texts.of(
+    text,
+    weight: weight,
+    fontSize: fontSize,
+    lineHeight: lineHeight,
+    heading: heading,
+    place: place,
+  );
+
+  /// The [words] inside what draws them (a link, a button), whose
+  /// attributes ([of]) are [attributes].
+  static Component line(Map<String, String> attributes, String words) =>
+      attributes.isEmpty
+      ? Component.text(words)
+      : span(attributes: attributes, [.text(words)]);
+}
 
 class SiteHeader extends StatelessComponent {
   const SiteHeader(
@@ -507,6 +559,21 @@ class SiteHeader extends StatelessComponent {
       whatsappDigits: s.whatsappDigits,
       storeName: s.storeName,
     );
+    final texts = _SiteTexts(page, WebsiteSitePart.header);
+    final letter = websiteSiteMeasure(
+      WebsiteSitePart.header,
+      'header_letter',
+      s.setting,
+    );
+    Component entry(WebsiteNavigation item) => _SiteTexts.line(
+      texts.of(
+        WebsitePartText.menuLink,
+        WebsiteSiteTextPlace.menu(item.id),
+        weight: 500,
+        fontSize: letter,
+      ),
+      item.label,
+    );
     return header(
       classes: [
         'top',
@@ -515,7 +582,18 @@ class SiteHeader extends StatelessComponent {
       ].join(' '),
       attributes: page.pick('header', 'Encabezado'),
       [
-        if (banner.isNotEmpty) p(classes: 'banner', [.text(banner)]),
+        if (banner.isNotEmpty)
+          p(
+            classes: 'banner',
+            attributes: texts.of(
+              WebsitePartText.topBanner,
+              const WebsiteSiteTextPlace.setting('top_banner_text'),
+              weight: 600,
+              fontSize: 13,
+              lineHeight: 1.3,
+            ),
+            [.text(banner)],
+          ),
         // Without JavaScript a checkbox opens the phone menu (a sheet from the
         // bottom, as Flutter's); it comes before the sheet for `~`.
         Component.element(
@@ -542,7 +620,7 @@ class SiteHeader extends StatelessComponent {
             classes: 'menu',
             attributes: {'aria-label': 'Principal'},
             [
-              ul([for (final item in items) ?_menuItem(item)]),
+              ul([for (final item in items) ?_menuItem(item, entry(item))]),
             ],
           ),
           div(classes: 'tools', [
@@ -573,7 +651,16 @@ class SiteHeader extends StatelessComponent {
             ),
             a(classes: 'login', href: '/cuenta/login', [
               RawText(materialIcon(mdPersonOutline)),
-              .text('Iniciar sesión'),
+              _SiteTexts.line(
+                texts.of(
+                  WebsitePartText.loginLabel,
+                  const WebsiteSiteTextPlace.setting('header_login_label'),
+                  weight: 600,
+                  fontSize: 13,
+                  lineHeight: 18 / 13,
+                ),
+                texts.setting('header_login_label'),
+              ),
             ]),
             _accountMenu(),
             Component.element(
@@ -690,9 +777,9 @@ class SiteHeader extends StatelessComponent {
 
   /// A desktop item: its link, or the wide panel or compact list of its
   /// children (`headerMenuItem`).
-  Component? _menuItem(WebsiteNavigation item) {
+  Component? _menuItem(WebsiteNavigation item, Component name) {
     if (item.children.any((c) => c.isVisible && c.showOnDesktop)) {
-      return headerMenuItem(page.shell, item);
+      return headerMenuItem(page.shell, item, name: name);
     }
     final href = page.shell.hrefFor(item);
     if (href == null) return null;
@@ -700,7 +787,7 @@ class SiteHeader extends StatelessComponent {
       a(
         href: href,
         attributes: {if (_current(href)) 'aria-current': 'page'},
-        [.text(item.label)],
+        [name],
       ),
     ]);
   }
@@ -825,37 +912,90 @@ class SiteFooter extends StatelessComponent {
               ),
         ]);
     final hasContact = _hasContact(s);
-    Component contactList() => ul(classes: 'contact', [
+    final texts = _SiteTexts(page, WebsiteSitePart.footer);
+    double size(String key) =>
+        websiteSiteMeasure(WebsiteSitePart.footer, key, s.setting);
+    final wide = size('footer_letter');
+    final narrow = size('footer_letter_narrow');
+    Component contactLine(String key, String words, double letter) =>
+        _SiteTexts.line(
+          texts.of(
+            WebsitePartText.footContact,
+            WebsiteSiteTextPlace.setting(key),
+            fontSize: letter,
+          ),
+          words,
+        );
+    Component contactList(double letter) => ul(classes: 'contact', [
       if (address.isNotEmpty)
         li([
           RawText(materialIcon(mdLocationOnOutlined, size: 20)),
-          span([.text(address)]),
+          span([contactLine('contact_address', address, letter)]),
         ]),
       if (phone.isNotEmpty)
         li([
           RawText(materialIcon(mdPhoneOutlined, size: 20)),
-          a(href: 'tel:${phone.replaceAll(' ', '')}', [.text(phone)]),
+          a(href: 'tel:${phone.replaceAll(' ', '')}', [
+            contactLine('contact_phone', phone, letter),
+          ]),
         ]),
       if (email.isNotEmpty)
         li(classes: 'mail', [
           RawText(materialIcon(mdEmailOutlined, size: 20)),
-          a(href: 'mailto:$email', [.text(email)]),
+          a(href: 'mailto:$email', [
+            contactLine('contact_email', email, letter),
+          ]),
         ]),
     ]);
-    final legal = p(classes: 'legal', [
-      .text(
-        '© ${DateTime.now().year}${s.storeName.isNotEmpty ? ' ${s.storeName}' : ''}. '
-        'Todos los derechos reservados.',
+    Component link(WebsiteNavigation link, double letter) => _SiteTexts.line(
+      texts.of(
+        WebsitePartText.footLink,
+        WebsiteSiteTextPlace.menu(link.id),
+        fontSize: letter,
       ),
+      link.label,
+    );
+    // The columns' titles: an entry of the menu each, and one of the
+    // site's.
+    Map<String, String> title(WebsiteSiteTextPlace? place, double letter) =>
+        place == null
+        ? const {}
+        : texts.of(
+            WebsitePartText.footTitle,
+            place,
+            fontSize: letter,
+            heading: true,
+          );
+    const contactPlace = WebsiteSiteTextPlace.setting('footer_contact_title');
+    final contactTitle = texts.setting('footer_contact_title');
+    final legal = p(
+      classes: 'legal',
+      attributes: texts.of(
+        WebsitePartText.footLegal,
+        const WebsiteSiteTextPlace.setting('footer_legal'),
+        fontSize: 14,
+      ),
+      [
+        .text(
+          websiteFooterLegal(
+            texts.setting('footer_legal'),
+            year: DateTime.now().year,
+            store: s.storeName,
+          ),
+        ),
+      ],
+    );
+    Component collapsible(
+      String words,
+      WebsiteSiteTextPlace? place,
+      Component body,
+    ) => details(classes: 'foot-sec', [
+      summary([
+        span(attributes: title(place, narrow - 2), [.text(words)]),
+        RawText(materialIcon(mdExpandMore)),
+      ]),
+      body,
     ]);
-    Component collapsible(String title, Component body) =>
-        details(classes: 'foot-sec', [
-          summary([
-            span([.text(title.toUpperCase())]),
-            RawText(materialIcon(mdExpandMore)),
-          ]),
-          body,
-        ]);
     final mobileColumns = _footerFor(s, desktop: false);
 
     // Flutter draws one footer from 800 px up and another below; so does
@@ -869,32 +1009,48 @@ class SiteFooter extends StatelessComponent {
             div(classes: 'foot-brand', [
               logoLink(60),
               if (s.storeDescription.isNotEmpty)
-                p(classes: 'foot-about', [.text(s.storeDescription)]),
+                p(
+                  classes: 'foot-about',
+                  attributes: texts.of(
+                    WebsitePartText.footAbout,
+                    const WebsiteSiteTextPlace.setting('store_description'),
+                    fontSize: wide + 2,
+                  ),
+                  [.text(s.storeDescription)],
+                ),
               socialLinks(round: false),
             ]),
             for (final column in _footerFor(s, desktop: true))
               div(classes: 'foot-col', [
-                p(classes: 'foot-title', [.text(column.title)]),
+                p(
+                  classes: 'foot-title',
+                  attributes: title(column.place, wide + 2),
+                  [.text(column.title)],
+                ),
                 ul([
-                  for (final link in column.links)
+                  for (final entry in column.links)
                     li([
                       // Bold for the page being read, as Flutter's desktop
                       // footer (`matchedLocation == href`).
                       a(
-                        href: s.hrefFor(link)!,
+                        href: s.hrefFor(entry)!,
                         attributes: {
-                          if (s.hrefFor(link) == page.path)
+                          if (s.hrefFor(entry) == page.path)
                             'aria-current': 'page',
                         },
-                        [.text(link.label)],
+                        [link(entry, wide)],
                       ),
                     ]),
                 ]),
               ]),
             if (hasContact)
               div(classes: 'foot-col', [
-                p(classes: 'foot-title', [.text('Contacto')]),
-                contactList(),
+                p(
+                  classes: 'foot-title',
+                  attributes: title(contactPlace, wide + 2),
+                  [.text(contactTitle)],
+                ),
+                contactList(wide),
               ]),
           ]),
           if (s.footerPaymentMethods && s.paymentClaims.isNotEmpty)
@@ -905,7 +1061,15 @@ class SiteFooter extends StatelessComponent {
                 'aria-label': 'Medios de pago aceptados',
               },
               [
-                p([.text('Medios de Pago')]),
+                p(
+                  attributes: texts.of(
+                    WebsitePartText.footPayments,
+                    const WebsiteSiteTextPlace.setting('footer_payments_title'),
+                    fontSize: 11,
+                    lineHeight: 16 / 11,
+                  ),
+                  [.text(texts.setting('footer_payments_title'))],
+                ),
                 ul([
                   for (final code in s.paymentClaims) li([_paymentBadge(code)]),
                 ]),
@@ -919,21 +1083,29 @@ class SiteFooter extends StatelessComponent {
           for (final column in mobileColumns) ...[
             collapsible(
               column.title,
+              column.place,
               ul([
-                for (final link in column.links)
+                for (final entry in column.links)
                   li([
-                    a(href: s.hrefFor(link)!, [.text(link.label)]),
+                    a(href: s.hrefFor(entry)!, [link(entry, narrow)]),
                   ]),
               ]),
             ),
             hr(classes: 'foot-rule'),
           ],
           if (hasContact) ...[
-            collapsible('Contacto', contactList()),
+            collapsible(contactTitle, contactPlace, contactList(narrow)),
             hr(classes: 'foot-rule'),
           ],
           if (socials.any((entry) => entry.$2 != null)) ...[
-            p(classes: 'follow', [.text('¡SÍGUENOS!')]),
+            p(
+              classes: 'follow',
+              attributes: title(
+                const WebsiteSiteTextPlace.setting('footer_follow_title'),
+                14,
+              ),
+              [.text(texts.setting('footer_follow_title'))],
+            ),
             socialLinks(round: true),
           ],
           legal,
@@ -1064,7 +1236,11 @@ class SiteFooter extends StatelessComponent {
       for (final root in roots)
         if (descendants(shell.childrenOf(root)) case final links
             when links.isNotEmpty)
-          _FooterColumn(root.label, links),
+          _FooterColumn(
+            root.label,
+            links,
+            place: WebsiteSiteTextPlace.menu(root.id),
+          ),
     ];
     if (sections.isNotEmpty) return sections;
     final flat = [
@@ -1076,9 +1252,12 @@ class SiteFooter extends StatelessComponent {
 }
 
 class _FooterColumn {
-  const _FooterColumn(this.title, this.links);
+  const _FooterColumn(this.title, this.links, {this.place});
   final String title;
   final List<WebsiteNavigation> links;
+
+  /// Where its title is kept; `null` for one the menu does not have.
+  final WebsiteSiteTextPlace? place;
 }
 
 /// The page shown when the editor unpublished the site, as Flutter shows it.

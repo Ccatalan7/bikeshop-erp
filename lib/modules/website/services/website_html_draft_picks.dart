@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_button_look.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_texts.dart';
 
 import 'website_html_draft_picks_stub.dart'
     if (dart.library.js_interop) 'website_html_draft_picks_web.dart';
@@ -1331,8 +1332,9 @@ class WebsiteHtmlDraftTextField {
   });
 
   /// `title`, `subtitle,description`, `question@items#2`: field keys, then
-  /// `@` the list's keys and `#` the item's position. Anything else is not a
-  /// field (`null`).
+  /// `@` the list's keys and `#` the item's position; or, of the site's
+  /// header and footer, where it is kept (`footLink@menu#…`). Anything else
+  /// is not a field (`null`).
   static WebsiteHtmlDraftTextField? parse(String spec) {
     if (spec.length > 200) return null;
     final key = RegExp(r'^[A-Za-z][A-Za-z0-9_]*$');
@@ -1344,6 +1346,13 @@ class WebsiteHtmlDraftTextField {
     final at = spec.indexOf('@');
     if (at < 0) {
       final keys = names(spec);
+      return keys == null
+          ? null
+          : WebsiteHtmlDraftTextField(spec: spec, keys: keys);
+    }
+    // One of the header's or the footer's, with where it is kept.
+    if (WebsiteSiteTextPlace.of(spec) != null) {
+      final keys = names(spec.substring(0, at));
       return keys == null
           ? null
           : WebsiteHtmlDraftTextField(spec: spec, keys: keys);

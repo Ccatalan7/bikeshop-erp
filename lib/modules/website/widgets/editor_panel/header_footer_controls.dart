@@ -150,6 +150,27 @@ class _SiteOptions extends StatelessWidget {
       );
 }
 
+/// The letters of the texts of the header or of the footer that share a
+/// name («los enlaces»).
+class _SiteLetters extends StatelessWidget {
+  const _SiteLetters({
+    required this.site,
+    required this.text,
+    required this.label,
+  });
+
+  final WebsiteSitePartEditing site;
+  final WebsitePartText text;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => _PartTextField(
+        texts: site,
+        text: text,
+        field: _EditorFieldLabel(label: label),
+      );
+}
+
 /// Opens what keeps something of the site outside this panel.
 class _SiteLink extends StatelessWidget {
   const _SiteLink({
@@ -276,6 +297,7 @@ class _HeaderBlockControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final banner = _on(context, 'header_show_top_banner', unset: false);
     final help = _on(context, HeaderMenuHelp.showKey, unset: true);
+    final site = WebsiteSitePartEditing(provider, WebsiteSitePart.header);
     return _SitePartPanel(
       icon: Icons.web_asset_rounded,
       title: 'Encabezado',
@@ -348,7 +370,12 @@ class _HeaderBlockControls extends StatelessWidget {
               value: banner,
               onChanged: (on) => _set('header_show_top_banner', '$on'),
             ),
-            if (banner) _text(context, 'top_banner_text', 'Texto'),
+            if (banner)
+              _PartTextField(
+                texts: site,
+                text: WebsitePartText.topBanner,
+                field: _text(context, 'top_banner_text', 'Texto'),
+              ),
           ],
         ),
         _PanelGroup(
@@ -393,6 +420,21 @@ class _HeaderBlockControls extends StatelessWidget {
               label: 'Menú del sitio',
               onTap: () => WebsiteWorkspaceScope.maybeOf(context)?.open(
                 WebsiteWorkspacePanel.navigation,
+              ),
+            ),
+            _SiteLetters(
+              site: site,
+              text: WebsitePartText.menuLink,
+              label: 'Letra de los enlaces',
+            ),
+            _PartTextField(
+              texts: site,
+              text: WebsitePartText.loginLabel,
+              field: _text(
+                context,
+                'header_login_label',
+                'Entrada a la cuenta',
+                hint: websiteSiteTexts['header_login_label'],
               ),
             ),
           ],
@@ -1680,6 +1722,9 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
   Widget build(BuildContext context) {
     final websiteService = context.watch<WebsiteService>();
     final footerNavItems = websiteService.footerNavigation;
+    final site =
+        WebsiteSitePartEditing(widget.provider, WebsiteSitePart.footer);
+    final legal = site.at(const WebsiteSiteTextPlace.setting('footer_legal'));
 
     return _SitePartPanel(
       icon: Icons.call_to_action_outlined,
@@ -1892,20 +1937,70 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                 ),
               ],
             ),
+            _SiteLetters(
+              site: site,
+              text: WebsitePartText.footTitle,
+              label: 'Letra de los títulos',
+            ),
+            _SiteLetters(
+              site: site,
+              text: WebsitePartText.footLink,
+              label: 'Letra de los enlaces',
+            ),
           ],
         ),
         _PanelGroup(
           title: 'Textos',
           children: [
-            _text('store_description', 'Bajo el logo', maxLines: 3),
+            _PartTextField(
+              texts: site,
+              text: WebsitePartText.footAbout,
+              field: _text('store_description', 'Bajo el logo', maxLines: 3),
+            ),
+            _PartTextField(
+              texts: site,
+              text: WebsitePartText.footLegal,
+              field: _EditorTextField(
+                key: const ValueKey<String>('website-footer-footer_legal'),
+                label: 'Última línea',
+                value: legal.wordsOf(WebsitePartText.footLegal),
+                hint: websiteFooterLegal(
+                  websiteSiteTexts['footer_legal']!,
+                  year: DateTime.now().year,
+                  store: _value('store_name'),
+                ),
+                onChanged: (words) =>
+                    legal.write(WebsitePartText.footLegal, words: words),
+              ),
+            ),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Contacto',
+          children: [
+            _text(
+              'footer_contact_title',
+              'Título',
+              hint: websiteSiteTexts['footer_contact_title'],
+            ),
             _text('contact_address', 'Dirección'),
             _text('contact_phone', 'Teléfono'),
             _text('contact_email', 'Correo'),
+            _SiteLetters(
+              site: site,
+              text: WebsitePartText.footContact,
+              label: 'Letra del contacto',
+            ),
           ],
         ),
         _PanelGroup(
           title: 'Redes',
           children: [
+            _text(
+              'footer_follow_title',
+              'Título · teléfono',
+              hint: websiteSiteTexts['footer_follow_title'],
+            ),
             _text('whatsapp', 'WhatsApp', hint: '+56912345678'),
             _text('instagram', 'Instagram', hint: '@vinabike'),
             _text('facebook', 'Facebook', hint: 'vinabike'),
@@ -1927,6 +2022,18 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                 kFooterPaymentMethodsSettingKey: '$on',
               }),
             ),
+            if (footerShowsPaymentMethods(
+              _value(kFooterPaymentMethodsSettingKey, 'true'),
+            ))
+              _PartTextField(
+                texts: site,
+                text: WebsitePartText.footPayments,
+                field: _text(
+                  'footer_payments_title',
+                  'Título',
+                  hint: websiteSiteTexts['footer_payments_title'],
+                ),
+              ),
           ],
         ),
       ],

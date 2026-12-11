@@ -213,7 +213,7 @@ void main() {
     for (final (type, data, visibleLabel, next)
         in <(String, Map<String, dynamic>, String, String)>[
       ('pricing', pricingData(), 'Planes', 'Mantención Básica'),
-      ('contact', contactData(), 'Subtítulo', 'OPCIONES'),
+      ('contact', contactData(), 'Subtítulo', 'FORMULARIO'),
       (
         'footer',
         footerData(),
@@ -383,7 +383,6 @@ void main() {
                 viewport,
               ),
               primaryColor: Colors.teal,
-              accentColor: Colors.tealAccent,
             ),
           ),
         );

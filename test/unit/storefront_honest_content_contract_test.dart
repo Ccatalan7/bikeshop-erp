@@ -15,10 +15,14 @@ import '../support/library_source.dart';
 /// 3. contact data, social accounts, delivery promises, payment badges and the
 ///    product canonical fell back to one specific tenant's real values.
 void main() {
-  final layoutSource = readLibrarySource('lib/public_store/widgets/public_store_layout.dart');
-  final contactSource = File(
-    'lib/public_store/pages/contact_page.dart',
-  ).readAsStringSync();
+  final layoutSource =
+      readLibrarySource('lib/public_store/widgets/public_store_layout.dart');
+  // What says the store's phone, address and mailbox: the contact block, on
+  // the editor's canvas and in the store.
+  final contactSource = [
+    'lib/modules/website/widgets/website_contact_block_content.dart',
+    'services/storefront_html/lib/src/website_contact_view.dart',
+  ].map((path) => File(path).readAsStringSync()).join();
   final productSource = File(
     'lib/public_store/pages/product_detail_page.dart',
   ).readAsStringSync();
@@ -121,15 +125,6 @@ void main() {
       );
       expect(layoutSource, contains('ownerIsPublished: seoOwnerIsPublished'));
     });
-
-    test('the page stays reachable for Preview and Edit', () {
-      expect(contactSource, contains('editProvider.isInEditorContext'));
-      expect(
-        contactSource,
-        contains('if (!isEditorContext &&'),
-      );
-      expect(contactSource, contains('_ContactUnavailable'));
-    });
   });
 
   group('social values normalize from handle or URL', () {
@@ -207,17 +202,9 @@ void main() {
         expect(
           contactSource,
           isNot(contains(fabricated)),
-          reason: 'contact page must not fall back to $fabricated',
+          reason: 'the contact block must not fall back to $fabricated',
         );
       }
-    });
-
-    test('the address row is conditional like phone and email', () {
-      expect(contactSource, contains('if (contactAddress.isNotEmpty)'));
-    });
-
-    test('the mail action is disabled without a mailbox', () {
-      expect(contactSource, contains("contactEmail.trim().isEmpty"));
     });
 
     test('product canonical and JSON-LD never claim another domain', () {

@@ -31,7 +31,8 @@ import 'storefront_handler.dart';
 /// `order_index`), as `website_blocks` keeps them; `settings` the unsaved
 /// `website_settings` values by key; `footer_navigation`, when the footer's
 /// menu has unsaved changes, all of it as drafted (`website_navigation`
-/// rows). The editor's session goes as
+/// rows); `menu_labels`, what the entries of the site's menus renamed on the
+/// page say, by id. The editor's session goes as
 /// `authorization: Bearer <token>`, and only someone who may save the site
 /// gets a page: the server asks `can_edit_tenant_settings` as that person.
 ///
@@ -115,10 +116,12 @@ Future<Response> editorDraftResponse(
       home: draft.home,
       document: draft.slug,
       title: draft.title,
+      words: draft.words,
       template: draft.template,
       blocks: draft.blocks,
       settings: draft.settings,
       footerNavigation: draft.footerNavigation,
+      menuLabels: draft.menuLabels,
     ),
     orderSummaryFonts: fonts,
     draft: true,
@@ -183,6 +186,8 @@ class EditorDraft {
     required this.blocks,
     required this.settings,
     required this.footerNavigation,
+    this.menuLabels = const {},
+    this.words = const {},
     this.template,
     this.preview = false,
     this.saved = '',
@@ -205,6 +210,19 @@ class EditorDraft {
   final String? slug;
   final String title;
 
+  /// What the open page says of itself and is not saved yet
+  /// ([pageWords]).
+  final Map<String, String> words;
+
+  /// What a page says of itself that its draft may change: its title, what
+  /// Google and a link to it show (`website_pages`).
+  static const pageWords = {
+    'title',
+    'meta_title',
+    'meta_description',
+    'og_image_url',
+  };
+
   /// The public path (and query) to draw.
   final Uri path;
   final List<Map<String, dynamic>> blocks;
@@ -212,6 +230,9 @@ class EditorDraft {
 
   /// The footer's menu as drafted, or null when it has no unsaved change.
   final List<Map<String, dynamic>>? footerNavigation;
+
+  /// What the entries of the site's menus renamed on the page say, by id.
+  final Map<String, String> menuLabels;
 
   static final _slug = RegExp(r'^[a-z0-9][a-z0-9-]{0,199}$');
   static final _template = RegExp(r'^[a-z][a-z-]{0,39}$');
@@ -317,10 +338,22 @@ class EditorDraft {
       home: page?['home'] == true,
       slug: slug,
       title: page?['title']?.toString() ?? '',
+      words: {
+        if (page?['words'] case final Map<Object?, Object?> words)
+          for (final MapEntry(:key, :value) in words.entries)
+            if (value is String && pageWords.contains(key))
+              key.toString(): value,
+      },
       template: template,
       path: path,
       blocks: rows,
       footerNavigation: footer,
+      menuLabels: {
+        if (body['menu_labels'] case final Map<Object?, Object?> labels
+            when labels.length <= 500)
+          for (final MapEntry(:key, :value) in labels.entries)
+            if (key is String && value is String) key: value,
+      },
       settings: {
         for (final entry in settings.entries)
           if (entry.value != null)

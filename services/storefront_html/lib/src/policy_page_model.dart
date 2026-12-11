@@ -1,70 +1,24 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
-import 'package:vinabike_public_core/modules/website/models/website_page_composition.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_page_structured_data.dart';
+import 'package:vinabike_public_core/shared/models/product.dart';
 
 import 'block_composition.dart';
+import 'block_product_picks.dart';
+import 'home_page_model.dart';
 import 'public_reads.dart';
+import 'shared_files.dart';
 import 'site_layout.dart';
 import 'website_blocks_view.dart';
 import 'website_page_css.dart';
 
-/// The window widths at which Flutter's policy page changes what it decides
-/// (static_policy_page.dart). Blocks show by the window (640 and 1024, as
-/// every page); their data is read at the width of the column they are drawn
-/// in: the window less 48 below 816, and beside the 240 + 64 side column
-/// from 816 up (`isDesktop` is a frame of at least 768), at most 1120 wide.
-const policyBands = <WidthBand>[
-  WidthBand(
-    index: 0,
-    minWidth: 0,
-    maxWidth: 640,
-    sample: 400,
-    canvasWidth: 352,
-  ),
-  WidthBand(
-    index: 1,
-    minWidth: 640,
-    maxWidth: 688,
-    sample: 660,
-    canvasWidth: 612,
-  ),
-  WidthBand(
-    index: 2,
-    minWidth: 688,
-    maxWidth: 816,
-    sample: 750,
-    canvasWidth: 702,
-  ),
-  WidthBand(
-    index: 3,
-    minWidth: 816,
-    maxWidth: 992,
-    sample: 900,
-    canvasWidth: 548,
-  ),
-  WidthBand(
-    index: 4,
-    minWidth: 992,
-    maxWidth: 1024,
-    sample: 1000,
-    canvasWidth: 648,
-  ),
-  WidthBand(
-    index: 5,
-    minWidth: 1024,
-    maxWidth: null,
-    sample: 1440,
-    canvasWidth: 768,
-  ),
-];
-
-/// One of the store's information pages (`/nosotros`, `/envios`…), read
-/// and decided as Flutter's `StaticPolicyPage` does: the editor page's
-/// blocks, its title and summary beside them, and the navigation to the
-/// other information pages that have something to read.
+/// One of the store's information pages (`/nosotros`, `/envios`…): the
+/// editor page's blocks, drawn as on any page, its title and summary beside
+/// them, and the navigation to the other information pages that have
+/// something to read.
 class PolicyPageModel {
   PolicyPageModel._({
     required this.page,
@@ -76,21 +30,37 @@ class PolicyPageModel {
     required this.navigation,
     required this.blocks,
     required this.theme,
+    required this.products,
+    required this.productLists,
+    required this.prices,
+    required this.thumbnails,
     this.scheduleChange,
   });
 
+  /// The page [slug] among the ones read, published.
+  static Map<String, dynamic>? rowOf(PolicyPagesReads reads, String slug) =>
+      _rowsBySlug(reads)[slug];
+
+  static Map<String, Map<String, dynamic>> _rowsBySlug(
+    PolicyPagesReads reads,
+  ) => {
+    for (final row in reads.pages)
+      if (row is Map && row['slug'] is String)
+        row['slug'] as String: Map<String, dynamic>.from(row),
+  };
+
+  /// [catalog] is what its blocks show of the catalog; null when they show
+  /// nothing of it.
   factory PolicyPageModel.build({
     required PageContext page,
     required String slug,
     required PolicyPagesReads reads,
+    HomePageReads? catalog,
   }) {
     final shell = page.shell;
     final theme = WebsiteThemeRoles.resolve(shell.setting);
-    final rowsBySlug = <String, Map<String, dynamic>>{
-      for (final row in reads.pages)
-        if (row is Map && row['slug'] is String)
-          row['slug'] as String: Map<String, dynamic>.from(row),
-    };
+    final rowsBySlug = _rowsBySlug(reads);
+    final products = pageProducts(shell, catalog?.products ?? const []);
     // Read as the Flutter store reads them on load (`WebsiteService`): the
     // type's defaults under the saved values, legacy keys synchronized.
     List<Map<String, dynamic>> blocksOf(Map<String, dynamic>? row) =>
@@ -114,22 +84,8 @@ class PolicyPageModel {
     final title = configuredTitle.isNotEmpty ? configuredTitle : words.title;
     final available = navigation.contains(slug);
 
-    // The side summary is the page's own words as a visitor can read them
-    // on some screen; Flutter reads the blocks of the current screen, the
-    // same set unless a block is hidden on one of them.
-    final reachable = WebsitePageComposition.projectPubliclyReachableBlocks(
-      rows,
-      now: page.now,
-    ).map((block) => block.sourceBlock).toList(growable: false);
-    final configuredSummary = (row?['meta_description'] ?? '')
-        .toString()
-        .trim();
-    final ownWords = publicPolicyContentSummary(reachable);
-    final summary = configuredSummary.isNotEmpty
-        ? configuredSummary
-        : ownWords.isNotEmpty
-        ? ownWords
-        : 'Información publicada por la tienda.';
+    // Under the title, what the page's description says: none, nothing.
+    final summary = (row?['meta_description'] ?? '').toString().trim();
 
     final storeName = shell.setting(
       'seo_business_name',
@@ -144,8 +100,8 @@ class PolicyPageModel {
     // Flutter describes the page with all its blocks (static_policy_page
     // `_scheduleSeoUpdate`), visible or not on the current screen.
     final allWords = publicPolicyContentSummary(rows);
-    final description = configuredSummary.isNotEmpty
-        ? configuredSummary
+    final description = summary.isNotEmpty
+        ? summary
         : allWords.isNotEmpty
         ? allWords
         : 'Esta página no tiene contenido público disponible en este momento.';
@@ -178,7 +134,8 @@ class PolicyPageModel {
               storeName: storeName,
             ),
         ],
-        styles: policyPageCss(theme),
+        siteStyles: [siteStylesheet('blocks', theme)],
+        styles: policyPageCss,
       ),
       slug: slug,
       available: available,
@@ -188,13 +145,17 @@ class PolicyPageModel {
       blocks: available
           ? composeBlocks(
               rows: rows,
-              bands: policyBands,
+              bands: homeBands,
               sectionSpacing: theme.sectionSpacing,
               now: page.now,
               draft: page.showsHidden,
             )
           : const [],
       theme: theme,
+      products: products,
+      productLists: blockProductLists(catalog?.lists ?? const {}, products),
+      prices: catalog?.prices ?? const {},
+      thumbnails: PublicImageThumbnail.byUrl(catalog?.thumbnails ?? const []),
       scheduleChange: page.draft
           ? null
           : websiteBlocksNextScheduleChange(rows, page.now),
@@ -219,14 +180,21 @@ class PolicyPageModel {
   final List<String> navigation;
   final List<ComposedBlock> blocks;
   final WebsiteThemeRoles theme;
+  final Map<String, Product> products;
+
+  /// Each list a block asks for, by [BlockProductList.key].
+  final Map<String, List<Product>> productLists;
+
+  /// Today's price of each product the page's words name the price of
+  /// ([BlockRenderContext.prices]).
+  final Map<String, double> prices;
+  final Map<String, PublicImageThumbnail> thumbnails;
 
   /// The block types this page has that the HTML storefront does not draw
-  /// yet (`x-storefront-uncovered`): such a page stays in Flutter when the
-  /// routes open.
+  /// yet (`x-storefront-uncovered`).
   late final Set<String> uncoveredTypes = {
     for (final composed in blocks)
-      if (extractPublicPolicySections([composed.block.sourceBlock]).isEmpty &&
-          !sharedBlockCovers(composed, coveredSharedBlockTypes))
+      if (!sharedBlockCovers(composed, pageCoveredBlockTypes))
         composed.block.blockType,
   };
 }

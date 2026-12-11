@@ -16,10 +16,12 @@ class MeasureHandle {
     this.of = 'width',
     this.at = 'right',
     this.by = 0,
+    this.page = false,
   });
 
-  /// The block itself, for a handle [on] it.
+  /// The block itself, for a handle [on] it, and what holds it.
   static const itself = ':scope';
+  static const holder = ':parent';
 
   /// The block's field.
   final String key;
@@ -37,12 +39,17 @@ class MeasureHandle {
   final String at;
   final double by;
 
+  /// Whether the page's content carries the size, not the block: it changes
+  /// what is around the block too.
+  final bool page;
+
   Map<String, Object> toJson() => {
     'k': key,
     'on': on,
     'of': of,
     'at': at,
     if (by != 0) 'by': by,
+    if (page) 'page': true,
   };
 }
 
@@ -164,6 +171,31 @@ String pagePartHandles(WebsitePagePart part) => jsonEncode([
     ],
     WebsitePagePart.productSheet => const [
       MeasureHandle('helpWidth', on: '.help', at: 'inner'),
+    ],
+    WebsitePagePart.infoHeading => const [
+      MeasureHandle('sideWidth', on: MeasureHandle.itself, page: true),
+      MeasureHandle('sideGap', on: MeasureHandle.itself, of: 'gap', page: true),
+      MeasureHandle('pageWidth', on: MeasureHandle.holder, page: true),
+    ],
+    WebsitePagePart.contactHeading => const [
+      MeasureHandle('headWidth', on: '.page-head>div', page: true),
+      MeasureHandle(
+        'headBelow',
+        on: MeasureHandle.itself,
+        of: 'height',
+        at: 'bottom',
+        page: true,
+      ),
+    ],
+    WebsitePagePart.guideHeading => const [
+      MeasureHandle('columnWidth', on: '.guide-head>div', page: true),
+      MeasureHandle(
+        'spaceBelow',
+        on: MeasureHandle.itself,
+        of: 'height',
+        at: 'bottom',
+        page: true,
+      ),
     ],
   })
     handle.toJson(),
@@ -292,7 +324,16 @@ final Map<WebsiteBlockType, List<MeasureHandle>> _handles = {
     _column('.ct-in', by: -32),
     const MeasureHandle('sideWidth', on: '.ct-dl', at: 'inner'),
   ],
-  WebsiteBlockType.contact: [_column('.contact-in'), _gap('.contact-cards>*')],
+  WebsiteBlockType.contact: [
+    _column('.contact-in'),
+    const MeasureHandle('sideWidth', on: '.contact-cols.two>.contact-main'),
+    const MeasureHandle(
+      'columnGap',
+      on: '.contact-cols.two>.contact-main',
+      of: 'gap',
+    ),
+    _gap('.contact-cards>*'),
+  ],
   WebsiteBlockType.route: [
     _column('.rt-body', by: -16),
     const MeasureHandle('mapWidth', on: '.rt-map', at: 'inner'),

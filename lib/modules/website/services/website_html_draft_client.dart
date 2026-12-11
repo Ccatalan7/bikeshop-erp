@@ -274,18 +274,29 @@ List<Map<String, dynamic>> websiteHtmlDraftNavigationRows(
 }
 
 /// The open document as the server names it: the home, a page by its slug,
-/// or none (a slug the server would refuse).
-Map<String, Object?>? _document(String? pageId, String? pageSlug) {
+/// or none (a slug the server would refuse); with what it says of itself
+/// that is not saved yet ([words]).
+Map<String, Object?>? _document(
+  String? pageId,
+  String? pageSlug,
+  Map<String, String> words,
+) {
   if (pageId == null) return {'home': true};
   final slug = (pageSlug ?? '').trim().toLowerCase();
   if (!RegExp(r'^[a-z0-9][a-z0-9-]{0,199}$').hasMatch(slug)) return null;
-  return {'slug': slug};
+  return {
+    'slug': slug,
+    if (words.isNotEmpty) 'words': words,
+  };
 }
 
 /// The request body: the public [path] on screen, the open page with its
-/// draft blocks in their order (as `replace_page_blocks` would save them),
-/// the unsaved site settings and, when it has changes, the footer's menu as
-/// drafted ([footerNavigation], `website_navigation` rows).
+/// draft blocks in their order (as `replace_page_blocks` would save them)
+/// and its own unsaved [words] (`website_pages`: its title, what Google
+/// shows of it), the unsaved site settings and, when it has changes, the
+/// footer's menu as drafted ([footerNavigation], `website_navigation`
+/// rows) and what the entries of the site's menus renamed on the page say
+/// ([menuLabels], by their id).
 String websiteHtmlDraftBody({
   required String path,
   required String? pageId,
@@ -293,6 +304,8 @@ String websiteHtmlDraftBody({
   required List<Map<String, dynamic>> blocks,
   required Map<String, String> settings,
   List<Map<String, dynamic>>? footerNavigation,
+  Map<String, String> menuLabels = const {},
+  Map<String, String> words = const {},
   bool preview = false,
   int saved = 0,
 }) {
@@ -304,7 +317,7 @@ String websiteHtmlDraftBody({
       if (preview) 'preview': true,
       // How many times the editor saved: what is saved changed since.
       if (saved > 0) 'saved': saved,
-      'page': _document(pageId, pageSlug),
+      'page': _document(pageId, pageSlug, words),
       'blocks': [
         for (final (index, block) in blocks.indexed)
           {
@@ -324,6 +337,7 @@ String websiteHtmlDraftBody({
       ],
       'settings': settings,
       if (footerNavigation != null) 'footer_navigation': footerNavigation,
+      if (menuLabels.isNotEmpty) 'menu_labels': menuLabels,
     },
     // A draft value that is not JSON (it never should be) travels as text
     // rather than failing the whole view.

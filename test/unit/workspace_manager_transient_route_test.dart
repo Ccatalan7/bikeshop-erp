@@ -15,8 +15,31 @@ void main() {
       workspaceRouteUsesAppNavigation('/tienda/productos/categoria/cadenas'),
       isFalse,
     );
+    // Its information pages keep their own addresses: with the drawer's
+    // width reserved for them the tabs started past an empty strip
+    // (2026-12-10).
+    expect(workspaceRouteUsesAppNavigation('/nosotros?edit=true'), isFalse);
+    expect(workspaceRouteUsesAppNavigation('/envios'), isFalse);
     expect(workspaceRouteUsesAppNavigation('/website'), isTrue);
     expect(workspaceRouteUsesAppNavigation('/hr/payroll'), isTrue);
+    expect(workspaceRouteUsesAppNavigation('/'), isTrue);
+  });
+
+  test(
+      'the store\'s information pages are the store\'s: a tab pinned on it '
+      'stays on them', () {
+    expect(inferWorkspaceModuleRoot('/tienda/productos'), '/tienda');
+    expect(inferWorkspaceModuleRoot('/nosotros?edit=true'), '/tienda');
+    expect(inferWorkspaceModuleRoot('/website/pedidos'), '/website');
+    final pinned = Workspace(
+      id: 'w',
+      title: 'Tienda',
+      initialRoute: '/tienda?edit=true',
+      isPinned: true,
+    );
+    expect(pinned.allowsRoute('/nosotros?edit=true'), isTrue);
+    expect(pinned.allowsRoute('/tienda/contacto'), isTrue);
+    expect(pinned.allowsRoute('/taller'), isFalse);
   });
 
   test('openRequest is excluded from the durable workspace route identity', () {

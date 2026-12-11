@@ -263,9 +263,8 @@ void main() {
   });
 
   testWidgets(
-    'policy adapter preserves canonical order and geometry wrappers',
+    'blocks keep their canonical order and geometry wrappers',
     (tester) async {
-      final adaptedOrder = <String>[];
       final composition = WebsitePageComposition.project(
         blocks: [
           _block(
@@ -292,27 +291,14 @@ void main() {
         breakpoint: 'desktop',
       );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PageComposition(
-              composition: composition,
-              primaryColor: Colors.blue,
-              accentColor: Colors.green,
-              textColor: Colors.black,
-              containerPadding: 24,
-              contentAdapter: (context, block, sharedContent) {
-                adaptedOrder.add(block.id);
-                return SizedBox(
-                  key: ValueKey<String>('adapted-${block.id}'),
-                );
-              },
-            ),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_host(composition: composition));
 
-      expect(adaptedOrder, ['full', 'padded']);
+      double top(String id) => tester
+          .getTopLeft(
+            find.byKey(ValueKey<String>('page-composition-block-$id')),
+          )
+          .dy;
+      expect(top('full'), lessThan(top('padded')));
       expect(
         tester
             .widget<SizedBox>(

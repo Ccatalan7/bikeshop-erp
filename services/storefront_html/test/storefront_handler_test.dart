@@ -213,7 +213,6 @@ class _FakeReads implements PublicReads {
     this.homeRow,
     this.editorPages = const {},
     this.lists = const {},
-    this.contactRow,
     this.payments,
     this.orders = const {},
     this.quotes = const {},
@@ -291,7 +290,6 @@ class _FakeReads implements PublicReads {
   /// The ids each product list of a block reads, by its source
   /// (`featured`, `newest`, `category`).
   final Map<String, List<String>> lists;
-  final Map<String, dynamic>? contactRow;
 
   /// `get_public_checkout_capabilities`, as the shell read returns it.
   final Object? payments;
@@ -734,12 +732,6 @@ class _FakeReads implements PublicReads {
   Future<PolicyPagesReads> policyPages() async {
     if (fail) throw PublicReadException('down');
     return (shell: shellJson ?? _shell(), payments: null, pages: policyRows);
-  }
-
-  @override
-  Future<ContactPageReads> contactPage() async {
-    if (fail) throw PublicReadException('down');
-    return (shell: shellJson ?? _shell(), payments: null, page: contactRow);
   }
 
   @override
@@ -2465,51 +2457,159 @@ void main() {
       },
     };
 
+    Map<String, Map<String, dynamic>> contact([
+      Map<String, dynamic> data = const {},
+    ]) => {
+      'contacto': {
+        'id': 'page-contacto',
+        'slug': 'contacto',
+        'title': 'Contacto',
+        'meta_title': 'Contacto y Ubicación - Taller',
+        'meta_description': 'Ubícanos en Viña del Mar.',
+        'is_published': true,
+        'website_blocks': [
+          {
+            'id': 'b-contacto',
+            'block_type': 'contact',
+            'order_index': 0,
+            'is_visible': true,
+            'block_data': {'title': '', ...data},
+          },
+        ],
+      },
+    };
+
+    test('/contacto draws its title and its contact block, from the store\'s '
+        'settings', () async {
+      final response = await _get(
+        _FakeReads(shell: shell(), editorPages: contact()),
+        '/contacto',
+      );
+      final html = await response.readAsString();
+      expect(response.statusCode, 200);
+      expect(html, contains('<title>Contacto y Ubicación - Taller</title>'));
+      expect(html, contains('"@type":"ContactPage"'));
+      expect(
+        html,
+        contains('href="https://vinabike.cl/contacto" rel="canonical"'),
+      );
+      expect(
+        html,
+        matches(
+          RegExp(r'<h1>Contacto</h1>\s*<p>Ubícanos en Viña del Mar\.</p>'),
+        ),
+      );
+      // A title taken away is not drawn, nor another in its place.
+      expect(html, isNot(contains('class="contact-t"')));
+      // The form writes to the store's mailbox, and checks itself.
+      expect(html, contains('data-mail="hola@taller.example"'));
+      expect(html, contains('data-required="Por favor ingresa tu nombre"'));
+      expect(html, contains('data-min="El mensaje debe tener al menos'));
+      expect(html, contains('document.querySelectorAll(".cn-form")'));
+      // Writing on WhatsApp is under the form, in its column.
+      expect(
+        html,
+        matches(
+          RegExp(
+            r'<div class="contact-main">\s*<form.*?</form>\s*'
+            r'<div class="cn-card cn-wa">.*?<div class="contact-cards">\s*'
+            r'<div class="cn-card">',
+            dotAll: true,
+          ),
+        ),
+      );
+      // Hours grouped by the days that share them.
+      expect(html, contains('<span>Lunes a Viernes</span>'));
+      expect(html, contains('<span class="cn-time">10:30 - 19:00</span>'));
+      expect(html, contains('<span>Domingo</span>'));
+      expect(html, contains('<span class="cn-time">Cerrado</span>'));
+      expect(html, contains('https://wa.me/56911112222?text='));
+      // The saved full address is the link, not instagram.com/https://…
+      expect(html, contains('href="https://www.instagram.com/taller.norte"'));
+      expect(html, isNot(contains('instagram.com/https')));
+      expect(html, isNot(contains('class="fb"')));
+      final page = await _get(
+        _FakeReads(shell: shell(), editorPages: contact()),
+        '/pagina/contacto',
+      );
+      expect(page.statusCode, 301);
+      expect(page.headers['location'], '/contacto');
+    });
+
     test(
-      '/contacto draws the store\'s contact page from its settings',
+      'a contact block shows what it is told to, in its own words',
       () async {
         final response = await _get(
           _FakeReads(
             shell: shell(),
-            contactRow: const {
-              'slug': 'contacto',
-              'title': 'Contacto',
-              'meta_title': 'Contacto y Ubicación - Taller',
-              'meta_description': 'Ubícanos en Viña del Mar.',
-            },
+            editorPages: contact({
+              'title': 'Visítanos',
+              'showForm': false,
+              'showHours': false,
+              'showWhatsapp': false,
+              'showSocial': false,
+              'infoTitle': 'Dónde estamos',
+              'infoTitleFormatting': {'fontSize': 22},
+              'phoneTitle': 'Llámenos',
+              'emailTitle': '',
+              'contentWidth': 900,
+            }),
           ),
           '/contacto',
         );
         final html = await response.readAsString();
-        expect(response.statusCode, 200);
-        expect(html, contains('<title>Contacto y Ubicación - Taller</title>'));
-        expect(html, contains('"@type":"ContactPage"'));
-        expect(html, contains('<h1>Contáctanos</h1>'));
-        // The form writes to the store's mailbox, with Flutter's checks.
-        expect(html, contains('data-mail="hola@taller.example"'));
-        expect(html, contains('data-required="Por favor ingresa tu nombre"'));
-        expect(html, contains('data-min="El mensaje debe tener al menos'));
-        // Hours grouped as Flutter shows them.
-        expect(html, contains('<span>Lunes a Viernes</span>'));
-        expect(html, contains('<span class="ct-time">10:30 - 19:00</span>'));
-        expect(html, contains('<span>Domingo</span>'));
-        expect(html, contains('<span class="ct-time">Cerrado</span>'));
-        expect(html, contains('https://wa.me/56911112222?text='));
-        // The saved full address is the link, not instagram.com/https://…
-        expect(html, contains('href="https://www.instagram.com/taller.norte"'));
-        expect(html, isNot(contains('instagram.com/https')));
-        expect(html, isNot(contains('Facebook')));
+        expect(html, contains('<h2 class="contact-t">Visítanos</h2>'));
+        expect(
+          html,
+          matches(RegExp('<h3 style="[^"]*22px[^"]*">Dónde estamos</h3>')),
+        );
+        expect(html, contains('<p class="cn-dt">Dirección</p>'));
+        expect(html, contains('<p class="cn-dt">Llámenos</p>'));
+        expect(html, isNot(contains('<p class="cn-dt">Email</p>')));
+        expect(html, contains('class="contact-cards row" data-count="1"'));
+        expect(html, contains('--m-col:900px'));
+        for (final gone in [
+          'class="cn-form"',
+          'class="cn-hours"',
+          'class="cn-card cn-wa"',
+          'class="cn-social"',
+          'document.querySelectorAll(".cn-form")',
+        ]) {
+          expect(html, isNot(contains(gone)), reason: gone);
+        }
       },
     );
 
-    test('an unpublished /contacto is «Contacto no disponible», 404', () async {
+    test('the form\'s fields are named by the block', () async {
+      final response = await _get(
+        _FakeReads(
+          shell: shell(),
+          editorPages: contact({'nameLabel': 'Su nombre', 'emailLabel': ''}),
+        ),
+        '/contacto',
+      );
+      final html = await response.readAsString();
+      expect(
+        html,
+        contains('<label for="cn-b-contacto-nombre">Su nombre</label>'),
+      );
+      // One whose name was erased still says what it is for.
+      expect(html, isNot(contains('<label for="cn-b-contacto-email"')));
+      expect(
+        html,
+        matches(
+          RegExp('<input id="cn-b-contacto-email"[^>]*aria-label="Email"'),
+        ),
+      );
+    });
+
+    test('an unpublished /contacto is a 404', () async {
       final response = await _get(_FakeReads(shell: shell()), '/contacto');
       expect(response.statusCode, 404);
       final html = await response.readAsString();
-      expect(html, contains('Contacto no disponible'));
       // No form and no contact cards (the footer keeps its contact column).
-      expect(html, isNot(contains('<form class="ct-form"')));
-      expect(html, isNot(contains('class="ct-card')));
+      expect(html, isNot(contains('<form class="cn-form"')));
+      expect(html, isNot(contains('class="cn-card')));
       expect(html, contains('<meta name="robots" content="noindex'));
     });
 
@@ -2519,12 +2619,12 @@ void main() {
       final response = await _get(
         _FakeReads(
           shell: {...shell(), 'settings': settings},
-          contactRow: const {'slug': 'contacto'},
+          editorPages: contact(),
         ),
         '/contacto',
       );
       final html = await response.readAsString();
-      expect(html, contains('<button class="ct-send" type="submit" disabled'));
+      expect(html, contains('<button class="cn-send" type="submit" disabled'));
       expect(html, isNot(contains('action="mailto:')));
     });
   });
@@ -2560,9 +2660,54 @@ void main() {
     final narrow = html.substring(html.indexOf('<div class="foot-narrow">'));
     expect(wide, contains('<p class="foot-title">Grupo</p>'));
     expect(wide, isNot(contains('Suelto')));
-    expect(narrow, contains('<span>ENLACES</span>'));
+    expect(narrow, contains('<span>Enlaces</span>'));
     expect(narrow, contains('<a href="/contacto">Suelto</a>'));
-    expect(narrow, isNot(contains('GRUPO')));
+    expect(narrow, isNot(contains('Grupo')));
+  });
+
+  test('the header and the footer say what their settings say, in the letters '
+      'a person gave them', () async {
+    final html = await _html(
+      shell: {
+        ..._shell(),
+        'settings': {
+          ...(_shell()['settings'] as Map),
+          'contact_phone': '+56 9 1111 2222',
+          'header_login_label': 'Mi cuenta',
+          'footer_contact_title': 'Dónde estamos',
+          'footer_legal': '© {año} {tienda} SpA',
+          'header_letters': '{"menuLink":{"fontSize":17}}',
+          'footer_letters': '{"footLink":{"fontSize":20}}',
+        },
+        'navigation': [
+          _nav('m', 'Bicicletas'),
+          _nav('g', 'Grupo', location: 'footer', value: ''),
+          _nav('g1', 'Uno', location: 'footer', parent: 'g'),
+          _nav('g2', 'Dos', location: 'footer', parent: 'g'),
+        ],
+      },
+    );
+    final year = DateTime.now().year;
+    expect(html, contains('<p class="legal">© $year Viñabike SpA</p>'));
+    expect(html, contains('<p class="foot-title">Dónde estamos</p>'));
+    expect(html, matches(RegExp(r'</svg>\s*Mi cuenta\s*</a>')));
+    // The letters of one are those of all of its name.
+    for (final name in ['Uno', 'Dos']) {
+      expect(
+        html,
+        matches(RegExp('<a href="[^"]*"><span style="[^"]*20px[^"]*">$name')),
+      );
+    }
+    expect(
+      html,
+      matches(RegExp('<span style="[^"]*17px[^"]*">Bicicletas</span>')),
+    );
+    // Nothing of the editor's for a visitor.
+    expect(html, isNot(contains('data-edit-text')));
+    // Their design, with none of it.
+    final plain = await _html();
+    expect(plain, contains('© $year Viñabike. Todos los derechos reservados.'));
+    expect(plain, contains('Iniciar sesión'));
   });
 
   test(
@@ -2731,7 +2876,7 @@ void main() {
         'footer_show_payment_methods': 'false',
       });
       expect(hidden, isNot(contains(block)));
-      expect(hidden, isNot(contains('Medios de Pago')));
+      expect(hidden, isNot(contains('Medios de pago')));
       // The rest of the footer is still there.
       expect(hidden, contains('class="foot-rule"'));
       expect(hidden, contains('Todos los derechos reservados'));
@@ -4331,10 +4476,12 @@ void main() {
       expect(html, contains('<h2 class="hero-t">Información de Envíos</h2>'));
       expect(html, contains('href="/productos">Ver Catálogo</a>'));
       expect(html, contains('style="--gap:64px;height:280px"'));
-      // A features block is read as the page's sections; hidden on phones.
-      expect(html, contains('<h2>Opciones de Despacho</h2>'));
-      expect(html, contains('<h3>Retiro en tienda</h3>'));
-      expect(html, contains('data-block="features" data-bands="1 2 3 4 5"'));
+      // Its blocks are drawn as on any page; this one, hidden on phones.
+      expect(html, contains('>Opciones de Despacho</h2>'));
+      expect(html, contains('<div class="ft-card">'));
+      expect(html, contains('>Retiro en tienda</h3>'));
+      expect(html, contains('data-block="features" data-bands="1 2"'));
+      expect(html, contains('/_a/blocks.'));
       // The contact block without its own data shows the store's.
       expect(html, contains('Alvarez 32, Viña del Mar'));
       expect(html, isNot(contains('Completa tus datos')));
@@ -4355,7 +4502,7 @@ void main() {
             row('envios', [
               ...(rows.first['website_blocks'] as List)
                   .cast<Map<String, dynamic>>(),
-              block('logos', 'brandLogos', 5, {'logos': []}),
+              block('pie', 'footer', 5, const {}),
             ]),
           ],
         ),
@@ -4392,14 +4539,14 @@ void main() {
             row('envios', [
               ...(rows.first['website_blocks'] as List)
                   .cast<Map<String, dynamic>>(),
-              block('logos', 'brandLogos', 5, {'logos': []}),
+              block('pie', 'footer', 5, const {}),
             ]),
           ],
         ),
         '/_html/envios',
       );
       expect(response.statusCode, 200);
-      expect(response.headers['x-storefront-uncovered'], 'brandLogos');
+      expect(response.headers['x-storefront-uncovered'], 'footer');
     });
 
     test('the public path is indexable and keeps single line breaks', () async {
@@ -4416,7 +4563,7 @@ void main() {
       );
       expect(html, contains('"@type":"AboutPage"'));
       expect(html, contains('<h1>Sobre nosotros</h1>'));
-      expect(html, contains('Primera línea.<br/>'));
+      expect(html, contains('Primera línea.&#10;Segunda línea.'));
       expect(html, contains('Otro párrafo.'));
     });
 
@@ -5107,7 +5254,7 @@ void main() {
         _FakeReads(editorPages: pages),
         '/guias/mantencion',
       )).readAsString();
-      expect(html, contains(':root{--g-col:800px;'));
+      expect(html, contains('#contenido{--g-col:var(--gd-w,800px)}'));
       expect(
         html,
         contains(
@@ -5517,7 +5664,7 @@ void main() {
         html,
         contains(
           '<h2 class="ft txt heading" '
-          'style="width:min(calc(800px / var(--cz,1)),100%);'
+          'style="width:min(calc(var(--g-col,800px) / var(--cz,1)),100%);'
           'font-weight:400;-webkit-text-stroke:.032em currentColor">'
           'Arriendo por día</h2>',
         ),
@@ -7477,6 +7624,17 @@ void main() {
             }
             final response = await _get(
               _FakeReads(
+                // A store with all its data, which the contact block names.
+                shell: {
+                  ..._shell(),
+                  'settings': {
+                    ...(_shell()['settings'] as Map<String, dynamic>),
+                    'contact_email': 'hola@taller.example',
+                    'contact_phone': '+56 9 1111 2222',
+                    'whatsapp': '+56 9 1111 2222',
+                    'instagram': 'taller.norte',
+                  },
+                },
                 editorPages: {
                   'arriendo': page([block('x', definition.type.name, 0, data)]),
                 },
@@ -7523,10 +7681,7 @@ void main() {
         bodyFont: 'Barlow',
       ),
     );
-    balanced(
-      'policyPageCss',
-      policyPageCss(WebsiteThemeRoles.resolve((_) => '')),
-    );
+    balanced('policyPageCss', policyPageCss);
     balanced('homePageCss', homePageCss(WebsiteThemeRoles.resolve((_) => '')));
     balanced(
       'catalogPriceListCss',
@@ -9062,8 +9217,18 @@ void main() {
       final header = html.substring(start, html.indexOf('</header>', start));
       // Measured while the page is parsed, inside the header.
       expect(header, contains('classList.add("menu-compact")'));
-      expect(header, contains('u.scrollWidth+24>n.clientWidth'));
-      expect(header, contains('innerWidth>=1080'));
+      expect(header, contains('o=u.scrollWidth+24-n.clientWidth'));
+      expect(header, contains('innerWidth<1080'));
+      // First its entries come closer, down to 10 px between them; the bar
+      // only turns compact when that is not enough.
+      expect(header, contains('if(g>=10)s.setProperty("--hd-fit",g+"px")'));
+      expect(
+        html,
+        contains(
+          '.menu>ul{display:flex;gap:min(var(--hd-fit,80px),'
+          'var(--hd-gap,24px));',
+        ),
+      );
       // The compact bar's rules, the same as under 1080 px.
       final css = html.substring(
         html.indexOf(':root.menu-compact{'),
@@ -9720,7 +9885,7 @@ void main() {
       // The page drags them as the store draws them, and tells the editor.
       for (final piece in [
         'function tuneSeam(m)',
-        "s.el.style.setProperty(s.m.info['var'], s.to + (s.m.info.unit || ''));",
+        "s.m.carrier.style.setProperty(s.m.info['var'], s.to + (s.m.info.unit || ''));",
         '.vb-seam',
       ]) {
         expect(html, contains(piece), reason: piece);
@@ -11126,6 +11291,125 @@ void main() {
       expect(own, isNot(contains('--fl-w:300px')));
     });
 
+    test('the heading of a page is written where it is, and looks as every '
+        'one of its kind', () async {
+      Map<String, dynamic> row(String slug, {String template = 'default'}) => {
+        'id': 'page-$slug',
+        'slug': slug,
+        'title': 'Título guardado',
+        'meta_description': 'Bajada guardada.',
+        'template': template,
+        'is_published': true,
+        'website_blocks': [
+          {
+            'id': 'b-about',
+            'block_type': 'about',
+            'order_index': 0,
+            'is_visible': true,
+            'block_data': {'title': 'Identidad', 'content': 'Algo que leer.'},
+          },
+        ],
+      };
+      const look = {
+        'letters': {
+          'pageTitle': {'fontSize': 44},
+        },
+        'sizes': {'pageWidth': 1300, 'columnWidth': 960},
+      };
+      Map<String, Object?> settings(String kind) => {
+        'page_heading_$kind': jsonEncode(look),
+      };
+      _FakeReads reads({Map<String, Object?> saved = const {}}) => _FakeReads(
+        shell: {
+          ..._shell(),
+          'settings': {
+            ...(_shell()['settings'] as Map<String, dynamic>),
+            ...saved,
+          },
+        },
+        policyRows: [row('nosotros')],
+        editorPages: {
+          'cadena': row('cadena', template: 'blog'),
+          'guias': row('guias'),
+        },
+      );
+      for (final (path, slug, kind, width) in [
+        ('/nosotros', 'nosotros', 'info', '--po-w:1300px'),
+        ('/pagina/cadena', 'cadena', 'guide', '--gd-w:960px'),
+        ('/guias', 'guias', 'guides', '--gd-w:960px'),
+      ]) {
+        final (status, answer, _) = await draft(reads(), {
+          'path': path,
+          'page': {
+            'slug': slug,
+            'words': {
+              'title': 'Título sin guardar',
+              'meta_description': '',
+              'is_home': 'true',
+            },
+          },
+          'blocks': const <Object?>[],
+          'settings': settings(kind),
+        });
+        expect(status, 200, reason: path);
+        expect(answer['status'], slug == 'nosotros' ? 404 : 200, reason: path);
+        if (slug == 'nosotros') continue;
+        final html = answer['html'] as String;
+        expect(html, contains('data-block-id="page-heading:$kind"'));
+        expect(
+          html,
+          matches(
+            RegExp(
+              '<h1[^>]*data-edit-text="pageTitle"[^>]*data-vb-fmt="[^"]+"'
+              '[^>]*font-size:[^>]*44px[^>]*>Título sin guardar</h1>',
+            ),
+          ),
+          reason: path,
+        );
+        expect(html, matches(RegExp('<main[^>]*style="[^"]*$width')));
+        // A text a person took away is not drawn.
+        expect(html, isNot(contains('data-edit-text="pageLead"')));
+        expect(html, isNot(contains('class="guide-lead"')));
+      }
+
+      // An information page needs something to read to be one.
+      final (_, info, _) = await draft(reads(), {
+        'path': '/nosotros',
+        'page': {
+          'slug': 'nosotros',
+          'words': {'title': 'Quiénes somos'},
+        },
+        'blocks': row('nosotros')['website_blocks'],
+        'settings': settings('info'),
+      });
+      final side = RegExp(
+        '<div class="pol-side"[^>]*>',
+      ).firstMatch(info['html'] as String)![0]!.replaceAll('&quot;', '"');
+      expect(side, contains('data-block-id="page-heading:info"'));
+      expect(
+        [for (final m in RegExp(r'"k":"(\w+)"').allMatches(side)) m[1]],
+        ['sideWidth', 'sideGap', 'pageWidth'],
+      );
+      expect(info['html'], matches(RegExp('<h1[^>]*>Quiénes somos</h1>')));
+      expect(
+        info['html'],
+        matches(RegExp('<p[^>]*data-edit-text="pageLead"[^>]*>Bajada')),
+      );
+
+      // A visitor gets how it looks and nothing of the editor.
+      final public = await (await _get(
+        reads(saved: settings('info')),
+        '/nosotros',
+      )).readAsString();
+      expect(
+        public,
+        matches(RegExp('<h1 style="[^"]*44px[^"]*">Título guardado</h1>')),
+      );
+      expect(public, contains('<main id="contenido" style="--po-w:1300px">'));
+      expect(public, isNot(contains('page-heading:')));
+      expect(public, isNot(contains('data-edit-text')));
+    });
+
     test('the product page with the unsaved template, its sections '
         'picked', () async {
       final reads = _FakeReads(page: _page());
@@ -11196,7 +11480,7 @@ void main() {
         'blocks': [
           {
             'id': 'b-text',
-            'block_type': 'text',
+            'block_type': 'about',
             'block_data': {
               'title': 'Despacho a regiones',
               'content': 'Salimos los martes.',
@@ -11206,8 +11490,8 @@ void main() {
           },
           {
             'id': 'b-logos',
-            'block_type': 'brandLogos',
-            'block_data': {'logos': []},
+            'block_type': 'footer',
+            'block_data': <String, Object?>{},
             'is_visible': true,
             'order_index': 1,
           },
@@ -11218,7 +11502,10 @@ void main() {
       expect(html, isNot(contains('no está publicado')));
       expect(html, contains('Despacho a regiones'));
       expect(html, contains('data-block-id="b-text"'));
-      // Not drawn in an information page yet: named in its place.
+      // Its words are worked on the page, as any other block's.
+      expect(html, contains('data-edit-text="title"'));
+      expect(html, contains('data-edit-text="content,description"'));
+      // Not drawn in the HTML yet: named in its place.
       expect(html, contains('data-block-id="b-logos"'));
       expect(html, contains('class="draft-missing"'));
     });
@@ -11273,6 +11560,54 @@ void main() {
         })).$2,
         {'state': 'invalid'},
       );
+    });
+
+    test('the header\'s and the footer\'s texts are written where they are, '
+        'each where it is kept', () async {
+      final shell = _shell();
+      shell['settings'] = {
+        ...(shell['settings'] as Map),
+        'header_show_top_banner': 'true',
+        'top_banner_text': 'Despacho gratis',
+        'store_description': 'Repuestos y taller',
+        'contact_phone': '+56 9 1111 2222',
+      };
+      shell['navigation'] = [
+        _nav('m', 'Bicicletas'),
+        _nav('g', 'Información', location: 'footer', value: ''),
+        _nav('g1', 'Nosotros', location: 'footer', parent: 'g'),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(shell: shell), {
+        'path': '/productos',
+        'page': null,
+        'blocks': [],
+        'menu_labels': {'m': 'Nuestras bicis', 'g1': 'Quiénes somos'},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      for (final (place, words) in [
+        ('topBanner@site#top_banner_text', 'Despacho gratis'),
+        ('menuLink@menu#m', 'Nuestras bicis'),
+        ('loginLabel@site#header_login_label', 'Iniciar sesión'),
+        ('footAbout@site#store_description', 'Repuestos y taller'),
+        ('footTitle@menu#g', 'Información'),
+        ('footLink@menu#g1', 'Quiénes somos'),
+        ('footTitle@site#footer_contact_title', 'Contacto'),
+        ('footContact@site#contact_phone', '+56 9 1111 2222'),
+      ]) {
+        expect(
+          html,
+          matches(
+            RegExp(
+              'data-edit-text="${RegExp.escape(place)}"[^>]*>'
+              '${RegExp.escape(words)}<',
+            ),
+          ),
+          reason: place,
+        );
+      }
+      expect(html, contains('data-edit-text="footLegal@site#footer_legal"'));
+      expect(html, isNot(contains('>Nosotros<')));
     });
 
     test('a moved path is drawn where it lands; a path that is not a page '

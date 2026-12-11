@@ -24,17 +24,37 @@ enum WebsitePartText {
   helpTitle,
   helpText,
   fitsTitle,
-  relatedTitle;
+  relatedTitle,
+
+  /// The heading of a page (`WebsitePageHeading`).
+  pageTitle,
+  pageLead,
+
+  /// The site's header and its footer, the same on every page. Some are
+  /// more than one, which share their letters: the entries of the menu, the
+  /// columns and the links of the footer (`WebsiteSiteTextPlace`).
+  topBanner,
+  menuLink,
+  loginLabel,
+  footAbout,
+  footTitle,
+  footLink,
+  footContact,
+  footPayments,
+  footLegal;
 
   /// Whether its words take more than one line.
   bool get hasLines => switch (this) {
-    heroDescription || closingText || helpText => true,
+    heroDescription || closingText || helpText || footAbout => true,
     _ => false,
   };
 
+  /// The one a page names, with the place it is kept in or without it.
   static WebsitePartText? of(String name) {
+    final at = name.indexOf('@');
+    final wanted = at < 0 ? name : name.substring(0, at);
     for (final text in values) {
-      if (text.name == name) return text;
+      if (text.name == wanted) return text;
     }
     return null;
   }

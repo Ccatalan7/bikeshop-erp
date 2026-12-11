@@ -2,15 +2,20 @@ import 'package:flutter/foundation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_definition.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_measure.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_texts.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 
 import '../models/website_action.dart';
 import '../models/website_catalog_canvas.dart';
+import '../models/website_page_models.dart';
 import '../models/website_product_canvas.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../widgets/website_inline_field_binding.dart';
+import 'website_site_measure_binding.dart';
 
 /// A page of the catalog as the editor changes it: what its draft holds
 /// ([value]) and the look it is drawn with ([look]). A category's look is
@@ -69,9 +74,10 @@ class WebsiteCatalogEditing {
 }
 
 /// A part of the site that is not a block — a section of a page of the
-/// catalog, or of the product page — as the editor's draft holds it: its
-/// texts are written and formatted, and its sizes changed, as a block's are,
-/// on the page or in the panel.
+/// catalog, or of the product page, the heading of a page, the site's
+/// header or its footer — as the editor's draft holds it: its texts are
+/// written and formatted, and its sizes changed, as a block's are, on the
+/// page or in the panel.
 sealed class WebsitePartEditing {
   const WebsitePartEditing();
 
@@ -91,6 +97,15 @@ sealed class WebsitePartEditing {
               target,
               noun: provider.catalogCanvas?.noun,
             );
+    }
+    if (WebsiteSitePart.of(selectionId) case final site?) {
+      return WebsiteSitePartEditing(provider, site);
+    }
+    if (WebsitePageHeading.parse(selectionId) case final heading?) {
+      final page = provider.canvasPage;
+      return page == null || heading != provider.pageHeading
+          ? null
+          : WebsitePageHeadingEditing(provider, heading, page);
     }
     final target = WebsiteProductSectionTarget.parse(selectionId);
     return target == null || provider.productCanvas == null
@@ -117,8 +132,12 @@ sealed class WebsitePartEditing {
   Map<String, dynamic> lettersOf(WebsitePartText text) =>
       letters[text.name] ?? const {};
 
-  /// Whether those letters are more pages' than this one.
-  bool get sharesLetters => false;
+  /// The pages those letters are of, when they are more than this one
+  /// («todas las categorías»).
+  String? get lettersOfAll => null;
+
+  /// Whether [words] may be its [text].
+  bool takes(WebsitePartText text, String words) => true;
 
   /// Changes the draft's words of [text], its letters, or both.
   void write(
@@ -173,8 +192,12 @@ sealed class WebsitePartEditing {
         null => null,
       };
 
-  /// [text] written where it is drawn, with the words [drawn] there.
-  WebsitePartTextWrite? begin(String name, {String? drawn}) {
+  /// The text a page calls [name] written where it is drawn, with the words
+  /// [drawn] there.
+  WebsitePartTextWrite? begin(String name, {String? drawn}) =>
+      _beginText(name, drawn);
+
+  WebsitePartTextWrite? _beginText(String name, String? drawn) {
     final text = WebsitePartText.of(name);
     if (text == null || !names.containsKey(text)) return null;
     final held = wordsOf(text);
@@ -306,7 +329,8 @@ final class WebsiteCatalogPartEditing extends WebsitePartEditing {
   WebsiteTextLetters get letters => page.look.letters;
 
   @override
-  bool get sharesLetters => page.followsTemplate;
+  String? get lettersOfAll =>
+      page.followsTemplate ? 'todas las categorías' : null;
 
   @override
   void write(
@@ -434,6 +458,255 @@ final class WebsiteProductPartEditing extends WebsitePartEditing {
   }
 }
 
+/// The heading of the page on the canvas: what it says is the page's, how
+/// it looks is the same on every page of its kind.
+final class WebsitePageHeadingEditing extends WebsitePartEditing {
+  const WebsitePageHeadingEditing(this.provider, this.heading, this.page);
+
+  @override
+  final WebsiteEditModeProvider provider;
+  final WebsitePageHeading heading;
+
+  /// The page as the base has it.
+  final WebsitePage page;
+
+  @override
+  String get selectionId => heading.selectionId;
+
+  @override
+  String get label => WebsitePageHeading.label;
+
+  @override
+  Map<WebsitePartText, String> get names => const {
+        WebsitePartText.pageTitle: 'Título',
+        WebsitePartText.pageLead: 'Texto bajo el título',
+      };
+
+  /// What the base calls each of them.
+  static const _columns = {
+    WebsitePartText.pageTitle: 'title',
+    WebsitePartText.pageLead: 'meta_description',
+  };
+
+  Map<String, String> get _saved => {
+        'title': page.title,
+        'meta_description': page.metaDescription ?? '',
+      };
+
+  @override
+  String wordsOf(WebsitePartText text) => switch (_columns[text]) {
+        final column? =>
+          provider.pageWords(page.slug, column, saved: _saved[column]),
+        null => '',
+      };
+
+  /// A page without a name is not one.
+  @override
+  bool takes(WebsitePartText text, String words) =>
+      text != WebsitePartText.pageTitle || words.trim().isNotEmpty;
+
+  WebsitePageHeadingLook get _look => WebsitePageHeadingLook.decode(
+        provider.getEffectiveSiteSetting(heading.settingKey, ''),
+      );
+
+  void _stage(WebsitePageHeadingLook next) =>
+      provider.stageSiteSetting(heading.settingKey, next.encode());
+
+  @override
+  WebsiteTextLetters get letters => _look.letters;
+
+  @override
+  String? get lettersOfAll => switch (heading) {
+        WebsitePageHeading.info => 'todas las páginas de información',
+        WebsitePageHeading.guide => 'todas las guías',
+        WebsitePageHeading.guides || WebsitePageHeading.contact => null,
+      };
+
+  @override
+  WebsitePagePart get part => heading.part;
+
+  @override
+  WebsitePartSizes get sizes => _look.sizes;
+
+  @override
+  void writeSizes(WebsitePartSizes next) => _stage(_look.copyWith(sizes: next));
+
+  @override
+  void write(
+    WebsitePartText text, {
+    String? words,
+    Map<String, Object?>? letters,
+  }) {
+    final column = _columns[text];
+    if (column == null) return;
+    provider.asOneStep(() {
+      if (words != null && takes(text, words)) {
+        provider.updatePage(page.slug, {column: words}, saved: _saved);
+      }
+      if (letters != null) {
+        final look = _look;
+        _stage(
+          look.copyWith(
+            letters: websiteTextLettersWith(look.letters, text.name, letters),
+          ),
+        );
+      }
+    });
+  }
+}
+
+/// The site's header or its footer, the same on every page. Its texts are
+/// settings of the site or what its menus say; those that share a name (the
+/// links of the footer) share their letters.
+final class WebsiteSitePartEditing extends WebsitePartEditing {
+  const WebsiteSitePartEditing(this.provider, this.site)
+      : _place = null,
+        _drawn = '';
+
+  const WebsiteSitePartEditing._at(
+    this.provider,
+    this.site,
+    WebsiteSiteTextPlace place,
+    String drawn,
+  )   : _place = place,
+        _drawn = drawn;
+
+  @override
+  final WebsiteEditModeProvider provider;
+  final WebsiteSitePart site;
+
+  /// Where the text being written is kept, and what it said.
+  final WebsiteSiteTextPlace? _place;
+  final String _drawn;
+
+  @override
+  String get selectionId => site.id;
+
+  @override
+  String get label => switch (site) {
+        WebsiteSitePart.header => 'Encabezado',
+        WebsiteSitePart.footer => 'Pie de página',
+      };
+
+  @override
+  Map<WebsitePartText, String> get names => switch (site) {
+        WebsiteSitePart.header => const {
+            WebsitePartText.menuLink: 'Enlace del menú',
+            WebsitePartText.loginLabel: 'Entrada a la cuenta',
+            WebsitePartText.topBanner: 'Franja de aviso',
+          },
+        WebsiteSitePart.footer => const {
+            WebsitePartText.footAbout: 'Texto bajo el logo',
+            WebsitePartText.footTitle: 'Título',
+            WebsitePartText.footLink: 'Enlace',
+            WebsitePartText.footContact: 'Contacto',
+            WebsitePartText.footPayments: 'Medios de pago',
+            WebsitePartText.footLegal: 'Última línea',
+          },
+      };
+
+  String _setting(String key) => switch (site) {
+        WebsiteSitePart.header => provider.getEffectiveHeaderSetting(key, ''),
+        WebsiteSitePart.footer => provider.getEffectiveFooterSetting(key, ''),
+      };
+
+  void _set(Map<String, String> values) => switch (site) {
+        WebsiteSitePart.header => provider.updateHeaderSettings(values),
+        WebsiteSitePart.footer => provider.updateFooterSettings(values),
+      };
+
+  static const _legal = 'footer_legal';
+
+  String get _store => _setting('store_name');
+
+  @override
+  String wordsOf(WebsitePartText text) {
+    final place = _place;
+    if (place == null) return '';
+    if (place.inMenu) return provider.menuLabel(place.key) ?? '';
+    final held = _setting(place.key);
+    return place.key == _legal && held.trim().isNotEmpty
+        ? websiteFooterLegal(held, year: DateTime.now().year, store: _store)
+        : held;
+  }
+
+  /// An entry of a menu says something.
+  @override
+  bool takes(WebsitePartText text, String words) =>
+      !(_place?.inMenu ?? false) || words.trim().isNotEmpty;
+
+  @override
+  WebsiteTextLetters get letters => websiteSiteLetters(site, _setting);
+
+  @override
+  WebsitePagePart? get part => null;
+
+  @override
+  List<WebsiteBlockFieldSchema> get measures => websiteSitePartFields(site);
+
+  @override
+  WebsitePartSizes get sizes => const {};
+
+  @override
+  double? sizeOf(WebsiteBlockFieldSchema field) =>
+      WebsiteSiteMeasureBinding.read(provider, site, field);
+
+  @override
+  void resize(WebsiteBlockFieldSchema field, double? value) =>
+      WebsiteSiteMeasureBinding.write(provider, site, field, value);
+
+  @override
+  void writeSizes(WebsitePartSizes next) {}
+
+  /// The text of it kept at [place], which says [drawn].
+  WebsiteSitePartEditing at(WebsiteSiteTextPlace place, {String drawn = ''}) =>
+      WebsiteSitePartEditing._at(provider, site, place, drawn);
+
+  @override
+  WebsitePartTextWrite? begin(String name, {String? drawn}) =>
+      switch (WebsiteSiteTextPlace.of(name)) {
+        final place? =>
+          at(place, drawn: (drawn ?? '').trim())._beginText(name, drawn),
+        null => null,
+      };
+
+  @override
+  void write(
+    WebsitePartText text, {
+    String? words,
+    Map<String, Object?>? letters,
+  }) {
+    provider.asOneStep(() {
+      if (words != null && takes(text, words)) _say(words);
+      if (letters != null) {
+        _set({
+          websiteSiteLettersKey(site): websiteSiteLettersSetting(
+            websiteTextLettersWith(this.letters, text.name, letters),
+          ),
+        });
+      }
+    });
+  }
+
+  void _say(String words) {
+    final place = _place;
+    if (place == null) return;
+    if (place.inMenu) {
+      provider.updateMenuLabel(place.key, words, drawn: _drawn);
+      return;
+    }
+    _set({
+      place.key: place.key == _legal
+          ? websiteFooterLegalSetting(
+              words,
+              year: DateTime.now().year,
+              store: _store,
+            )
+          : words,
+    });
+  }
+}
+
 /// The button of a [WebsitePartEditing] being worked where it is drawn.
 class WebsitePartButtonWrite implements WebsiteButtonWrite {
   const WebsitePartButtonWrite._(this._part, this.value);
@@ -493,6 +766,7 @@ class WebsitePartTextWrite extends WebsiteTextWrite {
         : value.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim();
     final words = said == text.trim() ? null : said;
     if (words == null && formatting == null) return false;
+    if (words != null && !_part.takes(_of, words)) return false;
     _part.write(_of, words: words, letters: formatting);
     return true;
   }

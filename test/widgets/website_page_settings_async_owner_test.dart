@@ -125,9 +125,10 @@ void main() {
       await tester.pump();
 
       expect(provider.getPendingPageSeo('a'), isNull);
+      // Only what was changed.
       expect(
         provider.getPendingPageSeo('b'),
-        containsPair('meta_description', 'Descripción B'),
+        {'meta_title': 'Título B editado'},
       );
     },
   );

@@ -554,11 +554,8 @@ void main() {
     provider.updateFooterSetting('contact_email', 'changed@example.com');
     provider.updateHeaderSettings({'header_logo_url': 'changed.png'});
     provider.updateSiteSetting('store_name', 'Changed');
-    provider.updatePageSeo(
-      routeKey: 'inicio',
-      metaTitle: 'Changed',
-      metaDescription: 'Changed',
-    );
+    provider.updatePage(
+        'inicio', {'meta_title': 'Changed', 'meta_description': 'Changed'});
     provider.createFooterNavDraft(
       WebsiteNavigation(
         id: '',

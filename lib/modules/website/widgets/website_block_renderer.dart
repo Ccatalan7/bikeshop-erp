@@ -410,14 +410,11 @@ class WebsiteBlockRenderer {
           return WebsiteContactBlockContent(
             data: data,
             primaryColor: primaryColor,
-            accentColor: accentColor,
             headingFont: headingFont,
             bodyFont: bodyFont,
-            previewMode: previewMode,
-            onNavigate: onNavigate,
-            isNavigationEligible: isNavigationEligible,
             presenters: contentPresenters,
             siteContact: _siteContactFacts(context),
+            setting: _settingReader(context),
             padding: _surfacePadding(
               surfaceStyle,
               blockType: WebsiteBlockType.contact,

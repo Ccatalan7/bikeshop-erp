@@ -836,7 +836,12 @@ Dos decisiones con costo:
 
 ## Fase 2e: `/contacto` (2026-10-05)
 
-Tampoco es una página de bloques: Flutter dibuja `ContactPage` con los datos
+**Desde el 2026-12-10 es una página de bloques**, con el bloque «Contacto»
+(`website_contact_view.dart`): `ContactPage` y los tres `contact_page_*.dart`
+del servidor ya no existen. Lo que sigue es cómo se migró ese día de octubre;
+el formulario, sus mensajes y el horario agrupado siguen iguales.
+
+Entonces no era una página de bloques: Flutter dibujaba `ContactPage` con los datos
 de Configuración (correo, teléfono, dirección, WhatsApp, redes, horario y el
 enlace de Google Maps) y la publicación de la página `contacto` del editor
 (sin publicar: «Contacto no disponible», aquí con 404). El servidor la dibuja

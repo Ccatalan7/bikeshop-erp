@@ -169,7 +169,6 @@ import '../../public_store/pages/product_detail_page.dart';
 import '../../public_store/pages/cart_page.dart';
 import '../../public_store/pages/checkout_page.dart';
 import '../../public_store/pages/order_confirmation_page.dart';
-import '../../public_store/pages/contact_page.dart';
 import '../../public_store/pages/customer_auth_page.dart';
 
 import '../../public_store/pages/customer_profile_page.dart';
@@ -929,7 +928,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildPageWithNoTransition(
             context,
             state,
-            const PublicStoreWrapper(child: ContactPage()),
+            const PublicStoreWrapper(
+              child: DynamicWebsitePage(slug: 'contacto'),
+            ),
           ),
         ),
 
@@ -1039,7 +1040,7 @@ class AppRouter {
                     path: '/tienda/contacto',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_contacto',
-                      const ContactPage(),
+                      const DynamicWebsitePage(slug: 'contacto'),
                     ),
                   ),
                 ],

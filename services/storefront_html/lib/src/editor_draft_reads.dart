@@ -19,10 +19,12 @@ class EditorDraftReads implements PublicReads {
     this.home = false,
     required this.document,
     required this.title,
+    this.words = const {},
     this.template,
     required this.blocks,
     required this.settings,
     this.footerNavigation,
+    this.menuLabels = const {},
   });
 
   final PublicReads _saved;
@@ -34,6 +36,10 @@ class EditorDraftReads implements PublicReads {
 
   /// The open page's title, for a page that is not saved yet.
   final String title;
+
+  /// What the open page says of itself as the draft has it
+  /// ([EditorDraft.pageWords]), over what is saved.
+  final Map<String, String> words;
 
   /// The open page's template as the editor has it (a guide is `blog`), or
   /// null to keep the saved one.
@@ -49,6 +55,29 @@ class EditorDraftReads implements PublicReads {
   /// the saved one; null when it has no unsaved change.
   final List<Map<String, dynamic>>? footerNavigation;
 
+  /// What the entries of the site's menus renamed on the page say, by id.
+  final Map<String, String> menuLabels;
+
+  /// The menus' rows as drafted, over the [saved] ones.
+  List<Object?> _navigation(Object? saved) => [
+    for (final row in [
+      if (saved is List<Object?>)
+        for (final row in saved)
+          if (footerNavigation == null ||
+              row is! Map ||
+              row['menu_location'] != 'footer')
+            row,
+      ...?footerNavigation,
+    ])
+      switch (row) {
+        {'id': final String id} when menuLabels.containsKey(id) => {
+          ...Map<String, dynamic>.from(row as Map),
+          'label': menuLabels[id],
+        },
+        _ => row,
+      },
+  ];
+
   Map<String, dynamic> _shell(Map<String, dynamic> saved) => {
     ...saved,
     'settings': {
@@ -56,13 +85,8 @@ class EditorDraftReads implements PublicReads {
         for (final entry in values.entries) entry.key.toString(): entry.value,
       ...settings,
     },
-    if (footerNavigation case final footer?)
-      'navigation': [
-        if (saved['navigation'] case final List<Object?> rows)
-          for (final row in rows)
-            if (row is! Map || row['menu_location'] != 'footer') row,
-        ...footer,
-      ],
+    if (footerNavigation != null || menuLabels.isNotEmpty)
+      'navigation': _navigation(saved['navigation']),
   };
 
   /// [saved] (the published page, or null) as the draft has it.
@@ -73,6 +97,7 @@ class EditorDraftReads implements PublicReads {
     'title': (saved?['title'] ?? '').toString().trim().isNotEmpty
         ? saved!['title']
         : title,
+    ...words,
     if (home) 'is_home': true,
     'template': ?template ?? saved?['template'],
     'is_published': true,
@@ -175,16 +200,6 @@ class EditorDraftReads implements PublicReads {
       pages.add(_page(null));
     }
     return (shell: _shell(data.shell), payments: data.payments, pages: pages);
-  }
-
-  @override
-  Future<ContactPageReads> contactPage() async {
-    final data = await _saved.contactPage();
-    return (
-      shell: _shell(data.shell),
-      payments: data.payments,
-      page: !home && document == 'contacto' ? _page(data.page) : data.page,
-    );
   }
 
   @override

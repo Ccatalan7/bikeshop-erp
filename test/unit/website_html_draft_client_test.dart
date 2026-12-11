@@ -26,8 +26,10 @@ void main() {
           },
         ],
         settings: {'store_name': 'Viñabike'},
+        menuLabels: {'m1': 'Bicis'},
       ),
     ) as Map<String, dynamic>;
+    expect(body['menu_labels'], {'m1': 'Bicis'});
     expect(body['path'], '/pagina/nosotros');
     expect(body['page'], {'slug': 'nosotros'});
     expect(body['settings'], {'store_name': 'Viñabike'});

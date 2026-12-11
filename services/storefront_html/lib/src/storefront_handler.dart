@@ -9,6 +9,7 @@ import 'package:jaspr/server.dart';
 import 'package:shelf/shelf.dart' show Middleware;
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_query.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
@@ -37,8 +38,6 @@ import 'catalog_page_view.dart';
 import 'catalog_price_list_view.dart';
 import 'flutter_shell.dart';
 import 'home_page_model.dart';
-import 'contact_page_model.dart';
-import 'contact_page_view.dart';
 import 'editor_draft_route.dart';
 import 'guides_index_model.dart';
 import 'editor_page_model.dart';
@@ -826,7 +825,15 @@ class _Route {
     final data = await reads.policyPages();
     final context = _context((shell: data.shell, payments: data.payments));
     if (_closed(context)) return _unpublished(context);
-    final model = PolicyPageModel.build(page: context, slug: slug, reads: data);
+    final row = PolicyPageModel.rowOf(data, slug);
+    final model = PolicyPageModel.build(
+      page: context,
+      slug: slug,
+      reads: data,
+      catalog: row == null || pagePicks(row).isEmpty
+          ? null
+          : await reads.draftPage(row, pagePicks),
+    );
     if (model.available) {
       if (await _flutterFallback(
             context,
@@ -853,20 +860,9 @@ class _Route {
     );
   }
 
-  /// `/contacto`: the store's contact page, or «Contacto no disponible»
-  /// with a 404 while the editor has it unpublished.
-  Future<Response> contact() async {
-    final data = await reads.contactPage();
-    final context = _context((shell: data.shell, payments: data.payments));
-    if (_closed(context)) return _unpublished(context);
-    final model = ContactPageModel.build(page: context, reads: data);
-    return _render(
-      contactPageDocument(model),
-      status: model.available ? 200 : 404,
-      indexable: model.meta.indexable,
-      dataMs: _watch.elapsedMilliseconds,
-    );
-  }
+  /// `/contacto`: the editor page of that name, under its title.
+  Future<Response> contact() =>
+      _editorPageOf(websiteContactSlug, asGuide: false);
 
   /// `/carrito`: the frame of the cart; its lines come from [cartLines].
   Future<Response> cart() async {
@@ -1305,6 +1301,11 @@ class _Route {
       return draft
           ? guides()
           : _redirect(websiteGuidesIndexPath, query: _uri.query);
+    }
+    if (slug == websiteContactSlug) {
+      return draft
+          ? contact()
+          : _redirect('/$websiteContactSlug', query: _uri.query);
     }
     return _editorPageOf(slug, asGuide: false);
   }

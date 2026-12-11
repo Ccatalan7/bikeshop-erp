@@ -13,7 +13,8 @@ import '../support/library_source.dart';
 /// (`website_link_picker_test`, owner's rule of 2026-12-06); the page does not
 /// draw a link a visitor may not follow.
 void main() {
-  final layoutSource = readLibrarySource('lib/public_store/widgets/public_store_layout.dart');
+  final layoutSource =
+      readLibrarySource('lib/public_store/widgets/public_store_layout.dart');
 
   group('the canonical route is already a stable discriminant', () {
     // This is why no `{kind, entityId, canonicalHref}` envelope migration is
@@ -207,42 +208,6 @@ void main() {
   group('obsolete payment scaffolding is gone', () {
     test('no "hardcoded payment" comments remain', () {
       expect(layoutSource.toLowerCase(), isNot(contains('now hardcoded')));
-    });
-  });
-
-  group('/contacto availability uses real authority', () {
-    final contactSource = File(
-      'lib/public_store/pages/contact_page.dart',
-    ).readAsStringSync();
-
-    test('authority comes from the tenant-scoped flag, not list emptiness', () {
-      expect(
-        contactSource,
-        contains('hasAuthoritativePagePublicationForTenant('),
-      );
-      expect(
-        contactSource,
-        isNot(contains('isAuthoritative: service.pages.isNotEmpty')),
-      );
-    });
-
-    test('unknown is fail-closed in public', () {
-      expect(contactSource,
-          contains('if (normalizedTenantId.isEmpty) return false;'));
-      expect(contactSource, contains('return false;'));
-    });
-
-    test('an authoritative empty list counts as authority', () {
-      // resolve() is called with isAuthoritative: true once the flag says so,
-      // so zero published pages correctly means "not published".
-      expect(contactSource, contains('isAuthoritative: true'));
-    });
-
-    test('Edit and Preview bypass the public gate', () {
-      expect(
-        contactSource,
-        contains('if (!isEditorContext &&'),
-      );
     });
   });
 }

@@ -361,11 +361,11 @@ class _PartTextField extends StatelessWidget {
       letters: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (texts.sharesLetters) ...[
-            const _PanelScope(
-              key: ValueKey('website-letters-shared'),
+          if (texts.lettersOfAll case final pages?) ...[
+            _PanelScope(
+              key: const ValueKey('website-letters-shared'),
               icon: Icons.copy_all_rounded,
-              title: 'La letra de todas las categorías',
+              title: 'La letra de $pages',
               marked: true,
             ),
             const SizedBox(height: 10),

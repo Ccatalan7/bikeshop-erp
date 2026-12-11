@@ -92,7 +92,7 @@
     },
     {
       "path": "lib/shared/services/workspace_manager.dart",
-      "sha256": "c9de1c4d2dc15a421ce898f79fabb1cbee5b212d535fb1418396595c12c70f39"
+      "sha256": "ae5d83cb0558dc6d00524b5ce90807c06cde491eb8a3be5d85334e569fa80674"
     },
     {
       "path": "lib/shared/utils/internal_chat_link.dart",

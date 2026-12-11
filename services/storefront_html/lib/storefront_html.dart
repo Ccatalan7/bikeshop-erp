@@ -25,9 +25,6 @@ export 'src/checkout_page_view.dart'
         checkoutPageDocument,
         checkoutLinesJson,
         checkoutLinesPath;
-export 'src/contact_page_css.dart';
-export 'src/contact_page_model.dart';
-export 'src/contact_page_view.dart' show contactPageDocument;
 export 'src/catalog_page_view.dart';
 export 'src/catalog_price_list_view.dart'
     show catalogPriceListCss, catalogPriceListDocument;

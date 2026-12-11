@@ -131,6 +131,8 @@ final Map<WebsiteBlockType, List<WebsiteBlockFieldSchema>> _measures = {
   ],
   WebsiteBlockType.contact: [
     _column(1100),
+    _share('sideWidth', 'Ancho del formulario', 35, 75, 60),
+    _size('columnGap', 'Espacio entre columnas', '--m-apart', 0, 160, 4, 48),
     _size('itemGap', 'Espacio entre tarjetas', '--m-gap', 0, 80, 2, 24),
   ],
   WebsiteBlockType.route: [

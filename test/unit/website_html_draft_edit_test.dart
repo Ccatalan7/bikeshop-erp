@@ -75,9 +75,23 @@ void main() {
       expect(feature.spec, 'title@features,items#3');
     });
 
+    test('of the header and the footer, where it is kept', () {
+      for (final (spec, key) in [
+        ('footLink@menu#9c3b-4d', 'footLink'),
+        ('footAbout@site#store_description', 'footAbout'),
+      ]) {
+        final field = WebsiteHtmlDraftTextField.parse(spec)!;
+        expect(field.keys, [key]);
+        expect(field.collectionKeys, isEmpty);
+        expect(field.spec, spec);
+      }
+    });
+
     test('anything else is no field', () {
       for (final spec in [
         '',
+        'footAbout@site#other_setting',
+        'foot about@menu#x',
         'a b',
         'title@items',
         'title@items#-1',

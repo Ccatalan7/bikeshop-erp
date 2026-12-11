@@ -43,7 +43,6 @@ class StaticPolicyPage extends StatefulWidget {
 class _PublicPolicyView extends StatelessWidget {
   final String slug;
   final String fallbackTitle;
-  final List<Map<String, dynamic>> blocks;
   final Widget composedContent;
   final WebsitePage? page;
   final Set<String> availablePolicySlugs;
@@ -52,7 +51,6 @@ class _PublicPolicyView extends StatelessWidget {
   const _PublicPolicyView({
     required this.slug,
     required this.fallbackTitle,
-    required this.blocks,
     required this.composedContent,
     required this.page,
     required this.availablePolicySlugs,
@@ -64,14 +62,8 @@ class _PublicPolicyView extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final meta = _PolicyMeta.forSlug(slug, fallbackTitle);
     final configuredTitle = page?.title.trim() ?? '';
-    final configuredSummary = page?.metaDescription?.trim() ?? '';
-    final summaryFromContent = contentSummary(blocks);
+    final summary = page?.metaDescription?.trim() ?? '';
     final title = configuredTitle.isNotEmpty ? configuredTitle : meta.title;
-    final summary = configuredSummary.isNotEmpty
-        ? configuredSummary
-        : summaryFromContent.isNotEmpty
-            ? summaryFromContent
-            : 'Información publicada por la tienda.';
     final showNavigation = availablePolicySlugs.isNotEmpty;
 
     return Container(
@@ -156,11 +148,6 @@ class _PublicPolicyView extends StatelessWidget {
     );
   }
 
-  static List<PublicPolicySection> extractSections(
-    List<Map<String, dynamic>> source,
-  ) =>
-      extractPublicPolicySections(source);
-
   static String contentSummary(List<Map<String, dynamic>> source) =>
       publicPolicyContentSummary(source);
 }
@@ -203,15 +190,17 @@ class _PolicyHero extends StatelessWidget {
             color: colorScheme.onSurface,
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          summary,
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.5,
-            color: colorScheme.onSurfaceVariant,
+        if (summary.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            summary,
+            style: TextStyle(
+              fontSize: 16,
+              height: 1.5,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -403,107 +392,6 @@ class _NavButton extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _PolicyContent extends StatelessWidget {
-  final List<PublicPolicySection> sections;
-
-  const _PolicyContent({required this.sections});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < sections.length; i++) ...[
-          if (i > 0) const SizedBox(height: 48),
-          Text(
-            sections[i].title,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 16),
-          for (final paragraph in sections[i].paragraphs)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Text(
-                paragraph,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.65,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          if (sections[i].items.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  for (final item in sections[i].items)
-                    ConstrainedBox(
-                      constraints:
-                          const BoxConstraints(minWidth: 260, maxWidth: 500),
-                      child: _PolicyItemCard(item: item),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _PolicyItemCard extends StatelessWidget {
-  final PublicPolicyItem item;
-
-  const _PolicyItemCard({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (item.title.isNotEmpty)
-            Text(
-              item.title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: colorScheme.onSurface,
-              ),
-            ),
-          if (item.title.isNotEmpty && item.body.isNotEmpty)
-            const SizedBox(height: 8),
-          if (item.body.isNotEmpty)
-            Text(
-              item.body,
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.5,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -879,6 +767,7 @@ class _StaticPolicyPageState extends State<StaticPolicyPage>
           Map<String, dynamic>.from(context.read<WebsiteService>().settings),
       pageId: _pageId,
       pageSlug: widget.slug,
+      page: _page,
     );
   }
 
@@ -1448,22 +1337,6 @@ class _StaticPolicyPageState extends State<StaticPolicyPage>
       logicalWidth: logicalWidth,
       sectionSpacing: sectionSpacing,
     );
-    final composedRows = composition.blocks
-        .map((block) => block.sourceBlock)
-        .toList(growable: false);
-    // The trust shell (hero/summary/nav) always derives from PUBLICLY
-    // reachable rows. Edit keeps hidden draft blocks repairable inside the
-    // composed canvas (with chrome), but they must not change the shell's
-    // title/summary relative to Preview/Public.
-    final shellRows = isEditMode
-        ? WebsitePageComposition.project(
-            blocks: blocksToRender,
-            mode: WebsitePageCompositionMode.preview,
-            breakpoint: breakpoint,
-            logicalWidth: logicalWidth,
-            sectionSpacing: sectionSpacing,
-          ).blocks.map((block) => block.sourceBlock).toList(growable: false)
-        : composedRows;
     String? tenantId;
     try {
       tenantId = context.read<PublicStoreTenantProvider>().tenantId;
@@ -1488,19 +1361,6 @@ class _StaticPolicyPageState extends State<StaticPolicyPage>
           editProvider.addBlock(type, atIndex: atIndex),
       onSpacingChanged: (blockId, spacing) =>
           editProvider.updateBlockData(blockId, 'spacingAfter', spacing),
-      contentAdapter: (context, block, sharedContent) {
-        final sections = _PublicPolicyView.extractSections([
-          block.sourceBlock,
-        ]);
-        return sections.isEmpty
-            ? sharedContent
-            : KeyedSubtree(
-                key: ValueKey<String>(
-                  'static-policy-adapted-content-${block.id}',
-                ),
-                child: _PolicyContent(sections: sections),
-              );
-      },
       emptyState: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -1520,7 +1380,6 @@ class _StaticPolicyPageState extends State<StaticPolicyPage>
         return _PublicPolicyView(
           slug: widget.slug,
           fallbackTitle: widget.fallbackTitle,
-          blocks: composedRows,
           composedContent: composedContent,
           page: _page,
           availablePolicySlugs: _availablePolicySlugs,
@@ -1562,12 +1421,14 @@ class _StaticPolicyPageState extends State<StaticPolicyPage>
 
     // Edit -> Preview -> Public parity: every mode renders the same trust
     // shell + adapted composition; Edit only adds chrome inside it.
+    final page = _page;
     return _PublicPolicyView(
       slug: widget.slug,
       fallbackTitle: widget.fallbackTitle,
-      blocks: shellRows,
       composedContent: composedContent,
-      page: _page,
+      page: page == null || !editProvider.isInEditorContext
+          ? page
+          : editProvider.draftedPage(page),
       availablePolicySlugs: _availablePolicySlugs,
       isStale: false,
     );

@@ -339,17 +339,23 @@ class WebsiteServiceSaveGateway
   }) async {
     final normalizedRoute = routeKey.trim();
     if (normalizedRoute.isEmpty) return;
-    final metaTitle = values['meta_title'] ?? '';
-    final metaDescription = values['meta_description'] ?? '';
+    // What was not changed is not among them.
+    final metaTitle = values['meta_title'];
+    final metaDescription = values['meta_description'];
 
-    if (normalizedRoute == 'inicio') {
+    if (normalizedRoute == 'inicio' &&
+        (metaTitle != null || metaDescription != null)) {
       await _service.saveSettingsForTenant(
         tenantId,
         {
-          'seo_meta_title': metaTitle,
-          'seo_meta_description': metaDescription,
-          'meta_title': metaTitle,
-          'meta_description': metaDescription,
+          if (metaTitle != null) ...{
+            'seo_meta_title': metaTitle,
+            'meta_title': metaTitle,
+          },
+          if (metaDescription != null) ...{
+            'seo_meta_description': metaDescription,
+            'meta_description': metaDescription,
+          },
         },
         writeGuard: writeGuard,
       );
@@ -365,19 +371,23 @@ class WebsiteServiceSaveGateway
       writeGuard?.call();
       await _service.updatePage(
         existing.copyWith(
+          title: values['title'],
           metaTitle: metaTitle,
           metaDescription: metaDescription,
+          ogImageUrl: values['og_image_url'],
         ),
         writeGuard: writeGuard,
       );
       return;
     }
 
+    if (metaTitle == null && metaDescription == null) return;
     await _service.saveSettingsForTenant(
       tenantId,
       {
-        'seo_${normalizedRoute}_title': metaTitle,
-        'seo_${normalizedRoute}_description': metaDescription,
+        if (metaTitle != null) 'seo_${normalizedRoute}_title': metaTitle,
+        if (metaDescription != null)
+          'seo_${normalizedRoute}_description': metaDescription,
       },
       writeGuard: writeGuard,
     );

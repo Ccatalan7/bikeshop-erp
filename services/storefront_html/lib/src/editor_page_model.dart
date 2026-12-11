@@ -1,16 +1,18 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
+import 'package:vinabike_public_core/public_store/seo/public_page_structured_data.dart';
 import 'package:vinabike_public_core/public_store/seo/storefront_seo_route.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
-import 'package:vinabike_public_core/shared/models/public_product_visibility_policy.dart';
 
 import 'block_composition.dart';
 import 'block_product_picks.dart';
 import 'guide_page.dart';
 import 'home_page_model.dart';
+import 'page_heading.dart';
 import 'public_reads.dart';
 import 'shared_files.dart';
 import 'site_layout.dart';
@@ -28,6 +30,9 @@ class EditorPageModel {
     required this.page,
     required this.draft,
     required this.meta,
+    required this.heading,
+    required this.title,
+    required this.lead,
     required this.blocks,
     required this.theme,
     required this.products,
@@ -60,23 +65,7 @@ class EditorPageModel {
         for (final block in blocks)
           if (block is Map) Map<String, dynamic>.from(block),
     ]);
-    final policy = PublicProductVisibilityPolicy.hasAnySetting(shell.settings)
-        ? PublicProductVisibilityPolicy.fromSettings(shell.settings)
-        : null;
-    final products = {
-      for (final product in reads.products)
-        if (product is Map)
-          ...() {
-            final parsed = Product.fromJson(Map<String, dynamic>.from(product));
-            return policy == null ||
-                    policy.allowsProduct(
-                      parsed,
-                      soldOnOrder: pageRowSoldOnOrder(product),
-                    )
-                ? {parsed.id: parsed}
-                : const <String, Product>{};
-          }(),
-    };
+    final products = pageProducts(shell, reads.products);
 
     // `_scheduleSeoUpdate`: the page's SEO title, or its title (the slug's
     // words without one) and the store's name; its description, the
@@ -131,12 +120,20 @@ class EditorPageModel {
       }.where((part) => part.isNotEmpty).join(', '),
     );
     final isGuide = isWebsiteGuidePageRow(row);
+    final heading = WebsitePageHeading.of({...row, 'slug': slug});
+    final isContact = heading == WebsitePageHeading.contact;
     final route = projectStorefrontSeoRoute(
-      Uri(path: isGuide ? websiteGuidePath(slug) : '/pagina/$slug'),
+      Uri(
+        path: isGuide
+            ? websiteGuidePath(slug)
+            : isContact
+            ? '/$websiteContactSlug'
+            : '/pagina/$slug',
+      ),
       isErpMounted: false,
       hasEligibleContent: hasMeaningfulPublicWebsitePageContent(
         rows,
-        isContactPage: slug == 'contacto',
+        isContactPage: isContact,
         contactFacts: contact,
       ),
     );
@@ -151,7 +148,6 @@ class EditorPageModel {
         : GuideChrome(
             indexTitle: indexTitle,
             title: effectiveTitle,
-            lead: configuredDescription,
             published: websiteGuidePublishedAt(row),
             updated: websiteGuideUpdatedAt(row),
             minutes: websiteGuideReadingMinutes(
@@ -191,6 +187,9 @@ class EditorPageModel {
     return EditorPageModel._(
       draft: draft,
       page: page,
+      heading: heading,
+      title: effectiveTitle,
+      lead: configuredDescription,
       guide: guide,
       openingCount: openingCount,
       meta: PageMeta(
@@ -212,12 +211,22 @@ class EditorPageModel {
               publishedAt: guide.published,
               updatedAt: guide.updated,
               imageUrl: imageUrl,
+            )
+          else if (isContact)
+            buildPublicPageStructuredData(
+              slug: slug,
+              title: effectiveTitle,
+              description: description,
+              pageUrl: canonicalUrl,
+              storeUrl: page.storeUrl,
+              storeName: storeName,
             ),
         ],
         siteStyles: [siteStylesheet('blocks', theme)],
         styles:
             '${editorPageEmptyCss(theme)}'
-            '${isGuide ? '\n${guidePageCss(theme)}\n${guideLeadCss(homeBands)}' : ''}',
+            '${isGuide ? '\n${guidePageCss(theme)}\n${guideLeadCss(homeBands)}' : ''}'
+            '${isContact ? pageHeaderCss : ''}',
         overlayHeader: floating.isNotEmpty,
         overlayHeaderMedia: mediaOf(floating),
         preloadImage: leadImage == null
@@ -248,6 +257,12 @@ class EditorPageModel {
   /// When the page's blocks or slides next enter or leave the site by their
   /// dates (R-42): the page built now stops being right then.
   final DateTime? scheduleChange;
+
+  /// The heading the page draws around its blocks, with its [title] and
+  /// its [lead]; null on a page of blocks alone.
+  final WebsitePageHeading? heading;
+  final String title;
+  final String lead;
 
   /// What a guide's page draws around its blocks; null on any other page.
   final GuideChrome? guide;

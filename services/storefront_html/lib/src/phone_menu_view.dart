@@ -5,6 +5,7 @@ import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_menu_brands.dart';
 import 'package:vinabike_public_core/modules/website/models/website_menu_icons.dart';
 import 'package:vinabike_public_core/modules/website/models/website_page_models.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_texts.dart';
 import 'package:vinabike_public_core/public_store/models/header_menu_help.dart';
 
 import 'material_icons.dart';
@@ -86,7 +87,14 @@ class PhoneMenu {
               div(classes: 'pm-foot', [
                 a(classes: 'pm-btn sheet-login', href: '/cuenta/login', [
                   RawText(materialIcon(mdPersonOutline, size: 20)),
-                  span([.text('Iniciar sesión')]),
+                  span([
+                    .text(
+                      shell.setting(
+                        'header_login_label',
+                        websiteSiteTexts['header_login_label']!,
+                      ),
+                    ),
+                  ]),
                 ]),
                 a(
                   classes: 'pm-btn sheet-account',

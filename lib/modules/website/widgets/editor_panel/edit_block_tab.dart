@@ -145,11 +145,14 @@ class _EditBlockTabState extends State<_EditBlockTab> {
     final selectedId = editProvider.selectedBlockId;
     // Without the rail, the «Secciones» list is what this tab shows with
     // nothing selected; once a section is chosen this is the way back to it.
-    // A catalog section already has its own (its header names the page), and
-    // the contextual sheet has its own frame.
+    // A part of the page that is not a block already has its own (its header
+    // names the page), and the contextual sheet has its own frame.
     final returnsToSections = widget.showBlockHeader &&
         selectedId != null &&
-        WebsiteCatalogSectionTarget.parse(selectedId) == null &&
+        switch (WebsitePartEditing.of(editProvider, selectedId)) {
+          null || WebsiteSitePartEditing() => true,
+          _ => false,
+        } &&
         !(WebsiteEditorChromeScope.maybeOf(context)?.hasSectionsRail ?? false);
     if (!returnsToSections) return content;
     final theme = Theme.of(context);
@@ -217,6 +220,19 @@ class _EditBlockTabState extends State<_EditBlockTab> {
         target: target,
         showHeader: widget.showBlockHeader,
       );
+    }
+
+    if (WebsitePageHeading.parse(selectedId) != null) {
+      _syncSelection(selectedId);
+      return switch (WebsitePartEditing.of(editProvider, selectedId)) {
+        final WebsitePageHeadingEditing heading => _PageHeadingControls(
+            key: ValueKey('page_heading_controls_$selectedId'),
+            heading: heading,
+            showHeader: widget.showBlockHeader,
+          ),
+        // Its page is no longer on the canvas.
+        _ => _buildNoSelection(),
+      };
     }
 
     // Handle special elements (header/footer) - these are not blocks

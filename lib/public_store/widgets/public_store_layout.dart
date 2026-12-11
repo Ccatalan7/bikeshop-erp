@@ -7891,8 +7891,11 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     }
   }
 
+  /// What the site keeps outside its pages, over the canvas. It is the
+  /// editor's, not the store's: it wears the editor's look whole, and nothing
+  /// of the customer's brand reaches it.
   Widget _buildConfigHubOverlay() {
-    final theme = Theme.of(context);
+    final theme = WebsiteEditorInspectorTheme.resolveFrom(context);
 
     Widget buildBody() {
       if (_configHubTab == _EditorConfigHubTab.domain) {
@@ -7975,107 +7978,110 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
       );
     }
 
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        children: [
-          Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: theme.dividerColor),
+    return Theme(
+      data: theme,
+      child: Material(
+        color: theme.colorScheme.surface,
+        child: Column(
+          children: [
+            Container(
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: theme.dividerColor),
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.arrow_back, size: 18),
-                  label: const Text('Volver al editor'),
-                  onPressed: _closeConfigHub,
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  height: 24,
-                  child: VerticalDivider(color: theme.dividerColor),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _configHubTab.title,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: const Text('Volver al editor'),
+                    onPressed: _closeConfigHub,
                   ),
-                ),
-                Builder(
-                  builder: (context) {
-                    final editProvider =
-                        context.watch<WebsiteEditModeProvider>();
-                    if (!editProvider.hasUnsavedChanges) {
-                      return const SizedBox.shrink();
-                    }
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'Borrador de página preservado',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onTertiaryContainer,
-                          fontWeight: FontWeight.w600,
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    height: 24,
+                    child: VerticalDivider(color: theme.dividerColor),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _configHubTab.title,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Builder(
+                    builder: (context) {
+                      final editProvider =
+                          context.watch<WebsiteEditModeProvider>();
+                      if (!editProvider.hasUnsavedChanges) {
+                        return const SizedBox.shrink();
+                      }
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
                         ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: !_isSiteSettingsTab(_configHubTab)
-                ? buildBody()
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final vertical = constraints.maxWidth >= 900;
-                      final index = _SiteSettingsIndexView(
-                        selected: _configHubTab,
-                        vertical: vertical,
-                        brandOnCanvas: _editorPaneInset(context) > 0,
-                        onSelect: _selectSiteSettingsEntry,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.tertiaryContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Borrador de página preservado',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onTertiaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       );
-                      return vertical
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                index,
-                                VerticalDivider(
-                                  width: 1,
-                                  color: theme.colorScheme.outlineVariant,
-                                ),
-                                Expanded(child: buildBody()),
-                              ],
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                index,
-                                Divider(
-                                  height: 1,
-                                  color: theme.colorScheme.outlineVariant,
-                                ),
-                                Expanded(child: buildBody()),
-                              ],
-                            );
                     },
                   ),
-          ),
-        ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: !_isSiteSettingsTab(_configHubTab)
+                  ? buildBody()
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final vertical = constraints.maxWidth >= 900;
+                        final index = _SiteSettingsIndexView(
+                          selected: _configHubTab,
+                          vertical: vertical,
+                          brandOnCanvas: _editorPaneInset(context) > 0,
+                          onSelect: _selectSiteSettingsEntry,
+                        );
+                        return vertical
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  index,
+                                  VerticalDivider(
+                                    width: 1,
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
+                                  Expanded(child: buildBody()),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  index,
+                                  Divider(
+                                    height: 1,
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
+                                  Expanded(child: buildBody()),
+                                ],
+                              );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -14,14 +14,11 @@ import 'package:vinabike_public_core/modules/website/models/website_catalog_pres
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
-import 'package:vinabike_public_core/modules/website/models/website_site_measures.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 
 import '../models/website_drawn_letters.dart';
 import '../models/website_canvas_manipulation.dart';
 import '../models/website_canvas_responsive_document.dart';
-import '../models/website_catalog_canvas.dart';
-import '../models/website_product_canvas.dart';
 import '../models/website_responsive_authoring.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../services/website_html_draft_client.dart';
@@ -29,7 +26,6 @@ import '../services/website_html_draft_picks.dart';
 import '../services/website_media_service.dart';
 import '../services/website_part_editing.dart';
 import '../services/website_service.dart';
-import '../services/website_site_measure_binding.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../public_store/widgets/page_composition.dart'
     show websiteReorderSeamMove;
@@ -319,6 +315,8 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
               ),
             )
           : null,
+      menuLabels: provider.draftedMenuLabels,
+      words: provider.getPendingPageSeo(document.pageSlug ?? '') ?? const {},
       preview: preview,
       saved: _saves,
     );
@@ -1308,23 +1306,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     final provider = _provider;
     final id = _selected;
     if (provider == null || id == null) return null;
-    // The header and the footer: their sizes, as a block's.
-    if (WebsiteSitePart.of(id) case final part?) {
-      return {
-        'measure': {
-          for (final size in websiteSitePartFields(part))
-            size.key: _measureInfo(
-              size,
-              WebsiteSiteMeasureBinding.read(provider, part, size),
-              only: null,
-            ),
-        },
-        'can': _pageCan,
-      };
-    }
     if (provider.getBlock(id) == null) {
-      // A section of a page of the catalog or of the product page: its
-      // texts and its sizes, as a block's.
+      // The header, the footer or a section of a page that is not made of
+      // blocks: its texts and its sizes, as a block's.
       final part = WebsitePartEditing.of(provider, id);
       return part == null
           ? null
@@ -2191,13 +2175,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       provider.selectBlock(null);
       return;
     }
-    final catalog = WebsiteCatalogSectionTarget.parse(id);
-    final selectable = provider.getBlock(id) != null ||
-        WebsiteEditorChromeTarget.forSelection(id) != null ||
-        (catalog != null && provider.isCatalogSectionAvailable(catalog)) ||
-        (WebsiteProductSectionTarget.parse(id) != null &&
-            provider.productCanvas != null);
-    if (selectable) provider.selectBlock(id);
+    if (provider.isOnCanvas(id)) provider.selectBlock(id);
   }
 
   /// The text the operator is writing in the page, while they write it.
@@ -2541,16 +2519,6 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   void _measure(WebsiteHtmlDraftMeasure message) {
     final provider = _provider;
     if (provider != null) {
-      if (WebsiteSitePart.of(message.id) case final part?) {
-        _partMeasure(
-          provider,
-          message,
-          websiteSitePartFields(part),
-          (field, value) =>
-              WebsiteSiteMeasureBinding.write(provider, part, field, value),
-        );
-        return;
-      }
       if (WebsitePartEditing.of(provider, message.id) case final part?) {
         _partMeasure(provider, message, part.measures, part.resize);
         return;

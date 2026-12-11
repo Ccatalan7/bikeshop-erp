@@ -1,6 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 
 import 'block_composition.dart';
@@ -8,11 +9,13 @@ import 'editor_page_model.dart';
 import 'guide_page.dart';
 import 'guides_index_model.dart';
 import 'material_icons.dart';
+import 'page_heading.dart';
 import 'site_layout.dart';
 import 'website_blocks_view.dart';
 import 'website_brand_logos_view.dart';
 import 'website_canvas_view.dart';
 import 'website_carousel_view.dart';
+import 'website_contact_view.dart';
 import 'website_products_view.dart';
 import 'website_route_view.dart';
 
@@ -23,6 +26,15 @@ import 'website_route_view.dart';
 /// the top of the page ([EditorPageModel.openingCount]).
 Component editorPageDocument(EditorPageModel model) {
   final guide = model.guide;
+  final heading = switch (model.heading) {
+    final kind? => PageHeading(
+      model.page,
+      kind,
+      title: model.title,
+      lead: model.lead,
+    ),
+    null => null,
+  };
   final render = _renderContext(model);
   final opening = windowPageBlocks(
     model.blocks.take(model.openingCount).toList(),
@@ -37,11 +49,15 @@ Component editorPageDocument(EditorPageModel model) {
   return sitePage(
     context: model.page,
     meta: model.meta,
+    contentStyle: heading?.style,
     content: [
       if (opening.blocks.isNotEmpty)
         div(classes: 'home-page blocks guide-open', opening.blocks),
-      if (guide != null) guideHeader(guide),
-      if (model.blocks.isEmpty && guide == null)
+      if (guide != null)
+        guideHeader(guide, heading!)
+      else if (heading != null)
+        pageHeader(heading),
+      if (model.blocks.isEmpty && heading == null)
         div(classes: 'pg-empty', [
           RawText(materialIcon(mdWebStoriesOutlined, size: 64)),
           p(classes: 'pg-empty-t', [.text('Esta página está en construcción')]),
@@ -67,11 +83,18 @@ Component editorPageDocument(EditorPageModel model) {
 Component guidesIndexDocument(GuidesIndexModel model) {
   final intro = model.intro;
   final drawn = intro == null ? null : _drawnBlocks(intro);
+  final heading = PageHeading(
+    model.page,
+    WebsitePageHeading.guides,
+    title: model.title,
+    lead: model.lead,
+  );
   return sitePage(
     context: model.page,
     meta: model.meta,
+    contentStyle: heading.style,
     content: [
-      guidesIndexHeader(title: model.title, lead: model.lead),
+      guidesIndexHeader(heading),
       guidesIndexList(model.cards),
       // The page's own blocks close the list: a call to write, a question.
       if (drawn != null && intro!.blocks.isNotEmpty)
@@ -135,6 +158,13 @@ List<Component> windowPageScripts(List<ComposedBlock> blocks) {
     if (draws(WebsiteBlockType.carousel)) script(content: carouselScript),
     if (draws(WebsiteBlockType.brandLogos)) script(content: brandLogosScript),
     if (draws(WebsiteBlockType.route)) script(content: routeScript),
+    if (blocks.any(
+      (composed) =>
+          composed.block.type == WebsiteBlockType.contact &&
+          contactBlockHasForm(composed.data) &&
+          sharedBlockCovers(composed, pageCoveredBlockTypes),
+    ))
+      script(content: contactFormScript),
     if (blocks.any(
       (composed) =>
           composed.block.type == WebsiteBlockType.products &&

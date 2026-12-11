@@ -278,11 +278,10 @@ void main() {
         ..updateBlockData('block-1', 'title', 'Page A draft')
         ..updateSiteSetting('store_name', 'Sitewide draft')
         ..updateThemeSetting('primary_color', '#123456')
-        ..updatePageSeo(
-          routeKey: 'page-a',
-          metaTitle: 'Draft title',
-          metaDescription: 'Draft description',
-        );
+        ..updatePage('page-a', {
+          'meta_title': 'Draft title',
+          'meta_description': 'Draft description'
+        });
 
       const pageBBlocks = <Map<String, dynamic>>[
         {

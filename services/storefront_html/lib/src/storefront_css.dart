@@ -85,12 +85,11 @@ String storefrontThemeCss({
 /// and buttons, its words and its lines, where the site's [setting] values
 /// hold them; '' while they are the theme's.
 String productPageColorsCss(String Function(String key) setting) {
-  String? color(String key) => switch (parseWebsiteThemeColorValue(
-    setting(key),
-  )) {
-    final argb? => WebsiteRgba.fromArgb(argb).css,
-    null => null,
-  };
+  String? color(String key) =>
+      switch (parseWebsiteThemeColorValue(setting(key))) {
+        final argb? => WebsiteRgba.fromArgb(argb).css,
+        null => null,
+      };
   final text = color('theme_product_detail_text_color');
   final rules = [
     if (color('theme_product_detail_accent_color') case final accent?)
@@ -103,9 +102,7 @@ String productPageColorsCss(String Function(String key) setting) {
     if (color('theme_product_detail_line_color') case final line?)
       '--c-line:$line',
   ];
-  return rules.isEmpty
-      ? ''
-      : 'body:has(.pdp) #contenido{${rules.join(';')}}';
+  return rules.isEmpty ? '' : 'body:has(.pdp) #contenido{${rules.join(';')}}';
 }
 
 /// The store's rules, the same on every site but for the header's words on
@@ -116,7 +113,8 @@ String storefrontRulesCss({required bool lightMenuSurface}) {
   // painted with a dark menu surface.
   // A header whose background asks for them (`lit`) has them too while it
   // is painted.
-  final light = ':is(.top.over.clear:not(.mega-open,.ink),'
+  final light =
+      ':is(.top.over.clear:not(.mega-open,.ink),'
       '.top.lit:not(.mega-open,.clear.ink)'
       '${lightMenuSurface ? ',.top.mega-open' : ''})';
   return '''
@@ -148,7 +146,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,su
 .logo{display:flex;align-items:center;flex:none;margin-right:22px}.logo img{display:block;height:var(--hd-logo,38px);width:auto;max-width:none}
 .logo-name{font:400 calc(var(--hd-logo,38px)*.632) var(--head);text-transform:uppercase;color:var(--ink);text-decoration:none}
 .menu{flex:1;display:flex;align-items:center;min-width:0}.menu-toggle{position:absolute;opacity:0;pointer-events:none}.menu-button,.menu-sheet,.sheet-scrim{display:none}
-.menu>ul{display:flex;gap:var(--hd-gap,24px);list-style:none;margin:0;padding:0}
+/* `--hd-fit` is the widest gap that fits the bar (`_menuFitScript`). */
+.menu>ul{display:flex;gap:min(var(--hd-fit,80px),var(--hd-gap,24px));list-style:none;margin:0;padding:0}
 .menu>ul>li{position:relative;display:flex;align-items:center;height:var(--hd-h,56px)}
 /* Links and the buttons that open a menu (`mega_menu_view.dart`) share one
    line: same font, height and underline, so the row reads as one. */
@@ -676,13 +675,13 @@ html:has(.opts-sheet[open]){overflow:hidden}
 @media (max-width:799px){
 .foot-wide{display:none}.foot-narrow{display:block}
 .foot-narrow>.foot-logo{display:flex;justify-content:center;margin-bottom:32px}.foot-narrow>.foot-logo img{height:var(--ftn-logo,50px);max-width:min(100%,calc(var(--ftn-logo,50px)*5))}
-.foot-sec summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:0 16px;font:400 calc(var(--ftn-tx,16px) - 2px)/1.4 var(--head);letter-spacing:1px;color:#fff;cursor:pointer;list-style:none}
+.foot-sec summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:0 16px;font:400 calc(var(--ftn-tx,16px) - 2px)/1.4 var(--head);letter-spacing:1px;text-transform:uppercase;color:#fff;cursor:pointer;list-style:none}
 .foot-sec summary::-webkit-details-marker{display:none}
 .foot-sec summary svg{transition:transform .2s}.foot-sec[open] summary svg{transform:rotate(180deg)}
 .foot-sec>ul{padding:0 0 16px 16px}
 .foot-sec li>a,.foot-sec li>span{display:inline-block;padding:8px 0;font-size:var(--ftn-tx,16px);line-height:1.5}
 .foot-sec .contact li{gap:12px;padding:0}.foot-sec .contact svg{width:18px;height:18px;margin-top:11px}
-.follow{margin:32px 0 16px;padding:0 16px;font:400 14px/20px var(--head);letter-spacing:1px;color:#fff}
+.follow{margin:32px 0 16px;padding:0 16px;font:400 14px/20px var(--head);letter-spacing:1px;text-transform:uppercase;color:#fff}
 .foot-social.round{margin:0;padding:0 16px}
 .foot-social.round a{width:48px;height:48px;background:rgba(255,255,255,.1);color:#fff}
 .foot-narrow .legal{margin-top:32px;color:rgba(255,255,255,.54)}

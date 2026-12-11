@@ -22,6 +22,12 @@ enum WebsitePagePart {
   /// The product page: its photos and its technical sheet.
   productBuy,
   productSheet,
+
+  /// The heading of an information page, beside its blocks, of a guide and
+  /// the list of them, and of the contact page (`WebsitePageHeading`).
+  infoHeading,
+  guideHeading,
+  contactHeading,
 }
 
 /// The sizes of some parts a person changed, each by its field's key.
@@ -79,6 +85,22 @@ final Map<WebsitePagePart, List<WebsiteBlockFieldSchema>> _measures = {
   ],
   WebsitePagePart.productSheet: [
     _size('helpWidth', 'Ancho de la tarjeta', '--hp-w', 240, 560, 4, 340),
+  ],
+  WebsitePagePart.infoHeading: [
+    _size('pageWidth', 'Ancho de la página', '--po-w', 720, 1680, 10, 1120),
+    _size('sideWidth', 'Ancho de la columna', '--po-s', 160, 480, 4, 240),
+    _size('sideGap', 'Espacio entre columnas', '--po-g', 0, 160, 4, 64),
+    _size('pageSpace', 'Margen arriba y abajo', '--po-y', 0, 240, 4, 64),
+  ],
+  WebsitePagePart.guideHeading: [
+    _size('columnWidth', 'Ancho de la columna', '--gd-w', 480, 1440, 10, 800),
+    _size('spaceAbove', 'Margen arriba', '--gd-t', 0, 240, 4, 32),
+    _size('spaceBelow', 'Margen abajo', '--gd-b', 0, 240, 4, 48),
+  ],
+  WebsitePagePart.contactHeading: [
+    _size('headWidth', 'Ancho del texto', '--ph-w', 320, 1440, 10, 1120),
+    _size('headAbove', 'Margen arriba', '--ph-t', 0, 240, 4, 40),
+    _size('headBelow', 'Margen abajo', '--ph-b', 0, 240, 4, 32),
   ],
 };
 

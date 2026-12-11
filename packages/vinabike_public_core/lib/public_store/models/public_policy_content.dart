@@ -42,8 +42,10 @@ class PublicPolicyMeta {
   }
 }
 
-/// One section of a policy page: a block read as a title with paragraphs, or
-/// with item cards (features and FAQ).
+/// What a visitor reads in one block of a policy page: a title with
+/// paragraphs, or with items (features and FAQ). It is how the page knows
+/// whether it has something to read and what it is about; its blocks are
+/// drawn as on any page.
 class PublicPolicySection {
   const PublicPolicySection(this.title, this.paragraphs, this.items);
 
@@ -59,9 +61,8 @@ class PublicPolicyItem {
   final String body;
 }
 
-/// The sections a policy page draws from its blocks. A hero is never a
-/// section, and a block with nothing a visitor can read gives none: the page
-/// then draws that block as the editor does.
+/// What a visitor reads in a policy page's blocks. A hero announces the page:
+/// it is never a section, and neither is a block with nothing to read.
 List<PublicPolicySection> extractPublicPolicySections(
   List<Map<String, dynamic>> source,
 ) {
@@ -76,7 +77,7 @@ List<PublicPolicySection> extractPublicPolicySections(
 
     final title = _clean(data['title']);
     final subtitle = _clean(data['subtitle']);
-    final content = _clean(data['content']);
+    final content = _clean(data[type == 'text' ? 'text' : 'content']);
 
     if (type == 'features') {
       final items = <PublicPolicyItem>[];
@@ -178,7 +179,13 @@ bool hasMeaningfulPublicPolicyContent(List<Map<String, dynamic>> blocks) {
   final projected = WebsitePageComposition.projectPubliclyReachableBlocks(
     blocks,
   ).map((block) => block.sourceBlock).toList(growable: false);
-  return extractPublicPolicySections(projected).isNotEmpty;
+  return extractPublicPolicySections(projected).isNotEmpty ||
+      projected.any(
+        (block) =>
+            (block['block_type'] ?? '').toString().trim().toLowerCase() !=
+                'hero' &&
+            _hasMeaningfulPublicBlockContent(block),
+      );
 }
 
 /// The store's contact data as the website settings own it.

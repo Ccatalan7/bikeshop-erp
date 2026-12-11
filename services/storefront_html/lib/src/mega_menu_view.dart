@@ -40,13 +40,18 @@ HeaderMenuPalette headerMenuPalette(
 ) => HeaderMenuPalette.resolve(roles, (key) => shell.setting(key));
 
 /// One desktop header item with children: the wide panel or the compact list.
-Component headerMenuItem(StorefrontShell shell, WebsiteNavigation item) {
+/// Its name is drawn as [name].
+Component headerMenuItem(
+  StorefrontShell shell,
+  WebsiteNavigation item, {
+  required Component name,
+}) {
   final children = _desktop(item.children);
   final wide =
       item.cssClass?.split(RegExp(r'\s+')).contains('megamenu') == true;
   return wide
-      ? _MegaMenu(shell, item, children).build()
-      : _dropdown(shell, item, children);
+      ? _MegaMenu(shell, item, children, name).build()
+      : _dropdown(shell, item, children, name);
 }
 
 /// A brand's badge in a menu of brands, `<prefix>-logo` (`mega-brand` on the
@@ -96,16 +101,15 @@ bool _isDirect(WebsiteNavigation node) {
           WebsiteCatalogCategoryScope.direct;
 }
 
-Component _trigger(WebsiteNavigation item, String controls, String classes) =>
-    button(
-      classes: classes,
-      attributes: {
-        'type': 'button',
-        'aria-expanded': 'false',
-        'aria-controls': controls,
-      },
-      [.text(item.label)],
-    );
+Component _trigger(Component name, String controls, String classes) => button(
+  classes: classes,
+  attributes: {
+    'type': 'button',
+    'aria-expanded': 'false',
+    'aria-controls': controls,
+  },
+  [name],
+);
 
 String _domId(String prefix, WebsiteNavigation item) =>
     '$prefix-${item.id.isEmpty ? item.label.hashCode.abs() : item.id}';
@@ -115,10 +119,13 @@ String _domId(String prefix, WebsiteNavigation item) =>
 const _subLinks = 8;
 
 class _MegaMenu {
-  _MegaMenu(this.shell, this.parent, this.sections);
+  _MegaMenu(this.shell, this.parent, this.sections, this.name);
 
   final StorefrontShell shell;
   final WebsiteNavigation parent;
+
+  /// The parent's name, as the bar draws it.
+  final Component name;
 
   /// The first level: the column's sections.
   final List<WebsiteNavigation> sections;
@@ -157,7 +164,7 @@ class _MegaMenu {
       classes: 'has-mega',
       attributes: {'data-mega': ''},
       [
-        _trigger(parent, _id, 'mega-btn'),
+        _trigger(name, _id, 'mega-btn'),
         div(
           id: _id,
           classes: 'mega',
@@ -433,6 +440,7 @@ Component _dropdown(
   StorefrontShell shell,
   WebsiteNavigation item,
   List<WebsiteNavigation> children,
+  Component name,
 ) {
   final id = _domId('drop', item);
   final all = shell.hrefFor(item);
@@ -467,7 +475,7 @@ Component _dropdown(
     classes: 'has-drop',
     attributes: {'data-drop': ''},
     [
-      _trigger(item, id, 'drop-btn'),
+      _trigger(name, id, 'drop-btn'),
       div(
         id: id,
         classes: 'drop',

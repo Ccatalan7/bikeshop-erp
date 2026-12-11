@@ -404,10 +404,9 @@ void main() {
       );
       expect(service.editorCapabilitySync('tenant-1'), isNull,
           reason: 'Cold cache stays cold after a failed lookup.');
-      await expectLater(
-        service.resolveEditorCapability('tenant-1'),
-        throwsA(isA<WebsiteEditorCapabilityUnresolvedException>()),
-        reason: 'Consumers must suspend/retry, not adopt a denial.');
+      await expectLater(service.resolveEditorCapability('tenant-1'),
+          throwsA(isA<WebsiteEditorCapabilityUnresolvedException>()),
+          reason: 'Consumers must suspend/retry, not adopt a denial.');
     });
 
     test('a resolved profile without an active tenant is a DURABLE denial',
@@ -484,11 +483,10 @@ void main() {
       );
       provider.updateBlockData('block-1', 'title', 'Draft A');
       provider.updateSiteSetting('store_name', 'Sitewide draft');
-      provider.updatePageSeo(
-        routeKey: 'page-a',
-        metaTitle: 'Draft title',
-        metaDescription: 'Draft description',
-      );
+      provider.updatePage('page-a', {
+        'meta_title': 'Draft title',
+        'meta_description': 'Draft description'
+      });
       expect(provider.hasUnsavedChanges, isTrue);
 
       // Transient suspension of the SAME identity: hidden but retained.
@@ -665,8 +663,8 @@ void main() {
         routes: [
           StatefulShellRoute.indexedStack(
             builder: (context, state, navigationShell) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(size: const Size(700, 1200)),
+              data:
+                  MediaQuery.of(context).copyWith(size: const Size(700, 1200)),
               child: MultiProvider(
                 providers: [
                   ChangeNotifierProvider.value(value: editMode),
@@ -1326,8 +1324,7 @@ void main() {
 
     testWidgets(
         'OAuth restore with a LIVE A session under a B request revokes '
-        'BEFORE any await and returns superseded (one signal)',
-        (tester) async {
+        'BEFORE any await and returns superseded (one signal)', (tester) async {
       final service = _SequencedResolveWebsiteService(
         supabase: _gateSupabaseClient(),
         tenantService: TenantService.testing(

@@ -9,11 +9,11 @@ import 'block_surface.dart';
 import 'css_values.dart';
 import 'home_page_model.dart';
 import 'website_brand_logos_view.dart';
+import 'website_contact_view.dart';
 import 'website_reviews_view.dart';
 import 'website_route_view.dart';
 import 'website_section_blocks_view.dart';
 import 'website_video_banner_view.dart';
-import 'policy_page_model.dart';
 
 /// A Flutter text box: each line is the font size times the height, rounded
 /// to a whole pixel (SkParagraph's rounding), so a page of paragraphs lands
@@ -163,50 +163,15 @@ ${_heroPositionCss()}
 /* Divider: a centered line. */
 .dv{margin:0 auto}
 
-/* Contact (website_contact_block_content.dart): laid out by the width the
-   block has, as its LayoutBuilder (1088 and 552). */
-.contact-blk{${surfacePadding(64, 24, 64, 24)}}
-/* 16 on a phone: a canvas under 640, which is the block less its padding. */
-@container (max-width:${_n(640 - 2 * theme.containerPadding - 0.02)}px){.contact-blk{${surfacePaddingInline(16)}}}
-.contact-in{max-width:${blockColumn(1100)};margin:0 auto;container-type:inline-size}
-.contact-t{margin:0;text-align:center;--bx:auto;font:400 26px/${_lh(26, 1.12)} var(--head);color:var(--w-on);-webkit-text-stroke:.032em currentColor}
-.contact-s{margin:12px 0 0;text-align:center;--bx:auto;font:400 17px/${_lh(17, 1.45)} var(--body);letter-spacing:.5px;color:var(--w-onv)}
-.contact-cards{display:flex;flex-direction:column;gap:var(--m-gap,24px);margin-top:36px}
-.contact-cards[data-count="1"]{align-items:center}
-.contact-cards[data-count="1"]>*{width:min(520px,100%)}
-@container (min-width:552px){
-.contact-t{font-size:34px;line-height:${_lh(34, 1.12)}}
-.contact-cards[data-count="2"],.contact-cards[data-count="3"]{display:grid;grid-template-columns:1fr 1fr;align-items:start}
-.contact-cards[data-count="3"]>:last-child{grid-column:1/-1}
-}
-@container (min-width:1088px){
-.contact-t{font-size:40px;line-height:${_lh(40, 1.12)}}
-.contact-cards[data-count="2"],.contact-cards[data-count="3"]{display:flex;flex-direction:row;justify-content:center;align-items:flex-start}
-.contact-cards:not([data-count="1"])>.info{width:calc(var(--m-col,1100px) * .2909)}
-.contact-cards:not([data-count="1"])>.form,.contact-cards:not([data-count="1"])>.map{width:calc(var(--m-col,1100px) * .3273)}
-}
-.c-card{padding:24px;border-radius:20px;background:var(--w-low);box-shadow:0 1px 2px rgb(0 0 0 / .18),0 2px 6px rgb(0 0 0 / .1)}
-.c-card h3{margin:0 0 16px;font:400 16px/24px var(--head);letter-spacing:.15px;color:var(--w-on);-webkit-text-stroke:.032em currentColor}
-.c-detail{display:flex;align-items:flex-start;gap:12px;padding-bottom:12px}
-.c-detail svg{flex:none;color:var(--w-prim)}
-.c-label{margin:0;font:700 12px/16px var(--body);letter-spacing:.5px;color:var(--w-on)}
-.c-value{margin:2px 0 0;font:400 ${_n(body)}px/${_lh(body, 1.5)} var(--body);letter-spacing:.25px;color:var(--w-on);overflow-wrap:anywhere}
-.c-value a{color:inherit;text-decoration:none}.c-value a:hover{text-decoration:underline}
-.c-field{display:block;margin-bottom:12px}
-.c-field span{display:block;margin-bottom:4px;font:400 12px/16px var(--body);color:var(--w-onv)}
-.c-field input,.c-field textarea{width:100%;padding:12px;border:1px solid var(--w-ovar);border-radius:4px;background:transparent;font:inherit;resize:none}
-.c-send{width:100%;margin-top:8px;padding:10px;border:0;border-radius:8px;background:var(--w-ovar);color:var(--w-onv);font:600 14px/20px var(--body)}
-.c-map{display:grid;place-items:center;height:200px;border-radius:16px;background:var(--w-ovar);color:var(--w-onv)}
-.c-map-link{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:10px 12px;color:var(--w-accent);font:600 14px/20px var(--body);text-decoration:none}
-''';
+${contactBlockCss(theme)}''';
 }
 
-/// An information page: [websiteBlocksCss], its frame and its sections.
-String policyPageCss(WebsiteThemeRoles theme) =>
+/// An information page's frame around its blocks, whose rules are the
+/// site's (`siteStylesheet('blocks')`).
+final policyPageCss =
     '''
-${websiteBlocksCss(theme)}
 .pol-page{background:var(--w-bg)}
-.pol{max-width:1120px;margin:0 auto;padding:64px 24px}
+.pol{max-width:var(--po-w,1120px);margin:0 auto;padding:var(--po-y,64px) 24px}
 .pol-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:var(--w-prim10);color:var(--w-prim)}
 .pol-side h1{margin:24px 0 0;font:800 32px/${_lh(32, 1.1)} var(--body);letter-spacing:-.5px;color:var(--w-on)}
 .pol-sum{margin:12px 0 0;font:400 16px/24px var(--body);letter-spacing:.25px;color:var(--w-onv)}
@@ -219,7 +184,7 @@ ${websiteBlocksCss(theme)}
 .pol-nav a[aria-current]{border-color:transparent;background:var(--w-low);color:var(--w-on);font-weight:700}
 .pol-main{margin-top:32px}
 @media (min-width:816px){
-.pol{display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:64px;align-items:start}
+.pol{display:grid;grid-template-columns:min(var(--po-s,240px),45%) minmax(0,1fr);column-gap:var(--po-g,64px);align-items:start}
 .pol-main{margin-top:0}
 .pol-nav ul{flex-direction:column;gap:0;overflow:visible}
 .pol-nav li{display:block;min-height:0;padding-bottom:8px}
@@ -230,21 +195,6 @@ ${websiteBlocksCss(theme)}
 .pol-missing{max-width:720px;margin:0 auto;padding:72px 24px;text-align:center;color:var(--w-onv)}
 .pol-missing h1{margin:20px 0 0;font:800 30px/${_lh(30, 1.15)} var(--body);color:var(--w-on)}
 .pol-missing p{margin:12px 0 28px;font:400 16px/24px var(--body);letter-spacing:.25px}
-
-/* _PolicyContent: a block read as a title, paragraphs and item cards. The
-   column is at most 720 wide, so Flutter's Wrap never puts two cards in a
-   row. A text whose style names no letter spacing inherits Material 3's
-   (bodyMedium .25, bodyLarge and labelMedium .5, titleMedium .15, chips .1):
-   without it a paragraph breaks into fewer lines than Flutter's. */
-.psec h2{margin:0 0 16px;font:800 24px/${_lh(24, 1.5)} var(--body);letter-spacing:-.3px;color:var(--w-on)}
-.psec p{margin:0 0 16px;font:400 16px/${_lh(16, 1.65)} var(--body);letter-spacing:.25px;color:var(--w-onv)}
-.psec-items{display:flex;flex-direction:column;gap:16px;padding-top:8px}
-.pitem{width:500px;max-width:100%;padding:20px;border-radius:12px;background:var(--w-low)}
-.pitem h3{margin:0;font:800 16px/${_lh(16, 1.5)} var(--body);letter-spacing:.25px;color:var(--w-on)}
-.pitem h3+p{margin-top:8px}
-.pitem p{margin:0;font:400 15px/${_lh(15, 1.5)} var(--body);letter-spacing:.25px;color:var(--w-onv)}
-
-${bandVisibilityCss(policyBands)}
 ''';
 
 /// The home: [websiteBlocksCss] and the blocks only the home has so far.

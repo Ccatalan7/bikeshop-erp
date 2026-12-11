@@ -6,6 +6,7 @@ import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.d
 
 import 'block_composition.dart';
 import 'css_values.dart';
+import 'page_heading.dart';
 
 /// A guide as a row of the index or of «Sigue leyendo».
 class GuideCard {
@@ -43,14 +44,13 @@ String guidesIndexTitle(Map<String, dynamic>? indexPage) {
   return title.isEmpty ? 'Guías' : title;
 }
 
-/// What a guide's page draws around its blocks: the trail, its title and
-/// summary, when it was published and how long it takes to read, and the
+/// What a guide's page draws around its blocks besides its heading: the
+/// trail, when it was published and how long it takes to read, and the
 /// other guides after it.
 class GuideChrome {
   const GuideChrome({
     required this.indexTitle,
     required this.title,
-    required this.lead,
     required this.published,
     required this.updated,
     required this.minutes,
@@ -59,7 +59,6 @@ class GuideChrome {
 
   final String indexTitle;
   final String title;
-  final String lead;
   final DateTime? published;
   final DateTime? updated;
   final int minutes;
@@ -84,27 +83,43 @@ class GuideChrome {
 /// The guide's header: trail, title, summary and date, on the guide's
 /// column. The trail already names the index, so no label repeats it above
 /// the title.
-Component guideHeader(GuideChrome guide) => section(
-  classes: 'guide-head article',
-  [
-    div([
-      nav(
-        classes: 'guide-crumbs',
-        attributes: {'aria-label': 'Ruta'},
-        [
-          a(href: '/', [.text('Inicio')]),
-          span(attributes: {'aria-hidden': 'true'}, [.text('/')]),
-          a(href: websiteGuidesIndexPath, [.text(guide.indexTitle)]),
-          span(attributes: {'aria-hidden': 'true'}, [.text('/')]),
-          span(attributes: {'aria-current': 'page'}, [.text(guide.title)]),
-        ],
-      ),
-      h1(classes: 'guide-title', [.text(guide.title)]),
-      if (guide.lead.isNotEmpty) p(classes: 'guide-lead', [.text(guide.lead)]),
-      p(classes: 'guide-meta', [.text(guide.metaLine)]),
-    ]),
-  ],
-);
+Component guideHeader(GuideChrome guide, PageHeading heading) =>
+    section(classes: 'guide-head article', attributes: heading.picked, [
+      div([
+        nav(
+          classes: 'guide-crumbs',
+          attributes: {'aria-label': 'Ruta'},
+          [
+            a(href: '/', [.text('Inicio')]),
+            span(attributes: {'aria-hidden': 'true'}, [.text('/')]),
+            a(href: websiteGuidesIndexPath, [.text(guide.indexTitle)]),
+            span(attributes: {'aria-hidden': 'true'}, [.text('/')]),
+            span(attributes: {'aria-current': 'page'}, [.text(guide.title)]),
+          ],
+        ),
+        ..._title(heading),
+        p(classes: 'guide-meta', [.text(guide.metaLine)]),
+      ]),
+    ]);
+
+List<Component> _title(PageHeading heading) => [
+  h1(
+    classes: 'guide-title',
+    attributes: heading.titleOf(
+      weight: 600,
+      fontSize: 64,
+      lineHeight: 1.04,
+      heading: true,
+    ),
+    heading.titleWords,
+  ),
+  if (heading.lead.isNotEmpty)
+    p(
+      classes: 'guide-lead',
+      attributes: heading.leadOf(weight: 400, fontSize: 20, lineHeight: 1.55),
+      heading.leadWords,
+    ),
+];
 
 /// «Sigue leyendo»: the other guides, newest first, as the index lists them.
 Component? guideRelated(GuideChrome guide) {
@@ -147,8 +162,8 @@ Component guideRows(List<GuideCard> cards) => ul(classes: 'guide-rows', [
 ]);
 
 /// The index's header: trail, its page's title and description.
-Component guidesIndexHeader({required String title, required String lead}) =>
-    section(classes: 'guide-head', [
+Component guidesIndexHeader(PageHeading heading) =>
+    section(classes: 'guide-head', attributes: heading.picked, [
       div([
         nav(
           classes: 'guide-crumbs',
@@ -156,11 +171,10 @@ Component guidesIndexHeader({required String title, required String lead}) =>
           [
             a(href: '/', [.text('Inicio')]),
             span(attributes: {'aria-hidden': 'true'}, [.text('/')]),
-            span(attributes: {'aria-current': 'page'}, [.text(title)]),
+            span(attributes: {'aria-current': 'page'}, [.text(heading.title)]),
           ],
         ),
-        h1(classes: 'guide-title', [.text(title)]),
-        if (lead.isNotEmpty) p(classes: 'guide-lead', [.text(lead)]),
+        ..._title(heading),
       ]),
     ]);
 
@@ -236,8 +250,9 @@ String guideLeadCss(List<WidthBand> bands) => [
 String guidePageCss(WebsiteThemeRoles theme) {
   final heading = cssPx(theme.headingSize);
   return '''
-:root{--g-col:800px;--g-pad:var(--w-cp,16px);--g-rule:color-mix(in srgb,var(--ink) 15%,var(--soft))}
-.guide-head{background:var(--soft);border-bottom:1px solid var(--line);padding:32px var(--g-pad) 48px}
+:root{--g-pad:var(--w-cp,16px);--g-rule:color-mix(in srgb,var(--ink) 15%,var(--soft))}
+#contenido{--g-col:var(--gd-w,800px)}
+.guide-head{background:var(--soft);border-bottom:1px solid var(--line);padding:var(--gd-t,32px) var(--g-pad) var(--gd-b,48px)}
 .guide-head>div{max-width:var(--g-col);margin:0 auto}
 .guide-crumbs{display:flex;flex-wrap:wrap;gap:8px;font:400 14px/1.4 var(--body);color:var(--muted)}
 .guide-crumbs a{color:var(--muted)}
@@ -267,7 +282,7 @@ String guidePageCss(WebsiteThemeRoles theme) {
 .guide-more h2{margin:0;font:600 28px/1.2 var(--head);color:var(--ink)}
 .guide-more .guide-rows{border-top:1px solid var(--line)}
 @media (max-width:719.98px){
-.guide-head{padding:24px var(--g-pad) 36px}
+.guide-head{padding:var(--gd-t,24px) var(--g-pad) var(--gd-b,36px)}
 .guide-row-x{padding:24px 0}
 .guide-row-t{font-size:22px}
 .guide-row.has-img{grid-template-columns:minmax(0,1fr) 104px;column-gap:16px}

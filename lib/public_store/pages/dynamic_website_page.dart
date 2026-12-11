@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 
 import '../../modules/website/models/website_editor_capability.dart';
 import '../../modules/website/models/website_page_composition.dart';
@@ -256,6 +257,7 @@ class _DynamicWebsitePageState extends State<DynamicWebsitePage>
           Map<String, dynamic>.from(context.read<WebsiteService>().settings),
       pageId: _pageId,
       pageSlug: widget.slug,
+      page: _page,
     );
   }
 
@@ -560,11 +562,10 @@ class _DynamicWebsitePageState extends State<DynamicWebsitePage>
     // reachable from initState and would assert (ModalRoute dependOn). The
     // SEO route derives from the page's own slug under that flag.
     final isErpMounted = PublicStoreRuntimeConfig.isErpMounted;
-    final currentUri = Uri(
-      path: isErpMounted
-          ? '/tienda/pagina/$requestedSlug'
-          : '/pagina/$requestedSlug',
-    );
+    final path = requestedSlug == websiteContactSlug
+        ? '/$websiteContactSlug'
+        : '/pagina/$requestedSlug';
+    final currentUri = Uri(path: isErpMounted ? '/tienda$path' : path);
     final contactFacts = PublicWebsiteContactFacts(
       phone: websiteService
           .getSetting(
@@ -603,7 +604,7 @@ class _DynamicWebsitePageState extends State<DynamicWebsitePage>
         page != null &&
         hasMeaningfulPublicWebsitePageContent(
           blocks,
-          isContactPage: requestedSlug == 'contacto',
+          isContactPage: requestedSlug == websiteContactSlug,
           contactFacts: contactFacts,
         );
     final routeProjection = projectStorefrontSeoRoute(

@@ -1,30 +1,50 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
+import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 
-import 'block_composition.dart';
-import 'editor_page_view.dart' show draftMissingBlock;
+import 'editor_page_view.dart';
 import 'material_icons.dart';
+import 'page_heading.dart';
 import 'policy_page_model.dart';
 import 'site_layout.dart';
 import 'website_blocks_view.dart';
 
-/// An information page, laid out like Flutter's `StaticPolicyPage`: the
-/// icon, title, summary and the other information pages beside the blocks
-/// from 816 px up (a frame of 768), above them below. A block with words to
-/// read is drawn as the page's sections (`_PolicyContent`); the rest, such
-/// as the hero, by its own renderer.
+/// An information page: the icon, title, summary and the other information
+/// pages beside its blocks from 816 px up (a frame of 768), above them
+/// below.
+///
+/// Its blocks are drawn as on any page. Until 2026-12-10 those with words
+/// to read had a drawing of their own here, which none of the block's
+/// controls reached: its texts could not be worked on the page, and its
+/// background, its icons or its columns changed nothing.
 Component policyPageDocument(PolicyPageModel model) {
-  final render = BlockRenderContext(
-    shell: model.page.shell,
-    theme: model.theme,
-    storeUrl: model.page.storeUrl,
+  final heading = PageHeading(
+    model.page,
+    WebsitePageHeading.info,
+    title: model.title,
+    lead: model.summary,
+  );
+  final drawn = windowPageBlocks(
+    model.blocks,
+    BlockRenderContext(
+      shell: model.page.shell,
+      theme: model.theme,
+      storeUrl: model.page.storeUrl,
+      products: model.products,
+      productLists: model.productLists,
+      prices: model.prices,
+      thumbnails: model.thumbnails,
+      draft: model.page.showsHidden,
+      tenantId: model.page.tenantId,
+      now: model.page.now,
+    ),
     draft: model.page.showsHidden,
-    now: model.page.now,
   );
   return sitePage(
     context: model.page,
     meta: model.meta,
+    contentStyle: model.available ? heading.style : null,
     content: [
       if (!model.available)
         div(classes: 'pol-page', [
@@ -45,73 +65,36 @@ Component policyPageDocument(PolicyPageModel model) {
       else
         div(classes: 'pol-page', [
           div(classes: 'pol', [
-            div(classes: 'pol-side', [
+            div(classes: 'pol-side', attributes: heading.picked, [
               span(classes: 'pol-icon', [
                 RawText(materialIcon(_icon(model.slug))),
               ]),
-              h1([.text(model.title)]),
-              p(classes: 'pol-sum', [.text(model.summary)]),
+              h1(
+                attributes: heading.titleOf(
+                  weight: 800,
+                  fontSize: 32,
+                  lineHeight: 1.1,
+                ),
+                heading.titleWords,
+              ),
+              if (model.summary.isNotEmpty)
+                p(
+                  classes: 'pol-sum',
+                  attributes: heading.leadOf(
+                    weight: 400,
+                    fontSize: 16,
+                    lineHeight: 1.5,
+                  ),
+                  heading.leadWords,
+                ),
               if (model.navigation.isNotEmpty) _PolicyNav(model),
             ]),
-            div(classes: 'pol-main blocks', [
-              for (final composed in model.blocks)
-                ?_block(composed, render, draft: model.page.showsHidden),
-            ]),
+            div(classes: 'pol-main blocks', drawn.blocks),
           ]),
         ]),
     ],
+    afterFooter: [if (model.available) ...drawn.scripts],
   );
-}
-
-Component? _block(
-  ComposedBlock composed,
-  BlockRenderContext render, {
-  bool draft = false,
-}) {
-  // `contentAdapter`: the block's own row, not its projection, as Flutter.
-  final sections = extractPublicPolicySections([composed.block.sourceBlock]);
-  if (sections.isNotEmpty) {
-    return composedBlock(
-      composed,
-      fill: false,
-      draft: draft,
-      child: Component.fragment([for (final s in sections) _section(s)]),
-    );
-  }
-  final shared = sharedBlockCovers(composed, coveredSharedBlockTypes)
-      ? sharedBlock(composed, render)
-      : null;
-  if (shared == null) {
-    render.uncovered.add(composed.block.blockType);
-    return draft ? draftMissingBlock(composed) : null;
-  }
-  return composedBlock(composed, fill: true, draft: draft, child: shared);
-}
-
-Component _section(PublicPolicySection section) {
-  return div(classes: 'psec', [
-    h2([.text(section.title)]),
-    for (final paragraph in section.paragraphs) p(_lines(paragraph)),
-    if (section.items.isNotEmpty)
-      div(classes: 'psec-items', [
-        for (final item in section.items)
-          div(classes: 'pitem', [
-            if (item.title.isNotEmpty) h3([.text(item.title)]),
-            if (item.body.isNotEmpty) p(_lines(item.body)),
-          ]),
-      ]),
-  ]);
-}
-
-/// A text with its single line breaks kept, as Flutter's `Text` keeps them.
-List<Component> _lines(String text) {
-  final lines = text.split('\n');
-  return [
-    for (var index = 0; index < lines.length; index++) ...[
-      if (index > 0) const br(),
-      .text(lines[index]),
-    ],
-  ];
 }
 
 String _icon(String slug) => switch (slug) {
