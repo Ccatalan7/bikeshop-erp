@@ -209,6 +209,80 @@ row is genuinely required. See scripts/db/sensitive_tables.txt."
   fi
 fi
 
+# A cloud session of Claude Code reaches production only through the
+# Management API (db_transport in lib.sh): the same guards, the same read-only
+# and timeout wrapping, the same output. The project ref is pinned in the URL.
+if [[ "$(db_transport "$environment")" == management-api ]]; then
+  if [[ -f "$DB_ROOT/supabase/.temp/project-ref" ]]; then
+    linked_ref="$(tr -d '[:space:]' <"$DB_ROOT/supabase/.temp/project-ref")"
+    [[ "$linked_ref" == "$PRODUCTION_PROJECT_REF" ]] ||
+      die "Linked project is not the approved production project"
+  fi
+  if [[ "$write" == true ]]; then
+    [[ "${VINABIKE_DB_WRITE_CONFIRM:-}" == production ]] ||
+      die "Production writes require VINABIKE_DB_WRITE_CONFIRM=production"
+  fi
+  api_dir="$(mktemp -d "${TMPDIR:-/tmp}/query-api.XXXXXX")"
+  trap 'rm -f "$api_dir/statement.sql" "$api_dir/answer.json" "$api_dir/answer.json.body"; rmdir "$api_dir" 2>/dev/null || true' EXIT
+  render=table
+  if [[ -n "$file" && "$format" == table ]]; then
+    [[ -f "$file" ]] || die "SQL file not found: $file"
+    if [[ "$write" == false ]]; then
+      if contains_transaction_control <"$file"; then
+        die "Remote read-only SQL files cannot manage transactions"
+      fi
+      {
+        printf '%s\n' "begin read only;" "set local statement_timeout = '30s';"
+        cat "$file"
+        printf '\n;\n%s\n' "rollback;"
+      } >"$api_dir/statement.sql"
+    else
+      # A file that writes runs as written: a migration brings its own
+      # transaction. Without one, the endpoint runs it as a single implicit
+      # transaction, so a failure leaves nothing half applied.
+      cat "$file" >"$api_dir/statement.sql"
+    fi
+  else
+    if [[ -n "$file" ]]; then
+      [[ -f "$file" ]] || die "SQL file not found: $file"
+      sql="$(<"$file")"
+    fi
+    sql="${sql%;}"
+    if [[ "$write" == false && "$max_rows" != 0 ]]; then
+      if is_cappable_statement "$sql"; then
+        sql="select * from ( $sql ) as guarded_row_cap limit $max_rows"
+        echo "NOTICE: hosted read capped at $max_rows rows (--max-rows N to raise, --max-rows 0 to disable)" >&2
+      else
+        max_rows=0
+      fi
+    fi
+    if [[ "$write" == false ]]; then
+      if printf '%s\n' "$sql" | contains_transaction_control; then
+        die "Remote read-only SQL cannot manage transactions"
+      fi
+      if [[ "$format" == json ]]; then
+        statement="begin read only; set local statement_timeout = '30s'; select coalesce(jsonb_agg(to_jsonb(result)), '[]'::jsonb) as rows from ($sql) result; rollback"
+      else
+        statement="begin read only; set local statement_timeout = '30s'; $sql; rollback"
+      fi
+    elif [[ "$format" == json ]]; then
+      statement="begin; set local statement_timeout = '30s'; select coalesce(jsonb_agg(to_jsonb(result)), '[]'::jsonb) as rows from ($sql) result; commit"
+    elif printf '%s\n' "$sql" | contains_transaction_control; then
+      statement="$sql"
+    else
+      statement="begin; set local statement_timeout = '30s'; $sql; commit"
+    fi
+    render="$format"
+    printf '%s' "$statement" >"$api_dir/statement.sql"
+  fi
+  status=0
+  management_api_query "$api_dir/statement.sql" "$api_dir/answer.json" || status=$?
+  if [[ "$status" -eq 0 ]]; then
+    node "$DB_ROOT/scripts/db/management_api_render.mjs" "$api_dir/answer.json" "$render" || status=$?
+  fi
+  finish "$status" "$journal_sha" "$journal_source"
+fi
+
 require_command psql
 psql_args=(-X -v ON_ERROR_STOP=1 -P pager=off)
 if [[ "$environment" == local ]]; then

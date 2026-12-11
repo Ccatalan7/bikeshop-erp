@@ -98,6 +98,13 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 if [[ "$write" == true ]]; then
+  # The cloud path stamps through query.sh with an insert (2026-12-11).
+  if [[ -n "$file" ]] && grep -q 'insert into supabase_migrations.schema_migrations' "$file"; then
+    version="$(grep -Eo "values \('[0-9]{14}'" "$file" | grep -Eo '[0-9]{14}')"
+    printf 'API_STAMP %s\n' "$version" >>"${FAKE_LOG:?}"
+    touch "${FAKE_STAMP_DIR:?}/$version"
+    exit 0
+  fi
   printf 'WRITE %s\n' "$(basename "$file")" >>"${FAKE_LOG:?}"
   exit 0
 fi
@@ -268,5 +275,27 @@ fi
 assert_contains "$do_block_output" "nothing was applied"
 ! grep -Fq 'WRITE 20260817010303_do_block_readback.sql' "$FAKE_LOG" ||
   fail "A migration whose read-back the remote path refuses was applied."
+
+# A cloud session (no Postgres port) stamps the exact version with an insert
+# through query.sh, never through the CLI's repair, and reads it back.
+printf 'begin; select 5; commit;\n' \
+  >"$FAKE_REPO/supabase/migrations/20260817010505_cloud_probe.sql"
+cloud_output="$(
+  cd "$FAKE_REPO"
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    VINABIKE_DB_TRANSPORT=management-api \
+    FAKE_LOG="$FAKE_LOG" \
+    FAKE_STAMP_DIR="$FAKE_STAMP_DIR" \
+    scripts/db/deploy_migration.sh \
+      --migration supabase/migrations/20260817010505_cloud_probe.sql \
+      --verify "$TEST_TMP/verification.sql"
+)"
+assert_contains "$cloud_output" "is APPLIED and verified"
+grep -Fx 'WRITE 20260817010505_cloud_probe.sql' "$FAKE_LOG" >/dev/null ||
+  fail "The cloud path did not apply the migration through query.sh."
+grep -Fx 'API_STAMP 20260817010505' "$FAKE_LOG" >/dev/null ||
+  fail "The cloud path did not stamp the exact version through query.sh."
+! grep -Fxq 'STAMP 20260817010505' "$FAKE_LOG" ||
+  fail "The cloud path called the CLI's repair, which needs a Postgres connection."
 
 echo "Database migration workflow tests passed."

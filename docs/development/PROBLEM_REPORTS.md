@@ -9,6 +9,12 @@ por el ERP. Y: «necesito que esos arreglos se puedan publicar solos, sin mi
 consentimiento. Cualquier arreglo a lo que pueda decir mi coworker»
 (`AGENT_ROOT_FIX_PLAN.md` §3).
 
+**2026-12-11 — los atiende una sesión en la nube, no el Mac.** El dueño: «se
+me olvidó que claude igual tiene la posibilidad de ejecutar sesiones en
+cloud, sin la necesidad de tener el mac prendido… que cualquier reporte de
+problema de Vicente u otro coworker sea resuelto en una sesión de cloud».
+Cómo funciona y qué cambia para la sesión: «En la nube», abajo.
+
 ## El recorrido
 
 1. **El asistente, en modo reporte** («Reportar un problema» en el panel del
@@ -19,11 +25,15 @@ consentimiento. Cualquier arreglo a lo que pueda decir mi coworker»
    lo entendimos».
 2. **«Sí, ese es el problema»** aprueba y crea el reporte (`agreed`) con su
    número del taller. «No, falta algo» la descarta y la conversación sigue.
-3. **La base avisa al Mac.** Un reporte que queda `agreed` manda un aviso
-   *sin contenido* por el tema público `agent-wake:problem-reports`.
-4. **El vigilante** (`scripts/reports/watcher.mjs`, sin IA, LaunchAgent)
-   oye el aviso, toma el reporte (`private.problem_report_claim_v1`: pasa a
-   `in_review` por 3 horas) y lanza `claude -p` en este checkout.
+3. **La base despierta a la nube.** Un reporte que queda `agreed` anota un
+   aviso para la pasada de cada minuto, que llama a la tarea en la nube
+   «Reportes del taller» («En la nube»). Manda también el aviso *sin
+   contenido* de antes por el tema público `agent-wake:problem-reports`, que
+   oía el vigilante del Mac.
+4. **La sesión en la nube** toma el reporte (`report.mjs claim` →
+   `private.problem_report_claim_v1`: pasa a `in_review` por 3 horas). Hasta
+   el 2026-12-11 lo tomaba el vigilante del Mac (`scripts/reports/watcher.mjs`,
+   «El vigilante») y lanzaba `claude -p` en este checkout.
 5. **La sesión** investiga, arregla, publica y responde con
    `scripts/reports/report.mjs` (sección siguiente).
 6. **Avisos.** Al terminar quedan un aviso del ERP y un push para quien
@@ -111,8 +121,75 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
 7. **Responde siempre** con `report.mjs finish <estado> "<respuesta>"
    [versión]`. La lee quien reportó en el ERP: español de Chile, de tú,
    simple, sin jerga técnica, hasta 2000 caracteres. Si la sesión termina sin
-   `finish`, el vigilante suelta el reporte para otro intento.
+   `finish`, el reporte vuelve a quedar para otro intento (en la nube, cuando
+   vence su plazo; con el vigilante del Mac, al terminar la sesión).
 8. **Escribe lo aprendido y limpia**, como cualquier ronda (CLAUDE.md).
+
+## En la nube
+
+**Cómo se despierta.** Un reporte que queda `agreed` (nuevo, soltado,
+reabierto o devuelto por el dueño) anota un aviso en `work_wakeups`, y la
+pasada de cada minuto llama al trabajador `problem_reports_cloud`
+(`20261211192000`, pgTAP `problem_reports_cloud.sql`). Ese trabajador hace un
+POST por pg_net al disparador por API de la tarea en la nube «Reportes del
+taller (Viñabike ERP)» (claude.ai/code/routines, en la cuenta del dueño), con
+la llave guardada en Vault como `claude_reports_fire_token`. El POST lleva
+sólo el número y el id del reporte: lo demás la sesión lo lee de la base. A
+qué tarea llama cada taller está en `private.problem_report_cloud_targets`;
+esa fila se escribe aparte, porque el taller y la URL no van en el
+repositorio. Sin fila, o con `enabled = false`, nadie llama a la nube.
+
+**Reintentos y aviso.** Si a los 20 minutos nadie tomó el reporte, llama de
+nuevo; si una sesión lo tomó y murió sin responder, llama cuando vence su
+plazo (el reclamo de siempre lo vuelve a entregar). Tres llamadas en la misma
+vuelta sin que nadie lo tome lo cierran como `needs_owner`, con el aviso de
+siempre a quien reportó y al dueño: la nube no está partiendo, y esperar en
+silencio sería peor. `private.problem_report_cloud_fires` guarda cada vuelta
+con el HTTP que contestó la nube (`last_status`): 401 es la llave de Vault
+mala; 429, más de 30 llamadas en una hora.
+
+**La tarea.** Corre con Opus, sin conectores, en el entorno «Viñabike
+reportes»: red limitada y un secreto de red para `api.supabase.com` (una llave
+personal de Supabase del dueño, «Claude nube», que el proxy agrega a cada
+pedido; en la máquina no hay ninguna). Su prompt toma el reporte con
+`VINABIKE_REPORTS_TENANT_ID=<taller> node scripts/reports/report.mjs claim`,
+que lo anota en `.tmp/reports/cloud-session.json` para `show`, `progress` y
+`finish`, y manda a esta página. Lo que cambia frente a la sesión del Mac:
+
+- **La base** se usa con los mismos comandos (`query.sh`, `deploy_migration.sh`,
+  `report.mjs`), pero por dentro va por el endpoint SQL de la Management API
+  (`db_transport` en `scripts/db/lib.sh`): la máquina de la nube sólo sale por
+  un proxy HTTP, sin el puerto de Postgres. Mismas guardas y la misma
+  envoltura de sólo lectura. Lo que pide una conexión directa no funciona
+  ahí: `psql` suelto y `supabase_cli.sh` contra la base (`migration repair`,
+  `db dump`). `deploy_migration.sh` sella con un `insert` en
+  `supabase_migrations.schema_migrations` en vez de la CLI. Desde el Mac ese
+  camino se prueba con `VINABIKE_DB_TRANSPORT=management-api`.
+- **Flutter** no viene instalado: `bash scripts/cloud/flutter.sh` baja el de
+  `.fvmrc` y lo deja en `.fvm/flutter_sdk` (unos minutos la primera vez). No
+  hay macOS ni simulador: la pantalla se prueba con pruebas de widget y, si
+  hay que verla, con la vista web (`scripts/dev/web_preview.sh`; Chrome viene
+  instalado).
+- **Publicar:** commit sólo de los archivos del arreglo y `git push origin
+  HEAD:main`. La sesión parte en una rama `claude/…`, pero el repositorio
+  trabaja directo en main; el proxy de GitHub empuja con la cuenta del dueño.
+  La web del ERP se publica sola con el push. Los comandos de la app de Mac y
+  Android (`RELEASES.md`) usan `gh` por REST, que el proxy deja pasar, pero
+  todavía no se publicó una versión desde la nube: si un paso falla por la
+  máquina, el arreglo queda en main y el reporte se cierra `needs_owner`
+  diciendo qué falta publicar.
+- **Si la sesión se corta sin `finish`** no hay vigilante que suelte el
+  reporte: lo retoma la llamada siguiente, cuando vence el plazo.
+
+**Lo que hizo el dueño una vez (2026-12-11):** generó la llave del disparador
+en la tarea (Edit → Trigger **+** → API → Generate token) y la guardó en Vault
+con ese nombre; creó la llave «Claude nube» en supabase.com/dashboard/account/tokens
+y la puso como secreto de red del entorno. Rotar cualquiera de las dos es
+repetir su paso; la base no cambia.
+
+**Mientras el vigilante del Mac esté instalado, gana él:** el aviso le llega
+en menos de un segundo y la nube no alcanza a partir. Por eso se saca cuando
+la nube queda probada.
 
 ## El vigilante
 

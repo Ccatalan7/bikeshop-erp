@@ -143,11 +143,31 @@ bash "$DB_ROOT/scripts/db/query.sh" production \
   --file "$invariants_absolute"
 
 echo "Registering production migration stamp $migration_version"
-VINABIKE_DB_WRITE_CONFIRM=production \
-  "$DB_ROOT/scripts/supabase_cli.sh" migration repair \
-  --linked \
-  --status applied \
-  "$migration_version"
+if [[ "$(db_transport production)" == management-api ]]; then
+  # A cloud session cannot run the CLI's repair: it connects to Postgres
+  # directly. The stamp is the row the CLI writes (version, name and the
+  # migration's statements), with the whole file as one statement.
+  stamp_file="$(mktemp "${TMPDIR:-/tmp}/migration-stamp.XXXXXX")"
+  stamp_tag="stamp_$(openssl rand -hex 6)"
+  grep -q "\$${stamp_tag}\$" "$migration_absolute" && die "Stamp quoting collided; run again"
+  migration_name="${migration_filename#"${migration_version}"_}"
+  migration_name="${migration_name%.sql}"
+  {
+    printf "insert into supabase_migrations.schema_migrations (version, name, statements)\n"
+    printf "values ('%s', '%s', array[\$%s\$" "$migration_version" "$migration_name" "$stamp_tag"
+    cat "$migration_absolute"
+    printf "\$%s\$])\non conflict (version) do nothing;\n" "$stamp_tag"
+  } >"$stamp_file"
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    bash "$DB_ROOT/scripts/db/query.sh" production --write --file "$stamp_file"
+  rm -f "$stamp_file"
+else
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    "$DB_ROOT/scripts/supabase_cli.sh" migration repair \
+    --linked \
+    --status applied \
+    "$migration_version"
+fi
 
 after_status="$(history_status)"
 [[ "$after_status" == APPLIED ]] ||

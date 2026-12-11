@@ -4,7 +4,8 @@
 // del repositorio: transacción, plazo, identidad del proyecto y bitácora—.
 
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,13 +15,35 @@ export const SUPABASE_URL = "https://xzdvtzdqjeyqxnkqprtf.supabase.co";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// Una sesión en la nube (20261211192000) toma su reporte con `report.mjs
+// claim` y lo anota aquí: cada comando de shell de Claude Code es un proceso
+// nuevo, así que `show`, `progress` y `finish` lo leen de este archivo.
+export const CLOUD_SESSION_FILE = resolve(REPO, ".tmp/reports/cloud-session.json");
+
+export function cloudSession() {
+  try {
+    const saved = JSON.parse(readFileSync(CLOUD_SESSION_FILE, "utf8"));
+    return UUID.test(saved?.reportId ?? "") && UUID.test(saved?.tenantId ?? "") ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function defaultWorker() {
+  if (process.env.CLAUDE_CODE_REMOTE === "true") {
+    return `nube:${process.env.CLAUDE_CODE_REMOTE_SESSION_ID || randomUUID()}`;
+  }
+  return hostname();
+}
+
 /** El taller y el nombre de este equipo. El taller nunca va en el repositorio. */
 export function reportConfig() {
-  const tenantId = process.env.VINABIKE_REPORTS_TENANT_ID ?? "";
+  const saved = cloudSession();
+  const tenantId = process.env.VINABIKE_REPORTS_TENANT_ID || saved?.tenantId || "";
   if (!UUID.test(tenantId)) {
-    throw new Error("Falta VINABIKE_REPORTS_TENANT_ID (el plist del vigilante lo define).");
+    throw new Error("Falta VINABIKE_REPORTS_TENANT_ID (el plist del vigilante o el prompt de la tarea en la nube lo define).");
   }
-  const worker = (process.env.VINABIKE_REPORTS_WORKER || hostname()).slice(0, 80);
+  const worker = (process.env.VINABIKE_REPORTS_WORKER || saved?.worker || defaultWorker()).slice(0, 80);
   return { tenantId: tenantId.toLowerCase(), worker };
 }
 

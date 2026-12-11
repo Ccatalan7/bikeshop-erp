@@ -39,6 +39,23 @@ función y trigger anidado con datos reales y no commitea nada; `explain
 ~200 ms de viaje por sentencia. Así se vio que el insert de `messages` cuesta
 2 ms y el upkeep del binding 150–350 ms.
 
+**En una sesión en la nube de Claude Code (2026-12-11) la regla es la misma y
+el camino por dentro, otro.** La máquina de la nube sale sólo por un proxy
+HTTP: no hay puerto de Postgres ni contraseña de la base. Con
+`CLAUDE_CODE_REMOTE=true`, `query.sh production` manda el mismo SQL, con las
+mismas guardas y la misma envoltura de sólo lectura, al endpoint SQL de la
+Management API (`db_transport` y `management_api_query` en
+`scripts/db/lib.sh`); el token lo agrega el proxy, como secreto de red del
+entorno para `api.supabase.com`, y nunca está en la máquina. Corre como
+`postgres`, igual que el pooler, y contesta con las filas de la última
+sentencia que devuelve filas. `deploy_migration.sh` sella con un `insert` en
+`supabase_migrations.schema_migrations` porque `migration repair` se conecta a
+Postgres directo; un archivo que escribe sin transacción propia corre entero
+en una transacción implícita (si falla, no queda nada a medias, y por lo
+mismo no admite `create index concurrently`). Desde el Mac el camino se prueba
+con `VINABIKE_DB_TRANSPORT=management-api` y el token de la CLI. Quién lo usa:
+los reportes de los coworkers, `PROBLEM_REPORTS.md` «En la nube».
+
 These are not agent SQL paths, in any environment, for any reason: any
 `supabase db …` subcommand, ad hoc hosted `psql`, and the hosted SQL Editor.
 They bypass the read-only transaction,

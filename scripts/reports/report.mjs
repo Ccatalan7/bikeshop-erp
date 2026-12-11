@@ -16,12 +16,22 @@
 //   node scripts/reports/report.mjs open-whatsapp <broken|data_mismatch|missing|idea> "<título>" "<el problema>"
 //
 // y desde ahí show, progress y finish encuentran ese reporte solos.
+//
+// Una sesión en la nube (la tarea «Reportes del taller», 20261211192000) no
+// tiene vigilante que le pase el reporte: lo toma ella con
+//
+//   VINABIKE_REPORTS_TENANT_ID=<taller> node scripts/reports/report.mjs claim
+//
+// y desde ahí show, progress y finish lo encuentran en .tmp/reports/cloud-session.json.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 
 import {
+  CLOUD_SESSION_FILE,
   REPO,
+  claimReport,
+  cloudSession,
   finishReport,
   getReport,
   openWhatsAppReport,
@@ -45,12 +55,35 @@ function sessionReportId() {
   if (whatsappSessionFile && existsSync(whatsappSessionFile)) {
     return JSON.parse(readFileSync(whatsappSessionFile, "utf8")).reportId ?? "";
   }
-  return "";
+  return cloudSession()?.reportId ?? "";
 }
 
 const config = reportConfig();
 
 try {
+  if (command === "claim") {
+    const taken = cloudSession();
+    if (taken) {
+      console.log(`Esta sesión ya tomó el reporte N°${taken.reportNo}: sigue con show, progress y finish.`);
+      process.exit(0);
+    }
+    const report = claimReport(config, 180);
+    if (!report) {
+      console.log("No hay reportes pendientes: otra sesión los tomó o ya están atendidos. No hay nada que hacer.");
+      process.exit(0);
+    }
+    mkdirSync(dirname(CLOUD_SESSION_FILE), { recursive: true });
+    writeFileSync(CLOUD_SESSION_FILE, JSON.stringify({
+      reportId: report.id,
+      reportNo: report.reportNo,
+      tenantId: config.tenantId,
+      worker: config.worker,
+    }));
+    console.log(`Tomaste el reporte N°${report.reportNo} (intento ${report.attempts} de 3), a nombre de ${config.worker}. Lo que sigue es el reporte entero (lo mismo que show):`);
+    console.log(JSON.stringify(report, null, 2));
+    process.exit(0);
+  }
+
   if (command === "open-whatsapp") {
     if (!whatsappSessionFile) fail("open-whatsapp sólo lo usa una sesión que lanzó el puente de WhatsApp.");
     if (sessionReportId()) fail("Esta sesión ya abrió su reporte: sigue con show, progress y finish.");
@@ -69,7 +102,7 @@ try {
   if (!reportId) {
     fail(whatsappSessionFile
       ? "Todavía no hay reporte: si es un problema del ERP, ábrelo con open-whatsapp."
-      : "Falta VINABIKE_REPORT_ID: esta herramienta la usa la sesión que lanzó el vigilante.");
+      : "No hay reporte en esta sesión: la del vigilante trae VINABIKE_REPORT_ID; una en la nube parte con report.mjs claim.");
   }
   if (command === "show") {
     console.log(JSON.stringify(getReport(config, reportId), null, 2));
@@ -89,7 +122,7 @@ try {
     const report = finishReport(config, reportId, status, reply, version || null);
     console.log(`Reporte ${report.reportNo} cerrado como ${report.status}. Ya se avisó.`);
   } else {
-    fail("Uso: report.mjs show | progress <paso> \"<texto>\" | finish <estado> \"<respuesta>\" [versión]");
+    fail("Uso: report.mjs claim | show | progress <paso> \"<texto>\" | finish <estado> \"<respuesta>\" [versión]");
   }
 } catch (error) {
   const detail = String(error?.stderr ?? error?.message ?? error).trim().slice(0, 1200);

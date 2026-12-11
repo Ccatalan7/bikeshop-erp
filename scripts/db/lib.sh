@@ -138,6 +138,83 @@ credential_value() {
   fi
 }
 
+# How hosted SQL reaches production (2026-12-11). On the Mac: psql through the
+# pooler. In a cloud session of Claude Code (`CLAUDE_CODE_REMOTE=true`) the VM
+# only leaves through an HTTP proxy, with no Postgres port and no database
+# password: there the same statements go to the SQL endpoint of the Supabase
+# Management API, and the agent proxy adds the token (a network secret of the
+# environment for api.supabase.com). `VINABIKE_DB_TRANSPORT` forces either one;
+# on the Mac, `management-api` tries the cloud path with the CLI's own token.
+db_transport() {
+  local environment="$1"
+  if [[ "$environment" != production ]]; then
+    printf 'psql\n'
+    return
+  fi
+  case "${VINABIKE_DB_TRANSPORT:-}" in
+    psql | management-api) printf '%s\n' "$VINABIKE_DB_TRANSPORT" ;;
+    "")
+      if [[ "${CLAUDE_CODE_REMOTE:-}" == true ]]; then
+        printf 'management-api\n'
+      else
+        printf 'psql\n'
+      fi
+      ;;
+    *) die "VINABIKE_DB_TRANSPORT must be psql or management-api" ;;
+  esac
+}
+
+PRODUCTION_PROJECT_REF="xzdvtzdqjeyqxnkqprtf"
+
+# Sends the SQL text of file $1 to production through the Management API and
+# writes the JSON answer to file $2: the rows of its last statement that
+# returns rows (the endpoint runs every statement and answers with that one).
+# It runs as `postgres`, like the pooler. Returns non-zero on any HTTP error,
+# after printing the database's message. The token is never printed: on the
+# Mac it goes to curl on stdin; in a cloud session nothing is sent from here.
+management_api_query() {
+  local sql_file="$1" answer_file="$2" body_file code token=""
+  require_command curl
+  require_command node
+  body_file="${answer_file}.body"
+  node -e 'const fs = require("fs");
+    process.stdout.write(JSON.stringify({ query: fs.readFileSync(process.argv[1], "utf8") }));' \
+    "$sql_file" >"$body_file"
+  if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
+    token="$(credential_value "Supabase CLI" "supabase" "SUPABASE_ACCESS_TOKEN")"
+    case "$token" in
+      go-keyring-base64:*) token="$(printf '%s' "${token#go-keyring-base64:}" | base64 -d)" ;;
+    esac
+  fi
+  code="$(
+    {
+      printf 'url = "https://api.supabase.com/v1/projects/%s/database/query"\n' "$PRODUCTION_PROJECT_REF"
+      if [[ -n "$token" ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "$token"
+      fi
+    } | curl -sS -o "$answer_file" -w '%{http_code}' --max-time 170 \
+      -H 'Content-Type: application/json' --data-binary "@$body_file" -K - || true
+  )"
+  token=""
+  rm -f "$body_file"
+  case "$code" in
+    2??) return 0 ;;
+  esac
+  local message=""
+  if [[ -s "$answer_file" ]]; then
+    message="$(node -e 'const fs = require("fs");
+      try { const a = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            process.stdout.write(String(a.message ?? a.error ?? JSON.stringify(a))); }
+      catch { process.stdout.write(fs.readFileSync(process.argv[1], "utf8").slice(0, 800)); }' "$answer_file")"
+  fi
+  message="${message#Failed to run sql query: }"
+  echo "${message:-The Management API answered HTTP ${code:-000}}" >&2
+  if [[ "$code" == 401 || "$code" == 403 ]]; then
+    echo "HTTP $code: the Supabase token was refused. In a cloud session the environment needs a network secret for api.supabase.com (docs/development/PROBLEM_REPORTS.md, «En la nube»)." >&2
+  fi
+  return 1
+}
+
 configure_remote_pg() {
   local environment="$1"
   case "$environment" in
