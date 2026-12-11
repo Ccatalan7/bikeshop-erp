@@ -728,7 +728,10 @@ Lo que costó tiempo:
   producto. **Corregido el 2026-12-11:** con la foto limpia del catálogo y un
   pedido que nombra cada letra impresa, el sillín y el manubrio salieron con
   sus letras y logos intactos, y el dueño pide así todo recorte sobre fondo
-  oscuro. Igual se compara con la foto del catálogo al 100 %.
+  oscuro. Igual se compara con la foto del catálogo al 100 %. **Y desde la
+  tarde del mismo día** el producto ya no queda redibujado: la herramienta le
+  devuelve los píxeles de la foto y de GPT deja sólo el borde (ver «GPT
+  redibuja; la herramienta le devuelve la foto», en la serie «En stock»).
 - **Pedirle un tamaño a medida colgó el pedido:** 1440×1920 no respondió en
   9 minutos, y no se sabe si se cobró. La foto se recortó a 2:3 y se pidió
   1024×1536, uno de los tamaños normales.
@@ -996,6 +999,27 @@ la serie al cierre del día; sí sobre los recortes (abajo).
   - Las fotos de MKR vienen mejores en su lista (`supplier_catalog_feed_items.photo_urls`)
     que en la ficha: 1.500 px contra 368 del medidor Topeak. Su servidor
     rechaza la descarga sin un `User-Agent` de navegador.
+- **Un producto que se ve raro va con la foto oficial de la marca**
+  `[Dueño 2026-12-11]`: «el freno shimano se ve rarísimo weon, busca alguna
+  foto en internet de ese freno, alguna oficial y recortalo con gpt api». La
+  foto del catálogo mostraba el freno armado, con la manguera enrollada, los
+  tornillos sueltos y el caliper chico a un lado. Se usaron las fotos de
+  estudio de las páginas de producto de Shimano (palanca BL-MT200 de 3360 px y
+  caliper BR-MT200 de 2694 px), cortadas a las proporciones de la API (3:2 y
+  1:1) y recortadas con GPT, unos US$0,06 cada una. En la historia van las
+  dos piezas: el caliper arriba, con su manguera saliendo por el borde, y la
+  palanca grande abajo, pisando la franja (versión 116).
+- **GPT redibuja; la herramienta le devuelve la foto** (2026-12-11). La
+  palanca volvió con el «SHIMANO» en relieve del capuchón convertido en
+  «SHIMANG» y el cuerpo mate moteado; el contorno, en cambio, venía limpio.
+  Desde entonces `gpt_cut_out.mjs` busca el corrimiento y la escala con que
+  la foto calza sobre lo redibujado (±6 px, ±1,5 %) y, a más de 2 px del
+  borde del recorte y del producto de la foto, pone los píxeles de la foto,
+  con 3 px de transición: de GPT queda sólo el borde, sin filo. En las dos
+  piezas calzó sin corrimiento (la diferencia varía 11 y 14 de 255), y un
+  par equivocado se rechaza solo (101). La foto se manda rellena de blanco
+  a las proporciones de la API, para que los dos marcos coincidan, y
+  `--restore` lo aplica a un recorte hecho antes sin pagar otro.
 - **Cómo se arma:** con el mismo marcado, un guion arma el tablero y cada
   historia suelta en tres formas: completa, sin la placa (la que se sube) y
   la placa sola, transparente (el sticker de foto). Las curvas de nivel salen
@@ -1060,7 +1084,8 @@ la serie al cierre del día; sí sobre los recortes (abajo).
 - Claves: `theme_*`, `header_*`, `logo_url` en `website_settings`;
   `tenants.logo_url`.
 - Recortes de producto para una pieza de Instagram o del carrusel: sobre un
-  fondo oscuro, `scripts/dev/gpt_cut_out.mjs` (API de imágenes de OpenAI);
+  fondo oscuro, `scripts/dev/gpt_cut_out.mjs` (API de imágenes de OpenAI:
+  el borde es de GPT y adentro van los píxeles de la foto);
   sobre uno claro, la foto entera con `multiply` o
   `scripts/dev/cut_out_product.swift` (Vision).
 - Íconos: `web/favicon.png` (16 px) y `web/icons/Icon-192.png` (el «VB» con la
