@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "website-add-button-clear-of-words",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "El «+» de una sección ya no tapa su texto",
+  "summary": "En el editor del sitio, el «+» que agrega una sección antes de la primera queda en el borde del encabezado, sin caer sobre las palabras del carrusel.",
+  "items": [
+    "Al bajar por una sección, su «+» de arriba se esconde hasta que el borde vuelve a verse."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_view.dart",
+      "sha256": "85c708959a435d60cbb9a6382c29c07b3d73d6db6e5e58345484f77a01c4e08e"
+    }
+  ]
+}

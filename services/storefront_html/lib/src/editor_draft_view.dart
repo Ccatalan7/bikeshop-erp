@@ -987,10 +987,15 @@ const _draftScript = r'''
       // below the header that stays on top (sticky, or fixed over the
       // home's first block) where that edge is under it; along the
       // window's bottom on a phone, where inside the block it covers its
-      // words. The «+» of its upper seam stays in the middle of the edge.
+      // words. The «+» of its upper seam stays in the middle of the seam:
+      // on the header's own edge where the header lies over it (under it,
+      // it lay on the part's words), nowhere once it is scrolled past.
       bar.classList.toggle('vb-docked', innerWidth < 600);
       var add = m.el.querySelector('.vb-add.vb-before');
-      if (add) add.style.top = (hidden ? hidden + 14 : 0) + 'px';
+      if (add) {
+        add.style.top = hidden + 'px';
+        add.style.display = r.top < 0 ? 'none' : '';
+      }
       bar.style.top = Math.min(hidden, Math.max(0, r.height - 32)) + 'px';
       // A block lower than its bar (a line of text, a separator) has it
       // outside: over it, or under it without room above.
