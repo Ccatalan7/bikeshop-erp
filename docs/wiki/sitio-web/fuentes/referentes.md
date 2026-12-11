@@ -243,6 +243,25 @@ estructura y no su negro ni su rojo. En la nuestra cambia también el color,
 que sale de cada producto, y la placa del precio es además el enlace. Las
 otras cuentas tenían ese día campañas y contenido, no series de producto.
 
+## Lo más vendido en Tienda Ride (2026-12-11)
+
+Para elegir qué productos de MKR van en la serie «Lo más buscado»
+([marca-y-tema](../paginas/marca-y-tema.md#la-serie-de-historias-en-stock-2026-12-11)),
+se leyó el orden «Más vendidos» de Tienda Ride (`/collections/all?sort_by=best-selling`,
+cuatro páginas) contra su catálogo de 1.552 productos. En los primeros 110:
+
+- consumibles de mantención: limpiadores, sellante tubeless, líquido de
+  frenos, lubricantes y pastillas (Galfer y Hope, varias en los primeros 90);
+- protección: rodilleras Fly (N.º 5), Leatt AirFlex Pro (N.º 24), coderas
+  Leatt AirFlex (N.º 47) y rodilleras Leatt 3DF 5.0 (N.º 89);
+- el medidor Topeak SmartGauge D2 (N.º 48), el aceite RockShox 0W-30 (N.º
+  103) y la cadena SRAM PC-1031 (N.º 106).
+
+De esos, MKR nos da las rodilleras Leatt, el medidor Topeak, el aceite
+RockShox y la cadena SRAM, varios a menor precio que ahí ($68.990 contra
+$92.990 la AirFlex Pro). Lo que se tomó para la serie: la rodillera 3DF 5.0,
+la que tiene todas las tallas, y el medidor.
+
 ## Portadas que rotan (2026-11-01)
 
 El dueño pidió «darle vida» al sitio mirando referentes con buen gusto, de

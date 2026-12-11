@@ -976,6 +976,26 @@ la serie al cierre del día; sí sobre los recortes (abajo).
   lo hace `scripts/dev/gpt_cut_out.mjs` (lee la llave del llavero, sube el alfa
   de 252–253 a 255 y recorta el margen); el cassette, sobre claro, sigue entero
   con `multiply`.
+- **Segunda vuelta, con lo que eligió el dueño** `[Dueño 2026-12-11]`: «de
+  los productos que nosotros tenemos en stock… utilices el Shimano MT200, y
+  ese nomás por el momento… que utilices las T-Wake» (las tee Wake: «tee» es
+  la potencia), y «el resto van a ser productos traídos por la API» de MKR,
+  «muy buscados en general por riders»; para Navidad, las bicicletas para
+  niños. Quedaron tres tableros (versión 114): «En stock» con el MT200 y la
+  tee Wake morada (con sus colores en stock), «Lo más buscado» con la
+  rodillera Leatt 3DF 5.0 y el medidor Topeak SmartGauge D2, y «Navidad» con
+  las tres Royal Baby que MKR tiene (Freestyle 7, Stargirl y Crown MTB JR),
+  con la edad gigante detrás como en el slide de niños.
+  - Lo que se vende a pedido no se llama «En stock»: la serie es otra («Lo más
+    buscado») y bajo el nombre va «Despacho en 3 a 5 días hábiles», la frase
+    de la tienda, nunca «a pedido».
+  - «Muy buscados» salió de lo que más vende Tienda Ride ese día, no de
+    Trends ([referentes](../fuentes/referentes.md#lo-más-vendido-en-tienda-ride-2026-12-11)).
+  - El logo bajó junto a la placa del precio: arriba Instagram ya muestra la
+    cuenta, y «LO MÁS BUSCADO» chocaba con el logo.
+  - Las fotos de MKR vienen mejores en su lista (`supplier_catalog_feed_items.photo_urls`)
+    que en la ficha: 1.500 px contra 368 del medidor Topeak. Su servidor
+    rechaza la descarga sin un `User-Agent` de navegador.
 - **Cómo se arma:** con el mismo marcado, un guion arma el tablero y cada
   historia suelta en tres formas: completa, sin la placa (la que se sube) y
   la placa sola, transparente (el sticker de foto). Las curvas de nivel salen
