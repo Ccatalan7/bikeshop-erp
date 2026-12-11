@@ -1388,6 +1388,21 @@ evidencia del build de Flutter. Salió de «Ajustes del sitio»; queda en
 `/website/seo`. Arreglo: que lea lo que la tienda de hoy dice de sí misma, o
 retirarla.
 
+**R-72 · El mismo producto se vende varias veces, una ficha por proveedor.**
+Medido el 2026-12-11 (lo vio el chat de las historias de Instagram): el
+cassette Shimano CS-HG200 está en 10 fichas activas y publicadas. El de 8
+velocidades 12-32 aparece cuatro veces, de $19.000 a $28.000, dos de ellas con
+stock (4 y 2); el de 7 velocidades otras cuatro, una en −1 y otra con 6. Raíz:
+cada proveedor trajo su propia ficha, con su código como SKU, en vez de
+sumarse como código de proveedor (`supplier_product_aliases`) a la que ya
+existía, y no hay comando para unir dos fichas (contrato de identidad,
+«Stock negativo publicado…», 2026-11-13). Arreglo: un comando de la base que
+una dos fichas —stock, ventas, compras, códigos del proveedor como alias, la
+URL web con 301 a la que queda y Merchant— con su pantalla, y que el alta
+desde una factura proponga la ficha existente antes de crear otra. Falta
+medir cuántos grupos así hay en todo el catálogo. Brusco: fuera de horario y
+ensayado en `begin … rollback`.
+
 ### Cerrado
 
 - 2026-12-11 · R-71, la 1.0.95 salió sin las copias livianas de las fotos: la
