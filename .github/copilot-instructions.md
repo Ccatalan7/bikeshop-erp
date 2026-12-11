@@ -2031,10 +2031,13 @@ all from one night of Playwright measurements that launch the installed
 Chrome (`executablePath`) — every script that threw before
 `browser.close()` (a navigation that destroyed the context, a timeout) left
 one. Wrap the browser in `try { … } finally { await browser.close(); }`, and
-before moving leftovers to the Trash keep the clone created when the running
-Chrome started (`ps -o lstart= -p <pid>` against the clone's date). Moving
-clones does not free space until the Trash is emptied, and APFS may share
-their blocks with `Google Chrome.app`.
+before moving leftovers to the Trash ask **in a command of its own** who has
+each one open: `lsof +D <clone>`, and move only those that nobody has.
+(Corrected 2026-12-11: a date does not tell. A Chrome that updates itself
+while open makes itself another clone, so the owner's Chrome, open since 12-06,
+was running from one of 12-09, and a system service had another; both were
+moved and put back at once.) Moving clones does not free space until the
+Trash is emptied, and APFS may share their blocks with `Google Chrome.app`.
 
 **Otra vez el 2026-11-20 (18 GB libres), esta vez con la causa a la vista:**
 21 clones, unos 32 GB según `du`. `scripts/dev/design_board_shot.cjs` cerraba

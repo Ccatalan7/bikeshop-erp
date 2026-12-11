@@ -1375,7 +1375,9 @@ ficha de la empresa.** Visto el 2026-12-10 leyendo el código:
 transferencia cada vez que se guarda «Empresa», así que una corrección hecha
 en el sitio se devuelve sola. Raíz: dos dueños del mismo dato. Arreglo: uno
 solo (la empresa) y que el sitio lo edite allí, o que el sitio sea el dueño y
-la empresa lo lea; primero, medir cuáles de esos valores difieren hoy.
+la empresa lo lea. Medido el 2026-12-11: de 17 valores sólo difiere la
+dirección como está escrita en el sitio, y «Empresa» no se guarda desde el
+2026-07-19, así que hoy no pisa nada; no urge.
 
 **R-68 · «SEO y visibilidad» mira la tienda que ya no existe.** Visto el
 2026-12-10 en la app: «Sin build válido · release.json no prueba una
@@ -1388,6 +1390,14 @@ retirarla.
 
 ### Cerrado
 
+- 2026-12-11 · R-71, la 1.0.95 salió sin las copias livianas de las fotos: la
+  tarea `card_thumbnails` caía al partir con 403. Raíz: lee
+  `get_public_storefront_shell_v1` con la llave de servicio, que podía llamar
+  al armazón pero no a `get_public_store_data`, que el armazón lee como quien
+  lo llama. Se había probado con la llave pública. → El permiso que faltaba
+  (`20261211093600`), y la tarea relanzada. **Trampa:** una tarea de CI se
+  prueba con la llave con que corre; una función sin `security definer` pide
+  permiso para todo lo que llama.
 - 2026-12-11 · R-65, una garantía cubierta en $0 quedaba «pagada» sin pago y
   no se podía entregar (PG-00749). `recalculate_sales_invoice_settlement`
   daba por pagada una factura cuyo crédito alcanza el total, y 0 alcanza a 0.

@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-11 — publicación — [estado](paginas/estado-y-pendientes.md#hecho): la 1.0.95 con «Publica bro»: tienda (Cloud Run
+  `storefront-html-00152-4hr`), Mac 690, Android 2170 y web desde `dea730fe6`. Todo lo del 2026-12-10 y 11 que este registro
+  dice «sin publicar» salió ahí.
 - 2026-12-10 — ingesta — [editor](paginas/editor-del-sitio.md#la-app-de-verdad-2026-12-10-lo-que-faltaba-de-las-cinco-etapas),
   [rutas](paginas/rutas-y-navegacion.md): `/contacto` y las cinco páginas de información son páginas de bloques, y los
   títulos de página, el menú y el pie se escriben tocándolos. Sin publicar.

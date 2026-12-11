@@ -1,6 +1,6 @@
 begin;
 
-select plan(4);
+select plan(5);
 
 -- La tienda sólo acepta la proyección pública si declara el tenant pedido
 -- (WebsiteService._validatedPublicStorePayload, la precarga de index.html y el
@@ -30,6 +30,20 @@ select ok(
 select ok(
   has_function_privilege('anon', 'public.get_public_store_data(uuid)', 'EXECUTE'),
   'anónimo la sigue ejecutando'
+);
+
+-- El armazón corre como quien lo llama, y la tarea que hace las copias livianas
+-- de las fotos lo lee con la llave de servicio (20261211093600).
+create temporary table shell_for_the_service_key (shell jsonb) on commit drop;
+grant insert on shell_for_the_service_key to service_role;
+set local role service_role;
+insert into shell_for_the_service_key
+select public.get_public_storefront_shell_v1('9d0c0000-0000-4000-8000-000000000001');
+reset role;
+
+select ok(
+  (select shell ?& array['settings', 'navigation', 'pages'] from shell_for_the_service_key),
+  'la llave de servicio lee el armazón de la tienda'
 );
 
 select * from finish();
