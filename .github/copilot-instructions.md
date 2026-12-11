@@ -1978,6 +1978,14 @@ caché de pruebas.
 
 - **Mover a la Papelera no libera nada hasta que el dueño la vacía.** El
   reporte lo dice con la cifra; si no, la limpieza «hecha» deja el disco igual.
+- **Lo que Docker ya no usa ocupa el Mac hasta que se recorta (2026-12-11).**
+  El disco de Colima crece con cada base de prueba y no se achica solo, aunque
+  la base se borre. `colima ssh -- sudo fstrim -av` devolvió 6 GB en un
+  segundo, sin Papelera y sin tocar ningún volumen (`ls -ls
+  ~/.colima/_lima/_disks/colima/datadisk`, antes y después). Va primero
+  `bash scripts/db/production_validation.sh cleanup --all --include-templates`:
+  ese día borró 95 bases `vpv_*` (3,8 GB) que la validación vieja había dejado
+  y que nadie encontraba porque su carpeta ya no estaba.
 - **Una compilación local de Android no cabe con el disco justo.**
   `./gradlew :app:compileDebugKotlin` con 11 GB libres bajó la distribución de
   Gradle, rehízo `caches/<versión>` (2,4 GB) y, sumado el swap, dejó el disco

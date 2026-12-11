@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "validation-databases-are-cleaned",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/production_validation.sh",
+      "sha256": "7716f4d72ba7b6c8d4168a8ca4ddeb9ba59670e641846ab799fcb6178be601b4"
+    }
+  ]
+}

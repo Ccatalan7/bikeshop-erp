@@ -1603,6 +1603,29 @@ production_validation_cleanup_templates() {
   echo "Removed immutable local templates and cached schema-only captures."
 }
 
+# Drops this tool's databases still in the local container, whatever its folders
+# say. They used to be found only through those folders: once the folders went
+# to the Trash, nothing knew the databases, and 95 of them (3.8 GB) were still
+# there on 2026-12-11.
+production_validation_drop_leftover_databases() {
+  local kinds="$1"
+  local database_name
+  local names=()
+
+  while IFS= read -r database_name; do
+    [[ -z "$database_name" ]] || names+=("$database_name")
+  done < <(
+    PGOPTIONS='' psql "$PRODUCTION_VALIDATION_LOCAL_DB_URL" -XAtqc \
+      "select datname from pg_database
+        where datname ~ '^vpv_[$kinds]_[a-z0-9_]{1,52}$'
+        order by datname"
+  )
+  for database_name in ${names[@]+"${names[@]}"}; do
+    production_validation_drop_database "$database_name"
+  done
+  echo "Removed ${#names[@]} leftover local database(s) of this tool."
+}
+
 production_validation_cleanup_command() {
   local task="$1"
   local all="$2"
@@ -1627,7 +1650,9 @@ production_validation_cleanup_command() {
       "$(production_validation_task_lock_name "$task")"
     production_validation_cleanup_task "$task"
   done
+  production_validation_drop_leftover_databases sb
   if [[ "$include_templates" == true ]]; then
+    production_validation_drop_leftover_databases t
     production_validation_cleanup_templates
   else
     echo "Immutable templates retained; add --include-templates with --all to remove them."

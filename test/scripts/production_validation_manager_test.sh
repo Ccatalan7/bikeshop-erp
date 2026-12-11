@@ -72,6 +72,27 @@ fi
 production_validation_clear_remote_connection
 unset -f psql credential_value
 
+# A database left in the local container is dropped though no folder names it,
+# and only the kinds asked for: a template stays unless it is asked for too.
+leftovers="$(
+  psql() {
+    local kinds="${*: -1}"
+    kinds="${kinds#*vpv_[}"
+    kinds="${kinds%%]*}"
+    printf '%s\n' vpv_b_1a vpv_s_2b vpv_s_3c vpv_t_4d postgres |
+      grep -E "^vpv_[$kinds]_"
+  }
+  production_validation_drop_database() { printf 'dropped %s\n' "$1"; }
+  production_validation_drop_leftover_databases sb
+)"
+assert_equal \
+  "$leftovers" \
+  "dropped vpv_b_1a
+dropped vpv_s_2b
+dropped vpv_s_3c
+Removed 3 leftover local database(s) of this tool." \
+  "databases without a folder"
+
 help_output="$(
   bash "$ROOT_DIR/scripts/db/production_validation.sh" --help
 )"
