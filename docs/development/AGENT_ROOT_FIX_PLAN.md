@@ -1388,13 +1388,20 @@ retirarla.
 
 ### Cerrado
 
-- 2026-12-10 · R-65, los menús del sitio no se podían ordenar, y después de
+- 2026-12-11 · R-65, una garantía cubierta en $0 quedaba «pagada» sin pago y
+  no se podía entregar (PG-00749). `recalculate_sales_invoice_settlement`
+  daba por pagada una factura cuyo crédito alcanza el total, y 0 alcanza a 0.
+  → El respaldo de una garantía cubierta nunca queda pagado
+  (`20261211055500`, con `mechanic_job_covered_warranty_delivery.sql`). Queda:
+  la guardia de garantías lee el estado «pagado» como un pago; debería mirar
+  la plata.
+- 2026-12-10 · R-69, los menús del sitio no se podían ordenar, y después de
   moverlos se veían como antes. Raíz: el orden se guardaba con un `upsert` sin
   los campos obligatorios, que siempre fallaba, y entonces fila por fila; y al
   releer, `loadNavigation` devolvía lo que ya tenía. → Un comando de la base
   (`move_website_navigation`: una transacción, nunca dentro de sí misma) y la
   lectura se fuerza. El arrastre se probó de ida y vuelta en la app.
-- 2026-12-10 · R-66, «Enlaces» acusaba 48 enlaces buenos. Raíz: contaba los
+- 2026-12-10 · R-70, «Enlaces» acusaba 48 enlaces buenos. Raíz: contaba los
   productos leyéndolos, y la base responde a lo más 1.000 filas de 1.863; las
   marcas y las secciones no las conocía. → Los cuenta el servidor
   (`catalog_category_counts_v1`) y la misma lista la usa el buscador de
@@ -1413,9 +1420,8 @@ retirarla.
   (`imatch`), y también por el nombre que ve el cliente (`website_name`). Los
   cinco usan la misma lista (`showWebsiteProductPicker`,
   `WebsiteCatalogSearch`).
-  - Queda: el editor de enlaces cuenta los productos de cada categoría
-    leyendo el `category_id` de los 1.479 publicados. Sólo al abrir
-    «Categoría»; si crece, que lo cuente la base.
+  - Quedaba que el editor de enlaces contara los productos de cada categoría
+    leyéndolos: los cuenta la base desde el mismo día (R-70).
 - 2026-12-10 · R-60, los enlaces del editor del sitio:
   - «Ancla (#)» pedía un código a mano y ninguna sección lo tenía: un enlace
     a una parte de la página no llevaba a ninguna. → Cada sección tiene su

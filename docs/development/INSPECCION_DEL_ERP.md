@@ -431,3 +431,74 @@ Propuestas:
    escrito), con el trabajo y el monto, y que la cola «Revisar una vez»
    marque el sí que lleva más de una hora sin pasar a COMENZAR. Nace de
    PG-00750 y de los 8 casos que dependieron de leer el chat.
+
+### 2026-12-11 · Taller · garantías y ventas sueltas (tarea nocturna)
+
+Medido de madrugada, con 9 trabajos de garantía (6 cubiertos, 2 rechazados y
+uno sin decidir), una venta suelta y 79 comprobantes de entrega.
+
+Lo que calza:
+- Las 9 garantías tienen su trabajo original registrado, y las 8 decididas
+  guardan la decisión con su marca en el trabajo.
+- Las 6 cubiertas tienen su factura en $0, sin pagos y sin asiento. Ninguna
+  llevó repuestos con costo, así que la cuenta `5115` no tiene movimientos.
+- Todo trabajo entregado tiene su ventana de garantía.
+- La regla de la venta suelta es la misma en la app y en la base.
+
+Encontrado:
+- **Una garantía aceptada con el trabajo ya Terminado no se podía entregar.**
+  PG-00749: el 9 de diciembre a las 18:55 de Chile, alguien la pasó a
+  Entregado y la base lo rechazó («tiene evidencia de pago»). Nadie pagó
+  nada. El recálculo de la factura la da por pagada si su crédito alcanza el
+  total, y con total $0 eso se cumple siempre. La guardia de garantías lee
+  ese «pagada» como un pago. **Arreglado esa noche** (abajo). R-65.
+- **El comprobante promete 2 meses por los repuestos, pero el reclamo sólo
+  mira los 14 días del servicio.** `register_mechanic_job_warranty_claim`
+  anota «fuera de plazo» desde el día 15 y aceptar pide justificar. Hoy 35
+  entregas con repuestos están en ese caso: dentro de lo que dice el papel
+  del cliente y «fuera de plazo» para el ERP.
+- **«Garantías» se contaba distinto en el teléfono.** El escritorio y la base
+  miran el tipo del trabajo; el teléfono miraba `is_warranty_job`, que queda
+  en falso al rechazar. Hoy dan lo mismo: las 2 rechazadas están entregadas.
+  **Arreglado en la app**, sin publicar.
+- **`warranty_outcome = 'pending'` en 36 trabajos que no son garantía,** casi
+  todos presupuestos. No cambia ninguna cifra: lo que lo lee mira antes el
+  tipo del trabajo.
+- **Tres garantías cubiertas y entregadas en marzo tienen su factura interna
+  en borrador o enviada** (PG-00060, PG-00265, PG-00274). Son de $0 y de antes
+  del registro de garantías.
+- **PG-00248 se cobró y pagó en marzo con la garantía «por decidir».**
+- **Vivo sin uso:**
+  - la extensión de garantía (`extend_mechanic_job_service_warranty`): nadie
+    la llama desde la app y hay 0 extensiones;
+  - `mechanic_jobs.warranty_notes`, `sales_invoices.is_warranty`,
+    `products.warranty_months` y `bikes.warranty_until`: vacías en todas las
+    filas;
+  - la venta suelta: una en toda la historia (julio).
+- **PG-00344 espera desde abril que alguien diga si dejó bici o componente.**
+  Está entregado y pagado: no detiene nada.
+
+Arreglado esa noche:
+- Base, `20261211055500_covered_warranty_invoice_is_not_paid`: el respaldo en
+  $0 de una garantía cubierta ya no queda «pagado», y el de PG-00749 volvió a
+  «confirmada». Su estado no se tocó: desde aquí no
+  se sabe si la bici ya salió.
+  Ensayado en `begin … rollback`: las demás facturas, los
+  3.297 asientos y el stock dieron lo mismo. Aplicada a las 02:56 de Chile
+  con su `--verify`. La prueba `mechanic_job_covered_warranty_delivery.sql`
+  falla 5 de 9 sin el arreglo y pasa entera con él, junto con las dos suites
+  de garantía y estados (178).
+- App, en la rama local `inspeccion-2026-12-11` (sin publicar: espera la
+  palabra del dueño): `isMechanicJobOpenWarranty` es la única cuenta de
+  garantías abiertas. Las 189 pruebas que leen esos archivos pasan. Nota de
+  versión: `workshop-open-warranty-one-count`.
+
+Propuestas:
+1. **Que el reclamo mire también los 2 meses de repuestos** y diga «servicio
+   vencido, repuestos hasta tal día» en vez de «fuera de plazo». Nace de las
+   35 entregas. Pide la palabra del dueño: es su política de garantía.
+2. **Avisar al crear un trabajo si esa bici se entregó hace menos de 14
+   días,** con un toque para registrarlo como garantía. Sin frenar nada. En
+   los últimos 90 días, 6 trabajos de servicio y 3 presupuestos entraron así
+   y sólo 2 se anotaron como garantía; cuántos de los otros eran reclamos no
+   se sabe.
