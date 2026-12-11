@@ -415,8 +415,13 @@ Lo que se hizo, con el «perfecto, hazlo» del dueño `[Repo]` `[Prod 2026-12-11
   13 `[Prod 2026-12-11]`. Ahora se toman los de `get_public_related_v2` sin
   «complementos», que es lo mismo que ofrece «Relacionados» de una ficha
   visible: primero los con stock y después los que el carrito vende con plazo
-  (`purchasable`). Uno agotado que sólo se cotiza no va. H616 ofrece 6
-  horquillas RockShox. En una muestra de 60 fichas retiradas, 28 no tienen
+  (`purchasable`). Uno agotado que sólo se cotiza no va. H616 ($89.990)
+  ofrece 6 horquillas RockShox de $436.990 a $685.990. El orden ya castiga
+  el precio: un parecido a más de 4 veces resta puntos. Pero las 8
+  horquillas web bajo $200.000, entre ellas las Suntour XCT DS 27.5
+  ($99.990) y XCM 29 ($110.000–$120.000), que serían su reemplazo, están
+  agotadas y sin plazo: sólo se cotizan `[Prod 2026-12-11]`. Con plazo o
+  con stock aparecen solas. En una muestra de 60 fichas retiradas, 28 no tienen
   ningún parecido comprable: un cassette de 12v no reemplaza a uno de 9v, y
   Caramayolas o Reflectantes no tienen nada a la venta. Ahí queda el botón.
 - **El botón no lleva a una categoría vacía** (`20261211223000`). La lectura
