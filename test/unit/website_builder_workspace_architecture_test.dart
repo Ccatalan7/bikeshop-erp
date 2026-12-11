@@ -255,7 +255,10 @@ void main() {
     // (`catalog_web_items_with_counts_v1` reads `catalog_web_items_v1`, R-39).
     expect(service, contains("'catalog_web_items_with_counts_v1'"));
     expect(service, isNot(contains("'catalog_category_counts_v1'")));
-    expect(service, contains("'catalog_set_web_sale_v1'"));
+    // «Vender en la web» off keeps why (`catalog_set_web_sale_v2`,
+    // 20261211233000); a count from the catalog is a command too.
+    expect(service, contains("'catalog_set_web_sale_v2'"));
+    expect(service, contains("'catalog_correct_stock_v1'"));
     expect(service, contains("'catalog_replace_featured_v1'"));
     expect(service, contains("'replace_website_category_visibility'"));
     for (final entity in Directory('lib/modules/website/catalog').listSync()) {
@@ -766,7 +769,7 @@ void main() {
             .readAsStringSync();
 
     expect(products, contains('controller.setWebSale('));
-    expect(service, contains("_client.rpc('catalog_set_web_sale_v1'"));
+    expect(service, contains("_client.rpc('catalog_set_web_sale_v2'"));
     expect(
       service,
       contains("_client.rpc('replace_website_category_visibility'"),

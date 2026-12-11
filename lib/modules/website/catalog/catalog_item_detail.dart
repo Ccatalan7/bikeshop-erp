@@ -6,6 +6,7 @@ import '../../inventory/models/inventory_models.dart';
 import '../../inventory/pages/product_form_page.dart';
 import '../../inventory/widgets/product_editor_dialog.dart';
 import '../widgets/premium_product_card.dart';
+import 'catalog_hide_band.dart';
 import 'catalog_ui_parts.dart';
 import 'catalog_web_controller.dart';
 import 'catalog_web_models.dart';
@@ -67,8 +68,6 @@ class CatalogItemDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isConsumable = item.kind == CatalogItemKind.consumable;
-    final busy = controller.busy;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,17 +115,7 @@ class CatalogItemDetail extends StatelessWidget {
         const SizedBox(height: 12),
         Text(item.reason, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 14),
-        _SaleSwitch(
-          item: item,
-          busy: busy,
-          onChanged: isConsumable
-              ? null
-              : (on) => _run(
-                    context,
-                    () async => (await controller.setWebSale([item.id], on: on))
-                        .describe(on: on),
-                  ),
-        ),
+        _SaleControl(item: item, controller: controller),
         const SizedBox(height: 14),
         _WhyList(item: item, rules: controller.rules),
         ..._actionCards(context),
@@ -458,6 +447,83 @@ class CatalogItemDetail extends StatelessWidget {
     return [
       for (final card in cards) ...[const SizedBox(height: 12), card],
     ];
+  }
+}
+
+/// «Vender en la web», and the row that opens in its place when it is
+/// turned off on a product with stock (`CatalogHideBand`).
+class _SaleControl extends StatefulWidget {
+  const _SaleControl({required this.item, required this.controller});
+
+  final CatalogWebItem item;
+  final CatalogWebController controller;
+
+  @override
+  State<_SaleControl> createState() => _SaleControlState();
+}
+
+class _SaleControlState extends State<_SaleControl> {
+  bool _asking = false;
+
+  CatalogWebItem get _item => widget.item;
+
+  /// Turning it off asks only when there is stock to count.
+  bool get _asks => _item.webOn && _item.kind.sellsGoods && _item.stock > 0;
+
+  /// Runs [action]; closes the row only when it worked, so a failure keeps
+  /// what was typed.
+  Future<void> _apply(Future<String> Function() action,
+      {bool closes = true}) async {
+    try {
+      final message = await action();
+      if (!mounted) return;
+      if (closes) setState(() => _asking = false);
+      if (message.isNotEmpty) showCatalogMessage(context, message);
+    } catch (error) {
+      if (mounted) showCatalogMessage(context, catalogErrorMessage(error));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    if (_asking && _asks) {
+      return CatalogHideBand(
+        stock: _item.stock,
+        busy: controller.busy,
+        loadSimilar: () => controller.similarForSale(_item),
+        onCancel: () => setState(() => _asking = false),
+        onCorrect: (count) =>
+            _apply(() async => (await controller.correctStock([
+                  CatalogStockCount(
+                      productId: _item.id, seen: _item.stock, count: count),
+                ]))
+                    .describe()),
+        onHide: (reason) => _apply(() async => (await controller.setWebSale(
+              [_item.id],
+              on: false,
+              reason: reason,
+            ))
+                .describe(on: false)),
+      );
+    }
+    return _SaleSwitch(
+      item: _item,
+      busy: controller.busy,
+      onChanged: _item.kind == CatalogItemKind.consumable
+          ? null
+          : (on) {
+              if (!on && _asks) {
+                setState(() => _asking = true);
+                return;
+              }
+              _apply(
+                () async => (await controller.setWebSale([_item.id], on: on))
+                    .describe(on: on),
+                closes: false,
+              );
+            },
+    );
   }
 }
 

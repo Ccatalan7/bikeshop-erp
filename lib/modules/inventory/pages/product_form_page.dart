@@ -28,6 +28,10 @@ import '../../../public_store/models/public_product_seo_copy.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../website/models/website_seo_settings_aliases.dart';
 import '../../website/services/website_service.dart';
+import '../../website/catalog/catalog_hide_band.dart';
+import '../../website/catalog/catalog_web_models.dart'
+    show CatalogHiddenReason, CatalogSimilarItem;
+import '../../website/catalog/catalog_web_service.dart';
 import '../models/category_models.dart' as category_models;
 import '../models/brand_models.dart';
 import '../models/inventory_models.dart';
@@ -402,6 +406,13 @@ class _ProductFormPageState extends State<ProductFormPage>
   bool _isLoading = false;
   bool _isSaving = false;
   bool _isApplyingStockAdjustment = false;
+
+  /// «Publicado en la tienda online» turned off on a product with stock:
+  /// the row asks why before it goes off (approved 2026-12-11).
+  bool _askingWebHide = false;
+
+  /// The reason picked there; noted right after the save hides it.
+  CatalogHiddenReason? _pendingWebHiddenReason;
   bool _isGeneratingSku = false;
   String _aliExpressSkuReservationOperationKey =
       'product-form-${DateTime.now().microsecondsSinceEpoch}';
@@ -3349,6 +3360,17 @@ class _ProductFormPageState extends State<ProductFormPage>
 
     final dialogResult = await _promptStockAdjustment();
     if (dialogResult == null) return;
+    await _applyStockAdjustment(dialogResult);
+  }
+
+  /// Applies [dialogResult] through the canonical adjustment (with its
+  /// journal entry) and refreshes the stock of the form; true when it was
+  /// registered. The «Ajustar stock» dialog and the count of «Publicado en
+  /// la tienda online» both come here.
+  Future<bool> _applyStockAdjustment(
+      _StockAdjustmentDialogResult dialogResult) async {
+    final product = _existingProduct;
+    if (product?.id == null || _isApplyingStockAdjustment) return false;
 
     FocusScope.of(context).unfocus();
     setState(() => _isApplyingStockAdjustment = true);
@@ -3371,7 +3393,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         debugPrint(
             '[ProductForm] Stock committed; product refresh failed: $error');
       }
-      if (!mounted) return;
+      if (!mounted) return true;
       final safeRefresh = refreshed != null &&
           canRefreshProductEditAfterStockAdjustment(product, refreshed);
       setState(() {
@@ -3396,19 +3418,58 @@ class _ProductFormPageState extends State<ProductFormPage>
           backgroundColor: Colors.green,
         ),
       );
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No se pudo registrar el ajuste: $e'),
           backgroundColor: Colors.red,
         ),
       );
+      return false;
     } finally {
       if (mounted) {
         setState(() => _isApplyingStockAdjustment = false);
       }
     }
+  }
+
+  /// Turning the store off on a saved product with stock asks why first.
+  bool get _asksWhyWebHide {
+    final product = _existingProduct;
+    return product?.id != null &&
+        !_isServiceForm &&
+        _tracksInventoryInForm &&
+        product!.isPublished &&
+        product.inventoryQty > 0;
+  }
+
+  /// «Corregir stock» of the row: the count through the same adjustment as
+  /// «Ajustar stock»; the product stays published (agotado or a pedido).
+  Future<void> _correctStockFromWebHide(int count) async {
+    final product = _existingProduct;
+    if (product == null) return;
+    final delta = count - product.inventoryQty;
+    if (delta == 0) {
+      setState(() => _askingWebHide = false);
+      return;
+    }
+    final done = await _applyStockAdjustment(_StockAdjustmentDialogResult(
+      quantity: delta.abs(),
+      type: delta > 0 ? 'IN' : 'OUT',
+      reasonType: 'count',
+      note: 'Conteo al dejar de vender en la web',
+      effectiveAt: DateTime.now(),
+    ));
+    if (done && mounted) setState(() => _askingWebHide = false);
+  }
+
+  Future<List<CatalogSimilarItem>> _similarForWebHide() async {
+    final sku = _existingProduct?.sku ?? '';
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null || sku.isEmpty) return const [];
+    return CatalogWebService().loadSimilarForSale(tenantId: tenant, sku: sku);
   }
 
   bool get _canRestoreOriginalState =>
@@ -5485,6 +5546,27 @@ class _ProductFormPageState extends State<ProductFormPage>
           tenantId: tenantId,
           productId: savedProduct.id!,
         );
+      }
+
+      // Por qué salió de la web, elegido en «Publicado en la tienda online»:
+      // el guardado lo ocultó y el motivo se anota después (20261211234500).
+      final hiddenReason = _pendingWebHiddenReason;
+      if (hiddenReason != null &&
+          savedProduct.id != null &&
+          !savedProduct.isPublished) {
+        try {
+          await CatalogWebService().noteHiddenReason(
+            tenantId: tenantId,
+            productId: savedProduct.id!,
+            reason: hiddenReason,
+          );
+          _pendingWebHiddenReason = null;
+        } catch (error, stackTrace) {
+          ErrorReportingService.report(
+            'Error anotando por qué salió de la web: $error',
+            stackTrace,
+          );
+        }
       }
 
       // «Cuando no hay stock» va con el producto: recién creado, ya tiene id.
@@ -10218,58 +10300,83 @@ class _ProductFormPageState extends State<ProductFormPage>
         _buildTaxPublicationWarning(theme),
         const SizedBox(height: 12),
       ],
-      // Toggle: Published on Website (requires is_active)
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(
-          _isServiceForm
-              ? 'Publicado en el catálogo de servicios'
-              : 'Publicado en la tienda online',
-          style: TextStyle(
-            color: _isActive && (_hasTaxClassification || _isPublished)
-                ? null
-                : theme.disabledColor,
+      // Toggle: Published on Website (requires is_active). Off on a product
+      // with stock opens the row that asks why (CatalogHideBand).
+      if (_askingWebHide && _existingProduct != null)
+        CatalogHideBand(
+          title: 'Publicado en la tienda online',
+          stock: _existingProduct!.inventoryQty,
+          busy: _isApplyingStockAdjustment,
+          loadSimilar: _similarForWebHide,
+          onCancel: () => setState(() => _askingWebHide = false),
+          onCorrect: _correctStockFromWebHide,
+          onHide: (reason) => setState(() {
+            _askingWebHide = false;
+            _isPublished = false;
+            _isGoogleMerchant = false;
+            _isWhatsappCatalog = false;
+            _pendingWebHiddenReason = reason;
+          }),
+        )
+      else
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            _isServiceForm
+                ? 'Publicado en el catálogo de servicios'
+                : 'Publicado en la tienda online',
+            style: TextStyle(
+              color: _isActive && (_hasTaxClassification || _isPublished)
+                  ? null
+                  : theme.disabledColor,
+            ),
           ),
-        ),
-        subtitle: Text(
-          _isActive
-              ? (!_hasTaxClassification
-                  ? (_isPublished
-                      ? 'Publicado sin clasificación tributaria. Clasifícalo o despublícalo.'
-                      : 'Requiere una clasificación tributaria antes de publicar.')
-                  : (_isServiceForm
-                      ? 'Muestra este servicio en la web pública.'
-                      : 'Muestra este producto en el catálogo web.'))
-              : (_isServiceForm
-                  ? 'Requiere que el servicio esté activo.'
-                  : 'Requiere que el producto esté activo.'),
-          style: TextStyle(
-            color: _isActive && (_hasTaxClassification || _isPublished)
-                ? null
-                : theme.disabledColor,
+          subtitle: Text(
+            _isActive && !_isPublished && _pendingWebHiddenReason != null
+                ? 'Fuera de la web al guardar · ${_pendingWebHiddenReason!.label}'
+                : _isActive
+                    ? (!_hasTaxClassification
+                        ? (_isPublished
+                            ? 'Publicado sin clasificación tributaria. Clasifícalo o despublícalo.'
+                            : 'Requiere una clasificación tributaria antes de publicar.')
+                        : (_isServiceForm
+                            ? 'Muestra este servicio en la web pública.'
+                            : 'Muestra este producto en el catálogo web.'))
+                    : (_isServiceForm
+                        ? 'Requiere que el servicio esté activo.'
+                        : 'Requiere que el producto esté activo.'),
+            style: TextStyle(
+              color: _isActive && (_hasTaxClassification || _isPublished)
+                  ? null
+                  : theme.disabledColor,
+            ),
           ),
-        ),
-        value: _isActive && _isPublished,
-        onChanged: _isActive
-            ? (value) {
-                if (value && !_hasTaxClassification) {
-                  _showTaxClassificationRequired(
-                    message:
-                        'No se puede publicar sin definir IVA 19% o Exento.',
-                  );
-                  return;
-                }
-                setState(() {
-                  _isPublished = value;
-                  // CASCADE: If unpublishing, turn off Google Merchant
-                  if (!_isPublished) {
-                    _isGoogleMerchant = false;
-                    _isWhatsappCatalog = false;
+          value: _isActive && _isPublished,
+          onChanged: _isActive
+              ? (value) {
+                  if (value && !_hasTaxClassification) {
+                    _showTaxClassificationRequired(
+                      message:
+                          'No se puede publicar sin definir IVA 19% o Exento.',
+                    );
+                    return;
                   }
-                });
-              }
-            : null,
-      ),
+                  if (!value && _isPublished && _asksWhyWebHide) {
+                    setState(() => _askingWebHide = true);
+                    return;
+                  }
+                  setState(() {
+                    _isPublished = value;
+                    if (value) _pendingWebHiddenReason = null;
+                    // CASCADE: If unpublishing, turn off Google Merchant
+                    if (!_isPublished) {
+                      _isGoogleMerchant = false;
+                      _isWhatsappCatalog = false;
+                    }
+                  });
+                }
+              : null,
+        ),
       const SizedBox(height: 8),
       _buildStorePageRow(theme, title: 'Página en la tienda'),
       const SizedBox(height: 16),

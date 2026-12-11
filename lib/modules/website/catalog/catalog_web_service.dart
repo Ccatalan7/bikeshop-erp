@@ -46,6 +46,77 @@ class CatalogWebSaleResult {
   }
 }
 
+/// What `catalog_correct_stock_v1` reports.
+class CatalogStockCorrectionResult {
+  const CatalogStockCorrectionResult({
+    required this.adjusted,
+    required this.unchanged,
+    required this.unitsOut,
+    required this.unitsIn,
+    required this.moved,
+    required this.notCounted,
+    required this.shown,
+    required this.showSkipped,
+  });
+
+  factory CatalogStockCorrectionResult.fromJson(Map<String, dynamic> json) {
+    int read(String key) => int.tryParse('${json[key] ?? ''}') ?? 0;
+    List<String> ids(String key) => [
+          for (final id in (json[key] as List?) ?? const []) id.toString(),
+        ];
+    return CatalogStockCorrectionResult(
+      adjusted: read('adjusted'),
+      unchanged: read('unchanged'),
+      unitsOut: read('units_out'),
+      unitsIn: read('units_in'),
+      moved: ids('moved'),
+      notCounted: ids('not_counted'),
+      shown: read('shown'),
+      showSkipped: read('show_skipped_consumables') +
+          read('show_skipped_inactive') +
+          read('show_skipped_untaxed'),
+    );
+  }
+
+  /// Counts applied, each with its adjustment and journal entry.
+  final int adjusted;
+
+  /// Counts equal to the stock: nothing to adjust.
+  final int unchanged;
+  final int unitsOut;
+  final int unitsIn;
+
+  /// Products whose stock changed since the screen was drawn: left alone.
+  final List<String> moved;
+
+  /// Products that do not count stock.
+  final List<String> notCounted;
+
+  /// Put back on sale («Corregir y mostrar»).
+  final int shown;
+
+  /// Counted but not put back on sale (inactive, untaxed, consumable).
+  final int showSkipped;
+
+  /// Labels and figures for the message after the count.
+  String describe() {
+    final units = [
+      if (unitsOut > 0) '−$unitsOut u',
+      if (unitsIn > 0) '+$unitsIn u',
+    ];
+    return [
+      if (adjusted > 0)
+        '${adjusted == 1 ? '1 conteo' : '$adjusted conteos'} · ${units.join(' · ')}',
+      if (unchanged > 0) '$unchanged sin diferencia',
+      if (shown > 0) '$shown a la venta',
+      if (showSkipped > 0) '$showSkipped no salen a la venta',
+      if (moved.isNotEmpty)
+        '${moved.length} con stock nuevo: ${moved.length == 1 ? 'no se corrigió' : 'no se corrigieron'}',
+      if (notCounted.isNotEmpty) '${notCounted.length} sin stock que contar',
+    ].join(' · ');
+  }
+}
+
 /// The ERP side of the catalog rule: every read and write goes through the
 /// `catalog_*` RPCs, which check the tenant and the editor permission.
 class CatalogWebService {
@@ -126,19 +197,112 @@ class CatalogWebService {
     return CatalogRules.fromSettings(settings);
   }
 
+  /// «Vender en la web» on or off; off keeps [reason] in the same write
+  /// (`catalog_set_web_sale_v2`, 20261211233000).
   Future<CatalogWebSaleResult> setWebSale({
     required String tenantId,
     required Iterable<String> productIds,
     required bool on,
+    CatalogHiddenReason? reason,
   }) async {
-    final result = await _client.rpc('catalog_set_web_sale_v1', params: {
+    final result = await _client.rpc('catalog_set_web_sale_v2', params: {
       'p_tenant_id': tenantId,
       'p_product_ids': productIds.toSet().toList(),
       'p_on': on,
+      'p_reason': on ? null : reason?.code,
     });
     return CatalogWebSaleResult.fromJson(
       Map<String, dynamic>.from(result as Map),
     );
+  }
+
+  /// Notes why a product that is already off the web was hidden: the
+  /// product form hides it by saving, then notes the reason
+  /// (`catalog_note_hidden_reason_v1`, 20261211234500).
+  Future<bool> noteHiddenReason({
+    required String tenantId,
+    required String productId,
+    required CatalogHiddenReason reason,
+  }) async {
+    final result = await _client.rpc('catalog_note_hidden_reason_v1', params: {
+      'p_tenant_id': tenantId,
+      'p_product_id': productId,
+      'p_reason': reason.code,
+    });
+    return result == true;
+  }
+
+  /// Applies counts typed in the catalog: the count adjustment, with its
+  /// journal entry, only where the stock is still the one seen. [show] puts
+  /// the counted products back on sale.
+  Future<CatalogStockCorrectionResult> correctStock({
+    required String tenantId,
+    required List<CatalogStockCount> counts,
+    bool show = false,
+  }) async {
+    final result = await _client.rpc('catalog_correct_stock_v1', params: {
+      'p_tenant_id': tenantId,
+      'p_counts': [for (final count in counts) count.toJson()],
+      'p_show': show,
+    });
+    return CatalogStockCorrectionResult.fromJson(
+      Map<String, dynamic>.from(result as Map),
+    );
+  }
+
+  /// Since when, why, Google in 21 days and the last sale of every product
+  /// off the web (`catalog_hidden_details_v1`).
+  Future<Map<String, CatalogHiddenDetail>> loadHiddenDetails(
+      String tenantId) async {
+    final result = await _client.rpc('catalog_hidden_details_v1', params: {
+      'p_tenant_id': tenantId,
+    });
+    return {
+      for (final row in (result as List?) ?? const [])
+        if (row is Map)
+          row['id'].toString():
+              CatalogHiddenDetail.fromRow(Map<String, dynamic>.from(row)),
+    };
+  }
+
+  /// What the retired page of [sku] would offer instead: the store's own
+  /// read (`get_public_retired_product_v1`), with a photo, as the page
+  /// shows them.
+  Future<List<CatalogSimilarItem>> loadSimilarForSale({
+    required String tenantId,
+    required String sku,
+  }) async {
+    final result = await _client.rpc('get_public_retired_product_v1', params: {
+      'p_tenant_id': tenantId,
+      'p_sku': sku,
+    });
+    if (result is! Map) return const [];
+    String? text(Object? value) {
+      final s = value?.toString().trim();
+      return s == null || s.isEmpty ? null : s;
+    }
+
+    double number(Object? value) => double.tryParse('${value ?? ''}') ?? 0;
+    final items = <CatalogSimilarItem>[];
+    for (final row in (result['related'] as List?) ?? const []) {
+      if (row is! Map) continue;
+      final urls = row['website_image_urls'];
+      final image = text(row['website_image_url_optimized']) ??
+          text(row['website_image_url']) ??
+          (urls is List && urls.isNotEmpty ? text(urls.first) : null) ??
+          text(row['image_url_optimized']) ??
+          text(row['image_url']);
+      if (image == null) continue;
+      final webPrice = number(row['website_price']);
+      items.add(CatalogSimilarItem(
+        name: text(row['website_name']) ?? text(row['name']) ?? '',
+        price: webPrice > 0 ? webPrice : number(row['price']),
+        inStock: number(row['inventory_qty']) > 0 ||
+            number(row['stock_quantity']) > 0,
+        imageUrl: image,
+      ));
+    }
+    return items;
   }
 
   /// Copies the real barcode in the SKU to the GTIN; null copies every

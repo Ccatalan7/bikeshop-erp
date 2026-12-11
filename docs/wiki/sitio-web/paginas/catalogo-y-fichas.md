@@ -432,6 +432,27 @@ Lo que se hizo, con el «perfecto, hazlo» del dueño `[Repo]` `[Prod 2026-12-11
   lleva a Accesorios `[Prod 2026-12-11]`.
 - **Un mapa aparte para que Google pase pronto**: `sitemap-retirados.xml`
   ([SEO técnico](seo-tecnico.md#sitemap)), 111 fichas el 2026-12-11.
+- **En el ERP, ocultar con stock pregunta por qué** (`20261211233000`,
+  `20261211234500`; lienzo «Ocultar de la web sin perder Google», aprobado
+  por el dueño el 2026-12-11). Los 150 se ocultaron de a uno, segundos o
+  minutos aparte (62 el 21-nov entre 11:46 y 15:08, 38 el 5-dic en 20
+  minutos): el compañero buscaba cada uno en el local y, al no encontrarlo,
+  lo ocultaba `[Prod 2026-12-11]`. Ahora, al apagar «Vender en la web» con
+  stock, la misma fila se abre con el motivo:
+  - «Stock mal contado» (el de partida) trae el conteo: «Corregir stock» es
+    el ajuste por conteo de Inventario, con su asiento, y el producto sigue
+    a la venta (agotado, a pedido o con su stock real) y en Google. Un
+    conteo se aplica sólo si el stock sigue siendo el que la persona vio:
+    el mismo envío dos veces no cuenta dos veces. Al quedar en 0, el
+    producto entra solo a la lista de compras, como cualquiera que se agota.
+  - «Ocultar igual» y «No se vende en la web» lo ocultan con su motivo
+    (`products.web_hidden_reason`): ficha 410 y fuera de Google. La segunda
+    muestra los parecidos que verá el cliente.
+  - En lote, cada producto con stock trae su conteo, que parte en 0
+    (decisión del dueño). La pestaña «Ocultos» del catálogo es «Ocultos con
+    stock»: filtra por tanda y motivo, y muestra Google de 21 días y la
+    última venta, con el conteo en la misma fila («Corregir y mostrar»). La
+    ficha del producto pregunta lo mismo en «Publicado en la tienda online».
 
 ## Categorías
 
@@ -1733,6 +1754,12 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
   `get_retired_product_urls_v1` (`20261211201500`, `20261211214500`,
   `20261211223000`; pgTAP `supabase/tests/hidden_products_leave_google.sql`);
   la página, `services/storefront_html/lib/src/retired_product_view.dart`.
+  En el ERP: `catalog_set_web_sale_v2` (ocultar con motivo),
+  `catalog_correct_stock_v1` (el conteo, origen `catalog_web`),
+  `catalog_hidden_details_v1` («Ocultos con stock») y
+  `catalog_note_hidden_reason_v1` (el motivo de la ficha del producto);
+  `lib/modules/website/catalog/catalog_hide_band.dart`,
+  `catalog_hide_batch.dart` y `catalog_hidden_view.dart`.
 - Funciones: `get_public_products` (y sus dueñas internas, en «Cuándo sale un
   producto»), `get_public_products_faceted_v2`,
   `get_public_product_facets_v2`, `get_public_product_category_counts`,

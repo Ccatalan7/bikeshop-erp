@@ -4,6 +4,10 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-11 — ingesta — [catálogo](paginas/catalogo-y-fichas.md#ocultos-a-propósito-410-parecidos-y-su-mapa-2026-12-11):
+  en el ERP, apagar «Vender en la web» con stock pregunta por qué; «Stock mal contado» es un conteo con su asiento que
+  deja el producto a la venta y en Google, y «Ocultos» pasa a ser «Ocultos con stock». Base aplicada; la app espera su
+  publicación.
 - 2026-12-11 — consulta archivada — [catálogo](paginas/catalogo-y-fichas.md#ocultos-a-propósito-410-parecidos-y-su-mapa-2026-12-11):
   los parecidos de H616 cuestan 5 a 8 veces su precio, aunque el orden castiga el precio, porque las 8 horquillas web bajo
   $200.000 están agotadas y sin plazo.
