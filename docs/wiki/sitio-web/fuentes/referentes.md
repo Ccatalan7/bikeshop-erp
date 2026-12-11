@@ -2,7 +2,7 @@
 titulo: Tiendas de referencia (medición en vivo)
 resumen: cómo se midió la configuración SEO pública de tiendas de bicicletas chilenas e internacionales, y con qué cuidado leerla
 tipo: externa
-revisado: 2026-11-30
+revisado: 2026-12-11
 ---
 
 # Tiendas de referencia `[Ref]`
@@ -205,6 +205,43 @@ Lo que se saca: una capa grande detrás del motivo le da profundidad sin
 sumar objetos. En las nuestras esa capa es un dato en letra gigante
 ([marca-y-tema](../paginas/marca-y-tema.md#publicaciones-de-producto-2026-11-24)).
 La página de Rapha que quise mirar ya no existe (404).
+
+## Historias de producto en serie (2026-12-11)
+
+Miradas en el Chrome del dueño, en las historias del día
+(`instagram.com/stories/<cuenta>/`), para la serie de historias de Viñabike
+([marca-y-tema](../paginas/marca-y-tema.md#la-serie-de-historias-en-stock-2026-12-11)).
+Duran 24 horas: otro día muestran otra cosa.
+
+- **Sherpa Life** (`sherpalife`, la que eligió el dueño). Publicó cuatro
+  historias seguidas con la misma plantilla y cuatro productos distintos: un
+  pack de limpieza, una visera, una chaqueta y una riñonera.
+  - Arriba, el nombre de la tienda como etiqueta y debajo una palabra de
+    serie, chica y espaciada.
+  - Al centro, el producto de catálogo grande sobre negro, a veces cortado
+    por el borde o con un brillo detrás.
+  - Abajo, la marca (en su logotipo o en letras espaciadas), el nombre en
+    mayúsculas gruesas y el precio dentro de un rectángulo rojo, el color de
+    su marca.
+  - Son videos con música y no llevan enlace.
+- **Competitive Cyclist** (`competitivecyclist`): una serie con fecha («doce
+  días de ofertas») como encabezado. Debajo, un grupo de productos de MTB
+  sobre rojo, el sticker de enlace con su dominio y una franja clara con la
+  oferta.
+- **Santafixie** (`santafixie`): una foto de ciudad a todo el alto con el
+  código de descuento en letra enorme, el porcentaje en una etiqueta roja
+  chica y un sticker de enlace chico arriba.
+- **Andesgear** (`andesgear`): el afiche de su evento (fechas, nombre,
+  «hasta 50 %» y una fila de logos de marcas) sobre una foto de montaña, con
+  el sticker de enlace a la vista.
+- **Backcountry** (`backcountry`): episodios de su podcast en video y
+  publicaciones de clientes compartidas. Ninguna de producto.
+
+Lo que se saca: la serie de Sherpa se reconoce porque nada cambia salvo el
+producto (el lugar de cada cosa, la letra, la placa del precio). Se tomó esa
+estructura y no su negro ni su rojo. En la nuestra cambia también el color,
+que sale de cada producto, y la placa del precio es además el enlace. Las
+otras cuentas tenían ese día campañas y contenido, no series de producto.
 
 ## Portadas que rotan (2026-11-01)
 
