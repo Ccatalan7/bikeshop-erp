@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
+import 'package:vinabike_public_core/modules/website/models/website_button_look.dart';
 
 void main() {
   test('a button is named by its spec and read back from it', () {
@@ -72,5 +73,61 @@ void main() {
       }).variant,
       WebsiteActionVariant.text,
     );
+  });
+
+  test('a button keeps its look beside its words, and only its own', () {
+    const look = {'scale': 1.4, 'width': 220, 'fill': '#c5202b'};
+    final hero = WebsiteButtonFields.hero.storedIn({
+      'ctaText': 'Agendar',
+      'ctaLink': '/contacto',
+      'actionLook': look,
+    });
+    expect(
+      hero.look,
+      const WebsiteButtonLook(scale: 1.4, width: 220, fill: '#C5202B'),
+    );
+    expect(
+      WebsiteButtonFields.ctaSecondary.lookIn(const {'actionLook': look}),
+      WebsiteButtonLook.none,
+    );
+    expect(
+      WebsiteButtonFields.ctaSecondary.lookIn(const {'secondaryLook': look}),
+      isNot(WebsiteButtonLook.none),
+    );
+    expect(
+      {for (final f in WebsiteButtonFields.values) f.lookKey},
+      {'look', 'actionLook', 'secondaryLook', 'viewAllLook'},
+    );
+    // A button that is the same but for its look is another one.
+    expect(hero.sameAs(hero.withLook(WebsiteButtonLook.none)), isFalse);
+    expect(hero.sameAs(hero.withLook(hero.look!)), isTrue);
+  });
+
+  test('a look is read inside its limits and drawn as a style', () {
+    expect(WebsiteButtonLook.fromStorage(null).isDesign, isTrue);
+    expect(WebsiteButtonLook.fromStorage('grande').isDesign, isTrue);
+    expect(
+      WebsiteButtonLook.fromStorage(const {
+        'scale': 99,
+        'width': -4,
+        'fill': 'red;}',
+        'ink': '#fff',
+      }),
+      const WebsiteButtonLook(scale: 3),
+    );
+    expect(WebsiteButtonLook.none.css, '');
+    expect(WebsiteButtonLook.none.toStorage(), isNull);
+    const look = WebsiteButtonLook(
+      scale: 2,
+      width: 300,
+      fill: '#C5202B',
+      ink: '#FFFFFF',
+    );
+    expect(
+      look.css,
+      'zoom:2;width:150px;max-width:100%;box-sizing:border-box;'
+      '--bk:#C5202B;--bt:#FFFFFF',
+    );
+    expect(WebsiteButtonLook.fromStorage(look.toStorage()), look);
   });
 }

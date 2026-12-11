@@ -7,11 +7,11 @@ import 'package:vinabike_erp/modules/website/models/website_block_registry.dart'
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_action_editor.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/website_block_panel.dart';
 
 void main() {
   WebsiteEditModeProvider providerFor(Map<String, dynamic> data) {
@@ -54,10 +54,7 @@ void main() {
           canvasWidth: WebsiteEditorChromeGeometry.canvasWidthFor(width),
           child: Consumer<WebsiteEditModeProvider>(
             builder: (context, watched, _) => Scaffold(
-              body: WebsiteBlockEditSurface(
-                editProvider: watched,
-                section: WebsiteBlockEditSection.content,
-              ),
+              body: WebsiteBlockPanel(editProvider: watched),
             ),
           ),
         ),
@@ -71,17 +68,10 @@ void main() {
     }
   }
 
-  Future<void> openSection(WidgetTester tester, String title) async {
-    final finder = find.text(title);
-    expect(finder, findsOneWidget);
-    await tester.tap(finder);
-    await settle(tester);
-  }
-
   testWidgets('Products custom controls expose 48pt touch targets and labels',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Productos',
@@ -136,7 +126,7 @@ void main() {
 
   testWidgets('one maxProducts drag is exactly one undo transaction',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Productos',
@@ -150,7 +140,6 @@ void main() {
 
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openSection(tester, 'Diseño de productos');
 
     final sliderHost = find.byKey(const Key('products-max-products-slider'));
     final slider =
@@ -177,7 +166,7 @@ void main() {
 
   testWidgets('maxProducts cancel keeps draft local with zero document writes',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Productos',
@@ -191,7 +180,6 @@ void main() {
 
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openSection(tester, 'Diseño de productos');
 
     final sliderHost = find.byKey(const Key('products-max-products-slider'));
     final sliderFinder =
@@ -202,7 +190,12 @@ void main() {
     await tester.pump();
 
     final listener = tester.widget<Listener>(
-      find.descendant(of: sliderHost, matching: find.byType(Listener)),
+      find.descendant(
+        of: sliderHost,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Listener && widget.onPointerCancel != null,
+        ),
+      ),
     );
     listener.onPointerCancel!(const PointerCancelEvent());
     await tester.pump();
@@ -215,7 +208,7 @@ void main() {
 
   testWidgets('stale maxProducts end is rejected with zero extra history',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Productos',
@@ -229,7 +222,6 @@ void main() {
 
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openSection(tester, 'Diseño de productos');
 
     final slider = tester.widget<Slider>(
       find.descendant(
@@ -258,7 +250,7 @@ void main() {
   // block's own choice, written where a person can turn them back.
   testWidgets('«De borde a borde» writes the block\'s full width in one undo',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1600));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Para tu próxima salida',
@@ -272,7 +264,6 @@ void main() {
 
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openSection(tester, 'Diseño de productos');
     final toggle = find.descendant(
       of: find.byKey(const Key('products-full-bleed-toggle')),
       matching: find.byType(Switch),
@@ -295,7 +286,7 @@ void main() {
 
   testWidgets('one rendered source selector accepts only its first callback',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Productos',
@@ -326,7 +317,7 @@ void main() {
   testWidgets('an unresolved manual ID stays visible and removable in one undo',
       (tester) async {
     final semanticsHandle = tester.ensureSemantics();
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     const missingId = 'missing-product-id';
     final provider = providerFor(<String, dynamic>{
@@ -374,7 +365,7 @@ void main() {
 
   testWidgets('picker result captured before await cannot redirect to new page',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final provider = providerFor(<String, dynamic>{
       'title': 'Página anterior',
@@ -441,7 +432,7 @@ void main() {
 
   testWidgets('view-all action mirrors commit atomically in one undo',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1400));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final originalAction = <String, dynamic>{
       'type': 'navigate',
@@ -465,7 +456,8 @@ void main() {
 
     await tester.pumpWidget(host(provider, width: 390));
     await settle(tester);
-    await openSection(tester, 'Acción “Ver todos”');
+    await tester.ensureVisible(find.byType(WebsiteActionEditor));
+    await settle(tester);
 
     final editor = tester.widget<WebsiteActionEditor>(
       find.byType(WebsiteActionEditor),

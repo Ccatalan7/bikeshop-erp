@@ -9,6 +9,7 @@ import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provide
 import 'package:vinabike_erp/modules/website/services/website_destination_audit_service.dart';
 import 'package:vinabike_erp/modules/website/theme/website_resolved_theme.dart';
 import 'package:vinabike_erp/modules/website/theme/website_theme_builder.dart';
+import 'package:vinabike_erp/modules/website/widgets/website_link_picker.dart';
 import '../support/library_source.dart';
 
 void main() {
@@ -131,7 +132,7 @@ void main() {
       reason: 'The pane must be mounted under the conjunction.',
     );
     expect(
-      normalizedShell.indexOf('_PersistentEditorPanel(', paneBranch),
+      normalizedShell.indexOf('DeferredWebsiteEditorPanel(', paneBranch),
       greaterThan(paneBranch),
       reason: 'The inspector panel is the child of the pane branch.',
     );
@@ -152,21 +153,10 @@ void main() {
       greaterThan(paneBranch),
       reason: 'The contextual host is the sibling of the pane branch.',
     );
-    // Bounded at the end of the shell's widget tree: past it lies the panel's
-    // own class declaration, which is not a mount.
-    final buildEnd = normalizedShell.indexOf(
-      'class _PersistentEditorPanel',
-      contextualBranch,
-    );
-    expect(
-      buildEnd,
-      greaterThan(contextualBranch),
-      reason: 'The contextual branch closes the shell build method.',
-    );
     expect(
       normalizedShell
-          .substring(contextualBranch, buildEnd)
-          .contains('_PersistentEditorPanel('),
+          .substring(contextualBranch)
+          .contains('DeferredWebsiteEditorPanel('),
       isFalse,
       reason: 'A compact host never mounts the side panel.',
     );
@@ -248,7 +238,8 @@ void main() {
     // The editor embeds the workspace; only the routed page wears the admin
     // shell, which would bring the ERP layout into the store bundle.
     expect(workspace, isNot(contains('website_admin_ui.dart')));
-    expect(catalog('website_catalog_page.dart'), contains('WebsiteAdminShell('));
+    expect(
+        catalog('website_catalog_page.dart'), contains('WebsiteAdminShell('));
     for (final tab in [
       "'Productos'",
       "'Por resolver'",
@@ -289,7 +280,8 @@ void main() {
 
     // A fix that needs the product sheet opens the canonical editor there.
     expect(detail, contains('showProductEditorDialog('));
-    expect(detail, contains('ProductFormSection section = ProductFormSection.website'));
+    expect(detail,
+        contains('ProductFormSection section = ProductFormSection.website'));
     expect(productForm, contains('enum ProductFormSection'));
     expect(
       productForm,
@@ -298,26 +290,6 @@ void main() {
     expect(renderer, contains("case 'featured':"));
     expect(renderer, contains('widget.featuredProducts'));
     expect(registry, contains('| Website catalog workspace |'));
-  });
-
-  test('category CTA picker surfaces catalog readiness', () {
-    final linkEditor =
-        File('lib/modules/website/widgets/website_link_value_editor.dart')
-            .readAsStringSync();
-
-    expect(linkEditor, contains('show_on_website'));
-    expect(linkEditor, contains('markedWebProductCount'));
-    expect(linkEditor, contains('Oculta del catálogo público'));
-    expect(
-      linkEditor,
-      contains('Catálogo web > Categorías > Publicación'),
-    );
-    expect(
-      linkEditor,
-      contains('WebsiteWorkspacePanel.catalogCategories'),
-    );
-    expect(linkEditor, contains("actionLabel: 'Configurar categoría'"));
-    expect(linkEditor, isNot(contains("'Catálogo: Categoria #\$cat'")));
   });
 
   test('CTA destinations normalize to canonical entity routes', () {
@@ -549,21 +521,13 @@ void main() {
     final destination = WebsiteDestination.parse(
       '/productos?category=tires-id&q=Maxxis&type=product',
     );
-    final editor =
-        File('lib/modules/website/widgets/website_link_value_editor.dart')
-            .readAsStringSync();
 
     expect(destination.kind, WebsiteDestinationKind.category);
     expect(destination.reference, 'tires-id');
     expect(destination.href, contains('q=Maxxis'));
-    expect(editor, contains('hasCompositeCatalogFilter'));
-    expect(editor, contains('_catalogSearchController.text = q;'));
-    expect(editor, contains('_catalogType = switch (type.toLowerCase())'));
-    expect(
-      editor,
-      contains('_catalogCategoryId = destination.kind'),
-    );
-    expect(editor, contains('return WebsiteDestination.routeForCatalog('));
+    // A category plus words is one search: the editor opens it as one, with
+    // all of it (`website_link_picker_test`).
+    expect(WebsiteLinkKind.of(destination.href), WebsiteLinkKind.search);
   });
 
   test('category collection presentation is editor-owned and route-backed', () {
@@ -788,25 +752,11 @@ void main() {
     final router = File('lib/shared/routes/app_router.dart').readAsStringSync();
 
     expect(panel, isNot(contains('header_nav_links')));
-    expect(panel, contains('Administrar navegación'));
+    expect(panel, contains('Menú del sitio'));
     expect(layout, isNot(contains('ContentManagementPage')));
     expect(layout, contains('WebsiteDestinationManagementPage'));
     expect(router,
         contains("redirect: (context, state) => '/website/destinations'"));
-  });
-
-  test('link picker offers typed owners and configure-return handoffs', () {
-    final linkEditor =
-        File('lib/modules/website/widgets/website_link_value_editor.dart')
-            .readAsStringSync();
-
-    expect(linkEditor, contains('Categoría del catálogo'));
-    expect(linkEditor, contains('Producto específico'));
-    expect(linkEditor, contains('Página del sitio'));
-    expect(linkEditor, contains('Configurar categoría'));
-    expect(linkEditor, contains('Configurar producto'));
-    expect(linkEditor, contains('WebsiteWorkspacePanel.pages'));
-    expect(linkEditor, contains('WebsiteWorkspacePanel.destinations'));
   });
 
   test('catalog publication writes go through the catalog commands', () {
@@ -1038,20 +988,20 @@ void main() {
     expect(editableRenderer, contains('onBackgroundTap:'));
     // Slide media editing stays on the canonical picker workflow in the
     // carousel inspector, not in a bespoke editable renderer.
-    expect(panel, contains("slide['imageUrl']"));
-    expect(panel, contains("label: 'Diseño avanzado por capas'"));
+    expect(panel, contains("'slides.imageUrl'"));
+    expect(panel, contains("label: 'Diseño por capas'"));
     expect(panel, contains('elementsOnly: true'));
     // "Agregar capa" is a provider command that addresses the exact slide, and
     // it needs the context to say so when a target cannot take a layer.
-    expect(panel, contains("_addElement(context, 'shape')"));
+    expect(panel, contains('onAdd: (type) => _addElement(context, type)'));
     expect(panel, contains('provider.addCanvasElementToCanvasBlock('));
     expect(canvas, contains("case 'shape':"));
     expect(canvas, contains('WebsiteActionButton('));
     expect(canvas, contains("'constrainElementsToSafeArea'"));
     expect(canvas, contains("'ÁREA SEGURA'"));
     expect(panel, contains("title: 'Posición y tamaño'"));
-    expect(panel, contains("title: 'Reglas del lienzo'"));
-    expect(panel, contains("label: 'Restringir capas al área segura'"));
+    expect(panel, contains("title: 'Lienzo'"));
+    expect(panel, contains("label: 'Capas dentro de los márgenes'"));
     expect(panel, isNot(contains("'constrainToCanvas'")));
   });
 
@@ -1067,7 +1017,6 @@ void main() {
     expect(factory, contains("'imageSource': 'manual'"));
     expect(canvas, contains("imageSource != 'manual'"));
     expect(inspector, contains('Imagen seleccionada / recorte'));
-    expect(inspector, contains('conserva el vínculo comercial'));
   });
 
   test('background removal is shared by Canvas and schema image controls', () {
@@ -1087,8 +1036,8 @@ void main() {
     expect(canvas, contains("'backgroundRemovalOriginalUrl'"));
     expect(inspector, contains('showWebsiteBackgroundRemovalDialog('));
     expect(dialog, contains("'Quitar fondo'"));
-    expect(dialog, contains("'Aplicar versión'"));
-    expect(dialog, contains("'Usar modo inteligente'"));
+    expect(dialog, contains("ValueKey('background_removal_apply')"));
+    expect(dialog, contains("ValueKey('background_removal_smart')"));
 
     final mediaService = File(
       'lib/modules/website/services/website_media_service.dart',
@@ -1125,8 +1074,10 @@ void main() {
     expect(panel, contains("'Diseño'"));
     expect(panel, contains("'Estilo'"));
     expect(panel, contains('_scrollController.jumpTo(0)'));
-    expect(panel, contains("title: 'Comportamiento del carrusel'"));
-    expect(panel, contains("title: 'Imagen y encuadre'"));
+    // The carousel: its slides first, then how it moves.
+    expect(panel, contains("title: 'Movimiento'"));
+    expect(panel, contains("title: 'Flechas e indicadores'"));
+    expect(panel, contains("title: 'Fondo'"));
     // The carousel slide background renders passively in the canvas
     // (inspectorOnly affordance), so the inspector must consume the canonical
     // responsive media owner instead of rebuilding a local picker/focal pair.
@@ -1136,14 +1087,14 @@ void main() {
       reason: 'the passive carousel background is edited through the shared '
           'responsive media binding',
     );
-    expect(panel, contains("title: 'Contenido y origen'"));
-    expect(panel, contains("title: 'Información visible'"));
+    // The products: which, the button, and what each card says.
+    expect(panel, contains("title: 'Productos'"));
+    expect(panel, contains("title: 'En cada tarjeta'"));
     expect(panel, contains('class _SchemaRepeaterEditor'));
     expect(panel, contains('exactly one item at a time'));
-    expect(panel, contains("title: 'Texto y datos'"));
-    expect(panel, contains("title: 'Imagen y medios'"));
-    expect(panel, contains("title: 'Acción y enlace'"));
-    expect(panel, contains("title: 'Elementos relacionados'"));
+    // What is written is in «Contenido»; how it is laid out, in «Diseño»
+    // (2026-12-10: a block's fields no longer mix the two).
+    expect(panel, contains('enum _SchemaPart { content, design }'));
 
     final editableRenderer =
         File('lib/modules/website/widgets/editable_block_renderer.dart')
@@ -1212,7 +1163,6 @@ void main() {
     // binding instead of patching the layer map itself.
     expect(panel, contains("surface.number('rotation'"));
     expect(panel, isNot(contains('_updateElement(')));
-    expect(panel, contains('Restablecer rotación'));
     expect(canvas, contains("final rotationDegrees = (el['rotation']"));
     expect(canvas, contains('Transform.rotate('));
   });
@@ -1251,7 +1201,7 @@ void main() {
     expect(panel, contains("label: 'Encuadre de la imagen'"));
     expect(panel, isNot(contains("label: 'Encuadre horizontal'")));
     expect(panel, isNot(contains("label: 'Encuadre vertical'")));
-    expect(panel, contains("label: 'Bloquear ajustes directos'"));
+    expect(panel, contains("label: 'Bloqueada'"));
     expect(factory, contains("'rotation': 0.0"));
     expect(factory, contains("'focalPointX': 0.5"));
     // The inspector no longer mints layers itself: the provider command owns

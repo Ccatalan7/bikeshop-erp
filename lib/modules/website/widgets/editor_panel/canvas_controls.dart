@@ -217,16 +217,46 @@ class _CanvasBlockControls extends StatelessWidget {
   /// for the same field is exactly the duplication the protocol removes.
   Widget _mount<T>(
     WebsiteCanvasFieldBinding<T>? binding,
-    Widget Function(WebsiteCanvasFieldBinding<T> binding) build,
-  ) {
+    Widget Function(WebsiteCanvasFieldBinding<T> binding) build, {
+    String? help,
+  }) {
     if (binding == null) return const SizedBox.shrink();
     return ResponsiveFieldShell<T>(
       state: binding.state,
       onCustomize: binding.customize,
       onReset: binding.reset,
+      helpText: help,
+      // A switch, at the end of its label's line.
+      inline: T == bool,
       child: build(binding),
     );
   }
+
+  /// A measure of the layer: its figure, in a box of its own.
+  Widget _measure(
+    _CanvasSurface surface,
+    WebsiteCanvasLayerProjection active,
+    String key,
+    String label, {
+    required double rest,
+    double? min,
+    double? max,
+  }) =>
+      _mount<num>(
+        surface.number(key, label: label, layerId: active.id),
+        (binding) => _EditorTextField(
+          label: '',
+          value: (binding.value?.toDouble() ?? rest).toStringAsFixed(0),
+          asyncBinding: _asyncFieldBinding(binding),
+          onChanged: (typed) {
+            final parsed = double.tryParse(typed);
+            if (parsed == null) return;
+            binding.write(
+              min == null || max == null ? parsed : parsed.clamp(min, max),
+            );
+          },
+        ),
+      );
 
   WebsiteAsyncFieldBinding _asyncFieldBinding<T>(
     WebsiteCanvasFieldBinding<T> binding,
@@ -316,31 +346,40 @@ class _CanvasBlockControls extends StatelessWidget {
     );
   }
 
+  /// What moves the layer: a sign, with its name on hover.
   Widget _inspectorLayoutAction({
     required String label,
     required IconData icon,
     required VoidCallback? onPressed,
     Key? key,
-  }) {
-    return Expanded(
-      child: OutlinedButton.icon(
-        key: key,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 16),
-        label: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 10.5),
+  }) =>
+      Expanded(
+        child: Builder(
+          builder: (context) {
+            final colors = Theme.of(context).colorScheme;
+            return IconButton(
+              key: key,
+              tooltip: label,
+              onPressed: onPressed,
+              iconSize: 18,
+              constraints: BoxConstraints(
+                minHeight: VbDensity.resolve(context).isTouch ? 48 : 34,
+              ),
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: colors.onSurface,
+                backgroundColor: _PanelLook.field(context),
+                disabledBackgroundColor: _PanelLook.field(context),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(_PanelLook.radius),
+                ),
+              ),
+              icon: Icon(icon),
+            );
+          },
         ),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          visualDensity: VisualDensity.compact,
-        ),
-      ),
-    );
-  }
+      );
 
   /// Moves the active layer to [slot] of the EFFECTIVE order.
   ///
@@ -423,134 +462,88 @@ class _CanvasBlockControls extends StatelessWidget {
     final blocked =
         order.state.status == WebsiteResponsiveFieldStatus.unavailable;
 
-    return _CollapsibleSection(
-      title: 'Alinear y ordenar',
-      icon: Icons.layers_outlined,
-      initiallyExpanded: true,
+    Widget align(String to, String label, IconData icon) =>
+        _inspectorLayoutAction(
+          label: label,
+          icon: icon,
+          onPressed: locked ? null : () => _alignToCanvas(surface, active, to),
+        );
+    const gap = SizedBox(width: 4);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Las acciones relativas también están siempre visibles en el toolbar del lienzo.',
-          style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.3),
+        _PanelGroup(
+          title: 'Alinear',
+          help: locked ? 'La capa está bloqueada.' : null,
+          children: [
+            Row(
+              children: [
+                align('left', 'A la izquierda',
+                    Icons.align_horizontal_left_rounded),
+                gap,
+                align('hCenter', 'Al centro, de lado a lado',
+                    Icons.align_horizontal_center_rounded),
+                gap,
+                align('right', 'A la derecha',
+                    Icons.align_horizontal_right_rounded),
+                const SizedBox(width: 12),
+                align('top', 'Arriba', Icons.align_vertical_top_rounded),
+                gap,
+                align('vCenter', 'Al medio, de arriba abajo',
+                    Icons.align_vertical_center_rounded),
+                gap,
+                align('bottom', 'Abajo', Icons.align_vertical_bottom_rounded),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
         ResponsiveFieldShell<num>(
           state: order.state,
           onCustomize: order.customize,
           onReset: order.reset,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  _inspectorLayoutAction(
-                    key: const ValueKey('inspector_layer_backward'),
-                    label: 'Una atrás',
-                    icon: Icons.flip_to_back_rounded,
-                    onPressed: canMoveBackward && !blocked
-                        ? () => _reorder(surface, order, active.id, slot - 1)
-                        : null,
-                  ),
-                  const SizedBox(width: 8),
-                  _inspectorLayoutAction(
-                    key: const ValueKey('inspector_layer_forward'),
-                    label: 'Una adelante',
-                    icon: Icons.flip_to_front_rounded,
-                    onPressed: canMoveForward && !blocked
-                        ? () => _reorder(surface, order, active.id, slot + 1)
-                        : null,
-                  ),
-                ],
+              _inspectorLayoutAction(
+                label: 'Al fondo',
+                icon: Icons.vertical_align_bottom_rounded,
+                onPressed: canMoveBackward && !blocked
+                    ? () => _reorder(surface, order, active.id, 0)
+                    : null,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _inspectorLayoutAction(
-                    label: 'Al fondo',
-                    icon: Icons.vertical_align_bottom_rounded,
-                    onPressed: canMoveBackward && !blocked
-                        ? () => _reorder(surface, order, active.id, 0)
-                        : null,
-                  ),
-                  const SizedBox(width: 8),
-                  _inspectorLayoutAction(
-                    label: 'Al frente',
-                    icon: Icons.vertical_align_top_rounded,
-                    onPressed: canMoveForward && !blocked
-                        ? () => _reorder(
-                              surface,
-                              order,
-                              active.id,
-                              surface.layers.length - 1,
-                            )
-                        : null,
-                  ),
-                ],
+              gap,
+              _inspectorLayoutAction(
+                key: const ValueKey('inspector_layer_backward'),
+                label: 'Una atrás',
+                icon: Icons.flip_to_back_rounded,
+                onPressed: canMoveBackward && !blocked
+                    ? () => _reorder(surface, order, active.id, slot - 1)
+                    : null,
+              ),
+              gap,
+              _inspectorLayoutAction(
+                key: const ValueKey('inspector_layer_forward'),
+                label: 'Una adelante',
+                icon: Icons.flip_to_front_rounded,
+                onPressed: canMoveForward && !blocked
+                    ? () => _reorder(surface, order, active.id, slot + 1)
+                    : null,
+              ),
+              gap,
+              _inspectorLayoutAction(
+                label: 'Al frente',
+                icon: Icons.vertical_align_top_rounded,
+                onPressed: canMoveForward && !blocked
+                    ? () => _reorder(
+                          surface,
+                          order,
+                          active.id,
+                          surface.layers.length - 1,
+                        )
+                    : null,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        const _SectionHeader('Alinear al lienzo'),
-        if (locked) ...[
-          const SizedBox(height: 6),
-          const Text(
-            'Desbloquea la capa para cambiar su posición.',
-            style: TextStyle(color: Colors.white38, fontSize: 11),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _inspectorLayoutAction(
-              label: 'Izquierda',
-              icon: Icons.align_horizontal_left_rounded,
-              onPressed:
-                  locked ? null : () => _alignToCanvas(surface, active, 'left'),
-            ),
-            const SizedBox(width: 6),
-            _inspectorLayoutAction(
-              label: 'Centro',
-              icon: Icons.align_horizontal_center_rounded,
-              onPressed: locked
-                  ? null
-                  : () => _alignToCanvas(surface, active, 'hCenter'),
-            ),
-            const SizedBox(width: 6),
-            _inspectorLayoutAction(
-              label: 'Derecha',
-              icon: Icons.align_horizontal_right_rounded,
-              onPressed: locked
-                  ? null
-                  : () => _alignToCanvas(surface, active, 'right'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _inspectorLayoutAction(
-              label: 'Arriba',
-              icon: Icons.align_vertical_top_rounded,
-              onPressed:
-                  locked ? null : () => _alignToCanvas(surface, active, 'top'),
-            ),
-            const SizedBox(width: 6),
-            _inspectorLayoutAction(
-              label: 'Medio',
-              icon: Icons.align_vertical_center_rounded,
-              onPressed: locked
-                  ? null
-                  : () => _alignToCanvas(surface, active, 'vCenter'),
-            ),
-            const SizedBox(width: 6),
-            _inspectorLayoutAction(
-              label: 'Abajo',
-              icon: Icons.align_vertical_bottom_rounded,
-              onPressed: locked
-                  ? null
-                  : () => _alignToCanvas(surface, active, 'bottom'),
-            ),
-          ],
         ),
       ],
     );
@@ -568,8 +561,7 @@ class _CanvasBlockControls extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Esta diapositiva todavía no usa capas. Activa "Diseño avanzado '
-          'por capas" para empezar la composición.',
+          'Primero se activa «Diseño por capas».',
         ),
         duration: Duration(seconds: 3),
         backgroundColor: Colors.orange,
@@ -634,17 +626,28 @@ class _CanvasBlockControls extends StatelessWidget {
               slideIndex: slideIndex,
             ),
           ),
+        // ========== LAYERS ==========
+        if (!selectedElementOnly) ...[
+          _CanvasLayers(
+            blockId: blockId,
+            slideIndex: slideIndex,
+            provider: provider,
+            onAdd: (type) => _addElement(context, type),
+            onDuplicate: (id) => _duplicateElement(surface, id),
+            onPick: _setActive,
+            activeId: activeId,
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // ========== THE BLOCK AROUND THEM ==========
         if (!elementsOnly) ...[
-          // ========== BLOCK SETTINGS ==========
           _CollapsibleSection(
-            title: 'Block Settings',
-            icon: Icons.settings_rounded,
-            initiallyExpanded:
-                active == null, // Only expanded when no element selected
+            title: 'Tamaño del bloque',
+            initiallyExpanded: active == null,
             children: [
               _mount<bool>(
-                surface.boolean('fullBleed',
-                    label: 'De borde a borde (sin márgenes)'),
+                surface.boolean('fullBleed', label: 'De borde a borde'),
                 (binding) => _EditorToggle(
                   label: '',
                   value: binding.value ?? false,
@@ -655,15 +658,15 @@ class _CanvasBlockControls extends StatelessWidget {
               _mount<String>(
                 surface.text(
                   'heightMode',
-                  label: 'Altura',
+                  label: 'Alto',
                   type: WebsiteBlockFieldType.select,
                 ),
                 (binding) => _EditorDropdown(
                   label: '',
                   value: binding.value ?? 'fixed',
                   options: const [
-                    ('fixed', 'Fija'),
-                    ('viewport', 'Viewport (pantalla)'),
+                    ('fixed', 'Siempre el mismo'),
+                    ('viewport', 'Según la ventana'),
                   ],
                   onChanged: binding.write,
                 ),
@@ -671,7 +674,7 @@ class _CanvasBlockControls extends StatelessWidget {
               const SizedBox(height: 12),
               if (heightMode == 'viewport')
                 _mount<num>(
-                  surface.number('vhPct', label: 'Viewport height'),
+                  surface.number('vhPct', label: 'Parte de la ventana'),
                   (binding) {
                     final value =
                         (binding.value?.toDouble() ?? 0.7).clamp(0.2, 1.0);
@@ -681,7 +684,7 @@ class _CanvasBlockControls extends StatelessWidget {
                       min: 0.2,
                       max: 1.0,
                       divisions: 16,
-                      valueLabel: '${(value * 100).toStringAsFixed(0)}%',
+                      valueLabel: '${(value * 100).toStringAsFixed(0)} %',
                       transactionIdentity: (provider, binding.scopeKey),
                       asyncBinding: _asyncFieldBinding(binding),
                       onCommit: binding.write,
@@ -690,7 +693,7 @@ class _CanvasBlockControls extends StatelessWidget {
                 )
               else
                 _mount<num>(
-                  surface.number('blockHeight', label: 'Altura del canvas'),
+                  surface.number('blockHeight', label: 'Cuánto'),
                   (binding) {
                     final value =
                         (binding.value?.toDouble() ?? 420.0).clamp(220, 1600);
@@ -700,16 +703,21 @@ class _CanvasBlockControls extends StatelessWidget {
                       min: 220,
                       max: 1600,
                       divisions: 69,
-                      valueLabel: '${value.toStringAsFixed(0)}px',
+                      valueLabel: '${value.toStringAsFixed(0)} px',
                       transactionIdentity: (provider, binding.scopeKey),
                       asyncBinding: _asyncFieldBinding(binding),
                       onCommit: binding.write,
                     );
                   },
                 ),
-              const SizedBox(height: 12),
+            ],
+          ),
+          _CollapsibleSection(
+            title: 'Fondo',
+            initiallyExpanded: false,
+            children: [
               _mount<String>(
-                surface.color('backgroundColor', label: 'Color de fondo'),
+                surface.color('backgroundColor', label: 'Color'),
                 (binding) => WebsiteColorPickerField(
                   label: '',
                   value: binding.value ?? '#FFFFFF',
@@ -718,19 +726,11 @@ class _CanvasBlockControls extends StatelessWidget {
                   onChanged: binding.write,
                 ),
               ),
-            ],
-          ),
-
-          // ========== BACKGROUND & OVERLAY ==========
-          _CollapsibleSection(
-            title: 'Fondo y capa oscura',
-            icon: Icons.image_rounded,
-            initiallyExpanded: false, // Always collapsed unless manually opened
-            children: [
+              const SizedBox(height: 12),
               _mount<String>(
                 surface.text(
                   'backgroundImageUrl',
-                  label: 'Imagen de fondo',
+                  label: 'Foto',
                   type: WebsiteBlockFieldType.image,
                 ),
                 (binding) => _ImagePicker(
@@ -744,7 +744,7 @@ class _CanvasBlockControls extends StatelessWidget {
                 _focalControl(
                   surface: surface,
                   imageUrl: backgroundImageUrl,
-                  label: 'Foco de imagen',
+                  label: 'Encuadre de la foto',
                 ),
                 const SizedBox(height: 12),
                 _mount<String>(
@@ -752,6 +752,8 @@ class _CanvasBlockControls extends StatelessWidget {
                     'backgroundImageAltText',
                     label: 'Texto alternativo',
                   ),
+                  help: 'Lo que dice la foto para Google y los lectores de '
+                      'pantalla.',
                   (binding) => _EditorTextField(
                     label: '',
                     value: binding.value ?? '',
@@ -761,14 +763,13 @@ class _CanvasBlockControls extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 12),
-              const _SectionHeader('Video de fondo'),
-              const SizedBox(height: 8),
               _mount<String>(
                 surface.text(
                   'backgroundVideoUrl',
-                  label: 'Archivo de video',
+                  label: 'Video',
                   type: WebsiteBlockFieldType.video,
                 ),
+                help: 'Con video, la foto queda mientras carga.',
                 (binding) => _VideoPicker(
                   currentUrl: binding.value ?? '',
                   asyncBinding: _asyncFieldBinding(binding),
@@ -778,69 +779,40 @@ class _CanvasBlockControls extends StatelessWidget {
                   }),
                 ),
               ),
-              const SizedBox(height: 12),
-              _CollapsibleSection(
-                title: 'Enlaces avanzados',
-                icon: Icons.link_rounded,
-                initiallyExpanded: false,
-                children: [
-                  const Text(
-                    'Usa estas opciones sólo para recursos ya alojados o videos de YouTube.',
-                    style: TextStyle(
-                      color: Colors.white38,
-                      fontSize: 11,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _mount<String>(
-                    surface.text(
-                      'backgroundVideoUrl',
-                      label: 'URL directa de video (mp4/webm)',
-                    ),
-                    (binding) => _EditorTextField(
-                      label: '',
-                      value: binding.value ?? '',
-                      asyncBinding: _asyncFieldBinding(binding),
-                      onChanged: binding.write,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _mount<String>(
-                    surface.text(
-                      'backgroundYoutubeId',
-                      label: 'YouTube URL / ID',
-                    ),
-                    (binding) => _EditorTextField(
-                      label: '',
-                      value: binding.value ?? '',
-                      asyncBinding: _asyncFieldBinding(binding),
-                      onChanged: (v) => binding.write(_youtubeIdOf(v)),
-                      hint: 'Pega el enlace o ID',
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 8),
+              _mount<String>(
+                surface.text(
+                  'backgroundYoutubeId',
+                  label: 'Video de YouTube',
+                ),
+                (binding) => _EditorTextField(
+                  label: '',
+                  value: binding.value ?? '',
+                  asyncBinding: _asyncFieldBinding(binding),
+                  onChanged: (v) => binding.write(_youtubeIdOf(v)),
+                  hint: 'Enlace de YouTube',
+                ),
               ),
               const SizedBox(height: 12),
               _mount<String>(
                 surface.text(
                   'backgroundFit',
-                  label: 'Fit',
+                  label: 'Cómo calza',
                   type: WebsiteBlockFieldType.select,
                 ),
                 (binding) => _EditorDropdown(
                   label: '',
                   value: binding.value ?? 'cover',
                   options: const [
-                    ('cover', 'Cover'),
-                    ('contain', 'Contain'),
+                    ('cover', 'Llena el bloque'),
+                    ('contain', 'Entera'),
                   ],
                   onChanged: binding.write,
                 ),
               ),
               const SizedBox(height: 12),
               _mount<bool>(
-                surface.boolean('overlayEnabled', label: 'Capa oscura'),
+                surface.boolean('overlayEnabled', label: 'Oscurecer'),
                 (binding) => _EditorToggle(
                   label: '',
                   value: binding.value ?? false,
@@ -850,7 +822,7 @@ class _CanvasBlockControls extends StatelessWidget {
               if (overlayEnabled) ...[
                 const SizedBox(height: 12),
                 _mount<String>(
-                  surface.color('overlayColor', label: 'Color de la capa'),
+                  surface.color('overlayColor', label: 'Con qué color'),
                   (binding) => WebsiteColorPickerField(
                     label: '',
                     value: binding.value ?? '#000000',
@@ -861,8 +833,7 @@ class _CanvasBlockControls extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 _mount<num>(
-                  surface.number('overlayOpacity',
-                      label: 'Intensidad de la capa'),
+                  surface.number('overlayOpacity', label: 'Cuánto'),
                   (binding) {
                     final value =
                         (binding.value?.toDouble() ?? 0.35).clamp(0.0, 0.9);
@@ -872,7 +843,7 @@ class _CanvasBlockControls extends StatelessWidget {
                       min: 0.0,
                       max: 0.9,
                       divisions: 18,
-                      valueLabel: value.toStringAsFixed(2),
+                      valueLabel: '${(value * 100).round()} %',
                       transactionIdentity: (provider, binding.scopeKey),
                       asyncBinding: _asyncFieldBinding(binding),
                       onCommit: binding.write,
@@ -882,15 +853,12 @@ class _CanvasBlockControls extends StatelessWidget {
               ],
             ],
           ),
-
-          // ========== GRID & SNAPPING ==========
           _CollapsibleSection(
             title: 'Cuadrícula',
-            icon: Icons.grid_on_rounded,
-            initiallyExpanded: false, // Always collapsed unless manually opened
+            initiallyExpanded: false,
             children: [
               _mount<bool>(
-                surface.boolean('showGrid', label: 'Mostrar la cuadrícula'),
+                surface.boolean('showGrid', label: 'A la vista'),
                 (binding) => _EditorToggle(
                   label: '',
                   value: binding.value ?? true,
@@ -899,7 +867,7 @@ class _CanvasBlockControls extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _mount<bool>(
-                surface.boolean('snap', label: 'Ajustar a la cuadrícula'),
+                surface.boolean('snap', label: 'Las capas se pegan a ella'),
                 (binding) => _EditorToggle(
                   label: '',
                   value: binding.value ?? true,
@@ -908,7 +876,7 @@ class _CanvasBlockControls extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _mount<num>(
-                surface.number('gridSize', label: 'Tamaño de la cuadrícula'),
+                surface.number('gridSize', label: 'Tamaño'),
                 (binding) {
                   final value = (binding.value?.toDouble() ?? 8.0).clamp(4, 24);
                   return _EditorSlider(
@@ -917,7 +885,7 @@ class _CanvasBlockControls extends StatelessWidget {
                     min: 4,
                     max: 24,
                     divisions: 20,
-                    valueLabel: '${value.toStringAsFixed(0)}px',
+                    valueLabel: '${value.toStringAsFixed(0)} px',
                     transactionIdentity: (provider, binding.scopeKey),
                     asyncBinding: _asyncFieldBinding(binding),
                     onCommit: binding.write,
@@ -926,7 +894,8 @@ class _CanvasBlockControls extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _mount<num>(
-                surface.number('snapDistance', label: 'Distancia snap'),
+                surface.number('snapDistance', label: 'Alcance'),
+                help: 'A qué distancia de una línea se pega una capa.',
                 (binding) {
                   final value = (binding.value?.toDouble() ?? 6.0).clamp(2, 16);
                   return _EditorSlider(
@@ -935,7 +904,7 @@ class _CanvasBlockControls extends StatelessWidget {
                     min: 2,
                     max: 16,
                     divisions: 14,
-                    valueLabel: '${value.toStringAsFixed(0)}px',
+                    valueLabel: '${value.toStringAsFixed(0)} px',
                     transactionIdentity: (provider, binding.scopeKey),
                     asyncBinding: _asyncFieldBinding(binding),
                     onCommit: binding.write,
@@ -949,9 +918,8 @@ class _CanvasBlockControls extends StatelessWidget {
         // ========== CANVAS-WIDE LAYOUT POLICY ==========
         if (!selectedElementOnly)
           _CollapsibleSection(
-            title: 'Reglas del lienzo',
-            icon: Icons.crop_free_rounded,
-            initiallyExpanded: true,
+            title: 'Lienzo',
+            initiallyExpanded: false,
             children: [
               // The width the layers are placed in, one per view like their
               // geometry: a tablet laid out in 768 instead of shrinking the
@@ -959,292 +927,77 @@ class _CanvasBlockControls extends StatelessWidget {
               // shrinks. Ignores partial input: typing «768» passes 7 and 76.
               _mount<num>(
                 surface.number('designWidth', label: 'Ancho de diseño'),
-                (binding) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _EditorTextField(
-                      label: '',
-                      value: (binding.value?.toDouble() ??
-                              _kCanvasReferenceDesignWidth)
-                          .toStringAsFixed(0),
-                      asyncBinding: _asyncFieldBinding(binding),
-                      onChanged: (v) {
-                        final parsed = double.tryParse(v.trim());
-                        if (parsed == null || parsed < _kCanvasMinDesignWidth) {
-                          return;
-                        }
-                        binding.write(
-                          parsed
-                              .clamp(
-                                _kCanvasMinDesignWidth,
-                                _kCanvasMaxDesignWidth,
-                              )
-                              .roundToDouble(),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Las capas se ubican en este ancho. En una pantalla más '
-                      'angosta todo se achica en proporción (el texto sólo '
-                      'si «El texto acompaña al lienzo» está activo); en una '
-                      'más ancha se centra. Tablet y Móvil pueden tener el '
-                      'suyo.',
-                      style: TextStyle(
-                        color: Colors.white38,
-                        fontSize: 11,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
+                (binding) => _EditorTextField(
+                  label: '',
+                  value: (binding.value?.toDouble() ??
+                          _kCanvasReferenceDesignWidth)
+                      .toStringAsFixed(0),
+                  asyncBinding: _asyncFieldBinding(binding),
+                  onChanged: (v) {
+                    final parsed = double.tryParse(v.trim());
+                    if (parsed == null || parsed < _kCanvasMinDesignWidth) {
+                      return;
+                    }
+                    binding.write(
+                      parsed
+                          .clamp(
+                            _kCanvasMinDesignWidth,
+                            _kCanvasMaxDesignWidth,
+                          )
+                          .roundToDouble(),
+                    );
+                  },
                 ),
+                help: 'En una pantalla más angosta las capas se achican en '
+                    'proporción; en una más ancha se centran.',
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               _mount<bool>(
                 surface.boolean(
                   'scaleText',
-                  label: 'El texto acompaña al lienzo',
+                  label: 'La letra se achica con las capas',
                 ),
-                (binding) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _EditorToggle(
-                      label: '',
-                      value: binding.value ?? false,
-                      onChanged: binding.write,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      binding.value == true
-                          ? 'El tamaño de cada texto está en unidades del diseño: en una pantalla más angosta se achica con las demás capas y la composición se mantiene.'
-                          : 'Cada texto conserva su tamaño en píxeles aunque las demás capas se achiquen.',
-                      style: const TextStyle(
-                        color: Colors.white38,
-                        fontSize: 11,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
+                (binding) => _EditorToggle(
+                  label: '',
+                  value: binding.value ?? false,
+                  onChanged: binding.write,
+                ),
+              ),
+              _mount<bool>(
+                surface.boolean(
+                  'constrainElementsToSafeArea',
+                  label: 'Capas dentro de los márgenes',
+                ),
+                (binding) => _EditorToggle(
+                  label: '',
+                  value: binding.value ?? true,
+                  onChanged: binding.write,
                 ),
               ),
               if (slideIndex != null) ...[
-                const SizedBox(height: 14),
                 _mount<String>(
                   surface.text(
                     'navTone',
-                    label: 'Contador del carrusel sobre esta diapositiva',
+                    label: 'Contador del carrusel',
                     type: WebsiteBlockFieldType.select,
                   ),
-                  (binding) => _EditorDropdown(
-                    label: '',
+                  (binding) => VbSegmented<String>(
                     value: binding.value == 'dark' ? 'dark' : 'light',
                     options: const [
-                      ('light', 'Claro (sobre fondo oscuro)'),
-                      ('dark', 'Oscuro (sobre fondo claro)'),
+                      VbSegmentedOption(value: 'light', label: 'Claro'),
+                      VbSegmentedOption(value: 'dark', label: 'Oscuro'),
                     ],
                     onChanged: binding.write,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
                 _mount<bool>(
-                  surface.boolean(
-                    'navPlate',
-                    label: 'Contador con fondo',
+                  surface.boolean('navPlate', label: 'Contador con fondo'),
+                  (binding) => _EditorToggle(
+                    label: '',
+                    value: binding.value ?? false,
+                    onChanged: binding.write,
                   ),
-                  (binding) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _EditorToggle(
-                        label: '',
-                        value: binding.value ?? false,
-                        onChanged: binding.write,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Para el estilo «Contador y barras»: una placa detrás '
-                        'cuando queda sobre una foto. En el teléfono siempre '
-                        'la lleva.',
-                        style: TextStyle(
-                          color: Colors.white38,
-                          fontSize: 11,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              _mount<bool>(
-                surface.boolean(
-                  'constrainElementsToSafeArea',
-                  label: 'Restringir capas al área segura',
-                ),
-                (binding) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _EditorToggle(
-                      label: '',
-                      value: binding.value ?? true,
-                      onChanged: binding.write,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      binding.value == false
-                          ? 'Sangrado general activado: cualquier capa puede cruzar la guía. La parte fuera de la diapositiva se recorta en vista previa.'
-                          : 'Regla general activa para capas actuales y nuevas. La guía visible conserva la composición entre editor y vista previa.',
-                      style: const TextStyle(
-                        color: Colors.white38,
-                        fontSize: 11,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-        // ========== CANVAS ELEMENTS ==========
-        if (!selectedElementOnly)
-          _CollapsibleSection(
-            title: 'Canvas Elements (${surface.layers.length})',
-            icon: Icons.layers_rounded,
-            initiallyExpanded:
-                active == null, // Only expanded when no element selected
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _addElement(context, 'text'),
-                      icon: const Icon(Icons.text_fields_rounded, size: 18),
-                      label: const Text('Texto'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _addElement(context, 'button'),
-                      icon: const Icon(Icons.smart_button_rounded, size: 18),
-                      label: const Text('Botón'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _addElement(context, 'image'),
-                      icon: const Icon(Icons.image_outlined, size: 18),
-                      label: const Text('Imagen'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _addElement(context, 'shape'),
-                      icon: const Icon(Icons.rectangle_outlined, size: 18),
-                      label: const Text('Forma'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (surface.layers.isEmpty)
-                Text(
-                  'Agrega elementos y arrástralos en el canvas.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-                )
-              else
-                Column(
-                  children: surface.layers.map((layer) {
-                    final data = layer.data;
-                    final type = (data['type'] ?? 'text').toString();
-                    final title = switch (type) {
-                      'button' => (data['label'] ?? 'Botón').toString(),
-                      'image' =>
-                        (data['altText'] ?? 'Imagen').toString().trim().isEmpty
-                            ? 'Imagen'
-                            : data['altText'].toString(),
-                      'shape' => 'Forma',
-                      'product' => 'Producto',
-                      'productsGallery' => 'Galería de productos',
-                      _ => (data['text'] ?? 'Texto').toString(),
-                    };
-                    final isActive = layer.id == activeId;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E1E1E),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isActive
-                              ? websiteEditorAccent(context)
-                              : Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                      child: ListTile(
-                        dense: true,
-                        leading: Icon(
-                          switch (type) {
-                            'button' => Icons.smart_button_rounded,
-                            'image' => Icons.image_outlined,
-                            'shape' => Icons.rectangle_outlined,
-                            'product' => Icons.inventory_2_outlined,
-                            'productsGallery' => Icons.grid_view_rounded,
-                            _ => Icons.text_fields_rounded,
-                          },
-                          color:
-                              layer.visible ? Colors.white70 : Colors.white30,
-                          size: 18,
-                        ),
-                        title: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color:
-                                layer.visible ? Colors.white70 : Colors.white30,
-                            fontSize: 13,
-                          ),
-                        ),
-                        onTap: () => _setActive(layer.id),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Duplicar',
-                              icon: const Icon(Icons.copy_rounded, size: 17),
-                              color: Colors.white54,
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () =>
-                                  _duplicateElement(surface, layer.id),
-                            ),
-                            IconButton(
-                              tooltip: 'Eliminar',
-                              icon: const Icon(Icons.delete_outline, size: 18),
-                              color: Colors.red.shade300,
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => provider.removeCanvasLayer(
-                                blockId,
-                                layer.id,
-                                slideIndex: slideIndex,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              if (active == null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Selecciona un elemento para editarlo.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
                 ),
               ],
             ],
@@ -1254,139 +1007,57 @@ class _CanvasBlockControls extends StatelessWidget {
         if (active != null &&
             (inspectorSection == null ||
                 inspectorSection == _InspectorSection.layout)) ...[
-          _CollapsibleSection(
+          _PanelGroup(
             title: 'Posición y tamaño',
-            icon: Icons.open_with_rounded,
-            initiallyExpanded: true,
             children: [
-              // One geometry field per row. The two-column grid the Canvas used
-              // to draw predates the inheritance shell: the shell's own header
-              // is a label plus a status badge — "Personalizado para Móvil" is
-              // the widest of them — and half of a 380 px inspector cannot hold
-              // it, so the pair overflowed instead of ellipsizing.
-              _mount<num>(
-                surface.number('x', label: 'X', layerId: active.id),
-                (binding) => _EditorTextField(
-                  label: '',
-                  value: (binding.value?.toDouble() ?? 0).toStringAsFixed(0),
-                  asyncBinding: _asyncFieldBinding(binding),
-                  onChanged: (v) {
-                    final parsed = double.tryParse(v);
-                    if (parsed != null) binding.write(parsed);
-                  },
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _measure(surface, active, 'x', 'X', rest: 0)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _measure(surface, active, 'y', 'Y', rest: 0)),
+                ],
               ),
-              const SizedBox(height: 10),
-              _mount<num>(
-                surface.number('y', label: 'Y', layerId: active.id),
-                (binding) => _EditorTextField(
-                  label: '',
-                  value: (binding.value?.toDouble() ?? 0).toStringAsFixed(0),
-                  asyncBinding: _asyncFieldBinding(binding),
-                  onChanged: (v) {
-                    final parsed = double.tryParse(v);
-                    if (parsed != null) binding.write(parsed);
-                  },
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _measure(surface, active, 'w', 'Ancho',
+                        rest: 200, min: 40, max: 2000),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _measure(surface, active, 'h', 'Alto',
+                        rest: 56, min: 30, max: 2000),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              _mount<num>(
-                surface.number('w', label: 'Ancho', layerId: active.id),
-                (binding) => _EditorTextField(
-                  label: '',
-                  value: (binding.value?.toDouble() ?? 200).toStringAsFixed(0),
-                  asyncBinding: _asyncFieldBinding(binding),
-                  onChanged: (v) {
-                    final parsed = double.tryParse(v);
-                    if (parsed != null) {
-                      binding.write(parsed.clamp(40, 2000));
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
-              _mount<num>(
-                surface.number('h', label: 'Alto', layerId: active.id),
-                (binding) => _EditorTextField(
-                  label: '',
-                  value: (binding.value?.toDouble() ?? 56).toStringAsFixed(0),
-                  asyncBinding: _asyncFieldBinding(binding),
-                  onChanged: (v) {
-                    final parsed = double.tryParse(v);
-                    if (parsed != null) {
-                      binding.write(parsed.clamp(30, 2000));
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
               _mount<num>(
                 surface.number('rotation',
                     label: 'Rotación', layerId: active.id),
                 (binding) {
                   final value =
                       (binding.value?.toDouble() ?? 0).clamp(-180, 180);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _EditorSlider(
-                        label: '',
-                        value: value.toDouble(),
-                        min: -180,
-                        max: 180,
-                        divisions: 360,
-                        valueLabel: '${value.toStringAsFixed(0)}°',
-                        transactionIdentity: (provider, binding.scopeKey),
-                        asyncBinding: _asyncFieldBinding(binding),
-                        onCommit: binding.write,
-                      ),
-                      if (value.abs() > 0.01)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () => binding.write(0),
-                            icon:
-                                const Icon(Icons.restart_alt_rounded, size: 16),
-                            label: const Text('Restablecer rotación'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF20C5C1),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                        ),
-                    ],
+                  return _EditorSlider(
+                    label: '',
+                    value: value.toDouble(),
+                    min: -180,
+                    max: 180,
+                    divisions: 360,
+                    valueLabel: '${value.toStringAsFixed(0)}°',
+                    transactionIdentity: (provider, binding.scopeKey),
+                    asyncBinding: _asyncFieldBinding(binding),
+                    onCommit: binding.write,
                   );
                 },
               ),
-              const SizedBox(height: 12),
-              _mount<bool>(
-                surface.boolean('locked',
-                    label: 'Bloquear ajustes directos', layerId: active.id),
-                (binding) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _EditorToggle(
-                      label: '',
-                      value: binding.value ?? false,
-                      onChanged: binding.write,
-                    ),
-                    const SizedBox(height: 5),
-                    const Text(
-                      'Evita mover, redimensionar, recortar o rotar accidentalmente desde el lienzo. Los valores precisos siguen disponibles aquí.',
-                      style: TextStyle(
-                          color: Colors.white38, fontSize: 11, height: 1.3),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
               // ONE typed visibility. The contradictory `hideOnMobile` /
               // `showOnMobile` pair is neither written nor offered: what a
               // viewport owns is this property's own override.
               _mount<bool>(
                 surface.boolean(
                   WebsiteCanvasResponsivePolicy.visibleKey,
-                  label: 'Mostrar esta capa',
+                  label: 'Visible',
                   layerId: active.id,
                 ),
                 (binding) => _EditorToggle(
@@ -1395,30 +1066,26 @@ class _CanvasBlockControls extends StatelessWidget {
                   onChanged: binding.write,
                 ),
               ),
+              _mount<bool>(
+                surface.boolean('locked',
+                    label: 'Bloqueada', layerId: active.id),
+                (binding) => _EditorToggle(
+                  label: '',
+                  value: binding.value ?? false,
+                  onChanged: binding.write,
+                ),
+                help: 'En la página no se mueve ni se estira.',
+              ),
             ],
           ),
-          const SizedBox(height: 12),
           _buildElementArrangeControls(surface, active),
         ],
         if (active != null &&
             (inspectorSection == null ||
                 inspectorSection == _InspectorSection.content ||
                 inspectorSection == _InspectorSection.style)) ...[
-          _CollapsibleSection(
-            title: inspectorSection == _InspectorSection.content
-                ? 'Contenido'
-                : inspectorSection == _InspectorSection.style
-                    ? 'Apariencia'
-                    : 'Contenido y apariencia',
-            icon: switch (activeType) {
-              'button' => Icons.smart_button_rounded,
-              'image' => Icons.image_outlined,
-              'shape' => Icons.rectangle_outlined,
-              'product' => Icons.inventory_2_outlined,
-              'productsGallery' => Icons.grid_view_rounded,
-              _ => Icons.text_fields_rounded,
-            },
-            initiallyExpanded: selectedElementOnly,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (activeType == 'text')
                 ..._buildTextLayerControls(surface, active)
@@ -1432,21 +1099,6 @@ class _CanvasBlockControls extends StatelessWidget {
                 ..._buildProductLayerControls(surface, active)
               else if (activeType == 'productsGallery')
                 ..._buildGalleryLayerControls(surface, active),
-              if (inspectorSection == null) ...[
-                const SizedBox(height: 12),
-                const Divider(color: Colors.white12),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _setActive(null),
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Deseleccionar elemento'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade300,
-                    side: BorderSide(
-                        color: Colors.red.shade300.withValues(alpha: 0.5)),
-                  ),
-                ),
-              ],
             ],
           ),
         ],
@@ -1636,25 +1288,12 @@ class _CanvasBlockControls extends StatelessWidget {
             label: 'Es el título de la diapositiva',
             layerId: id,
           ),
-          (binding) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _EditorToggle(
-                label: '',
-                value: binding.value ?? false,
-                onChanged: binding.write,
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'No cambia cómo se ve: lo marca como título para Google y '
-                'los lectores de pantalla. Uno por diapositiva o sección.',
-                style: TextStyle(
-                  color: Colors.white38,
-                  fontSize: 11,
-                  height: 1.35,
-                ),
-              ),
-            ],
+          help: 'No cambia cómo se ve: lo marca como título para Google y los '
+              'lectores de pantalla. Uno por diapositiva o sección.',
+          (binding) => _EditorToggle(
+            label: '',
+            value: binding.value ?? false,
+            onChanged: binding.write,
           ),
         ),
         const SizedBox(height: 12),
@@ -1702,8 +1341,9 @@ class _CanvasBlockControls extends StatelessWidget {
       // mirror never records a projected phone value as the common one.
       if (inspectorSection != _InspectorSection.style) ...[
         _mount<String>(
-          surface.text('label', label: 'Acción', layerId: id),
+          surface.text('label', label: 'Texto y destino', layerId: id),
           (binding) => WebsiteActionEditor(
+            title: '',
             showVariant: false,
             asyncBinding: _asyncFieldBinding(binding),
             // Label, destination and variant are all shared for this layer, so
@@ -1919,62 +1559,10 @@ class _CanvasBlockControls extends StatelessWidget {
     final imageUrl = (data['imageUrl'] ?? '').toString();
     return <Widget>[
       if (inspectorSection != _InspectorSection.style) ...[
-        const _SectionHeader('Producto vinculado (opcional)'),
-        const SizedBox(height: 8),
-        _mount<String>(
-          surface.text('productId', label: 'Producto', layerId: id),
-          (binding) => _CanvasProductSelector(
-            currentProductId: binding.value ?? '',
-            asyncBinding: _asyncFieldBinding(binding),
-            onChanged: (next) => binding.writeMany(<String, Object?>{
-              'productId': next,
-              'imageSource': next.isEmpty ? 'manual' : 'product',
-            }),
-          ),
-        ),
-        if (productId.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _mount<String>(
-            surface.text(
-              'imageSource',
-              label: 'Imagen visible',
-              layerId: id,
-              type: WebsiteBlockFieldType.select,
-            ),
-            (binding) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _EditorDropdown(
-                  label: '',
-                  value: binding.value ?? 'product',
-                  options: const [
-                    ('product', 'Imagen actual del catálogo'),
-                    ('manual', 'Imagen seleccionada / recorte'),
-                  ],
-                  onChanged: binding.write,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  (binding.value ?? 'product') == 'manual'
-                      ? 'La capa conserva el vínculo comercial, pero muestra el recurso seleccionado abajo. Útil para recortes transparentes y campañas.'
-                      : 'La capa sigue automáticamente la imagen principal del producto en el catálogo.',
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 11,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        const _SectionHeader('Imagen seleccionada'),
-        const SizedBox(height: 8),
         _mount<String>(
           surface.text(
             'imageUrl',
-            label: 'Imagen',
+            label: 'Foto',
             layerId: id,
             type: WebsiteBlockFieldType.image,
           ),
@@ -1997,6 +1585,40 @@ class _CanvasBlockControls extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _mount<String>(
+          surface.text('productId', label: 'Producto', layerId: id),
+          help: 'Al tocar la foto se abre su página.',
+          (binding) => _CanvasProductSelector(
+            currentProductId: binding.value ?? '',
+            asyncBinding: _asyncFieldBinding(binding),
+            onChanged: (next) => binding.writeMany(<String, Object?>{
+              'productId': next,
+              'imageSource': next.isEmpty ? 'manual' : 'product',
+            }),
+          ),
+        ),
+        if (productId.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _mount<String>(
+            surface.text(
+              'imageSource',
+              label: 'Qué foto se ve',
+              layerId: id,
+              type: WebsiteBlockFieldType.select,
+            ),
+            help: 'La del producto cambia sola con la de Inventario.',
+            (binding) => _EditorDropdown(
+              label: '',
+              value: binding.value ?? 'product',
+              options: const [
+                ('product', 'La del producto'),
+                ('manual', 'Imagen seleccionada / recorte'),
+              ],
+              onChanged: binding.write,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        _mount<String>(
           surface.text('altText', label: 'Texto alternativo', layerId: id),
           (binding) => _EditorTextField(
             label: '',
@@ -2010,7 +1632,7 @@ class _CanvasBlockControls extends StatelessWidget {
         _mount<String>(
           surface.text(
             'fit',
-            label: 'Fit',
+            label: 'Cómo calza',
             layerId: id,
             type: WebsiteBlockFieldType.select,
           ),
@@ -2018,8 +1640,8 @@ class _CanvasBlockControls extends StatelessWidget {
             label: '',
             value: binding.value ?? 'cover',
             options: const [
-              ('cover', 'Cover'),
-              ('contain', 'Contain'),
+              ('cover', 'Llena el cuadro'),
+              ('contain', 'Entera'),
             ],
             onChanged: binding.write,
           ),
@@ -2030,10 +1652,6 @@ class _CanvasBlockControls extends StatelessWidget {
           imageUrl: imageUrl,
           label: 'Encuadre de la imagen',
           layerId: id,
-        ),
-        const Text(
-          'En el lienzo: doble clic o usa Recortar; arrastra la imagen para reencuadrar y sus ocho bordes para cambiar el marco.',
-          style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.3),
         ),
         const SizedBox(height: 12),
         _mount<num>(
@@ -2160,79 +1778,79 @@ class _CanvasBlockControls extends StatelessWidget {
     final ids = WebsiteCatalogPrice.productIds(active.data);
     final quantities = WebsiteCatalogPrice.quantities(active.data);
     return <Widget>[
-      const SizedBox(height: 12),
-      _mount<List<String>>(
-        surface.field<List<String>>(
-          WebsiteCatalogPrice.productIdsKey,
-          label: 'Precio del catálogo',
-          layerId: id,
-          decode: WebsiteResponsiveScalarBinding.decodeStringList,
-        ),
-        (binding) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Escribe ${WebsiteCatalogPrice.placeholder} donde va el precio '
-              'y elige de qué productos o servicios se lee, con cuántos de '
-              'cada uno. Cuando cambie en el catálogo, cambia aquí solo.',
-              style: TextStyle(
-                color: Colors.white38,
-                fontSize: 11,
-                height: 1.35,
+      const SizedBox(height: 14),
+      _CollapsibleSection(
+        key: ValueKey<String>('website-layer-price-$id'),
+        title: 'Precio del catálogo',
+        // Also where the words ask for a price nothing gives: it says so.
+        initiallyExpanded: ids.isNotEmpty || WebsiteCatalogPrice.asksFor(words),
+        children: [
+          _mount<List<String>>(
+            surface.field<List<String>>(
+              WebsiteCatalogPrice.productIdsKey,
+              label: 'De qué productos',
+              layerId: id,
+              decode: WebsiteResponsiveScalarBinding.decodeStringList,
+            ),
+            (binding) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CanvasProductsMultiSelector(
+                  selectedIds: binding.value ?? const <String>[],
+                  asyncBinding: _asyncFieldBinding(binding),
+                  onConfirm: binding.write,
+                  quantities: quantities,
+                  // Both keys belong to the layer, shared by every screen:
+                  // one write, as the action editor writes its label and
+                  // link.
+                  onQuantity: (productId, quantity) {
+                    final next = Map<String, int>.of(quantities);
+                    if (quantity <= 1) {
+                      next.remove(productId);
+                    } else {
+                      next[productId] =
+                          quantity.clamp(2, WebsiteCatalogPrice.maxQuantity);
+                    }
+                    binding.writeMany(<String, Object?>{
+                      WebsiteCatalogPrice.quantitiesKey: next,
+                    });
+                  },
+                ),
+                _CanvasCatalogPriceStatus(
+                  productIds: ids,
+                  quantities: quantities,
+                  mode: WebsiteCatalogPrice.mode(active.data),
+                  asked: WebsiteCatalogPrice.asksFor(words),
+                ),
+              ],
+            ),
+            help: 'Va donde el texto dice ${WebsiteCatalogPrice.placeholder}, '
+                'y cambia solo con el catálogo.',
+          ),
+          if (ids.length > 1) ...[
+            const SizedBox(height: 12),
+            _mount<String>(
+              surface.text(
+                WebsiteCatalogPrice.modeKey,
+                label: 'Con varios productos',
+                layerId: id,
+                type: WebsiteBlockFieldType.select,
+              ),
+              (binding) => _EditorDropdown(
+                label: '',
+                value: binding.value == WebsiteCatalogPrice.lowest
+                    ? WebsiteCatalogPrice.lowest
+                    : WebsiteCatalogPrice.sum,
+                options: const [
+                  (WebsiteCatalogPrice.sum, 'La suma de todos (un pack)'),
+                  (WebsiteCatalogPrice.lowest, 'El más barato (un «desde»)'),
+                ],
+                onChanged: binding.write,
               ),
             ),
-            const SizedBox(height: 8),
-            _CanvasProductsMultiSelector(
-              selectedIds: binding.value ?? const <String>[],
-              asyncBinding: _asyncFieldBinding(binding),
-              onConfirm: binding.write,
-              quantities: quantities,
-              // Both keys belong to the layer, shared by every screen: one
-              // write, as the action editor writes its label and link.
-              onQuantity: (productId, quantity) {
-                final next = Map<String, int>.of(quantities);
-                if (quantity <= 1) {
-                  next.remove(productId);
-                } else {
-                  next[productId] =
-                      quantity.clamp(2, WebsiteCatalogPrice.maxQuantity);
-                }
-                binding.writeMany(<String, Object?>{
-                  WebsiteCatalogPrice.quantitiesKey: next,
-                });
-              },
-            ),
-            _CanvasCatalogPriceStatus(
-              productIds: ids,
-              quantities: quantities,
-              mode: WebsiteCatalogPrice.mode(active.data),
-              asked: WebsiteCatalogPrice.asksFor(words),
-            ),
           ],
-        ),
+        ],
       ),
-      if (ids.length > 1) ...[
-        const SizedBox(height: 12),
-        _mount<String>(
-          surface.text(
-            WebsiteCatalogPrice.modeKey,
-            label: 'Con varios productos',
-            layerId: id,
-            type: WebsiteBlockFieldType.select,
-          ),
-          (binding) => _EditorDropdown(
-            label: '',
-            value: binding.value == WebsiteCatalogPrice.lowest
-                ? WebsiteCatalogPrice.lowest
-                : WebsiteCatalogPrice.sum,
-            options: const [
-              (WebsiteCatalogPrice.sum, 'La suma de todos (un pack)'),
-              (WebsiteCatalogPrice.lowest, 'El más barato (un «desde»)'),
-            ],
-            onChanged: binding.write,
-          ),
-        ),
-      ],
     ];
   }
 
@@ -2288,7 +1906,7 @@ class _CanvasBlockControls extends StatelessWidget {
             value: binding.value ?? 'latest',
             options: const [
               ('latest', 'Últimos publicados'),
-              ('manual', 'Manual (IDs)'),
+              ('manual', 'Los que elijas'),
             ],
             onChanged: binding.write,
           ),
@@ -2424,6 +2042,240 @@ class _CanvasBlockControls extends StatelessWidget {
   }
 }
 
+/// «Capas»: what a canvas is made of, from the front to the back, as the
+/// previewed device draws it. A touch takes one in hand; under the pointer
+/// it is hidden, locked, copied or thrown away.
+class _CanvasLayers extends StatefulWidget {
+  const _CanvasLayers({
+    required this.blockId,
+    required this.slideIndex,
+    required this.provider,
+    required this.onAdd,
+    required this.onDuplicate,
+    required this.onPick,
+    required this.activeId,
+  });
+
+  final String blockId;
+  final int? slideIndex;
+  final WebsiteEditModeProvider provider;
+  final ValueChanged<String> onAdd;
+  final ValueChanged<String> onDuplicate;
+  final ValueChanged<String> onPick;
+  final String? activeId;
+
+  @override
+  State<_CanvasLayers> createState() => _CanvasLayersState();
+}
+
+class _CanvasLayersState extends State<_CanvasLayers> {
+  /// How many are in sight until the rest is asked for.
+  static const _few = 8;
+  bool _all = false;
+
+  static IconData _icon(String type) => switch (type) {
+        'text' => Icons.text_fields_rounded,
+        'button' => Icons.smart_button_rounded,
+        'image' => Icons.image_outlined,
+        'shape' => Icons.rectangle_outlined,
+        'product' => Icons.inventory_2_outlined,
+        'productsGallery' => Icons.grid_view_rounded,
+        _ => Icons.layers_outlined,
+      };
+
+  static String _name(Map<String, dynamic> layer) {
+    final type = layer['type']?.toString() ?? '';
+    for (final key in const ['name', 'text', 'label', 'title', 'altText']) {
+      final words =
+          (layer[key]?.toString() ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (words.isNotEmpty) return words;
+    }
+    return switch (type) {
+      'text' => 'Texto',
+      'button' => 'Botón',
+      'image' => 'Imagen',
+      'shape' => 'Forma',
+      'product' => 'Producto',
+      'productsGallery' => 'Galería de productos',
+      _ => 'Capa',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = widget.provider;
+    final document = provider.canvasDocument(
+      widget.blockId,
+      slideIndex: widget.slideIndex,
+    );
+    if (document == null) return const SizedBox.shrink();
+    final legacy = WebsiteCanvasLegacyInventory.of(document);
+    // The list is the PROJECTED one: the rows show what the previewed
+    // viewport resolves, in the z-order that viewport really draws. Those it
+    // does not draw (another device's) are the last ones.
+    final projected = WebsiteCanvasResponsiveDocument.projectLayers(
+      data: document,
+      viewport: provider.previewViewport,
+    ).reversed;
+    final layers = [
+      ...projected.where((layer) => layer.visible),
+      ...projected.where((layer) => !layer.visible),
+    ];
+    final seen = projected.where((layer) => layer.visible).length;
+    final few = seen < _few ? seen : _few;
+    final shown = _all || layers.length <= few + 2
+        ? layers
+        : layers.take(few).toList(growable: false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _PanelListHead(
+          title: 'Capas',
+          count: layers.length,
+          actions: [
+            for (final (type, label) in const [
+              ('text', 'Texto'),
+              ('button', 'Botón'),
+              ('image', 'Imagen'),
+              ('shape', 'Forma'),
+            ])
+              _PanelRowAction(
+                key: ValueKey<String>('website-canvas-add-$type'),
+                icon: _icon(type),
+                tooltip: 'Agregar ${label.toLowerCase()}',
+                onPressed: () => widget.onAdd(type),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (final (index, layer) in shown.indexed)
+          _row(
+            context,
+            legacy,
+            layer,
+            // Two with the same identity (a document to migrate) are two.
+            key: shown.take(index).any((each) => each.id == layer.id)
+                ? ValueKey<String>('website-canvas-layer-${layer.id}-$index')
+                : ValueKey<String>('website-canvas-layer-${layer.id}'),
+          ),
+        if (shown.length < layers.length)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey<String>('website-canvas-layers-all'),
+              onPressed: () => setState(() => _all = true),
+              child: Text('Ver las ${layers.length}'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    WebsiteCanvasLegacyInventory legacy,
+    WebsiteCanvasLayerProjection layer, {
+    required Key key,
+  }) {
+    final provider = widget.provider;
+    final colors = Theme.of(context).colorScheme;
+    final id = layer.id;
+    final locked = layer.data['locked'] == true;
+    final hidden = !layer.visible;
+    final selected = id == widget.activeId;
+
+    WebsiteCanvasFieldBinding<bool>? toggle(String propertyKey, String label) =>
+        WebsiteCanvasFieldBinding.resolve<bool>(
+          provider: provider,
+          blockId: widget.blockId,
+          slideIndex: widget.slideIndex,
+          layerId: id,
+          propertyKey: propertyKey,
+          label: label,
+          decode: WebsiteResponsiveScalarBinding.decodeBoolean,
+          type: WebsiteBlockFieldType.toggle,
+          legacyInventory: legacy,
+        );
+
+    // A value that still reaches this layer through a legacy twin or alias is
+    // readable, not writable: which branch the write belongs in is exactly
+    // the ambiguity the deliberate migration resolves.
+    bool blocked(WebsiteCanvasFieldBinding<bool>? binding) =>
+        binding == null ||
+        binding.state.status == WebsiteResponsiveFieldStatus.unavailable;
+    final visibility =
+        toggle(WebsiteCanvasResponsivePolicy.visibleKey, 'Visible');
+    final lock = toggle('locked', 'Bloqueada');
+    const old = 'Viene de una configuración anterior: primero se migra';
+
+    return _PanelRow(
+      key: key,
+      title: _name(layer.data),
+      leading: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Icon(
+          _icon(layer.data['type']?.toString() ?? ''),
+          size: 16,
+          color:
+              selected ? websiteEditorAccent(context) : colors.onSurfaceVariant,
+        ),
+      ),
+      mark: !hidden && !locked
+          ? null
+          : Icon(
+              hidden
+                  ? Icons.visibility_off_outlined
+                  : Icons.lock_outline_rounded,
+              size: 14,
+              color: colors.onSurfaceVariant,
+              semanticLabel: hidden ? 'Oculta' : 'Bloqueada',
+            ),
+      selected: selected,
+      faded: hidden,
+      onTap: () => widget.onPick(id),
+      actions: [
+        _PanelRowAction(
+          icon: hidden
+              ? Icons.visibility_off_outlined
+              : Icons.visibility_outlined,
+          tooltip: blocked(visibility)
+              ? old
+              : hidden
+                  ? 'Mostrar'
+                  : 'Ocultar',
+          onPressed:
+              blocked(visibility) ? null : () => visibility!.write(hidden),
+        ),
+        _PanelRowAction(
+          icon: locked ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
+          tooltip: blocked(lock)
+              ? old
+              : locked
+                  ? 'Desbloquear'
+                  : 'Bloquear',
+          onPressed: blocked(lock) ? null : () => lock!.write(!locked),
+        ),
+        _PanelRowAction(
+          icon: Icons.copy_outlined,
+          tooltip: 'Duplicar',
+          onPressed: () => widget.onDuplicate(id),
+        ),
+        _PanelRowAction(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Eliminar',
+          danger: true,
+          onPressed: () => provider.removeCanvasLayer(
+            widget.blockId,
+            id,
+            slideIndex: widget.slideIndex,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// One framing control: the resolved value, and the picker on demand.
 ///
 /// Reframing is precision, not a permanently mounted editor — the same
@@ -2485,11 +2337,7 @@ class _CanvasFocalFieldState extends State<_CanvasFocalField> {
                     : Text(
                         '${(focal.dx * 100).round()}% · '
                         '${(focal.dy * 100).round()}%',
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 11,
-                          height: 1.3,
-                        ),
+                        style: _PanelLook.label(context),
                       ),
               ),
               TextButton.icon(
@@ -2499,7 +2347,7 @@ class _CanvasFocalFieldState extends State<_CanvasFocalField> {
                 icon: const Icon(Icons.crop_free_rounded, size: 16),
                 label: Text(_reframing ? 'Listo' : 'Reencuadrar'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF20C5C1),
+                  foregroundColor: websiteEditorAccent(context),
                   visualDensity: VisualDensity.compact,
                 ),
               ),
@@ -2801,35 +2649,7 @@ class _CanvasNotComposedNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF242424),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Esta diapositiva todavía no usa capas',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: 6),
-          Text(
-            'Activa "Diseño avanzado por capas" para convertir su contenido en '
-            'capas editables. Hasta entonces no hay nada que ordenar ni '
-            'personalizar por dispositivo.',
-            style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.35),
-          ),
-        ],
-      ),
-    );
+    return Text('Sin capas', style: _PanelLook.label(context));
   }
 }
 
@@ -2932,7 +2752,9 @@ class _CanvasCatalogPriceStatusState extends State<_CanvasCatalogPriceStatus> {
       child: Text(
         message,
         style: TextStyle(
-          color: warns ? const Color(0xFFFFCC80) : Colors.white70,
+          color: warns
+              ? VinabikeThemeRoles.maybeOf(context)?.warning.accent
+              : Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 11,
           height: 1.35,
           fontWeight: warns ? FontWeight.w600 : FontWeight.w400,
@@ -2989,632 +2811,136 @@ bool _sameCanvasProductIds(List<String> left, List<String> right) {
 }
 
 class _CanvasProductsMultiSelectorState
-    extends State<_CanvasProductsMultiSelector> {
-  bool _isLoadingProducts = true;
-  List<Map<String, dynamic>> _availableProducts = const [];
-  int _loadGeneration = 0;
-  Object? _loadedOwnerRevision;
+    extends State<_CanvasProductsMultiSelector>
+    with _ChoosesProducts<_CanvasProductsMultiSelector> {
+  @override
+  WebsiteAsyncFieldBinding get productsBinding => widget.asyncBinding;
+
+  @override
+  Iterable<String> get chosenProductIds => widget.selectedIds;
 
   @override
   void initState() {
     super.initState();
-    _loadProducts();
+    productsOwnerChanged();
+    unawaited(readChosenProducts());
   }
 
   @override
   void didUpdateWidget(covariant _CanvasProductsMultiSelector oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_loadedOwnerRevision != widget.asyncBinding.readOwnerIdentity) {
-      _availableProducts = const [];
-      _loadProducts();
-    }
-  }
-
-  Future<void> _loadProducts() async {
-    final openingBinding = widget.asyncBinding;
-    final ownerRevision = openingBinding.readOwnerIdentity;
-    final generation = ++_loadGeneration;
-    _loadedOwnerRevision = ownerRevision;
-    final arm = openingBinding.capture();
-    final remoteAuthority = websiteRemoteAuthorityResolver(
-      openingBinding: openingBinding,
-      remoteArm: arm,
-      liveBinding: () => widget.asyncBinding,
-      isMounted: () => mounted,
-      operation: 'cargar productos del selector Canvas',
-    );
-    setState(() => _isLoadingProducts = true);
-    try {
-      final authority = remoteAuthority?.call();
-      if (authority == null) {
-        throw const WebsiteEditorWriteSupersededException(
-          'La sesión del catálogo Canvas cambió.',
-        );
-      }
-      final readGuard = authority.claimForWrite();
-      final supabase = Supabase.instance.client;
-      readGuard();
-      final productsResponse = await supabase
-          .from('products')
-          .select(
-              'id, name, sku, price, image_url, is_active, is_published, stock_quantity, inventory_qty, product_type, track_stock')
-          .eq('tenant_id', authority.tenantId)
-          .order('name', ascending: true)
-          .limit(2000);
-      readGuard();
-      authority.ensureCurrent();
-      if (!mounted ||
-          generation != _loadGeneration ||
-          widget.asyncBinding.readOwnerIdentity != ownerRevision) {
-        return;
-      }
-      _availableProducts = List<Map<String, dynamic>>.from(productsResponse);
-    } on WebsiteEditorWriteSupersededException {
-      if (mounted && generation == _loadGeneration) {
-        _availableProducts = const [];
-      }
-    } catch (_) {
-      if (mounted &&
-          generation == _loadGeneration &&
-          widget.asyncBinding.readOwnerIdentity == ownerRevision) {
-        _availableProducts = const [];
-      }
-    } finally {
-      if (mounted && generation == _loadGeneration) {
-        setState(() => _isLoadingProducts = false);
-      }
-    }
+    productsOwnerChanged();
+    unawaited(readChosenProducts());
   }
 
   Future<void> _openPicker() async {
     final selectedIds = List<String>.unmodifiable(widget.selectedIds);
-    if (_isLoadingProducts) return;
-    final openingBinding = widget.asyncBinding;
-    final arm = openingBinding.capture();
+    final arm = widget.asyncBinding.capture();
     if (arm == null) return;
-    if (_availableProducts.isEmpty) {
-      await _loadProducts();
-      if (!mounted) return;
-      if (widget.asyncBinding.identity != openingBinding.identity ||
-          !_sameCanvasProductIds(widget.selectedIds, selectedIds)) {
-        widget.asyncBinding.commit(
-          arm,
-          () => WebsiteInlineMutationResult.rejected,
-        );
-        return;
+    final next = await pickProducts(selectedIds: selectedIds);
+    if (!mounted) return;
+    widget.asyncBinding.commit(arm, () {
+      if (!_sameCanvasProductIds(widget.selectedIds, selectedIds)) {
+        return WebsiteInlineMutationResult.rejected;
       }
-      if (_availableProducts.isEmpty) {
-        final accepted = widget.asyncBinding
-            .commit(arm, () => WebsiteInlineMutationResult.unchanged)
-            .accepted;
-        if (accepted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No se pudieron cargar los productos'),
-            ),
-          );
-        }
-        return;
+      if (next == null || _sameCanvasProductIds(next, selectedIds)) {
+        return WebsiteInlineMutationResult.unchanged;
       }
-    }
-
-    var armConsumed = false;
-    // ignore: use_build_context_synchronously
-    await showDialog(
-      context: context,
-      builder: (ctx) => _ProductPickerDialog(
-        availableProducts: _availableProducts,
-        selectedIds: selectedIds,
-        onConfirm: (next) {
-          if (!mounted || armConsumed) return;
-          armConsumed = true;
-          widget.asyncBinding.commit(arm, () {
-            if (!_sameCanvasProductIds(widget.selectedIds, selectedIds)) {
-              return WebsiteInlineMutationResult.rejected;
-            }
-            if (_sameCanvasProductIds(next, selectedIds)) {
-              return WebsiteInlineMutationResult.unchanged;
-            }
-            widget.onConfirm(next);
-            return WebsiteInlineMutationResult.committed;
-          });
-        },
-      ),
-    );
-    if (mounted && !armConsumed) {
-      widget.asyncBinding.commit(
-        arm,
-        () => WebsiteInlineMutationResult.unchanged,
-      );
-    }
+      widget.onConfirm(next);
+      return WebsiteInlineMutationResult.committed;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedProducts = widget.selectedIds
-        .map((id) => _availableProducts.firstWhere(
-              (p) => p['id']?.toString() == id,
-              orElse: () => <String, dynamic>{},
-            ))
-        .where((p) => p.isNotEmpty)
-        .map((p) => Map<String, dynamic>.from(p))
-        .toList();
-
+    final onQuantity = widget.onQuantity;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            // The words give way to the button: in a phone's panel the two
-            // did not fit side by side (2026-11-29).
-            Expanded(
-              child: Text(
-                'Productos seleccionados (${widget.selectedIds.length})',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white54,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+        for (final id in widget.selectedIds)
+          _SelectedProductRow(
+            key: ValueKey<String>('products-selection-$id'),
+            productId: id,
+            product: productRow(id),
+            reading: readingProducts,
+            trailing: onQuantity == null
+                ? null
+                : WebsiteQuantityStepper(
+                    quantity: widget.quantities[id] ?? 1,
+                    max: WebsiteCatalogPrice.maxQuantity,
+                    onChanged: (next) => onQuantity(id, next),
+                  ),
+            onRemove: () => widget.onConfirm(
+              List<String>.of(widget.selectedIds)..remove(id),
             ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: _isLoadingProducts ? null : _openPicker,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Agregar'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (widget.selectedIds.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D2D2D),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: const Center(
-              child: Text(
-                'No hay productos seleccionados\nToca "Agregar" para elegir productos',
-                style: TextStyle(color: Colors.white38, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          )
-        else
-          ...selectedProducts.map((p) {
-            final id = p['id']?.toString() ?? '';
-            final onQuantity = widget.onQuantity;
-            return _SelectedProductRow(
-              product: p,
-              trailing: onQuantity == null
-                  ? null
-                  : WebsiteQuantityStepper(
-                      quantity: widget.quantities[id] ?? 1,
-                      max: WebsiteCatalogPrice.maxQuantity,
-                      onChanged: (next) => onQuantity(id, next),
-                    ),
-              onRemove: () {
-                final next = List<String>.from(widget.selectedIds)..remove(id);
-                widget.onConfirm(next);
-              },
-            );
-          }),
+          ),
+        if (widget.selectedIds.isNotEmpty) const SizedBox(height: 6),
+        _AddItemButton(label: 'Agregar productos', onPressed: _openPicker),
       ],
     );
   }
 }
 
-class _CanvasProductSelectorState extends State<_CanvasProductSelector> {
-  final _skuController = TextEditingController();
-  bool _isSearchingSku = false;
-  bool _isLoadingProducts = true;
-  List<Map<String, dynamic>> _availableProducts = const [];
-  bool _showAdvanced = false;
-  int _loadGeneration = 0;
-  Object? _loadedOwnerRevision;
+class _CanvasProductSelectorState extends State<_CanvasProductSelector>
+    with _ChoosesProducts<_CanvasProductSelector> {
+  @override
+  WebsiteAsyncFieldBinding get productsBinding => widget.asyncBinding;
+
+  @override
+  Iterable<String> get chosenProductIds => <String>[
+        if (widget.currentProductId.trim() case final id when id.isNotEmpty) id,
+      ];
 
   @override
   void initState() {
     super.initState();
-    _loadProducts();
+    productsOwnerChanged();
+    unawaited(readChosenProducts());
   }
 
   @override
   void didUpdateWidget(covariant _CanvasProductSelector oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_loadedOwnerRevision != widget.asyncBinding.readOwnerIdentity) {
-      _skuController.clear();
-      _availableProducts = const [];
-      _isSearchingSku = false;
-      _loadProducts();
-    }
-  }
-
-  @override
-  void dispose() {
-    _skuController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadProducts() async {
-    final openingBinding = widget.asyncBinding;
-    final ownerRevision = openingBinding.readOwnerIdentity;
-    final generation = ++_loadGeneration;
-    _loadedOwnerRevision = ownerRevision;
-    final arm = openingBinding.capture();
-    final remoteAuthority = websiteRemoteAuthorityResolver(
-      openingBinding: openingBinding,
-      remoteArm: arm,
-      liveBinding: () => widget.asyncBinding,
-      isMounted: () => mounted,
-      operation: 'cargar el producto del selector Canvas',
-    );
-    setState(() => _isLoadingProducts = true);
-    try {
-      final authority = remoteAuthority?.call();
-      if (authority == null) {
-        throw const WebsiteEditorWriteSupersededException(
-          'La sesión del catálogo Canvas cambió.',
-        );
-      }
-      final readGuard = authority.claimForWrite();
-      final supabase = Supabase.instance.client;
-
-      // Load active products for picker (and also load currently selected, even if inactive)
-      readGuard();
-      final productsResponse = await supabase
-          .from('products')
-          .select(
-              'id, name, sku, price, image_url, is_active, is_published, stock_quantity, inventory_qty')
-          .eq('tenant_id', authority.tenantId)
-          .order('name', ascending: true)
-          .limit(2000);
-      readGuard();
-      if (!mounted ||
-          generation != _loadGeneration ||
-          widget.asyncBinding.readOwnerIdentity != ownerRevision) {
-        return;
-      }
-
-      var allProducts = List<Map<String, dynamic>>.from(productsResponse);
-
-      final selectedId = widget.currentProductId.trim();
-      if (selectedId.isNotEmpty) {
-        final exists =
-            allProducts.any((p) => p['id']?.toString() == selectedId);
-        if (!exists) {
-          final selectedResponse = await supabase
-              .from('products')
-              .select(
-                  'id, name, sku, price, image_url, is_active, is_published, stock_quantity, inventory_qty')
-              .eq('tenant_id', authority.tenantId)
-              .inFilter('id', [selectedId]);
-          readGuard();
-          if (!mounted ||
-              generation != _loadGeneration ||
-              widget.asyncBinding.readOwnerIdentity != ownerRevision) {
-            return;
-          }
-          for (final selected in selectedResponse) {
-            allProducts.add(Map<String, dynamic>.from(selected));
-          }
-        }
-      }
-
-      authority.ensureCurrent();
-      _availableProducts = allProducts;
-    } on WebsiteEditorWriteSupersededException {
-      if (mounted && generation == _loadGeneration) {
-        _availableProducts = const [];
-      }
-    } catch (_) {
-      if (mounted &&
-          generation == _loadGeneration &&
-          widget.asyncBinding.readOwnerIdentity == ownerRevision) {
-        _availableProducts = const [];
-      }
-    } finally {
-      if (mounted && generation == _loadGeneration) {
-        setState(() => _isLoadingProducts = false);
-      }
-    }
+    productsOwnerChanged();
+    unawaited(readChosenProducts());
   }
 
   Future<void> _pickProduct() async {
-    final currentProductId = widget.currentProductId;
-    if (_isLoadingProducts) return;
-    final openingBinding = widget.asyncBinding;
-    final arm = openingBinding.capture();
+    final current = widget.currentProductId;
+    final arm = widget.asyncBinding.capture();
     if (arm == null) return;
-    if (_availableProducts.isEmpty) {
-      await _loadProducts();
-      if (!mounted) return;
-      if (widget.asyncBinding.identity != openingBinding.identity ||
-          widget.currentProductId != currentProductId) {
-        widget.asyncBinding.commit(
-          arm,
-          () => WebsiteInlineMutationResult.rejected,
-        );
-        return;
-      }
-      if (_availableProducts.isEmpty) {
-        final accepted = widget.asyncBinding
-            .commit(arm, () => WebsiteInlineMutationResult.unchanged)
-            .accepted;
-        if (accepted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No se pudieron cargar los productos'),
-            ),
-          );
-        }
-        return;
-      }
-    }
-
-    final current = currentProductId.trim();
-    final initial = current.isEmpty ? const <String>[] : <String>[current];
-
-    // Reuse the exact same picker dialog used by the Products banner.
-    // It is multi-select by design; for single product we just take the first selection.
-    // ignore: use_build_context_synchronously
-    var armConsumed = false;
-    await showDialog(
-      context: context,
-      builder: (ctx) => _ProductPickerDialog(
-        availableProducts: _availableProducts,
-        selectedIds: initial,
-        onConfirm: (selectedIds) {
-          if (!mounted || armConsumed) return;
-          armConsumed = true;
-          final next = selectedIds.isNotEmpty ? selectedIds.first : '';
-          widget.asyncBinding.commit(arm, () {
-            if (widget.currentProductId != currentProductId) {
-              return WebsiteInlineMutationResult.rejected;
-            }
-            if (next == currentProductId) {
-              return WebsiteInlineMutationResult.unchanged;
-            }
-            widget.onChanged(next);
-            return WebsiteInlineMutationResult.committed;
-          });
-        },
-      ),
+    final chosen = await pickProducts(
+      selectedIds: chosenProductIds.toList(growable: false),
+      single: true,
     );
-    if (mounted && !armConsumed) {
-      widget.asyncBinding.commit(
-        arm,
-        () => WebsiteInlineMutationResult.unchanged,
-      );
-    }
-  }
-
-  Future<void> _findBySku() async {
-    final sku = _skuController.text.trim();
-    if (sku.isEmpty) return;
-    final currentProductId = widget.currentProductId;
-    final openingBinding = widget.asyncBinding;
-    final ownerRevision = openingBinding.readOwnerIdentity;
-    final arm = openingBinding.capture();
-    final remoteArm = openingBinding.capture();
-    if (arm == null || remoteArm == null) return;
-    final remoteAuthority = websiteRemoteAuthorityResolver(
-      openingBinding: openingBinding,
-      remoteArm: remoteArm,
-      liveBinding: () => widget.asyncBinding,
-      isMounted: () => mounted,
-      operation: 'buscar un producto Canvas por SKU',
-    );
-
-    setState(() => _isSearchingSku = true);
-    try {
-      final authority = remoteAuthority?.call();
-      if (authority == null) {
-        throw const WebsiteEditorWriteSupersededException(
-          'La sesión del catálogo Canvas cambió.',
-        );
+    if (!mounted) return;
+    widget.asyncBinding.commit(arm, () {
+      if (widget.currentProductId != current) {
+        return WebsiteInlineMutationResult.rejected;
       }
-      final readGuard = authority.claimForWrite();
-
-      readGuard();
-      final response = await Supabase.instance.client
-          .from('products')
-          .select('id, sku, name')
-          .eq('tenant_id', authority.tenantId)
-          .eq('sku', sku)
-          .maybeSingle();
-      readGuard();
-      authority.ensureCurrent();
-
-      final id = response?['id']?.toString();
-      if (id == null || id.isEmpty) {
-        if (mounted &&
-            widget.asyncBinding
-                .commit(arm, () => WebsiteInlineMutationResult.unchanged)
-                .accepted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No se encontró producto con SKU "$sku"')),
-          );
-        }
-        return;
+      if (chosen == null || chosen.isEmpty || chosen.first == current) {
+        return WebsiteInlineMutationResult.unchanged;
       }
-
-      if (!mounted) return;
-      final outcome = widget.asyncBinding.commit(arm, () {
-        if (widget.currentProductId != currentProductId ||
-            _skuController.text.trim() != sku) {
-          return WebsiteInlineMutationResult.rejected;
-        }
-        if (id == currentProductId) {
-          return WebsiteInlineMutationResult.unchanged;
-        }
-        widget.onChanged(id);
-        return WebsiteInlineMutationResult.committed;
-      });
-      if (outcome.accepted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content:
-                  Text('Producto seleccionado: ${response?['name'] ?? sku}')),
-        );
-      }
-    } catch (error) {
-      if (mounted &&
-          widget.asyncBinding
-              .commit(arm, () => WebsiteInlineMutationResult.unchanged)
-              .accepted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo buscar el SKU: $error')),
-        );
-      }
-    } finally {
-      if (mounted && widget.asyncBinding.readOwnerIdentity == ownerRevision) {
-        setState(() => _isSearchingSku = false);
-      }
-    }
+      widget.onChanged(chosen.first);
+      return WebsiteInlineMutationResult.committed;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedId = widget.currentProductId.trim();
-    final selected = selectedId.isEmpty
-        ? null
-        : _availableProducts.firstWhere(
-            (p) => p['id']?.toString() == selectedId,
-            orElse: () => <String, dynamic>{},
-          );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionHeader('Producto'),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Text(
-              selectedId.isEmpty ? 'Ninguno seleccionado' : 'Seleccionado',
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: _isLoadingProducts ? null : _pickProduct,
-              style: TextButton.styleFrom(
-                foregroundColor: websiteEditorAccent(context),
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                selectedId.isEmpty ? 'Elegir' : 'Cambiar',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (selectedId.isEmpty ||
-            (selected is Map<String, dynamic> && selected.isEmpty))
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D2D2D),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: const Center(
-              child: Text(
-                'No hay producto seleccionado\nToca "Elegir" para seleccionar uno',
-                style: TextStyle(color: Colors.white38, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          )
-        else
-          _SelectedProductRow(
-            product: Map<String, dynamic>.from(selected as Map),
-            onRemove: () => widget.onChanged(''),
-          ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            TextButton.icon(
-              onPressed: _isSearchingSku
-                  ? null
-                  : () async {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) {
-                          final controller = TextEditingController();
-                          return AlertDialog(
-                            title: const Text('Buscar por SKU'),
-                            content: TextField(
-                              controller: controller,
-                              decoration: const InputDecoration(
-                                labelText: 'SKU',
-                                prefixIcon: Icon(Icons.search),
-                              ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancelar'),
-                              ),
-                              FilledButton(
-                                onPressed: () {
-                                  _skuController.text = controller.text;
-                                  Navigator.pop(ctx, true);
-                                },
-                                child: const Text('Buscar'),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                      if (ok == true) {
-                        // ignore: use_build_context_synchronously
-                        await _findBySku();
-                      }
-                    },
-              icon: _isSearchingSku
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.search, size: 18),
-              label: const Text('Buscar SKU'),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
-              child: Text(_showAdvanced ? 'Ocultar avanzado' : 'Avanzado'),
-            ),
-          ],
-        ),
-        if (_showAdvanced) ...[
-          const SizedBox(height: 8),
-          _EditorTextField(
-            label: 'Product ID (interno)',
-            value: widget.currentProductId,
-            asyncBinding: widget.asyncBinding,
-            onChanged: (v) => widget.onChanged(v.trim()),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Tip: este campo usa Product ID (UUID). Normalmente selecciona desde “Elegir”.',
-            style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
-          ),
-        ],
-      ],
+    final id = widget.currentProductId.trim();
+    if (id.isEmpty) {
+      return _AddItemButton(
+        label: 'Elegir producto',
+        onPressed: _pickProduct,
+      );
+    }
+    return _SelectedProductRow(
+      productId: id,
+      product: productRow(id),
+      reading: readingProducts,
+      onTap: _pickProduct,
+      onRemove: () => widget.onChanged(''),
     );
   }
 }

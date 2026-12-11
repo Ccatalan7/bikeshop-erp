@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../shared/services/image_service.dart';
 import '../models/website_editor_capability.dart';
@@ -7,7 +8,9 @@ import '../services/website_background_removal_service.dart';
 import '../services/website_media_service.dart';
 import '../services/website_service.dart';
 import 'website_background_removal_dialog.dart';
+import 'website_catalog_search.dart';
 import 'website_editor_host_theme.dart';
+import 'website_editor_look.dart';
 
 /// Opaque, typed authority captured before an asynchronous Website field
 /// yields control.
@@ -371,15 +374,30 @@ Future<WebsiteMediaAsset?> showWebsiteMediaPicker({
   bool allowProductLink = false,
   WebsiteMediaRemoteAuthorityResolver? remoteWriteAuthority,
 }) {
+  final editing = Provider.of<WebsiteEditModeProvider?>(
+        context,
+        listen: false,
+      )?.isInEditorContext ??
+      false;
   return showDialog<WebsiteMediaAsset>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => WebsiteMediaPickerDialog(
-      currentUrl: currentUrl,
-      mediaService: mediaService,
-      allowProductLink: allowProductLink,
-      remoteWriteAuthority: remoteWriteAuthority,
-    ),
+    builder: (dialogContext) {
+      final dialog = WebsiteMediaPickerDialog(
+        currentUrl: currentUrl,
+        mediaService: mediaService,
+        allowProductLink: allowProductLink,
+        remoteWriteAuthority: remoteWriteAuthority,
+      );
+      // Asked for in the site's editor (its panel or the page itself), it is
+      // one more of its tools.
+      return editing
+          ? Theme(
+              data: WebsiteEditorInspectorTheme.resolveFrom(dialogContext),
+              child: dialog,
+            )
+          : dialog;
+    },
   );
 }
 
@@ -405,7 +423,9 @@ class WebsiteMediaPickerDialog extends StatefulWidget {
 class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   late final WebsiteMediaService _service;
   late Future<List<WebsiteMediaAsset>> _assetsFuture;
-  late Future<List<WebsiteProductMediaItem>> _productsFuture;
+
+  /// Asked for with its tab, which is mostly not looked at.
+  WebsiteCatalogSearch<WebsiteProductMediaItem>? _products;
   final _searchController = TextEditingController();
   final _productSearchController = TextEditingController();
   final _urlController = TextEditingController();
@@ -422,11 +442,11 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
     _service = widget.mediaService ?? WebsiteMediaService();
     _urlController.text = widget.currentUrl ?? '';
     _reloadLibrary();
-    _reloadProducts();
   }
 
   @override
   void dispose() {
+    _products?.dispose();
     _searchController.dispose();
     _productSearchController.dispose();
     _urlController.dispose();
@@ -434,11 +454,21 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   }
 
   void _reloadLibrary() {
-    _assetsFuture = _service.listAssets(query: _searchController.text);
+    _assetsFuture = _service.listAssets();
   }
 
-  void _reloadProducts() {
-    _productsFuture = _service.listProductMedia();
+  void _openProducts() {
+    if (_products != null) return;
+    _products = WebsiteCatalogSearch<WebsiteProductMediaItem>(
+      (query, offset) => _service.searchProductMedia(
+        query: query,
+        offset: offset,
+      ),
+    )
+      ..addListener(() {
+        if (mounted) setState(() {});
+      })
+      ..read();
   }
 
   Future<void> _upload() async {
@@ -531,10 +561,13 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
     final screen = MediaQuery.sizeOf(context);
     final maxDialogHeight = screen.height * .86;
     final minDialogHeight = maxDialogHeight < 560 ? maxDialogHeight : 560.0;
+    final colors = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !_optimizing,
       child: Dialog(
         insetPadding: const EdgeInsets.all(24),
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -545,7 +578,6 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
           child: Column(
             children: [
               _buildHeader(),
-              _buildTabs(),
               if (_error != null) _buildError(),
               Expanded(
                 child: IgnorePointer(
@@ -561,30 +593,39 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
     );
   }
 
+  /// What it is, where the photos come from and what closes it.
   Widget _buildHeader() {
+    final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 12, 12),
+      padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
       child: Row(
         children: [
-          Icon(Icons.perm_media_outlined, color: websiteEditorAccent(context)),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: Wrap(
+              spacing: 18,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Seleccionar imagen',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                SizedBox(height: 2),
-                Text('Reutiliza un asset, un producto o sube una imagen.',
-                    style: TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(
+                  'Elegir imagen',
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: _buildTabs(),
+                ),
               ],
             ),
           ),
           IconButton(
             tooltip: 'Cerrar',
             onPressed: _optimizing ? null : () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close),
+            iconSize: 18,
+            icon: const Icon(Icons.close_rounded),
           ),
         ],
       ),
@@ -592,61 +633,158 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   }
 
   Widget _buildTabs() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SegmentedButton<WebsiteMediaPickerTab>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: WebsiteMediaPickerTab.library,
-                icon: Icon(Icons.photo_library_outlined),
-                label: Text('Biblioteca'),
-              ),
-              ButtonSegment(
-                value: WebsiteMediaPickerTab.products,
-                icon: Icon(Icons.inventory_2_outlined),
-                label: Text('Productos'),
-              ),
-              ButtonSegment(
-                value: WebsiteMediaPickerTab.upload,
-                icon: Icon(Icons.upload_outlined),
-                label: Text('Subir'),
-              ),
-              ButtonSegment(
-                value: WebsiteMediaPickerTab.url,
-                icon: Icon(Icons.link_outlined),
-                label: Text('URL avanzada'),
-              ),
-            ],
-            selected: {_tab},
-            onSelectionChanged: _optimizing
-                ? null
-                : (value) => setState(() {
-                      _tab = value.first;
-                      _selected = null;
-                      _selectedProduct = null;
-                      _error = null;
-                    }),
+    final colors = Theme.of(context).colorScheme;
+    Color? chosen(Set<WidgetState> states, Color on, [Color? off]) =>
+        states.contains(WidgetState.selected) ? on : off;
+    return SegmentedButton<WebsiteMediaPickerTab>(
+      showSelectedIcon: false,
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 14),
+        ),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+        side: WidgetStatePropertyAll(BorderSide(color: colors.outlineVariant)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => chosen(
+            states,
+            colors.surfaceContainerHighest,
+            Colors.transparent,
           ),
         ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => chosen(states, colors.onSurface, colors.onSurfaceVariant),
+        ),
       ),
+      segments: const [
+        ButtonSegment(
+          value: WebsiteMediaPickerTab.library,
+          label: Text('Biblioteca'),
+        ),
+        ButtonSegment(
+          value: WebsiteMediaPickerTab.products,
+          label: Text('Productos'),
+        ),
+        ButtonSegment(
+          value: WebsiteMediaPickerTab.upload,
+          label: Text('Subir'),
+        ),
+        ButtonSegment(
+          value: WebsiteMediaPickerTab.url,
+          label: Text('Enlace'),
+        ),
+      ],
+      selected: {_tab},
+      onSelectionChanged: _optimizing
+          ? null
+          : (value) => setState(() {
+                _tab = value.first;
+                if (_tab == WebsiteMediaPickerTab.products) _openProducts();
+                _selected = null;
+                _selectedProduct = null;
+                _error = null;
+              }),
     );
   }
 
   Widget _buildError() {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.red.withValues(alpha: .08),
+        color: colors.error.withValues(alpha: .12),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(_error!, style: const TextStyle(color: Colors.red)),
+      child: Text(
+        _error!,
+        style: TextStyle(color: colors.error, fontSize: 12.5),
+      ),
+    );
+  }
+
+  /// A field to look for one, as the editor's panel draws its fields.
+  Widget _searchField({
+    Key? key,
+    required TextEditingController controller,
+    required String hint,
+    required ValueChanged<String> onChanged,
+    bool enabled = true,
+  }) {
+    return TextField(
+      key: key,
+      controller: controller,
+      enabled: enabled,
+      style: WebsiteEditorLook.value(context),
+      decoration: WebsiteEditorLook.search(context, hint: hint),
+      onChanged: onChanged,
+    );
+  }
+
+  /// A photo to choose: the photo, its name and the mark of the chosen one.
+  Widget _tile({
+    required String? imageUrl,
+    required bool selected,
+    Widget? badge,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final empty = Icon(
+      imageUrl == null
+          ? Icons.image_not_supported_outlined
+          : Icons.broken_image_outlined,
+      size: 22,
+      color: colors.onSurfaceVariant.withValues(alpha: .7),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            // A ground where a dark drawing and a white one both show.
+            color: Color.lerp(colors.surface, colors.onSurface, .1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          foregroundDecoration: selected
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: websiteEditorAccent(context),
+                    width: 2.5,
+                  ),
+                )
+              : null,
+          child: imageUrl == null
+              ? empty
+              : Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => empty,
+                ),
+        ),
+        if (selected)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: CircleAvatar(
+              radius: 10,
+              backgroundColor: websiteEditorAccent(context),
+              child: Icon(
+                Icons.check_rounded,
+                size: 14,
+                color: colors.onPrimary,
+              ),
+            ),
+          ),
+        if (badge != null) Positioned(left: 8, bottom: 8, child: badge),
+      ],
     );
   }
 
@@ -664,23 +802,18 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   }
 
   Widget _buildLibrary() {
+    final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
-          TextField(
+          _searchField(
             controller: _searchController,
+            hint: 'Buscar en la biblioteca',
             enabled: !_optimizing,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              labelText: 'Buscar en la biblioteca',
-              hintText: 'Nombre del archivo',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            onChanged: (_) => setState(_reloadLibrary),
+            onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Expanded(
             child: FutureBuilder<List<WebsiteMediaAsset>>(
               future: _assetsFuture,
@@ -688,19 +821,30 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final assets = snapshot.data ?? const <WebsiteMediaAsset>[];
+                final query = _searchController.text.trim().toLowerCase();
+                final assets = [
+                  for (final asset
+                      in snapshot.data ?? const <WebsiteMediaAsset>[])
+                    if (asset.name.toLowerCase().contains(query)) asset,
+                ];
                 if (assets.isEmpty) {
-                  return _EmptyLibrary(
-                      onUpload: () => setState(
-                            () => _tab = WebsiteMediaPickerTab.upload,
-                          ));
+                  return _EmptyPicker(
+                    icon: Icons.photo_library_outlined,
+                    title: 'Sin resultados',
+                    action: TextButton(
+                      onPressed: () =>
+                          setState(() => _tab = WebsiteMediaPickerTab.upload),
+                      child: const Text('Subir una'),
+                    ),
+                  );
                 }
                 return GridView.builder(
+                  padding: const EdgeInsets.only(bottom: 16),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 180,
-                    mainAxisSpacing: 12,
+                    maxCrossAxisExtent: 170,
+                    mainAxisSpacing: 14,
                     crossAxisSpacing: 12,
-                    childAspectRatio: .95,
+                    childAspectRatio: .86,
                   ),
                   itemCount: assets.length,
                   itemBuilder: (context, index) {
@@ -715,44 +859,28 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
                         onTap: () => setState(() => _selected = asset),
                         onDoubleTap: () => _useLibraryAsset(asset),
                         borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: selected
-                                  ? websiteEditorAccent(context)
-                                  : Colors.black12,
-                              width: selected ? 2 : 1,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _tile(
+                                imageUrl: asset.thumbnailUrl,
+                                selected: selected,
+                              ),
                             ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: ColoredBox(
-                                  color: const Color(0xFFF3F4F5),
-                                  child: Image.network(
-                                    asset.thumbnailUrl,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.broken_image_outlined,
-                                      color: Colors.black38,
-                                    ),
-                                  ),
-                                ),
+                            const SizedBox(height: 6),
+                            Text(
+                              asset.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                                fontSize: 11,
                               ),
-                              Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Text(
-                                  asset.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -786,65 +914,107 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
 
   Widget _buildProducts() {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          _searchField(
             key: const ValueKey('website_product_media_search'),
             controller: _productSearchController,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              labelText: 'Buscar productos',
-              hintText: 'Nombre, SKU, marca o categoría',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            onChanged: (_) => setState(() {}),
+            hint: 'Nombre, SKU, marca o categoría',
+            onChanged: (text) => _products?.write(text),
           ),
           const SizedBox(height: 12),
           if (_selectedProduct != null &&
               _selectedProduct!.imageUrls.length > 1)
             _buildSelectedProductImages(_selectedProduct!),
           Expanded(
-            child: FutureBuilder<List<WebsiteProductMediaItem>>(
-              future: _productsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return _PickerLoadError(
-                    message: _cleanError(snapshot.error!),
-                    onRetry: () => setState(_reloadProducts),
-                  );
-                }
+            child: _buildProductResults(),
+          ),
+        ],
+      ),
+    );
+  }
 
-                final query =
-                    _productSearchController.text.trim().toLowerCase();
-                final products =
-                    (snapshot.data ?? const <WebsiteProductMediaItem>[])
-                        .where(
-                          (product) =>
-                              query.isEmpty ||
-                              product.searchableText.contains(query),
-                        )
-                        .toList(growable: false);
-                if (products.isEmpty) {
-                  return const _EmptyProducts();
-                }
+  Widget _buildProductResults() {
+    final products = _products;
+    if (products == null || products.found.isEmpty) {
+      if (products?.error case final error?) {
+        return _EmptyPicker(
+          icon: Icons.error_outline_rounded,
+          title: 'No se pudieron cargar los productos',
+          detail: _cleanError(error),
+          action: TextButton(
+            onPressed: products!.read,
+            child: const Text('Reintentar'),
+          ),
+        );
+      }
+      return products == null || products.reading
+          ? const Center(child: CircularProgressIndicator())
+          : const _EmptyPicker(
+              icon: Icons.inventory_2_outlined,
+              title: 'Sin resultados',
+            );
+    }
+    return NotificationListener<ScrollNotification>(
+      onNotification: products.follow,
+      child: GridView.builder(
+        key: const ValueKey('website_product_media_grid'),
+        padding: const EdgeInsets.only(bottom: 16),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 190,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 12,
+          childAspectRatio: .74,
+        ),
+        itemCount: products.found.length,
+        itemBuilder: (context, index) =>
+            _buildProductCard(products.found[index]),
+      ),
+    );
+  }
 
-                return GridView.builder(
-                  key: const ValueKey('website_product_media_grid'),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 210,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: .78,
+  Widget _buildSelectedProductImages(WebsiteProductMediaItem product) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Imágenes del producto',
+            style: TextStyle(
+              color: colors.onSurface,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 72,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: product.imageUrls.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final imageUrl = product.imageUrls[index];
+                final selected = _selected?.publicUrl == imageUrl;
+                return Semantics(
+                  button: true,
+                  selected: selected,
+                  label: 'Imagen ${index + 1} de ${product.name}',
+                  child: InkWell(
+                    key: ValueKey(
+                      'website_product_media_${product.id}_image_$index',
+                    ),
+                    onTap: () => _selectProductImage(product, imageUrl),
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 72,
+                      child: _tile(imageUrl: imageUrl, selected: selected),
+                    ),
                   ),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) =>
-                      _buildProductCard(products[index]),
                 );
               },
             ),
@@ -854,93 +1024,11 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
     );
   }
 
-  Widget _buildSelectedProductImages(WebsiteProductMediaItem product) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: websiteEditorAccent(context).withValues(alpha: .045),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: websiteEditorAccent(context).withValues(alpha: .2),
-        ),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 150,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Imágenes del producto',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${product.imageUrls.length} disponibles',
-                  style: const TextStyle(fontSize: 10, color: Colors.black54),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SizedBox(
-              height: 62,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: product.imageUrls.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final imageUrl = product.imageUrls[index];
-                  final selected = _selected?.publicUrl == imageUrl;
-                  return Semantics(
-                    button: true,
-                    selected: selected,
-                    label: 'Imagen ${index + 1} de ${product.name}',
-                    child: InkWell(
-                      key: ValueKey(
-                        'website_product_media_${product.id}_image_$index',
-                      ),
-                      onTap: () => _selectProductImage(product, imageUrl),
-                      borderRadius: BorderRadius.circular(7),
-                      child: Container(
-                        width: 72,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3F4F5),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: selected
-                                ? websiteEditorAccent(context)
-                                : Colors.black12,
-                            width: selected ? 2 : 1,
-                          ),
-                        ),
-                        child: Image.network(
-                          imageUrl,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.broken_image_outlined,
-                            color: Colors.black38,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildProductCard(WebsiteProductMediaItem product) {
+    final colors = Theme.of(context).colorScheme;
     final hasImage = product.imageUrls.isNotEmpty;
     final selected = _selectedProduct?.id == product.id;
+    final stock = product.availableStockQuantity;
     return Semantics(
       button: hasImage,
       enabled: hasImage,
@@ -952,130 +1040,60 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
         key: ValueKey('website_product_media_${product.id}'),
         onTap: hasImage ? () => _selectProduct(product) : null,
         borderRadius: BorderRadius.circular(10),
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: hasImage ? Colors.white : const Color(0xFFF6F6F6),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? websiteEditorAccent(context) : Colors.black12,
-              width: selected ? 2 : 1,
-            ),
-          ),
+        child: Opacity(
+          opacity: hasImage ? 1 : .55,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(
-                      color: const Color(0xFFF3F4F5),
-                      child: hasImage
-                          ? Image.network(
-                              product.imageUrls.first,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => const Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.black38,
-                              ),
-                            )
-                          : const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.image_not_supported_outlined,
-                                    color: Colors.black26),
-                                SizedBox(height: 5),
-                                Text('Sin imagen',
-                                    style: TextStyle(
-                                        fontSize: 10, color: Colors.black45)),
-                              ],
-                            ),
-                    ),
-                    if (product.imageUrls.length > 1)
-                      Positioned(
-                        right: 6,
-                        bottom: 6,
-                        child: Container(
+                child: _tile(
+                  imageUrl: hasImage ? product.imageUrls.first : null,
+                  selected: selected,
+                  badge: product.imageUrls.length < 2
+                      ? null
+                      : Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
+                            horizontal: 7,
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .66),
-                            borderRadius: BorderRadius.circular(10),
+                            color: colors.inverseSurface.withValues(alpha: .82),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '${product.imageUrls.length} imágenes',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
+                            style: TextStyle(
+                              color: colors.onInverseSurface,
+                              fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                      ),
-                  ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        height: 1.18,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      product.sku.isEmpty ? 'Sin SKU' : product.sku,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          const TextStyle(fontSize: 10, color: Colors.black54),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Icon(
-                          product.availableStockQuantity > 0
-                              ? Icons.inventory_2_outlined
-                              : Icons.remove_shopping_cart_outlined,
-                          size: 12,
-                          color: product.availableStockQuantity > 0
-                              ? Colors.green.shade700
-                              : Colors.red.shade600,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            'Stock ${product.availableStockQuantity}',
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              color: Colors.black54,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          product.isPublished
-                              ? Icons.public_rounded
-                              : Icons.public_off_outlined,
-                          size: 12,
-                          color: product.isPublished
-                              ? websiteEditorAccent(context)
-                              : Colors.black38,
-                        ),
-                      ],
-                    ),
-                  ],
+              const SizedBox(height: 7),
+              Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
                 ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  if (!hasImage) 'Sin imagen',
+                  if (product.sku.isNotEmpty) product.sku,
+                  stock > 0 ? 'Stock $stock' : 'Sin stock',
+                  if (!product.isPublished) 'No publicado',
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
               ),
             ],
           ),
@@ -1085,64 +1103,52 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   }
 
   Widget _buildUpload() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: InkWell(
-            key: const ValueKey('website_media_upload'),
-            onTap: _uploading ? null : _upload,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
-              decoration: BoxDecoration(
-                color: websiteEditorAccent(context).withValues(alpha: .05),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: websiteEditorAccent(context).withValues(alpha: .4),
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Material(
+        color: colors.onSurface.withValues(alpha: .04),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('website_media_upload'),
+          onTap: _uploading ? null : _upload,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_uploading)
+                  const SizedBox.square(
+                    dimension: 28,
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  )
+                else
+                  Icon(
+                    Icons.upload_rounded,
+                    size: 28,
+                    color: colors.onSurfaceVariant,
+                  ),
+                const SizedBox(height: 12),
+                Text(
+                  _uploading ? 'Subiendo…' : 'Elegir del equipo',
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_uploading)
-                    const CircularProgressIndicator()
-                  else
-                    Icon(Icons.cloud_upload_outlined,
-                        size: 48, color: websiteEditorAccent(context)),
-                  const SizedBox(height: 16),
-                  Text(
-                    _uploading ? 'Subiendo…' : 'Elegir imagen',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                const SizedBox(height: 4),
+                Text(
+                  'JPG, PNG o WebP',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'JPG, PNG o WebP. Transparencia y calidad visual se conservan.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.black54, fontSize: 12),
-                  ),
-                  const SizedBox(height: 10),
-                  const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.compress_rounded,
-                          size: 15, color: Colors.black45),
-                      SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'El editor ajusta el tamaño y publica WebP automáticamente.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54, fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1151,35 +1157,18 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   }
 
   Widget _buildUrl() {
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Usar una URL externa',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              const Text(
-                'Opción de compatibilidad. Para que el asset quede administrable y reutilizable, usa Biblioteca o Subir.',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _urlController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'URL de imagen',
-                  hintText: 'https://…',
-                  border: OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _useAdvancedUrl(),
-              ),
-            ],
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: TextField(
+          controller: _urlController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Enlace de la imagen',
+            hintText: 'https://…',
           ),
+          onSubmitted: (_) => _useAdvancedUrl(),
         ),
       ),
     );
@@ -1232,10 +1221,11 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
         ),
     ];
 
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Colors.black12)),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1250,10 +1240,10 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_selected != null && _selectedIsWebReady) ...[
-                const Icon(
+                Icon(
                   Icons.check_circle_outline_rounded,
                   size: 15,
-                  color: Colors.black45,
+                  color: colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 5),
               ],
@@ -1268,7 +1258,8 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
                               : _selected!.name,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style:
+                      TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
                 ),
               ),
             ],
@@ -1507,9 +1498,11 @@ class _WebsiteImagePickerFieldState extends State<WebsiteImagePickerField> {
             height: 140,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: const Color(0xFF2D2D2D),
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: .06),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white12),
             ),
             child: hasImage
                 ? Stack(
@@ -1584,90 +1577,52 @@ class _WebsiteImagePickerFieldState extends State<WebsiteImagePickerField> {
   }
 }
 
-class _EmptyLibrary extends StatelessWidget {
-  const _EmptyLibrary({required this.onUpload});
+/// Nothing to show: what is missing and what can be done about it.
+class _EmptyPicker extends StatelessWidget {
+  const _EmptyPicker({
+    required this.icon,
+    required this.title,
+    this.detail,
+    this.action,
+  });
 
-  final VoidCallback onUpload;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.photo_library_outlined,
-              size: 42, color: Colors.black26),
-          const SizedBox(height: 12),
-          const Text('No hay imágenes que coincidan.'),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: onUpload,
-            icon: const Icon(Icons.upload_outlined),
-            label: const Text('Subir la primera'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyProducts extends StatelessWidget {
-  const _EmptyProducts();
+  final IconData icon;
+  final String title;
+  final String? detail;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 42, color: Colors.black26),
-          SizedBox(height: 12),
-          Text('No hay productos que coincidan.'),
-          SizedBox(height: 5),
-          Text(
-            'Busca por nombre, SKU, marca o categoría.',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PickerLoadError extends StatelessWidget {
-  const _PickerLoadError({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 42, color: Colors.redAccent),
-            const SizedBox(height: 12),
-            const Text(
-              'No se pudieron cargar los productos',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 5),
+            Icon(icon, size: 28, color: colors.onSurfaceVariant),
+            const SizedBox(height: 10),
             Text(
-              message,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
+              title,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Reintentar'),
-            ),
+            if (detail case final detail?) ...[
+              const SizedBox(height: 4),
+              Text(
+                detail,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ],
+            if (action case final action?) ...[
+              const SizedBox(height: 8),
+              action,
+            ],
           ],
         ),
       ),

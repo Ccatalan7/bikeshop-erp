@@ -41,6 +41,14 @@ void main() {
   Map<String, dynamic> dataOf(WebsiteEditModeProvider provider) =>
       Map<String, dynamic>.from(provider.blocks.single['block_data'] as Map);
 
+  IconButton buttonOf(WidgetTester tester, Key key) =>
+      tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(key),
+          matching: find.byType(IconButton),
+        ),
+      );
+
   List<Map<String, dynamic>> slidesOf(WebsiteEditModeProvider provider) =>
       (dataOf(provider)['slides'] as List)
           .map((item) => Map<String, dynamic>.from(item as Map))
@@ -75,9 +83,10 @@ void main() {
     WidgetTester tester, {
     Map<String, dynamic>? data,
     double width = 390,
+    double height = 2400,
   }) async {
     tester.view.devicePixelRatio = 1.0;
-    tester.view.physicalSize = Size(width, 2400);
+    tester.view.physicalSize = Size(width, height);
     addTearDown(tester.view.reset);
 
     final provider = providerFor(data ?? carouselData());
@@ -193,7 +202,7 @@ void main() {
 
       final slides = slidesOf(provider);
       expect(slides.length, 3);
-      expect(slides.last['title'], 'Nuevo Slide');
+      expect(slides.last['title'], 'Nueva diapositiva');
       expect(slides.last['ctaLink'], '/productos');
       expect(slides.last['overlayOpacity'], 0.55);
       expect(
@@ -207,7 +216,7 @@ void main() {
         (tester) async {
       final provider = await pumpCarouselInspector(tester);
       final before = dataOf(provider);
-      final add = tester.widget<IconButton>(find.byKey(repeaterAddKey));
+      final add = buttonOf(tester, repeaterAddKey);
 
       // Dos eventos nacidos del mismo árbol comparten la misma lease. El
       // segundo debe fallar cerrado aunque todavía no haya ocurrido un pump.
@@ -233,7 +242,7 @@ void main() {
       );
       final before = dataOf(provider);
 
-      final delete = tester.widget<IconButton>(find.byKey(repeaterDeleteKey));
+      final delete = buttonOf(tester, repeaterDeleteKey);
       expect(
         delete.onPressed,
         isNull,
@@ -313,12 +322,12 @@ void main() {
       expect(dataOf(provider), before);
     });
 
-    testWidgets('un swipe desde el handle desplaza la tira y NO reordena',
+    testWidgets('un swipe desde el handle desplaza el panel y NO reordena',
         (tester) async {
-      // Seis items en 390: la tira desborda de verdad, así que hay scroll que
-      // perder. Con dos no lo habría y la prueba no diría nada.
+      // Un teléfono bajo: el panel no cabe, así que hay scroll que perder.
       final provider = await pumpCarouselInspector(
         tester,
+        height: 520,
         data: <String, dynamic>{
           'slides': <Map<String, dynamic>>[
             for (var index = 0; index < 6; index++)
@@ -332,31 +341,31 @@ void main() {
       );
       final before = dataOf(provider);
 
-      final strip = tester
+      final panel = tester
           .stateList<ScrollableState>(find.byType(Scrollable))
-          .firstWhere((state) => state.position.axis == Axis.horizontal);
-      expect(strip.position.maxScrollExtent, greaterThan(100),
-          reason: 'la tira desborda de verdad');
-      expect(strip.position.pixels, 0);
+          .firstWhere((state) => state.position.axis == Axis.vertical);
+      expect(panel.position.maxScrollExtent, greaterThan(100),
+          reason: 'el panel no cabe');
+      expect(panel.position.pixels, 0);
 
       // El dedo empieza EXACTAMENTE sobre el handle y arrastra sin esperar.
       final gesture = await tester.startGesture(
-        tester.getCenter(handleAt(0)),
+        tester.getCenter(handleAt(3)),
         kind: PointerDeviceKind.touch,
       );
       for (var step = 0; step < 8; step++) {
-        await gesture.moveBy(const Offset(-24, 0));
+        await gesture.moveBy(const Offset(0, -24));
         await tester.pump(const Duration(milliseconds: 16));
       }
       await gesture.up();
       await settle(tester);
 
-      expect(strip.position.pixels, greaterThan(80),
-          reason: 'antes del long press el gesto es de la tira');
+      expect(panel.position.pixels, greaterThan(80),
+          reason: 'antes del long press el gesto es del panel');
       expect(
         dataOf(provider),
         before,
-        reason: 'deslizar la tira no puede reordenar la colección',
+        reason: 'deslizar el panel no puede reordenar la colección',
       );
       expect(provider.canUndo, isFalse);
       expect(provider.hasUnsavedChanges, isFalse);

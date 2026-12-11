@@ -6,6 +6,8 @@ import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart'
 import 'package:vinabike_public_core/modules/website/models/website_section_content.dart';
 
 import 'block_composition.dart';
+import 'block_surface.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 import 'website_collage_view.dart';
 
@@ -53,21 +55,62 @@ class RibbonSectionView extends StatelessComponent {
     final titleId = 'rb-${composed.block.id}';
     final showButton = buttonText.isNotEmpty && buttonHref != null;
 
+    // The operator edits it still, as the canvas draws it: its photos are
+    // where they were left, with their handles.
+    final runs = moving && !context.draft;
+    // A photo is drawn as tall as the ribbon and as wide as the operator's
+    // shape, in each layout.
+    final scale = composed.block.geometry.contentScale;
+    final places = [
+      for (final design in WebsiteRibbonLayout.all)
+        if (design.scaled(scale).withSizes(data) case final layout)
+          PhotoPlace.pixels(
+            layout.photoWidth,
+            height: layout.height,
+            upTo: switch (design.band) {
+              WebsiteRibbonBand.phone => WebsiteRibbonLayout.tabletFrom - 1,
+              WebsiteRibbonBand.tablet => WebsiteRibbonLayout.desktopFrom - 1,
+              WebsiteRibbonBand.desktop => null,
+            },
+          ),
+    ];
+    // The operator's background, with words that read on it.
+    final ground = websiteBlockGround(data, context.theme);
     return section(
-      classes: moving ? 'rb rb-move' : 'rb',
+      classes: [
+        'rb',
+        if (runs) 'rb-move',
+        if (ground != null) ground.isDark ? 'rb-own' : 'rb-own rb-lt',
+      ].join(' '),
       attributes: {
         if (title.isNotEmpty) 'aria-labelledby': titleId,
-        'style': '--rb-n:${photos.length}',
+        'style': [
+          '--rb-n:${photos.length}',
+          if (ground != null) '--rb-ground:${ground.css}',
+        ].join(';'),
       },
       [
         div(classes: 'rb-in', [
-          div(classes: 'rb-tx', [
+          if (data['ribbonLines'] != false)
             RawText(collageContoursSvg.replaceFirst('clg-cn', 'rb-cn')),
+          div(classes: 'rb-tx', [
             if (eyebrow.isNotEmpty)
               p(
                 classes: 'rb-eye',
-                attributes: context.editText(const ['eyebrow']),
-                [if (instagram) RawText(collageInstagramGlyph), .text(eyebrow)],
+                attributes: writtenText(
+                  context,
+                  const ['eyebrow'],
+                  data['eyebrowFormatting'],
+                  weight: 600,
+                  fontSize: WebsiteRibbonLayout.desktop.eyebrowSize,
+                  lineHeight: 1,
+                  scaledSize: true,
+                  responsiveSize: true,
+                ),
+                [
+                  if (instagram) RawText(collageInstagramGlyph),
+                  formattedWords(context, eyebrow, data['eyebrowFormatting']),
+                ],
               ),
             if (title.isNotEmpty)
               h2(
@@ -84,6 +127,7 @@ class RibbonSectionView extends StatelessComponent {
                     fontSize: WebsiteRibbonLayout.desktop.titleSize,
                     lineHeight: 1.02,
                     responsiveSize: true,
+                    scaledSize: true,
                   ),
                 },
                 [formattedWords(context, title, data['titleFormatting'])],
@@ -91,8 +135,17 @@ class RibbonSectionView extends StatelessComponent {
             if (lede.isNotEmpty)
               p(
                 classes: 'rb-lede',
-                attributes: context.editText(const ['subtitle']),
-                [.text(lede)],
+                attributes: writtenText(
+                  context,
+                  const ['subtitle'],
+                  data['subtitleFormatting'],
+                  weight: 400,
+                  fontSize: WebsiteRibbonLayout.desktop.ledeSize,
+                  lineHeight: 1.5,
+                  scaledSize: true,
+                  responsiveSize: true,
+                ),
+                [formattedWords(context, lede, data['subtitleFormatting'])],
               ),
             if (buttonHref != null || moving)
               div(classes: 'rb-act', [
@@ -101,7 +154,15 @@ class RibbonSectionView extends StatelessComponent {
                     classes: 'rb-btn',
                     href: buttonHref,
                     attributes: {
-                      ...context.editText(const ['buttonText']),
+                      ...writtenText(
+                        context,
+                        const ['buttonText'],
+                        data['buttonTextFormatting'],
+                        weight: 700,
+                        fontSize: 16,
+                        lineHeight: 1.1,
+                        scaledSize: true,
+                      ),
                       if (buttonHref.startsWith('https://')) ...{
                         'target': '_blank',
                         'rel': 'noopener',
@@ -129,7 +190,9 @@ class RibbonSectionView extends StatelessComponent {
                     classes: 'rb-pause',
                     attributes: {
                       'type': 'button',
-                      'hidden': '',
+                      // Where it moves, the page shows it; the editor
+                      // draws it still, with everything it has.
+                      if (runs) 'hidden': '',
                       'aria-pressed': 'false',
                       'aria-label': 'Pausar las fotos',
                     },
@@ -139,8 +202,17 @@ class RibbonSectionView extends StatelessComponent {
             if (note.isNotEmpty)
               p(
                 classes: 'rb-note',
-                attributes: context.editText(const ['note']),
-                [.text(note)],
+                attributes: writtenText(
+                  context,
+                  const ['note'],
+                  data['noteFormatting'],
+                  weight: 500,
+                  fontSize: WebsiteRibbonLayout.desktop.noteSize,
+                  lineHeight: 1.4,
+                  scaledSize: true,
+                  responsiveSize: true,
+                ),
+                [formattedWords(context, note, data['noteFormatting'])],
               ),
           ]),
           if (photos.isNotEmpty)
@@ -154,23 +226,38 @@ class RibbonSectionView extends StatelessComponent {
                 },
                 [
                   for (final photo in photos)
-                    _card(photo, instagram: instagram, now: now),
-                  if (moving)
+                    _card(
+                      photo,
+                      places: places,
+                      instagram: instagram,
+                      now: now,
+                      dates: data['ribbonDates'] != false,
+                    ),
+                  if (runs)
                     for (final photo in photos)
-                      _card(photo, instagram: instagram, now: now, copy: true),
+                      _card(
+                        photo,
+                        places: places,
+                        instagram: instagram,
+                        now: now,
+                        dates: data['ribbonDates'] != false,
+                        copy: true,
+                      ),
                 ],
               ),
             ]),
         ]),
-        if (moving) script(content: _pauseScript),
+        if (runs) script(content: _pauseScript),
       ],
     );
   }
 
   Component _card(
     WebsiteCollagePhoto photo, {
+    required List<PhotoPlace> places,
     required bool instagram,
     required DateTime now,
+    required bool dates,
     bool copy = false,
   }) {
     final focal =
@@ -184,6 +271,7 @@ class RibbonSectionView extends StatelessComponent {
           src: photo.imageUrl,
           alt: copy ? '' : photo.altText,
           attributes: {
+            ...context.photo(photo.imageUrl, places),
             'loading': 'lazy',
             'decoding': 'async',
             if (focal != '50% 50%') 'style': 'object-position:$focal',
@@ -196,7 +284,7 @@ class RibbonSectionView extends StatelessComponent {
         ),
       if (photo.kind == WebsiteInstagramKind.story && takenAt != null)
         span(classes: 'rb-seg', attributes: {'aria-hidden': 'true'}, const []),
-      if (when.isNotEmpty)
+      if (dates && when.isNotEmpty)
         span(classes: recent ? 'rb-when rb-on' : 'rb-when', [.text(when)]),
     ];
     final link = photo.link;
@@ -252,9 +340,15 @@ const _pauseScript =
 
 String _bandRules(WebsiteRibbonLayout layout) {
   final n = collageNum;
+  // The photos' height is the layout's times the block's size (`--cs`,
+  // `WebsiteBlockContentScale`): their width and the ribbon's step follow.
+  final height = 'calc(${n(layout.height)}px * var(--cs,1))';
+  // The sizes the operator changes (`--m-*`, the block's own fields) over
+  // the design's: no size here is one only this file knows.
   final rail =
-      '--rb-h:${n(layout.height)}px;--rb-g:${n(layout.gap)}px;'
-      '--rb-s:${n(layout.secondsPerPhoto)}s';
+      '--rb-h:$height;--rb-g:var(--m-gap,${n(layout.gap)}px);'
+      '--rb-pw:calc(var(--rb-h) * var(--m-shape,${n(layout.photoShape)}) / 100);'
+      '--rb-s:var(--m-speed,${n(layout.secondsPerPhoto)}s)';
   if (layout.stacked) {
     return [
       '.rb-in{--rb-x:${n(layout.textLeft)}px}',
@@ -269,26 +363,37 @@ String _bandRules(WebsiteRibbonLayout layout) {
       '.rb-pause{width:${n(WebsiteRibbonLayout.iconButton)}px;height:${n(WebsiteRibbonLayout.iconButton)}px}',
       // The phone's only heading: white and bold («Instagram en blanco y
       // bold», the owner on the canvas).
-      '.rb-eye{font-size:${n(layout.eyebrowSize)}px;font-weight:700;letter-spacing:.12em;color:#fff}',
+      '.rb-eye{font-size:${n(layout.eyebrowSize)}px;font-weight:700;letter-spacing:.12em;color:var(--rb-ink)}',
       '.rb-rail{$rail}',
     ].join('\n');
   }
-  final x =
-      'max(${n(layout.textLeft)}px,calc((100cqw - ${n(WebsiteRibbonLayout.contentWidth)}px) / 2))';
-  final fade = layout.stripStart - layout.fadeFrom;
+  const fade = WebsiteRibbonLayout.fade;
   return [
-    '.rb-in{height:${n(layout.height)}px;--rb-x:$x}',
-    '.rb-tx{position:absolute;z-index:1;top:0;bottom:0;left:var(--rb-x);'
-        'width:${n(layout.textWidth)}px;justify-content:center}',
+    // The text's side is its column and the same space at each side of it
+    // (`--rb-m`), so the text is in the middle of it, and the photos take
+    // the rest (`--rb-p`). The column goes with the photos' height as its
+    // letters do (`--ct`): a shorter block is the same composition, smaller
+    // (owner, 2026-12-10: «debería también ajustar el ancho del bloque azul
+    // para darle más espacio a las imágenes»). A width set by hand rules.
+    '.rb-in{height:$height;'
+        '--rb-m:var(--m-inset,clamp(32px,5cqw * min(1,var(--cs,1)),80px));'
+        '--rb-w:var(--m-text,max(${n(WebsiteRibbonLayout.minTextWidth)}px,calc(${n(layout.textWidth)}px * var(--cs,1))));'
+        '--rb-p:calc(var(--rb-w) + var(--rb-m) * 2)}',
+    '.rb-tx{position:absolute;z-index:1;top:0;bottom:0;left:var(--rb-m);width:var(--rb-w);'
+        '--ct:var(--cs,1);gap:calc(18px * var(--ct));justify-content:center}',
+    '.rb-cn{width:var(--rb-p)}',
     '.rb-rail{position:absolute;top:0;bottom:0;right:0;height:auto;'
-        'left:calc(var(--rb-x) + ${n(layout.fadeFrom - layout.textLeft)}px);'
+        'left:calc(var(--rb-p) - ${n(fade)}px);'
         '-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 ${n(fade)}px);'
         'mask-image:linear-gradient(90deg,transparent 0,#000 ${n(fade)}px);$rail}',
     '.rb-strip{padding-left:${n(fade)}px}',
-    '.rb-eye{font-size:${n(layout.eyebrowSize)}px}',
-    '.rb-title{font-size:${n(layout.titleSize)}px}',
-    '.rb-lede{font-size:${n(layout.ledeSize)}px}',
-    '.rb-note{font-size:${n(layout.noteSize)}px}',
+    '.rb-eye{font-size:max(10px,calc(${n(layout.eyebrowSize)}px * var(--ct,1)))}',
+    '.rb-title{font-size:calc(${n(layout.titleSize)}px * var(--ct,1))}',
+    '.rb-lede{font-size:max(12px,calc(${n(layout.ledeSize)}px * var(--ct,1)))}',
+    '.rb-note{font-size:max(11px,calc(${n(layout.noteSize)}px * var(--ct,1)))}',
+    '.rb-btn{min-height:max(36px,calc(48px * var(--ct,1)));padding:0 max(14px,calc(22px * var(--ct,1)));'
+        'font-size:max(13px,calc(16px * var(--ct,1)))}',
+    '.rb-pause{width:max(36px,calc(48px * var(--ct,1)));height:max(36px,calc(48px * var(--ct,1)))}',
   ].join('\n');
 }
 
@@ -300,36 +405,40 @@ String ribbonCss() =>
     '''
 /* Ribbon: the text, and the photos passing beside it as tall as the block.
    Its own stacking context, under the sticky header (.top, z-index 10). */
-.rb{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;--rb-ground:color-mix(in srgb,var(--primary) 58%,#000);--rb-tile:color-mix(in srgb,var(--primary) 72%,#000);--rb-kick:color-mix(in srgb,var(--primary) 30%,#bfe0ff);background:var(--rb-ground);color:#fff}
+.rb{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;--rb-ground:color-mix(in srgb,var(--primary) 58%,#000);--rb-tile:color-mix(in srgb,var(--primary) 72%,#000);--rb-kick:color-mix(in srgb,var(--primary) 30%,#bfe0ff);--rb-ink:#fff;--rb-on:var(--rb-ground);background:var(--rb-ground);color:var(--rb-ink)}
+.rb.rb-lt{--rb-ink:color-mix(in srgb,var(--primary) 58%,#000);--rb-on:#fff}
+.rb.rb-own{--rb-kick:color-mix(in srgb,var(--rb-ink) 78%,transparent);background:transparent}
 .rb-in{position:relative}
 .rb-tx{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:18px}
-.rb-cn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:#fff}
-.rb-tx>:not(.rb-cn){position:relative;margin:0}
+.rb-cn{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;color:var(--rb-ink)}
+.rb-tx>*{position:relative;margin:0}
 .rb-eye{display:flex;align-items:center;gap:.7em;font-family:var(--body);font-weight:600;line-height:1;letter-spacing:.14em;text-transform:uppercase;color:var(--rb-kick)}
 .rb-eye svg{width:1.35em;height:1.35em;flex:none}
-.rb-title{font-family:var(--head);font-weight:600;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:#fff;text-wrap:balance}
-.rb-lede{font-family:var(--body);font-weight:400;line-height:1.5;color:rgba(255,255,255,.8)}
-.rb-act{display:flex;align-items:center;gap:12px}
-.rb-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;min-height:48px;padding:0 22px;border-radius:10px;background:#fff;color:var(--rb-ground);font-family:var(--body);font-size:16px;font-weight:700;line-height:1.1;text-decoration:none;white-space:nowrap}
-.rb-btn:hover{background:color-mix(in srgb,var(--primary) 10%,#fff);color:var(--rb-ground)}
+.rb-eye:is([style*="text-align:center"],[style*="text-align: center"]){justify-content:center}
+.rb-eye:is([style*="text-align:right"],[style*="text-align: right"]){justify-content:flex-end}
+.rb-title{font-family:var(--head);font-weight:600;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:var(--rb-ink);text-wrap:balance}
+.rb-lede{font-family:var(--body);font-weight:400;line-height:1.5;color:color-mix(in srgb,var(--rb-ink) 80%,transparent)}
+.rb-act{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.rb-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;min-height:48px;padding:0 22px;border-radius:10px;background:var(--rb-ink);color:var(--rb-on);font-family:var(--body);font-size:16px;font-weight:700;line-height:1.1;text-decoration:none;max-width:100%}
+.rb-btn:hover{background:color-mix(in srgb,var(--primary) 10%,var(--rb-ink));color:var(--rb-on)}
 .rb-btn svg{width:18px;height:18px;flex:none}
-.rb-follow,.rb-pause{display:grid;place-items:center;flex:none;box-sizing:border-box;width:48px;height:48px;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:transparent;color:#fff;cursor:pointer;text-decoration:none}
+.rb-follow,.rb-pause{display:grid;place-items:center;flex:none;box-sizing:border-box;width:48px;height:48px;padding:0;border:1px solid color-mix(in srgb,var(--rb-ink) 30%,transparent);border-radius:50%;background:transparent;color:var(--rb-ink);cursor:pointer;text-decoration:none}
 .rb-follow{display:none;width:${collageNum(WebsiteRibbonLayout.iconButton)}px;height:${collageNum(WebsiteRibbonLayout.iconButton)}px}
 .rb-pause[hidden]{display:none}
-.rb-follow:hover,.rb-pause:hover{border-color:#fff;color:#fff}
+.rb-follow:hover,.rb-pause:hover{border-color:var(--rb-ink);color:var(--rb-ink)}
 .rb-btn:focus-visible,.rb-follow:focus-visible,.rb-pause:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .rb-follow svg{width:19px;height:19px}
 .rb-pause svg{width:18px;height:18px}
 .rb-pause .rb-go,.rb-paused .rb-pause .rb-stop{display:none}
 .rb-paused .rb-pause .rb-go{display:block}
-.rb-note{font-family:var(--body);font-weight:500;line-height:1.4;color:rgba(255,255,255,.62)}
+.rb-note{font-family:var(--body);font-weight:500;line-height:1.4;color:color-mix(in srgb,var(--rb-ink) 62%,transparent)}
 .rb-rail{position:relative;height:var(--rb-h);overflow:hidden}
 .rb-strip{display:flex;gap:var(--rb-g);width:max-content;height:100%;margin:0;padding:0 0 0 var(--rb-x);list-style:none}
 .rb-move .rb-strip{animation:rb-move calc(var(--rb-n) * var(--rb-s)) linear 2s infinite}
 .rb-paused .rb-strip,.rb-rail:hover .rb-strip,.rb-rail:focus-within .rb-strip{animation-play-state:paused}
-@keyframes rb-move{to{transform:translateX(calc(var(--rb-n) * (var(--rb-h) * 9 / 16 + var(--rb-g)) * -1))}}
+@keyframes rb-move{to{transform:translateX(calc(var(--rb-n) * (var(--rb-pw) + var(--rb-g)) * -1))}}
 .rb-c{height:100%}
-.rb-c>a,.rb-c>.rb-f{position:relative;display:block;width:calc(var(--rb-h) * 9 / 16);height:100%;overflow:hidden;background:var(--rb-tile)}
+.rb-c>a,.rb-c>.rb-f{position:relative;display:block;width:var(--rb-pw);height:100%;overflow:hidden;background:var(--rb-tile)}
 .rb-c img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
 .rb-c a:hover img{transform:scale(1.04)}
 .rb-c a:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
@@ -345,8 +454,7 @@ ${_bandRules(WebsiteRibbonLayout.tablet)}
 }
 @container (min-width:${collageNum(WebsiteRibbonLayout.desktopFrom)}px){
 ${_bandRules(WebsiteRibbonLayout.desktop)}
-.rb-tx{gap:20px}
-.rb-lede{max-width:330px}
+.rb-tx{gap:calc(20px * var(--cs,1))}
 .rb-seg{left:14px;right:14px;top:14px}
 .rb-when{left:14px;bottom:14px;gap:8px;padding:7px 12px;font-size:12px;letter-spacing:.12em}
 }

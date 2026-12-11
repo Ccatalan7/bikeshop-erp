@@ -22,6 +22,9 @@ void main() {
     final result = <String, WebsiteBlockFieldSchema>{};
     void walk(Iterable<WebsiteBlockFieldSchema> fields, String prefix) {
       for (final field in fields) {
+        // The sizes of the design are every block's and each one is the
+        // device's own (`website_block_measures_test.dart`).
+        if (field.measure != null) continue;
         result['$prefix${field.key}'] = field;
         walk(field.itemFields, '$prefix${field.key}.');
       }
@@ -76,6 +79,9 @@ void main() {
           'eyebrow',
           'title',
           'layout',
+          // La cinta (2026-12-10): su fecha y sus líneas de fondo.
+          'ribbonDates',
+          'ribbonLines',
           // El collage (2026-12-01): de dónde salen las fotos, su texto, su
           // botón y el enlace de cada foto propia.
           'source',
@@ -154,6 +160,8 @@ void main() {
         'images.caption',
         'images.link',
         'showAddress',
+        'ribbonDates',
+        'ribbonLines',
         'tone',
       ]) {
         expect(

@@ -1,4 +1,5 @@
 import 'website_block_type.dart';
+import 'website_button_look.dart';
 
 /// Canonical value for any visible website action such as a banner button,
 /// carousel button, pricing-plan button, or standalone button block.
@@ -12,6 +13,7 @@ class WebsiteActionValue {
     required this.href,
     this.variant = WebsiteActionVariant.filled,
     this.size,
+    this.look,
   });
 
   final String label;
@@ -20,6 +22,10 @@ class WebsiteActionValue {
 
   /// Its size; `null` is the theme's button size.
   final WebsiteActionSize? size;
+
+  /// What it changes of the design, where whoever reads the button reads
+  /// that too; `null` where it does not say (it is left as it is then).
+  final WebsiteButtonLook? look;
 
   bool get isConfigured => href.trim().isNotEmpty;
 
@@ -33,6 +39,7 @@ class WebsiteActionValue {
       href: href ?? this.href,
       variant: variant ?? this.variant,
       size: size,
+      look: look,
     );
   }
 
@@ -42,6 +49,16 @@ class WebsiteActionValue {
         href: href,
         variant: variant,
         size: size,
+        look: look,
+      );
+
+  /// The same button, drawn as [look] says.
+  WebsiteActionValue withLook(WebsiteButtonLook look) => WebsiteActionValue(
+        label: label,
+        href: href,
+        variant: variant,
+        size: size,
+        look: look,
       );
 
   /// Whether [other] is this same button: label, destination, look and size.
@@ -49,7 +66,8 @@ class WebsiteActionValue {
       other.label == label &&
       other.href == href &&
       other.variant == variant &&
-      other.size == size;
+      other.size == size &&
+      (look == null || other.look == null || other.look == look);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'type': 'navigate',
@@ -228,7 +246,13 @@ enum WebsiteActionSize {
 /// only ask to edit a button the block has.
 enum WebsiteButtonFields {
   /// The standalone button block.
-  button(['label', 'text'], ['link'], variant: ['style'], size: ['size']),
+  button(
+    ['label', 'text'],
+    ['link'],
+    variant: ['style'],
+    size: ['size'],
+    lookKey: 'look',
+  ),
 
   /// The hero's button: outlined unless the block says otherwise.
   hero(
@@ -260,6 +284,7 @@ enum WebsiteButtonFields {
     ['secondaryLink'],
     variant: [],
     size: ['secondarySize'],
+    lookKey: 'secondaryLook',
     mirrorsPrimary: false,
     defaultVariant: WebsiteActionVariant.outline,
   ),
@@ -280,14 +305,15 @@ enum WebsiteButtonFields {
     defaultVariant: WebsiteActionVariant.outline,
   ),
 
-  /// The products block's «Ver todos»: a link beside its title, with no
-  /// look or size of its own.
+  /// The products block's «Ver todos»: a link beside its title, drawn in
+  /// one way.
   viewAll(
     ['viewAllText'],
     ['viewAllLink'],
     defaultVariant: WebsiteActionVariant.outline,
     looks: [],
     size: [],
+    lookKey: 'viewAllLook',
   );
 
   const WebsiteButtonFields(
@@ -295,6 +321,7 @@ enum WebsiteButtonFields {
     this.href, {
     this.variant = const ['actionVariant'],
     this.size = const ['actionSize'],
+    this.lookKey = 'actionLook',
     this.collection = const [],
     this.mirrorsPrimary = true,
     this.defaultVariant = WebsiteActionVariant.filled,
@@ -307,6 +334,9 @@ enum WebsiteButtonFields {
 
   /// Where its size is kept; empty for a button drawn at one size.
   final List<String> size;
+
+  /// Where what it changes of the design is kept ([WebsiteButtonLook]).
+  final String lookKey;
 
   /// The looks the page draws apart for it: the ones the operator may
   /// choose between. Empty for a button whose look is not its own.
@@ -364,8 +394,14 @@ enum WebsiteButtonFields {
           : storedSize.present
               ? WebsiteActionSize.fromStorage(storedSize.value)
               : structured?.size,
+      look: lookIn(data),
     );
   }
+
+  /// What the button changes of the design, as [data] (the block's, or its
+  /// item's) keeps it.
+  WebsiteButtonLook lookIn(Map<String, dynamic> data) =>
+      WebsiteButtonLook.fromStorage(data[lookKey]);
 
   /// Where the block's primary action is mirrored, or `null` for a button
   /// that is not it.

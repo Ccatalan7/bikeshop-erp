@@ -1001,6 +1001,11 @@ FlutterError.onError = previous;
 print(seen.join('\n'));   // «The relevant error-causing widget was: Row …:728»
 ```
 
+El manejador se devuelve antes del primer `expect`, o en un `finally`: un
+`expect` que falla con `FlutterError.onError` cambiado no hace fallar la
+prueba, la deja colgada hasta su tiempo límite y sin decir cuál fue
+(2026-12-10).
+
 Y el ancho que mide una prueba no es el de la app: sin cargar una fuente, el
 texto se dibuja con Ahem, donde cada letra es un cuadrado del tamaño de la
 fuente. «Atardece 20:22» medía 224 px en la prueba y unos 110 en la app. El

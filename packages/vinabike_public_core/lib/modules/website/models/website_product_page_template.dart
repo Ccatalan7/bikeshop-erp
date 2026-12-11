@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import '../../../public_store/models/public_product_question.dart';
+import 'website_part_measures.dart';
+import 'website_text_letters.dart';
 
 /// The website setting holding the product page template.
 const websiteProductPageTemplateSettingKey = 'product_page_template_v1';
@@ -53,6 +55,8 @@ class WebsiteProductPageTemplate {
     this.relatedTitle = '',
     this.showFits = true,
     this.fitsTitle = '',
+    this.letters = const {},
+    this.sizes = const {},
   });
 
   static const defaultTaxNote = 'Precio final con IVA incluido';
@@ -120,6 +124,14 @@ class WebsiteProductPageTemplate {
   /// page's own words for what it offers.
   final bool showFits;
   final String fitsTitle;
+
+  /// The letters of the page's own texts (`sheetTitle`, `helpText`…), where
+  /// they are not the design's (2026-12-10).
+  final WebsiteTextLetters letters;
+
+  /// The sizes of its parts (`websitePartMeasures`) where they are not the
+  /// design's (2026-12-10).
+  final WebsitePartSizes sizes;
 
   String get resolvedAddToCartLabel => addToCartLabel.trim().isEmpty
       ? defaultAddToCartLabel
@@ -205,6 +217,8 @@ class WebsiteProductPageTemplate {
       relatedTitle: text('related_title'),
       showFits: flag('show_fits'),
       fitsTitle: text('fits_title'),
+      letters: websiteTextLetters(json['letters']),
+      sizes: websitePartSizes(json['sizes']),
     );
   }
 
@@ -245,6 +259,8 @@ class WebsiteProductPageTemplate {
     'related_title': relatedTitle.trim(),
     'show_fits': showFits,
     'fits_title': fitsTitle.trim(),
+    if (letters.isNotEmpty) 'letters': websiteTextLetters(letters),
+    if (sizes.isNotEmpty) 'sizes': websitePartSizes(sizes),
   };
 
   String encode() => jsonEncode(toJson());
@@ -269,6 +285,8 @@ class WebsiteProductPageTemplate {
     String? relatedTitle,
     bool? showFits,
     String? fitsTitle,
+    WebsiteTextLetters? letters,
+    WebsitePartSizes? sizes,
   }) => WebsiteProductPageTemplate(
     photoSide: photoSide ?? this.photoSide,
     taxNote: taxNote ?? this.taxNote,
@@ -289,6 +307,8 @@ class WebsiteProductPageTemplate {
     relatedTitle: relatedTitle ?? this.relatedTitle,
     showFits: showFits ?? this.showFits,
     fitsTitle: fitsTitle ?? this.fitsTitle,
+    letters: letters ?? this.letters,
+    sizes: sizes ?? this.sizes,
   );
 
   @override

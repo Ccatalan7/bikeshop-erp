@@ -182,9 +182,16 @@ Widget _host(
         body: SizedBox(
           width: 430,
           height: 850,
-          child: WebsiteEditorPanel(
-            backupService: backupService,
-            onRestoreComplete: onRestoreComplete,
+          child: Builder(
+            builder: (context) => TextButton(
+              key: const ValueKey('versions'),
+              onPressed: () => showWebsiteVersionsDialog(
+                context,
+                backupService: backupService,
+                onRestoreComplete: onRestoreComplete,
+              ),
+              child: const Text('Versiones guardadas'),
+            ),
           ),
         ),
       ),
@@ -193,7 +200,7 @@ Widget _host(
 }
 
 Future<void> _openBackups(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('website-editor-pane-versions')));
+  await tester.tap(find.byKey(const ValueKey('versions')));
   await tester.pump();
   await tester.pump();
 }
@@ -245,7 +252,7 @@ void main() {
     await tester.pumpWidget(_host(provider, websiteService, backupService));
     await _openBackups(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Restaurar'));
+    await tester.tap(find.text('Volver a esta'));
     await tester.pump();
 
     expect(backupService.restoreCalls, 0);
@@ -255,7 +262,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('¿Volver a esta versión?'), findsNothing);
   });
 
   testWidgets('a create draft from A is cleared before B can submit it',
@@ -279,11 +286,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Borrador de A'), findsNothing);
-    await tester.tap(find.text('Guardar con nombre'));
+    // Without a name there is nothing to press.
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Guardar'));
     await tester.pump();
     expect(backupService.createCalls, 0);
     expect(backupService.createdName, isNull);
-    expect(find.text('Escribe un nombre para esta versión'), findsOneWidget);
   });
 
   testWidgets('restore confirmation from A cannot issue an RPC after A to B',
@@ -300,17 +313,14 @@ void main() {
     await tester.pumpWidget(_host(provider, websiteService, backupService));
     await _openBackups(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Restaurar'));
+    await tester.tap(find.text('Volver a esta'));
     await tester.pump();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('¿Volver a esta versión?'), findsOneWidget);
 
     _switchToB(provider);
     await tester.pump();
     await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Volver a esta'),
-      ),
+      find.widgetWithText(FilledButton, 'Volver a esta'),
     );
     await tester.pump();
 
@@ -340,13 +350,10 @@ void main() {
     );
     await _openBackups(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Restaurar'));
+    await tester.tap(find.text('Volver a esta'));
     await tester.pump();
     await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Volver a esta'),
-      ),
+      find.widgetWithText(FilledButton, 'Volver a esta'),
     );
     await tester.pumpAndSettle();
 

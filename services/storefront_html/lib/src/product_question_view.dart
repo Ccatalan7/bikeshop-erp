@@ -155,7 +155,7 @@ Component productQuestionSheet(ProductPageModel page) {
             span(classes: 'qs-thumb', [
               if (page.photos.isNotEmpty)
                 img(
-                  src: page.photos.first.src,
+                  src: page.photos.first.small,
                   alt: '',
                   width: 56,
                   height: 56,

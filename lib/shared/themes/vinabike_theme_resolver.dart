@@ -22,10 +22,12 @@ abstract final class VinabikeThemeResolver {
     );
     final scheme = palette.colorScheme;
     final textTheme = baseTheme.textTheme.apply(
+      fontFamily: preset.fontFamily,
       bodyColor: scheme.onSurface,
       displayColor: scheme.onSurface,
     );
     final primaryTextTheme = baseTheme.primaryTextTheme.apply(
+      fontFamily: preset.fontFamily,
       bodyColor: scheme.onPrimary,
       displayColor: scheme.onPrimary,
     );
@@ -759,10 +761,8 @@ abstract final class VinabikeThemeResolver {
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
-        actionTextColor: _ResolvedContentPalette._contrastSafeForeground(
-          scheme.inversePrimary,
-          scheme.inverseSurface,
-        ),
+        // Its words and its button are one ink: the button is at its end.
+        actionTextColor: scheme.onInverseSurface,
         behavior: SnackBarBehavior.floating,
         elevation: 6,
         shape: componentShape,
@@ -805,6 +805,8 @@ abstract final class VinabikeThemeResolver {
     final shellPositive =
         shellIsDark ? const Color(0xFF69D39C) : const Color(0xFF18764B);
     final scheme = palette.colorScheme;
+    // A preset that chooses its own surfaces takes its neutral from them.
+    final own = (isDark ? preset.dark : preset.light).surfaces;
     final avatarA = isDark ? const Color(0xFF7DD3FC) : const Color(0xFF087DA5);
     final avatarB = isDark ? const Color(0xFFF0ABFC) : const Color(0xFF7B3C8F);
     final avatarC = isDark ? const Color(0xFF69D39C) : const Color(0xFF18764B);
@@ -900,21 +902,29 @@ abstract final class VinabikeThemeResolver {
           scheme.surface,
         ),
       ),
-      neutral: isDark
-          ? const VinabikeSemanticTone(
-              accent: Color(0xFFB7C1CE),
-              onAccent: Color(0xFF20262D),
-              container: Color(0xFF2B333C),
-              onContainer: Color(0xFFE3E8EE),
-              border: Color(0xFF56616E),
+      neutral: own != null
+          ? VinabikeSemanticTone(
+              accent: own.inkMuted,
+              onAccent: own.surface,
+              container: isDark ? own.canvas : own.raised,
+              onContainer: own.ink,
+              border: own.line,
             )
-          : const VinabikeSemanticTone(
-              accent: Color(0xFF5D6B78),
-              onAccent: Color(0xFFFFFFFF),
-              container: Color(0xFFEEF1F4),
-              onContainer: Color(0xFF37414C),
-              border: Color(0xFFD5DBE1),
-            ),
+          : isDark
+              ? const VinabikeSemanticTone(
+                  accent: Color(0xFFB7C1CE),
+                  onAccent: Color(0xFF20262D),
+                  container: Color(0xFF2B333C),
+                  onContainer: Color(0xFFE3E8EE),
+                  border: Color(0xFF56616E),
+                )
+              : const VinabikeSemanticTone(
+                  accent: Color(0xFF5D6B78),
+                  onAccent: Color(0xFFFFFFFF),
+                  container: Color(0xFFEEF1F4),
+                  onContainer: Color(0xFF37414C),
+                  border: Color(0xFFD5DBE1),
+                ),
       selectionContainer: scheme.primaryContainer,
       onSelectionContainer: scheme.onPrimaryContainer,
       // Separador interno: una capa diseñada de la escalera de superficies
@@ -1036,40 +1046,54 @@ class _ResolvedContentPalette {
     // Dark mode intentionally keeps a restrained shell-derived undertone so
     // the selected preset can produce the layered navy/aubergine/graphite
     // compositions expected from a modern dark theme.
-    final surface = isDark
-        ? _blend(shell.canvas, const Color(0xFF14181D), 0.2)
-        : const Color(0xFFFFFFFF);
-    final surfaceLowest = isDark
-        ? _blend(shell.canvas, const Color(0xFF0E1216), 0.28)
-        : const Color(0xFFFFFFFF);
-    final surfaceLow = isDark
-        ? _blend(shell.canvas, const Color(0xFF1A1F25), 0.2)
-        : const Color(0xFFF7F8FA);
-    final surfaceContainer = isDark
-        ? _blend(shell.canvas, const Color(0xFF1F252C), 0.22)
-        : const Color(0xFFEEF1F5);
-    final surfaceHigh = isDark
-        ? _blend(shell.raised, const Color(0xFF262D36), 0.2)
-        : const Color(0xFFEEF1F4);
-    final surfaceHighest = isDark
-        ? _blend(shell.raised, const Color(0xFF2E3742), 0.24)
-        : const Color(0xFFE2E7ED);
-    final surfaceDim = isDark
-        ? _blend(shell.canvas, const Color(0xFF0E1216), 0.36)
-        : const Color(0xFFCDD5DE);
-    final surfaceBright =
-        isDark ? _blend(shell.raised, const Color(0xFF343C46), 0.24) : surface;
-    final onSurface =
-        isDark ? const Color(0xFFE4E8EE) : const Color(0xFF10243A);
-    final onSurfaceVariant = isDark
-        ? _blend(shell.mutedForeground, const Color(0xFFA6B0BE), 0.24)
-        : const Color(0xFF4A5B6B);
-    final outline = isDark
-        ? _blend(shell.edge, const Color(0xFF6B7684), 0.38)
-        : const Color(0xFFCDD5DE);
-    final outlineVariant = isDark
-        ? _blend(shell.edge, const Color(0xFF3D4753), 0.42)
-        : const Color(0xFFE2E7ED);
+    final own = seed.surfaces;
+    final surface = own?.surface ??
+        (isDark
+            ? _blend(shell.canvas, const Color(0xFF14181D), 0.2)
+            : const Color(0xFFFFFFFF));
+    final surfaceLowest = own?.canvas ??
+        (isDark
+            ? _blend(shell.canvas, const Color(0xFF0E1216), 0.28)
+            : const Color(0xFFFFFFFF));
+    final surfaceLow = own?.surface ??
+        (isDark
+            ? _blend(shell.canvas, const Color(0xFF1A1F25), 0.2)
+            : const Color(0xFFF7F8FA));
+    // The content's canvas in light; a raised layer in dark.
+    final surfaceContainer = (isDark ? own?.raised : own?.page) ??
+        (isDark
+            ? _blend(shell.canvas, const Color(0xFF1F252C), 0.22)
+            : const Color(0xFFEEF1F5));
+    final surfaceHigh = own?.raised ??
+        (isDark
+            ? _blend(shell.raised, const Color(0xFF262D36), 0.2)
+            : const Color(0xFFEEF1F4));
+    final surfaceHighest = own?.high ??
+        (isDark
+            ? _blend(shell.raised, const Color(0xFF2E3742), 0.24)
+            : const Color(0xFFE2E7ED));
+    final surfaceDim = own?.page ??
+        (isDark
+            ? _blend(shell.canvas, const Color(0xFF0E1216), 0.36)
+            : const Color(0xFFCDD5DE));
+    final surfaceBright = (isDark ? own?.raised : own?.surface) ??
+        (isDark
+            ? _blend(shell.raised, const Color(0xFF343C46), 0.24)
+            : surface);
+    final onSurface = own?.ink ??
+        (isDark ? const Color(0xFFE4E8EE) : const Color(0xFF10243A));
+    final onSurfaceVariant = own?.inkMuted ??
+        (isDark
+            ? _blend(shell.mutedForeground, const Color(0xFFA6B0BE), 0.24)
+            : const Color(0xFF4A5B6B));
+    final outline = own?.lineStrong ??
+        (isDark
+            ? _blend(shell.edge, const Color(0xFF6B7684), 0.38)
+            : const Color(0xFFCDD5DE));
+    final outlineVariant = own?.line ??
+        (isDark
+            ? _blend(shell.edge, const Color(0xFF3D4753), 0.42)
+            : const Color(0xFFE2E7ED));
     final primaryContainer = _blend(
       seed.primary,
       isDark ? surfaceHigh : surfaceLow,

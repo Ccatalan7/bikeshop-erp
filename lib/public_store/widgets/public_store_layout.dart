@@ -60,7 +60,10 @@ import '../../shared/themes/vinabike_theme_roles.dart';
 import '../../modules/website/widgets/website_link_value_editor.dart';
 import '../../modules/website/widgets/website_editor_block_sheet.dart';
 import '../../modules/website/widgets/website_editor_chrome_geometry.dart';
+import '../../modules/website/widgets/website_editor_dialog.dart';
 import '../../modules/website/widgets/website_editor_host_theme.dart';
+import '../../modules/website/widgets/website_editor_look.dart';
+import '../../modules/website/widgets/website_editor_search_list.dart';
 import '../../modules/website/widgets/website_editor_selectable_surface.dart';
 import 'website_header_overlay_boundary.dart';
 import '../../modules/website/widgets/deferred_website_editor_panel.dart'
@@ -68,10 +71,9 @@ import '../../modules/website/widgets/deferred_website_editor_panel.dart'
 import '../../modules/website/widgets/website_editor_command_scope.dart';
 import '../../modules/website/widgets/website_editor_navigation_guard.dart';
 import '../../modules/website/widgets/website_workspace_scope.dart';
+import '../../shared/services/public_catalog_client.dart';
 import '../../shared/services/deferred_load_failure.dart';
 import '../../shared/widgets/deferred_load_notice.dart';
-import '../../shared/widgets/vb_segmented.dart';
-import '../../shared/widgets/vb_status_badge.dart';
 import '../../shared/widgets/window_chrome_layout_region_scope.dart';
 import '../../shared/widgets/workspace_shell_scope.dart';
 import '../../modules/website/theme/website_resolved_theme.dart';
@@ -104,6 +106,7 @@ import 'customer_chat_widget.dart';
 import 'search_overlay.dart';
 import 'storefront_navigation_guard_scope.dart';
 import '../../shared/widgets/safe_layout_builder.dart';
+import '../../shared/widgets/vb_segmented.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/crawler_semantics.dart';
 import 'mega_menu.dart';
@@ -114,9 +117,11 @@ part 'store_layout/runtime_href.dart';
 part 'store_layout/header_geometry.dart';
 part 'store_layout/editor_workspace_tabs.dart';
 part 'store_layout/layout_helpers.dart';
+part 'store_layout/new_page_dialog.dart';
 part 'store_layout/page_navigator.dart';
 part 'store_layout/scroll_and_chrome.dart';
 part 'store_layout/compact_editor_chrome.dart';
+part 'store_layout/editor_top_bar.dart';
 part 'store_layout/site_settings_index.dart';
 part 'store_layout/mobile_menu_drawer.dart';
 
@@ -1121,10 +1126,7 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     final pickedHref = await WebsiteLinkValueEditor.pickLink(
       context: context,
       initialValue: initialHref,
-      allowInternal: true,
-      allowExternal: true,
-      allowAnchor: true,
-      darkStyle: true,
+      sitewide: true,
     );
 
     if (!context.mounted) return;
@@ -2557,402 +2559,426 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     );
   }
 
-  /// Build the preview top bar (Odoo-style) with "Editar" button
+  /// The editor's bar over its columns: where one is, the device, and what
+  /// is done with the page (see `store_layout/editor_top_bar.dart`).
   Widget _buildDesktopPreviewTopBar(
     BuildContext context,
     WebsiteEditModeProvider editProvider,
     WebsiteService websiteService,
     String storeName,
   ) {
+    const edge = 12.0;
+    final theme = WebsiteEditorInspectorTheme.resolveFrom(context);
+    final chrome = WebsiteEditorChromeScope.maybeOf(context);
+    final editorWidth = chrome?.editorWidth ?? MediaQuery.sizeOf(context).width;
+    // The middle of what the bar is over: the page, between the rail and the
+    // inspector that are mounted.
+    final canvasCenter = (chrome?.sectionsRailWidth ?? 0) +
+        (chrome?.canvasWidth ?? editorWidth) / 2;
+
+    return WorkspaceSystemUiCanvas(
+      key: const ValueKey('editor-dense-bar'),
+      color: theme.colorScheme.surface,
+      child: Theme(
+        data: theme,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+          ),
+          // Same rule as the compact bar: the surface paints through the
+          // system inset, the row keeps its published 48 underneath it.
+          child: WindowChromeSafeArea(
+            bottom: false,
+            minimumPadding: const EdgeInsets.symmetric(horizontal: edge),
+            child: SizedBox(
+              height: WebsiteEditorChromeGeometry.topBarHeight,
+              child: CustomMultiChildLayout(
+                delegate: _EditorBarZones(
+                  canvasCenter: canvasCenter -
+                      WindowChromeSafeArea.leftInsetOf(
+                        context,
+                        minimumLeft: edge,
+                      ),
+                ),
+                children: [
+                  LayoutId(
+                    id: _EditorBarZone.place,
+                    child: _buildEditorBarPlace(
+                      context,
+                      editProvider,
+                      websiteService,
+                      theme,
+                    ),
+                  ),
+                  if (editProvider.isPageEditorWorkspace)
+                    LayoutId(
+                      id: _EditorBarZone.device,
+                      child: _buildEditorBarDevice(
+                        editProvider,
+                        withWords: editorWidth >=
+                            WebsiteEditorChromeGeometry.denseBarWordsMinWidth,
+                      ),
+                    ),
+                  LayoutId(
+                    id: _EditorBarZone.actions,
+                    child: _buildEditorBarActions(
+                      context,
+                      editProvider,
+                      websiteService,
+                      storeName,
+                      withWords: editorWidth >=
+                          WebsiteEditorChromeGeometry.denseBarWordsMinWidth,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Where one is: the way out, the three places of the editor, and the page
+  /// being edited — each one click from any other.
+  Widget _buildEditorBarPlace(
+    BuildContext context,
+    WebsiteEditModeProvider editProvider,
+    WebsiteService websiteService,
+    ThemeData theme,
+  ) {
+    final place = switch (editProvider.workspaceMode) {
+      WebsiteWorkspaceMode.pageEditor => null,
+      WebsiteWorkspaceMode.catalog => 'Catálogo',
+      _ => 'Ajustes del sitio',
+    };
+    final activePlace = switch (editProvider.workspaceMode) {
+      WebsiteWorkspaceMode.pageEditor => _actionPageEditorWorkspace,
+      WebsiteWorkspaceMode.catalog => _actionEcomCatalog,
+      _ => _actionSiteSettingsHome,
+    };
+    // In «Ver como cliente» the bar is only the way back and the device:
+    // nothing of the editor is in sight.
+    if (editProvider.isPageEditorWorkspace && !editProvider.isEditMode) {
+      return _EditorBarButton(
+        buttonKey: const ValueKey('editor-dense-edit'),
+        icon: Icons.arrow_back_rounded,
+        label: 'Volver a editar',
+        tooltip: 'Volver a editar la página',
+        strong: true,
+        onPressed: () => _toggleEditorMode(context, editProvider),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _EditorBarButton(
+          buttonKey: const ValueKey('editor-dense-close'),
+          icon: Icons.arrow_back_rounded,
+          tooltip: 'Volver a Gestión de Sitio Web',
+          onPressed: () => _closeEditorFromTopBar(context, editProvider),
+        ),
+        const SizedBox(width: 4),
+        MenuAnchor(
+          alignmentOffset: const Offset(0, 6),
+          menuChildren: [
+            for (final action in _editorPlacesMenu)
+              _EditorBarMenuItem(
+                icon: action.icon,
+                label: action.label,
+                selected: action.id == activePlace,
+                onPressed: () => _handleTopBarAction(
+                  context: context,
+                  editProvider: editProvider,
+                  websiteService: websiteService,
+                  actionId: action.id,
+                ),
+              ),
+          ],
+          builder: (_, menu, __) => _EditorBarButton(
+            buttonKey: const ValueKey('editor-dense-nav-menu'),
+            label: 'Sitio web',
+            trailing: Icons.keyboard_arrow_down_rounded,
+            tooltip: 'Páginas, catálogo y ajustes',
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: ExcludeSemantics(
+            child: Text(
+              '/',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontSize: 14,
+                color: theme.colorScheme.outline,
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          child: place == null
+              ? _EditorBarButton(
+                  buttonKey: const ValueKey('editor-dense-page-picker'),
+                  label: _currentPageName(context, editProvider),
+                  trailing: Icons.keyboard_arrow_down_rounded,
+                  strong: true,
+                  tooltip: 'Cambiar de página',
+                  onPressed: () => _showPageNavigator(
+                    context: context,
+                    editProvider: editProvider,
+                    websiteService: websiteService,
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    place,
+                    key: const ValueKey('editor-dense-place'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontSize: 13,
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// The device the page is seen as; on one that is not the base, also whom
+  /// the next change reaches — two authorities, so two controls.
+  Widget _buildEditorBarDevice(
+    WebsiteEditModeProvider editProvider, {
+    required bool withWords,
+  }) {
+    final device = editProvider.devicePreviewMode;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _EditorBarSegments<DevicePreviewMode>(
+          key: const ValueKey('editor-viewport-selector'),
+          groupLabel: 'Vista del sitio',
+          value: device,
+          iconsOnly: !withWords,
+          onChanged: editProvider.setDevicePreviewMode,
+          options: const [
+            (
+              value: DevicePreviewMode.desktop,
+              label: 'Escritorio',
+              icon: Icons.desktop_windows_outlined,
+            ),
+            (
+              value: DevicePreviewMode.tablet,
+              label: 'Tablet',
+              icon: Icons.tablet_android_outlined,
+            ),
+            (
+              value: DevicePreviewMode.mobile,
+              label: 'Móvil',
+              icon: Icons.smartphone_outlined,
+            ),
+          ],
+        ),
+        // The base is everyone's: there is nothing to choose on it, nor
+        // where nothing is written («Ver como cliente»).
+        if (device != DevicePreviewMode.desktop && editProvider.isEditMode) ...[
+          const SizedBox(width: 8),
+          _EditorBarSegments<WebsiteWriteScope>(
+            key: const ValueKey('editor-write-scope-selector'),
+            groupLabel: 'A quién llega el cambio',
+            value: editProvider.writeScope,
+            onChanged: editProvider.setWriteScope,
+            options: [
+              (
+                value: WebsiteWriteScope.shared,
+                label: withWords ? 'Todos los tamaños' : 'Todos',
+                icon: null,
+              ),
+              (
+                value: WebsiteWriteScope.viewport,
+                label: device == DevicePreviewMode.tablet
+                    ? 'Sólo tablet'
+                    : 'Sólo móvil',
+                icon: null,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// What is done with the page: its history, the customer's view, saving it
+  /// — the one filled button — and the rest of the editor.
+  Widget _buildEditorBarActions(
+    BuildContext context,
+    WebsiteEditModeProvider editProvider,
+    WebsiteService websiteService,
+    String storeName, {
+    required bool withWords,
+  }) {
     final isEditMode = editProvider.isEditMode;
-    final sitePublished =
-        websiteService.getSetting('site_published', 'true') == 'true';
+    final onPage = editProvider.isPageEditorWorkspace;
     // «Guardar» has one owner, the shell's command scope; this bar and the
     // compact one only call it.
     final commands = WebsiteEditorCommandScope.maybeOf(context);
     final isSaving = commands?.isSaving ?? false;
-    final shellRoles = _hostTheme?.extension<VinabikeThemeRoles>()?.shell;
-    final saveAccent = shellRoles?.accent ?? websiteEditorAccent(context);
-    final onSaveAccent = shellRoles?.onAccent ?? Colors.white;
-    final unsavedTone =
-        _hostTheme?.extension<VinabikeThemeRoles>()?.warning.accent ??
-            Colors.amber.shade300;
-    // The bar composes itself for the width it actually has — the same two
-    // measurements rule as everywhere else in this editor, and the same owner.
-    final editorWidth =
-        WebsiteEditorChromeScope.maybeOf(context)?.editorWidth ??
-            MediaQuery.sizeOf(context).width;
-    final inlineNavigation =
-        WebsiteEditorChromeGeometry.usesInlineWorkspaceNavigation(
-      editorWidth: editorWidth,
-      showsCanvasAuthorities: editProvider.isPageEditorWorkspace,
+    final unsaved = editProvider.hasUnsavedChanges;
+    if (onPage && !isEditMode) {
+      return _EditorBarButton(
+        buttonKey: const ValueKey('editor-dense-browser'),
+        icon: Icons.open_in_new_rounded,
+        label: withWords ? 'Abrir en el navegador' : null,
+        tooltip: 'Abrir el sitio publicado en el navegador',
+        onPressed: () => _handleTopBarAction(
+          context: context,
+          editProvider: editProvider,
+          websiteService: websiteService,
+          actionId: _actionPageOpenNewTab,
+        ),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onPage && isEditMode) ...[
+          _EditorBarButton(
+            buttonKey: const ValueKey('editor-dense-undo'),
+            icon: Icons.undo_rounded,
+            tooltip: 'Deshacer',
+            disabledReason: 'No hay cambios que deshacer.',
+            onPressed: editProvider.canUndo ? editProvider.undo : null,
+          ),
+          _EditorBarButton(
+            buttonKey: const ValueKey('editor-dense-redo'),
+            icon: Icons.redo_rounded,
+            tooltip: 'Rehacer',
+            disabledReason: 'No hay cambios que rehacer.',
+            onPressed: editProvider.canRedo ? editProvider.redo : null,
+          ),
+          const SizedBox(width: 8),
+          _EditorBarButton(
+            buttonKey: const ValueKey('editor-dense-preview'),
+            icon: Icons.visibility_outlined,
+            label: withWords ? 'Ver como cliente' : null,
+            tooltip: 'Ver como cliente',
+            onPressed: () => _toggleEditorMode(context, editProvider),
+          ),
+          const SizedBox(width: 8),
+        ],
+        // In every place of the editor: a draft started on a page can be
+        // saved from the catalog or the settings too. The button is the
+        // state: filled while there is something to save.
+        if (isEditMode && commands != null && (onPage || unsaved)) ...[
+          Semantics(
+            label: unsaved ? 'Hay cambios sin guardar' : null,
+            child: _EditorBarButton(
+              buttonKey: const ValueKey('editor-dense-save'),
+              icon: unsaved || isSaving ? null : Icons.check_rounded,
+              label: isSaving
+                  ? 'Guardando'
+                  : unsaved
+                      ? 'Guardar'
+                      : 'Guardado',
+              tooltip: 'Guardar y publicar los cambios',
+              disabledReason: 'Todo está guardado',
+              primary: true,
+              busy: isSaving,
+              minWidth: 104,
+              onPressed: unsaved && !isSaving ? () => commands.onSave() : null,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        _buildEditorBarMore(context, editProvider, websiteService),
+      ],
     );
-    // Never inline while the navigation is collapsed: the drawer is where the
-    // rest of the editor lives, and it has to stay mounted to be reachable.
-    final inlineExtras = WebsiteEditorChromeGeometry.usesInlineBarExtras(
-      editorWidth: editorWidth,
-      showsCanvasAuthorities: editProvider.isPageEditorWorkspace,
-    );
-    return WorkspaceSystemUiCanvas(
-      key: const ValueKey('editor-dense-bar'),
-      color: const Color(0xFF1E1E1E),
-      // Same rule as the compact bar: the surface paints through the system
-      // inset, the row keeps its published 48 underneath it. On a host that
-      // already consumed the inset this is exactly the previous 48.
-      child: WindowChromeSafeArea(
-        bottom: false,
-        minimumPadding: const EdgeInsets.symmetric(horizontal: 16),
-        child: SizedBox(
-          height: WebsiteEditorChromeGeometry.topBarHeight,
-          child: Row(
-            children: [
-              if (!inlineNavigation) ...[
-                // `O-01` · the three places of the editor in one menu: the
-                // pages (this canvas), the catalog, and what is the whole
-                // site's. It is the same action handler the inline strip
-                // uses, so nothing is reachable here that is not there.
-                _buildPreviewNavMenu(
-                  context: context,
-                  editProvider: editProvider,
-                  websiteService: websiteService,
-                  label: 'Sitio web',
-                  leadingIcon: Icons.language,
-                  isActive: true,
-                  menuKey: const ValueKey('editor-dense-nav-menu'),
-                  actions: _editorPlacesMenu,
-                ),
-                if (editProvider.isPageEditorWorkspace) ...[
-                  const SizedBox(width: 8),
-                  // The page being edited, always in sight and one click
-                  // from any other: every page is edited on this canvas.
-                  Flexible(
-                    child: _buildCurrentPageMenu(
-                      context: context,
-                      editProvider: editProvider,
-                      websiteService: websiteService,
-                    ),
-                  ),
-                ],
-              ],
-              if (inlineNavigation) ...[
-                Row(
-                  children: [
-                    Icon(Icons.language,
-                        color: Colors.white.withValues(alpha: 0.8), size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Sitio web',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontWeight: FontWeight.w500,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 24),
-                // The three places. Management screens replace the canvas
-                // instead of competing with the inspector.
-                _buildPreviewWorkspaceButton(
-                  context: context,
-                  editProvider: editProvider,
-                  websiteService: websiteService,
-                  label: 'Páginas',
-                  icon: Icons.web_outlined,
-                  actionId: _actionPageEditorWorkspace,
-                  isActive: editProvider.workspaceMode ==
-                      WebsiteWorkspaceMode.pageEditor,
-                ),
-                _buildPreviewWorkspaceButton(
-                  context: context,
-                  editProvider: editProvider,
-                  websiteService: websiteService,
-                  label: 'Catálogo',
-                  icon: Icons.storefront_outlined,
-                  actionId: _actionEcomCatalog,
-                  isActive: editProvider.workspaceMode ==
-                      WebsiteWorkspaceMode.catalog,
-                ),
-                // What belongs to the whole site, on one page with its index
-                // at the side (approved proposal, 2026-10-06).
-                _buildPreviewWorkspaceButton(
-                  context: context,
-                  editProvider: editProvider,
-                  websiteService: websiteService,
-                  label: 'Ajustes del sitio',
-                  icon: Icons.tune_rounded,
-                  actionId: _actionSiteSettingsHome,
-                  isActive: editProvider.workspaceMode ==
-                          WebsiteWorkspaceMode.settings ||
-                      editProvider.workspaceMode ==
-                          WebsiteWorkspaceMode.structure ||
-                      editProvider.workspaceMode ==
-                          WebsiteWorkspaceMode.operations,
-                ),
-              ],
+  }
 
-              const Spacer(),
-
-              if (inlineExtras) ...[
-                // Store name dropdown
-                _buildStoreMenu(
-                  context: context,
-                  editProvider: editProvider,
-                  websiteService: websiteService,
-                  storeName: storeName,
-                ),
-                const SizedBox(width: 16),
-
-                // Published toggle
-                Row(
-                  children: [
-                    Text(
-                      'Publicado',
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          fontSize: 13),
-                    ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      value: sitePublished,
-                      onChanged: (value) => _setSitePublished(
-                        context,
-                        websiteService,
-                        value,
-                      ),
-                      activeThumbColor: Colors.green,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 16),
-              ],
-
-              if (editProvider.isPageEditorWorkspace) ...[
-                // `S-04 VbSegmented`, t10 frame 10a: selection visible without
-                // opening anything, three one-word labels, stable set.
-                _buildViewportSelector(context, editProvider),
-                const SizedBox(width: 8),
-                // `writeScope` is a SEPARATE authority from `previewViewport`.
-                // Desktop is the base, so it can only write Común.
-                _buildWriteScopeSelector(
-                  context,
-                  editProvider,
-                  showsBaseReason: editorWidth >=
-                      WebsiteEditorChromeGeometry.denseBarScopeReasonMinWidth,
-                ),
-                const SizedBox(width: 8),
-
-                if (inlineExtras) ...[
-                  // Screenshot button
-                  IconButton(
-                    onPressed: _isCapturingScreenshot
-                        ? null
-                        : () =>
-                            _captureFullPageScreenshot(context, editProvider),
-                    icon: _isCapturingScreenshot
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white70,
-                            ),
-                          )
-                        : const Icon(Icons.camera_alt_outlined,
-                            color: Colors.white70, size: 20),
-                    tooltip: 'Capturar página',
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 36, minHeight: 36),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // New page button
-                  TextButton(
-                    onPressed: () => _showQuickCreatePageDialog(context),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                    ),
-                    child: const Text('Nuevo', style: TextStyle(fontSize: 13)),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-
-                // The session's history, where the proposal put it: beside
-                // «Guardar», at every width the dense bar has.
-                if (isEditMode) ...[
-                  _CompactBarIconButton(
-                    buttonKey: const ValueKey('editor-dense-undo'),
-                    icon: Icons.undo,
-                    label: 'Deshacer',
-                    disabledReason: 'No hay cambios que deshacer.',
-                    color: Colors.white,
-                    onPressed: editProvider.canUndo ? editProvider.undo : null,
-                  ),
-                  _CompactBarIconButton(
-                    buttonKey: const ValueKey('editor-dense-redo'),
-                    icon: Icons.redo,
-                    label: 'Rehacer',
-                    disabledReason: 'No hay cambios que rehacer.',
-                    color: Colors.white,
-                    onPressed: editProvider.canRedo ? editProvider.redo : null,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
-
-              // What is still unsaved, and «Guardar», in every place of the
-              // editor: a draft started on a page can be saved from the
-              // catalog or the settings too. One owner, the command scope.
-              if (isEditMode &&
-                  commands != null &&
-                  (editProvider.isPageEditorWorkspace ||
-                      editProvider.hasUnsavedChanges)) ...[
-                if (editProvider.hasUnsavedChanges &&
-                    editorWidth >=
-                        WebsiteEditorChromeGeometry
-                            .denseBarUnsavedLabelMinWidth) ...[
-                  Text(
-                    'Cambios sin guardar',
-                    key: const ValueKey('editor-dense-unsaved'),
-                    style: TextStyle(color: unsavedTone, fontSize: 13),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                if (editProvider.isPageEditorWorkspace) ...[
-                  // In the bar where it fits; in the actions sheet («Vista»)
-                  // everywhere, which this bar always has with the canvas.
-                  if (editorWidth >=
-                      WebsiteEditorChromeGeometry
-                          .denseBarHtmlToggleMinWidth) ...[
-                    _HtmlCanvasToggle(
-                      on: editProvider.showsHtmlCanvas,
-                      onChanged: editProvider.setShowsHtmlCanvas,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  // Edit → the customer's view: in words where they fit, its
-                  // eye (named by tooltip and semantics) where they do not.
-                  if (editorWidth >=
-                      WebsiteEditorChromeGeometry.denseBarScopeReasonMinWidth)
-                    _CmsModeButton(
-                      label: 'Ver como cliente',
-                      outlined: true,
-                      onPressed: () => _toggleEditorMode(context, editProvider),
-                    )
-                  else
-                    _CompactBarIconButton(
-                      buttonKey: const ValueKey('editor-dense-preview'),
-                      icon: Icons.visibility_outlined,
-                      label: 'Ver como cliente',
-                      color: Colors.white,
-                      onPressed: () => _toggleEditorMode(context, editProvider),
-                    ),
-                  const SizedBox(width: 8),
-                ],
-                Semantics(
-                  // The unsaved state is said in words where they fit and by
-                  // the mark on the button everywhere; the announcement
-                  // always carries it.
-                  label: editProvider.hasUnsavedChanges
-                      ? 'Hay cambios sin guardar'
-                      : null,
-                  child: FilledButton(
-                    key: const ValueKey('editor-dense-save'),
-                    onPressed: editProvider.hasUnsavedChanges && !isSaving
-                        ? () => commands.onSave()
-                        : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: saveAccent,
-                      foregroundColor: onSaveAccent,
-                      disabledBackgroundColor:
-                          Colors.white.withValues(alpha: 0.12),
-                      disabledForegroundColor:
-                          Colors.white.withValues(alpha: 0.45),
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: isSaving
-                        ? SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: onSaveAccent,
-                            ),
-                          )
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (editProvider.hasUnsavedChanges) ...[
-                                Container(
-                                  key: const ValueKey(
-                                    'editor-dense-unsaved-mark',
-                                  ),
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: unsavedTone,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              const Text('Guardar'),
-                            ],
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-              ] else if (editProvider.isPageEditorWorkspace) ...[
-                // Preview → back to editing.
-                _CmsModeButton(
-                  label: isEditMode ? 'Ver como cliente' : 'Editar',
-                  outlined: isEditMode,
-                  onPressed: () => _toggleEditorMode(context, editProvider),
-                ),
-                const SizedBox(width: 4),
-              ],
-
-              if (!inlineExtras)
-                // Everything else the editor does, grouped and reachable by
-                // touch: page actions, store actions, publication, the
-                // history and Descartar. Nothing is removed at this width.
-                _CompactBarIconButton(
-                  buttonKey: const ValueKey('editor-dense-more'),
-                  icon: Icons.more_horiz,
-                  label: 'Más acciones del editor',
-                  color: Colors.white70,
-                  onPressed: () => _showCompactEditorActionsSheet(
-                    context: context,
-                    editProvider: editProvider,
-                    websiteService: websiteService,
-                    storeName: storeName,
-                  ),
-                ),
-
-              // Close/exit button - go back to Website Management
-              IconButton(
-                onPressed: () => _closeEditorFromTopBar(context, editProvider),
-                icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-                tooltip: 'Volver a Gestión de Sitio Web',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              ),
-            ],
+  /// «⋯»: what the bar does not show — the saved versions, letting the
+  /// changes go, the store as a visitor opens it and whether it is open.
+  Widget _buildEditorBarMore(
+    BuildContext context,
+    WebsiteEditModeProvider editProvider,
+    WebsiteService websiteService,
+  ) {
+    final commands = WebsiteEditorCommandScope.maybeOf(context);
+    final published =
+        websiteService.getSetting('site_published', 'true') == 'true';
+    void run(String actionId) => _handleTopBarAction(
+          context: context,
+          editProvider: editProvider,
+          websiteService: websiteService,
+          actionId: actionId,
+        );
+    return MenuAnchor(
+      alignmentOffset: const Offset(-180, 6),
+      menuChildren: [
+        _EditorBarMenuItem(
+          itemKey: const ValueKey('editor-more-versions'),
+          icon: Icons.history_rounded,
+          label: 'Versiones guardadas',
+          onPressed: () => unawaited(
+            showDeferredWebsiteVersionsDialog(
+              context,
+              onRestoreComplete: commands?.onRestoreComplete,
+            ),
           ),
         ),
+        _EditorBarMenuItem(
+          itemKey: const ValueKey('editor-more-discard'),
+          icon: Icons.restart_alt_rounded,
+          label: 'Descartar cambios',
+          destructive: true,
+          onPressed: commands != null && editProvider.hasUnsavedChanges
+              ? commands.onDiscard
+              : null,
+        ),
+        const Divider(height: 9),
+        _EditorBarMenuItem(
+          icon: Icons.open_in_new_rounded,
+          label: 'Ver la tienda publicada',
+          onPressed: () => run(_actionStoreOpenPublic),
+        ),
+        _EditorBarMenuItem(
+          icon: Icons.link_rounded,
+          label: 'Copiar la dirección',
+          onPressed: () => run(_actionStoreCopyUrl),
+        ),
+        _EditorBarMenuItem(
+          icon: Icons.photo_camera_outlined,
+          label: 'Foto de la página',
+          onPressed: () => _captureFullPageScreenshot(context, editProvider),
+        ),
+        const Divider(height: 9),
+        _EditorBarMenuItem(
+          itemKey: const ValueKey('editor-more-html'),
+          icon: Icons.web_rounded,
+          label: 'Vista HTML',
+          selected: editProvider.showsHtmlCanvas,
+          onPressed: () =>
+              editProvider.setShowsHtmlCanvas(!editProvider.showsHtmlCanvas),
+        ),
+        _EditorBarMenuItem(
+          itemKey: const ValueKey('editor-more-published'),
+          icon: Icons.storefront_outlined,
+          label: published ? 'Cerrar la tienda' : 'Abrir la tienda al público',
+          destructive: published,
+          onPressed: () =>
+              _setSitePublished(context, websiteService, !published),
+        ),
+      ],
+      builder: (_, menu, __) => _EditorBarButton(
+        buttonKey: const ValueKey('editor-dense-more'),
+        icon: Icons.more_horiz_rounded,
+        tooltip: 'Más del editor',
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
       ),
     );
   }
@@ -2969,6 +2995,18 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     WebsiteService websiteService,
     bool published,
   ) async {
+    // Closing the store takes it from every customer at once: never by a
+    // touch that slipped.
+    if (!published) {
+      final close = await confirmInWebsiteEditor(
+        context,
+        title: '¿Cerrar la tienda?',
+        detail: 'Los clientes dejan de verla ahora mismo.',
+        action: 'Cerrar la tienda',
+        actionKey: const ValueKey('editor-close-store-confirm'),
+      );
+      if (!close || !mounted || !context.mounted) return;
+    }
     WebsiteEditModeProvider provider;
     try {
       provider = this.context.read<WebsiteEditModeProvider>();
@@ -3611,414 +3649,23 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     return theme.extension<VinabikeThemeRoles>() == null ? null : theme;
   }
 
-  /// `S-04` · which composition is being viewed and edited.
-  ///
-  /// Three mutually exclusive one-word labels over a stable set — exactly the
-  /// case `S-04` owns. Density comes from `F-06` through the shared component,
-  /// so a compact host gets 48 px targets without this call site deciding it.
-  Widget _buildViewportSelector(
+  String _currentPageTitle(
     BuildContext context,
     WebsiteEditModeProvider editProvider,
-  ) {
-    return _chromeSegmented(
-      context,
-      VbSegmented<DevicePreviewMode>(
-        key: const ValueKey('editor-viewport-selector'),
-        groupLabel: 'Vista del sitio',
-        value: editProvider.devicePreviewMode,
-        onChanged: editProvider.setDevicePreviewMode,
-        options: const [
-          VbSegmentedOption(
-            value: DevicePreviewMode.desktop,
-            label: 'Escritorio',
-          ),
-          VbSegmentedOption(value: DevicePreviewMode.tablet, label: 'Tablet'),
-          VbSegmentedOption(value: DevicePreviewMode.mobile, label: 'Móvil'),
-        ],
-      ),
-    );
-  }
+  ) =>
+      'Página: ${_currentPageName(context, editProvider)}';
 
-  /// Mounts a shared segmented control inside the editor command bar.
-  ///
-  /// Two host constraints are resolved here rather than inside the approved
-  /// component: the bar's `Row` hands out unbounded width, and `S-04` sizes
-  /// its segments equally with `Expanded`, which needs a bound. `IntrinsicWidth`
-  /// supplies that bound from the labels themselves, so no width is invented.
-  Widget _chromeSegmented(BuildContext context, Widget segmented) {
-    final chromeTheme = _erpChromeTheme(context);
-    if (chromeTheme == null) return const SizedBox.shrink();
-    return Theme(
-      data: chromeTheme,
-      child: IntrinsicWidth(child: segmented),
-    );
-  }
-
-  /// `S-04` · where the next change lands by default.
-  ///
-  /// Deliberately a second control: conflating it with the viewport is what
-  /// let the editor show Mobile while still writing shared keys. Each
-  /// `ResponsiveFieldShell` remains the real per-field authority; this only
-  /// sets and shows the default.
-  ///
-  /// On Desktop there is nothing to choose, so the bar STATES the base instead
-  /// of mounting an inert group — see [_buildWriteScopeBase].
-  Widget _buildWriteScopeSelector(
-    BuildContext context,
-    WebsiteEditModeProvider editProvider, {
-    bool showsBaseReason = true,
-  }) {
-    if (editProvider.devicePreviewMode == DevicePreviewMode.desktop) {
-      return _buildWriteScopeBase(context, showsReason: showsBaseReason);
-    }
-    final viewportLabel =
-        editProvider.devicePreviewMode == DevicePreviewMode.tablet
-            ? 'Tablet'
-            : 'Móvil';
-
-    return _chromeSegmented(
-      context,
-      VbSegmented<WebsiteWriteScope>(
-        key: const ValueKey('editor-write-scope-selector'),
-        groupLabel: 'Alcance de escritura',
-        value: editProvider.writeScope,
-        onChanged: editProvider.setWriteScope,
-        options: [
-          const VbSegmentedOption(
-            value: WebsiteWriteScope.shared,
-            label: 'Común',
-          ),
-          VbSegmentedOption(
-            value: WebsiteWriteScope.viewport,
-            label: viewportLabel,
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The write scope on Desktop: a STATE, not a control.
-  ///
-  /// `S-04` is a selector, and Desktop has one option — the base. Mounting the
-  /// group inert to say so put `A-01`'s explanation under a 28 px track inside
-  /// a 48 px command bar: the sentence overflowed the bar vertically and, being
-  /// the widest thing in the control, stretched it to 690 px horizontally too.
-  /// A disabled selector was never the right shape for "there is nothing to
-  /// choose here".
-  ///
-  /// Design source: project `a0fa3196-6315-4b96-bde7-7cc801e7a74e`,
-  /// `Website Builder Responsive Authoring` t10. Frames **10e/10h** publish the
-  /// bar-sized form of this same authority as a chip — `scope_chip`,
-  /// *"Escribe en: móvil"* — and **10k** publishes *"Común"* as the word for
-  /// the base. The component is **E-01 `VbStatusBadge`**, which the surface map
-  /// assigns to inheritance state: *informs, never executes*. The reason stays
-  /// VISIBLE next to it, in the first clause of 10a's own
-  /// `scope_disabled_reason`, with the full sentence reaching the tooltip and
-  /// the semantics — never the tooltip alone.
-  ///
-  /// No visual value is invented here: the badge carries the guide's anatomy,
-  /// the colour is the shell's muted foreground role and the size is the one
-  /// this bar already uses for its own chrome text.
-  Widget _buildWriteScopeBase(
-    BuildContext context, {
-    bool showsReason = true,
-  }) {
-    final chromeTheme = _erpChromeTheme(context);
-    if (chromeTheme == null) return const SizedBox.shrink();
-    final onBarMuted =
-        _hostTheme?.extension<VinabikeThemeRoles>()?.shell.mutedForeground ??
-            Colors.white70;
-
-    const reason = 'Escritorio es la base: aquí siempre se edita el valor '
-        'común. Cambia a Tablet o Móvil para crear un override.';
-
-    return Theme(
-      data: chromeTheme,
-      child: Semantics(
-        container: true,
-        label: 'Alcance de escritura: común. $reason',
-        child: Tooltip(
-          message: reason,
-          child: Row(
-            key: const ValueKey('editor-write-scope-base'),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ExcludeSemantics(
-                child: VbStatusBadge(
-                  label: 'Común',
-                  tone: VbStatusTone.neutral,
-                  dense: true,
-                ),
-              ),
-              // Below the width that has room for it, the sentence stays in
-              // the tooltip and the semantics: the bar keeps «Guardar».
-              if (showsReason) const SizedBox(width: 8),
-              if (showsReason)
-                ExcludeSemantics(
-                  child: Text(
-                    'Escritorio es la base',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: onBarMuted, fontSize: 13),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStoreMenu({
-    required BuildContext context,
-    required WebsiteEditModeProvider editProvider,
-    required WebsiteService websiteService,
-    required String storeName,
-  }) {
-    final label = storeName.isNotEmpty ? storeName : 'Mi Tienda';
-    return PopupMenuButton<String>(
-      tooltip: 'Acciones de tienda',
-      onSelected: (action) => _handleTopBarAction(
-        context: context,
-        editProvider: editProvider,
-        websiteService: websiteService,
-        actionId: action,
-      ),
-      itemBuilder: (context) => const [
-        PopupMenuItem(
-          value: _actionStoreOpenPublic,
-          child: ListTile(
-            dense: true,
-            leading: Icon(Icons.open_in_new),
-            title: Text('Abrir tienda pública'),
-          ),
-        ),
-        PopupMenuItem(
-          value: _actionStoreCopyUrl,
-          child: ListTile(
-            dense: true,
-            leading: Icon(Icons.copy),
-            title: Text('Copiar URL'),
-          ),
-        ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.white24),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPreviewWorkspaceButton({
-    required BuildContext context,
-    required WebsiteEditModeProvider editProvider,
-    required WebsiteService websiteService,
-    required String label,
-    required IconData icon,
-    required String actionId,
-    required bool isActive,
-  }) {
-    return Tooltip(
-      message: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: () => _handleTopBarAction(
-          context: context,
-          editProvider: editProvider,
-          websiteService: websiteService,
-          actionId: actionId,
-        ),
-        child: Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: isActive ? Colors.white.withValues(alpha: 0.1) : null,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isActive
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.6),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isActive
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.6),
-                  fontSize: 13,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPreviewNavMenu({
-    required BuildContext context,
-    required WebsiteEditModeProvider editProvider,
-    required WebsiteService websiteService,
-    required String label,
-    required bool isActive,
-    required List<_PreviewNavAction> actions,
-    Key? menuKey,
-    IconData? leadingIcon,
-  }) {
-    final entries = <PopupMenuEntry<String>>[];
-    for (final a in actions) {
-      entries.add(
-        PopupMenuItem<String>(
-          value: a.id,
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(a.icon,
-                color: Colors.white.withValues(alpha: 0.9), size: 20),
-            title: Text(
-              a.label,
-              style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return PopupMenuButton<String>(
-      key: menuKey,
-      tooltip: label,
-      offset: const Offset(0, 38),
-      color: const Color(0xFF252525),
-      surfaceTintColor: Colors.transparent,
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      onSelected: (action) => _handleTopBarAction(
-        context: context,
-        editProvider: editProvider,
-        websiteService: websiteService,
-        actionId: action,
-      ),
-      itemBuilder: (context) => entries,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leadingIcon != null) ...[
-              Icon(leadingIcon, size: 18, color: Colors.white),
-              const SizedBox(width: 8),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                color: isActive
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.6),
-                fontSize: 13,
-                fontWeight: isActive ? FontWeight.w500 : FontWeight.normal,
-              ),
-            ),
-            const SizedBox(width: 2),
-            Icon(
-              Icons.arrow_drop_down,
-              size: 18,
-              color:
-                  isActive ? Colors.white : Colors.white.withValues(alpha: 0.6),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCurrentPageMenu({
-    required BuildContext context,
-    required WebsiteEditModeProvider editProvider,
-    required WebsiteService websiteService,
-  }) {
-    final title = _currentPageTitle(context, editProvider);
-    return Tooltip(
-      message: 'Cambiar de página',
-      child: Material(
-        key: const ValueKey('editor-dense-page-picker'),
-        color: Colors.white.withValues(alpha: 0.06),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _showPageNavigator(
-            context: context,
-            editProvider: editProvider,
-            websiteService: websiteService,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _currentPageTitle(
+  String _currentPageName(
     BuildContext context,
     WebsiteEditModeProvider editProvider,
   ) {
     final slug = _getCurrentSlugFromRoute(context, editProvider);
-    // A category on the canvas names itself (its route is only its address).
-    final canvas = editProvider.catalogCanvas;
-    if (slug.startsWith('!path:') && canvas != null && canvas.collection) {
-      return 'Página: ${canvas.rootLabel}';
+    // A category on the canvas names itself (its route is only its address),
+    // and a product is there for the page every product has.
+    if (slug.startsWith('!path:')) {
+      final canvas = editProvider.catalogCanvas;
+      if (canvas != null && canvas.collection) return canvas.rootLabel;
+      if (editProvider.productCanvas != null) return 'Ficha de producto';
     }
     // The page by its name, as the page picker lists it; a CMS page by its
     // title; a route without one by its path.
@@ -4036,15 +3683,15 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
       'devoluciones': 'Devoluciones',
       'envios': 'Envíos',
     };
-    if (names[slug] case final name?) return 'Página: $name';
+    if (names[slug] case final name?) return name;
     try {
       for (final page in context.read<WebsiteService>().pages) {
         if (page.slug == slug && page.title.trim().isNotEmpty) {
-          return 'Página: ${page.title.trim()}';
+          return page.title.trim();
         }
       }
     } catch (_) {}
-    return 'Página: ${_displayPathForSlug(slug)}';
+    return _displayPathForSlug(slug);
   }
 
   /// Detect the current page slug from the actual URL, falling back to
@@ -4147,52 +3794,55 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
 
     // Build targets (include a few canonical routes even if pages table is
     // missing them).
-    final targets = _buildPageNavigatorTargets(pages);
+    final targets = [
+      ..._buildPageNavigatorTargets(pages),
+      ..._categoryPageTargets(navContext, websiteService),
+    ];
 
-    final selected = await showDialog<_PageNavTarget>(
-      context: navContext,
-      builder: (dialogContext) {
-        final size = MediaQuery.sizeOf(dialogContext);
-        final isCompact = size.width < 720;
-
-        return Dialog(
-          backgroundColor: const Color(0xFF1E1E1E), // Match editor theme
-          insetPadding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 8 : 24,
-            vertical: isCompact ? 16 : 24,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 760,
-              maxHeight: isCompact ? size.height - 32 : 680,
-              minHeight: 420,
-            ),
-            child: _PageNavigatorDialog(
-              initialSlug: initialSlug,
-              targets: targets,
-              onCopyLink: () => _copyCurrentPageUrl(
-                dialogContext,
-                editProvider,
-                websiteService,
-              ),
-              onOpenNewTab: () => _openCurrentPageUrl(
-                dialogContext,
-                editProvider,
-                websiteService,
-              ),
-            ),
-          ),
-        );
-      },
+    var another = false;
+    final selected = await showWebsiteEditorDialog<_PageNavTarget>(
+      navContext,
+      builder: (dialogContext) => _PageNavigatorDialog(
+        currentKey: initialSlug.isEmpty
+            ? 'home'
+            : initialSlug.startsWith('!path:') &&
+                    editProvider.productCanvas != null
+                ? _productPageKey
+                : initialSlug,
+        targets: targets,
+        onNewPage: () {
+          another = true;
+          Navigator.of(dialogContext).pop();
+        },
+        onCopyLink: () => _copyCurrentPageUrl(
+          dialogContext,
+          editProvider,
+          websiteService,
+        ),
+        onOpenNewTab: () => _openCurrentPageUrl(
+          dialogContext,
+          editProvider,
+          websiteService,
+        ),
+      ),
     );
 
-    if (selected == null) return;
     if (!navContext.mounted) return;
+    if (another) return _showQuickCreatePageDialog(navContext);
+    if (selected == null) return;
 
     // The page navigator already provides normalized hrefs. Use direct
     // navigation instead of _navigateToHref to avoid UUID resolution loops.
-    final href = selected.href;
+    final href = selected.id == _productPageKey
+        ? await _exampleProductHref(tenantId)
+        : selected.href;
+    if (!navContext.mounted) return;
+    if (href == null) {
+      ScaffoldMessenger.of(navContext).showSnackBar(
+        const SnackBar(content: Text('Sin productos publicados')),
+      );
+      return;
+    }
 
     // Project the CURRENT editor mode onto the destination. The page
     // selector keeps the appropriate edit/preview context; it never escalates
@@ -4231,44 +3881,67 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     const canonical = <_PageNavTarget>[
       _PageNavTarget(
         key: 'home',
-        title: 'Inicio',
+        name: 'Inicio',
+        icon: Icons.home_outlined,
         href: '/tienda',
+        detail: '/',
         kind: _PageNavKind.core,
       ),
       _PageNavTarget(
         key: 'productos',
-        title: 'Productos',
+        name: 'Productos',
+        icon: Icons.storefront_outlined,
         href: '/tienda/productos',
+        detail: '/productos',
         kind: _PageNavKind.core,
       ),
       _PageNavTarget(
         key: 'servicios',
-        title: 'Servicios',
+        name: 'Servicios',
+        icon: Icons.build_outlined,
         href: '/tienda/servicios',
+        detail: '/servicios',
+        kind: _PageNavKind.core,
+      ),
+      _PageNavTarget(
+        key: _productPageKey,
+        name: 'Ficha de producto',
+        icon: Icons.sell_outlined,
+        // (One of them, found when it is chosen.)
+        href: '/tienda/productos',
+        detail: 'la de todos los productos',
         kind: _PageNavKind.core,
       ),
       _PageNavTarget(
         key: 'contacto',
-        title: 'Contacto',
+        name: 'Contacto',
+        icon: Icons.article_outlined,
         href: '/tienda/contacto',
+        detail: '/contacto',
         kind: _PageNavKind.core,
       ),
       _PageNavTarget(
         key: 'carrito',
-        title: 'Carrito',
+        name: 'Carrito',
+        icon: Icons.shopping_cart_outlined,
         href: '/tienda/carrito',
+        detail: '/carrito',
         kind: _PageNavKind.system,
       ),
       _PageNavTarget(
         key: 'checkout',
-        title: 'Checkout',
+        name: 'Pago',
+        icon: Icons.payments_outlined,
         href: '/tienda/checkout',
+        detail: '/checkout',
         kind: _PageNavKind.system,
       ),
       _PageNavTarget(
         key: 'cuenta',
-        title: 'Cuenta',
+        name: 'Mi cuenta',
+        icon: Icons.person_outline_rounded,
         href: '/tienda/cuenta',
+        detail: '/cuenta',
         kind: _PageNavKind.system,
       ),
     ];
@@ -4282,7 +3955,7 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     };
 
     final byKey = <String, _PageNavTarget>{
-      for (final t in canonical) t.key: t,
+      for (final t in canonical) t.id: t,
     };
 
     for (final p in pages) {
@@ -4292,15 +3965,16 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
       final isPolicy = policySlugs.contains(slug);
       final isHome = p.isHome || slug == 'inicio' || slug == 'home';
 
-      final kind = isHome
-          ? _PageNavKind.core
-          : isPolicy
+      final key = isHome ? 'home' : slug;
+      // (One of the store's own has its place whatever its row says.)
+      final kind = byKey[key]?.kind ??
+          (isPolicy
               ? _PageNavKind.legal
               : p.isSystem
                   ? _PageNavKind.system
                   : (p.isPublished
                       ? _PageNavKind.published
-                      : _PageNavKind.draft);
+                      : _PageNavKind.draft));
 
       final legacyHref = isHome
           ? '/tienda'
@@ -4310,30 +3984,112 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
                   ? '/tienda/$slug'
                   : '/tienda/pagina/$slug';
 
-      final key = isHome ? 'home' : slug;
       byKey[key] = _PageNavTarget(
         key: key,
-        title: p.title.isNotEmpty ? p.title : slug,
+        name: p.title.isNotEmpty ? p.title : slug,
+        icon: byKey[key]?.icon ??
+            (p.template == PageTemplate.blog
+                ? Icons.menu_book_outlined
+                : Icons.article_outlined),
         href: legacyHref,
         kind: kind,
-        subtitle: _displayPathForSlug(isHome ? '' : slug),
-        isPublished: p.isPublished,
+        // Where the customer finds it.
+        detail: WebsiteDestination.routeForPage(
+          slug: slug,
+          isHome: isHome,
+          template: p.template.value,
+        ),
+        state: p.isPublished ? null : 'Borrador',
       );
     }
 
+    final order = [for (final own in canonical) own.id];
     final targets = byKey.values.toList();
     targets.sort((a, b) {
       final kindCmp = a.kind.index.compareTo(b.kind.index);
       if (kindCmp != 0) return kindCmp;
-      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      final (own, other) = (order.indexOf(a.id), order.indexOf(b.id));
+      if (own >= 0 && other >= 0) return own.compareTo(other);
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
 
     // Normalize hrefs to current host conventions.
+    return [
+      for (final target in targets)
+        target.leadingTo(_routeForPublicStore(target.href)),
+    ];
+  }
+
+  /// Each category's own page.
+  List<_PageNavTarget> _categoryPageTargets(
+    BuildContext context,
+    WebsiteService websiteService,
+  ) {
+    final tenantId = context.read<PublicStoreTenantProvider>().tenantId;
+    final categories = tenantId == null
+        ? null
+        : context
+            .read<PublicInventoryService>()
+            .cachedCategoriesForTenant(tenantId: tenantId)
+            ?.categories;
+    final registry = websiteService.catalogPresentationRegistry;
+    final targets = <_PageNavTarget>[];
+    for (final category in [...?categories]) {
+      final id = category.id;
+      if (id == null || !_categoryPublication.isPublished(id)) continue;
+      final path = publicCategoryPath(
+        presentation: registry.forCategory(id) ??
+            WebsiteCatalogPresentation.fallback(
+              categoryId: id,
+              categoryName: category.name,
+            ),
+      );
+      targets.add(
+        _PageNavTarget(
+          // (As the route of the page itself says it.)
+          key: '!path:$path',
+          name: category.name,
+          icon: Icons.category_outlined,
+          href: _routeForPublicStore(path),
+          detail: path,
+          kind: _PageNavKind.category,
+        ),
+      );
+    }
     return targets
-        .map(
-          (t) => t.copyWith(href: _routeForPublicStore(t.href)),
-        )
-        .toList();
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  /// The page of a product there is now, to change the product page on.
+  Future<String?> _exampleProductHref(String? tenantId) async {
+    if (tenantId == null) return null;
+    try {
+      final row = await PublicCatalogClient.instance
+          .from('products')
+          .select('id,name,sku')
+          .eq('tenant_id', tenantId)
+          .eq('is_active', true)
+          .eq('is_published', true)
+          .eq('show_on_website', true)
+          .neq('product_type', 'service')
+          .gt('inventory_qty', 0)
+          .not('image_url', 'is', null)
+          .order('updated_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      return row == null
+          ? null
+          : _routeForPublicStore(
+              buildPublicProductPath(
+                name: (row['name'] ?? '').toString(),
+                sku: (row['sku'] ?? '').toString(),
+                fallbackProductId: row['id']?.toString(),
+              ),
+            );
+    } catch (error) {
+      debugPrint('No se pudo leer un producto publicado: $error');
+      return null;
+    }
   }
 
   bool _isDirectSlug(String slug) {
@@ -5123,152 +4879,40 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
           claimOwner: editorDecision.claim,
         );
 
-    final titleController = TextEditingController();
-    final slugController = TextEditingController();
-    var autoSlug = true;
-    PageTemplate template = PageTemplate.defaultTemplate;
-
-    String generateSlug(String title) {
-      return title
-          .toLowerCase()
-          .replaceAll(RegExp(r'[áàäâ]'), 'a')
-          .replaceAll(RegExp(r'[éèëê]'), 'e')
-          .replaceAll(RegExp(r'[íìïî]'), 'i')
-          .replaceAll(RegExp(r'[óòöô]'), 'o')
-          .replaceAll(RegExp(r'[úùüû]'), 'u')
-          .replaceAll('ñ', 'n')
-          .replaceAll(RegExp(r'[^a-z0-9\s-]'), '')
-          .replaceAll(RegExp(r'\s+'), '-')
-          .replaceAll(RegExp(r'-+'), '-')
-          .replaceAll(RegExp(r'^-|-$'), '');
-    }
-
-    titleController.addListener(() {
-      if (autoSlug) {
-        slugController.text = generateSlug(titleController.text);
-      }
-    });
-
-    final created = await showDialog<WebsitePage>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
-            title: const Text('Nueva página'),
-            content: SizedBox(
-              width: 520,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Título',
-                      prefixIcon: Icon(Icons.title),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: slugController,
-                    decoration: InputDecoration(
-                      labelText: 'Slug (URL)',
-                      prefixText: '/pagina/',
-                      prefixIcon: const Icon(Icons.link),
-                      helperText: autoSlug
-                          ? 'Auto-generado desde el título'
-                          : 'Puedes editarlo manualmente',
-                    ),
-                    onChanged: (_) => setState(() => autoSlug = false),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<PageTemplate>(
-                    initialValue: template,
-                    decoration: const InputDecoration(
-                      labelText: 'Plantilla',
-                      prefixIcon: Icon(Icons.layers_outlined),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: PageTemplate.defaultTemplate,
-                        child: Text('Estándar (bloques)'),
-                      ),
-                      DropdownMenuItem(
-                        value: PageTemplate.landing,
-                        child: Text('Landing'),
-                      ),
-                      DropdownMenuItem(
-                        value: PageTemplate.blog,
-                        child: Text('Guía (en /guias)'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => template = value);
-                    },
-                  ),
-                ],
+    final created = await showWebsiteEditorDialog<WebsitePage>(
+      context,
+      builder: (context) => _NewPageDialog(
+        create: ({
+          required String title,
+          required String slug,
+          required PageTemplate template,
+        }) async {
+          try {
+            final authority = createAuthority();
+            final writeGuard = authority.claimForWrite();
+            return await websiteService.createPage(
+              WebsitePage(
+                id: '',
+                tenantId: authority.tenantId,
+                slug: slug,
+                title: title,
+                template: template,
+                isPublished: true,
+                createdAt: DateTime.now(),
+                updatedAt: DateTime.now(),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton.icon(
-                onPressed: () async {
-                  final title = titleController.text.trim();
-                  final slug = slugController.text.trim();
-                  if (title.isEmpty || slug.isEmpty) return;
-
-                  try {
-                    final authority = createAuthority();
-                    final writeGuard = authority.claimForWrite();
-                    final page = WebsitePage(
-                      id: '',
-                      tenantId: authority.tenantId,
-                      slug: slug,
-                      title: title,
-                      template: template,
-                      isPublished: true,
-                      createdAt: DateTime.now(),
-                      updatedAt: DateTime.now(),
-                    );
-                    final created = await websiteService.createPage(
-                      page,
-                      tenantId: authority.tenantId,
-                      writeGuard: writeGuard,
-                    );
-                    if (dialogContext.mounted) {
-                      Navigator.pop(dialogContext, created);
-                    }
-                  } catch (e) {
-                    if (e is! WebsiteEditorWriteSupersededException) {
-                      editorDecision.releaseClaim();
-                    }
-                    if (dialogContext.mounted) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            e is WebsiteEditorWriteSupersededException
-                                ? 'La sesión del editor cambió. Cierra y '
-                                    'vuelve a abrir “Nueva página”.'
-                                : 'Error creando página: $e',
-                          ),
-                        ),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Crear y editar'),
-              ),
-            ],
-          ),
-        );
-      },
+              tenantId: authority.tenantId,
+              writeGuard: writeGuard,
+            );
+          } catch (error) {
+            if (error is! WebsiteEditorWriteSupersededException) {
+              editorDecision.releaseClaim();
+            }
+            rethrow;
+          }
+        },
+      ),
     );
-
-    titleController.dispose();
-    slugController.dispose();
 
     if (created == null || !context.mounted) return;
     if (!editorDecision.commit()) {

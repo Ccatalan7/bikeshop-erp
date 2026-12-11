@@ -1,34 +1,11 @@
 part of '../website_editor_panel.dart';
 
-const _surfaceVerticalPaddingAxis = WebsiteBlockFieldSchema(
-  key: '@surfacePaddingVerticalAxis',
-  label: 'Vertical',
-  type: WebsiteBlockFieldType.number,
-  responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
-  propertyFamily: WebsiteResponsivePropertyFamily.spacing,
-  authoringSurfaces: <WebsiteAuthoringSurface>{
-    WebsiteAuthoringSurface.contextSheet,
-    WebsiteAuthoringSurface.inspector,
-  },
-);
-
-const _surfaceHorizontalPaddingAxis = WebsiteBlockFieldSchema(
-  key: '@surfacePaddingHorizontalAxis',
-  label: 'Horizontal',
-  type: WebsiteBlockFieldType.number,
-  responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
-  propertyFamily: WebsiteResponsivePropertyFamily.spacing,
-  authoringSurfaces: <WebsiteAuthoringSurface>{
-    WebsiteAuthoringSurface.contextSheet,
-    WebsiteAuthoringSurface.inspector,
-  },
-);
-
 /// Canonical surface inspector for Website Builder blocks.
 ///
 /// Storage projection belongs to [WebsiteBlockSurfaceStyle]. This control only
-/// turns an explicit operator action into one provider lease/transaction. In
-/// particular, sliders keep their draft locally and commit once on release.
+/// turns an explicit operator action into one provider lease/transaction; a
+/// slider or a color writes one for each place it goes through, all of them
+/// one step of the history ([WebsiteAsyncFieldBinding.beginContinuous]).
 class _BlockStyleControls extends StatefulWidget {
   const _BlockStyleControls({
     required this.blockId,
@@ -47,8 +24,6 @@ class _BlockStyleControls extends StatefulWidget {
 }
 
 class _BlockStyleControlsState extends State<_BlockStyleControls> {
-  WebsiteInlineManipulationLease? _activeLease;
-
   Map<String, dynamic> get _data => _blockDataOf(widget.blockData);
 
   WebsiteBlockType get _blockType => parseWebsiteBlockType(
@@ -88,41 +63,6 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
         policy: WebsiteResponsivePropertyPolicy.sharedOnly,
       );
 
-  void _cancelActiveGesture() {
-    final lease = _activeLease;
-    _activeLease = null;
-    if (lease != null) widget.provider.cancelInlineManipulation(lease);
-  }
-
-  bool _beginSharedGesture() {
-    _cancelActiveGesture();
-    final target = _targetFor(properties: <WebsiteInlineManipulationProperty>[
-      _baseMapProperty(_data),
-    ]);
-    if (target == null) return false;
-    _activeLease = widget.provider.beginInlineManipulation(target);
-    return _activeLease != null;
-  }
-
-  bool _commitSharedGesture(
-    Map<WebsiteBlockFieldSchema, Object?> values,
-  ) {
-    final lease = _activeLease;
-    _activeLease = null;
-    if (lease == null) return false;
-    final sourceData = _blockDataOf(lease.sourceBlock);
-    final baseKey = WebsiteBlockSurfaceFields.baseMapKey(sourceData);
-    return widget.provider.commitInlineManipulation(
-      lease,
-      <String, Object?>{
-        baseKey: WebsiteBlockSurfaceFields.sharedMapWithValues(
-          data: sourceData,
-          values: values,
-        ),
-      },
-    );
-  }
-
   WebsiteInlineMutationResult _commitShared(
     Map<WebsiteBlockFieldSchema, Object?> values,
   ) {
@@ -152,48 +92,33 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
   WebsiteInlineFieldBinding get _fields => WebsiteInlineFieldBinding(
         provider: widget.provider,
         blockId: widget.blockId,
-        blockType: (widget.blockData['block_type'] ??
-                widget.blockData['type'] ??
-                '')
-            .toString(),
+        blockType:
+            (widget.blockData['block_type'] ?? widget.blockData['type'] ?? '')
+                .toString(),
       );
 
-  bool _beginPaddingGesture(Iterable<WebsiteBlockFieldSchema> fields) {
-    _cancelActiveGesture();
-    _activeLease = _fields.beginPadding(fields.toList(growable: false));
-    return _activeLease != null;
+  void _writePadding(WebsiteBlockFieldSchema field, double value) {
+    final lease = _fields.beginPadding([field]);
+    if (lease != null) _fields.commitPadding(lease, {field: value});
   }
 
-  bool _commitPaddingGesture(
-    Map<WebsiteBlockFieldSchema, double> values,
-  ) {
-    final lease = _activeLease;
-    _activeLease = null;
-    if (lease == null) return false;
-    return _fields.commitPadding(lease, values);
-  }
-
-  void _customizePaddingAxis(
-    Iterable<WebsiteBlockFieldSchema> fields,
-  ) {
-    final viewport = _effectiveViewport(context);
-    for (final field in fields) {
-      widget.provider.setFieldWriteScope(
-        blockId: widget.blockId,
-        propertyKey: field.key,
-        policy: field.responsivePolicy,
-        scope: WebsiteWriteScope.viewport,
-        viewport: viewport,
+  WebsiteAsyncFieldBinding _binding(WebsiteBlockFieldSchema field) =>
+      WebsiteAsyncFieldBinding.pageBlock(
+        provider: widget.provider,
+        target: WebsiteAsyncFieldTarget.block(
+          blockId: widget.blockId,
+          scopeKey: 'surface.${field.key}',
+        ),
       );
-    }
-  }
 
-  void _resetPaddingAxis(
-    Iterable<WebsiteBlockFieldSchema> fields,
-  ) {
-    final viewport = widget.provider.renderedBlockViewportFor(widget.blockId);
-    if (viewport == null || !viewport.supportsOverride) return;
-    _fields.resetPadding(fields.toList(growable: false));
+  void _customizePadding(WebsiteBlockFieldSchema field) {
+    widget.provider.setFieldWriteScope(
+      blockId: widget.blockId,
+      propertyKey: field.key,
+      policy: field.responsivePolicy,
+      scope: WebsiteWriteScope.viewport,
+      viewport: _effectiveViewport(context),
+    );
   }
 
   WebsiteResponsiveFieldState<double> _paddingState({
@@ -226,54 +151,6 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
     );
   }
 
-  WebsiteResponsiveFieldState<double> _paddingAxisState({
-    required WebsiteBlockFieldSchema schema,
-    required List<WebsiteBlockFieldSchema> fields,
-    required List<WebsiteResolvedResponsiveValue<double>> resolved,
-    required List<double> fallback,
-  }) {
-    assert(fields.length == 2);
-    assert(resolved.length == 2);
-    assert(fallback.length == 2);
-    final viewport = _effectiveViewport(context);
-    final fieldStates = <WebsiteResponsiveFieldState<double>>[
-      for (var index = 0; index < fields.length; index++)
-        _paddingState(
-          context: context,
-          field: fields[index],
-          resolved: resolved[index],
-          fallback: fallback[index],
-        ),
-    ];
-    final values = <double>[
-      for (var index = 0; index < resolved.length; index++)
-        resolved[index].value ?? fallback[index],
-    ];
-    final sharedValues = <double>[
-      for (var index = 0; index < resolved.length; index++)
-        resolved[index].shared ?? fallback[index],
-    ];
-    final firstScope = fieldStates.first.effectiveWriteScope;
-    final scopesMatch = fieldStates.every(
-      (state) => state.effectiveWriteScope == firstScope,
-    );
-    return WebsiteResponsiveFieldState<double>.resolve(
-      schema: schema,
-      context: WebsiteAuthoringContext(
-        hostClass: _hostClass(context),
-        previewViewport: viewport,
-        writeScope: scopesMatch ? firstScope : WebsiteWriteScope.shared,
-      ),
-      resolved: WebsiteResolvedResponsiveValue<double>(
-        shared: _sameSurfaceValue(sharedValues) ? sharedValues.first : null,
-        value: _sameSurfaceValue(values) ? values.first : null,
-        viewport: viewport,
-        isOverride: resolved.any((value) => value.isOverride),
-        isLegacyOverride: resolved.any((value) => value.isLegacyOverride),
-      ),
-    );
-  }
-
   WebsiteResponsiveFieldState<Object?> _sharedState(
     BuildContext context,
     WebsiteBlockFieldSchema field,
@@ -299,23 +176,6 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
   }
 
   @override
-  void didUpdateWidget(covariant _BlockStyleControls oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.provider != widget.provider ||
-        oldWidget.blockId != widget.blockId) {
-      final lease = _activeLease;
-      _activeLease = null;
-      if (lease != null) oldWidget.provider.cancelInlineManipulation(lease);
-    }
-  }
-
-  @override
-  void dispose() {
-    _cancelActiveGesture();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (_blockType == WebsiteBlockType.footer) {
       return const VbNotice(
@@ -337,46 +197,48 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
       data: data,
     );
     final controls = <Widget>[
-      const _SectionHeader('Fondo'),
-      const SizedBox(height: 8),
-      _BackgroundSurfaceControls(
-        surface: surface,
-        stateFor: (field) => _sharedState(context, field),
-        commit: _commitShared,
-        beginEdit: _beginSharedGesture,
-        commitEdit: _commitSharedGesture,
-        cancelEdit: _cancelActiveGesture,
-      ),
+      // Where a photo, a video or the slides cover it, a background would
+      // not be seen.
+      if (!websiteBlockCoversGround(_blockType, data))
+        _PanelGroup(
+          title: 'Fondo',
+          children: [
+            _BackgroundSurfaceControls(
+              surface: surface,
+              stateFor: (field) => _sharedState(context, field),
+              bindingOf: _binding,
+              commit: _commitShared,
+            ),
+          ],
+        ),
       // Where a padding moves nothing (a ribbon, a collage, the route) the
       // panel does not offer one (`WebsiteInlineFieldBinding.hasPadding`).
-      if (_fields.hasPadding) ...[
-        const SizedBox(height: 20),
-        const _SectionHeader('Relleno'),
-        const SizedBox(height: 8),
-        ..._paddingControls(
-          context: context,
-          surface: surface,
-          fallback: fallback,
+      if (_fields.hasPadding)
+        _PanelGroup(
+          title: 'Márgenes',
+          children: _paddingControls(
+            context: context,
+            surface: surface,
+            fallback: fallback,
+          ),
         ),
-      ],
-      const SizedBox(height: 24),
-      const _SectionHeader('Borde'),
-      const SizedBox(height: 10),
-      _BorderSurfaceControls(
-        surface: surface,
-        stateFor: (field) => _sharedState(context, field),
-        commit: _commitShared,
-        beginEdit: _beginSharedGesture,
-        commitEdit: _commitSharedGesture,
-        cancelEdit: _cancelActiveGesture,
+      _PanelGroup(
+        title: 'Borde',
+        children: [
+          _BorderSurfaceControls(
+            surface: surface,
+            stateFor: (field) => _sharedState(context, field),
+            bindingOf: _binding,
+            commit: _commitShared,
+          ),
+        ],
       ),
-      const SizedBox(height: 24),
-      const _SectionHeader('Profundidad'),
-      const SizedBox(height: 10),
-      _ShadowSurfaceControls(
-        surface: surface,
-        stateFor: (field) => _sharedState(context, field),
-        commit: _commitShared,
+      _PanelGroup(
+        title: 'Sombra',
+        last: true,
+        children: [
+          _ShadowSurfaceControls(surface: surface, commit: _commitShared),
+        ],
       ),
     ];
 
@@ -393,131 +255,58 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
     );
   }
 
+  /// One slider a side: the same numbers the page's handles drag.
   List<Widget> _paddingControls({
     required BuildContext context,
     required WebsiteBlockSurfaceStyle surface,
     required EdgeInsets fallback,
   }) {
-    final axes = <({
-      WebsiteBlockFieldSchema schema,
-      List<WebsiteBlockFieldSchema> fields,
-      List<WebsiteResolvedResponsiveValue<double>> resolved,
-      List<double> fallback,
-      List<double> choices,
-      String key,
-    })>[
-      (
-        schema: _surfaceVerticalPaddingAxis,
-        fields: const <WebsiteBlockFieldSchema>[
-          WebsiteBlockSurfaceFields.paddingTop,
-          WebsiteBlockSurfaceFields.paddingBottom,
-        ],
-        resolved: <WebsiteResolvedResponsiveValue<double>>[
-          surface.paddingTop,
-          surface.paddingBottom,
-        ],
-        fallback: <double>[fallback.top, fallback.bottom],
-        choices: WebsiteBlockSurfaceFields.verticalPaddingChoices,
-        key: 'surface-padding-vertical',
-      ),
-      (
-        schema: _surfaceHorizontalPaddingAxis,
-        fields: const <WebsiteBlockFieldSchema>[
-          WebsiteBlockSurfaceFields.paddingLeft,
-          WebsiteBlockSurfaceFields.paddingRight,
-        ],
-        resolved: <WebsiteResolvedResponsiveValue<double>>[
-          surface.paddingLeft,
-          surface.paddingRight,
-        ],
-        fallback: <double>[fallback.left, fallback.right],
-        choices: WebsiteBlockSurfaceFields.horizontalPaddingChoices,
-        key: 'surface-padding-horizontal',
-      ),
-    ];
+    final viewport = _effectiveViewport(context);
     return <Widget>[
-      for (var index = 0; index < axes.length; index++) ...[
-        if (index > 0) const SizedBox(height: 12),
-        Builder(
-          builder: (context) {
-            final axis = axes[index];
-            final values = <double>[
-              for (var valueIndex = 0;
-                  valueIndex < axis.resolved.length;
-                  valueIndex++)
-                axis.resolved[valueIndex].value ?? axis.fallback[valueIndex],
-            ];
-            final selected =
-                _sameSurfaceValue(values) && axis.choices.contains(values.first)
-                    ? values.first
-                    : null;
-            final state = _paddingAxisState(
-              schema: axis.schema,
-              fields: axis.fields,
-              resolved: axis.resolved,
-              fallback: axis.fallback,
-            );
-            return ResponsiveFieldShell<double>(
-              key: ValueKey<String>('${axis.key}-field'),
-              state: state,
-              onCustomize: state.canCustomize
-                  ? () => _customizePaddingAxis(axis.fields)
-                  : null,
-              onReset:
-                  state.canReset ? () => _resetPaddingAxis(axis.fields) : null,
-              child: index == 0
-                  ? _VerticalPaddingField(
-                      fieldKey: axis.key,
-                      label: axis.schema.label,
-                      choices: axis.choices,
-                      top: values[0],
-                      bottom: values[1],
-                      onChoice: (value) {
-                        if (!_beginPaddingGesture(axis.fields)) return;
-                        _commitPaddingGesture(<WebsiteBlockFieldSchema, double>{
-                          for (final field in axis.fields) field: value,
-                        });
-                      },
-                    )
-                  : selected != null
-                  ? VbSegmented<double>(
-                      key: ValueKey<String>(axis.key),
-                      groupLabel: axis.schema.label,
-                      value: selected,
-                      options: <VbSegmentedOption<double>>[
-                        for (final choice in axis.choices)
-                          VbSegmentedOption<double>(
-                            value: choice,
-                            label: _formatSurfaceValue(choice),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (!_beginPaddingGesture(axis.fields)) return;
-                        _commitPaddingGesture(<WebsiteBlockFieldSchema, double>{
-                          for (final field in axis.fields) field: value,
-                        });
-                      },
-                    )
-                  : _LegacySurfaceNotice(
-                      adjustKey: ValueKey<String>('${axis.key}-adjust'),
-                      valueLabel:
-                          '${values.map(_formatSurfaceValue).join(' / ')} px',
-                      onAdjust: () {
-                        final adjusted = _nearestPublishedValue(
-                          values.reduce((left, right) => left + right) /
-                              values.length,
-                          axis.choices,
-                        );
-                        if (!_beginPaddingGesture(axis.fields)) return;
-                        _commitPaddingGesture(<WebsiteBlockFieldSchema, double>{
-                          for (final field in axis.fields) field: adjusted,
-                        });
-                      },
-                    ),
-            );
-          },
+      for (final (field, resolved, design) in [
+        (
+          WebsiteBlockSurfaceFields.paddingTop,
+          surface.paddingTop,
+          fallback.top
         ),
-      ],
+        (
+          WebsiteBlockSurfaceFields.paddingBottom,
+          surface.paddingBottom,
+          fallback.bottom
+        ),
+        (
+          WebsiteBlockSurfaceFields.paddingLeft,
+          surface.paddingLeft,
+          fallback.left
+        ),
+        (
+          WebsiteBlockSurfaceFields.paddingRight,
+          surface.paddingRight,
+          fallback.right
+        ),
+      ])
+        _PanelSlider(
+          key: ValueKey<String>('surface-padding-${field.key}'),
+          state: _paddingState(
+            context: context,
+            field: field,
+            resolved: resolved,
+            fallback: design,
+          ),
+          asyncBinding: _binding(field),
+          value: resolved.value ?? design,
+          min: field.min!.toDouble(),
+          max: field.max!.toDouble(),
+          step: 4,
+          set: resolved.value != null,
+          onCommit: (value) => _writePadding(field, value),
+          onCustomize: () => _customizePadding(field),
+          onRestore: viewport.supportsOverride
+              ? () => _fields.resetPadding([field])
+              : null,
+          reset: () => _fields.resetPadding([field]),
+          resetKey: ValueKey<String>('surface-padding-${field.key}-reset'),
+        ),
     ];
   }
 }
@@ -525,8 +314,8 @@ class _BlockStyleControlsState extends State<_BlockStyleControls> {
 typedef _SurfaceCommit = WebsiteInlineMutationResult Function(
   Map<WebsiteBlockFieldSchema, Object?> values,
 );
-typedef _SurfaceGestureCommit = bool Function(
-  Map<WebsiteBlockFieldSchema, Object?> values,
+typedef _SurfaceBindingOf = WebsiteAsyncFieldBinding Function(
+  WebsiteBlockFieldSchema field,
 );
 typedef _SurfaceStateFor = WebsiteResponsiveFieldState<Object?> Function(
   WebsiteBlockFieldSchema field,
@@ -536,18 +325,14 @@ class _BackgroundSurfaceControls extends StatelessWidget {
   const _BackgroundSurfaceControls({
     required this.surface,
     required this.stateFor,
+    required this.bindingOf,
     required this.commit,
-    required this.beginEdit,
-    required this.commitEdit,
-    required this.cancelEdit,
   });
 
   final WebsiteBlockSurfaceStyle surface;
   final _SurfaceStateFor stateFor;
+  final _SurfaceBindingOf bindingOf;
   final _SurfaceCommit commit;
-  final bool Function() beginEdit;
-  final _SurfaceGestureCommit commitEdit;
-  final VoidCallback cancelEdit;
 
   String? _raw(WebsiteBlockFieldSchema field) =>
       surface.base[WebsiteBlockSurfaceFields.legacyKey(field)]?.toString();
@@ -584,16 +369,17 @@ class _BackgroundSurfaceControls extends StatelessWidget {
             state: stateFor(WebsiteBlockSurfaceFields.backgroundColor),
             child: WebsiteColorPickerField(
               label: 'Color',
-              value: _raw(WebsiteBlockSurfaceFields.backgroundColor) ??
-                  '#00000000',
+              showLabel: false,
+              value: _raw(WebsiteBlockSurfaceFields.backgroundColor) ?? '',
+              unsetLabel: 'Del diseño',
               allowAlpha: true,
               allowTransparent: true,
               showInlineOpacity: false,
-              onEditStart: beginEdit,
-              onEditCancel: cancelEdit,
+              asyncBinding:
+                  bindingOf(WebsiteBlockSurfaceFields.backgroundColor),
               onChanged: (value) {
                 final color = parseWebsiteEditorColor(value);
-                commitEdit(<WebsiteBlockFieldSchema, Object?>{
+                commit(<WebsiteBlockFieldSchema, Object?>{
                   WebsiteBlockSurfaceFields.backgroundColor:
                       websiteEditorColorOpacity(color) == 0 ? null : value,
                 });
@@ -606,12 +392,12 @@ class _BackgroundSurfaceControls extends StatelessWidget {
             state: stateFor(WebsiteBlockSurfaceFields.gradientColor1),
             child: WebsiteColorPickerField(
               label: 'Color inicial',
+              showLabel: false,
               value:
                   _raw(WebsiteBlockSurfaceFields.gradientColor1) ?? '#FFFFFF',
               showInlineOpacity: false,
-              onEditStart: beginEdit,
-              onEditCancel: cancelEdit,
-              onChanged: (value) => commitEdit(
+              asyncBinding: bindingOf(WebsiteBlockSurfaceFields.gradientColor1),
+              onChanged: (value) => commit(
                 <WebsiteBlockFieldSchema, Object?>{
                   WebsiteBlockSurfaceFields.gradientColor1: value,
                 },
@@ -624,12 +410,12 @@ class _BackgroundSurfaceControls extends StatelessWidget {
             state: stateFor(WebsiteBlockSurfaceFields.gradientColor2),
             child: WebsiteColorPickerField(
               label: 'Color final',
+              showLabel: false,
               value:
                   _raw(WebsiteBlockSurfaceFields.gradientColor2) ?? '#F0F0F0',
               showInlineOpacity: false,
-              onEditStart: beginEdit,
-              onEditCancel: cancelEdit,
-              onChanged: (value) => commitEdit(
+              asyncBinding: bindingOf(WebsiteBlockSurfaceFields.gradientColor2),
+              onChanged: (value) => commit(
                 <WebsiteBlockFieldSchema, Object?>{
                   WebsiteBlockSurfaceFields.gradientColor2: value,
                 },
@@ -659,88 +445,53 @@ class _BorderSurfaceControls extends StatelessWidget {
   const _BorderSurfaceControls({
     required this.surface,
     required this.stateFor,
+    required this.bindingOf,
     required this.commit,
-    required this.beginEdit,
-    required this.commitEdit,
-    required this.cancelEdit,
   });
 
   final WebsiteBlockSurfaceStyle surface;
   final _SurfaceStateFor stateFor;
+  final _SurfaceBindingOf bindingOf;
   final _SurfaceCommit commit;
-  final bool Function() beginEdit;
-  final _SurfaceGestureCommit commitEdit;
-  final VoidCallback cancelEdit;
 
   String? _raw(WebsiteBlockFieldSchema field) =>
       surface.base[WebsiteBlockSurfaceFields.legacyKey(field)]?.toString();
 
   @override
   Widget build(BuildContext context) {
-    final hasBorder = surface.borderWidth > 0 && surface.borderStyle != 'none';
+    final width = surface.borderStyle == 'none' ? 0.0 : surface.borderWidth;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SharedSurfaceField(
-          label: 'Borde',
+        _PanelSlider(
+          key: const ValueKey<String>('surface-border-width'),
           state: stateFor(WebsiteBlockSurfaceFields.borderWidth),
-          helpText: 'Hairline es 1 px. El sistema no tiene bordes '
-              'decorativos más gruesos.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _SurfaceChoiceRow(
-                groupLabel: 'Borde',
-                choices: const <_SurfaceChoice>[
-                  _SurfaceChoice('0', 'Ninguno'),
-                  _SurfaceChoice('1', 'Hairline'),
-                ],
-                selected: WebsiteBlockSurfaceFields.borderWidthChoices
-                        .contains(surface.borderWidth)
-                    ? surface.borderWidth.toStringAsFixed(0)
-                    : '',
-                keyPrefix: 'surface-border-preset',
-                onSelected: (value) {
-                  final width = double.parse(value);
-                  commit(<WebsiteBlockFieldSchema, Object?>{
-                    WebsiteBlockSurfaceFields.borderWidth: width,
-                    WebsiteBlockSurfaceFields.borderStyle:
-                        width == 0 ? 'none' : 'solid',
-                  });
-                },
-              ),
-              if (!WebsiteBlockSurfaceFields.borderWidthChoices
-                  .contains(surface.borderWidth)) ...[
-                const SizedBox(height: 8),
-                _LegacySurfaceNotice(
-                  adjustKey: const ValueKey<String>(
-                    'surface-border-preset-adjust',
-                  ),
-                  valueLabel: '${_formatSurfaceValue(surface.borderWidth)} px',
-                  onAdjust: () => commit(<WebsiteBlockFieldSchema, Object?>{
-                    WebsiteBlockSurfaceFields.borderWidth:
-                        surface.borderWidth < 0.5 ? 0.0 : 1.0,
-                    WebsiteBlockSurfaceFields.borderStyle:
-                        surface.borderWidth < 0.5 ? 'none' : 'solid',
-                  }),
-                ),
-              ],
-            ],
-          ),
+          asyncBinding: bindingOf(WebsiteBlockSurfaceFields.borderWidth),
+          value: width,
+          min: 0,
+          max: 20,
+          step: 1,
+          set: width > 0,
+          unset: 'Sin borde',
+          onCommit: (value) => commit(<WebsiteBlockFieldSchema, Object?>{
+            WebsiteBlockSurfaceFields.borderWidth: value,
+            WebsiteBlockSurfaceFields.borderStyle:
+                value == 0 ? 'none' : 'solid',
+          }),
         ),
-        if (hasBorder) ...[
-          const SizedBox(height: 14),
+        if (width > 0) ...[
+          const SizedBox(height: 10),
           _SharedSurfaceField(
             label: WebsiteBlockSurfaceFields.borderColor.label,
             state: stateFor(WebsiteBlockSurfaceFields.borderColor),
             child: WebsiteColorPickerField(
               label: 'Color',
+              showLabel: false,
               value: _raw(WebsiteBlockSurfaceFields.borderColor) ?? '#E0E0E0',
               allowAlpha: true,
               showInlineOpacity: false,
-              onEditStart: beginEdit,
-              onEditCancel: cancelEdit,
-              onChanged: (value) => commitEdit(
+              asyncBinding: bindingOf(WebsiteBlockSurfaceFields.borderColor),
+              onChanged: (value) => commit(
                 <WebsiteBlockFieldSchema, Object?>{
                   WebsiteBlockSurfaceFields.borderColor: value,
                   WebsiteBlockSurfaceFields.borderStyle: 'solid',
@@ -749,53 +500,20 @@ class _BorderSurfaceControls extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        _SharedSurfaceField(
-          label: 'Radio',
+        const SizedBox(height: 8),
+        _PanelSlider(
+          key: const ValueKey<String>('surface-border-radius'),
           state: stateFor(WebsiteBlockSurfaceFields.borderRadius),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _SurfaceChoiceRow(
-                groupLabel: 'Radio',
-                choices: const <_SurfaceChoice>[
-                  _SurfaceChoice('0', 'Ninguno'),
-                  _SurfaceChoice('4', '4'),
-                  _SurfaceChoice('10', '10'),
-                  _SurfaceChoice('14', '14'),
-                ],
-                selected: WebsiteBlockSurfaceFields.borderRadiusChoices
-                        .contains(surface.borderRadius)
-                    ? surface.borderRadius.toStringAsFixed(0)
-                    : '',
-                keyPrefix: 'surface-radius-preset',
-                onSelected: (value) => commit(
-                  <WebsiteBlockFieldSchema, Object?>{
-                    WebsiteBlockSurfaceFields.borderRadius: double.parse(value),
-                  },
-                ),
-              ),
-              if (!WebsiteBlockSurfaceFields.borderRadiusChoices
-                  .contains(surface.borderRadius)) ...[
-                const SizedBox(height: 8),
-                _LegacySurfaceNotice(
-                  adjustKey: const ValueKey<String>(
-                    'surface-radius-preset-adjust',
-                  ),
-                  valueLabel: '${_formatSurfaceValue(surface.borderRadius)} px',
-                  onAdjust: () => commit(
-                    <WebsiteBlockFieldSchema, Object?>{
-                      WebsiteBlockSurfaceFields.borderRadius:
-                          _nearestPublishedValue(
-                        surface.borderRadius,
-                        WebsiteBlockSurfaceFields.borderRadiusChoices,
-                      ),
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
+          asyncBinding: bindingOf(WebsiteBlockSurfaceFields.borderRadius),
+          value: surface.borderRadius,
+          min: 0,
+          max: 50,
+          step: 1,
+          set: surface.borderRadius > 0,
+          unset: 'Rectas',
+          onCommit: (value) => commit(<WebsiteBlockFieldSchema, Object?>{
+            WebsiteBlockSurfaceFields.borderRadius: value,
+          }),
         ),
       ],
     );
@@ -803,61 +521,28 @@ class _BorderSurfaceControls extends StatelessWidget {
 }
 
 class _ShadowSurfaceControls extends StatelessWidget {
-  const _ShadowSurfaceControls({
-    required this.surface,
-    required this.stateFor,
-    required this.commit,
-  });
+  const _ShadowSurfaceControls({required this.surface, required this.commit});
 
   final WebsiteBlockSurfaceStyle surface;
-  final _SurfaceStateFor stateFor;
   final _SurfaceCommit commit;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SharedSurfaceField(
-          label: 'Profundidad',
-          state: stateFor(WebsiteBlockSurfaceFields.shadowEnabled),
-          helpText: 'Tres alturas y nada más. Una tarjeta dentro de una '
-              'tarjeta no gana sombra.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _SurfaceChoiceRow(
-                groupLabel: 'Profundidad',
-                choices: const <_SurfaceChoice>[
-                  _SurfaceChoice('none', 'Ninguna'),
-                  _SurfaceChoice('raised', 'Elevada'),
-                  _SurfaceChoice('popover', 'Flotante'),
-                  _SurfaceChoice('overlay', 'Superpuesta'),
-                ],
-                selected: surface.depthPreset ?? '',
-                keyPrefix: 'surface-shadow-preset',
-                onSelected: (value) => commit(
-                  WebsiteBlockSurfaceFields.depthValuesFor(value),
-                ),
-              ),
-              if (surface.depthPreset == null) ...[
-                const SizedBox(height: 8),
-                _LegacySurfaceNotice(
-                  adjustKey: const ValueKey<String>(
-                    'surface-shadow-preset-adjust',
-                  ),
-                  title: 'Este bloque guarda una sombra que el sistema ya no '
-                      'ofrece',
-                  valueLabel: 'Se sigue publicando tal cual.',
-                  onAdjust: () => commit(
-                    WebsiteBlockSurfaceFields.depthValuesFor('popover'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+    return _SurfaceChoiceRow(
+      groupLabel: 'Sombra',
+      choices: const <_SurfaceChoice>[
+        _SurfaceChoice('none', 'Ninguna'),
+        _SurfaceChoice('raised', 'Suave'),
+        _SurfaceChoice('popover', 'Media'),
+        _SurfaceChoice('overlay', 'Fuerte'),
       ],
+      // A shadow of an older design is none of these: nothing is chosen
+      // until a person does, and it is drawn as it is.
+      selected: surface.depthPreset,
+      keyPrefix: 'surface-shadow-preset',
+      onSelected: (value) => commit(
+        WebsiteBlockSurfaceFields.depthValuesFor(value),
+      ),
     );
   }
 }
@@ -867,177 +552,25 @@ class _SharedSurfaceField extends StatelessWidget {
     required this.label,
     required this.state,
     required this.child,
-    this.helpText,
   });
 
   final String label;
   final WebsiteResponsiveFieldState<Object?> state;
   final Widget child;
-  final String? helpText;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            ResponsiveFieldAttribution<Object?>(state: state),
-          ],
-        ),
-        if (helpText != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            helpText!,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        child,
-      ],
-    );
-  }
-}
-
-/// The vertical padding: the scale's presets for both sides at once and,
-/// when the sides hold something else (each its own, or a value the page's
-/// handles wrote off the scale), what each one holds.
-class _VerticalPaddingField extends StatelessWidget {
-  const _VerticalPaddingField({
-    required this.fieldKey,
-    required this.label,
-    required this.choices,
-    required this.top,
-    required this.bottom,
-    required this.onChoice,
-  });
-
-  final String fieldKey;
-  final String label;
-  final List<double> choices;
-  final double top;
-  final double bottom;
-  final ValueChanged<double> onChoice;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final preset = top == bottom && choices.contains(top) ? top : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        VbSegmented<double?>(
-          key: ValueKey<String>(fieldKey),
-          groupLabel: label,
-          value: preset,
-          options: <VbSegmentedOption<double?>>[
-            for (final choice in choices)
-              VbSegmentedOption<double?>(
-                value: choice,
-                label: _formatSurfaceValue(choice),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) onChoice(value);
-          },
-        ),
-        if (preset == null) ...[
-          const SizedBox(height: 6),
-          Text(
-            'Arriba ${_formatSurfaceValue(top)} · '
-            'Abajo ${_formatSurfaceValue(bottom)} px',
-            key: ValueKey<String>('$fieldKey-sides'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _LegacySurfaceNotice extends StatelessWidget {
-  const _LegacySurfaceNotice({
-    this.title = 'Personalizado heredado',
-    this.adjustKey,
-    required this.valueLabel,
-    required this.onAdjust,
-  });
-
-  final String title;
-  final Key? adjustKey;
-  final String valueLabel;
-  final VoidCallback onAdjust;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    return Semantics(
-      container: true,
-      label: '$title. $valueLabel',
-      child: Column(
+  Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          VbStatusBadge(
-            label: title,
-            tone: VbStatusTone.warning,
-            dense: true,
+          _EditorFieldLabel(
+            label: label,
+            attribution: ResponsiveFieldAttribution<Object?>(state: state),
           ),
-          const SizedBox(height: 4),
-          Text(
-            valueLabel,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: roles.warning.accent,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Viene de un diseño anterior y no está en la escala. Se publica '
-            'tal cual.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          TextButton(
-            key: adjustKey,
-            onPressed: onAdjust,
-            child: const Text('Ajustar a la escala'),
-          ),
+          const SizedBox(height: 6),
+          child,
         ],
-      ),
-    );
-  }
+      );
 }
-
-double _nearestPublishedValue(double value, List<double> choices) {
-  return choices.reduce(
-    (best, candidate) =>
-        (candidate - value).abs() < (best - value).abs() ? candidate : best,
-  );
-}
-
-String _formatSurfaceValue(double value) => value == value.roundToDouble()
-    ? value.toStringAsFixed(0)
-    : value.toStringAsFixed(1);
-
-bool _sameSurfaceValue(List<double> values) => values.length < 2
-    ? true
-    : values.skip(1).every((value) => (value - values.first).abs() < 0.001);
 
 class _SurfaceChoice {
   const _SurfaceChoice(this.value, this.label);
@@ -1057,29 +590,29 @@ class _SurfaceChoiceRow extends StatelessWidget {
 
   final String groupLabel;
   final List<_SurfaceChoice> choices;
-  final String selected;
+
+  /// The one it holds; one that is not a choice marks none.
+  final String? selected;
   final String keyPrefix;
   final ValueChanged<String> onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    if (!choices.any((choice) => choice.value == selected)) {
-      return const SizedBox.shrink();
-    }
-    return VbSegmented<String>(
-      key: ValueKey<String>(keyPrefix),
-      groupLabel: groupLabel,
-      value: selected,
-      options: <VbSegmentedOption<String>>[
-        for (final choice in choices)
-          VbSegmentedOption<String>(
-            value: choice.value,
-            label: choice.label,
-          ),
-      ],
-      onChanged: onSelected,
-    );
-  }
+  Widget build(BuildContext context) => VbSegmented<String?>(
+        key: ValueKey<String>(keyPrefix),
+        groupLabel: groupLabel,
+        value:
+            choices.any((choice) => choice.value == selected) ? selected : null,
+        options: <VbSegmentedOption<String?>>[
+          for (final choice in choices)
+            VbSegmentedOption<String?>(
+              value: choice.value,
+              label: choice.label,
+            ),
+        ],
+        onChanged: (value) {
+          if (value != null) onSelected(value);
+        },
+      );
 }
 
 class _GradientDirectionPicker extends StatelessWidget {

@@ -13,11 +13,10 @@ import 'package:vinabike_erp/shared/widgets/vb_status_badge.dart';
 
 /// `ResponsiveFieldShell` contract.
 ///
-/// Design source: project `a0fa3196-6315-4b96-bde7-7cc801e7a74e`,
-/// `Website Builder Responsive Authoring` t10 (frames 10b, 10c, 10k) and t11.
-/// The rule under test is that the shell is the visible authority per field:
-/// the global selector only supplies a default and can never hide which scope
-/// the next change writes.
+/// The shell is the visible authority per field: the device being previewed
+/// only supplies a default and can never hide which values the next change
+/// writes. It says so with one button and with what it reads out, never with
+/// a sentence under each control (owner, 2026-12-06).
 void main() {
   const responsiveSchema = WebsiteBlockFieldSchema(
     key: 'blockHeight',
@@ -111,9 +110,25 @@ void main() {
     );
   }
 
+  /// The words the panel shows: what the field is, its control and nothing
+  /// else, for a state nobody has to act on.
+  void expectsOnlyItsLabel(WidgetTester tester) {
+    expect(
+      tester.widgetList<Text>(find.byType(Text)).map((text) => text.data),
+      unorderedEquals(<String>['Altura del bloque', 'control']),
+    );
+  }
+
+  String readOut(WidgetTester tester) =>
+      tester.getSemantics(find.byType(ResponsiveFieldShell<double>)).label;
+
+  IconButton deviceButton(WidgetTester tester, Key key) =>
+      tester.widget<IconButton>(find.byKey(key));
+
   group('los seis estados', () {
-    testWidgets('Común en escritorio: sin acciones, escribe el común',
+    testWidgets('Común en escritorio: sólo su nombre, y escribe el común',
         (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         host(
           state: stateFor(viewport: WebsiteViewport.desktop),
@@ -122,17 +137,17 @@ void main() {
         ),
       );
 
-      expect(find.text('Común'), findsOneWidget);
+      expectsOnlyItsLabel(tester);
+      expect(readOut(tester), contains('Común'));
+      expect(readOut(tester), contains('los valores comunes'));
       expect(find.byKey(ResponsiveFieldShell.customizeActionKey), findsNothing);
       expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsNothing);
-      expect(
-        find.text('Los cambios se guardan en el valor común.'),
-        findsOneWidget,
-      );
+      handle.dispose();
     });
 
-    testWidgets('Heredado en móvil: ofrece personalizar y anuncia el scope',
+    testWidgets('Heredado en móvil: un botón del teléfono, sin relleno',
         (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         host(
           state: stateFor(viewport: WebsiteViewport.mobile),
@@ -141,16 +156,22 @@ void main() {
         ),
       );
 
-      expect(find.text('Heredado'), findsOneWidget);
-      expect(find.text('Personalizar para Móvil'), findsOneWidget);
-      expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsNothing);
-      expect(
-        find.text('Los cambios se guardan sólo para Móvil.'),
-        findsOneWidget,
+      expectsOnlyItsLabel(tester);
+      expect(readOut(tester), contains('Heredado'));
+      expect(readOut(tester), contains('la vista móvil'));
+      final button = deviceButton(
+        tester,
+        ResponsiveFieldShell.customizeActionKey,
       );
+      expect(button.tooltip, 'Sólo en Móvil');
+      expect(button.style?.backgroundColor?.resolve(const {}), isNull);
+      expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsNothing);
+      handle.dispose();
     });
 
-    testWidgets('Personalizado: ofrece restablecer', (tester) async {
+    testWidgets('Personalizado: el mismo botón, relleno, lo deshace',
+        (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         host(
           state: stateFor(
@@ -162,13 +183,17 @@ void main() {
         ),
       );
 
-      expect(find.text('Personalizado para Móvil'), findsOneWidget);
-      expect(find.text('Restablecer a Común'), findsOneWidget);
+      expectsOnlyItsLabel(tester);
+      expect(readOut(tester), contains('Personalizado para Móvil'));
+      final button = deviceButton(tester, ResponsiveFieldShell.resetActionKey);
+      expect(button.tooltip, 'Igual que en los demás');
+      expect(button.style?.backgroundColor?.resolve(const {}), isNotNull);
       expect(find.byKey(ResponsiveFieldShell.customizeActionKey), findsNothing);
+      handle.dispose();
     });
 
-    testWidgets('Siempre común: nunca ofrece override y lo dice',
-        (tester) async {
+    testWidgets('Siempre común: nunca ofrece uno propio', (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         host(
           state: stateFor(
@@ -180,16 +205,13 @@ void main() {
         ),
       );
 
-      expect(find.text('Siempre común'), findsOneWidget);
+      expect(readOut(tester), contains('Siempre común'));
+      // Aunque se mire el teléfono, lo que cambia es de todos.
+      expect(readOut(tester), contains('los valores comunes'));
+      expect(find.text('Siempre común'), findsNothing);
       expect(find.byKey(ResponsiveFieldShell.customizeActionKey), findsNothing);
       expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsNothing);
-      expect(find.text('Esta propiedad no varía por dispositivo.'),
-          findsOneWidget);
-      // Aunque el viewport sea móvil, el destino de escritura es el común.
-      expect(
-        find.text('Los cambios se guardan en el valor común.'),
-        findsOneWidget,
-      );
+      handle.dispose();
     });
 
     testWidgets(
@@ -208,12 +230,8 @@ void main() {
       );
 
       expect(find.text('Configuración móvil anterior'), findsOneWidget);
-      expect(
-        find.textContaining('viene de una configuración móvil anterior'),
-        findsOneWidget,
-      );
-      // La salida es explícita: restablecer, nunca una escritura implícita.
-      expect(find.text('Restablecer a Común'), findsOneWidget);
+      // La salida es explícita: quitarla, nunca una escritura implícita.
+      expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsOneWidget);
       expect(find.byKey(ResponsiveFieldShell.customizeActionKey), findsNothing);
     });
 
@@ -230,11 +248,28 @@ void main() {
         ),
       );
 
-      expect(find.text('No disponible'), findsOneWidget);
       expect(find.text('Este bloque no tiene imagen todavía.'), findsOneWidget);
       expect(find.byKey(ResponsiveFieldShell.customizeActionKey), findsNothing);
       expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsNothing);
-      expect(find.text('Este campo no se puede editar aquí.'), findsOneWidget);
+    });
+
+    testWidgets('la ayuda va en un toque, no debajo del control',
+        (tester) async {
+      await tester.pumpWidget(
+        host(state: stateFor(viewport: WebsiteViewport.desktop)),
+      );
+
+      expect(find.text('Alto visible de la sección.'), findsNothing);
+      final help = tester.widget<Tooltip>(
+        find.descendant(
+          of: find.byType(ResponsiveFieldHelp),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(help.message, 'Alto visible de la sección.');
+      await tester.tap(find.byType(ResponsiveFieldHelp));
+      await tester.pumpAndSettle();
+      expect(find.text('Alto visible de la sección.'), findsOneWidget);
     });
   });
 
@@ -280,52 +315,73 @@ void main() {
       await tester.pumpWidget(
         host(state: stateFor(viewport: WebsiteViewport.mobile)),
       );
-      expect(find.byType(TextButton), findsNothing);
+      expect(find.byType(IconButton), findsNothing);
     });
   });
 
   group('escritorio, tablet y móvil', () {
     testWidgets('Común y Móvil nunca se ven ni se anuncian igual',
         (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
-        host(state: stateFor(viewport: WebsiteViewport.desktop)),
+        host(
+          state: stateFor(viewport: WebsiteViewport.desktop),
+          onCustomize: () {},
+        ),
       );
-      final desktopBadge = tester.widget<VbStatusBadge>(
-        find.byType(VbStatusBadge),
-      );
-      final desktopScope = tester
-          .widget<Text>(find.byKey(ResponsiveFieldShell.scopeNoticeKey))
-          .data;
+      final desktop = readOut(tester);
+      expect(find.byType(IconButton), findsNothing);
 
       await tester.pumpWidget(
-        host(state: stateFor(viewport: WebsiteViewport.mobile)),
+        host(
+          state: stateFor(viewport: WebsiteViewport.mobile),
+          onCustomize: () {},
+        ),
       );
       await tester.pumpAndSettle();
-      final mobileBadge = tester.widget<VbStatusBadge>(
-        find.byType(VbStatusBadge),
-      );
-      final mobileScope = tester
-          .widget<Text>(find.byKey(ResponsiveFieldShell.scopeNoticeKey))
-          .data;
 
-      expect(desktopBadge.label, isNot(mobileBadge.label));
-      expect(desktopScope, isNot(mobileScope));
+      expect(readOut(tester), isNot(desktop));
+      expect(find.byType(IconButton), findsOneWidget);
+      handle.dispose();
     });
 
-    testWidgets('tablet anuncia su propio scope y hereda del común',
+    testWidgets('lo que se va a cambiar sólo en el teléfono lleva el acento',
         (tester) async {
+      Color? colorOf(WidgetTester tester) => deviceButton(
+            tester,
+            ResponsiveFieldShell.customizeActionKey,
+          ).style?.foregroundColor?.resolve(const {});
+
+      WebsiteResponsiveFieldState<double> arming(WebsiteWriteScope scope) =>
+          WebsiteResponsiveFieldState<double>.resolve(
+            schema: responsiveSchema,
+            context: contextFor(WebsiteViewport.mobile, scope: scope),
+            resolved: resolved(viewport: WebsiteViewport.mobile),
+          );
+
+      await tester.pumpWidget(
+        host(state: arming(WebsiteWriteScope.shared), onCustomize: () {}),
+      );
+      final everyone = colorOf(tester);
+      await tester.pumpWidget(
+        host(state: arming(WebsiteWriteScope.viewport), onCustomize: () {}),
+      );
+      expect(colorOf(tester), isNot(everyone));
+    });
+
+    testWidgets('tablet lleva su propio botón', (tester) async {
       await tester.pumpWidget(
         host(
           state: stateFor(viewport: WebsiteViewport.tablet),
           onCustomize: () {},
         ),
       );
-      expect(find.text('Heredado'), findsOneWidget);
-      expect(find.text('Personalizar para Tablet'), findsOneWidget);
-      expect(
-        find.text('Los cambios se guardan sólo para Tablet.'),
-        findsOneWidget,
+      final button = deviceButton(
+        tester,
+        ResponsiveFieldShell.customizeActionKey,
       );
+      expect(button.tooltip, 'Sólo en Tablet');
+      expect((button.icon as Icon).icon, Icons.tablet_mac_rounded);
     });
   });
 
@@ -346,7 +402,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Configuración móvil anterior'), findsOneWidget);
-      expect(find.text('Restablecer a Común'), findsOneWidget);
+      expect(find.byKey(ResponsiveFieldShell.resetActionKey), findsOneWidget);
     });
 
     testWidgets('bajo 900 la acción alcanza el target táctil de 48',
@@ -363,20 +419,25 @@ void main() {
         find.byKey(ResponsiveFieldShell.customizeActionKey),
       );
       expect(size.height, greaterThanOrEqualTo(48));
+      expect(size.width, greaterThanOrEqualTo(48));
     });
 
-    testWidgets('en escritorio conserva la densidad compacta de Design',
+    testWidgets('en escritorio no agranda la línea de su nombre',
         (tester) async {
+      await tester.pumpWidget(
+        host(state: stateFor(viewport: WebsiteViewport.desktop)),
+      );
+      final line = tester.getSize(find.byType(ResponsiveFieldShell<double>));
       await tester.pumpWidget(
         host(
           state: stateFor(viewport: WebsiteViewport.mobile),
           onCustomize: () {},
         ),
       );
-      final size = tester.getSize(
-        find.byKey(ResponsiveFieldShell.customizeActionKey),
+      expect(
+        tester.getSize(find.byType(ResponsiveFieldShell<double>)).height,
+        line.height,
       );
-      expect(size.height, VbDensity.compact.controlHeight);
     });
   });
 
@@ -444,7 +505,7 @@ void main() {
       expect(childTaps, 0);
 
       // Y no ofrece ninguna acción propia.
-      expect(find.byType(TextButton), findsNothing);
+      expect(find.byType(IconButton), findsNothing);
     });
 
     testWidgets('Configuración móvil anterior: sólo Restablecer opera',
@@ -584,31 +645,71 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('el motion usa 120 ms y la curva publicada', (tester) async {
-      await tester.pumpWidget(
-        host(state: stateFor(viewport: WebsiteViewport.mobile)),
-      );
-      final switcher = tester.widget<AnimatedSwitcher>(
-        find.byType(AnimatedSwitcher),
-      );
-      expect(switcher.duration, VbSegmentedMetrics.motionFast);
-      expect(switcher.duration, const Duration(milliseconds: 120));
-      expect(switcher.switchInCurve, VbSegmentedMetrics.motionCurve);
+    testWidgets('el motion del estado usa 120 ms, o 80 sin animaciones',
+        (tester) async {
+      for (final (still, duration) in [
+        (false, VbSegmentedMetrics.motionFast),
+        (true, VbSegmentedMetrics.motionReduced),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.resolve(
+              preset: AppearancePresets.pacific,
+              brightness: Brightness.light,
+            ),
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: still),
+              child: Scaffold(
+                body: ResponsiveFieldAttribution<double>(
+                  state: stateFor(
+                    viewport: WebsiteViewport.mobile,
+                    isOverride: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final switcher = tester.widget<AnimatedSwitcher>(
+          find.byType(AnimatedSwitcher),
+        );
+        expect(switcher.duration, duration);
+        expect(switcher.switchInCurve, VbSegmentedMetrics.motionCurve);
+      }
     });
 
-    testWidgets('disableAnimations baja a la duración reducida',
+    testWidgets('el estado que es de todos no pone una etiqueta',
         (tester) async {
-      await tester.pumpWidget(
-        host(
-          state: stateFor(viewport: WebsiteViewport.mobile),
-          disableAnimations: true,
+      for (final (state, label) in [
+        (stateFor(viewport: WebsiteViewport.desktop), null),
+        (stateFor(viewport: WebsiteViewport.mobile), null),
+        (
+          stateFor(viewport: WebsiteViewport.mobile, schema: sharedSchema),
+          null
         ),
-      );
-      final switcher = tester.widget<AnimatedSwitcher>(
-        find.byType(AnimatedSwitcher),
-      );
-      expect(switcher.duration, VbSegmentedMetrics.motionReduced);
-      expect(switcher.duration, const Duration(milliseconds: 80));
+        (
+          stateFor(viewport: WebsiteViewport.mobile, isOverride: true),
+          'Personalizado para Móvil'
+        ),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.resolve(
+              preset: AppearancePresets.pacific,
+              brightness: Brightness.light,
+            ),
+            home: Scaffold(
+              body: ResponsiveFieldAttribution<double>(state: state),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (label == null) {
+          expect(find.byType(VbStatusBadge), findsNothing);
+        } else {
+          expect(find.text(label), findsOneWidget);
+        }
+      }
     });
   });
 }

@@ -127,7 +127,8 @@ abstract final class WebsiteResponsiveBlockProjection {
       );
 
       if (value.exists) {
-        projected[field.key] = _deepCopy(value.value);
+        // (Its own copy already.)
+        projected[field.key] = value.value;
         // A renderer that still reads a migration alias must see the same
         // projected value as the canonical key. Aliases absent from the source
         // are not invented.
@@ -187,12 +188,13 @@ abstract final class WebsiteResponsiveBlockProjection {
     required WebsiteViewport viewport,
     required Set<String> displayCopyWhitelist,
   }) {
-    final resolutionSource = _deepCopyMap(source);
+    // Read, never written: what comes out of it is copied value by value.
+    var resolutionSource = source;
     var hasSharedValue = source.containsKey(field.key);
     if (!hasSharedValue) {
       for (final alias in field.migrationAliases) {
         if (source.containsKey(alias)) {
-          resolutionSource[field.key] = _deepCopy(source[alias]);
+          resolutionSource = {...source, field.key: source[alias]};
           hasSharedValue = true;
           break;
         }

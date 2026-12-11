@@ -20,7 +20,7 @@
   "evidence": [
     {
       "path": "lib/main.dart",
-      "sha256": "24ef3f0d92c75afe476ff399e7bd702fa682543c39d49e92710f18bfbab517c2"
+      "sha256": "79695d2bcf502f774d54f80fb5debc2c8b775d476610e0b66b36ba49a938a1a8"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_assistant_panel.dart",

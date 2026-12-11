@@ -369,10 +369,10 @@ String _slug(String id) => id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
 String routeBlockCss(WebsiteThemeRoles theme) {
   final heading = cssPx(theme.headingSize);
   return '''
-.rt{--rt-col:var(--g-col,1136px);--rt-pad:var(--g-pad,var(--w-cp,16px));container-type:inline-size;color:var(--ink);font-family:var(--body)}
+.rt{--rt-col:var(--m-col,var(--g-col,1136px));--rt-pad:var(--g-pad,var(--w-cp,16px));container-type:inline-size;color:var(--ink);font-family:var(--body)}
 .rt-empty p{max-width:var(--rt-col,800px);margin:0 auto;padding:40px 16px;color:var(--muted);font:400 16px/1.5 var(--body)}
-.rt-hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--line)}
-.guide-head+.blocks:has(>.blk:first-child>.rt){padding-top:0}
+.rt-hero{display:grid;grid-template-columns:minmax(0,1fr) var(--m-side,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.guide-head+.blocks:has(>.blk:first-child>.rt,>.blk:first-child>.zw>.rt){padding-top:0}
 .rt-side{display:flex;flex-direction:column;gap:32px;padding:48px 48px 56px max(var(--rt-pad),calc((100cqw - var(--rt-col)) / 2))}
 .rt-pick{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:12px}
 .rt-q{padding:0;font:600 14px/1.3 var(--body);color:var(--on-variant)}
@@ -386,7 +386,7 @@ String routeBlockCss(WebsiteThemeRoles theme) {
 .rt-f{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:24px;padding:13px 0;border-bottom:1px solid var(--line);align-items:baseline}
 .rt-f dt{color:var(--on-variant)}
 .rt-f dd{margin:0;font-weight:600}
-.rt-map{position:relative;min-height:600px;background:#0f2036;overflow:hidden}
+.rt-map{position:relative;min-height:var(--m-row,600px);background:#0f2036;overflow:hidden}
 .rt-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .rt-credit{position:absolute;right:12px;bottom:8px;font:400 11px/1.3 var(--body);color:#8ea3bb}
 .rt-svg text{font-family:var(--body)}
@@ -434,10 +434,10 @@ ${[for (var i = 0; i < 4; i++) '.rt:has(.rt-r[value="$i"]:checked) [data-way]:no
 @container (max-width:900px){
 .rt-hero{grid-template-columns:minmax(0,1fr)}
 .rt-side{padding:40px var(--rt-pad)}
-.rt-map{min-height:460px}
+.rt-map{min-height:var(--m-row,460px)}
 }
 @container (max-width:719.98px){
-.rt-map{min-height:420px}
+.rt-map{min-height:var(--m-row,420px)}
 .rt-key{font-size:21px}
 .rt-sub{font-size:17px}
 .rt-place{font-size:17px}

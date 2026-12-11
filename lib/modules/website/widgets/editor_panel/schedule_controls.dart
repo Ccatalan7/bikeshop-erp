@@ -53,9 +53,8 @@ class _ScheduleControlState extends State<_ScheduleControl> {
     }
   }
 
-  DateTime? _valueOf(_ScheduleEnd end) => end == _ScheduleEnd.from
-      ? widget.schedule.from
-      : widget.schedule.until;
+  DateTime? _valueOf(_ScheduleEnd end) =>
+      end == _ScheduleEnd.from ? widget.schedule.from : widget.schedule.until;
 
   WebsiteSchedule _with(_ScheduleEnd end, DateTime? instant) =>
       end == _ScheduleEnd.from
@@ -442,7 +441,8 @@ class _ScheduleTimeFieldState extends State<_ScheduleTimeField> {
       borderSide: BorderSide(color: scheme.error, width: 2),
     );
     return Semantics(
-      label: _invalid ? '${widget.label}, no es una hora (hh:mm)' : widget.label,
+      label:
+          _invalid ? '${widget.label}, no es una hora (hh:mm)' : widget.label,
       child: TextField(
         controller: _controller,
         focusNode: _focus,
@@ -636,8 +636,8 @@ class _ScheduleCalendar extends StatelessWidget {
                                 decoration: isToday && !picked
                                     ? BoxDecoration(
                                         borderRadius: BorderRadius.circular(8),
-                                        border:
-                                            Border.all(color: accent, width: 1.5),
+                                        border: Border.all(
+                                            color: accent, width: 1.5),
                                       )
                                     : null,
                                 child: Text(
@@ -704,59 +704,29 @@ class _BlockScheduleControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final schedule = WebsiteSchedule.of(data);
     final label = websiteScheduleLabel(schedule, DateTime.now());
-    return Container(
+    return _PanelGroup(
       key: sectionKey,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: .035),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: scheme.onSurface.withValues(alpha: .08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.schedule_rounded,
-                color: websiteEditorAccent(context),
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Cuándo se muestra',
-                style: TextStyle(
-                  color: scheme.onSurface,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          if (label != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: _scheduleTone(context, schedule),
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
+      title: 'Cuándo se muestra',
+      children: [
+        if (label != null)
+          Text(
+            label,
+            style: TextStyle(
+              color: _scheduleTone(context, schedule),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
             ),
-          ],
-          const SizedBox(height: 12),
-          _ScheduleControl(
-            key: ValueKey('website-block-schedule-$blockId'),
-            keyPrefix: 'website-block-schedule',
-            schedule: schedule,
-            onChanged: (next) =>
-                provider.updateBlockData(blockId, websiteScheduleKey, next.toJson()),
           ),
-        ],
-      ),
+        _ScheduleControl(
+          key: ValueKey('website-block-schedule-$blockId'),
+          keyPrefix: 'website-block-schedule',
+          schedule: schedule,
+          onChanged: (next) => provider.updateBlockData(
+              blockId, websiteScheduleKey, next.toJson()),
+        ),
+      ],
     );
   }
 }

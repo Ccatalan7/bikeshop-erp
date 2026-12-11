@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_surface_spec.dart';
+import 'package:vinabike_public_core/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
@@ -20,6 +22,22 @@ Color websiteSectionColor(WebsiteRgba color) =>
 
 WebsiteRgba websiteSectionRgba(Color color) =>
     WebsiteRgba(color.a, color.r, color.g, color.b);
+
+/// The color behind the words of a block whose operator gave it a background
+/// (`null`: it has the design's), as the storefront reads it: the page's own
+/// shows through one that does not cover it.
+Color? websiteBlockGround(BuildContext context, Map<String, dynamic> data) {
+  final surface = WebsiteBlockSurfaceSpec.resolve(
+    data: data,
+    viewport: WebsiteViewport.desktop,
+  );
+  if (!surface.hasAuthoredBackground) return null;
+  final page = Theme.of(context).colorScheme.surface;
+  final painted = surface.paintedColor;
+  return painted == null
+      ? page
+      : Color.alphaBlend(websiteSectionColor(painted), page);
+}
 
 /// A section palette as Flutter colors.
 class WebsiteSectionColors {
@@ -287,7 +305,8 @@ Widget websiteSectionSlot(
   final child = presented ??
       Text(
         slot.shownTransform?.call(slot.value) ?? slot.value,
-        style: slot.formatting.applyTo(slot.baseStyle, theme: WebsiteTextTheme.of(context)),
+        style: slot.formatting
+            .applyTo(slot.baseStyle, theme: WebsiteTextTheme.of(context)),
         textAlign: slot.resolvedTextAlign,
         maxLines: slot.maxLines,
       );

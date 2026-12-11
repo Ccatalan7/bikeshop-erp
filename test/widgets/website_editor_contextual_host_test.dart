@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:vinabike_erp/modules/website/models/website_responsive_field_state.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/block_action_bar.dart';
@@ -304,7 +305,7 @@ void main() {
       expect(provider.blocks.length, 4);
     });
 
-    testWidgets('eliminar exige confirmación y la salida segura no borra',
+    testWidgets('eliminar saca la sección al tiro y «Deshacer» la devuelve',
         (tester) async {
       final provider = newProvider()..selectBlock('block-2');
       useViewport(tester, width: 390);
@@ -313,26 +314,38 @@ void main() {
 
       await tester.tap(find.byKey(WebsiteEditorContextualDock.overflowKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Eliminar bloque').last);
+      await tester.tap(find.text('Eliminar sección').last);
       await tester.pumpAndSettle();
 
-      // La confirmación es una decisión, no un Sí/No.
-      expect(find.text('¿Eliminar este bloque?'), findsOneWidget);
-      expect(find.text('Sí'), findsNothing);
-      expect(find.text('No'), findsNothing);
+      // No pregunta: lo que se puede deshacer se hace.
+      expect(provider.blocks.length, 2);
+      expect(provider.getBlock('block-2'), isNull);
+      expect(find.text('Sección eliminada'), findsOneWidget);
 
-      await tester.tap(find.text('Conservar bloque'));
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Deshacer'));
       await tester.pumpAndSettle();
       expect(provider.blocks.length, 3);
+      expect(provider.getBlock('block-2'), isNotNull);
+      expect(find.text('Sección eliminada'), findsNothing);
+    });
+
+    testWidgets('«Deshacer» se va con el siguiente cambio', (tester) async {
+      final provider = newProvider()..selectBlock('block-2');
+      useViewport(tester, width: 390);
+      await tester.pumpWidget(host(provider: provider, width: 390));
+      await tester.pump();
 
       await tester.tap(find.byKey(WebsiteEditorContextualDock.overflowKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Eliminar bloque').last);
+      await tester.tap(find.text('Eliminar sección').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Eliminar bloque').last);
-      await tester.pumpAndSettle();
+      expect(find.text('Sección eliminada'), findsOneWidget);
 
-      expect(provider.blocks.length, 2);
+      // Ahí devolvería ese otro cambio, no la sección.
+      provider.toggleBlockVisibility('block-1');
+      await tester.pumpAndSettle();
+      expect(find.text('Sección eliminada'), findsNothing);
+      expect(provider.getBlock('block-2'), isNull);
     });
 
     testWidgets('deshacer/rehacer viven en el menú y explican su estado inerte',
@@ -502,13 +515,17 @@ void main() {
         isNull,
         reason: 'una hoja de bloque mezcla campos comunes y responsive',
       );
-      expect(
+      final attributions = tester.widgetList<ResponsiveFieldAttribution>(
         find.byWidgetPredicate(
           (widget) => widget is ResponsiveFieldAttribution,
         ),
-        findsWidgets,
       );
-      expect(find.text('Siempre común'), findsWidgets);
+      expect(
+        attributions.map((attribution) => attribution.state.status),
+        contains(WebsiteResponsiveFieldStatus.sharedOnly),
+      );
+      // Lo que es de todos no lleva etiqueta: sólo se lee en voz alta.
+      expect(find.text('Siempre común'), findsNothing);
       // El dock — y con él el host del lienzo — nunca se desmonta.
       expect(find.byKey(WebsiteEditorContextualDock.dockKey), findsOneWidget);
       // Y lo que se monta dentro son los controles REALES del inspector, no

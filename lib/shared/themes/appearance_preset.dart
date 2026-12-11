@@ -35,6 +35,45 @@ class AppearanceShellSeed {
   final Color onAttention;
 }
 
+/// The surfaces and inks of a preset that chooses them one by one instead of
+/// deriving them from its chrome.
+@immutable
+class AppearanceSurfaceSeed {
+  const AppearanceSurfaceSeed({
+    required this.canvas,
+    required this.page,
+    required this.surface,
+    required this.raised,
+    required this.high,
+    required this.line,
+    required this.lineStrong,
+    required this.ink,
+    required this.inkMuted,
+  });
+
+  /// The deepest layer: wells, tracks, what is under everything.
+  final Color canvas;
+
+  /// What a page lies on.
+  final Color page;
+
+  /// Panels, cards, dialogs and menus.
+  final Color surface;
+
+  /// Fields and tiles on a surface.
+  final Color raised;
+
+  /// What is chosen or under the pointer on a raised one.
+  final Color high;
+
+  /// The hairline, and the one of a control.
+  final Color line;
+  final Color lineStrong;
+
+  final Color ink;
+  final Color inkMuted;
+}
+
 /// Minimum content seeds needed to resolve a complete semantic app theme.
 ///
 /// Surface ladders, state containers and component roles are derived by the
@@ -45,11 +84,15 @@ class AppearanceContentSeed {
     required this.primary,
     required this.onPrimary,
     required this.surfaceTint,
+    this.surfaces,
   });
 
   final Color primary;
   final Color onPrimary;
   final Color surfaceTint;
+
+  /// Null where the resolver derives them from the chrome.
+  final AppearanceSurfaceSeed? surfaces;
 }
 
 /// One complete app appearance preset.
@@ -64,12 +107,16 @@ class AppearancePreset {
     required this.shell,
     required this.light,
     required this.dark,
+    this.fontFamily,
   });
 
   final SidebarPaletteOption legacySidebarPalette;
   final AppearanceShellSeed shell;
   final AppearanceContentSeed light;
   final AppearanceContentSeed dark;
+
+  /// The letter of everything it dresses; null keeps the app's.
+  final String? fontFamily;
 
   String get code => legacySidebarPalette.code;
   String get name => legacySidebarPalette.name;
@@ -325,6 +372,74 @@ abstract final class AppearancePresets {
       primary: Color(0xFF38BDF8),
       onPrimary: Color(0xFF082F49),
       surfaceTint: Color(0xFF1295C7),
+    ),
+  );
+
+  static const SidebarPaletteOption languageSidebar = SidebarPaletteOption(
+    code: 'lenguaje',
+    name: 'Viñabike',
+    description: 'Grafito y menta',
+    background: Color(0xFF0B0D10),
+    backgroundAlt: Color(0xFF14171C),
+    foreground: Color(0xFFEEF0F3),
+    mutedForeground: Color(0xFFA9B0BC),
+    accent: Color(0xFF3DDC97),
+    onAccent: Color(0xFF04201C),
+    border: Color(0xFF262B33),
+  );
+
+  /// The ERP's visual language (owner, 2026-12-10: «universalizar el lenguaje
+  /// visual moderno y elegante… este ERP es una ensalada de UI»): graphite
+  /// and mint, Manrope, one letter and one scale of surfaces.
+  ///
+  /// The site editor wears it today; the rest of the ERP takes it from here,
+  /// so it is not one more of the palettes a person chooses from ([all]).
+  static const AppearancePreset language = AppearancePreset(
+    legacySidebarPalette: languageSidebar,
+    fontFamily: 'Manrope',
+    shell: AppearanceShellSeed(
+      canvas: Color(0xFF0B0D10),
+      raised: Color(0xFF14171C),
+      edge: Color(0xFF262B33),
+      foreground: Color(0xFFEEF0F3),
+      mutedForeground: Color(0xFFA9B0BC),
+      accent: Color(0xFF3DDC97),
+      onAccent: Color(0xFF04201C),
+      dirty: Color(0xFFF2A54A),
+      attention: Color(0xFFF47A70),
+      onAttention: Color(0xFF2A0D0A),
+    ),
+    light: AppearanceContentSeed(
+      primary: Color(0xFF0B7A5B),
+      onPrimary: Color(0xFFFFFFFF),
+      surfaceTint: Color(0xFF0B7A5B),
+      surfaces: AppearanceSurfaceSeed(
+        canvas: Color(0xFFFFFFFF),
+        page: Color(0xFFF3F4F6),
+        surface: Color(0xFFFFFFFF),
+        raised: Color(0xFFEEF0F3),
+        high: Color(0xFFE2E5EA),
+        line: Color(0xFFE2E5EA),
+        lineStrong: Color(0xFFCBD0D8),
+        ink: Color(0xFF0F1216),
+        inkMuted: Color(0xFF4A5361),
+      ),
+    ),
+    dark: AppearanceContentSeed(
+      primary: Color(0xFF3DDC97),
+      onPrimary: Color(0xFF04201C),
+      surfaceTint: Color(0xFF3DDC97),
+      surfaces: AppearanceSurfaceSeed(
+        canvas: Color(0xFF0B0D10),
+        page: Color(0xFF0B0D10),
+        surface: Color(0xFF14171C),
+        raised: Color(0xFF1C2027),
+        high: Color(0xFF262B33),
+        line: Color(0xFF262B33),
+        lineStrong: Color(0xFF3A414C),
+        ink: Color(0xFFEEF0F3),
+        inkMuted: Color(0xFFA9B0BC),
+      ),
     ),
   );
 

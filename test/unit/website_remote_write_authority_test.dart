@@ -170,7 +170,9 @@ void main() {
     final quickCreate = source.substring(createStart, createEnd);
     expect(
       quickCreate.indexOf('final tenantId ='),
-      lessThan(quickCreate.indexOf('await showDialog<WebsitePage>(')),
+      lessThan(
+        quickCreate.indexOf('await showWebsiteEditorDialog<WebsitePage>('),
+      ),
     );
     expect(
       quickCreate.indexOf('final writeGuard = authority.claimForWrite()'),

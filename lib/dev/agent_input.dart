@@ -11,6 +11,7 @@ import 'package:flutter/semantics.dart';
 import '../modules/bikeshop/services/workshop_command_outbox.dart';
 import '../shared/services/network/resilient_http_client.dart';
 import '../shared/services/notification_service.dart';
+import 'agent_web_views.dart';
 
 /// Debug-only input channel so an agent can drive the app **without touching
 /// the owner's cursor**.
@@ -203,6 +204,51 @@ void registerAgentInputExtensions() {
       'dragged': [from.dx, from.dy, toX, toY]
     });
   });
+
+  // Inside a native web view (the site editor's «Vista HTML»): what `read`,
+  // `shot` and the synthetic pointers above cannot reach.
+  developer.registerExtension('ext.vinabike.input.webEval', (_, params) async {
+    final view = agentWebView(params['name']);
+    if (view == null) {
+      return _err('sin vista web a la vista: $agentWebViewNames');
+    }
+    final source = params['source'];
+    if (source == null || source.isEmpty) return _err('source is required');
+    try {
+      final value = await view.evaluate(source);
+      return _ok({'value': _jsonSafe(value)});
+    } on Object catch (error) {
+      return _err('la página no contestó: $error');
+    }
+  });
+
+  developer.registerExtension('ext.vinabike.input.webShot', (_, params) async {
+    final view = agentWebView(params['name']);
+    if (view == null) {
+      return _err('sin vista web a la vista: $agentWebViewNames');
+    }
+    try {
+      final png = await view.snapshot();
+      if (png == null || png.isEmpty) return _err('la vista no dio imagen');
+      return _ok({'png': base64Encode(png)});
+    } on Object catch (error) {
+      return _err('la vista no dio imagen: $error');
+    }
+  });
+}
+
+/// What a page answered, as JSON can carry it.
+Object? _jsonSafe(Object? value) {
+  if (value == null || value is num || value is String || value is bool) {
+    return value;
+  }
+  if (value is List) return [for (final item in value) _jsonSafe(item)];
+  if (value is Map) {
+    return {
+      for (final entry in value.entries) '${entry.key}': _jsonSafe(entry.value),
+    };
+  }
+  return '$value';
 }
 
 bool _registered = false;

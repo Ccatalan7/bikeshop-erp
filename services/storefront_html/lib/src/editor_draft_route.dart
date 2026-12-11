@@ -9,6 +9,7 @@ import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 
 import 'editor_draft_reads.dart';
 import 'editor_draft_view.dart';
+import 'editor_preview_view.dart';
 import 'order_summary_pdf_route.dart';
 import 'public_reads.dart';
 import 'storefront_config.dart';
@@ -104,6 +105,9 @@ Future<Response> editorDraftResponse(
   final body = await _body(request);
   final draft = body == null ? null : EditorDraft.tryParse(body);
   if (draft == null) return _json(request, cors, 400, {'state': 'invalid'});
+  if (reads is SupabasePublicReads) {
+    await reads.renewAnswers(mark: draft.saved);
+  }
   final handler = storefrontHandler(
     config: config,
     reads: EditorDraftReads(
@@ -159,7 +163,11 @@ Future<Response> editorDraftResponse(
     }
     final end = html.lastIndexOf('</body>');
     return _json(request, cors, 200, {
-      'html': html.replaceRange(end, end, draftExtrasHtml),
+      'html': html.replaceRange(
+        end,
+        end,
+        draft.preview ? draftPreviewHtml : draftExtrasHtml,
+      ),
       'status': page.statusCode,
     }, timing: 'total;dur=${watch.elapsedMilliseconds}');
   }
@@ -177,14 +185,19 @@ class EditorDraft {
     required this.footerNavigation,
     this.template,
     this.preview = false,
+    this.saved = '',
   });
+
+  /// Which of the editor's saves this draft is after: a new one means what
+  /// is saved changed.
+  final String saved;
 
   /// The open page's template as the editor has it (`blog` for a guide);
   /// null when the editor does not say.
   final String? template;
 
-  /// «Vista previa» (as the customer sees it): blocks the store hides stay
-  /// out instead of being drawn veiled.
+  /// «Ver como cliente»: the store's page as a visitor's browser shows it
+  /// (`draftPreviewHtml`), with nothing of the editor on it.
   final bool preview;
 
   /// The page the editor has open: the home, a page by its [slug], or none.
@@ -316,6 +329,10 @@ class EditorDraft {
                 : jsonEncode(entry.value),
       },
       preview: body['preview'] == true,
+      saved: switch (body['saved']) {
+        final int count => '$count',
+        _ => '',
+      },
     );
   }
 }

@@ -1,7 +1,9 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price_list.dart';
+import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 import 'package:vinabike_public_core/public_store/models/public_checkout_capabilities.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_spec_sheet.dart';
 
@@ -134,7 +136,12 @@ class _ProductSection extends StatelessComponent {
         'data-item-name': c.title,
         'data-price': c.price.toStringAsFixed(0),
         'data-max': '${page.cartLimit}',
-        ...page.page.pick('product-page:buy', 'Foto y compra'),
+        ...page.sized(WebsitePagePart.productBuy),
+        ...page.page.pick(
+          'product-page:buy',
+          'Foto y compra',
+          part: WebsitePagePart.productBuy,
+        ),
       },
       [
         div(
@@ -198,7 +205,7 @@ class _ProductSection extends StatelessComponent {
                         },
                         [
                           img(
-                            src: photos[i].src,
+                            src: photos[i].small,
                             alt: '',
                             loading: MediaLoading.lazy,
                             width: 92,
@@ -239,7 +246,19 @@ class _ProductSection extends StatelessComponent {
               .text(catalogHeroPriceLabel(c.price, mode: page.priceMode)),
             ]),
             if (template.taxNote.trim().isNotEmpty)
-              span(classes: 'tax', [.text(template.taxNote.trim())]),
+              span(
+                classes: 'tax',
+                attributes: page.texts.of(
+                  WebsitePartText.taxNote,
+                  weight: 400,
+                  fontSize: 13,
+                  lineHeight: 1.4,
+                ),
+                page.texts.words(
+                  WebsitePartText.taxNote,
+                  template.taxNote.trim(),
+                ),
+              ),
           ]),
           if (highlights.isNotEmpty) ...[
             _Highlights(highlights),
@@ -470,7 +489,7 @@ class _VariantPicker extends StatelessComponent {
     final content = axis.swatches
         ? [
             img(
-              src: choice.image!,
+              src: page.small(choice.image!),
               alt: '',
               width: 58,
               height: 58,
@@ -542,7 +561,7 @@ class _OptionsSheet extends StatelessComponent {
               if (photos.isNotEmpty)
                 img(
                   classes: 'opts-shot',
-                  src: photos.first.src,
+                  src: photos.first.small,
                   alt: '',
                   width: 64,
                   height: 64,
@@ -899,20 +918,40 @@ class _SpecSheet extends StatelessComponent {
           size: 26,
         ),
       ),
-      p(classes: 'help-title', [
-        .text(
-          service
-              ? WebsiteProductPageTemplate.serviceHelpTitle
-              : template.resolvedHelpTitle(technical: technical),
+      // (A service's page says its own words, not the template's.)
+      if (service) ...[
+        p(classes: 'help-title', [
+          .text(WebsiteProductPageTemplate.serviceHelpTitle),
+        ]),
+        p([.text(WebsiteProductPageTemplate.serviceHelpText)]),
+      ] else ...[
+        p(
+          classes: 'help-title',
+          attributes: page.texts.of(
+            WebsitePartText.helpTitle,
+            weight: 600,
+            fontSize: 17,
+            lineHeight: 1.3,
+            heading: true,
+          ),
+          page.texts.words(
+            WebsitePartText.helpTitle,
+            template.resolvedHelpTitle(technical: technical),
+          ),
         ),
-      ]),
-      p([
-        .text(
-          service
-              ? WebsiteProductPageTemplate.serviceHelpText
-              : template.resolvedHelpText(technical: technical),
+        p(
+          attributes: page.texts.of(
+            WebsitePartText.helpText,
+            weight: 400,
+            fontSize: 14,
+            lineHeight: 1.55,
+          ),
+          page.texts.words(
+            WebsitePartText.helpText,
+            template.resolvedHelpText(technical: technical),
+          ),
         ),
-      ]),
+      ],
       // The same question as the buy column's box, with the help card's own
       // («¿Le sirve a mi bicicleta?») already marked; without JavaScript,
       // WhatsApp with the product.
@@ -961,6 +1000,7 @@ class _SpecSheet extends StatelessComponent {
       required bool open,
       required List<Component> body,
       String? classes,
+      WebsitePartText? written,
     }) => Component.element(
       tag: 'details',
       classes: ['pd-fold', ?classes].join(' '),
@@ -969,7 +1009,20 @@ class _SpecSheet extends StatelessComponent {
         Component.element(
           tag: 'summary',
           children: [
-            h2([.text(title)]),
+            h2(
+              attributes: written == null
+                  ? const {}
+                  : page.texts.of(
+                      written,
+                      weight: 400,
+                      fontSize: 24,
+                      lineHeight: 1.2,
+                      heading: true,
+                    ),
+              written == null
+                  ? [Component.text(title)]
+                  : page.texts.words(written, title),
+            ),
             RawText(materialIcon(mdExpandMore, size: 24, classes: 'fold-chev')),
           ],
         ),
@@ -979,7 +1032,14 @@ class _SpecSheet extends StatelessComponent {
     return section(
       classes: 'details',
       id: 'ficha',
-      attributes: page.page.pick('product-page:sheet', 'Ficha técnica'),
+      attributes: {
+        ...page.sized(WebsitePagePart.productSheet),
+        ...page.page.pick(
+          'product-page:sheet',
+          'Ficha técnica',
+          part: WebsitePagePart.productSheet,
+        ),
+      },
       [
         div(classes: 'details-in', [
           div(classes: rowClass, [
@@ -1005,6 +1065,7 @@ class _SpecSheet extends StatelessComponent {
                 if (groups.isNotEmpty)
                   fold(
                     title: sheetTitle,
+                    written: service ? null : WebsitePartText.sheetTitle,
                     open: paragraphs.isEmpty,
                     classes: 'pd-fold-sheet',
                     body: [
@@ -1074,7 +1135,17 @@ class _Fits extends StatelessComponent {
           p(classes: 'fits-eyebrow', [
             .text(WebsiteProductPageTemplate.fitsEyebrow(kind)),
           ]),
-          h2(classes: 'fits-title', [.text(title)]),
+          h2(
+            classes: 'fits-title',
+            attributes: page.texts.of(
+              WebsitePartText.fitsTitle,
+              weight: 400,
+              fontSize: 28,
+              lineHeight: 1.2,
+              heading: true,
+            ),
+            page.texts.words(WebsitePartText.fitsTitle, title),
+          ),
           p(classes: 'fits-note', [
             .text(WebsiteProductPageTemplate.fitsNote(kind)),
           ]),
@@ -1095,7 +1166,7 @@ class _Fits extends StatelessComponent {
                     span(classes: 'fit-shot', [
                       if (item.commerce.imageUrls.isNotEmpty)
                         img(
-                          src: item.commerce.imageUrls.first,
+                          src: page.small(item.commerce.imageUrls.first),
                           alt: item.commerce.title,
                           attributes: {
                             'loading': 'lazy',
@@ -1160,7 +1231,21 @@ class _Related extends StatelessComponent {
       classes: 'related',
       attributes: page.page.pick('product-page:related', 'Relacionados'),
       [
-        h2(classes: 'section-title', [.text(title)]),
+        h2(
+          classes: 'section-title',
+          attributes: page.isService
+              ? const {}
+              : page.texts.of(
+                  WebsitePartText.relatedTitle,
+                  weight: 600,
+                  fontSize: 28,
+                  lineHeight: 1.2,
+                  heading: true,
+                ),
+          page.isService
+              ? [.text(title)]
+              : page.texts.words(WebsitePartText.relatedTitle, title),
+        ),
         div(classes: 'related-box', [
           ul(
             classes: 'related-cards',
@@ -1170,6 +1255,12 @@ class _Related extends StatelessComponent {
                 ProductCard(
                   commerce: item.commerce,
                   path: item.path,
+                  thumbnail: page.photoCopies[item.commerce.imageUrls.first],
+                  // 80 % of a card: two, three and four to a row of at most
+                  // 1.320 px (`.related-cards`).
+                  sizes:
+                      '(max-width: 867px) calc(40vw - 15px), '
+                      '(max-width: 1227px) calc(27vw - 14px), 259px',
                   service: page.isService,
                   model: item.model,
                 ),

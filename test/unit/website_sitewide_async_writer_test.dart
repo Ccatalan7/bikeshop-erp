@@ -29,17 +29,18 @@ void main() {
       'lib/modules/website/widgets/editor_panel/theme_tab.dart',
     ).readAsStringSync();
 
-    expect(
-      header,
-      contains('didUpdateWidget(covariant _HeaderBlockControls oldWidget)'),
-    );
+    // It holds nothing of its own: what it shows is read from the draft of
+    // the provider in hand, and each control writes its own setting.
+    expect(header, contains('class _HeaderBlockControls extends StatelessWidget'));
+    expect(header, contains('bucket: WebsiteSitewideDraftBucket.header,'));
+    expect(header, contains("asyncBinding: _binding('logo_url')"));
+    expect(header, contains('asyncBinding: _binding(key)'));
     for (final key in const <String>[
-      'logo_url',
       'header_bg_color',
       'header_menu_surface_color',
       'header_menu_rail_color',
     ]) {
-      expect(header, contains("_headerAsyncBinding('$key')"));
+      expect(header, contains("'$key'"));
     }
 
     final logo = _slice(
@@ -62,12 +63,12 @@ void main() {
     ).readAsStringSync();
 
     expect(source, contains('const _ThemeTab({required this.provider})'));
-    expect(
-      source,
-      contains('didUpdateWidget(covariant _ThemeTab oldWidget)'),
-    );
-    expect(source, contains('identical(widget.provider, expectedProvider)'));
+    // Nothing is kept from one provider to the next: every control reads
+    // the draft of the one in hand when it is built.
+    expect(source, contains('listenable: editProvider'));
+    expect(source, contains('editProvider.getEffectiveThemeSetting(key, saved)'));
     expect(source, contains('identity: (provider, bucket, sourceKey)'));
+    expect(source, contains('asyncBinding: _themeAsyncBinding(key)'));
     for (final key in const <String>[
       'theme_primary_color',
       'theme_accent_color',
@@ -77,7 +78,7 @@ void main() {
       'theme_product_detail_line_color',
       'theme_background_color',
     ]) {
-      expect(source, contains("_themeAsyncBinding('$key')"));
+      expect(source, contains("'$key'"));
     }
   });
 
@@ -99,7 +100,7 @@ void main() {
     _expectOrdered(deletion, <String>[
       '_footerNavigationSourceSnapshot(',
       'captureSitewideAsyncIntent(',
-      'await showDialog<bool>(',
+      'await confirmInWebsiteEditor(',
       'final liveProvider = widget.provider',
       'liveProvider.commitSitewideAsyncIntent(intent, ()',
       '_footerNavigationSourceSnapshot(',
@@ -115,7 +116,7 @@ void main() {
     _expectOrdered(creation, <String>[
       '_footerNavigationSourceSnapshot(',
       'captureSitewideAsyncIntent(',
-      'await showDialog<void>(',
+      'await showWebsiteEditorDialog<void>(',
       'final liveProvider = widget.provider',
       'liveProvider.commitSitewideAsyncIntent(',
       '_footerNavigationSourceSnapshot(',

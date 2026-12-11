@@ -48,6 +48,17 @@ class WindowChromeSafeArea extends StatelessWidget {
   final bool bottom;
   final bool maintainBottomViewPadding;
 
+  /// How far from the left edge a row under [context] starts with
+  /// [minimumLeft]: for a child placed against what is outside of it.
+  static double leftInsetOf(BuildContext context, {double minimumLeft = 0}) =>
+      math.max(
+        minimumLeft,
+        math.max(
+          MediaQuery.paddingOf(context).left,
+          WindowChromeLayoutRegionScope.marginsOf(context).left,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -59,7 +70,7 @@ class WindowChromeSafeArea extends StatelessWidget {
         : safe.bottom;
 
     final resolved = EdgeInsets.fromLTRB(
-      left ? math.max(minimum.left, math.max(safe.left, adapted.left)) : 0,
+      left ? leftInsetOf(context, minimumLeft: minimum.left) : 0,
       top ? math.max(minimum.top, safe.top) : 0,
       right ? math.max(minimum.right, math.max(safe.right, adapted.right)) : 0,
       bottom ? math.max(minimum.bottom, bottomSafe) : 0,

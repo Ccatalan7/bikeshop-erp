@@ -242,21 +242,26 @@ proposal drew it, not as a row of entry points:
   entry is left out: there is no «Tema» to open. The button opens the last page used
   (`_lastSiteSettingsTab`). The old `Más ▾` menu is gone: its pages are in the
   index and the feed lives in Integraciones.
-- **The page in sight:** `Página: <nombre> ▾` (`editor-dense-page-picker`) is
-  always on the bar in the page workspace and opens the page navigator; a
-  page is named, not shown as its path.
-- **The session's commands** on the right: view and write scope, `Deshacer` /
-  `Rehacer` at every dense width, `Ver como cliente` (Preview; its eye icon
-  below `denseBarScopeReasonMinWidth`) and `Guardar` (`editor-dense-save`).
-  The unsaved state is always visible: a mark on `Guardar` with its
-  announcement, and the words `Cambios sin guardar` from
-  `denseBarUnsavedLabelMinWidth`. `Guardar` and the state stay on the bar in
-  `Catálogo` and the settings while a draft is pending, so it can be saved
-  from any place. `Guardar` calls `WebsiteEditorCommandScope.onSave` like the
-  compact bar's; the inspector pane no longer has its own and keeps
-  `Versiones guardadas` and `Descartar`. The actions sheet also carries
-  `Deshacer`, `Rehacer` and `Descartar cambios`. Every width from 1050 to 1920
-  is guarded against overflow in light and dark.
+- **Three zones over the three columns under it** (2026-12-10,
+  `store_layout/editor_top_bar.dart`): where one is (`Sitio web ▾ / Inicio ▾`;
+  the page's name, `editor-dense-page-picker`, opens the page navigator), the
+  device over the middle of the canvas, and what is done with the page.
+- **The session's commands** on the right: `Deshacer` / `Rehacer`,
+  `Ver como cliente` (its eye alone below `denseBarWordsMinWidth`), `Guardar`
+  (`editor-dense-save`), which is the one button with a color and reads
+  `Guardado` while there is nothing to save, and «⋯» (`Versiones guardadas`,
+  `Descartar cambios`). `Guardar` stays on the bar in `Catálogo` and the
+  settings while a draft is pending. It calls
+  `WebsiteEditorCommandScope.onSave` like the compact bar's, and the editor
+  stays open after it. The inspector has none of them. Every width from 1050
+  to 1920 is guarded against overflow in light and dark.
+- **The editor's windows are one kind** (2026-12-10,
+  `website_editor_dialog.dart`): `showWebsiteEditorDialog` draws each of them
+  in the editor's theme and `confirmInWebsiteEditor` is every question it
+  asks: what is asked is the title, the answer is named by what it does
+  («Volver a esta», «Descartar»), and only what cannot be undone is asked.
+  Leaving with unsaved changes offers to save them there («Guardar y salir»,
+  «Salir sin guardar»).
 
 ### The «Secciones» list (2026-10-06)
 
@@ -290,9 +295,10 @@ página` around it.
   show the block (`selectBlockFromOutline` → `blockRevealRequest`), which a tap
   on the canvas never does. The handle drags (`SliverReorderableList` →
   `reorderBlocks`, applied only if the page still has the drawn order). The
-  eye hides or shows. The `…` menu moves up/down, duplicates, hides and deletes
-  — through `confirmWebsiteBlockDeletion`, the one `O-03` confirmation the dock
-  uses too. `Agregar sección` calls `WebsiteEditorCommandScope.onAddSection`:
+  eye hides or shows. The `…` menu moves up/down, duplicates, hides and deletes.
+  Deleting a section asks nothing from any place that offers it
+  (`removeWebsiteBlock`, 2026-12-10): it goes at once and a notice offers
+  `Deshacer` while it is the last change. `Agregar sección` calls `WebsiteEditorCommandScope.onAddSection`:
   the shell's `commitWebsiteInsertion` at the end of the page, the same
   operation as the canvas markers. Each row says its kind and the block's own
   title, unless the title only repeats the kind.
@@ -651,9 +657,10 @@ Inspector controls describe design intent in the language of a professional
 editor. Serialized values remain an implementation detail.
 
 - All color fields route through `WebsiteColorPickerField`. The collapsed
-  inspector shows a swatch, a readable color family, and explicit opacity. The
-  picker exposes the site palette, recent colors, a full visual selector, and
-  opacity; hexadecimal/ARGB input exists only under `Código avanzado`.
+  inspector shows a swatch, a readable color family, and explicit opacity. It
+  opens `WebsiteColorPanel` beside the field (at the foot of a phone), with
+  the shades, the hue, the opacity, the code, the site's colors and the recent
+  ones; the page takes the color as it is moved (2026-12-10).
 - Existing `#RRGGBB` and `#AARRGGBB` values must round-trip unchanged. When a
   renderer accepts alpha, the inspector must expose that alpha as an ordinary
   percentage/slider rather than hiding it in the first two hex digits.
@@ -814,6 +821,32 @@ Google stay the category's. A category saved before the template keeps its
 look only if it differed from the default (none in production on
 2026-10-06: the 11 categories follow it). Without a saved template a category
 draws the default look.
+
+**They are worked as a block is (2026-12-10).** In «Vista HTML» none of
+these pages could be written on, and their sizes were the stylesheet's:
+the owner had asked the same day that whatever is on the site be adjustable,
+and that the same kind of thing behave the same everywhere.
+
+- `WebsitePartEditing` (`lib/modules/website/services/`) is the one owner of
+  what a section of a catalog page, or of the product page, holds: its texts
+  (`WebsitePartText`), their letters, its sizes (`websitePartMeasures`) and
+  its button. The panel and the page both write through it, so a change of
+  either is one step of the history and the other shows it.
+- The server marks them in the draft as a block's: `data-edit-text` with the
+  text's name, `data-vb-measures` with the part's handles and
+  `data-edit-button="button"`. A visitor gets the letters and the sizes as
+  styles, and none of the marks.
+- A text drawn with words that are not stored (a category's name, the help
+  card's own question) sends them when it is picked; left as they are, they
+  are not written.
+- `letters` and `sizes` are part of the look: a category's are the
+  template's unless it has its own, and the panel says so over them («La
+  letra de todas las categorías»). The product page's are the template's.
+- They are new keys of the registry (`letters`, `sizes`, a button's `look`):
+  the rule below about an older ERP applies to them too.
+- «Ir a página» lists each published category and «Ficha de producto» (the
+  page of one that is in stock): the HTML view follows no link, so a page
+  that is not in that list cannot be reached to be edited.
 
 **A link to a category follows the route's rule.** `PublicCategoryPublication`
 allows a category href with `resolvePublishedCategoryRouteValue`, the rule
@@ -1210,6 +1243,31 @@ persist through the editor-wide `Guardar` action.
 - A successful page-block save rebaselines undo history. Therefore
   `Guardar -> Editar -> Descartar` restores the newly saved document, not the
   session's original load.
+
+## What is being changed is seen as it changes (2026-12-10)
+
+- **A slider or a color is written as it goes.** A field bound with
+  `WebsiteAsyncFieldBinding.pageBlock`, or a site-wide one, has a continuous
+  arm: `beginContinuous` keeps the document as it was, `updateContinuous`
+  writes each place the thumb goes through (every 60 ms), `finishContinuous`
+  leaves one step in the history and `cancelContinuous` (Escape, a cancelled
+  pointer) puts back the document, the history and what could be redone. A
+  drag that ends where it began leaves nothing to undo.
+- **A writer used by one of them captures its lease again** after each
+  accepted write (`recaptureAccepted: true`, or a lease per call): a lease is
+  spent by the first write, and the panel may not have been rebuilt by the
+  next one.
+- **The page does not wait for the server to show it.** The editor tells the
+  page the picked block's numbers and letters (`_selectionInfo`), and the page
+  applies what changed to what is on screen (`showNumbers`, `applyLive` in
+  `editor_draft_view.dart`) and again over a drawing that was already on its
+  way. The server's drawing is still the one that stays.
+- **Nothing is offered that would not be seen to change.** The panel's «Letra»
+  (`_Letters`) and the page's toolbar ask the page (`vbDraftLetters`,
+  `roomOf`): a text with no room to go to a side has no alignment, one whose
+  design slants it has no italic, and one drawn bold by its design is let go
+  of it by the same key. A background is not offered where a photo, a video
+  or the slides cover it (`websiteBlockCoversGround`).
 
 ## Failure patterns that must not recur
 

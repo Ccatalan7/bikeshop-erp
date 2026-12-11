@@ -1,651 +1,401 @@
 part of '../website_editor_panel.dart';
 
-/// Controls for editing the site header (special element, not a block)
-class _HeaderBlockControls extends StatefulWidget {
-  final WebsiteEditModeProvider provider;
+/// A part of the whole site (its header, its footer) in the panel: its name
+/// over what it holds.
+class _SitePartPanel extends StatelessWidget {
+  const _SitePartPanel({
+    required this.icon,
+    required this.title,
+    required this.children,
+  });
 
-  const _HeaderBlockControls({super.key, required this.provider});
-
-  @override
-  State<_HeaderBlockControls> createState() => _HeaderBlockControlsState();
-}
-
-class _HeaderBlockControlsState extends State<_HeaderBlockControls> {
-  final _storeNameController = TextEditingController();
-  final _logoUrlController = TextEditingController();
-  final _topBannerController = TextEditingController();
-  final _headerBgColorController = TextEditingController();
-  final _headerMenuSurfaceColorController = TextEditingController();
-  final _headerMenuRailColorController = TextEditingController();
-  final _menuHelpTitleController = TextEditingController();
-  final _menuHelpTextController = TextEditingController();
-  final _menuHelpActionController = TextEditingController();
-  bool _menuHelpShow = true;
-
-  // Header style options
-  String _headerStyle = 'solid';
-  String _headerColorMode = 'auto';
-  bool _navigationUppercase = true;
-  bool _showTopBanner = false;
-  bool _headerShadow = true;
-  bool _loaded = false;
-  bool _hasLocalChanges = false;
-
-  final _headerStyles = {
-    'solid': 'Sólido',
-    'transparent': 'Transparente (sobre la portada)',
-    'sticky': 'Fijo al hacer scroll'
-  };
-  final _headerColorModes = {
-    'auto': 'Automático (recomendado)',
-    'light': 'Claro (texto oscuro)',
-    'dark': 'Oscuro (texto claro)'
-  };
-
-  WebsiteAsyncFieldBinding _headerAsyncBinding(String sourceKey) =>
-      _sitewideAsyncFieldBinding(
-        provider: widget.provider,
-        bucket: WebsiteSitewideDraftBucket.header,
-        sourceKey: sourceKey,
-      );
-
-  @override
-  void initState() {
-    super.initState();
-    // Add listeners to detect changes
-    _storeNameController.addListener(_onFieldChanged);
-    _logoUrlController.addListener(_onFieldChanged);
-    _topBannerController.addListener(_onFieldChanged);
-    _headerBgColorController.addListener(_onFieldChanged);
-    _headerMenuSurfaceColorController.addListener(_onFieldChanged);
-    _headerMenuRailColorController.addListener(_onFieldChanged);
-    _menuHelpTitleController.addListener(_onFieldChanged);
-    _menuHelpTextController.addListener(_onFieldChanged);
-    _menuHelpActionController.addListener(_onFieldChanged);
-  }
-
-  /// Every keystroke stages, not just the first one.
-  ///
-  /// The guard used to be `if (_loaded && !_hasLocalChanges)`, which made
-  /// `_hasLocalChanges` do two jobs: remember that the control is dirty AND
-  /// gate the sync. Once the first character set it true the condition was
-  /// never true again, so the pending value froze at that first character
-  /// while the field kept accepting text — the canvas previewed `E` for a
-  /// banner the operator had finished renaming. `_markChanged` beside it
-  /// already had the right shape: mark once, sync always.
-  void _onFieldChanged() {
-    if (!_loaded) return;
-    _hasLocalChanges = true;
-    _syncPendingSettingsToProvider();
-  }
-
-  void _markChanged() {
-    if (!_hasLocalChanges) {
-      _hasLocalChanges = true;
-    }
-    _syncPendingSettingsToProvider();
-  }
-
-  /// Sync current header settings to provider for saving with main button
-  void _syncPendingSettingsToProvider() {
-    debugPrint(
-        '🔧 [HeaderSettings] Syncing to provider: header_show_top_banner = $_showTopBanner');
-    widget.provider.updateHeaderSettings({
-      'store_name': _storeNameController.text,
-      'logo_url': _logoUrlController.text,
-      'top_banner_text': _topBannerController.text,
-      'header_style': _headerStyle,
-      'header_color_mode': _headerColorMode,
-      'header_navigation_uppercase': _navigationUppercase.toString(),
-      'header_show_top_banner': _showTopBanner.toString(),
-      'header_shadow': _headerShadow.toString(),
-      'header_bg_color': _headerBgColorController.text,
-      'header_menu_surface_color': _headerMenuSurfaceColorController.text,
-      'header_menu_rail_color': _headerMenuRailColorController.text,
-      HeaderMenuHelp.showKey: _menuHelpShow.toString(),
-      HeaderMenuHelp.titleKey: _menuHelpTitleController.text,
-      HeaderMenuHelp.textKey: _menuHelpTextController.text,
-      HeaderMenuHelp.actionKey: _menuHelpActionController.text,
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_loaded) {
-      _loadSettings();
-      _loaded = true;
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _HeaderBlockControls oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.provider, widget.provider)) {
-      _loaded = false;
-      _hasLocalChanges = false;
-      _loadSettings();
-      _loaded = true;
-    }
-  }
-
-  void _loadSettings() {
-    final service = context.read<WebsiteService>();
-    // Reopening the control hydrates PENDING over saved: an unsaved staged
-    // draft must never disagree with the canvas it is previewing.
-    String effective(String key, String defaultValue) =>
-        widget.provider.getEffectiveHeaderSetting(
-          key,
-          service.getSetting(key, defaultValue),
-        );
-
-    _storeNameController.text = effective('store_name', '');
-    _logoUrlController.text = effective('logo_url', '');
-    _topBannerController.text =
-        effective('top_banner_text', 'Envíos a Chile continental');
-    _headerBgColorController.text = effective('header_bg_color', '#FFFFFF');
-    // Blank: the panel takes the theme's background and its column a breath
-    // darker (`HeaderMenuPalette`).
-    _headerMenuSurfaceColorController.text =
-        effective('header_menu_surface_color', '');
-    _headerMenuRailColorController.text =
-        effective('header_menu_rail_color', '');
-    _menuHelpShow = effective(HeaderMenuHelp.showKey, 'true') != 'false';
-    _menuHelpTitleController.text = effective(HeaderMenuHelp.titleKey, '');
-    _menuHelpTextController.text = effective(HeaderMenuHelp.textKey, '');
-    _menuHelpActionController.text = effective(HeaderMenuHelp.actionKey, '');
-
-    _headerStyle = effective('header_style', 'solid');
-    _headerColorMode = effective('header_color_mode', 'auto');
-    _navigationUppercase =
-        effective('header_navigation_uppercase', 'true') == 'true';
-    final rawBannerValue = effective('header_show_top_banner', 'false');
-    _showTopBanner = rawBannerValue == 'true';
-    debugPrint(
-        '🔧 [HeaderSettings] _loadSettings: rawBannerValue="$rawBannerValue" → _showTopBanner=$_showTopBanner');
-    _headerShadow = effective('header_shadow', 'true') == 'true';
-  }
-
-  @override
-  void dispose() {
-    _storeNameController.dispose();
-    _logoUrlController.dispose();
-    _topBannerController.dispose();
-    _headerBgColorController.dispose();
-    _headerMenuSurfaceColorController.dispose();
-    _headerMenuRailColorController.dispose();
-    _menuHelpTitleController.dispose();
-    _menuHelpTextController.dispose();
-    _menuHelpActionController.dispose();
-    super.dispose();
-  }
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with icon and title
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
+                  color: _PanelLook.field(context),
+                  borderRadius: BorderRadius.circular(_PanelLook.radius),
                 ),
-                child:
-                    const Icon(Icons.web_asset, color: Colors.blue, size: 20),
+                child: Icon(icon, color: colors.onSurface, size: 18),
               ),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Encabezado',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Arriba en todas las páginas',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ],
+              Text(
+                title,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 24),
-
-          // Logo section
-          const _SectionHeader('Logo'),
-          const SizedBox(height: 12),
-          _LogoUploader(
-            currentUrl: _logoUrlController.text,
-            asyncBinding: _headerAsyncBinding('logo_url'),
-            onChanged: (url) {
-              _logoUrlController.text = url;
-              setState(() {});
-            },
-          ),
-
           const SizedBox(height: 20),
-
-          // Store name
-          _EditorTextField(
-            label: 'Nombre de la tienda',
-            value: _storeNameController.text,
-            controller: _storeNameController,
-            onChanged: (_) {},
-            hint: 'Mi Tienda',
-          ),
-
-          const SizedBox(height: 16),
-
-          // Top banner text
-          _EditorTextField(
-            label: 'Texto de la franja superior',
-            value: _topBannerController.text,
-            controller: _topBannerController,
-            onChanged: (_) {},
-            hint: 'Envíos gratis en compras sobre \$50.000',
-          ),
-
-          const SizedBox(height: 24),
-
-          // ========== HEADER STYLE SECTION ==========
-          const _SectionHeader('Cómo se ve el encabezado'),
-          const SizedBox(height: 12),
-
-          // Header style dropdown
-          _buildDropdown(
-            label: 'Modo de visualización',
-            value: _headerStyle,
-            items: _headerStyles.keys.toList(),
-            labels: _headerStyles,
-            onChanged: (v) {
-              setState(() => _headerStyle = v!);
-              _markChanged();
-            },
-          ),
-          const SizedBox(height: 12),
-
-          // Color mode dropdown
-          _buildDropdown(
-            label: 'Contraste del contenido',
-            value: _headerColorMode,
-            items: _headerColorModes.keys.toList(),
-            labels: _headerColorModes,
-            onChanged: (v) {
-              setState(() => _headerColorMode = v!);
-              _markChanged();
-            },
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _headerColorMode == 'auto'
-                ? 'El logo, los enlaces y los íconos se adaptan al fondo. Sobre banners se agrega una protección tonal sutil para que ninguna capa los haga desaparecer.'
-                : 'Este modo reemplaza el contraste automático en todo el sitio.',
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Background color
-          _ColorField(
-            label: 'Color de fondo',
-            controller: _headerBgColorController,
-            asyncBinding: _headerAsyncBinding('header_bg_color'),
-          ),
-
-          const SizedBox(height: 20),
-
-          const _SectionHeader('Menú desplegado'),
-          const SizedBox(height: 8),
-          const Text(
-            'El panel que abre un elemento con «Panel ancho»: sus secciones en '
-            'una columna con su ícono, lo que tiene cada una y su foto. En '
-            'blanco, el panel toma el fondo del tema y la columna un tono '
-            'apenas más oscuro.',
-            style: TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _ColorField(
-            label: 'Panel',
-            controller: _headerMenuSurfaceColorController,
-            allowAlpha: false,
-            asyncBinding: _headerAsyncBinding('header_menu_surface_color'),
-          ),
-          _themeColorReset(_headerMenuSurfaceColorController),
-          const SizedBox(height: 12),
-          _ColorField(
-            label: 'Columna de secciones',
-            controller: _headerMenuRailColorController,
-            allowAlpha: false,
-            asyncBinding: _headerAsyncBinding('header_menu_rail_color'),
-          ),
-          _themeColorReset(_headerMenuRailColorController),
-          const SizedBox(height: 16),
-          _buildSwitch(
-            label: 'Ayuda bajo la foto',
-            value: _menuHelpShow,
-            onChanged: (v) {
-              setState(() => _menuHelpShow = v);
-              _markChanged();
-            },
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Para quien no sabe qué pieza calza: abre WhatsApp si la tienda '
-            'tiene número, si no el chat de la tienda. También se ve al pie '
-            'del menú del teléfono.',
-            style: TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-              height: 1.35,
-            ),
-          ),
-          if (_menuHelpShow) ...[
-            const SizedBox(height: 12),
-            _EditorTextField(
-              label: 'Título de la ayuda',
-              value: _menuHelpTitleController.text,
-              controller: _menuHelpTitleController,
-              onChanged: (_) {},
-              hint: HeaderMenuHelp.defaultTitle,
-            ),
-            const SizedBox(height: 12),
-            _EditorTextField(
-              label: 'Texto de la ayuda',
-              value: _menuHelpTextController.text,
-              controller: _menuHelpTextController,
-              onChanged: (_) {},
-              maxLines: 3,
-              hint: HeaderMenuHelp.defaultText,
-            ),
-            const SizedBox(height: 12),
-            _EditorTextField(
-              label: 'Botón de la ayuda',
-              value: _menuHelpActionController.text,
-              controller: _menuHelpActionController,
-              onChanged: (_) {},
-              hint: HeaderMenuHelp.defaultWhatsAppAction,
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          // Toggles
-          _buildSwitch(
-            label: 'Mostrar la franja superior',
-            value: _showTopBanner,
-            onChanged: (v) {
-              debugPrint(
-                  '🔧 [HeaderSettings] Toggling showTopBanner: $_showTopBanner → $v');
-              setState(() {
-                _showTopBanner = v;
-                _hasLocalChanges = true;
-              });
-              // Sync AFTER setState completes with new value
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _syncPendingSettingsToProvider();
-              });
-            },
-          ),
-          const SizedBox(height: 8),
-          _buildSwitch(
-            label: 'Mostrar sombra',
-            value: _headerShadow,
-            onChanged: (v) {
-              setState(() {
-                _headerShadow = v;
-                _hasLocalChanges = true;
-              });
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _syncPendingSettingsToProvider();
-              });
-            },
-          ),
-
-          const SizedBox(height: 24),
-
-          // Navigation records belong to website_navigation, not header settings.
-          const _SectionHeader('Navegación'),
-          const SizedBox(height: 12),
-          _buildSwitch(
-            label: 'Títulos del menú en mayúsculas',
-            value: _navigationUppercase,
-            onChanged: (value) {
-              setState(() {
-                _navigationUppercase = value;
-                _hasLocalChanges = true;
-              });
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _syncPendingSettingsToProvider();
-              });
-            },
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D2D2D),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.menu, color: Colors.white70, size: 17),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'El encabezado y el pie usan el menú del sitio.',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      WebsiteWorkspaceScope.maybeOf(context)?.open(
-                        WebsiteWorkspacePanel.navigation,
-                      );
-                    },
-                    icon: const Icon(Icons.open_in_new, size: 16),
-                    label: const Text('Administrar navegación'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Info text - changes are saved with main button
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 16, color: Colors.blue.shade300),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Los cambios se guardarán al presionar "Guardar" en la barra superior.',
-                    style: TextStyle(fontSize: 12, color: Colors.white70),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ...children,
         ],
       ),
     );
   }
+}
 
-  Widget _buildDropdown({
-    required String label,
-    required String value,
-    required List<String> items,
-    Map<String, String>? labels,
-    required void Function(String?) onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+/// «Medidas» of the header or the footer: the sizes their handles drag on
+/// the page, those of the screen in hand (a phone's and a tablet's are
+/// their own).
+class _SiteMeasuresControl extends StatelessWidget {
+  const _SiteMeasuresControl({required this.provider, required this.part});
+
+  final WebsiteEditModeProvider provider;
+  final WebsiteSitePart part;
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = WebsiteEditorAuthoringViewportScope.effectiveOf(
+          context,
+          fallback: provider.previewViewport,
+        ) !=
+        WebsiteViewport.desktop;
+    return _PanelGroup(
+      title: narrow ? 'Medidas · teléfono y tablet' : 'Medidas',
       children: [
-        Text(label,
-            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 6),
-        MenuAnchor(
-          style: MenuStyle(
-            backgroundColor: WidgetStateProperty.all(const Color(0xFF2D2D2D)),
-            surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
-            padding: WidgetStateProperty.all(EdgeInsets.zero),
-            shape: WidgetStateProperty.all(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-              ),
-            ),
+        for (final field in websiteSiteMeasures(part, narrow: narrow))
+          _SiteMeasure(provider: provider, part: part, field: field),
+      ],
+    );
+  }
+}
+
+class _SiteMeasure extends StatelessWidget {
+  const _SiteMeasure({
+    required this.provider,
+    required this.part,
+    required this.field,
+  });
+
+  final WebsiteEditModeProvider provider;
+  final WebsiteSitePart part;
+  final WebsiteBlockFieldSchema field;
+
+  void _write(double? value) =>
+      WebsiteSiteMeasureBinding.write(provider, part, field, value);
+
+  @override
+  Widget build(BuildContext context) {
+    final own = WebsiteSiteMeasureBinding.read(provider, part, field);
+    return _NumberSlider(
+      key: ValueKey<String>('website-site-measure-${field.key}'),
+      binding: _sitewideAsyncFieldBinding(
+        provider: provider,
+        bucket: switch (part) {
+          WebsiteSitePart.header => WebsiteSitewideDraftBucket.header,
+          WebsiteSitePart.footer => WebsiteSitewideDraftBucket.footer,
+        },
+        sourceKey: field.key,
+      ),
+      label: field.label,
+      value: own ?? (field.defaultValue! as num).toDouble(),
+      min: field.min!.toDouble(),
+      max: field.max!.toDouble(),
+      step: field.step!.toDouble(),
+      figure: (value) => '${value.round()} ${field.measure!.shownUnit}',
+      set: own != null,
+      onChanged: _write,
+      reset: own == null ? null : () => _write(null),
+      resetKey: ValueKey<String>('website-site-measure-${field.key}-reset'),
+    );
+  }
+}
+
+/// A few options of a setting of the site, all in sight, under their name.
+class _SiteOptions extends StatelessWidget {
+  const _SiteOptions({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final List<(String, String)> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _EditorFieldLabel(label: label),
+          const SizedBox(height: 6),
+          VbSegmented<String>(
+            key: ValueKey<String>('website-site-option-$label'),
+            value: value,
+            options: [
+              for (final (option, name) in options)
+                VbSegmentedOption(value: option, label: name),
+            ],
+            onChanged: onChanged,
           ),
-          menuChildren: items.map((item) {
-            final itemLabel = labels?[item] ?? item;
-            return MenuItemButton(
-              onPressed: () => onChanged(item),
-              style: ButtonStyle(
-                backgroundColor: item == value
-                    ? WidgetStateProperty.all(
-                        Colors.white.withValues(alpha: 0.1))
-                    : null,
-                foregroundColor: WidgetStateProperty.all(Colors.white),
-                padding: WidgetStateProperty.all(
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
-              ),
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 120),
-                child: Text(
-                  itemLabel,
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-            );
-          }).toList(),
-          builder: (context, controller, child) {
-            final selectedLabel = labels?[value] ?? value;
-            return InkWell(
-              onTap: () {
-                if (controller.isOpen) {
-                  controller.close();
-                } else {
-                  controller.open();
-                }
-              },
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2D2D2D),
-                  borderRadius: BorderRadius.circular(6),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        selectedLabel,
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 14),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const Icon(Icons.expand_more,
-                        color: Colors.white54, size: 20),
-                  ],
-                ),
-              ),
-            );
-          },
+        ],
+      );
+}
+
+/// Opens what keeps something of the site outside this panel.
+class _SiteLink extends StatelessWidget {
+  const _SiteLink({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(_PanelLook.radius),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: colors.onSurfaceVariant),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: _PanelLook.value(context))),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: colors.onSurfaceVariant,
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// «Encabezado»: the site's header. Each control reads what the draft holds
+/// and writes its own setting; what it shows is what the page draws.
+class _HeaderBlockControls extends StatelessWidget {
+  const _HeaderBlockControls({super.key, required this.provider});
+
+  final WebsiteEditModeProvider provider;
+
+  String _value(BuildContext context, String key, [String fallback = '']) =>
+      provider.getEffectiveHeaderSetting(
+        key,
+        context.read<WebsiteService>().getSetting(key, fallback),
+      );
+
+  bool _on(BuildContext context, String key, {required bool unset}) =>
+      _value(context, key, '$unset') == 'true';
+
+  void _set(String key, String value) =>
+      provider.updateHeaderSettings({key: value});
+
+  /// The logo the header draws while none is chosen here.
+  String _drawnLogo(BuildContext context) {
+    final tenant = context.read<PublicStoreTenantProvider?>();
+    final source = storefrontFirstLogoSource(
+      configuredUrl: '',
+      tenantLogoUrl: tenant?.logoUrl,
+      tenantId: tenant?.tenantId ?? provider.sessionOwnerTenantId,
+    );
+    return source.startsWith('assets/assets/') ? source.substring(7) : source;
+  }
+
+  WebsiteAsyncFieldBinding _binding(String key) => _sitewideAsyncFieldBinding(
+        provider: provider,
+        bucket: WebsiteSitewideDraftBucket.header,
+        sourceKey: key,
+      );
+
+  Widget _text(
+    BuildContext context,
+    String key,
+    String label, {
+    String fallback = '',
+    String? hint,
+    int maxLines = 1,
+  }) =>
+      _EditorTextField(
+        key: ValueKey<String>('website-header-$key'),
+        label: label,
+        value: _value(context, key, fallback),
+        hint: hint,
+        maxLines: maxLines,
+        onChanged: (value) => _set(key, value),
+      );
+
+  Widget _color(
+    BuildContext context,
+    String key,
+    String label, {
+    String fallback = '',
+    bool allowAlpha = false,
+  }) {
+    final value = _value(context, key, fallback);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: WebsiteColorPickerField(
+            label: label,
+            value: value,
+            unsetLabel: 'Del tema',
+            allowAlpha: allowAlpha,
+            showInlineOpacity: false,
+            asyncBinding: _binding(key),
+            onChanged: (value) => _set(key, value),
+          ),
+        ),
+        if (value.isNotEmpty && value != fallback)
+          IconButton(
+            tooltip: 'Volver al tema',
+            onPressed: () => _set(key, fallback),
+            icon: const Icon(Icons.restart_alt_rounded, size: 18),
+          ),
       ],
     );
   }
 
-  /// «Usar el del tema»: blanks a menu color so the theme decides it.
-  Widget _themeColorReset(TextEditingController controller) =>
-      ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          if (controller.text.trim().isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Text(
-                'Del tema',
-                style: TextStyle(color: Colors.white54, fontSize: 11),
-              ),
-            );
-          }
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => setState(() => controller.text = ''),
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF20C5C1),
-                visualDensity: VisualDensity.compact,
-              ),
-              child: const Text('Usar el del tema'),
-            ),
-          );
-        },
-      );
-
-  Widget _buildSwitch({
-    required String label,
-    required bool value,
-    required void Function(bool) onChanged,
-  }) {
-    return Row(
+  @override
+  Widget build(BuildContext context) {
+    final banner = _on(context, 'header_show_top_banner', unset: false);
+    final help = _on(context, HeaderMenuHelp.showKey, unset: true);
+    return _SitePartPanel(
+      icon: Icons.web_asset_rounded,
+      title: 'Encabezado',
       children: [
-        Expanded(
-          child: Text(label,
-              style: const TextStyle(color: Colors.white70, fontSize: 13)),
+        _PanelGroup(
+          title: 'Logo',
+          children: [
+            _LogoUploader(
+              currentUrl: _value(context, 'logo_url'),
+              drawn: _drawnLogo(context),
+              ground: tryParseWebsiteEditorColor(
+                _value(context, 'header_bg_color', '#FFFFFF'),
+              ),
+              asyncBinding: _binding('logo_url'),
+              onChanged: (url) => _set('logo_url', url),
+            ),
+            _text(context, 'store_name', 'Nombre de la tienda'),
+          ],
         ),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-          // ON state: bright teal color (highlighted)
-          activeThumbColor: Colors.white,
-          activeTrackColor: websiteEditorAccent(context),
-          // OFF state: dim/dark (muted)
-          inactiveThumbColor: Colors.grey.shade400,
-          inactiveTrackColor: Colors.grey.shade700,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        _SiteMeasuresControl(provider: provider, part: WebsiteSitePart.header),
+        _PanelGroup(
+          title: 'Aspecto',
+          children: [
+            _SiteOptions(
+              label: 'Al bajar la página',
+              value: _value(context, 'header_style', 'sticky'),
+              options: const [
+                ('sticky', 'Fijo'),
+                ('transparent', 'Se va'),
+                ('solid', 'Sólido'),
+              ],
+              onChanged: (value) => _set('header_style', value),
+            ),
+            const SizedBox(height: 4),
+            _SiteOptions(
+              label: 'Letras',
+              value: _value(context, 'header_color_mode', 'auto'),
+              options: const [
+                ('auto', 'Automáticas'),
+                ('light', 'Oscuras'),
+                ('dark', 'Claras'),
+              ],
+              onChanged: (value) => _set('header_color_mode', value),
+            ),
+            const SizedBox(height: 4),
+            _color(
+              context,
+              'header_bg_color',
+              'Fondo',
+              fallback: '#FFFFFF',
+              allowAlpha: true,
+            ),
+            _EditorToggle(
+              label: 'Sombra',
+              value: _on(context, 'header_shadow', unset: false),
+              onChanged: (on) => _set('header_shadow', '$on'),
+            ),
+            _EditorToggle(
+              label: 'Menú en mayúsculas',
+              value: _on(context, 'header_navigation_uppercase', unset: true),
+              onChanged: (on) => _set('header_navigation_uppercase', '$on'),
+            ),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Franja de aviso',
+          children: [
+            _EditorToggle(
+              label: 'Franja sobre el encabezado',
+              value: banner,
+              onChanged: (on) => _set('header_show_top_banner', '$on'),
+            ),
+            if (banner) _text(context, 'top_banner_text', 'Texto'),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Menú desplegado',
+          children: [
+            _color(context, 'header_menu_surface_color', 'Panel'),
+            _color(context, 'header_menu_rail_color', 'Columna de secciones'),
+            _EditorToggle(
+              label: 'Ayuda bajo la foto',
+              value: help,
+              onChanged: (on) => _set(HeaderMenuHelp.showKey, '$on'),
+            ),
+            if (help) ...[
+              _text(
+                context,
+                HeaderMenuHelp.titleKey,
+                'Título de la ayuda',
+                hint: HeaderMenuHelp.defaultTitle,
+              ),
+              _text(
+                context,
+                HeaderMenuHelp.textKey,
+                'Texto de la ayuda',
+                hint: HeaderMenuHelp.defaultText,
+                maxLines: 3,
+              ),
+              _text(
+                context,
+                HeaderMenuHelp.actionKey,
+                'Botón de la ayuda',
+                hint: HeaderMenuHelp.defaultWhatsAppAction,
+              ),
+            ],
+          ],
+        ),
+        _PanelGroup(
+          title: 'Enlaces',
+          last: true,
+          children: [
+            _SiteLink(
+              icon: Icons.menu_rounded,
+              label: 'Menú del sitio',
+              onTap: () => WebsiteWorkspaceScope.maybeOf(context)?.open(
+                WebsiteWorkspacePanel.navigation,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -700,23 +450,6 @@ class _FooterBlockControls extends StatefulWidget {
 }
 
 class _FooterBlockControlsState extends State<_FooterBlockControls> {
-  final _taglineController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _whatsappController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _facebookController = TextEditingController();
-  final _instagramController = TextEditingController();
-  final _twitterController = TextEditingController();
-  final _youtubeController = TextEditingController();
-  final _tiktokController = TextEditingController();
-  bool _loaded = false;
-
-  bool _hasLocalChanges = false;
-
-  /// «Mostrar los medios de pago»: the footer names them unless turned off.
-  bool _showPaymentMethods = true;
-
   String? _selectedFooterSectionId;
 
   // Inline editor state (Edit happens inside the panel, not a modal)
@@ -881,92 +614,10 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     return links;
   }
 
-  Widget _buildCollapsibleSection({
-    required String title,
-    required Widget child,
-    bool initiallyExpanded = false,
-  }) {
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: ExpansionTile(
-          initiallyExpanded: initiallyExpanded,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          iconColor: Colors.white70,
-          collapsedIconColor: Colors.white54,
-          title: Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          children: [child],
-        ),
-      ),
-    );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _taglineController.addListener(_onFieldChanged);
-    _emailController.addListener(_onFieldChanged);
-    _phoneController.addListener(_onFieldChanged);
-    _whatsappController.addListener(_onFieldChanged);
-    _addressController.addListener(_onFieldChanged);
-    _facebookController.addListener(_onFieldChanged);
-    _instagramController.addListener(_onFieldChanged);
-    _twitterController.addListener(_onFieldChanged);
-    _youtubeController.addListener(_onFieldChanged);
-    _tiktokController.addListener(_onFieldChanged);
-  }
-
-  void _onFieldChanged() {
-    if (!_loaded) return;
-    if (!_hasLocalChanges) _hasLocalChanges = true;
-    _syncPendingSettingsToProvider();
-  }
-
-  void _syncPendingSettingsToProvider() {
-    widget.provider.updateFooterSettings({
-      'store_tagline': _taglineController.text,
-      'contact_email': _emailController.text,
-      'contact_phone': _phoneController.text,
-      'whatsapp': _whatsappController.text,
-      'contact_address': _addressController.text,
-      // Align with public store keys
-      'facebook': _facebookController.text,
-      'instagram': _instagramController.text,
-      'twitter': _twitterController.text,
-      'youtube': _youtubeController.text,
-      'tiktok': _tiktokController.text,
-      kFooterPaymentMethodsSettingKey: _showPaymentMethods ? 'true' : 'false',
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_loaded) {
-      _loadSettings();
-      _loaded = true;
-    }
-  }
-
   @override
   void didUpdateWidget(covariant _FooterBlockControls oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.provider, widget.provider)) {
-      _loaded = false;
-      _hasLocalChanges = false;
       _editingFooterNavId = null;
       _isSavingInlineNav = false;
       _selectedFooterSectionId = null;
@@ -974,71 +625,47 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
       _hoveringSectionIndex = null;
       _draggingLinkId = null;
       _hoveringLinkIndex = null;
-      _loadSettings();
-      _loaded = true;
+      _readPendingOrders();
     }
   }
 
-  void _loadSettings() {
-    final service = context.read<WebsiteService>();
-    _taglineController.text = widget.provider.getEffectiveFooterSetting(
-      'store_tagline',
-      service.getSetting('store_tagline', ''),
-    );
-    _emailController.text = widget.provider.getEffectiveFooterSetting(
-      'contact_email',
-      service.getSetting('contact_email', ''),
-    );
-    _phoneController.text = widget.provider.getEffectiveFooterSetting(
-      'contact_phone',
-      service.getSetting('contact_phone', ''),
-    );
-    _whatsappController.text = widget.provider.getEffectiveFooterSetting(
-      'whatsapp',
-      service.getSetting('whatsapp', ''),
-    );
-    _addressController.text = widget.provider.getEffectiveFooterSetting(
-      'contact_address',
-      service.getSetting('contact_address', ''),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _readPendingOrders();
+  }
 
-    // Backward compatible: prefer new keys used by store, fallback to legacy *_handle.
-    _facebookController.text = widget.provider.getEffectiveFooterSetting(
-      'facebook',
-      service.getSetting('facebook', service.getSetting('facebook_handle', '')),
-    );
-    _instagramController.text = widget.provider.getEffectiveFooterSetting(
-      'instagram',
-      service.getSetting(
-          'instagram', service.getSetting('instagram_handle', '')),
-    );
-    _twitterController.text = widget.provider.getEffectiveFooterSetting(
-      'twitter',
-      service.getSetting('twitter', service.getSetting('twitter_handle', '')),
-    );
-    _youtubeController.text = widget.provider.getEffectiveFooterSetting(
-      'youtube',
-      service.getSetting('youtube', service.getSetting('youtube_handle', '')),
-    );
-    _tiktokController.text = widget.provider.getEffectiveFooterSetting(
-      'tiktok',
-      service.getSetting('tiktok', service.getSetting('tiktok_handle', '')),
-    );
-    _showPaymentMethods = footerShowsPaymentMethods(
-      widget.provider.getEffectiveFooterSetting(
-        kFooterPaymentMethodsSettingKey,
-        service.getSetting(kFooterPaymentMethodsSettingKey, 'true'),
-      ),
-    );
+  void _readPendingOrders() {
     _footerSectionOrderOverride = widget.provider.pendingFooterSectionOrder;
     _footerLinkOrderOverrideBySection
       ..clear()
       ..addAll(widget.provider.pendingFooterLinkOrder);
   }
 
+  String _value(String key, [String fallback = '']) =>
+      widget.provider.getEffectiveFooterSetting(
+        key,
+        context.read<WebsiteService>().getSetting(key, fallback),
+      );
+
+  Widget _text(String key, String label, {String? hint, int maxLines = 1}) =>
+      _EditorTextField(
+        key: ValueKey<String>('website-footer-$key'),
+        label: label,
+        // The networks were kept under `<red>_handle` before.
+        value: _value(
+          key,
+          context.read<WebsiteService>().getSetting('${key}_handle', ''),
+        ),
+        hint: hint,
+        maxLines: maxLines,
+        onChanged: (value) =>
+            widget.provider.updateFooterSettings({key: value}),
+      );
+
   Future<void> _addFooterSection() async {
     await _showFooterNavDialog(
-      title: 'Nueva sección',
+      title: 'Nueva columna',
       initialIsSection: true,
     );
   }
@@ -1079,6 +706,16 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     });
   }
 
+  /// What the menu calls a link to [href].
+  static NavLinkType _navigationTypeOf(String href) =>
+      switch (WebsiteLinkKind.of(href)) {
+        WebsiteLinkKind.address
+            when !href.startsWith('/') && !href.startsWith('#') =>
+          NavLinkType.external,
+        WebsiteLinkKind.section when href.startsWith('#') => NavLinkType.anchor,
+        _ => NavLinkType.page,
+      };
+
   bool _isEditingNav(WebsiteNavigation nav) => _editingFooterNavId == nav.id;
 
   bool _isInlineEditingSection(WebsiteNavigation nav) {
@@ -1098,20 +735,6 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
         .map((p) => (p.id, p.label))
         .toList();
 
-    String linkTypeValue(NavLinkType type) => switch (type) {
-          NavLinkType.page => 'page',
-          NavLinkType.external => 'external',
-          NavLinkType.anchor => 'anchor',
-          _ => 'page',
-        };
-
-    NavLinkType parseLinkTypeValue(String value) => switch (value) {
-          'page' => NavLinkType.page,
-          'external' => NavLinkType.external,
-          'anchor' => NavLinkType.anchor,
-          _ => NavLinkType.page,
-        };
-
     String? validate() {
       if (_inlineNavLabelController.text.trim().isEmpty) {
         return 'El texto es requerido.';
@@ -1126,15 +749,15 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
 
     final errorText = validate();
 
-    final title = isSection ? 'Editar sección' : 'Editar enlace';
+    final title = isSection ? 'Columna' : 'Enlace';
+    final colors = Theme.of(context).colorScheme;
 
     return Container(
-      margin: const EdgeInsets.only(top: 10, bottom: 10),
+      margin: const EdgeInsets.only(top: 4, bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white10),
+        color: _PanelLook.field(context),
+        borderRadius: BorderRadius.circular(_PanelLook.radius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1144,18 +767,17 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: _PanelLook.value(context)
+                      .copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
-              TextButton(
+              IconButton(
+                tooltip: 'Cerrar',
                 onPressed: _cancelInlineFooterNavEdit,
-                child: const Text(
-                  'Cerrar',
-                  style: TextStyle(color: Colors.white60),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -1176,54 +798,23 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
           if (!isSection) ...[
             const SizedBox(height: 12),
             _EditorDropdown(
-              label: 'Sección (opcional)',
+              label: 'Columna',
               value: _inlineNavParentId ?? '',
-              options: <(String, String)>[
-                ('', 'Sin sección'),
-                ...visibleParents,
-              ],
-              onChanged: (v) => setState(() {
-                _inlineNavParentId = v.isEmpty ? null : v;
-              }),
-            ),
-            const SizedBox(height: 12),
-            _EditorDropdown(
-              label: 'Tipo',
-              value: linkTypeValue(_inlineNavLinkType),
-              options: const <(String, String)>[
-                ('page', 'Página'),
-                ('external', 'URL externa'),
-                ('anchor', 'Ancla (#)'),
-              ],
-              onChanged: (v) => setState(() {
-                _inlineNavLinkType = parseLinkTypeValue(v);
-                // Reset new tab toggle when leaving external.
-                if (_inlineNavLinkType != NavLinkType.external) {
-                  _inlineNavOpenInNewTab = false;
-                }
-              }),
+              options: visibleParents,
+              onChanged: (v) => setState(() => _inlineNavParentId = v),
             ),
             const SizedBox(height: 12),
             WebsiteLinkValueEditor(
               label: 'Destino',
               value: _inlineNavLinkValueController.text,
-              dense: true,
-              darkStyle: true,
-              allowInternal: _inlineNavLinkType == NavLinkType.page,
-              allowExternal: _inlineNavLinkType == NavLinkType.external,
-              allowAnchor: _inlineNavLinkType == NavLinkType.anchor,
-              helpText: switch (_inlineNavLinkType) {
-                NavLinkType.page =>
-                  'Elige una página o ruta del sitio (recomendado).',
-                NavLinkType.external => 'Pega un enlace externo (https://...)',
-                NavLinkType.anchor =>
-                  'Usa un ancla como #seccion (misma página).',
-                _ => null,
-              },
-              onChanged: (v) {
+              sitewide: true,
+              onChanged: (v) => setState(() {
                 _inlineNavLinkValueController.text = v;
-                setState(() {});
-              },
+                _inlineNavLinkType = _navigationTypeOf(v);
+                if (_inlineNavLinkType != NavLinkType.external) {
+                  _inlineNavOpenInNewTab = false;
+                }
+              }),
             ),
             if (_inlineNavLinkType == NavLinkType.external) ...[
               const SizedBox(height: 10),
@@ -1233,15 +824,6 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                 onChanged: (v) => setState(() => _inlineNavOpenInNewTab = v),
               ),
             ],
-          ] else ...[
-            const SizedBox(height: 12),
-            Text(
-              'Las secciones son títulos (columnas). No tienen destino.',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.55),
-                fontSize: 12,
-              ),
-            ),
           ],
 
           const SizedBox(height: 12),
@@ -1267,10 +849,7 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
             const SizedBox(height: 10),
             Text(
               errorText,
-              style: const TextStyle(
-                color: Colors.redAccent,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: colors.error, fontSize: 12),
             ),
           ],
 
@@ -1278,20 +857,15 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: TextButton(
                   onPressed:
                       _isSavingInlineNav ? null : _cancelInlineFooterNavEdit,
-                  style: OutlinedButton.styleFrom(
-                    side:
-                        BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                    foregroundColor: Colors.white70,
-                  ),
                   child: const Text('Cancelar'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: ElevatedButton(
+                child: FilledButton(
                   onPressed: (errorText != null || _isSavingInlineNav)
                       ? null
                       : () {
@@ -1330,34 +904,13 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                           editProvider.updateFooterNavItem(updated);
 
                           if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text(
-                                  'Cambio aplicado. Presiona Guardar para publicarlo.',
-                                ),
-                                backgroundColor: websiteEditorAccent(context),
-                              ),
-                            );
                             setState(() {
                               _isSavingInlineNav = false;
                               _editingFooterNavId = null;
                             });
                           }
                         },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: websiteEditorAccent(context),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: _isSavingInlineNav
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Aplicar'),
+                  child: const Text('Aplicar'),
                 ),
               ),
             ],
@@ -1417,22 +970,18 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.drag_handle,
-              color: Colors.white54,
-              size: 18,
+            Icon(
+              Icons.drag_indicator_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              size: 16,
             ),
             const SizedBox(width: 6),
             Text(
               section.label,
-              style: TextStyle(
-                color: section.isVisible ? Colors.white : Colors.orange,
-                fontSize: 12,
+              style: _PanelLook.value(context).copyWith(
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
-            const SizedBox(width: 4),
-            const Icon(Icons.more_vert, color: Colors.white70, size: 18),
           ],
         ),
       ),
@@ -1446,36 +995,31 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     required double width,
   }) {
     return Material(
-      color: const Color(0xFF2D2D2D),
+      color: WebsiteEditorInspectorTheme.raised,
       elevation: 6,
       borderRadius: BorderRadius.circular(8),
-      shadowColor: Colors.black54,
+      shadowColor: Theme.of(context).colorScheme.shadow,
       child: Container(
         width: width,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF2D2D2D),
+          color: WebsiteEditorInspectorTheme.raised,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.drag_handle,
-              color: Colors.white54,
-              size: 18,
+            Icon(
+              Icons.drag_indicator_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              size: 16,
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                link.label,
-                style: TextStyle(
-                  color: link.isVisible ? Colors.white70 : Colors.orange,
-                  fontSize: 13,
-                ),
-              ),
+              child: Text(link.label, style: _PanelLook.value(context)),
             ),
-            const Icon(Icons.more_vert, color: Colors.white70, size: 18),
           ],
         ),
       ),
@@ -1493,6 +1037,7 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
   }) {
     final isDropTarget = _hoveringLinkIndex == index && _draggingLinkId != null;
     final isEditing = _isEditingNav(link);
+    final colors = Theme.of(context).colorScheme;
 
     return DragTarget<String>(
       key: ValueKey('footer_link_target_$index'),
@@ -1550,21 +1095,14 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
       },
       builder: (context, candidateData, rejectedData) {
         return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.only(left: 4),
           decoration: BoxDecoration(
             color: isDropTarget
-                ? Colors.white.withValues(alpha: 0.12)
-                : (isEditing
-                    ? websiteEditorAccent(context).withValues(alpha: 0.10)
-                    : const Color(0xFF2D2D2D)),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isDropTarget
-                  ? Colors.white24
-                  : (isEditing ? websiteEditorAccent(context) : Colors.white10),
-              width: isEditing ? 1.5 : 1,
-            ),
+                ? colors.onSurface.withValues(alpha: 0.12)
+                : isEditing
+                    ? _PanelLook.field(context)
+                    : null,
+            borderRadius: BorderRadius.circular(_PanelLook.radius),
           ),
           child: Row(
             children: [
@@ -1593,27 +1131,35 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                   });
                 },
                 feedback: _buildFooterLinkRowContent(link, width: width),
-                childWhenDragging: const Icon(
-                  Icons.drag_handle,
-                  color: Colors.white24,
-                  size: 18,
+                childWhenDragging: Icon(
+                  Icons.drag_indicator_rounded,
+                  color: colors.onSurfaceVariant.withValues(alpha: .4),
+                  size: 16,
                 ),
-                child: const MouseRegion(
+                child: MouseRegion(
                   cursor: SystemMouseCursors.grab,
                   child: Icon(
-                    Icons.drag_handle,
-                    color: Colors.white54,
-                    size: 18,
+                    Icons.drag_indicator_rounded,
+                    color: colors.onSurfaceVariant,
+                    size: 16,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  link.label,
-                  style: TextStyle(
-                    color: link.isVisible ? Colors.white70 : Colors.orange,
-                    fontSize: 13,
+                child: InkWell(
+                  onTap: () => _beginInlineFooterNavEdit(link),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text(
+                      link.label,
+                      style: _PanelLook.value(context).copyWith(
+                        color: link.isVisible ? null : colors.onSurfaceVariant,
+                        decoration:
+                            link.isVisible ? null : TextDecoration.lineThrough,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1639,97 +1185,83 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     required int totalCount,
     required List<String> orderedIds,
   }) {
-    final isEditing = _isEditingNav(section);
+    final colors = Theme.of(context).colorScheme;
+    // The chosen column raised on the well, as the bar's device.
     final bg = isSelected
-        ? websiteEditorAccent(context).withValues(alpha: 0.18)
-        : Colors.white.withValues(alpha: 0.06);
+        ? colors.onSurface.withValues(alpha: 0.12)
+        : Colors.transparent;
 
-    final effectiveBg = isDropTarget
-        ? Colors.white.withValues(alpha: 0.10)
-        : (isEditing
-            ? websiteEditorAccent(context).withValues(alpha: 0.12)
-            : bg);
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isEditing ? websiteEditorAccent(context) : Colors.transparent,
-          width: 1.5,
-        ),
-      ),
-      child: Material(
-        color: effectiveBg,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() {
-            _selectedFooterSectionId = section.id;
-          }),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle-only drag. Feedback uses non-recursive content builder.
-                Draggable<String>(
-                  data: section.id,
-                  dragAnchorStrategy: pointerDragAnchorStrategy,
-                  onDragStarted: () {
-                    final arm = _captureFooterDragArm(itemId: section.id);
-                    setState(() {
-                      _sectionDragArm = arm;
-                      _draggingSectionId = arm == null ? null : section.id;
-                    });
-                  },
-                  // Note: Don't clear state in onDragEnd - it races with
-                  // onAcceptWithDetails. Let onAcceptWithDetails handle
-                  // successful drops, onDraggableCanceled handles failures.
-                  onDraggableCanceled: (_, __) {
-                    _cancelFooterDragArm(_sectionDragArm);
-                    setState(() {
-                      _sectionDragArm = null;
-                      _draggingSectionId = null;
-                      _hoveringSectionIndex = null;
-                    });
-                  },
-                  feedback: _buildFooterSectionTabContent(
-                    section,
-                    isSelected: isSelected,
-                    backgroundColor: bg,
-                  ),
-                  childWhenDragging: const Icon(
-                    Icons.drag_handle,
-                    color: Colors.white24,
-                    size: 18,
-                  ),
-                  child: const MouseRegion(
-                    cursor: SystemMouseCursors.grab,
-                    child: Icon(
-                      Icons.drag_handle,
-                      color: Colors.white54,
-                      size: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  section.label,
-                  style: TextStyle(
-                    color: section.isVisible ? Colors.white : Colors.orange,
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                _buildFooterItemActionsMenu(
+    return Material(
+      color: isDropTarget ? colors.onSurface.withValues(alpha: 0.18) : bg,
+      borderRadius: BorderRadius.circular(_PanelLook.radius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(_PanelLook.radius),
+        onTap: () => setState(() {
+          _selectedFooterSectionId = section.id;
+        }),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Handle-only drag. Feedback uses non-recursive content builder.
+              Draggable<String>(
+                data: section.id,
+                dragAnchorStrategy: pointerDragAnchorStrategy,
+                onDragStarted: () {
+                  final arm = _captureFooterDragArm(itemId: section.id);
+                  setState(() {
+                    _sectionDragArm = arm;
+                    _draggingSectionId = arm == null ? null : section.id;
+                  });
+                },
+                // Note: Don't clear state in onDragEnd - it races with
+                // onAcceptWithDetails. Let onAcceptWithDetails handle
+                // successful drops, onDraggableCanceled handles failures.
+                onDraggableCanceled: (_, __) {
+                  _cancelFooterDragArm(_sectionDragArm);
+                  setState(() {
+                    _sectionDragArm = null;
+                    _draggingSectionId = null;
+                    _hoveringSectionIndex = null;
+                  });
+                },
+                feedback: _buildFooterSectionTabContent(
                   section,
-                  itemIndex: index,
-                  totalCount: totalCount,
-                  orderedIds: orderedIds,
+                  isSelected: isSelected,
+                  backgroundColor: bg,
                 ),
-              ],
-            ),
+                childWhenDragging: Icon(
+                  Icons.drag_indicator_rounded,
+                  color: colors.onSurfaceVariant.withValues(alpha: .4),
+                  size: 16,
+                ),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: Icon(
+                    Icons.drag_indicator_rounded,
+                    color: colors.onSurfaceVariant,
+                    size: 16,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                section.label,
+                style: _PanelLook.value(context).copyWith(
+                  color: section.isVisible ? null : colors.onSurfaceVariant,
+                  decoration:
+                      section.isVisible ? null : TextDecoration.lineThrough,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+              _buildFooterItemActionsMenu(
+                section,
+                itemIndex: index,
+                totalCount: totalCount,
+                orderedIds: orderedIds,
+              ),
+            ],
           ),
         ),
       ),
@@ -1745,8 +1277,12 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
   }) {
     return PopupMenuButton<String>(
       tooltip: 'Opciones',
-      color: const Color(0xFF2D2D2D),
-      icon: const Icon(Icons.more_vert, color: Colors.white70, size: 18),
+      color: WebsiteEditorInspectorTheme.raised,
+      icon: Icon(
+        Icons.more_horiz_rounded,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        size: 18,
+      ),
       onSelected: (value) async {
         switch (value) {
           case 'move_prev':
@@ -1807,7 +1343,6 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                 value: isSection ? 'move_prev' : 'move_up',
                 child: Text(
                   isSection ? 'Mover a la izquierda' : 'Mover arriba',
-                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             if (canMoveNext)
@@ -1815,7 +1350,6 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                 value: isSection ? 'move_next' : 'move_down',
                 child: Text(
                   isSection ? 'Mover a la derecha' : 'Mover abajo',
-                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             const PopupMenuDivider(),
@@ -1823,24 +1357,23 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
           if (isSection)
             const PopupMenuItem(
               value: 'add_link',
-              child:
-                  Text('Agregar enlace', style: TextStyle(color: Colors.white)),
+              child: Text('Agregar enlace'),
             ),
           PopupMenuItem(
             value: 'toggle_visible',
-            child: Text(
-              nav.isVisible ? 'Ocultar' : 'Mostrar',
-              style: const TextStyle(color: Colors.white),
-            ),
+            child: Text(nav.isVisible ? 'Ocultar' : 'Mostrar'),
           ),
           const PopupMenuItem(
             value: 'edit',
-            child: Text('Editar', style: TextStyle(color: Colors.white)),
+            child: Text('Editar'),
           ),
           const PopupMenuDivider(),
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'delete',
-            child: Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
+            child: Text(
+              'Eliminar',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ];
       },
@@ -1867,32 +1400,13 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
       },
     );
     if (intent == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF2D2D2D),
-        title: const Text('Eliminar', style: TextStyle(color: Colors.white)),
-        content: Text(
-          '¿Eliminar "${nav.label}"?${nav.hasChildren ? "\n\nEsto también eliminará sus enlaces hijos." : ""}',
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child:
-                const Text('Cancelar', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmInWebsiteEditor(
+      context,
+      title: '¿Eliminar «${nav.label}»?',
+      detail: nav.hasChildren ? 'Con los enlaces que tiene dentro.' : null,
+      action: 'Eliminar',
     );
-
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (!confirmed || !mounted) return;
 
     final liveWebsiteService = context.read<WebsiteService>();
     final liveProvider = widget.provider;
@@ -1926,7 +1440,7 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     final linkValueController =
         TextEditingController(text: existing?.linkValue ?? '');
 
-    var isSection = initialIsSection;
+    final isSection = initialIsSection;
     var isVisible = existing?.isVisible ?? true;
     var showOnDesktop = existing?.showOnDesktop ?? true;
     var showOnMobile = existing?.showOnMobile ?? true;
@@ -1952,281 +1466,39 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     final footerParents = widget.provider.getEffectiveFooterNavigation(
       service.footerNavigation,
     );
+    if (!isSection) parentId ??= footerParents.firstOrNull?.id;
 
-    await showDialog<void>(
-      context: context,
+    await showWebsiteEditorDialog<void>(
+      context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
-            final effectiveIsSection = isSection;
-
-            String linkTypeValue(NavLinkType type) => switch (type) {
-                  NavLinkType.page => 'page',
-                  NavLinkType.external => 'external',
-                  NavLinkType.anchor => 'anchor',
-                  _ => 'page',
-                };
-
-            NavLinkType parseLinkTypeValue(String value) => switch (value) {
-                  'page' => NavLinkType.page,
-                  'external' => NavLinkType.external,
-                  'anchor' => NavLinkType.anchor,
-                  _ => NavLinkType.page,
-                };
-
-            return AlertDialog(
-              backgroundColor: const Color(0xFF2D2D2D),
-              title: Text(title, style: const TextStyle(color: Colors.white)),
-              content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Form(
-                  key: formKey,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Texto
-                        FormField<String>(
-                          initialValue: labelController.text,
-                          validator: (v) {
-                            final value = (v ?? '').trim();
-                            if (value.isEmpty) return 'Requerido';
-                            return null;
-                          },
-                          builder: (state) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _EditorTextField(
-                                  label: 'Texto',
-                                  value: labelController.text,
-                                  controller: labelController,
-                                  onChanged: (v) {
-                                    state.didChange(v);
-                                    setState(() {});
-                                  },
-                                  hint: effectiveIsSection
-                                      ? 'Ej: Legal, Ayuda, Empresa'
-                                      : 'Ej: Términos y condiciones',
-                                ),
-                                if (state.hasError) ...[
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    state.errorText ?? '',
-                                    style: const TextStyle(
-                                      color: Colors.redAccent,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Sección (opcional)
-                        _EditorDropdown(
-                          label: 'Sección (opcional)',
-                          value: parentId ?? '',
-                          options: <(String, String)>[
-                            ('', 'Sin sección'),
-                            ...footerParents.map((p) => (p.id, p.label)),
-                          ],
-                          onChanged: (v) => setState(() {
-                            parentId = v.isEmpty ? null : v;
-                          }),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Es sección (título)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.1)),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Es sección (título)',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      'Una sección es un encabezado con enlaces dentro.',
-                                      style: TextStyle(
-                                        color: Colors.white54,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Switch(
-                                value: isSection,
-                                onChanged: (v) => setState(() {
-                                  isSection = v;
-                                  if (isSection) {
-                                    linkType = NavLinkType.action;
-                                    linkValueController.text = '';
-                                  }
-                                }),
-                                activeThumbColor: Colors.white,
-                                activeTrackColor: websiteEditorAccent(context),
-                                inactiveThumbColor: Colors.grey.shade400,
-                                inactiveTrackColor: Colors.grey.shade700,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        if (!effectiveIsSection) ...[
-                          const SizedBox(height: 12),
-
-                          // Tipo
-                          _EditorDropdown(
-                            label: 'Tipo',
-                            value: linkTypeValue(linkType),
-                            options: const <(String, String)>[
-                              ('page', 'Página'),
-                              ('external', 'URL externa'),
-                              ('anchor', 'Ancla (#)'),
-                            ],
-                            onChanged: (v) => setState(() {
-                              linkType = parseLinkTypeValue(v);
-                            }),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Destino
-                          FormField<String>(
-                            initialValue: linkValueController.text,
-                            validator: (v) {
-                              final value = (v ?? '').trim();
-                              if (value.isEmpty) return 'Requerido';
-                              return null;
-                            },
-                            builder: (state) {
-                              final help = switch (linkType) {
-                                NavLinkType.page =>
-                                  'Elige una página o ruta del sitio (recomendado).',
-                                NavLinkType.external =>
-                                  'Pega un enlace externo (https://...)',
-                                NavLinkType.anchor =>
-                                  'Usa un ancla como #seccion (misma página).',
-                                _ => null,
-                              };
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  WebsiteLinkValueEditor(
-                                    label: 'Destino',
-                                    value: linkValueController.text,
-                                    helpText: help,
-                                    dense: true,
-                                    darkStyle: true,
-                                    allowInternal: linkType == NavLinkType.page,
-                                    allowExternal:
-                                        linkType == NavLinkType.external,
-                                    allowAnchor: linkType == NavLinkType.anchor,
-                                    onChanged: (v) {
-                                      linkValueController.text = v;
-                                      state.didChange(v);
-                                      setState(() {});
-                                    },
-                                  ),
-                                  if (state.hasError) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      state.errorText ?? '',
-                                      style: const TextStyle(
-                                        color: Colors.redAccent,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
-                          ),
-                          if (linkType == NavLinkType.external) ...[
-                            const SizedBox(height: 10),
-                            _EditorToggle(
-                              label: 'Abrir en nueva pestaña',
-                              value: openInNewTab,
-                              onChanged: (v) =>
-                                  setState(() => openInNewTab = v),
-                            ),
-                          ],
-                        ],
-
-                        const SizedBox(height: 12),
-                        _EditorToggle(
-                          label: 'Visible',
-                          value: isVisible,
-                          onChanged: (v) => setState(() => isVisible = v),
-                        ),
-                        const SizedBox(height: 8),
-                        _EditorToggle(
-                          label: 'Mostrar en escritorio',
-                          value: showOnDesktop,
-                          onChanged: (v) => setState(() => showOnDesktop = v),
-                        ),
-                        const SizedBox(height: 8),
-                        _EditorToggle(
-                          label: 'Mostrar en móvil',
-                          value: showOnMobile,
-                          onChanged: (v) => setState(() => showOnMobile = v),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            return WebsiteEditorDialog(
+              title: title,
+              width: 440,
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar',
-                      style: TextStyle(color: Colors.white60)),
+                  child: const Text('Cancelar'),
                 ),
-                ElevatedButton(
+                FilledButton(
                   onPressed: () async {
                     if (!formKey.currentState!.validate()) return;
 
-                    final normalizedLinkValue = effectiveIsSection
-                        ? ''
-                        : linkValueController.text.trim();
+                    final normalizedLinkValue =
+                        isSection ? '' : linkValueController.text.trim();
 
                     final nav = WebsiteNavigation(
                       id: existing?.id ?? '',
                       tenantId: existing?.tenantId ?? '',
                       menuLocation: MenuLocation.footer,
                       label: labelController.text.trim(),
-                      linkType:
-                          effectiveIsSection ? NavLinkType.action : linkType,
+                      linkType: isSection ? NavLinkType.action : linkType,
                       linkValue: normalizedLinkValue,
-                      openInNewTab: (!effectiveIsSection &&
-                              linkType == NavLinkType.external)
-                          ? openInNewTab
-                          : false,
+                      openInNewTab:
+                          (!isSection && linkType == NavLinkType.external)
+                              ? openInNewTab
+                              : false,
                       parentId: parentId,
                       orderIndex: existing?.orderIndex ?? 0,
                       isVisible: isVisible,
@@ -2256,11 +1528,138 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
                       return;
                     }
                   },
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: websiteEditorAccent(context)),
                   child: Text(existing != null ? 'Aplicar' : 'Agregar'),
                 ),
               ],
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Texto
+                    FormField<String>(
+                      initialValue: labelController.text,
+                      validator: (v) {
+                        final value = (v ?? '').trim();
+                        if (value.isEmpty) return 'Requerido';
+                        return null;
+                      },
+                      builder: (state) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _EditorTextField(
+                              label: 'Texto',
+                              value: labelController.text,
+                              controller: labelController,
+                              onChanged: (v) {
+                                state.didChange(v);
+                                setState(() {});
+                              },
+                              hint: isSection
+                                  ? 'Ej: Legal, Ayuda, Empresa'
+                                  : 'Ej: Términos y condiciones',
+                            ),
+                            if (state.hasError) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                state.errorText ?? '',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (!isSection && footerParents.isNotEmpty)
+                      _EditorDropdown(
+                        label: 'Columna',
+                        value: parentId ?? '',
+                        options: [
+                          for (final column in footerParents)
+                            (column.id, column.label),
+                        ],
+                        onChanged: (v) => setState(() => parentId = v),
+                      ),
+
+                    if (!isSection) ...[
+                      const SizedBox(height: 12),
+
+                      // Destino
+                      FormField<String>(
+                        initialValue: linkValueController.text,
+                        validator: (v) {
+                          final value = (v ?? '').trim();
+                          if (value.isEmpty) return 'Requerido';
+                          return null;
+                        },
+                        builder: (state) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              WebsiteLinkValueEditor(
+                                label: 'Destino',
+                                value: linkValueController.text,
+                                sitewide: true,
+                                onChanged: (v) {
+                                  linkValueController.text = v;
+                                  state.didChange(v);
+                                  setState(() {
+                                    linkType = _navigationTypeOf(v);
+                                  });
+                                },
+                              ),
+                              if (state.hasError) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  state.errorText ?? '',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                      if (linkType == NavLinkType.external) ...[
+                        const SizedBox(height: 10),
+                        _EditorToggle(
+                          label: 'Abrir en nueva pestaña',
+                          value: openInNewTab,
+                          onChanged: (v) => setState(() => openInNewTab = v),
+                        ),
+                      ],
+                    ],
+
+                    const SizedBox(height: 12),
+                    _EditorToggle(
+                      label: 'Visible',
+                      value: isVisible,
+                      onChanged: (v) => setState(() => isVisible = v),
+                    ),
+                    const SizedBox(height: 8),
+                    _EditorToggle(
+                      label: 'Mostrar en escritorio',
+                      value: showOnDesktop,
+                      onChanged: (v) => setState(() => showOnDesktop = v),
+                    ),
+                    const SizedBox(height: 8),
+                    _EditorToggle(
+                      label: 'Mostrar en móvil',
+                      value: showOnMobile,
+                      onChanged: (v) => setState(() => showOnMobile = v),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
         );
@@ -2272,16 +1671,6 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
 
   @override
   void dispose() {
-    _taglineController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    _whatsappController.dispose();
-    _addressController.dispose();
-    _facebookController.dispose();
-    _instagramController.dispose();
-    _twitterController.dispose();
-    _youtubeController.dispose();
-    _tiktokController.dispose();
     _inlineNavLabelController.dispose();
     _inlineNavLinkValueController.dispose();
     super.dispose();
@@ -2292,517 +1681,301 @@ class _FooterBlockControlsState extends State<_FooterBlockControls> {
     final websiteService = context.watch<WebsiteService>();
     final footerNavItems = websiteService.footerNavigation;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header with icon and title
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.web_asset_off,
-                    color: Colors.green, size: 20),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pie de página',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Abajo en todas las páginas',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    return _SitePartPanel(
+      icon: Icons.call_to_action_outlined,
+      title: 'Pie de página',
+      children: [
+        _SiteMeasuresControl(
+          provider: widget.provider,
+          part: WebsiteSitePart.footer,
+        ),
+        _PanelGroup(
+          title: 'Columnas y enlaces',
+          children: [
+            if (footerNavItems.isEmpty)
+              Text('Sin enlaces propios', style: _PanelLook.label(context))
+            else
+              Builder(
+                builder: (context) {
+                  final sections = _getDisplayedFooterSections(websiteService);
 
-          const SizedBox(height: 24),
+                  final effectiveSelectedId = (_selectedFooterSectionId !=
+                              null &&
+                          sections.any((s) => s.id == _selectedFooterSectionId))
+                      ? _selectedFooterSectionId!
+                      : sections.first.id;
 
-          _buildCollapsibleSection(
-            title: 'Marca',
-            initiallyExpanded: false,
-            child: Column(
-              children: [
-                _EditorTextField(
-                  label: 'Eslogan / Tagline',
-                  value: _taglineController.text,
-                  controller: _taglineController,
-                  onChanged: (_) {},
-                  hint: 'Todo lo que necesitas para tu bicicleta',
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          _buildCollapsibleSection(
-            title: 'Contacto',
-            initiallyExpanded: false,
-            child: Column(
-              children: [
-                _EditorTextField(
-                  label: 'Email',
-                  value: _emailController.text,
-                  controller: _emailController,
-                  onChanged: (_) {},
-                  hint: 'contacto@mitienda.cl',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'Teléfono',
-                  value: _phoneController.text,
-                  controller: _phoneController,
-                  onChanged: (_) {},
-                  hint: '+56 2 1234 5678',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'Dirección',
-                  value: _addressController.text,
-                  controller: _addressController,
-                  onChanged: (_) {},
-                  hint: 'Av. Principal 123, Santiago',
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          _buildCollapsibleSection(
-            title: 'Redes sociales',
-            initiallyExpanded: false,
-            child: Column(
-              children: [
-                _EditorTextField(
-                  label: 'Facebook',
-                  value: _facebookController.text,
-                  controller: _facebookController,
-                  onChanged: (_) {},
-                  hint: 'mitienda',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'Instagram',
-                  value: _instagramController.text,
-                  controller: _instagramController,
-                  onChanged: (_) {},
-                  hint: '@mitienda',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'Twitter/X',
-                  value: _twitterController.text,
-                  controller: _twitterController,
-                  onChanged: (_) {},
-                  hint: '@mitienda',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'YouTube',
-                  value: _youtubeController.text,
-                  controller: _youtubeController,
-                  onChanged: (_) {},
-                  hint: 'mitienda',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'WhatsApp',
-                  value: _whatsappController.text,
-                  controller: _whatsappController,
-                  onChanged: (_) {},
-                  hint: '+56912345678',
-                ),
-                const SizedBox(height: 12),
-                _EditorTextField(
-                  label: 'TikTok',
-                  value: _tiktokController.text,
-                  controller: _tiktokController,
-                  onChanged: (_) {},
-                  hint: '@mitienda',
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          _buildCollapsibleSection(
-            title: 'Medios de pago',
-            initiallyExpanded: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _EditorToggle(
-                  label: 'Mostrar los medios de pago',
-                  value: _showPaymentMethods,
-                  onChanged: (value) {
-                    setState(() {
-                      _showPaymentMethods = value;
-                      _hasLocalChanges = true;
+                  if (effectiveSelectedId != _selectedFooterSectionId) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      setState(() {
+                        _selectedFooterSectionId = effectiveSelectedId;
+                      });
                     });
-                    _syncPendingSettingsToProvider();
-                  },
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Los logos de los medios con que la tienda cobra, sobre la '
-                  'línea del pie. Apagado, el pie no los nombra; la ficha del '
-                  'producto y el pago no cambian.',
-                  style: TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
+                  }
 
-          const SizedBox(height: 12),
+                  final selectedSection = sections.firstWhere(
+                    (s) => s.id == effectiveSelectedId,
+                    orElse: () => sections.first,
+                  );
 
-          _buildCollapsibleSection(
-            title: 'Enlaces del pie de página',
-            initiallyExpanded: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Cada sección es una columna del pie con su título. Se guarda con los menús del sitio y se ve al momento en la página.',
-                  style: TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _AddItemButton(
-                        label: 'Agregar sección',
-                        onPressed: _addFooterSection,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _AddItemButton(
-                        label: 'Agregar enlace',
-                        onPressed: () =>
-                            _addFooterLink(parentId: _selectedFooterSectionId),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (footerNavItems.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white10),
-                    ),
-                    child: const Text(
-                      'El pie todavía no tiene enlaces propios: muestra los de por defecto.\n\nAgrega una sección o un enlace para empezar.',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  )
-                else
-                  Builder(
-                    builder: (context) {
-                      final sections =
-                          _getDisplayedFooterSections(websiteService);
+                  final links = _getDisplayedFooterLinks(selectedSection);
 
-                      final effectiveSelectedId = (_selectedFooterSectionId !=
-                                  null &&
-                              sections
-                                  .any((s) => s.id == _selectedFooterSectionId))
-                          ? _selectedFooterSectionId!
-                          : sections.first.id;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // "Tabs" (sections) as a horizontal reorderable strip
+                      SizedBox(
+                        height: 40,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: List.generate(sections.length, (index) {
+                              final section = sections[index];
+                              final isSelected =
+                                  section.id == effectiveSelectedId;
 
-                      if (effectiveSelectedId != _selectedFooterSectionId) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (!mounted) return;
-                          setState(() {
-                            _selectedFooterSectionId = effectiveSelectedId;
-                          });
-                        });
-                      }
+                              final orderedSectionIds =
+                                  sections.map((s) => s.id).toList();
 
-                      final selectedSection = sections.firstWhere(
-                        (s) => s.id == effectiveSelectedId,
-                        orElse: () => sections.first,
-                      );
-
-                      final links = _getDisplayedFooterLinks(selectedSection);
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // "Tabs" (sections) as a horizontal reorderable strip
-                          SizedBox(
-                            height: 40,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children:
-                                    List.generate(sections.length, (index) {
-                                  final section = sections[index];
-                                  final isSelected =
-                                      section.id == effectiveSelectedId;
-
-                                  final orderedSectionIds =
-                                      sections.map((s) => s.id).toList();
-
-                                  return DragTarget<String>(
-                                    onWillAcceptWithDetails: (details) {
-                                      return details.data != section.id;
-                                    },
-                                    onMove: (details) {
-                                      if (details.data != section.id &&
-                                          _hoveringSectionIndex != index) {
-                                        setState(() {
-                                          _hoveringSectionIndex = index;
-                                        });
-                                      }
-                                    },
-                                    onLeave: (_) {
-                                      // Don't clear immediately to avoid flicker
-                                    },
-                                    onAcceptWithDetails: (details) {
-                                      // Get base order from service
-                                      var orderedSections =
-                                          List<WebsiteNavigation>.from(
-                                              websiteService.footerNavigation)
-                                            ..sort((a, b) => a.orderIndex
-                                                .compareTo(b.orderIndex));
-                                      orderedSections = _applyIdOrder(
-                                        orderedSections,
-                                        _footerSectionOrderOverride,
-                                      );
-
-                                      // Apply the visual reorder from drag state
-                                      if (_draggingSectionId != null &&
-                                          _hoveringSectionIndex != null) {
-                                        final draggedIndex =
-                                            orderedSections.indexWhere((s) =>
-                                                s.id == _draggingSectionId);
-                                        if (draggedIndex >= 0 &&
-                                            draggedIndex !=
-                                                _hoveringSectionIndex) {
-                                          final item = orderedSections
-                                              .removeAt(draggedIndex);
-                                          final insertAt =
-                                              _hoveringSectionIndex!.clamp(
-                                                  0, orderedSections.length);
-                                          orderedSections.insert(
-                                              insertAt, item);
-                                        }
-                                      }
-
-                                      final currentOrder = orderedSections
-                                          .map((s) => s.id)
-                                          .toList();
-                                      final dragArm = _sectionDragArm;
-                                      _commitFooterDragOrder(
-                                        dragArm,
-                                        currentOrder,
-                                      );
-                                      setState(() {
-                                        _sectionDragArm = null;
-                                        _draggingSectionId = null;
-                                        _hoveringSectionIndex = null;
-                                      });
-                                    },
-                                    builder:
-                                        (context, candidateData, rejectedData) {
-                                      final isDropTarget =
-                                          candidateData.isNotEmpty;
-                                      return Container(
-                                        margin: const EdgeInsets.only(right: 8),
-                                        child: ConstrainedBox(
-                                          constraints:
-                                              const BoxConstraints.tightFor(
-                                                  height: 40),
-                                          child: _buildFooterSectionTab(
-                                            section,
-                                            isSelected: isSelected,
-                                            isDropTarget: isDropTarget,
-                                            index: index,
-                                            totalCount: sections.length,
-                                            orderedIds: orderedSectionIds,
-                                          ),
-                                        ),
-                                      );
-                                    },
+                              return DragTarget<String>(
+                                onWillAcceptWithDetails: (details) {
+                                  return details.data != section.id;
+                                },
+                                onMove: (details) {
+                                  if (details.data != section.id &&
+                                      _hoveringSectionIndex != index) {
+                                    setState(() {
+                                      _hoveringSectionIndex = index;
+                                    });
+                                  }
+                                },
+                                onLeave: (_) {
+                                  // Don't clear immediately to avoid flicker
+                                },
+                                onAcceptWithDetails: (details) {
+                                  // Get base order from service
+                                  var orderedSections =
+                                      List<WebsiteNavigation>.from(
+                                          websiteService.footerNavigation)
+                                        ..sort((a, b) => a.orderIndex
+                                            .compareTo(b.orderIndex));
+                                  orderedSections = _applyIdOrder(
+                                    orderedSections,
+                                    _footerSectionOrderOverride,
                                   );
-                                }),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
 
-                          // Selected section header + quick add
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2D2D2D),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white10),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(6),
-                                      onTap: () => _beginInlineFooterNavEdit(
-                                          selectedSection),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 6, horizontal: 6),
-                                        child: Text(
-                                          selectedSection.label,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
+                                  // Apply the visual reorder from drag state
+                                  if (_draggingSectionId != null &&
+                                      _hoveringSectionIndex != null) {
+                                    final draggedIndex =
+                                        orderedSections.indexWhere(
+                                            (s) => s.id == _draggingSectionId);
+                                    if (draggedIndex >= 0 &&
+                                        draggedIndex != _hoveringSectionIndex) {
+                                      final item = orderedSections
+                                          .removeAt(draggedIndex);
+                                      final insertAt = _hoveringSectionIndex!
+                                          .clamp(0, orderedSections.length);
+                                      orderedSections.insert(insertAt, item);
+                                    }
+                                  }
+
+                                  final currentOrder =
+                                      orderedSections.map((s) => s.id).toList();
+                                  final dragArm = _sectionDragArm;
+                                  _commitFooterDragOrder(
+                                    dragArm,
+                                    currentOrder,
+                                  );
+                                  setState(() {
+                                    _sectionDragArm = null;
+                                    _draggingSectionId = null;
+                                    _hoveringSectionIndex = null;
+                                  });
+                                },
+                                builder:
+                                    (context, candidateData, rejectedData) {
+                                  final isDropTarget = candidateData.isNotEmpty;
+                                  return Container(
+                                    margin: const EdgeInsets.only(right: 8),
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                              height: 40),
+                                      child: _buildFooterSectionTab(
+                                        section,
+                                        isSelected: isSelected,
+                                        isDropTarget: isDropTarget,
+                                        index: index,
+                                        totalCount: sections.length,
+                                        orderedIds: orderedSectionIds,
                                       ),
                                     ),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.add,
-                                      color: Colors.white70),
-                                  tooltip: 'Agregar enlace',
-                                  onPressed: () => _addFooterLink(
-                                      parentId: selectedSection.id),
-                                ),
-                              ],
-                            ),
+                                  );
+                                },
+                              );
+                            }),
                           ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
 
-                          // Inline editor for the selected section (when editing a section)
-                          if (_isEditingNav(selectedSection))
-                            _buildInlineFooterNavEditor(
-                              selectedSection,
-                              footerParents: sections,
-                            ),
+                      // Inline editor for the selected section (when editing a section)
+                      if (_isEditingNav(selectedSection))
+                        _buildInlineFooterNavEditor(
+                          selectedSection,
+                          footerParents: sections,
+                        ),
 
-                          const SizedBox(height: 10),
+                      const SizedBox(height: 4),
 
-                          if (links.isEmpty)
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.white10),
-                              ),
-                              child: const Text(
-                                'Esta sección no tiene enlaces todavía.',
-                                style: TextStyle(
-                                    color: Colors.white70, fontSize: 12),
-                              ),
-                            )
-                          else
-                            ConstraintLayoutBuilder(
-                              builder: (context, constraints) {
-                                final listWidth = constraints.maxWidth;
+                      if (links.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'Sin enlaces',
+                            style: _PanelLook.label(context),
+                          ),
+                        )
+                      else
+                        ConstraintLayoutBuilder(
+                          builder: (context, constraints) {
+                            final listWidth = constraints.maxWidth;
+                            return Column(
+                              children: List.generate(links.length, (index) {
+                                final link = links[index];
+                                final orderedLinkIds =
+                                    links.map((l) => l.id).toList();
                                 return Column(
-                                  children:
-                                      List.generate(links.length, (index) {
-                                    final link = links[index];
-                                    final orderedLinkIds =
-                                        links.map((l) => l.id).toList();
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        _buildFooterLinkRow(
-                                          link,
-                                          index: index,
-                                          parentSection: selectedSection,
-                                          totalCount: links.length,
-                                          orderedIds: orderedLinkIds,
-                                          width: listWidth,
-                                        ),
-                                        if (_isEditingNav(link))
-                                          _buildInlineFooterNavEditor(
-                                            link,
-                                            footerParents: sections,
-                                          ),
-                                      ],
-                                    );
-                                  }),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildFooterLinkRow(
+                                      link,
+                                      index: index,
+                                      parentSection: selectedSection,
+                                      totalCount: links.length,
+                                      orderedIds: orderedLinkIds,
+                                      width: listWidth,
+                                    ),
+                                    if (_isEditingNav(link))
+                                      _buildInlineFooterNavEditor(
+                                        link,
+                                        footerParents: sections,
+                                      ),
+                                  ],
                                 );
-                              },
-                            ),
-                        ],
-                      );
-                    },
+                              }),
+                            );
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: _AddItemButton(
+                    label: 'Enlace',
+                    onPressed: () =>
+                        _addFooterLink(parentId: _selectedFooterSectionId),
                   ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _AddItemButton(
+                    label: 'Columna',
+                    onPressed: _addFooterSection,
+                  ),
+                ),
               ],
             ),
-          ),
-
-          const SizedBox(height: 24),
-        ],
-      ),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Textos',
+          children: [
+            _text('store_description', 'Bajo el logo', maxLines: 3),
+            _text('contact_address', 'Dirección'),
+            _text('contact_phone', 'Teléfono'),
+            _text('contact_email', 'Correo'),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Redes',
+          children: [
+            _text('whatsapp', 'WhatsApp', hint: '+56912345678'),
+            _text('instagram', 'Instagram', hint: '@vinabike'),
+            _text('facebook', 'Facebook', hint: 'vinabike'),
+            _text('tiktok', 'TikTok', hint: '@vinabike'),
+            _text('youtube', 'YouTube', hint: 'vinabike'),
+            _text('twitter', 'X', hint: '@vinabike'),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Pagos',
+          last: true,
+          children: [
+            _EditorToggle(
+              label: 'Mostrar los medios de pago',
+              value: footerShowsPaymentMethods(
+                _value(kFooterPaymentMethodsSettingKey, 'true'),
+              ),
+              onChanged: (on) => widget.provider.updateFooterSettings({
+                kFooterPaymentMethodsSettingKey: '$on',
+              }),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 class _AddItemButton extends StatelessWidget {
   final String label;
-  final VoidCallback onPressed;
+  final IconData icon;
+  final VoidCallback? onPressed;
 
   const _AddItemButton({
+    super.key,
     required this.label,
     required this.onPressed,
+    this.icon = Icons.add_rounded,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: websiteEditorAccent(context).withValues(alpha: 0.5),
-            style: BorderStyle.solid,
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: _PanelLook.field(context),
+      borderRadius: BorderRadius.circular(_PanelLook.radius),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(_PanelLook.radius),
+        child: Container(
+          constraints: BoxConstraints(
+            minHeight: VbDensity.resolve(context).isTouch ? 48 : 40,
           ),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add, color: websiteEditorAccent(context), size: 18),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: websiteEditorAccent(context), fontSize: 13),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: colors.onSurface, size: 17),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _PanelLook.value(context)
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

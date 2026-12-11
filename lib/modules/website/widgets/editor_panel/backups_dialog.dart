@@ -319,7 +319,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -342,29 +342,15 @@ class _BackupsDialogState extends State<_BackupsDialog> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Volver a esta versión?'),
-        content: Text(
-          'Las páginas, la marca y los ajustes quedan como en '
-          '«${backup.name}» (${_versionDate(backup.createdAt)}). Antes se '
-          'guarda sola una versión de cómo están ahora, para poder deshacerlo.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Volver a esta'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmInWebsiteEditor(
+      context,
+      title: '¿Volver a esta versión?',
+      detail: '${_versionName(backup)} · ${_versionDate(backup.createdAt)}\n'
+          'Lo de ahora queda guardado como otra versión.',
+      action: 'Volver a esta',
+      destructive: false,
     );
-
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     try {
       scope.authority.ensureCurrent();
@@ -396,7 +382,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
         setState(() => _isRestoring = false);
@@ -414,32 +400,13 @@ class _BackupsDialogState extends State<_BackupsDialog> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Borrar esta versión?'),
-        content: Text(
-          '«${backup.name}» (${_versionDate(backup.createdAt)}) deja de '
-          'estar en la lista. El sitio no cambia.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              foregroundColor: Theme.of(ctx).colorScheme.onError,
-            ),
-            child: const Text('Borrar'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmInWebsiteEditor(
+      context,
+      title: '¿Borrar esta versión?',
+      detail: '${_versionName(backup)} · ${_versionDate(backup.createdAt)}',
+      action: 'Borrar',
     );
-
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     setState(() => _isDeleting = true);
     try {
@@ -468,7 +435,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -480,129 +447,65 @@ class _BackupsDialogState extends State<_BackupsDialog> {
   @override
   Widget build(BuildContext context) {
     final busy = _isCreating || _isRestoring || _isDeleting;
-    // The editor's own graphite surface, so it reads as part of the editor
-    // in light and in dark.
-    return Theme(
-      data: WebsiteEditorInspectorTheme.resolveFrom(context),
-      child: Builder(
-        builder: (context) {
-          final theme = Theme.of(context);
-          final scheme = theme.colorScheme;
-          return Dialog(
-            key: const ValueKey('website-versions-dialog'),
-            backgroundColor: scheme.surface,
-            insetPadding: const EdgeInsets.all(16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: scheme.outlineVariant),
+    return WebsiteEditorDialog(
+      key: const ValueKey('website-versions-dialog'),
+      title: 'Versiones guardadas',
+      height: 620,
+      closable: !busy,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              WebsiteEditorDialog.margin,
+              4,
+              WebsiteEditorDialog.margin,
+              10,
             ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: 560,
-                maxWidth: 560,
-                maxHeight: 640,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Versiones guardadas',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Cada «Guardar» deja una; quedan las últimas '
-                                '30. Las que guardas con nombre no se borran '
-                                'solas.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Cerrar',
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: busy ? null : () => Navigator.pop(context),
-                        ),
-                      ],
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _nameController,
+                    enabled: !busy,
+                    style: _PanelLook.value(context),
+                    decoration: _PanelLook.input(
+                      context,
+                      hint: 'Guardar la de ahora con un nombre',
                     ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _createBackup(),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _nameController,
-                            enabled: !busy,
-                            decoration: const InputDecoration(
-                              isDense: true,
-                              hintText: 'Nombre (ej.: antes del rediseño)',
-                              border: OutlineInputBorder(),
-                            ),
-                            onSubmitted: (_) => _createBackup(),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton.icon(
-                          onPressed: busy ? null : _createBackup,
-                          icon: _isCreating
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.bookmark_add_outlined,
-                                  size: 18),
-                          label: const Text('Guardar con nombre'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Divider(height: 1, color: scheme.outlineVariant),
-                  Flexible(child: _buildVersionList(theme, busy)),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: busy || _nameController.text.trim().isEmpty
+                      ? null
+                      : _createBackup,
+                  child: Text(_isCreating ? 'Guardando' : 'Guardar'),
+                ),
+              ],
             ),
-          );
-        },
+          ),
+          Expanded(child: _buildVersionList(busy)),
+        ],
       ),
     );
   }
 
-  Widget _buildVersionList(ThemeData theme, bool busy) {
-    final scheme = theme.colorScheme;
+  Widget _buildVersionList(bool busy) {
+    final colors = Theme.of(context).colorScheme;
     if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'No se pudieron leer las versiones.',
-              style: TextStyle(color: scheme.error),
+              'No se pudieron leer las versiones',
+              style: _PanelLook.value(context),
             ),
             TextButton(
               onPressed: _loadBackups,
@@ -613,13 +516,8 @@ class _BackupsDialogState extends State<_BackupsDialog> {
       );
     }
     if (_backups.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          'Todavía no hay versiones: la primera queda al próximo «Guardar».',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: scheme.onSurfaceVariant),
-        ),
+      return Center(
+        child: Text('Sin versiones', style: _PanelLook.label(context)),
       );
     }
     // By day, newest first: «Hoy», «Ayer», then the date.
@@ -631,32 +529,26 @@ class _BackupsDialogState extends State<_BackupsDialog> {
         day = label;
         rows.add(
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-            child: Text(
-              label.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 4),
+            child: Text(label, style: _PanelLook.label(context)),
           ),
         );
       }
       rows.add(
-        _BackupListItem(
+        _VersionRow(
           backup: backup,
+          busy: busy,
           onRestore: () => _restoreBackup(backup),
           onDelete: () => _deleteBackup(backup),
-          isRestoring: _isRestoring,
-          isBusy: busy,
         ),
       );
     }
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 12),
-      children: rows,
+    return ColoredBox(
+      color: colors.surface,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+        children: rows,
+      ),
     );
   }
 }
@@ -680,97 +572,105 @@ String _versionDate(DateTime createdAt) =>
     '${_versionDay(createdAt).toLowerCase()}, '
     '${DateFormat('HH:mm').format(createdAt.toLocal())}';
 
-class _BackupListItem extends StatelessWidget {
-  final WebsiteBackup backup;
-  final VoidCallback onRestore;
-  final VoidCallback onDelete;
-  final bool isRestoring;
-  final bool isBusy;
+/// What a version is called: the page a «Guardar» was done on («Al guardar ·
+/// /inicio» is «Inicio»), or the name it was given.
+String _versionName(WebsiteBackup backup) {
+  const automatic = 'Al guardar · /';
+  if (!backup.name.startsWith(automatic)) return backup.name;
+  final page = backup.name
+      .substring(automatic.length)
+      .replaceAll('-', ' ')
+      .replaceAll('/', ' / ');
+  return page.isEmpty
+      ? 'Inicio'
+      : '${page[0].toUpperCase()}${page.substring(1)}';
+}
 
-  const _BackupListItem({
+/// A version: when it was saved, what it is called and, under the pointer,
+/// going back to it or taking it out.
+class _VersionRow extends StatelessWidget {
+  const _VersionRow({
     required this.backup,
+    required this.busy,
     required this.onRestore,
     required this.onDelete,
-    required this.isRestoring,
-    required this.isBusy,
   });
+
+  final WebsiteBackup backup;
+  final bool busy;
+  final VoidCallback onRestore;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final description = backup.description?.trim() ?? '';
+    final colors = Theme.of(context).colorScheme;
+    final detail =
+        (backup.description?.trim() ?? '').replaceFirst(RegExp(r'\.$'), '');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: Row(
         children: [
           SizedBox(
-            width: 48,
+            width: 46,
             child: Text(
               DateFormat('HH:mm').format(backup.createdAt.toLocal()),
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: _PanelLook.value(context).copyWith(
+                color: colors.onSurfaceVariant,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        backup.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (!backup.isAutoBackup) ...[
+                        Icon(
+                          Icons.bookmark_rounded,
+                          size: 13,
+                          color: websiteEditorAccent(context),
+                          semanticLabel: 'Con nombre',
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          _versionName(backup),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _PanelLook.value(context).copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    if (!backup.isAutoBackup) ...[
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.bookmark_rounded,
-                        size: 14,
-                        color: scheme.primary,
-                        semanticLabel: 'Con nombre',
-                      ),
                     ],
-                  ],
-                ),
-                if (description.isNotEmpty)
-                  Text(
-                    description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
                   ),
-              ],
+                  if (detail.isNotEmpty)
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _PanelLook.label(context).copyWith(fontSize: 11.5),
+                    ),
+                ],
+              ),
             ),
           ),
+          const SizedBox(width: 8),
           TextButton(
-            onPressed: isBusy ? null : onRestore,
-            child: isRestoring
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Tooltip(
-                    message: 'Restaurar',
-                    child: Text('Volver a esta'),
-                  ),
+            style: TextButton.styleFrom(foregroundColor: colors.onSurface),
+            onPressed: busy ? null : onRestore,
+            child: const Text('Volver a esta'),
           ),
           IconButton(
             tooltip: 'Borrar',
-            icon: const Icon(Icons.delete_outline_rounded, size: 18),
-            color: scheme.onSurfaceVariant,
-            onPressed: isBusy ? null : onDelete,
+            icon: const Icon(Icons.delete_outline_rounded, size: 17),
+            color: colors.onSurfaceVariant,
+            onPressed: busy ? null : onDelete,
           ),
         ],
       ),

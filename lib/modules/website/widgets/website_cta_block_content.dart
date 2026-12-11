@@ -75,21 +75,26 @@ class WebsiteCtaBlockContent extends StatelessWidget {
       primary: primaryColor,
       accent: accentColor,
     );
-    final colors = WebsiteSectionColors.of(
-      context,
-      tone: WebsiteSectionTone.dark,
-      primary: primaryColor,
-      accent: accentColor,
-    );
     final image = websiteSectionText(data, const [
       'backgroundImage',
       'imageUrl',
     ]).trim();
+    // On a background of the operator's, words that read there.
+    final colors = WebsiteSectionColors.of(
+      context,
+      tone: image.isEmpty
+          ? WebsiteSectionTone.dark.under(data)
+          : WebsiteSectionTone.dark,
+      primary: primaryColor,
+      accent: accentColor,
+    );
     final blockHeight = _positive(data['blockHeight']);
     final opacity = (_finite(data['overlayOpacity']) ?? 0.8).clamp(0.0, 1.0);
     final veil =
         _parseColor(data['overlayColor']) ?? websiteSectionColor(tones.deeper);
-    final backdrop = websiteSectionColor(tones.deep);
+    final backdrop = surfaceStyle.hasAuthoredBackground && image.isEmpty
+        ? Colors.transparent
+        : websiteSectionColor(tones.deep);
     final fallback = ColoredBox(key: backgroundKey, color: backdrop);
     final background = websiteSectionMedia(
       context,
@@ -170,6 +175,8 @@ class WebsiteCtaBlockContent extends StatelessWidget {
   ) {
     final phone = band == WebsiteSectionWidth.phone;
     final desktop = band == WebsiteSectionWidth.desktop;
+    // White on the dark tone, whatever the site's.
+    final ink = colors.palette.isDark ? Colors.white : colors.ink;
     final title = websiteSectionText(data, const ['title']);
     final subtitle = websiteSectionText(data, const [
       'subtitle',
@@ -244,7 +251,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
               },
               height: 1,
               fontWeight: FontWeight.w500,
-              color: Colors.white,
+              color: ink,
             ),
             formatting: _formatting(data['titleFormatting']),
             formattingKeys: const <String>['titleFormatting'],
@@ -272,7 +279,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
                     fontFamily: bodyFont,
                     fontSize: phone ? 17 : 19,
                     height: 1.5,
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: ink.withValues(alpha: 0.8),
                   ),
                   formatting: _formatting(
                     data['subtitleFormatting'] ?? data['descriptionFormatting'],
@@ -320,7 +327,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
               ('Dirección', siteContact.address.trim()),
           ];
     if (contacts.isEmpty) return main;
-    final rule = BorderSide(color: Colors.white.withValues(alpha: 0.24));
+    final rule = BorderSide(color: ink.withValues(alpha: 0.24));
     if (phone) {
       final lines = [
         contacts
@@ -347,7 +354,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
                 fontFamily: bodyFont,
                 fontSize: 15,
                 height: 1.6,
-                color: Colors.white.withValues(alpha: 0.8),
+                color: ink.withValues(alpha: 0.8),
               ),
             ),
           ),
@@ -366,7 +373,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
                 height: 1.4,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 12 * 0.16,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: ink.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(height: 6),
@@ -376,7 +383,7 @@ class WebsiteCtaBlockContent extends StatelessWidget {
                 fontFamily: bodyFont,
                 fontSize: 18,
                 height: 1.4,
-                color: Colors.white,
+                color: ink,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

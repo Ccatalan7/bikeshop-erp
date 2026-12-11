@@ -206,7 +206,7 @@ void main() {
   }
 
   /// Picks a family the way an operator does with 24 of them: search first,
-  /// then tap. The list is lazy and capped at 60% of the height, so a row
+  /// then tap. The list is lazy and leaves the page in sight, so a tile
   /// further down is simply not built until it is filtered in.
   Future<void> chooseBlock(
     WidgetTester tester,
@@ -500,10 +500,9 @@ void main() {
       expect(provider.selectedBlockId, selectionBefore);
     });
 
-    testWidgets('una familia inerte no puede elegirse y explica por qué',
+    testWidgets('lo que el sitio pone en toda página no se le agrega a una',
         (tester) async {
       useViewport(tester, width: 390);
-      final calls = <(String, int?)>[];
       final provider = WebsiteEditModeProvider()
         ..enterEditMode(pageBlocks, const <String, dynamic>{})
         ..selectBlock('b-hero');
@@ -513,7 +512,7 @@ void main() {
           composition: compositionOf(pageBlocks),
           editorWidth: 390,
           provider: provider,
-          onAddBlock: (type, {atIndex}) => calls.add((type, atIndex)),
+          onAddBlock: (type, {atIndex}) {},
         ),
       );
 
@@ -523,19 +522,10 @@ void main() {
         'footer',
       );
       await tester.pump();
-
-      final footerRow = find
-          .byKey(WebsiteBlockCatalogSheet.rowKeyFor(WebsiteBlockType.footer));
-      expect(footerRow, findsOneWidget);
-      expect(tester.widget<InkWell>(footerRow).onTap, isNull);
       expect(
-        find.textContaining('pie de página', findRichText: true),
-        findsWidgets,
+        find.byKey(WebsiteBlockCatalogSheet.rowKeyFor(WebsiteBlockType.footer)),
+        findsNothing,
       );
-
-      await tester.tap(footerRow, warnIfMissed: false);
-      await settle(tester);
-      expect(calls, isEmpty);
     });
 
     testWidgets('buscar filtra y el vacío se nombra', (tester) async {
@@ -563,79 +553,8 @@ void main() {
       expect(find.byKey(WebsiteBlockCatalogSheet.emptyKey), findsOneWidget);
     });
 
-    testWidgets('E-02: el target real mide 48 aunque la píldora pinte 36',
+    testWidgets('los bloques van por lo que hacen, y buscar deja los que son',
         (tester) async {
-      // Regresión del defecto: el chip vivía dentro de un `SizedBox(height:36)`
-      // y ese recorte se comía su redirector de toque. El 48 exterior era
-      // espacio vacío, no área tocable. Envolver un control por fuera nunca
-      // agranda su target; sólo el control puede.
-      for (final brightness in Brightness.values) {
-        var taps = 0;
-        String? lastCategory;
-        useViewport(tester, width: 390);
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.resolve(
-              preset: AppearancePresets.pacific,
-              brightness: brightness,
-            ),
-            home: Scaffold(
-              body: Align(
-                alignment: Alignment.topLeft,
-                child: WebsiteBlockCategoryChips(
-                  categories: const ['Todos', 'Estructura'],
-                  selected: 'Todos',
-                  onSelected: (category) {
-                    taps++;
-                    lastCategory = category;
-                  },
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        final chip =
-            find.byKey(WebsiteBlockCatalogSheet.chipKeyFor('Estructura'));
-        final target = tester.getRect(chip);
-
-        // 1) El target interactivo y semántico real llega a 48.
-        expect(
-          target.height,
-          WebsiteBlockCatalogSheetGeometry.chipHitHeight,
-          reason: 'target real en $brightness',
-        );
-
-        // 2) La píldora pintada sigue en 36.
-        final painted = tester.getSize(
-          find.descendant(of: chip, matching: find.byType(Material)).first,
-        );
-        expect(
-          painted.height,
-          WebsiteBlockCatalogSheetGeometry.chipHeight,
-          reason: 'píldora pintada en $brightness',
-        );
-
-        // 3) Un toque DENTRO de los 48 y FUERA de la banda de 36 responde, y
-        //    responde exactamente una vez: hay un solo owner del tap.
-        final bandTop = target.center.dy - painted.height / 2;
-        final outsideBand = target.top + (bandTop - target.top) / 2;
-        expect(
-          outsideBand,
-          lessThan(bandTop),
-          reason: 'el punto de toque debe quedar fuera de lo pintado',
-        );
-        await tester.tapAt(Offset(target.center.dx, outsideBand));
-        await tester.pump();
-
-        expect(taps, 1, reason: 'un tap ⇒ una acción en $brightness');
-        expect(lastCategory, 'Estructura');
-        expect(tester.takeException(), isNull);
-      }
-    });
-
-    testWidgets('las categorías están y filtran', (tester) async {
       useViewport(tester, width: 390);
       final provider = WebsiteEditModeProvider()
         ..enterEditMode(pageBlocks, const <String, dynamic>{})
@@ -651,33 +570,24 @@ void main() {
       );
 
       await openSheet(tester, 1);
-      expect(
-        find.byKey(
-          WebsiteBlockCatalogSheet.chipKeyFor(WebsiteBlockCatalog.allCategory),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(WebsiteBlockCatalogSheet.chipKeyFor('Estructura')),
-        findsOneWidget,
-      );
-
-      await tester.tap(
-        find.byKey(WebsiteBlockCatalogSheet.chipKeyFor('Estructura')),
-      );
-      await tester.pump();
-
+      expect(find.text('Portadas'), findsOneWidget);
       expect(
         find.byKey(WebsiteBlockCatalogSheet.rowKeyFor(WebsiteBlockType.hero)),
         findsOneWidget,
       );
+      await tester.enterText(
+        find.byKey(WebsiteBlockCatalogSheet.searchKey),
+        'preguntas',
+      );
+      await tester.pump();
+      expect(find.text('Portadas'), findsNothing);
       expect(
-        find.byKey(WebsiteBlockCatalogSheet.rowKeyFor(WebsiteBlockType.text)),
-        findsNothing,
+        find.byKey(WebsiteBlockCatalogSheet.rowKeyFor(WebsiteBlockType.faq)),
+        findsOneWidget,
       );
     });
 
-    testWidgets('la hoja no supera el 60% ni con el teclado abierto',
+    testWidgets('la hoja deja ver la página, también con el teclado abierto',
         (tester) async {
       for (final inset in const <double>[0, 292]) {
         useViewport(tester, width: 390, bottomViewInset: inset);
@@ -709,7 +619,7 @@ void main() {
         expect(
           cap,
           closeTo(
-            WebsiteBlockCatalogSheetGeometry.maxHeightFor(844 - inset),
+            WebsiteBlockCatalogSheet.maxHeightFor(844 - inset),
             0.5,
           ),
           reason: 'con viewInsets $inset',

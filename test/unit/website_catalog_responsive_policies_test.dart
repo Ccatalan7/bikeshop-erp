@@ -21,6 +21,9 @@ void main() {
     final result = <String, WebsiteBlockFieldSchema>{};
     void walk(Iterable<WebsiteBlockFieldSchema> fields, String prefix) {
       for (final field in fields) {
+        // The sizes of the design are every block's and each one is the
+        // device's own (`website_block_measures_test.dart`).
+        if (field.measure != null) continue;
         result['$prefix${field.key}'] = field;
         walk(field.itemFields, '$prefix${field.key}.');
       }
@@ -502,19 +505,23 @@ void main() {
     });
 
     test('el editor genérico sigue atendiendo a esas familias', () {
-      // Se borró código muerto, no capacidad: las cuatro familias entran por
-      // `_GenericBlockControls`, que es donde ya estaban siendo atendidas.
+      // Se borró código muerto, no capacidad: lo que no tiene un editor
+      // propio entra por `_GenericBlockControls`, que lee su esquema.
       final tabSource = File(
         'lib/modules/website/widgets/editor_panel/edit_block_tab.dart',
       ).readAsStringSync();
+      final own = tabSource.substring(
+        tabSource.indexOf('Widget _buildBlockControls('),
+      );
       for (final family in const <String>[
         'categoryGrid',
         'partnersBanner',
         'brandLogos',
         'videoBanner',
       ]) {
-        expect(tabSource, contains("case '$family':"), reason: family);
+        expect(own, isNot(contains("'$family' =>")), reason: family);
       }
+      expect(own, contains('_ => _GenericBlockControls('));
       expect(tabSource, contains('_GenericBlockControls('));
     });
   });

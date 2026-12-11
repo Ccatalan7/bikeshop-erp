@@ -10,15 +10,15 @@ import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provide
 import 'package:vinabike_erp/modules/website/widgets/editable_block_renderer.dart';
 import 'package:vinabike_erp/modules/website/widgets/inline_editable_text_v2.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_renderer.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_contact_block_content.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_inline_action_editor.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_pricing_block_content.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/website_block_panel.dart';
 
 /// El lote de conversión por sus superficies reales.
 ///
@@ -83,6 +83,7 @@ void main() {
     required double width,
     required DevicePreviewMode viewport,
     Brightness brightness = Brightness.light,
+    bool design = true,
   }) async {
     useViewport(tester, width: width);
     final provider = providerFor(type, data, viewport: viewport);
@@ -99,10 +100,7 @@ void main() {
             canvasWidth: WebsiteEditorChromeGeometry.canvasWidthFor(width),
             child: Consumer<WebsiteEditModeProvider>(
               builder: (context, watched, _) => Scaffold(
-                body: WebsiteBlockEditSurface(
-                  editProvider: watched,
-                  section: WebsiteBlockEditSection.content,
-                ),
+                body: WebsiteBlockPanel(editProvider: watched, design: design),
               ),
             ),
           ),
@@ -210,13 +208,18 @@ void main() {
   // ------------------------------------- 1 · el inspector no ofrece capacidad
 
   group('1 · el inspector no ofrece ninguna personalización', () {
-    // Etiqueta visible de la sección abierta por defecto, y encabezado de la
-    // sección plegada: juntas prueban que el editor de siempre sigue entero.
-    for (final (type, data, visibleLabel, collapsedSection)
+    // La etiqueta de un campo y lo que le sigue (el nombre de un grupo, o el
+    // de algo de su lista): juntos prueban que el editor sigue entero.
+    for (final (type, data, visibleLabel, next)
         in <(String, Map<String, dynamic>, String, String)>[
-      ('pricing', pricingData(), 'Planes', 'Contenido'),
-      ('contact', contactData(), 'Subtítulo', 'Opciones'),
-      ('footer', footerData(), 'Nombre de la empresa', 'Columnas de enlaces'),
+      ('pricing', pricingData(), 'Planes', 'Mantención Básica'),
+      ('contact', contactData(), 'Subtítulo', 'OPCIONES'),
+      (
+        'footer',
+        footerData(),
+        'Nombre de la empresa',
+        'COLUMNAS DE ENLACES',
+      ),
     ]) {
       for (final (width, viewport) in const <(double, DevicePreviewMode)>[
         (390, DevicePreviewMode.mobile),
@@ -231,6 +234,7 @@ void main() {
             data: data,
             width: width,
             viewport: viewport,
+            design: false,
           );
           final before = dataOf(provider);
 
@@ -251,7 +255,7 @@ void main() {
           // El editor de siempre sigue ahí y montarlo no escribe.
           expect(find.text(visibleLabel), findsWidgets, reason: type);
           expect(
-            find.text(collapsedSection),
+            find.text(next),
             findsWidgets,
             reason: '$type: el resto del inspector sigue alcanzable',
           );
@@ -276,6 +280,7 @@ void main() {
                   ? DevicePreviewMode.tablet
                   : DevicePreviewMode.desktop,
           brightness: Brightness.dark,
+          design: false,
         );
         expect(
           find.byKey(ResponsiveFieldShell.customizeActionKey),

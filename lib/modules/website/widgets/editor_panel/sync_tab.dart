@@ -164,10 +164,7 @@ class _SyncTabState extends State<_SyncTab> {
         writeGuard: writeGuard,
       );
       scope.authority.ensureCurrent();
-      _showMessage(
-        'Datos sincronizados correctamente!',
-        succeeded: true,
-      );
+      _showMessage('Datos del local al día', succeeded: true);
     } on WebsiteEditorWriteSupersededException {
       _showMessage(
         'La sesión del editor cambió. No se guardaron los datos de Google.',
@@ -199,16 +196,14 @@ class _SyncTabState extends State<_SyncTab> {
       final locationName =
           scope.websiteService.getSetting('business_google_location_id').trim();
       if (locationName.isEmpty) {
-        _showMessage(
-          'Primero debes sincronizar los datos del negocio para obtener la ubicación.',
-        );
+        _showMessage('Primero se traen los datos del local');
         return;
       }
 
       final reviews = await scope.googleService.fetchReviews(locationName);
       scope.authority.ensureCurrent();
       if (reviews.isEmpty) {
-        _showMessage('No se encontraron reseñas para esta ubicación.');
+        _showMessage('Sin reseñas en ese local');
         return;
       }
 
@@ -219,10 +214,7 @@ class _SyncTabState extends State<_SyncTab> {
         writeGuard: writeGuard,
       );
       scope.authority.ensureCurrent();
-      _showMessage(
-        'Se descargaron ${reviews.length} reseñas correctamente!',
-        succeeded: true,
-      );
+      _showMessage('${reviews.length} reseñas al día', succeeded: true);
     } on WebsiteEditorWriteSupersededException {
       _showMessage(
         'La sesión del editor cambió. No se guardaron las reseñas.',
@@ -268,297 +260,88 @@ class _SyncTabState extends State<_SyncTab> {
       });
     }
 
+    final colors = Theme.of(context).colorScheme;
+    final roles = VinabikeThemeRoles.maybeOf(context);
+    final busy =
+        googleService.isLoading || _locationsInFlight || _reviewsInFlight;
+    void connect() => googleService.connect(
+          editorCapability:
+              context.read<WebsiteEditModeProvider>().editorEntryLease,
+        );
+    // What joins the store to Google: allowed now, known from before (its
+    // permission ran out), or never joined.
+    final (icon, state, tone) = hasProviderToken
+        ? (
+            Icons.check_circle_rounded,
+            'Conectado',
+            websiteEditorAccent(context)
+          )
+        : hasSavedGoogleBusinessData || googleService.isLinked
+            ? (
+                Icons.error_outline_rounded,
+                'Permiso vencido',
+                roles?.warning.accent ?? colors.tertiary
+              )
+            : (Icons.link_off_rounded, 'Sin conectar', colors.onSurfaceVariant);
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'GOOGLE BUSINESS PROFILE',
-            style: TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Sincroniza tu información de negocio directamente desde Google para mejorar tu SEO y mostrar reseñas.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, color: Colors.white54, size: 18),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Si al conectar ves “Acceso bloqueado (403)”, no es un bug del editor: Google bloquea el acceso porque este sync usa el scope restringido business.manage.\n\nSolución rápida: en el proyecto de Google Cloud del OAuth configurado en Supabase → OAuth consent screen → Test users, agrega tu correo (ej: vinabikechile@gmail.com).\n\nPara uso público: debes completar la verificación de Google para ese scope.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (googleService.error != null)
-            Container(
-              padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-              ),
-              child: Row(
+          _PanelGroup(
+            title: 'Ficha de Google',
+            children: [
+              Row(
                 children: [
-                  const Icon(Icons.error_outline,
-                      color: Colors.amber, size: 20),
-                  const SizedBox(width: 8),
+                  Icon(icon, size: 18, color: tone),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      googleService.error!,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      state,
+                      style: _PanelLook.value(context)
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: googleService.isLoading ? null : connect,
+                    child: Text(
+                      googleService.isLoading
+                          ? 'Conectando…'
+                          : hasProviderToken
+                              ? 'Reconectar'
+                              : hasSavedGoogleBusinessData ||
+                                      googleService.isLinked
+                                  ? 'Renovar'
+                                  : 'Conectar',
                     ),
                   ),
                 ],
               ),
-            ),
-          if (hasProviderToken)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF4285F4).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFF4285F4).withValues(alpha: 0.3),
+              if (googleService.error case final error?)
+                Text(
+                  error,
+                  style: TextStyle(color: colors.error, fontSize: 12),
                 ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle,
-                      color: Color(0xFF4285F4), size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Conectado correctamente',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13),
-                        ),
-                        Text(
-                          'Google Business Profile',
-                          style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.refresh,
-                        color: Colors.white54, size: 18),
-                    tooltip: 'Reconectar',
-                    onPressed: googleService.isLoading
-                        ? null
-                        : () => googleService.connect(
-                              editorCapability: context
-                                  .read<WebsiteEditModeProvider>()
-                                  .editorEntryLease,
-                            ),
-                  ),
-                ],
-              ),
-            )
-          else if (hasSavedGoogleBusinessData)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: websiteEditorAccent(context).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: websiteEditorAccent(context).withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.check_circle,
-                      color: websiteEditorAccent(context), size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Google conectado',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13),
-                        ),
-                        Text(
-                          'Los datos del negocio siguen guardados. Para actualizar horarios, dirección o reseñas desde Google, renueva el permiso.',
-                          style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 11,
-                              height: 1.35),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.refresh,
-                        color: Colors.white54, size: 18),
-                    tooltip: 'Renovar acceso',
-                    onPressed: googleService.isLoading
-                        ? null
-                        : () => googleService.connect(
-                              editorCapability: context
-                                  .read<WebsiteEditModeProvider>()
-                                  .editorEntryLease,
-                            ),
-                  ),
-                ],
-              ),
-            )
-          else if (googleService.isLinked)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: Colors.orange.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.warning_amber_rounded,
-                          color: Colors.orange, size: 20),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Falta un paso más',
-                          style: TextStyle(
-                              color: Colors.orange,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Tu cuenta Google está vinculada, pero necesitamos renovar el permiso para acceder a los datos del negocio.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: googleService.isLoading
-                          ? null
-                          : () => googleService.connect(
-                                editorCapability: context
-                                    .read<WebsiteEditModeProvider>()
-                                    .editorEntryLease,
-                              ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.black,
-                      ),
-                      child: Text(googleService.isLoading
-                          ? 'Conectando...'
-                          : 'Autorizar Acceso Google'),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Center(
-              child: ElevatedButton.icon(
-                onPressed: googleService.isLoading
-                    ? null
-                    : () => googleService.connect(
-                          editorCapability: context
-                              .read<WebsiteEditModeProvider>()
-                              .editorEntryLease,
-                        ),
-                icon: googleService.isLoading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.add_link, size: 18),
-                label: Text(googleService.isLoading
-                    ? 'Conectando...'
-                    : 'Conectar Cuenta Google'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4285F4),
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                ),
-              ),
-            ),
-          const SizedBox(height: 32),
-          const Divider(color: Colors.white12),
-          const SizedBox(height: 24),
-          const Text(
-            'ACCIONES',
-            style: TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
+            ],
           ),
-          const SizedBox(height: 12),
-          _ActionCard(
-            title: 'Sincronizar Datos',
-            description: hasProviderToken
-                ? 'Importar dirección, horario y teléfono.'
-                : 'Renovar permiso para actualizar desde Google.',
-            icon: Icons.sync,
-            enabled: !googleService.isLoading &&
-                !_locationsInFlight &&
-                !_reviewsInFlight,
-            onTap: _syncLocations,
-          ),
-          const SizedBox(height: 12),
-          _ActionCard(
-            title: 'Sincronizar Reseñas',
-            description: hasProviderToken
-                ? 'Descargar últimas reseñas de Google.'
-                : 'Renovar permiso para descargar reseñas.',
-            icon: Icons.reviews,
-            enabled: !googleService.isLoading &&
-                !_locationsInFlight &&
-                !_reviewsInFlight,
-            onTap: _syncReviews,
+          _PanelGroup(
+            title: 'Traer de Google',
+            last: true,
+            children: [
+              _ActionCard(
+                title: 'Datos del local',
+                icon: Icons.storefront_outlined,
+                enabled: !busy,
+                onTap: _syncLocations,
+              ),
+              _ActionCard(
+                title: 'Reseñas',
+                icon: Icons.reviews_outlined,
+                enabled: !busy,
+                onTap: _syncReviews,
+              ),
+            ],
           ),
         ],
       ),
@@ -600,9 +383,6 @@ class _SyncTabState extends State<_SyncTab> {
       if (restored) return true;
     }
 
-    _showMessage(
-      'Los datos guardados siguen conectados. Para refrescarlos desde Google, renueva el permiso.',
-    );
     scope.authority.ensureCurrent();
     await googleService.connect(
       editorCapability: scope.provider.editorEntryLease,
@@ -614,28 +394,21 @@ class _SyncTabState extends State<_SyncTab> {
   Future<GoogleLocation?> _showLocationSelectionDialog(
     List<GoogleLocation> locations,
   ) {
-    return showDialog<GoogleLocation>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1E1E),
-        title: const Text('Seleccionar Ubicación',
-            style: TextStyle(color: Colors.white)),
-        content: SizedBox(
-          width: 300,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: locations.length,
-            itemBuilder: (context, index) {
-              final loc = locations[index];
-              return ListTile(
-                title: Text(loc.title,
-                    style: const TextStyle(color: Colors.white)),
-                subtitle: Text(loc.addressLine ?? '',
-                    style: const TextStyle(color: Colors.white70)),
-                onTap: () => Navigator.pop(ctx, loc),
-              );
-            },
-          ),
+    return showWebsiteEditorDialog<GoogleLocation>(
+      context,
+      builder: (context) => WebsiteEditorDialog(
+        title: 'Elegir el local',
+        width: 380,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final location in locations)
+              _PanelRow(
+                title: location.title,
+                detail: location.addressLine,
+                onTap: () => Navigator.pop(context, location),
+              ),
+          ],
         ),
       ),
     );

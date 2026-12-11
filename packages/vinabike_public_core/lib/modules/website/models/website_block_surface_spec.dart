@@ -141,8 +141,9 @@ WebsiteSurfaceInsets websiteBlockSurfaceDefaultPadding({
     WebsiteBlockType.cta => WebsiteSurfaceInsets(
       top: _positiveFinite(data['blockHeight']) == null ? band(120, 96, 72) : 0,
       right: sectionSides,
-      bottom:
-          _positiveFinite(data['blockHeight']) == null ? band(120, 96, 64) : 0,
+      bottom: _positiveFinite(data['blockHeight']) == null
+          ? band(120, 96, 64)
+          : 0,
       left: sectionSides,
     ),
     WebsiteBlockType.categoryGrid => const WebsiteSurfaceInsets.symmetric(
@@ -350,13 +351,12 @@ class WebsiteBlockSurfaceSpec {
       websiteSurfaceColor(base['shadowColor']) ??
       const WebsiteRgba(0.13, 12 / 255, 37 / 255, 55 / 255);
 
-  bool get hasAuthoredBackground => const [
-    'backgroundType',
-    'backgroundColor',
-    'gradientColor1',
-    'gradientColor2',
-    'gradientDirection',
-  ].any(base.containsKey);
+  /// Whether the operator gave the block a background of its own: a solid
+  /// color, a gradient, or none at all («Transparente»). «Sólido» without a
+  /// color is still the design's: until 2026-12-10 it took the design's
+  /// away and painted nothing.
+  bool get hasAuthoredBackground =>
+      backgroundType != 'solid' || backgroundColor != null;
 
   bool get hasAuthoredFrame =>
       borderWidth > 0 || borderRadius > 0 || shadowEnabled;

@@ -9,11 +9,15 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 
+import '../models/website_drawn_letters.dart';
 import '../models/website_canvas_manipulation.dart';
 import '../models/website_canvas_responsive_document.dart';
 import '../models/website_catalog_canvas.dart';
@@ -23,7 +27,9 @@ import '../providers/website_edit_mode_provider.dart';
 import '../services/website_html_draft_client.dart';
 import '../services/website_html_draft_picks.dart';
 import '../services/website_media_service.dart';
+import '../services/website_part_editing.dart';
 import '../services/website_service.dart';
+import '../services/website_site_measure_binding.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../public_store/widgets/page_composition.dart'
     show websiteReorderSeamMove;
@@ -44,8 +50,10 @@ import 'website_media_picker.dart';
 import 'website_block_content_presenters.dart';
 import 'website_inline_field_binding.dart';
 import 'website_editor_host_theme.dart';
+import 'website_editor_undo.dart';
 import '../../../shared/services/window_zoom_service.dart';
 import '../../../shared/navigation/open_over_app_watch.dart';
+import '../../../dev/agent_web_views.dart';
 import 'website_editor_chrome_geometry.dart';
 
 /// The «Vista HTML» of the editor (phase 5c of the move to HTML): the page
@@ -60,6 +68,9 @@ import 'website_editor_chrome_geometry.dart';
 /// ([WebsiteEditModeProvider]).
 class WebsiteHtmlDraftView extends StatefulWidget {
   const WebsiteHtmlDraftView({super.key, this.client});
+
+  /// Whether this device has a web view to draw a page with.
+  static bool get available => InAppWebViewPlatform.instance != null;
 
   @visibleForTesting
   final WebsiteHtmlDraftClient? client;
@@ -99,6 +110,12 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   final _queue = WebsiteHtmlDraftQueue();
   String? _selected;
   bool _loading = false;
+
+  /// The page is taking its time: only then a line says so, so a change
+  /// that lands at once does not blink.
+  bool _slow = false;
+  Timer? _slowTimer;
+  static const _slowAfter = Duration(milliseconds: 1500);
   String? _message;
   String? _html;
 
@@ -111,9 +128,14 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// The route on screen has a page the server draws.
   bool _supported = true;
 
-  /// How long the view waits after a change before asking again: typing in
-  /// a field sends one request when the operator pauses, not one per key.
-  static const _settle = Duration(milliseconds: 350);
+  /// How long a change waits for the others of the same act before it is
+  /// asked for. After it, they are asked for one by one, each once the one
+  /// before is on screen ([_ask]): a slider in hand is seen as it goes.
+  static const _settle = Duration(milliseconds: 30);
+
+  /// The draft to ask for next, and how many are on their way.
+  ({String body, String path})? _next;
+  int _asked = 0;
 
   /// On the ERP on the web, the page's clicks arrive as messages, signed
   /// with this view's [_nonce].
@@ -145,8 +167,10 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       _router = router?..routerDelegate.addListener(_changed);
     }
     if (!identical(provider, _provider)) {
-      _provider?.removeListener(_changed);
-      _provider = provider..addListener(_changed);
+      _leave();
+      _provider = provider
+        ..addListener(_changed)
+        ..drawnLetters = _drawnLetters;
       _changed(immediately: true);
     }
     _routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
@@ -192,6 +216,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
 
   @override
   void dispose() {
+    final agentView = _agentView;
+    if (agentView != null) unregisterAgentWebView('editor-html', agentView);
+    _pageCursor.dispose();
     _stopWriting();
     _stopSizing();
     _stopShifting();
@@ -201,24 +228,46 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       OpenOverAppWatch.instance.open.removeListener(_syncFramePointer);
     }
     _debounce?.cancel();
+    _slowTimer?.cancel();
     _frameBack?.cancel();
-    _provider?.removeListener(_changed);
+    _leave();
     _router?.routerDelegate.removeListener(_changed);
     if (widget.client == null) _client.close();
     super.dispose();
+  }
+
+  /// The document it shows is not its own any more.
+  void _leave() {
+    final provider = _provider;
+    if (provider == null) return;
+    provider.removeListener(_changed);
+    if (provider.drawnLetters == _drawnLetters) provider.drawnLetters = null;
   }
 
   void _changed({bool immediately = false}) {
     final provider = _provider;
     if (provider == null || !mounted) return;
     final document = provider.document;
-    final path = _path(document.pageId, document.pageSlug);
+    final preview = provider.isPreviewMode;
+    final unsaved = provider.hasUnsavedChanges;
+    if (_unsaved && !unsaved) _saves++;
+    _unsaved = unsaved;
+    if (preview != _previewing) {
+      _previewing = preview;
+      // The editor leaves the page at once; the store's own is on its way.
+      if (preview) unawaited(_tell('vbDraftLeaving', const [true]));
+    }
+    final edited = _path(document.pageId, document.pageSlug);
+    if (!preview || edited != _walkedFrom) _walkedTo = null;
+    _walkedFrom = edited;
+    final path = _walkedTo ?? edited;
     final supported = path != null;
     if (supported != _supported) setState(() => _supported = supported);
     final layer = _layerOf(provider, provider.selectedBlockId);
     final layerKey = layer == null ? null : '${layer.slide}/${layer.id}';
     if (provider.selectedBlockId != _selected) {
       _selected = provider.selectedBlockId;
+      _looking = null;
       _markedLayer = layerKey;
       _bring = true;
       _markSelection();
@@ -226,14 +275,21 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       // A layer picked in the panel (or in the page) is marked where it is.
       _markedLayer = layerKey;
       _markSelection();
+    } else if (!preview &&
+        _selected != null &&
+        _onPage != null &&
+        !_held &&
+        jsonEncode(_selectionInfo()) != _told) {
+      // A number of it changed (a slider of the panel): the page shows it
+      // at once, before it is drawn with it.
+      _markSelection();
     }
     _showSlides();
     // The operator is writing in the page or dragging a block's height: a
     // redraw would take it from under them, so the view draws what is
     // wanted once they are done; unless the page or the block is gone.
     if (_writing case final writing?
-        when writing.path != path ||
-            provider.getBlock(writing.blockId) == null) {
+        when writing.path != path || !_holds(provider, writing.blockId)) {
       _stopWriting();
     }
     if (_sizing case final sizing?
@@ -245,12 +301,11 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
             provider.canvasManipulationSession != shifting.session) {
       _stopShifting();
     }
-    if (path == null ||
-        _writing != null ||
-        _sizing != null ||
-        _shifting != null) {
-      return;
+    if (_wording case final wording?
+        when wording.path != path || provider.selectedBlockId != wording.id) {
+      _wording = null;
     }
+    if (path == null || _held) return;
     final body = websiteHtmlDraftBody(
       path: path,
       pageId: document.pageId,
@@ -264,22 +319,122 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
               ),
             )
           : null,
-      preview: provider.isPreviewMode,
+      preview: preview,
+      saved: _saves,
     );
     switch (_queue.want(body)) {
       case WebsiteHtmlDraftNeed.waiting:
         return;
       case WebsiteHtmlDraftNeed.onScreen:
         // What was scheduled or on its way is not wanted any more.
+        _next = null;
         _debounce?.cancel();
+        _debounce = null;
         if (_loading) setState(() => _loading = false);
       case WebsiteHtmlDraftNeed.ask:
-        _debounce?.cancel();
+        _next = (body: body, path: path);
         if (immediately) {
-          unawaited(_draw(body, path));
-        } else {
-          _debounce = Timer(_settle, () => _draw(body, path));
+          _ask();
+        } else if (_asked == 0) {
+          _debounce ??= Timer(_settle, _ask);
         }
+    }
+  }
+
+  /// Whether the part [id] of the page is still there to be changed.
+  static bool _holds(WebsiteEditModeProvider provider, String id) =>
+      provider.getBlock(id) != null ||
+      WebsitePartEditing.of(provider, id) != null;
+
+  /// Asks for the draft wanted now.
+  void _ask() {
+    _debounce?.cancel();
+    _debounce = null;
+    final next = _next;
+    if (next == null || !mounted) return;
+    _next = null;
+    if (_held) {
+      // It is asked for again once what is in hand is let go.
+      _queue.failed();
+      return;
+    }
+    _asked++;
+    unawaited(
+      _draw(next.body, next.path).whenComplete(() {
+        _asked--;
+        if (_asked == 0) _ask();
+      }),
+    );
+  }
+
+  /// Whether the operator has something of the page in hand (a text being
+  /// written, a handle or a layer being dragged): it is not drawn under
+  /// them.
+  bool get _held =>
+      _writing != null ||
+      _sizing != null ||
+      _shifting != null ||
+      _wording != null;
+
+  /// Whether the view shows «Ver como cliente»: the store's own page, with
+  /// nothing of the editor on it.
+  bool _previewing = false;
+
+  /// How many times what is saved changed under the draft: the server keeps
+  /// what it read of it until the next.
+  int _saves = 0;
+  bool _unsaved = false;
+
+  /// The page the operator walked to in «Ver como cliente», drawn in place
+  /// of the edited one's ([_walkedFrom]); `null` on that page.
+  String? _walkedTo;
+  String? _walkedFrom;
+
+  /// A link followed in «Ver como cliente»: a page of the store is drawn
+  /// here, with what is unsaved and without counting a visit; its cart, its
+  /// payment and the customer's account are the store's own, which open in
+  /// this same view; anywhere else, in the browser.
+  void _visit(String href) {
+    final provider = _provider;
+    final origin = _server;
+    final to = Uri.tryParse(href.trim());
+    if (provider == null ||
+        !provider.isPreviewMode ||
+        origin == null ||
+        to == null) {
+      return;
+    }
+    final store = Uri.tryParse(
+      context.read<WebsiteService>().getSetting('store_url', ''),
+    );
+    final hosts = {origin.host, if (store != null) store.host}..remove('');
+    final own = const {'http', 'https'}.contains(to.scheme) &&
+        hosts.any(
+          (host) => to.host == host || to.host == 'www.$host',
+        );
+    if (!own) {
+      unawaited(launchUrl(to, mode: LaunchMode.externalApplication));
+      return;
+    }
+    final path = websiteHtmlDraftPath(
+      Uri(
+        path: to.path.isEmpty ? '/' : to.path,
+        query: to.query.isEmpty ? null : to.query,
+      ),
+    );
+    if (path != null) {
+      _walkedTo = path;
+      _changed(immediately: true);
+      return;
+    }
+    final page = origin.replace(
+      path: to.path,
+      query: to.query.isEmpty ? null : to.query,
+    );
+    if (kIsWeb) {
+      unawaited(launchUrl(page, mode: LaunchMode.externalApplication));
+    } else {
+      unawaited(_web?.loadUrl(urlRequest: URLRequest(url: WebUri.uri(page))));
     }
   }
 
@@ -340,19 +495,45 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           ).message);
       return;
     }
-    setState(() => _loading = true);
+    _loading = true;
+    _slowTimer?.cancel();
+    _slowTimer = Timer(_slowAfter, () {
+      if (mounted && _loading) setState(() => _slow = true);
+    });
+    final preview = _previewing;
     final answer = await _client.draw(
       storeOrigin: origin,
       accessToken: token,
       body: body,
     );
-    // The draft changed meanwhile: this answer is old.
-    if (!mounted || !_queue.wanted(ticket)) return;
+    if (!mounted) return;
     final html = answer.html;
+    if (!_queue.wanted(ticket)) {
+      // The draft changed meanwhile. This is the same page a moment ago, on
+      // the way to the one that is asked for next; or it is of no use.
+      if (html == null ||
+          _held ||
+          _next?.path != path ||
+          _previewing != preview) {
+        return;
+      }
+      _queue.passed(body);
+      _html = html;
+      _htmlPath = path;
+      return _show(html, origin, path);
+    }
+    // The operator took something of the page meanwhile: it is not changed
+    // under them; what is wanted is asked for once they let it go.
+    if (_held) {
+      _queue.failed();
+      setState(() => _loading = false);
+      return;
+    }
     if (html == null) {
       _queue.failed();
       setState(() {
         _loading = false;
+        _slow = false;
         _message = answer.message;
       });
       return;
@@ -360,6 +541,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     _queue.shown(body);
     setState(() {
       _loading = false;
+      _slow = false;
       _message = null;
       _html = html;
       _htmlPath = path;
@@ -385,6 +567,23 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     // A newer redraw asked meanwhile, or the view was built again: this one
     // would load over it.
     if (turn != _showing || !identical(web, _web) || !mounted) return;
+    // The same page, changed: only what is different goes to the screen, as
+    // other editors do; loaded whole, it went blank and came back.
+    final before = _onPage;
+    if (!kIsWeb &&
+        before != null &&
+        path == _shownPath &&
+        !_pageLoading &&
+        before.preview == _previewing) {
+      if (await _patch(web, before.html, html)) {
+        if (turn != _showing || !mounted) return;
+        _onPage = (html: html, preview: _previewing);
+        await _markSelection();
+        return;
+      }
+      if (turn != _showing || !identical(web, _web) || !mounted) return;
+    }
+    _onPage = (html: html, preview: _previewing);
     _restoreScroll = scroll;
     _shownPath = path;
     _pageLoading = true;
@@ -413,9 +612,53 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       data: kIsWeb ? _withBase(opened, origin, _nonce) : opened,
       mimeType: 'text/html',
       encoding: 'utf-8',
-      // Relative photos, fonts and icons come from the store itself.
-      baseUrl: WebUri(origin.replace(path: '/').toString()),
+      // Relative photos, fonts and icons come from the store itself; in
+      // «Ver como cliente» the page is also where it is in the store, as
+      // its filters and its links read it.
+      baseUrl: WebUri(
+        (_previewing && path != null
+                ? origin.resolve(path)
+                : origin.replace(path: '/'))
+            .toString(),
+      ),
     );
+  }
+
+  /// The server's drawing the web view shows, and whether it is the
+  /// customer's view.
+  ({String html, bool preview})? _onPage;
+
+  /// Takes the page on screen from the server's drawing [before] to its
+  /// drawing [after] by changing only what is different (`vbDraftPatch`);
+  /// `false` when it has to be loaded whole.
+  Future<bool> _patch(
+    InAppWebViewController web,
+    String before,
+    String after,
+  ) async {
+    Future<bool?> run(String source) async {
+      final done = await web.evaluateJavascript(source: source);
+      return done == null ? null : done == true || done == 1;
+    }
+
+    try {
+      // A page that was changed already keeps its drawing: it is told only
+      // what is different in this one.
+      final change = websiteHtmlDraftChange(before, after);
+      final told = await run(
+        'window.vbDraftPatchAt ? window.vbDraftPatchAt(${change.start}, '
+        '${change.tail}, ${jsonEncode(change.middle)}, ${before.length}) '
+        ': null;',
+      );
+      if (told != null) return told;
+      return await run(
+            '!!(window.vbDraftPatch && window.vbDraftPatch('
+            '${jsonEncode(before)}, ${jsonEncode(after)}));',
+          ) ??
+          false;
+    } on Object {
+      return false;
+    }
   }
 
   int _restoreScroll = 0;
@@ -440,8 +683,21 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     }
   }
 
+  /// Whether [web] is the view on screen.
+  ///
+  /// The plugin gives its events a wrapper of its own, never the object
+  /// `onWebViewCreated` gave (measured on macOS, 2026-12-10; the web and
+  /// Android packages do the same): the two are one view when they wrap the
+  /// same platform controller. Comparing the wrappers, the editor never
+  /// heard a page finish loading: every redraw opened at the page's top and
+  /// the picked block lost its mark, its bar and its handles.
+  bool _isShown(InAppWebViewController web) {
+    final shown = _web;
+    return shown != null && identical(web.platform, shown.platform);
+  }
+
   Future<void> _loaded(InAppWebViewController web) async {
-    if (!mounted || !identical(web, _web)) return;
+    if (!mounted || !_isShown(web)) return;
     if (!kIsWeb) {
       Object? turn;
       try {
@@ -486,7 +742,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// The slide picked in the panel for each carousel of the open page.
   Map<String, int>? _slidesWanted() {
     final provider = _provider;
-    if (provider == null) return null;
+    // A visitor's carousels start at their first slide and turn by
+    // themselves.
+    if (provider == null || provider.isPreviewMode) return null;
     return {
       for (final block in provider.blocks)
         if ((block['block_type'] ?? block['type']) == 'carousel' &&
@@ -512,23 +770,28 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// a redraw keeps the operator's place.
   bool _bring = false;
 
+  /// What the page was last told of the selection.
+  String? _told;
+
   Future<void> _markSelection() async {
     final web = _web;
     if (web == null || !mounted) return;
+    final info = _selectionInfo();
+    final told = jsonEncode(info);
+    _told = told;
     if (kIsWeb) {
       // The page answers what it found as a message (`WebsiteHtmlDraftShown`).
       websiteHtmlDraftTell(
         _nonce,
         'vbDraftPicked',
-        [_selected, _selectionInfo(), _bring],
+        [_selected, info, _bring],
       );
       return;
     }
     try {
       final found = await web.evaluateJavascript(
         source: 'window.vbDraftPicked && '
-            'window.vbDraftPicked(${jsonEncode(_selected)}, '
-            '${jsonEncode(_selectionInfo())}, $_bring);',
+            'window.vbDraftPicked(${jsonEncode(_selected)}, $told, $_bring);',
       );
       if (found == true) _bring = false;
     } on Object {
@@ -559,16 +822,124 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       _hoverQueued = false;
       final at = _hoverAt;
       try {
-        await _web?.evaluateJavascript(
+        final asked = await _web?.evaluateJavascript(
           source: 'window.vbDraftHover && window.vbDraftHover('
               '${at?.dx.toStringAsFixed(4) ?? '-1'}, '
               '${at?.dy.toStringAsFixed(4) ?? '-1'});',
         );
+        // The page answers the pointer it wants there (a handle's, a
+        // button's, a text's): the native view cannot show it itself.
+        _pageCursor.value = at == null
+            ? MouseCursor.defer
+            : websiteHtmlDraftCursor(asked is String ? asked : '');
       } on Object {
         // The page is between loads; the next move tells the new one.
       }
     }
     _hoverSending = false;
+  }
+
+  /// The pointer shown over the page on the desktop app, as the page asks
+  /// for it under the editor's pointer ([websiteHtmlDraftCursor]).
+  final ValueNotifier<MouseCursor> _pageCursor =
+      ValueNotifier<MouseCursor>(MouseCursor.defer);
+
+  // ------------------------------------------- dragged from «Agregar»
+  //
+  // A section or a layer dragged over the page lands where it is let go
+  // (owner, 2026-12-10: «sólo haz lo mismo que hace Wix»). The canvas under
+  // this view has its own targets, and the view is opaque to the pointer:
+  // since it became the editor's page, what was dragged landed nowhere.
+
+  bool _takesDrop(DragTargetDetails<WebsiteEditorDragPayload> details) {
+    final provider = _provider;
+    // A frame of the ERP on the web cannot be asked where it is.
+    if (kIsWeb || provider == null || !provider.hasBlockCanvas) return false;
+    return switch (details.data) {
+      NewWebsiteBlockDragPayload() => true,
+      // A point of a composition is the desktop's: on the phone's it would
+      // place the layer where the phone shows it and the desktop does not.
+      CanvasElementDragPayload() =>
+        provider.devicePreviewMode == DevicePreviewMode.desktop,
+      ExistingWebsiteBlockDragPayload() => false,
+    };
+  }
+
+  DragTargetDetails<WebsiteEditorDragPayload>? _dragged;
+  bool _aimQueued = false;
+  bool _aiming = false;
+
+  /// The page shows where it would land, one question at a time; `null`,
+  /// it left.
+  void _aimDrop(DragTargetDetails<WebsiteEditorDragPayload>? details) {
+    _dragged = details;
+    _aimQueued = true;
+    if (!_aiming) unawaited(_sendAim());
+  }
+
+  Future<void> _sendAim() async {
+    _aiming = true;
+    while (_aimQueued && mounted) {
+      _aimQueued = false;
+      await _askLanding(_dragged);
+    }
+    _aiming = false;
+  }
+
+  Future<WebsiteHtmlDraftLanding?> _askLanding(
+    DragTargetDetails<WebsiteEditorDragPayload>? details,
+  ) async {
+    final box = _pageKey.currentContext?.findRenderObject();
+    var at = const Offset(-1, -1);
+    if (details != null && box is RenderBox && box.hasSize) {
+      final local = box.globalToLocal(details.offset);
+      at = Offset(local.dx / box.size.width, local.dy / box.size.height);
+    }
+    try {
+      return WebsiteHtmlDraftLanding.parse(
+        await _web?.evaluateJavascript(
+          source: 'window.vbDraftDrop ? window.vbDraftDrop('
+              '${at.dx.toStringAsFixed(4)}, ${at.dy.toStringAsFixed(4)}, '
+              '${details?.data is CanvasElementDragPayload}) : "";',
+        ),
+      );
+    } on Object {
+      // The page is between loads.
+      return null;
+    }
+  }
+
+  Future<void> _drop(
+    DragTargetDetails<WebsiteEditorDragPayload> details,
+  ) async {
+    _dragged = null;
+    _aimQueued = false;
+    final landing = await _askLanding(details);
+    await _askLanding(null);
+    final provider = _provider;
+    if (!mounted || provider == null || !provider.hasBlockCanvas) return;
+    switch ((details.data, landing)) {
+      case (NewWebsiteBlockDragPayload(:final blockType), _):
+        final ids = [
+          for (final block in provider.blocks) (block['id'] ?? '').toString(),
+        ];
+        provider.addBlock(
+          blockType,
+          atIndex:
+              landing is WebsiteHtmlDraftSeam ? landing.indexIn(ids) : null,
+        );
+      case (
+          CanvasElementDragPayload(:final elementType),
+          final WebsiteHtmlDraftPoint point
+        ):
+        provider.addCanvasElementToCanvasBlock(
+          point.id,
+          elementType,
+          slideIndex: point.slide,
+          center: Offset(point.x, point.y),
+        );
+      default:
+    }
   }
 
   /// The canvas layer marked in the page: `slide/id`, or none.
@@ -616,9 +987,21 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   /// block's height, padding or space); Delete removes the layer and ⌘D
   /// (Ctrl+D) duplicates it.
   KeyEventResult _key(FocusNode _, KeyEvent event) {
+    // Nothing of the editor answers in «Ver como cliente».
+    if (_previewing) return KeyEventResult.ignored;
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape &&
         _sizing != null) {
+      unawaited(_tell('vbDraftKey', ['Escape', false]));
+      return KeyEventResult.handled;
+    }
+    // A text picked or being written: its keys are its own, never its
+    // block's.
+    if (_writing != null || _wording != null || _looking != null) {
+      if (event is! KeyDownEvent ||
+          event.logicalKey != LogicalKeyboardKey.escape) {
+        return KeyEventResult.ignored;
+      }
       unawaited(_tell('vbDraftKey', ['Escape', false]));
       return KeyEventResult.handled;
     }
@@ -629,7 +1012,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       final action = _blockKey(event.logicalKey);
       if (action == null) return KeyEventResult.ignored;
       if (action == 'delete') {
-        unawaited(confirmWebsiteBlockDelete(context, picked));
+        removeWebsiteBlock(context, provider: provider!, blockId: picked);
       } else if (action == 'copy') {
         final block = provider?.getBlock(picked);
         copyWebsiteBlockForPaste(
@@ -650,8 +1033,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     }
     final keyboard = HardwareKeyboard.instance;
     final key = event.logicalKey;
+    // Escape lets a drag go, or the layer.
     if (key == LogicalKeyboardKey.escape) {
-      if (_shifting == null) return KeyEventResult.ignored;
+      if (event is KeyRepeatEvent) return KeyEventResult.ignored;
       unawaited(_tell('vbDraftKey', ['Escape', false]));
       return KeyEventResult.handled;
     }
@@ -733,10 +1117,82 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
   ) {
     final provider = _provider;
     if (provider == null || _shifting != null) return;
+    if (command == WebsiteHtmlDraftLayerCommandKind.photo) {
+      unawaited(_layerPhoto(id, slide, layer));
+      return;
+    }
     websiteHtmlDraftLayerCommand(
       provider,
       WebsiteHtmlDraftLayerCommand(id, slide, layer, command),
     );
+  }
+
+  /// Another photo for the picked canvas layer, chosen in the editor's
+  /// picker, as the panel's «Imagen» writes it.
+  Future<void> _layerPhoto(String id, int? slide, String layerId) async {
+    final provider = _provider;
+    if (_buttonOpen || provider == null) return;
+    final target = provider.selectedCanvasLayerTarget;
+    if (target == null ||
+        target.document.blockId != id ||
+        target.document.slideIndex != slide ||
+        target.layerId != layerId) {
+      return;
+    }
+    final layer = _draftLayer(provider, id, slide, layerId);
+    if (layer == null || layer.kind != 'image') return;
+    final guard = WebsiteAsyncFieldBinding.pageBlock(
+      provider: provider,
+      target: WebsiteAsyncFieldTarget.block(
+        blockId: id,
+        scopeKey: jsonEncode(<String, Object?>{
+          'surface': 'html',
+          'kind': 'layer-media',
+          'slide': slide,
+          'layer': layerId,
+          'viewport': layer.viewport.name,
+        }),
+      ),
+    );
+    final arm = guard.capture();
+    final remoteArm = guard.capture();
+    if (arm == null || remoteArm == null) return;
+    final current = (layer.data['imageUrl'] ?? '').toString().trim();
+    final scope = provider.writeScope;
+    _buttonOpen = true;
+    try {
+      final chosen = (await showWebsiteMediaPicker(
+        context: context,
+        currentUrl: current.isEmpty ? null : current,
+        remoteWriteAuthority: websiteRemoteAuthorityResolver(
+          openingBinding: guard,
+          remoteArm: remoteArm,
+          liveBinding: () => mounted ? guard : null,
+          isMounted: () => mounted,
+          operation: 'subir una imagen del sitio web',
+        ),
+      ))
+          ?.publicUrl;
+      final written = guard.commit(
+        arm,
+        () => chosen == null || chosen == current
+            ? WebsiteInlineMutationResult.unchanged
+            : provider.setCanvasLayerProperties(
+                id,
+                layerId,
+                // Its own photo, also for one that showed a product's.
+                {'imageUrl': chosen, 'imageSource': 'manual'},
+                slideIndex: slide,
+                scope: scope,
+                viewport: layer.viewport,
+              )
+                ? WebsiteInlineMutationResult.committed
+                : WebsiteInlineMutationResult.rejected,
+      );
+      if (mounted && written.changed) _changed();
+    } finally {
+      _buttonOpen = false;
+    }
   }
 
   /// A click on a canvas layer of the picked block in the page: the layer
@@ -761,14 +1217,135 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     );
   }
 
+  /// The picked layer let go in the page: its block stays picked.
+  void _leaveLayer(String id, int? slide) {
+    final provider = _provider;
+    final target = provider?.selectedCanvasLayerTarget;
+    if (provider == null ||
+        target == null ||
+        provider.selectedBlockId != id ||
+        target.document.blockId != id ||
+        target.document.slideIndex != slide) {
+      return;
+    }
+    final count = _slideCount(provider.getBlock(id));
+    provider.selectCanvasElement(
+      id,
+      null,
+      slideIndex: slide,
+      slideCount: slide == null ? null : count,
+    );
+  }
+
+  /// The words of the picked layer being written in the page: the page is
+  /// not drawn under them.
+  ({String id, String path})? _wording;
+
+  /// What the page's toolbar changes of the picked canvas layer, each one
+  /// step of the history ([websiteHtmlDraftLayerSet]); the page puts it
+  /// back if it is refused (`vbDraftLayerSet`).
+  void _layerSet(WebsiteHtmlDraftLayerSet set) {
+    final provider = _provider;
+    if (provider == null) return;
+    switch (set.step) {
+      case WebsiteHtmlDraftLayerSetStep.begin:
+        final path =
+            _path(provider.document.pageId, provider.document.pageSlug);
+        _wording = path == null ? null : (id: set.id, path: path);
+      case WebsiteHtmlDraftLayerSetStep.cancel:
+        _wording = null;
+        _changed();
+      case WebsiteHtmlDraftLayerSetStep.commit:
+        _wording = null;
+        final written = websiteHtmlDraftLayerSet(provider, set);
+        unawaited(_tell('vbDraftLayerSet', [written]));
+        _changed();
+    }
+  }
+
+  /// What the page may offer (2026-12-10): the theme's styles, colors and
+  /// links in the text's toolbar; a button written where it is.
+  static const _pageCan = {
+    'styles': true,
+    'buttons': true,
+    // A button is worked as a text is: picked, with its box's handles.
+    'looks': true,
+    'photos': true,
+    // A text's box, any color of its own, and a canvas layer's words.
+    'box': true,
+    'colors': true,
+    'layers': true,
+    // A text at the left of a block that centers it, and one of a bold
+    // design let go of it.
+    'letters': true,
+  };
+
+  /// A size of the picked part as its handle on the page needs it.
+  static Map<String, Object?> _measureInfo(
+    WebsiteBlockFieldSchema size,
+    Object? value, {
+    required String? only,
+    double? design,
+  }) =>
+      {
+        'label': size.label,
+        'var': size.measure!.variable,
+        'unit': size.measure!.unit,
+        'shown': size.measure!.shownUnit,
+        'value': value,
+        'def': design ?? size.defaultValue,
+        'min': size.min,
+        'max': size.max,
+        'step': size.step,
+        'only': only,
+      };
+
   /// What the page needs to draw the picked part's marks: for a block of
   /// the open page, its bar (`BlockActionBar`: which moves apply, whether it
-  /// is shown) in the ERP's selection colours; nothing for any other part.
+  /// is shown) in the ERP's selection colours; the sizes of the header and
+  /// of the footer; the texts of a page that is not made of blocks.
   Map<String, Object?>? _selectionInfo() {
     final provider = _provider;
     final id = _selected;
-    if (provider == null || id == null || provider.getBlock(id) == null) {
-      return null;
+    if (provider == null || id == null) return null;
+    // The header and the footer: their sizes, as a block's.
+    if (WebsiteSitePart.of(id) case final part?) {
+      return {
+        'measure': {
+          for (final size in websiteSitePartFields(part))
+            size.key: _measureInfo(
+              size,
+              WebsiteSiteMeasureBinding.read(provider, part, size),
+              only: null,
+            ),
+        },
+        'can': _pageCan,
+      };
+    }
+    if (provider.getBlock(id) == null) {
+      // A section of a page of the catalog or of the product page: its
+      // texts and its sizes, as a block's.
+      final part = WebsitePartEditing.of(provider, id);
+      return part == null
+          ? null
+          : {
+              'can': _pageCan,
+              'names': {
+                for (final MapEntry(:key, :value) in part.names.entries)
+                  key.name: value,
+              },
+              if (part.letters.isNotEmpty) 'letters': part.letters,
+              if (part.measures case final sizes when sizes.isNotEmpty)
+                'measure': {
+                  for (final size in sizes)
+                    size.key: _measureInfo(
+                      size,
+                      part.sizeOf(size),
+                      only: null,
+                      design: part.designOf(size),
+                    ),
+                },
+            };
     }
     final blocks = provider.blocks;
     final index = blocks.indexWhere((block) => block['id'] == id);
@@ -787,8 +1364,11 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     );
     final behavior = fields.heightBehavior;
     final height = fields.heightState;
+    final scale = fields.scaleState;
     final top = fields.paddingState(WebsiteBlockSurfaceFields.paddingTop);
     final bottom = fields.paddingState(WebsiteBlockSurfaceFields.paddingBottom);
+    final left = fields.paddingState(WebsiteBlockSurfaceFields.paddingLeft);
+    final right = fields.paddingState(WebsiteBlockSurfaceFields.paddingRight);
     // The last block of the page has no space after it.
     final gap = index == blocks.length - 1
         ? null
@@ -818,13 +1398,27 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
               const {'carousel', 'canvas'}.contains(fields.blockType),
           'only': only(height?.scope),
         },
-      // Its top and bottom padding, as the panel's «Relleno» holds them.
+      // The size of its content, for a block that has one (logos, tiles,
+      // photos, the map): its edge enlarges what it shows.
+      if (scale != null)
+        'scale': {
+          'min': fields.scaleRange.min,
+          'max': fields.scaleRange.max,
+          'value': scale.value,
+          'only': only(scale.scope),
+        },
+      // Its padding, as the panel's «Márgenes» hold it: its top and its
+      // bottom have handles.
       if (top != null && bottom != null)
         'padding': {
           'top': top.value,
           'bottom': bottom.value,
+          'left': left?.value,
+          'right': right?.value,
           'topDefault': top.fallback,
           'bottomDefault': bottom.fallback,
+          'leftDefault': left?.fallback,
+          'rightDefault': right?.fallback,
           'max': WebsiteBlockSurfaceFields.paddingTop.max,
           'only': only(top.scope),
         },
@@ -850,9 +1444,33 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           'max': width.field.max,
           'only': only(width.scope),
         },
+      // The sizes of its design a person changes (2026-12-10): what each
+      // holds there and how the page draws and drags it.
+      if (fields.measures case final sizes when sizes.isNotEmpty)
+        'measure': {
+          for (final size in sizes)
+            if (fields.measureState(size.key) case final state?)
+              size.key: _measureInfo(
+                size,
+                state.value,
+                only: only(state.scope),
+              ),
+        },
+      // The letters of its texts, as the panel's «Letra» holds them.
+      if (fields.letters case final letters when letters.isNotEmpty)
+        'letters': letters,
       // The canvas layer picked in the panel, marked in the page.
       if (_layerOf(provider, id) case final layer?)
-        'layer': {'slide': layer.slide, 'id': layer.id},
+        'layer': {
+          'slide': layer.slide,
+          'id': layer.id,
+          ...websiteHtmlDraftLayerInfo(
+            provider,
+            id,
+            layer.slide < 0 ? null : layer.slide,
+            layer.id,
+          ),
+        },
       // «Fondo» and «Posición» (stage 4, 2026-12-10): what the panel's own
       // fields of this block hold, and what each offers.
       ...websiteHtmlDraftMenus(
@@ -887,15 +1505,21 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       'surface': css(theme.colorScheme.surfaceContainerLowest),
       'onSurface': css(theme.colorScheme.onSurface),
       'line': css(theme.colorScheme.outlineVariant),
-      // What the page may offer (2026-12-10): the theme's styles, colors and
-      // links in the text's toolbar; a button written where it is.
-      'can': const {'styles': true, 'buttons': true, 'photos': true},
+      'can': _pageCan,
       // What the panel calls each field, for the tag under the pointer.
       'names': fields.fieldNames,
     };
   }
 
   void _received(WebsiteHtmlDraftMessage message) {
+    // On its way to «Ver como cliente» the page edited is still on screen:
+    // what is pressed there is not a change.
+    if (_previewing &&
+        message is! WebsiteHtmlDraftReady &&
+        message is! WebsiteHtmlDraftVisit &&
+        message is! WebsiteHtmlDraftScroll) {
+      return;
+    }
     switch (message) {
       case WebsiteHtmlDraftReady():
         // The page on the web is drawn and can be told things now.
@@ -913,12 +1537,18 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         _edit(edit);
       case final WebsiteHtmlDraftHeight height:
         _height(height);
+      case final WebsiteHtmlDraftScale scale:
+        _scale(scale);
       case final WebsiteHtmlDraftPadding padding:
         _padding(padding);
       case final WebsiteHtmlDraftGap gap:
         _gap(gap);
       case final WebsiteHtmlDraftWidth width:
         _width(width);
+      case final WebsiteHtmlDraftMeasure measure:
+        _measure(measure);
+      case WebsiteHtmlDraftVisit(:final href):
+        _visit(href);
       case WebsiteHtmlDraftScroll(:final y):
         _webScroll = y;
       case WebsiteHtmlDraftMove(:final id, :final anchor, :final side):
@@ -928,6 +1558,10 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       case final WebsiteHtmlDraftLayer press:
         _holdKeys();
         _pickLayer(press);
+      case WebsiteHtmlDraftLayerLeave(:final id, :final slide):
+        _leaveLayer(id, slide);
+      case final WebsiteHtmlDraftLayerSet set:
+        _layerSet(set);
       case final WebsiteHtmlDraftLayerCommand press:
         _layerCommand(press.id, press.slide, press.layer, press.command);
       case final WebsiteHtmlDraftImage press:
@@ -964,9 +1598,9 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       };
 
   /// A press on the picked block's bar in the page, its context menu or a
-  /// key (stage 4, 2026-12-10): what asks nothing is
-  /// [websiteHtmlDraftAct]'s; copying tells where to paste, deleting asks
-  /// first and adding opens the catalog of sections, as the canvas's bar.
+  /// key (stage 4, 2026-12-10): what only writes is [websiteHtmlDraftAct]'s;
+  /// copying tells where to paste, deleting offers to take it back and
+  /// adding opens the catalog of sections, as the canvas's bar.
   void _acted(String id, String action) {
     final provider = _provider;
     if (provider == null || websiteHtmlDraftAct(provider, id, action)) return;
@@ -981,7 +1615,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
         );
       case 'delete':
-        unawaited(confirmWebsiteBlockDelete(context, id));
+        removeWebsiteBlock(context, provider: provider, blockId: id);
       case 'insert-before' || 'insert-after':
         unawaited(_insert(provider, id, action));
     }
@@ -995,7 +1629,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
 
   /// The button written where the page draws it, while it is: the page's
   /// token, its block and the write leased when it began.
-  ({String token, String blockId, WebsiteInlineButtonWrite write})? _buttoning;
+  ({String token, String blockId, WebsiteButtonWrite write})? _buttoning;
 
   /// The editor's picker is open for the page (a button's destination, a
   /// text's link): one at a time.
@@ -1021,10 +1655,24 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       case null:
         await _buttonCard(press);
       case WebsiteHtmlDraftButtonStep.begin:
+        _looking = null;
         _beginButton(press, token!);
+      case WebsiteHtmlDraftButtonStep.look:
+        // Only picked: it is read and lent to nobody.
+        _beginButton(press, token!);
+        _looking = _buttoning == null ? null : press.id;
+        _buttoning = null;
+      case WebsiteHtmlDraftButtonStep.set:
+        final write = _buttonWrite(press);
+        final action = press.action;
+        final written = write != null && action != null && write.commit(action);
+        unawaited(_tell('vbDraftButtoned', [token, written]));
+        _changed();
       case WebsiteHtmlDraftButtonStep.pick:
         final buttoning = _buttoning;
-        if (buttoning == null || buttoning.token != token) {
+        final picked =
+            _looking == press.id && _provider?.selectedBlockId == press.id;
+        if (!picked && (buttoning == null || buttoning.token != token)) {
           unawaited(_tell('vbDraftButtonPicked', [token, null, null]));
           return;
         }
@@ -1047,18 +1695,20 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         unawaited(_tell('vbDraftButtoned', [token, written]));
         if (written) _changed();
       case WebsiteHtmlDraftButtonStep.cancel:
+        _looking = null;
         if (_buttoning?.token == token) _buttoning = null;
+        _changed();
       case WebsiteHtmlDraftButtonStep.unknown:
         return;
     }
   }
 
-  void _beginButton(WebsiteHtmlDraftButton press, String token) {
-    _buttoning = null;
+  /// The fields of the block whose button is pressed: the buttons are the
+  /// picked block's, and a press for another is not one.
+  WebsiteInlineFieldBinding? _buttonFields(WebsiteHtmlDraftButton press) {
     final provider = _provider;
     final block = provider?.getBlock(press.id);
-    // The buttons are the picked block's: a press for another is not one.
-    final fields = provider == null ||
+    return provider == null ||
             block == null ||
             provider.selectedBlockId != press.id
         ? null
@@ -1067,8 +1717,27 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
             blockId: press.id,
             blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
           );
-    final write = fields?.beginButton(press.fields, press.index);
-    if (fields == null || write == null) {
+  }
+
+  /// The section of a page that is not made of blocks whose button is
+  /// pressed, while it is the one picked.
+  WebsitePartEditing? _buttonPart(WebsiteHtmlDraftButton press) {
+    final provider = _provider;
+    return provider == null ||
+            provider.selectedBlockId != press.id ||
+            press.fields != WebsiteButtonFields.button
+        ? null
+        : WebsitePartEditing.of(provider, press.id);
+  }
+
+  WebsiteButtonWrite? _buttonWrite(WebsiteHtmlDraftButton press) =>
+      _buttonPart(press)?.beginButton() ??
+      _buttonFields(press)?.beginButton(press.fields, press.index);
+
+  void _beginButton(WebsiteHtmlDraftButton press, String token) {
+    _buttoning = null;
+    final write = _buttonWrite(press);
+    if (write == null) {
       unawaited(_tell('vbDraftButtoning', [token, null]));
       return;
     }
@@ -1089,18 +1758,23 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
                 : WebsiteActionSize.fromStorage(themeSize)?.storageValue ??
                     WebsiteActionSize.medium.storageValue),
         'destination': WebsiteLinkValueEditor.summarize(value.href),
+        // Its own size, width and colors; what the design says is not said.
+        'look': value.look?.toStorage(),
         'looks': [for (final look in press.fields.looks) look.storageValue],
         'sizes': press.fields.size.isNotEmpty,
-        'path': fields.pathOf(
-          press.fields.collection.isEmpty
-              ? null
-              : WebsiteInlineRepeaterTarget(
-                  collectionKeys: press.fields.collection,
-                  itemIndex: press.index,
-                ),
-          press.fields.label,
-          field: 'Botón',
-        ),
+        'path': switch (_buttonPart(press)) {
+          final part? => [part.label, 'Botón'],
+          null => _buttonFields(press)?.pathOf(
+              press.fields.collection.isEmpty
+                  ? null
+                  : WebsiteInlineRepeaterTarget(
+                      collectionKeys: press.fields.collection,
+                      itemIndex: press.index,
+                    ),
+              press.fields.label,
+              field: 'Botón',
+            ),
+        },
       },
     ]));
   }
@@ -1542,23 +2216,29 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     switch (edit.step) {
       case WebsiteHtmlDraftEditStep.begin:
         _stopWriting();
+        _looking = null;
         final writing = _beginWriting(provider, edit);
         _writing = writing;
-        unawaited(_tell('vbDraftEditing', [
-          writing?.write.text,
-          writing == null ? null : edit.field.spec,
-          edit.token,
-          // The toolbar starts from the formatting the text has.
-          writing?.write.formatting,
-          // Where it is, as the panel names it.
-          writing?.where,
-          // Where its link goes, as the picker names it.
-          switch (writing?.write.formatting?['linkUrl']) {
-            final String href when href.trim().isNotEmpty =>
-              WebsiteLinkValueEditor.summarize(href),
-            _ => null,
-          },
-        ]));
+        _tellText(edit, writing);
+      case WebsiteHtmlDraftEditStep.look:
+        // Only picked: it is read and lent to nobody.
+        final writing = _beginWriting(provider, edit);
+        writing?.write.cancel();
+        _looking = writing == null ? null : edit.id;
+        _tellText(edit, writing);
+      case WebsiteHtmlDraftEditStep.set:
+        final writing = _beginWriting(provider, edit);
+        final changes = edit.formatting ?? const <String, Object?>{};
+        final written = writing != null &&
+            changes.isNotEmpty &&
+            WebsiteInlineTextWrite.acceptsFormattingChanges(changes) &&
+            writing.write.commit(
+              writing.write.text,
+              formatting: writing.write.formattingWith(changes),
+            );
+        if (!written) writing?.write.cancel();
+        unawaited(_tell('vbDraftEdited', [written, edit.token]));
+        _changed();
       case WebsiteHtmlDraftEditStep.commit:
         final writing = _writing;
         _writing = null;
@@ -1578,6 +2258,7 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
         unawaited(_tell('vbDraftEdited', [written, edit.token]));
         _changed();
       case WebsiteHtmlDraftEditStep.cancel:
+        _looking = null;
         if (_writing?.token == edit.token) _stopWriting();
         _changed();
       case WebsiteHtmlDraftEditStep.link:
@@ -1587,11 +2268,36 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     }
   }
 
+  /// The text of [edit] as the draft holds it, for the page.
+  void _tellText(WebsiteHtmlDraftEdit edit, _Writing? writing) {
+    unawaited(_tell('vbDraftEditing', [
+      writing?.write.text,
+      writing == null ? null : edit.field.spec,
+      edit.token,
+      // The toolbar starts from the formatting the text has.
+      writing?.write.formatting,
+      // Where it is, as the panel names it.
+      writing?.where,
+      // Where its link goes, as the picker names it.
+      switch (writing?.write.formatting?['linkUrl']) {
+        final String href when href.trim().isNotEmpty =>
+          WebsiteLinkValueEditor.summarize(href),
+        _ => null,
+      },
+    ]));
+  }
+
+  /// The block one of whose texts is picked in the page without being
+  /// written: the keys of the block are not for it.
+  String? _looking;
+
   Future<void> _textLink(WebsiteHtmlDraftEdit edit) async {
     final writing = _writing;
-    if (writing == null ||
-        writing.token != edit.token ||
-        writing.blockId != edit.id) {
+    final picked = _looking == edit.id && _provider?.selectedBlockId == edit.id;
+    if (!picked &&
+        (writing == null ||
+            writing.token != edit.token ||
+            writing.blockId != edit.id)) {
       unawaited(_tell('vbDraftLinked', [edit.token, null]));
       return;
     }
@@ -1615,8 +2321,26 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     final path = _path(provider.document.pageId, provider.document.pageSlug);
     // Only a text of the picked block: the page asks for no other, and a
     // message for another one is not the operator's.
-    if (block == null || path == null || provider.selectedBlockId != edit.id) {
-      return null;
+    if (path == null || provider.selectedBlockId != edit.id) return null;
+    if (block == null) {
+      // A text of a page that is not made of blocks.
+      final part = WebsitePartEditing.of(provider, edit.id);
+      final name = edit.field.spec;
+      final write = part?.begin(name, drawn: edit.text);
+      return write == null
+          ? null
+          : _Writing(
+              blockId: edit.id,
+              field: name,
+              token: edit.token,
+              path: path,
+              write: write,
+              where: [
+                part!.label,
+                if (part.names[WebsitePartText.of(name)] case final called?)
+                  called,
+              ],
+            );
     }
     final fields = WebsiteInlineFieldBinding(
       provider: provider,
@@ -1688,10 +2412,38 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
       commit: (lease) => fields.commitHeight(
         lease,
         message.value!.roundToDouble().clamp(range.min, range.max).toDouble(),
+        words: message.words,
       ),
       reset: () {
         final lease = fields.beginHeight();
         return lease != null && fields.commitHeight(lease, null);
+      },
+    );
+  }
+
+  /// The edge of a block whose content has a size of its own, dragged in
+  /// the page (`WebsiteInlineFieldBinding.beginScale`): leased when the drag
+  /// starts, written once when it ends, as one step of the history; a double
+  /// click takes the value off (the design's size, or every size's). The
+  /// page puts the block back as it was if the write is refused
+  /// (`vbDraftSized`).
+  void _scale(WebsiteHtmlDraftScale message) {
+    final provider = _provider;
+    final block = provider?.getBlock(message.id);
+    if (provider == null || block == null) return;
+    final fields = WebsiteInlineFieldBinding(
+      provider: provider,
+      blockId: message.id,
+      blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+    );
+    _drag(
+      message.id,
+      message.step,
+      begin: fields.beginScale,
+      commit: (lease) => fields.commitScale(lease, message.value),
+      reset: () {
+        final lease = fields.beginScale();
+        return lease != null && fields.commitScale(lease, null);
       },
     );
   }
@@ -1780,6 +2532,80 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     );
   }
 
+  /// One of the sizes of the picked block's design dragged in the page,
+  /// through the panel's own field (`WebsiteInlineFieldBinding
+  /// .beginMeasure`): leased when the drag starts, written once when it
+  /// ends, as one step of the history; a double click takes it back one
+  /// level (`resetMeasure`). The page puts it back as it was if the write
+  /// is refused (`vbDraftSized`).
+  void _measure(WebsiteHtmlDraftMeasure message) {
+    final provider = _provider;
+    if (provider != null) {
+      if (WebsiteSitePart.of(message.id) case final part?) {
+        _partMeasure(
+          provider,
+          message,
+          websiteSitePartFields(part),
+          (field, value) =>
+              WebsiteSiteMeasureBinding.write(provider, part, field, value),
+        );
+        return;
+      }
+      if (WebsitePartEditing.of(provider, message.id) case final part?) {
+        _partMeasure(provider, message, part.measures, part.resize);
+        return;
+      }
+    }
+    final block = provider?.getBlock(message.id);
+    if (provider == null || block == null) return;
+    final fields = WebsiteInlineFieldBinding(
+      provider: provider,
+      blockId: message.id,
+      blockType: (block['block_type'] ?? block['type'] ?? '').toString(),
+    );
+    _drag(
+      message.id,
+      message.step,
+      begin: () => fields.beginMeasure(message.field),
+      commit: (lease) =>
+          fields.commitMeasure(lease, message.field, message.value),
+      reset: () => fields.resetMeasure(message.field),
+    );
+  }
+
+  /// One of the [sizes] of what is not a block (the header, the footer, a
+  /// section of a page of the catalog) dragged in the page: written once
+  /// when the drag ends, as one step of the history; a double click takes it
+  /// back to the design's.
+  void _partMeasure(
+    WebsiteEditModeProvider provider,
+    WebsiteHtmlDraftMeasure message,
+    List<WebsiteBlockFieldSchema> sizes,
+    void Function(WebsiteBlockFieldSchema field, double? value) write,
+  ) {
+    switch (message.step) {
+      case WebsiteHtmlDraftHeightStep.begin:
+        return;
+      case WebsiteHtmlDraftHeightStep.cancel:
+        _changed();
+      case WebsiteHtmlDraftHeightStep.commit:
+      case WebsiteHtmlDraftHeightStep.reset:
+        final field =
+            sizes.where((field) => field.key == message.field).firstOrNull;
+        final written = field != null && provider.selectedBlockId == message.id;
+        if (written) {
+          write(
+            field,
+            message.step == WebsiteHtmlDraftHeightStep.reset
+                ? null
+                : message.value,
+          );
+        }
+        unawaited(_tell('vbDraftSized', [written]));
+        _changed();
+    }
+  }
+
   /// One drag of a handle of block [id] in the page, in [step]: its lease
   /// taken when it starts ([begin]), written once when it ends ([commit]),
   /// let go, or a double click's [reset]. The page hears whether it was
@@ -1845,6 +2671,45 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
     writing?.write.cancel();
   }
 
+  /// How the page draws the text [name] of block [id], which has the
+  /// letters [own]; none while it is between loads, nor on the web, where
+  /// it is a frame of another origin.
+  Future<WebsiteDrawnLetters?> _drawnLetters(
+    String id,
+    String name,
+    Map<String, Object?> own,
+  ) async {
+    final web = _web;
+    if (web == null || kIsWeb || !mounted) return null;
+    try {
+      return WebsiteDrawnLetters.read(
+        await web.evaluateJavascript(
+          source:
+              'JSON.stringify(window.vbDraftLetters ? window.vbDraftLetters('
+              '${jsonEncode(id)}, ${jsonEncode(name)}, ${jsonEncode(own)}'
+              ') : null);',
+        ),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// In debug, lets an agent ask the page and take its picture
+  /// (`app_control.sh web-eval` and `web-shot`): the native view is out of
+  /// reach of `read`, `shot` and the synthetic pointers.
+  AgentWebView? _agentView;
+
+  void _nameForAgent(InAppWebViewController controller) {
+    if (!kDebugMode || kIsWeb) return;
+    final view = AgentWebView(
+      evaluate: (source) => controller.evaluateJavascript(source: source),
+      snapshot: () => controller.takeScreenshot(),
+    );
+    _agentView = view;
+    registerAgentWebView('editor-html', view);
+  }
+
   /// Calls the page's [function] with [arguments], if the page has it.
   Future<void> _tell(String function, List<Object?> arguments) async {
     final web = _web;
@@ -1888,14 +2753,19 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
           color: scheme.surfaceContainerHighest,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              // A phone's 390 px are the page's own, not the window's: under
+              // the ERP's zoom the page measured 312 and wrapped its words
+              // as no phone does.
+              final scale = _nativeScale(zoom);
               final width = mode == DevicePreviewMode.desktop
                   ? constraints.maxWidth
                   : WebsiteEditorChromeGeometry.frameWidthFor(
-                      mode == DevicePreviewMode.tablet
-                          ? WebsiteViewport.tablet
-                          : WebsiteViewport.mobile,
-                      availableWidth: constraints.maxWidth,
-                    );
+                        mode == DevicePreviewMode.tablet
+                            ? WebsiteViewport.tablet
+                            : WebsiteViewport.mobile,
+                        availableWidth: constraints.maxWidth * scale,
+                      ) /
+                      scale;
               return Stack(
                 children: [
                   Center(
@@ -1919,65 +2789,80 @@ class _WebsiteHtmlDraftViewState extends State<WebsiteHtmlDraftView> {
                       // (measured on macOS, 2026-10-07): the page's hover
                       // mark follows the pointer as Flutter sees it. In a
                       // frame (the ERP on the web) the page sees it itself.
-                      child: MouseRegion(
-                        key: _pageKey,
-                        onHover: kIsWeb
-                            ? null
-                            : (event) => _hover(
-                                  event.localPosition,
-                                  Size(width, constraints.maxHeight),
-                                ),
-                        onExit: kIsWeb ? null : (_) => _hover(null, Size.zero),
+                      child: ValueListenableBuilder<MouseCursor>(
+                        valueListenable: _pageCursor,
+                        builder: (context, cursor, child) => MouseRegion(
+                          key: _pageKey,
+                          cursor: cursor,
+                          onHover: kIsWeb
+                              ? null
+                              : (event) => _hover(
+                                    event.localPosition,
+                                    Size(width, constraints.maxHeight),
+                                  ),
+                          onExit:
+                              kIsWeb ? null : (_) => _hover(null, Size.zero),
+                          child: child,
+                        ),
                         // Under the ERP's window zoom the page is laid out
                         // at the width it is drawn at, so a click lands where
                         // it is seen and the page takes the canvas's band.
-                        child: _ZoomedNativeView(
-                          zoom: zoom,
-                          child: InAppWebView(
-                            initialSettings: InAppWebViewSettings(
-                              javaScriptEnabled: true,
-                              isInspectable: kDebugMode,
-                              pageZoom: 1,
-                              supportZoom: false,
-                              transparentBackground: false,
+                        child: DragTarget<WebsiteEditorDragPayload>(
+                          onWillAcceptWithDetails: _takesDrop,
+                          onMove: _aimDrop,
+                          onLeave: (_) => _aimDrop(null),
+                          onAcceptWithDetails: (details) =>
+                              unawaited(_drop(details)),
+                          builder: (context, _, __) => _ZoomedNativeView(
+                            zoom: zoom,
+                            child: InAppWebView(
+                              initialSettings: InAppWebViewSettings(
+                                javaScriptEnabled: true,
+                                isInspectable: kDebugMode,
+                                pageZoom: 1,
+                                supportZoom: false,
+                                transparentBackground: false,
+                              ),
+                              onWebViewCreated: (controller) {
+                                _web = controller;
+                                _nameForAgent(controller);
+                                if (kIsWeb) {
+                                  unawaited(controller.getIFrameId().then((id) {
+                                    if (!mounted ||
+                                        !identical(controller, _web)) {
+                                      return;
+                                    }
+                                    _frameId = id;
+                                    _frameTakes = null;
+                                    _syncFramePointer();
+                                  }));
+                                }
+                                // On the web the page speaks by message
+                                // (`websiteHtmlDraftPicks`); a frame has no
+                                // handlers.
+                                for (final name in kIsWeb
+                                    ? const <String>[]
+                                    : websiteHtmlDraftHandlerNames) {
+                                  controller.addJavaScriptHandler(
+                                    handlerName: name,
+                                    callback: _handler(name),
+                                  );
+                                }
+                                final html = _html;
+                                final origin = _server;
+                                if (html != null && origin != null) {
+                                  unawaited(_show(html, origin, _htmlPath));
+                                }
+                              },
+                              onLoadStop: (controller, _) =>
+                                  _loaded(controller),
                             ),
-                            onWebViewCreated: (controller) {
-                              _web = controller;
-                              if (kIsWeb) {
-                                unawaited(controller.getIFrameId().then((id) {
-                                  if (!mounted ||
-                                      !identical(controller, _web)) {
-                                    return;
-                                  }
-                                  _frameId = id;
-                                  _frameTakes = null;
-                                  _syncFramePointer();
-                                }));
-                              }
-                              // On the web the page speaks by message
-                              // (`websiteHtmlDraftPicks`); a frame has no
-                              // handlers.
-                              for (final name in kIsWeb
-                                  ? const <String>[]
-                                  : websiteHtmlDraftHandlerNames) {
-                                controller.addJavaScriptHandler(
-                                  handlerName: name,
-                                  callback: _handler(name),
-                                );
-                              }
-                              final html = _html;
-                              final origin = _server;
-                              if (html != null && origin != null) {
-                                unawaited(_show(html, origin, _htmlPath));
-                              }
-                            },
-                            onLoadStop: (controller, _) => _loaded(controller),
                           ),
                         ),
                       ),
                     ),
                   ),
-                  if (_loading)
+                  if (_loading && _slow)
                     const Positioned(
                       top: 0,
                       left: 0,
@@ -2082,8 +2967,118 @@ bool websiteHtmlDraftLayerCommand(
         slideIndex: press.slide,
         slideCount: count,
       );
+    case WebsiteHtmlDraftLayerCommandKind.photo:
+      // The view asks for the photo first; there is nothing to write yet.
+      return false;
   }
   return true;
+}
+
+/// The picked canvas layer [layerId] of block [blockId] (of its slide
+/// [slide], or of the canvas block's own document for `null`) with what it
+/// holds in the band the page is drawn in, or `null` for one the page may
+/// not change: none, or one that is locked.
+({String kind, Map<String, dynamic> data, WebsiteViewport viewport})?
+    _draftLayer(
+  WebsiteEditModeProvider provider,
+  String blockId,
+  int? slide,
+  String layerId,
+) {
+  final document = provider.canvasDocument(blockId, slideIndex: slide);
+  final viewport = provider.renderedCanvasViewport(
+    WebsiteCanvasDocumentTarget(blockId: blockId, slideIndex: slide),
+  );
+  if (document == null || viewport == null) return null;
+  for (final layer in WebsiteCanvasResponsiveDocument.visibleLayers(
+    data: document,
+    viewport: viewport,
+  )) {
+    if (layer.id != layerId) continue;
+    if (layer.data['locked'] == true) return null;
+    return (kind: layer.kind.name, data: layer.data, viewport: viewport);
+  }
+  return null;
+}
+
+/// What the page needs of the picked canvas layer for its toolbar: its
+/// kind, its name and what the toolbar changes of it.
+Map<String, Object?> websiteHtmlDraftLayerInfo(
+  WebsiteEditModeProvider provider,
+  String blockId,
+  int? slide,
+  String layerId,
+) {
+  final layer = _draftLayer(provider, blockId, slide, layerId);
+  final keys = websiteHtmlDraftLayerKeys[layer?.kind];
+  if (layer == null) return const {};
+  final data = layer.data;
+  return {
+    'kind': layer.kind,
+    'name': switch (layer.kind) {
+      'text' => data['heading'] == true ? 'Título' : 'Texto',
+      'button' => 'Botón',
+      'image' => 'Foto',
+      'shape' => 'Forma',
+      'product' => 'Producto',
+      'productsGallery' => 'Productos',
+      _ => 'Capa',
+    },
+    // A button whose words are kept with its destination is written in the
+    // panel.
+    'words': layer.kind == 'text' ||
+        (layer.kind == 'button' && data['actions'] == null),
+    'values': {
+      if (keys != null)
+        for (final key in keys)
+          if (data[key] case final Object value) key: value,
+      // Its look is the theme's: it has no letters of its own.
+      if (layer.kind == 'button') 'inheritTheme': data['inheritTheme'] != false,
+    },
+  };
+}
+
+/// Writes what the page's toolbar changed of the picked canvas layer, as
+/// one step of the history; `false` for a layer that is not the one picked,
+/// a property its kind does not have, or a document that refuses it.
+bool websiteHtmlDraftLayerSet(
+  WebsiteEditModeProvider provider,
+  WebsiteHtmlDraftLayerSet set,
+) {
+  final target = provider.selectedCanvasLayerTarget;
+  final values = set.values;
+  if (values == null ||
+      target == null ||
+      provider.selectedBlockId != set.id ||
+      target.document.blockId != set.id ||
+      target.document.slideIndex != set.slide ||
+      target.layerId != set.layer) {
+    return false;
+  }
+  final layer = _draftLayer(provider, set.id, set.slide, set.layer);
+  final keys = websiteHtmlDraftLayerKeys[layer?.kind];
+  if (layer == null || keys == null || !values.keys.every(keys.contains)) {
+    return false;
+  }
+  // A button whose words are kept with its destination keeps them there.
+  if (values.containsKey('label') && layer.data['actions'] != null) {
+    return false;
+  }
+  final document = provider.canvasDocument(set.id, slideIndex: set.slide);
+  final bleeds = document?['constrainElementsToSafeArea'] == false;
+  return provider.setCanvasLayerProperties(
+    set.id,
+    set.layer,
+    {
+      for (final MapEntry(:key, :value) in values.entries)
+        key: !bleeds && (key == 'x' || key == 'y') && value is num && value < 0
+            ? 0
+            : value,
+    },
+    slideIndex: set.slide,
+    scope: provider.writeScope,
+    viewport: layer.viewport,
+  );
 }
 
 /// The ERP's window zoom ([WindowZoomService], 0.8 by default on the
@@ -2096,6 +3091,14 @@ double _windowZoom(BuildContext context) {
     return 1.0;
   }
 }
+
+/// How many of the page's own pixels one of the editor's is, under the
+/// window [zoom] ([_ZoomedNativeView]).
+double _nativeScale(double zoom) => kIsWeb ||
+        (zoom - 1).abs() < 0.001 ||
+        defaultTargetPlatform != TargetPlatform.macOS
+    ? 1
+    : zoom;
 
 /// Lays a native web view out so it is hit where it is drawn under the ERP's
 /// window zoom, which scales the Flutter scene by [zoom].
@@ -2123,11 +3126,8 @@ class _ZoomedNativeView extends StatelessWidget {
   // 1948 CSS px instead of 1247.
   @override
   Widget build(BuildContext context) {
-    if ((zoom - 1).abs() < 0.001 ||
-        defaultTargetPlatform != TargetPlatform.macOS) {
-      return child;
-    }
-    final factor = zoom;
+    final factor = _nativeScale(zoom);
+    if (factor == 1) return child;
     return LayoutBuilder(
       builder: (context, constraints) => ClipRect(
         child: SizedBox.expand(
@@ -2180,9 +3180,39 @@ bool websiteHtmlDraftCommitFits(
       session.target.document.blockId != drag.id) {
     return false;
   }
+  // Letters are a layer of words' own: a text's or a button's.
+  if (values.keys.any(const {'fontSize', 'letterSpacing'}.contains)) {
+    final elements = document['elements'];
+    final words = elements is List &&
+        elements.any(
+          (layer) =>
+              layer is Map &&
+              layer['id']?.toString() == drag.layer &&
+              const {'text', 'button'}.contains(layer['type']),
+        );
+    if (!words) return false;
+  }
   return document['constrainElementsToSafeArea'] == false ||
       ['x', 'y'].every((key) => (values[key] ?? 0) >= 0);
 }
+
+/// The pointer the editor shows for the page's CSS [cursor] under it
+/// (`vbDraftHover`); the arrow for one it does not know.
+@visibleForTesting
+MouseCursor websiteHtmlDraftCursor(String cursor) => switch (cursor.trim()) {
+      'ns-resize' || 'row-resize' => SystemMouseCursors.resizeUpDown,
+      'ew-resize' || 'col-resize' => SystemMouseCursors.resizeLeftRight,
+      'nwse-resize' => SystemMouseCursors.resizeUpLeftDownRight,
+      'nesw-resize' => SystemMouseCursors.resizeUpRightDownLeft,
+      'pointer' => SystemMouseCursors.click,
+      'text' => SystemMouseCursors.text,
+      'grab' => SystemMouseCursors.grab,
+      'grabbing' => SystemMouseCursors.grabbing,
+      'move' => SystemMouseCursors.move,
+      'crosshair' => SystemMouseCursors.precise,
+      'not-allowed' => SystemMouseCursors.forbidden,
+      _ => MouseCursor.defer,
+    };
 
 /// [html] opened at [scrollY] with each carousel on its slide in [slides]
 /// before it is first painted: a script at the end of its body, after the
@@ -2229,7 +3259,7 @@ class _Writing {
   final String field;
   final String? token;
   final String path;
-  final WebsiteInlineTextWrite write;
+  final WebsiteTextWrite write;
 
   /// Where the text is, as the panel names it (its item, its field).
   final List<String> where;

@@ -1,3 +1,4 @@
+import 'website_block_measure.dart';
 import 'website_block_type.dart';
 import 'website_responsive_authoring.dart';
 
@@ -76,6 +77,8 @@ class WebsiteBlockFieldSchema {
     this.authoringSurfaces = const {WebsiteAuthoringSurface.inspector},
     this.supportsResponsiveReset = true,
     this.legacyResponsiveAliases = const [],
+    this.measure,
+    this.appliesWhen,
   });
 
   final String key;
@@ -117,6 +120,22 @@ class WebsiteBlockFieldSchema {
   final Set<WebsiteAuthoringSurface> authoringSurfaces;
   final bool supportsResponsiveReset;
   final List<String> legacyResponsiveAliases;
+
+  /// A size of the block's design: drawn by the server and dragged on the
+  /// page (`WebsiteBlockMeasure`).
+  final WebsiteBlockMeasure? measure;
+
+  /// The field that says whether this one is the block's as it is drawn
+  /// now, and the values of it that do: the gallery's «Ancho del texto» is
+  /// the ribbon's alone. `null`: always.
+  final ({String key, Set<String> values})? appliesWhen;
+
+  /// Whether the block with [data] uses this field ([appliesWhen]).
+  bool appliesTo(Map<String, dynamic> data) {
+    final when = appliesWhen;
+    return when == null ||
+        when.values.contains((data[when.key] ?? '').toString().trim());
+  }
 
   bool get allowsViewportOverride => responsivePolicy.supportsViewportOverride;
 
@@ -271,9 +290,33 @@ abstract final class WebsiteBlockMetaFields {
     },
   );
 
+  /// How much a block whose content can grow is enlarged: its logos, its
+  /// tiles, its photos, the map (`WebsiteBlockContentScale`). `1` is the
+  /// design's own size. The block's edge writes it, in the page and in the
+  /// panel («Tamaño»): the content takes the new height, and the space
+  /// around it stays the padding's and the gap's (owner, 2026-12-10: «¿por
+  /// qué el contenido no se adapta a la nueva altura?… la función de
+  /// agregar o quitar márgenes debería ser aparte»).
+  static const WebsiteBlockFieldSchema contentScale = WebsiteBlockFieldSchema(
+    key: 'contentScale',
+    label: 'Tamaño del contenido',
+    type: WebsiteBlockFieldType.number,
+    min: 0.5,
+    max: 2.5,
+    step: 0.01,
+    defaultValue: 1.0,
+    responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
+    propertyFamily: WebsiteResponsivePropertyFamily.geometry,
+    authoringSurfaces: {
+      WebsiteAuthoringSurface.contextSheet,
+      WebsiteAuthoringSurface.inspector,
+    },
+  );
+
   static const List<WebsiteBlockFieldSchema> fields = <WebsiteBlockFieldSchema>[
     blockHeight,
     spacingAfter,
+    contentScale,
   ];
 }
 
@@ -319,4 +362,23 @@ class WebsiteBlockDefinition {
   final int version;
   final bool supportsResponsive;
   final List<WebsiteBlockControlSection> controlSections;
+
+  /// This block with [more] fields after its own.
+  WebsiteBlockDefinition withFields(List<WebsiteBlockFieldSchema> more) =>
+      more.isEmpty
+      ? this
+      : WebsiteBlockDefinition(
+          type: type,
+          title: title,
+          description: description,
+          defaultData: defaultData,
+          fields: [...fields, ...more],
+          usesCustomEditor: usesCustomEditor,
+          previewBadge: previewBadge,
+          category: category,
+          tags: tags,
+          version: version,
+          supportsResponsive: supportsResponsive,
+          controlSections: controlSections,
+        );
 }

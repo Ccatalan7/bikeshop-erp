@@ -221,7 +221,7 @@ void main() {
       expect(find.textContaining('oculta'), findsNothing);
     });
 
-    testWidgets('the menu moves, duplicates and — confirmed — deletes',
+    testWidgets('the menu moves, duplicates and deletes, which is undone',
         (tester) async {
       final provider = _editor();
       await _pumpRail(tester, provider);
@@ -239,16 +239,14 @@ void main() {
       await choose('reviews-1', 'Duplicar');
       expect(provider.blocks, hasLength(5));
 
-      // Delete asks first, and keeping the block is the safe default.
-      await choose('products-1', 'Eliminar bloque');
-      expect(find.text('¿Eliminar este bloque?'), findsOneWidget);
-      await tester.tap(find.text('Conservar bloque'));
+      // It asks nothing: «Deshacer» brings it back.
+      await choose('products-1', 'Eliminar sección');
+      expect(provider.getBlock('products-1'), isNull);
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Deshacer'));
       await tester.pumpAndSettle();
       expect(provider.getBlock('products-1'), isNotNull);
 
-      await choose('products-1', 'Eliminar bloque');
-      await tester.tap(find.text('Eliminar bloque').last);
-      await tester.pumpAndSettle();
+      await choose('products-1', 'Eliminar sección');
       expect(provider.getBlock('products-1'), isNull);
       expect(tester.takeException(), isNull);
     });

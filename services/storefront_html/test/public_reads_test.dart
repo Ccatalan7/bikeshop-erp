@@ -167,6 +167,148 @@ void main() {
     expect(kept.shell['settings']['store_name'], 'Vinabike');
   });
 
+  // The site's own photos come as small as their place needs (2026-12-10):
+  // each page says which copies exist, and asks the database only once in a
+  // while.
+  test('a page brings the copies of the photos it shows', () async {
+    final asked = <List<Object?>>[];
+    var refuses = false;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final name = request.uri.pathSegments.last;
+      final body = await utf8.decodeStream(request);
+      Object? answer = const <Object?>[];
+      if (name == 'get_public_storefront_shell_if_changed_v1') {
+        answer = {
+          'stamp': 'a',
+          'shell': {
+            'settings': {
+              // A setting keeps JSON inside its text.
+              'catalog_category_presentations_v1': jsonEncode({
+                'ruedas': {
+                  'mega_menu_image_url': 'https://cdn.example/menu.webp',
+                },
+              }),
+            },
+            'navigation': [],
+          },
+        };
+      } else if (name == 'get_public_image_thumbnails_v1') {
+        final urls = (jsonDecode(body) as Map)['p_urls'] as List<Object?>;
+        asked.add(urls);
+        if (refuses) request.response.statusCode = 500;
+        answer = [
+          for (final url in urls)
+            {'source_url': url, 'source_width': 800, 'source_height': 600},
+        ];
+      } else if (name == 'website_pages') {
+        answer = [
+          {
+            'id': 'p',
+            'slug': 'taller',
+            'website_blocks': [
+              {
+                'id': 'b',
+                'block_type': 'gallery',
+                'block_data': {
+                  'images': [
+                    {'imageUrl': 'https://cdn.example/taller.jpg'},
+                  ],
+                  'videoUrl': 'https://cdn.example/taller.mp4',
+                  'responsive': {
+                    'mobile': {'imageUrl': 'https://cdn.example/taller-m.png'},
+                  },
+                },
+              },
+            ],
+          },
+        ];
+      }
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(answer));
+      await request.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+    SupabasePublicReads open() => SupabasePublicReads(
+      StorefrontConfig(
+        supabaseUrl: 'http://127.0.0.1:${server.port}',
+        publishableKey: 'test',
+      ),
+    );
+    List<Object?> photos(Map<String, dynamic> shell) => [
+      for (final row in (shell['photo_copies'] as List<Object?>? ?? const []))
+        (row as Map)['source_url'],
+    ];
+
+    final reads = open();
+    final page = await reads.websitePage('taller', (_) => const PagePicks());
+    expect(photos(page.shell), [
+      'https://cdn.example/menu.webp',
+      'https://cdn.example/taller.jpg',
+      'https://cdn.example/taller-m.png',
+    ]);
+    final once = asked.length;
+    await reads.websitePage('taller', (_) => const PagePicks());
+    expect(asked, hasLength(once), reason: 'what is known is not asked again');
+
+    // Without an answer the page is drawn all the same, with its photos.
+    refuses = true;
+    final alone = await open().websitePage('taller', (_) => const PagePicks());
+    expect(alone.page?['slug'], 'taller');
+    expect(photos(alone.shell), isEmpty);
+  });
+
+  test("a product's page brings the copies of every photo it shows", () async {
+    final asked = <List<Object?>>[];
+    Map<String, Object?> row(String name, {List<String> more = const []}) => {
+      'id': '00000000-0000-4000-8000-00000000000$name',
+      'name': 'Producto $name',
+      'image_urls': [
+        'https://cdn.example/$name.jpg',
+        for (final extra in more) 'https://cdn.example/$name-$extra.jpg',
+      ],
+    };
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final name = request.uri.pathSegments.last;
+      final body = jsonDecode(await utf8.decodeStream(request)) as Map;
+      Object? answer = const <Object?>[];
+      if (name == 'get_public_storefront_shell_if_changed_v1') {
+        answer = {'stamp': 'a', 'shell': <String, Object?>{}};
+      } else if (name == 'get_public_product_page_v2') {
+        answer = {
+          'product': row('1', more: ['b']),
+          'related': [row('2', more: ['b'])],
+          'fits': {'kind': 'tubes', 'items': [row('3')]},
+          'model': {'id': 'm', 'variants': [row('1'), row('4')]},
+        };
+      } else if (name == 'get_public_image_thumbnails_v1') {
+        asked.add(body['p_urls'] as List<Object?>);
+        answer = [
+          {'source_url': 'https://cdn.example/1.jpg', 'source_width': 9},
+        ];
+      }
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(answer));
+      await request.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+    final reads = SupabasePublicReads(
+      StorefrontConfig(
+        supabaseUrl: 'http://127.0.0.1:${server.port}',
+        publishableKey: 'test',
+      ),
+    );
+    final read = await reads.productPage(sku: 'x');
+    expect(asked.single, [
+      for (final name in ['1', '1-b', '2', '3', '4'])
+        'https://cdn.example/$name.jpg',
+    ]);
+    expect((read.page!['thumbnails'] as List).single['source_width'], 9);
+  });
+
   // A page is kept while the database's stamp stands (`PageCopies`,
   // 2026-11-28). When the stamp moves, a page is built again, and it must
   // not be built with a shell or payment methods this server read before the

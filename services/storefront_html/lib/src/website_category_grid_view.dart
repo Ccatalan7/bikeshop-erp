@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
@@ -6,6 +8,7 @@ import 'block_composition.dart';
 import 'css_values.dart';
 import 'storefront_shell.dart';
 import 'material_icons.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 
 /// Where a card the author drew is stored in the block's `categories`: a
@@ -205,6 +208,25 @@ class CategoryGridView extends StatelessComponent {
       if (firstOthers) 'fo',
     ].join(' ');
     final style = '--span:$columns';
+    // Its height is the design's or the operator's (`--m-large`,
+    // `--m-small`); on a light card the words go under the photo.
+    final size = numberValue(
+      composed.data[large ? 'largeHeight' : 'smallHeight'],
+    );
+    final words = !contain
+        ? 0.0
+        : large
+        ? 146.0
+        : 80.0;
+    double tall(double design) => math.max(40, (size ?? design) - words);
+    final copies = context.photo(image, contain: contain, [
+      PhotoPlace.window(
+        large ? 1 : 0.5,
+        height: tall(large ? 300 : 220),
+        upTo: 599,
+      ),
+      PhotoPlace.window(columns / 12, height: tall(large ? 380 : 220)),
+    ]);
     if (contain) {
       return a(
         classes: classes,
@@ -216,7 +238,7 @@ class CategoryGridView extends StatelessComponent {
               src: image,
               alt: alt,
               loading: MediaLoading.lazy,
-              attributes: {'decoding': 'async', ...photo},
+              attributes: {'decoding': 'async', ...copies, ...photo},
             ),
           ]),
           span(classes: 'cat-info', [
@@ -246,6 +268,7 @@ class CategoryGridView extends StatelessComponent {
               'decoding': 'async',
               'style':
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
+              ...copies,
               ...photo,
             },
           ),

@@ -1301,13 +1301,12 @@ class _NavigationFormDialogState extends State<_NavigationFormDialog> {
                     WebsiteLinkValueEditor(
                       label: 'Destino *',
                       value: _linkValueController.text,
-                      dense: true,
-                      showValuePreview: true,
-                      allowInternal: true,
-                      allowExternal: false,
-                      allowAnchor: false,
-                      helpText:
-                          'Usá Destinos especiales (Catálogo) para configurar filtros sin pegar URLs.',
+                      kinds: const {
+                        WebsiteLinkKind.page,
+                        WebsiteLinkKind.product,
+                        WebsiteLinkKind.category,
+                        WebsiteLinkKind.search,
+                      },
                       onChanged: (v) {
                         setState(() {
                           _linkValueController.text = v;
@@ -1321,11 +1320,6 @@ class _NavigationFormDialogState extends State<_NavigationFormDialog> {
                         validator: (v) =>
                             v?.trim().isEmpty == true ? 'Requerido' : null,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Tip: si querés linkear una página personalizada, elegí "Página del sitio".',
-                      style: theme.textTheme.bodySmall,
                     ),
                   ] else if (_linkType == NavLinkType.external) ...[
                     TextFormField(

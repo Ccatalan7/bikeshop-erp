@@ -645,15 +645,14 @@ void main() {
     final carousel = File(
       'lib/modules/website/widgets/editor_panel/carousel_controls.dart',
     ).readAsStringSync();
-    final legacyStart = carousel.indexOf('/// Individual slide editor');
-    expect(legacyStart, greaterThan(0));
-    final activeCarousel = carousel.substring(0, legacyStart);
-    expect(activeCarousel, contains('commitRepeaterMutation('));
-    expect(activeCarousel, isNot(contains('_updateSlides(')));
-    expect(activeCarousel, isNot(contains('_updateSlide(')));
-    expect(activeCarousel, isNot(contains('_updateSlideMultiple(')));
+    expect(carousel, isNot(contains('/// Individual slide editor')),
+        reason: 'the editor that wrote whole lists is gone');
+    expect(carousel, contains('commitRepeaterMutation('));
+    expect(carousel, isNot(contains('_updateSlides(')));
+    expect(carousel, isNot(contains('_updateSlide(')));
+    expect(carousel, isNot(contains('_updateSlideMultiple(')));
     expect(
-      activeCarousel,
+      carousel,
       isNot(
         matches(
           RegExp(

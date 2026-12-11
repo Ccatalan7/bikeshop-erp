@@ -9,6 +9,7 @@ import 'package:vinabike_public_core/modules/website/models/website_seo_settings
 import 'package:vinabike_public_core/modules/website/theme/website_theme_color_value.dart';
 import 'package:vinabike_public_core/public_store/models/public_category_route.dart';
 import 'package:vinabike_public_core/public_store/models/public_checkout_capabilities.dart';
+import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_payment_claims.dart';
 import 'package:vinabike_public_core/public_store/services/public_category_publication.dart';
 import 'package:vinabike_public_core/public_store/services/public_page_publication.dart';
@@ -26,6 +27,7 @@ class StorefrontShell {
     required this.shippingTiers,
     required this.paymentClaims,
     required this.menuBrands,
+    required this.photoCopies,
   });
 
   factory StorefrontShell.fromJson(
@@ -61,8 +63,17 @@ class StorefrontShell {
       shippingTiers: rowsOf(json['shipping_tiers']),
       paymentClaims: _paymentClaims(checkoutCapabilities),
       menuBrands: WebsiteMenuBrand.mapOf(json['brands']),
+      photoCopies: {
+        for (final MapEntry(:key, :value) in PublicImageThumbnail.byUrl(
+          rowsOf(json[photoCopiesKey]),
+        ).entries)
+          if (value.faithful) key: value,
+      },
     );
   }
+
+  /// Where the reads leave the records of [photoCopies] in the shell's JSON.
+  static const photoCopiesKey = 'photo_copies';
 
   final Map<String, String> settings;
   final List<WebsiteNavigation> navigation;
@@ -72,6 +83,12 @@ class StorefrontShell {
 
   /// The brands the menus name, with their logos (20261121230000), by id.
   final Map<String, WebsiteMenuBrand> menuBrands;
+
+  /// The smaller copies of the photos the site itself shows (its blocks',
+  /// its menus', the shop's Instagram), by photo: `photoSources` gives an
+  /// image the one it needs. Only those that look the same on any ground
+  /// ([PublicImageThumbnail.faithful]).
+  final Map<String, PublicImageThumbnail> photoCopies;
 
   /// The methods the footer may name, from the server's own confirmation,
   /// as the Flutter footer decides them (`resolvePublicPaymentClaims`).

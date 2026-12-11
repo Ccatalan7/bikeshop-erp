@@ -154,6 +154,7 @@ List<ComposedBlock> composeBlocks({
         gap,
         block.geometry.fullBleed,
         block.geometry.blockHeight,
+        block.geometry.contentScale,
         // A surface padding set for one viewport, or a family's default
         // side by viewport, draws the block differently there.
         BlockSurface(block.type, data, viewport).versionKey,

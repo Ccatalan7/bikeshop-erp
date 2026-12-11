@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_content_scale.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 import 'package:vinabike_public_core/modules/website/models/website_section_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_section_tone.dart';
 
 import 'website_section_frame.dart';
 
@@ -59,7 +62,7 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
       setting: setting,
       includeEmpty: !instagram,
     ).take(WebsiteRibbonLayout.maxPhotos).toList();
-    final palette = _RibbonPalette(primaryColor);
+    final palette = _RibbonPalette.of(context, primaryColor, data);
     final moment = now ?? DateTime.now();
     final moving = photos.length >= WebsiteRibbonLayout.minMoving;
     return KeyedSubtree(
@@ -69,7 +72,15 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
           final width = constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : WebsiteRibbonLayout.desktopFrom;
-          final layout = WebsiteRibbonLayout.forWidth(width);
+          // The layout at the operator's own sizes, times the block's.
+          final layout = WebsiteRibbonLayout.forWidth(width)
+              .scaled(
+                WebsiteBlockContentScale.resolve(
+                  WebsiteBlockType.gallery,
+                  data,
+                ),
+              )
+              .withSizes(data);
           final text = _RibbonText(
             key: textKey,
             data: data,
@@ -98,6 +109,7 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
                       accentColor: accentColor,
                       bodyFont: bodyFont,
                       now: moment,
+                      showsDate: data['ribbonDates'] != false,
                       imageProviderBuilder: imageProviderBuilder,
                     ),
                   ),
@@ -106,7 +118,7 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
 
           if (layout.stacked) {
             return ColoredBox(
-              color: palette.ground,
+              color: palette.backdrop,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -117,18 +129,29 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
             );
           }
 
-          final x = layout.textLeftFor(width);
-          final fade = layout.stripStart - layout.fadeFrom;
+          final margin = layout.marginFor(width);
+          final panel = layout.panelFor(width);
+          const fade = WebsiteRibbonLayout.fade;
           return Container(
             width: width,
             height: layout.height,
-            color: palette.ground,
+            color: palette.backdrop,
             child: ClipRect(
               child: Stack(
                 children: [
+                  if (data['ribbonLines'] != false)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: panel,
+                      child: CustomPaint(
+                        painter: _RibbonContourPainter(palette.ink),
+                      ),
+                    ),
                   if (photos.isNotEmpty)
                     Positioned(
-                      left: x + layout.fadeFrom - layout.textLeft,
+                      left: panel - fade,
                       top: 0,
                       right: 0,
                       bottom: 0,
@@ -147,7 +170,7 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
                       ),
                     ),
                   Positioned(
-                    left: x,
+                    left: margin,
                     top: 0,
                     bottom: 0,
                     width: layout.textWidth,
@@ -164,16 +187,48 @@ class WebsiteRibbonBlockContent extends StatelessWidget {
 }
 
 /// The ribbon's colors, from the theme's primary as the storefront mixes
-/// them (`ribbonCss`).
+/// them (`ribbonCss`), or on the background the operator gave the block.
 class _RibbonPalette {
-  _RibbonPalette(Color primary)
-      : ground = Color.lerp(primary, Colors.black, 0.42)!,
-        tile = Color.lerp(primary, Colors.black, 0.28)!,
-        kicker = Color.lerp(primary, const Color(0xFFBFE0FF), 0.7)!;
+  _RibbonPalette._({
+    required Color primary,
+    required this.ground,
+    required this.backdrop,
+    required bool own,
+    required bool onLight,
+  })  : tile = Color.lerp(primary, Colors.black, 0.28)!,
+        ink = onLight ? Color.lerp(primary, Colors.black, 0.42)! : Colors.white,
+        onInk = onLight ? Colors.white : ground,
+        kicker = !own
+            ? Color.lerp(primary, const Color(0xFFBFE0FF), 0.7)!
+            : (onLight ? Color.lerp(primary, Colors.black, 0.42)! : Colors.white)
+                .withValues(alpha: 0.78);
+
+  factory _RibbonPalette.of(
+    BuildContext context,
+    Color primary,
+    Map<String, dynamic> data,
+  ) {
+    final own = websiteBlockGround(context, data);
+    final design = Color.lerp(primary, Colors.black, 0.42)!;
+    return _RibbonPalette._(
+      primary: primary,
+      ground: own ?? design,
+      // The block's own background is painted around it.
+      backdrop: own == null ? design : Colors.transparent,
+      own: own != null,
+      onLight: own != null &&
+          WebsiteSectionTone.dark.under(data) != WebsiteSectionTone.dark,
+    );
+  }
 
   final Color ground;
+  final Color backdrop;
   final Color tile;
   final Color kicker;
+
+  /// Its words, and what is written on a button of their color.
+  final Color ink;
+  final Color onInk;
 }
 
 class _RibbonCard extends StatelessWidget {
@@ -183,10 +238,12 @@ class _RibbonCard extends StatelessWidget {
     required this.palette,
     required this.accentColor,
     required this.now,
+    required this.showsDate,
     this.bodyFont,
     this.imageProviderBuilder,
   });
 
+  final bool showsDate;
   final WebsiteCollagePhoto photo;
   final WebsiteRibbonLayout layout;
   final _RibbonPalette palette;
@@ -240,7 +297,7 @@ class _RibbonCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (takenAt != null)
+          if (showsDate && takenAt != null)
             Positioned(
               left: inset,
               bottom: inset,
@@ -317,7 +374,7 @@ class _RibbonText extends StatelessWidget {
             Icon(
               Icons.camera_alt_outlined,
               size: layout.eyebrowSize * 1.35,
-              color: layout.stacked ? Colors.white : palette.kicker,
+              color: layout.stacked ? palette.ink : palette.kicker,
             ),
             SizedBox(width: layout.eyebrowSize * 0.7),
           ],
@@ -334,7 +391,7 @@ class _RibbonText extends StatelessWidget {
                 letterSpacing:
                     layout.eyebrowSize * (layout.stacked ? 0.12 : 0.14),
                 height: 1,
-                color: layout.stacked ? Colors.white : palette.kicker,
+                color: layout.stacked ? palette.ink : palette.kicker,
               ),
             ),
           ),
@@ -349,9 +406,9 @@ class _RibbonText extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            border: Border.all(color: palette.ink.withValues(alpha: 0.3)),
           ),
-          child: Icon(icon, size: 18, color: Colors.white),
+          child: Icon(icon, size: 18, color: palette.ink),
         ),
       );
 
@@ -414,22 +471,17 @@ class _RibbonText extends StatelessWidget {
             fontSize: layout.titleSize,
             fontWeight: FontWeight.w600,
             height: 1.02,
-            color: Colors.white,
+            color: palette.ink,
           ),
         ),
       if (lede.isNotEmpty)
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: desktop ? 330 : double.infinity,
-          ),
-          child: Text(
-            lede,
-            style: TextStyle(
-              fontFamily: bodyFont,
-              fontSize: layout.ledeSize,
-              height: 1.5,
-              color: Colors.white.withValues(alpha: 0.8),
-            ),
+        Text(
+          lede,
+          style: TextStyle(
+            fontFamily: bodyFont,
+            fontSize: layout.ledeSize,
+            height: 1.5,
+            color: palette.ink.withValues(alpha: 0.8),
           ),
         ),
       if (buttonText.isNotEmpty || moving)
@@ -441,7 +493,7 @@ class _RibbonText extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(horizontal: 22),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: palette.ink,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -456,13 +508,12 @@ class _RibbonText extends StatelessWidget {
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             height: 1.1,
-                            color: palette.ground,
+                            color: palette.onInk,
                           ),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Icon(Icons.arrow_forward,
-                          size: 18, color: palette.ground),
+                      Icon(Icons.arrow_forward, size: 18, color: palette.onInk),
                     ],
                   ),
                 ),
@@ -479,7 +530,7 @@ class _RibbonText extends StatelessWidget {
             fontSize: layout.noteSize,
             fontWeight: FontWeight.w500,
             height: 1.4,
-            color: Colors.white.withValues(alpha: 0.62),
+            color: palette.ink.withValues(alpha: 0.62),
           ),
         ),
     ];
@@ -494,19 +545,12 @@ class _RibbonText extends StatelessWidget {
         ],
       ],
     );
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: CustomPaint(painter: _RibbonContourPainter()),
-        ),
-        SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: layout.height),
-            child: column,
-          ),
-        ),
-      ],
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: layout.height),
+        child: column,
+      ),
     );
   }
 }
@@ -514,6 +558,10 @@ class _RibbonText extends StatelessWidget {
 /// The contour lines behind the text, the collage's rings (as the HTML
 /// slices them to the text).
 class _RibbonContourPainter extends CustomPainter {
+  _RibbonContourPainter(this.ink);
+
+  final Color ink;
+
   static final _rings = websiteCollageContours(
     WebsiteCollageComposition.desktop,
   );
@@ -540,11 +588,12 @@ class _RibbonContourPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = ring.index ? 1.6 : 1.1
-          ..color = Colors.white.withValues(alpha: ring.index ? 0.13 : 0.075),
+          ..color = ink.withValues(alpha: ring.index ? 0.13 : 0.075),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_RibbonContourPainter oldDelegate) => false;
+  bool shouldRepaint(_RibbonContourPainter oldDelegate) =>
+      oldDelegate.ink != ink;
 }

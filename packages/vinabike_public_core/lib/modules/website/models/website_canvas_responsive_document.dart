@@ -252,16 +252,20 @@ abstract final class WebsiteCanvasResponsivePolicy {
   }
 
   static Map<String, WebsiteResponsivePropertyPolicy> rootPolicies() =>
-      Map<String, WebsiteResponsivePropertyPolicy>.unmodifiable(_rootPolicies);
+      _rootPolicies;
 
   static Map<String, WebsiteResponsivePropertyPolicy> layerPolicies(
     WebsiteCanvasLayerKind kind,
-  ) {
-    return Map<String, WebsiteResponsivePropertyPolicy>.unmodifiable({
-      ..._commonLayer,
-      ...?_byKind[kind],
-    });
-  }
+  ) =>
+      _layerPolicies[kind] ??=
+          Map<String, WebsiteResponsivePropertyPolicy>.unmodifiable({
+            ..._commonLayer,
+            ...?_byKind[kind],
+          });
+
+  static final Map<WebsiteCanvasLayerKind,
+          Map<String, WebsiteResponsivePropertyPolicy>> _layerPolicies =
+      <WebsiteCanvasLayerKind, Map<String, WebsiteResponsivePropertyPolicy>>{};
 
   /// Whether THIS layer can really override [key] right now.
   ///
@@ -563,7 +567,13 @@ abstract final class WebsiteCanvasResponsiveDocument {
     required Map<String, dynamic> data,
     required WebsiteViewport viewport,
   }) {
-    final projected = _deepCopyMap(data);
+    final projected = <String, dynamic>{
+      for (final MapEntry(:key, :value) in data.entries)
+        // The layers come below, resolved.
+        key: key == WebsiteCanvasResponsivePolicy.elementsKey
+            ? null
+            : _deepCopy(value),
+    };
     for (final entry in WebsiteCanvasResponsivePolicy.rootPolicies().entries) {
       if (entry.key == WebsiteCanvasResponsivePolicy.elementsKey) continue;
       final resolved = _resolveProperty(
@@ -574,13 +584,13 @@ abstract final class WebsiteCanvasResponsiveDocument {
         legacyMobileAlias:
             WebsiteCanvasResponsivePolicy.legacyRootMobileAliases[entry.key],
       );
-      if (resolved.exists) projected[entry.key] = _deepCopy(resolved.value);
+      if (resolved.exists) projected[entry.key] = resolved.value;
     }
     projected.remove(WebsiteResponsiveDataCodec.containerKey);
 
     final layers = projectLayers(data: data, viewport: viewport);
     projected[WebsiteCanvasResponsivePolicy.elementsKey] =
-        layers.map((layer) => _deepCopyMap(layer.data)).toList(growable: false);
+        layers.map((layer) => layer.data).toList(growable: false);
     return projected;
   }
 
@@ -600,22 +610,35 @@ abstract final class WebsiteCanvasResponsiveDocument {
     for (var index = 0; index < raw.length; index++) {
       final item = raw[index];
       if (item is! Map) continue;
-      final layer = _stringKeyedMap(item)!;
+      final layer =
+          item is Map<String, dynamic> ? item : _stringKeyedMap(item)!;
       final kind = WebsiteCanvasLayerKind.fromRaw(layer['type']);
 
-      final effective = _deepCopyMap(layer);
-      for (final key
-          in WebsiteCanvasResponsivePolicy.layerPolicies(kind).keys) {
-        if (key == WebsiteCanvasResponsivePolicy.orderKey) continue;
+      // The common values, and over them what this viewport overrides of
+      // what it may.
+      final effective = <String, dynamic>{
+        for (final MapEntry(:key, :value) in layer.entries)
+          if (key != WebsiteResponsiveDataCodec.containerKey)
+            key: _deepCopy(value),
+      };
+      final policies = WebsiteCanvasResponsivePolicy.layerPolicies(kind);
+      final overridden = WebsiteResponsiveDataCodec.overriddenKeys(
+        layer,
+        viewport,
+      ).toSet();
+      for (final MapEntry(:key, value: policy) in policies.entries) {
+        if (!overridden.contains(key) ||
+            key == WebsiteCanvasResponsivePolicy.orderKey) {
+          continue;
+        }
         final resolved = _resolveProperty(
           source: layer,
           key: key,
-          policy: WebsiteCanvasResponsivePolicy.layerPolicyFor(kind, key),
+          policy: policy,
           viewport: viewport,
         );
-        if (resolved.exists) effective[key] = _deepCopy(resolved.value);
+        if (resolved.exists) effective[key] = resolved.value;
       }
-      effective.remove(WebsiteResponsiveDataCodec.containerKey);
 
       resolved.add((
         index,

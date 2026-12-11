@@ -121,7 +121,7 @@ void main() {
 
       expect(
         find.text(
-          'Error al guardar: Bad state: replace_page_blocks falló',
+          'No se pudo guardar: Bad state: replace_page_blocks falló',
         ),
         findsOneWidget,
       );
@@ -138,16 +138,18 @@ void main() {
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Guardar'));
       await tester.pump();
-      await _pumpUntil(tester, () => provider.isPreviewMode);
+      await _pumpUntil(tester, () => !provider.hasUnsavedChanges);
+      await tester.pumpAndSettle();
       expect(gateway.replaceCalls, 2);
       expect(gateway.publishedBlocks, equals(attemptedDraft));
       expect(gateway.navigationRows.keys, {_persistedNavigationId});
       expect(gateway.navigationUpserts, {
         _persistedNavigationId: 1,
       });
-      expect(provider.hasUnsavedChanges, isFalse);
-      expect(provider.isPreviewMode, isTrue);
-      expect(provider.isEditMode, isFalse);
+      // The page stays open to go on with it, and what was wrong is not
+      // said any more.
+      expect(provider.isEditMode, isTrue);
+      expect(find.byType(SnackBar), findsNothing);
     },
   );
 }

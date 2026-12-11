@@ -270,7 +270,7 @@ void main() {
         blocks: [
           _block(
             id: 'padded',
-            type: 'about',
+            type: 'cta',
             order: 2,
             data: {
               'blockHeight': 120,
@@ -788,13 +788,12 @@ void main() {
     (tester) async {
       final blocks = [
         _block(
-          id: 'faq',
-          type: 'faq',
+          id: 'cta',
+          type: 'cta',
           order: 0,
           data: {
             'blockHeight': 260,
-            'title': 'Preguntas',
-            'items': const <Map<String, String>>[],
+            'title': 'Agenda tu hora',
           },
         ),
       ];
@@ -816,7 +815,7 @@ void main() {
         mode: WebsitePageCompositionMode.preview,
         breakpoint: 'desktop',
       );
-      const blockKey = ValueKey<String>('page-composition-block-faq');
+      const blockKey = ValueKey<String>('page-composition-block-cta');
 
       await _pumpEditableHost(
         tester,

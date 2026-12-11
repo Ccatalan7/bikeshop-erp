@@ -8,6 +8,7 @@ import '../providers/website_edit_mode_provider.dart';
 import '../services/website_service.dart';
 import '../theme/website_resolved_theme.dart';
 import 'website_color_picker.dart';
+import 'website_link_value_editor.dart';
 import 'website_media_picker.dart';
 
 /// What a text's theme style and color are read from
@@ -124,6 +125,10 @@ class TextFormatting {
   /// One of the theme's colors (`colorRole`), drawn over [textColor].
   final WebsiteTextColorRole? colorRole;
 
+  /// How wide the text's box is, in pixels, where its block has room
+  /// (`boxWidth`): its words fall into place inside. `null`: the block's.
+  final double? boxWidth;
+
   const TextFormatting({
     this.isBold = false,
     this.isItalic = false,
@@ -138,65 +143,45 @@ class TextFormatting {
     this.fontFamily,
     this.textStyle,
     this.colorRole,
+    this.boxWidth,
   });
+
+  /// The same formatting with [changes] of what is stored of it ([toJson]),
+  /// each a value or `null` for none.
+  TextFormatting withChanges(Map<String, Object?> changes) =>
+      TextFormatting.fromJson({
+        for (final MapEntry(:key, :value) in {...toJson(), ...changes}.entries)
+          if (value != null) key: value,
+      });
 
   /// The same formatting in one of the theme's styles (`null`: the
   /// block's own): a style is the whole typography, so the size, line,
   /// spacing, weight and family set for this text alone go.
-  TextFormatting withTextStyle(WebsiteTextStyle? style) => TextFormatting(
-        isBold: isBold,
-        isItalic: isItalic,
-        isUnderline: isUnderline,
-        textAlign: textAlign,
-        textColor: textColor,
-        linkUrl: linkUrl,
-        textStyle: style,
-        colorRole: colorRole,
-      );
+  TextFormatting withTextStyle(WebsiteTextStyle? style) => withChanges({
+        WebsiteTextFormattingKeys.textStyle: style?.storageValue,
+        'fontSize': null,
+        'lineHeight': null,
+        'letterSpacing': null,
+        'fontWeight': null,
+        'fontFamily': null,
+      });
 
   /// The same formatting in one of the theme's colors (`null`: the
   /// block's own), which replaces a color of its own.
-  TextFormatting withColorRole(WebsiteTextColorRole? role) =>
-      _withColor(role: role, color: null);
+  TextFormatting withColorRole(WebsiteTextColorRole? role) => withChanges({
+        WebsiteTextFormattingKeys.colorRole: role?.storageValue,
+        'textColor': null,
+      });
 
   /// The same formatting in a color of its own (`null`: the block's),
   /// which replaces a theme color.
-  TextFormatting withTextColor(Color? color) =>
-      _withColor(role: null, color: color);
+  TextFormatting withTextColor(Color? color) => withChanges({
+        'textColor': color?.toARGB32(),
+        WebsiteTextFormattingKeys.colorRole: null,
+      });
 
   /// The same formatting linking to [href] (`null`: no link).
-  TextFormatting withLink(String? href) => TextFormatting(
-        isBold: isBold,
-        isItalic: isItalic,
-        isUnderline: isUnderline,
-        fontSize: fontSize,
-        textAlign: textAlign,
-        textColor: textColor,
-        linkUrl: href,
-        letterSpacing: letterSpacing,
-        lineHeight: lineHeight,
-        fontWeight: fontWeight,
-        fontFamily: fontFamily,
-        textStyle: textStyle,
-        colorRole: colorRole,
-      );
-
-  TextFormatting _withColor({WebsiteTextColorRole? role, Color? color}) =>
-      TextFormatting(
-        isBold: isBold,
-        isItalic: isItalic,
-        isUnderline: isUnderline,
-        fontSize: fontSize,
-        textAlign: textAlign,
-        textColor: color,
-        linkUrl: linkUrl,
-        letterSpacing: letterSpacing,
-        lineHeight: lineHeight,
-        fontWeight: fontWeight,
-        fontFamily: fontFamily,
-        textStyle: textStyle,
-        colorRole: role,
-      );
+  TextFormatting withLink(String? href) => withChanges({'linkUrl': href});
 
   TextFormatting copyWith({
     bool? isBold,
@@ -225,6 +210,7 @@ class TextFormatting {
       fontFamily: fontFamily ?? this.fontFamily,
       textStyle: textStyle,
       colorRole: colorRole,
+      boxWidth: boxWidth,
     );
   }
 
@@ -236,7 +222,7 @@ class TextFormatting {
       if (isUnderline) 'underline': true,
       if (fontSize != null) 'fontSize': fontSize,
       if (textAlign != TextAlign.start) 'textAlign': textAlign.name,
-      if (textColor != null) 'textColor': textColor!.value,
+      if (textColor != null) 'textColor': textColor!.toARGB32(),
       if (linkUrl != null) 'linkUrl': linkUrl,
       if (letterSpacing != null) 'letterSpacing': letterSpacing,
       if (lineHeight != null) 'lineHeight': lineHeight,
@@ -246,6 +232,7 @@ class TextFormatting {
         WebsiteTextFormattingKeys.textStyle: textStyle!.storageValue,
       if (colorRole != null)
         WebsiteTextFormattingKeys.colorRole: colorRole!.storageValue,
+      if (boxWidth != null) WebsiteTextFormattingKeys.boxWidth: boxWidth,
     };
   }
 
@@ -273,12 +260,17 @@ class TextFormatting {
       colorRole: WebsiteTextColorRole.fromStorage(
         json[WebsiteTextFormattingKeys.colorRole],
       ),
+      boxWidth: switch (json[WebsiteTextFormattingKeys.boxWidth]) {
+        final num width when width.isFinite && width > 0 => width.toDouble(),
+        _ => null,
+      },
     );
   }
 
   static TextAlign _parseTextAlign(String? value) {
     switch (value) {
       case 'left':
+        return TextAlign.left;
       case 'start':
         return TextAlign.start;
       case 'center':
@@ -409,7 +401,7 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
     return Material(
       elevation: 8,
       borderRadius: BorderRadius.circular(8),
-      color: Colors.grey.shade900,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -508,7 +500,7 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
                       icon: Icons.link,
                       tooltip: 'Insertar enlace',
                       isActive: widget.currentFormatting.linkUrl != null,
-                      onPressed: () => _showLinkDialog(),
+                      onPressed: _chooseLink,
                     ),
                   ],
                   if (_allowAdvancedOptions) ...[
@@ -658,52 +650,17 @@ class _TextFormattingToolbarState extends State<TextFormattingToolbar> {
     );
   }
 
-  void _showLinkDialog() {
-    final controller =
-        TextEditingController(text: widget.currentFormatting.linkUrl ?? '');
-
-    showDialog(
+  /// The editor's own «Enlace», as every other link of the site.
+  Future<void> _chooseLink() async {
+    final current = widget.currentFormatting.linkUrl ?? '';
+    final href = await WebsiteLinkValueEditor.pickLink(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Insertar Enlace'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'URL',
-            hintText: 'https://ejemplo.com',
-            prefixIcon: Icon(Icons.link),
-          ),
-          autofocus: true,
-          keyboardType: TextInputType.url,
-        ),
-        actions: [
-          if (widget.currentFormatting.linkUrl != null)
-            TextButton(
-              onPressed: () {
-                widget.onFormattingChanged(
-                  widget.currentFormatting.withLink(null),
-                );
-                Navigator.pop(context);
-              },
-              child: const Text('Eliminar enlace',
-                  style: TextStyle(color: Colors.red)),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () {
-              final url = controller.text.trim();
-              widget.onFormattingChanged(
-                widget.currentFormatting.withLink(url.isEmpty ? null : url),
-              );
-              Navigator.pop(context);
-            },
-            child: const Text('Aplicar'),
-          ),
-        ],
-      ),
+      initialValue: current,
+      removable: current.isNotEmpty,
+    );
+    if (href == null || !mounted) return;
+    widget.onFormattingChanged(
+      widget.currentFormatting.withLink(href.isEmpty ? null : href),
     );
   }
 }
@@ -724,16 +681,16 @@ class _TextStyleMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       key: const ValueKey('text-style-menu'),
       tooltip: 'Estilo',
-      color: Colors.grey.shade900,
-      onSelected: (value) =>
-          onSelected(value == _none ? null : WebsiteTextStyle.fromStorage(value)),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      onSelected: (value) => onSelected(
+          value == _none ? null : WebsiteTextStyle.fromStorage(value)),
       itemBuilder: (context) => [
         CheckedPopupMenuItem<String>(
           value: _none,
           checked: current == null,
-          child: const Text(
+          child: Text(
             'Del bloque',
-            style: TextStyle(color: Colors.white),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
         ),
         for (final style in WebsiteTextStyle.values)
@@ -746,12 +703,12 @@ class _TextStyleMenu extends StatelessWidget {
                   child: Text(
                     style.uppercase ? style.label.toUpperCase() : style.label,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontFamily: style.usesHeadingFont
                           ? theme.headingFont
                           : theme.bodyFont,
-                      fontWeight:
-                          FontWeight.values[(style.weight ~/ 100 - 1).clamp(0, 8)],
+                      fontWeight: FontWeight
+                          .values[(style.weight ~/ 100 - 1).clamp(0, 8)],
                       letterSpacing: style.letterSpacingEm * 14,
                       fontSize: 14,
                     ),
@@ -767,7 +724,9 @@ class _TextStyleMenu extends StatelessWidget {
                       )
                       .round()
                       .toString(),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12),
                 ),
               ],
             ),
@@ -782,9 +741,12 @@ class _TextStyleMenu extends StatelessWidget {
             // a bare «Estilo», which is a section of the panel too.
             Text(
               current?.label ?? 'Del bloque',
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
             ),
-            const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 18),
+            Icon(Icons.arrow_drop_down,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 18),
           ],
         ),
       ),
@@ -807,15 +769,17 @@ class _ThemeColorRow extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.grey.shade800,
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Del tema',
-            style: TextStyle(color: Colors.white70, fontSize: 11),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 11),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -843,8 +807,10 @@ class _ThemeColorRow extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: current == role
-                                  ? Colors.blue
-                                  : Colors.white24,
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
                               width: current == role ? 2.5 : 1,
                             ),
                           ),
@@ -852,8 +818,9 @@ class _ThemeColorRow extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           role.label,
-                          style: const TextStyle(
-                            color: Colors.white70,
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 10,
                           ),
                         ),
@@ -897,7 +864,9 @@ class _ToolbarButton extends StatelessWidget {
         message: tooltip,
         excludeFromSemantics: true,
         child: Material(
-          color: isActive ? Colors.blue : Colors.transparent,
+          color: isActive
+              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .14)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
           child: InkWell(
             canRequestFocus: false,
@@ -910,7 +879,9 @@ class _ToolbarButton extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 18,
-                color: isActive ? Colors.white : Colors.white70,
+                color: isActive
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -928,7 +899,7 @@ class _ToolbarDivider extends StatelessWidget {
       width: 1,
       height: 20,
       margin: const EdgeInsets.symmetric(horizontal: 6),
-      color: Colors.white24,
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
@@ -961,7 +932,7 @@ class _FontSizeButton extends StatelessWidget {
         excludeFromSemantics: true,
         child: Material(
           color: isExpanded
-              ? Colors.blue.withValues(alpha: 0.3)
+              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
           child: InkWell(
@@ -977,8 +948,8 @@ class _FontSizeButton extends StatelessWidget {
                 children: [
                   Text(
                     '${currentSize.toInt()}',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -987,7 +958,7 @@ class _FontSizeButton extends StatelessWidget {
                   Icon(
                     isExpanded ? Icons.arrow_drop_up : Icons.arrow_drop_down,
                     size: 16,
-                    color: Colors.white70,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ],
               ),
@@ -1040,7 +1011,7 @@ class _FontSizePickerPanel extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.grey.shade800,
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
@@ -1060,17 +1031,23 @@ class _FontSizePickerPanel extends StatelessWidget {
                   width: 36,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: isSelected ? Colors.blue : Colors.transparent,
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
-                      color: isSelected ? Colors.blue : Colors.white24,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.outlineVariant,
                     ),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     '${size.toInt()}',
                     style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.white70,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.onSurface,
                       fontSize: 12,
                     ),
                   ),
@@ -1091,7 +1068,9 @@ class _FontSizePickerPanel extends StatelessWidget {
             onCommit: onSizeChanged,
             builder: (context, draft, slider) => Row(
               children: [
-                const Icon(Icons.text_fields, size: 14, color: Colors.white54),
+                Icon(Icons.text_fields,
+                    size: 14,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: SliderTheme(
@@ -1107,7 +1086,9 @@ class _FontSizePickerPanel extends StatelessWidget {
                   width: 40,
                   child: Text(
                     '${draft.toInt()}px',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 11),
                   ),
                 ),
               ],
@@ -1152,7 +1133,7 @@ class _ColorPickerButton extends StatelessWidget {
         excludeFromSemantics: true,
         child: Material(
           color: isExpanded
-              ? Colors.blue.withValues(alpha: 0.3)
+              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
           child: InkWell(
@@ -1166,10 +1147,10 @@ class _ColorPickerButton extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.format_color_text,
                     size: 16,
-                    color: Colors.white70,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   Container(
                     width: 14,
@@ -1236,7 +1217,7 @@ class _ColorPickerPanel extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.grey.shade800,
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
@@ -1247,7 +1228,7 @@ class _ColorPickerPanel extends StatelessWidget {
             spacing: 4,
             runSpacing: 4,
             children: presetColors.map((color) {
-              final isSelected = currentColor.value == color.value;
+              final isSelected = currentColor.toARGB32() == color.toARGB32();
               return InkWell(
                 canRequestFocus: false,
                 onTap: () => onColorSelected(color),
@@ -1259,7 +1240,9 @@ class _ColorPickerPanel extends StatelessWidget {
                     color: color,
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
-                      color: isSelected ? Colors.blue : Colors.white24,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.outlineVariant,
                       width: isSelected ? 2 : 1,
                     ),
                   ),
@@ -1288,7 +1271,8 @@ class _ColorPickerPanel extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: currentColor,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: Colors.white24),
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1344,7 +1328,7 @@ class _HexColorInputState extends State<_HexColorInput> {
   }
 
   String _colorToHex(Color color) {
-    return '#${color.value.toRadixString(16).substring(2).toUpperCase()}';
+    return '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
   }
 
   Color? _hexToColor(String hex) {
@@ -1361,23 +1345,31 @@ class _HexColorInputState extends State<_HexColorInput> {
   Widget build(BuildContext context) {
     return TextField(
       controller: _controller,
-      style: const TextStyle(color: Colors.white, fontSize: 12),
+      style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurface, fontSize: 12),
       decoration: InputDecoration(
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         hintText: '#FFFFFF',
-        hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+        hintStyle: TextStyle(
+            color: Theme.of(context)
+                .colorScheme
+                .onSurfaceVariant
+                .withValues(alpha: .6),
+            fontSize: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: Colors.white24),
+          borderSide:
+              BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: Colors.white24),
+          borderSide:
+              BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: Colors.blue),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
         ),
       ),
       onSubmitted: (value) {
@@ -1410,7 +1402,7 @@ class _AdvancedOptionsPanel extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.grey.shade800,
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .06),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
@@ -1446,6 +1438,31 @@ class _AdvancedOptionsPanel extends StatelessWidget {
               formatting.copyWith(lineHeight: value),
             ),
             valueLabel: (value) => value.toStringAsFixed(1),
+          ),
+
+          const SizedBox(height: 8),
+
+          // The box its words fall into place in, as the page's handle
+          // drags it.
+          _SliderOption(
+            label: 'Ancho del recuadro',
+            icon: Icons.width_normal_outlined,
+            value: formatting.boxWidth ?? 0,
+            min: 0,
+            max: 1600,
+            transactionIdentity: (transactionIdentity, 'boxWidth'),
+            asyncBinding: asyncBinding,
+            onCommit: (value) => onFormattingChanged(
+              formatting.withChanges({
+                WebsiteTextFormattingKeys.boxWidth:
+                    value < WebsiteTextFormattingKeys.boxWidthMin
+                        ? null
+                        : value.roundToDouble(),
+              }),
+            ),
+            valueLabel: (value) => value < WebsiteTextFormattingKeys.boxWidthMin
+                ? 'Automático'
+                : '${value.round()} px',
           ),
 
           const SizedBox(height: 8),
@@ -1498,7 +1515,8 @@ class _SliderOption extends StatelessWidget {
       onCommit: onCommit,
       builder: (context, draft, slider) => Row(
         children: [
-          Icon(icon, size: 14, color: Colors.white54),
+          Icon(icon,
+              size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -1506,7 +1524,9 @@ class _SliderOption extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 11),
                 ),
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
@@ -1523,7 +1543,9 @@ class _SliderOption extends StatelessWidget {
             width: 45,
             child: Text(
               valueLabel(draft),
-              style: const TextStyle(color: Colors.white70, fontSize: 11),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 11),
               textAlign: TextAlign.right,
             ),
           ),
@@ -1544,46 +1566,53 @@ class _FontWeightSelector extends StatelessWidget {
   });
 
   static const Map<FontWeight, String> weights = {
-    FontWeight.w100: 'Thin',
-    FontWeight.w200: 'ExtraLight',
-    FontWeight.w300: 'Light',
-    FontWeight.w400: 'Regular',
-    FontWeight.w500: 'Medium',
-    FontWeight.w600: 'SemiBold',
-    FontWeight.w700: 'Bold',
-    FontWeight.w800: 'ExtraBold',
-    FontWeight.w900: 'Black',
+    FontWeight.w100: 'Muy fina',
+    FontWeight.w200: 'Extra fina',
+    FontWeight.w300: 'Fina',
+    FontWeight.w400: 'Normal',
+    FontWeight.w500: 'Media',
+    FontWeight.w600: 'Seminegrita',
+    FontWeight.w700: 'Negrita',
+    FontWeight.w800: 'Extra negrita',
+    FontWeight.w900: 'Muy negrita',
   };
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.format_bold, size: 14, color: Colors.white54),
+        Icon(Icons.format_bold,
+            size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 8),
-        const Text(
-          'Peso de fuente',
-          style: TextStyle(color: Colors.white70, fontSize: 11),
+        Text(
+          'Grosor',
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11),
         ),
         const Spacer(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: Colors.grey.shade700,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(4),
           ),
           child: DropdownButton<FontWeight?>(
             value: currentWeight,
-            hint: const Text('Normal',
-                style: TextStyle(color: Colors.white70, fontSize: 12)),
-            dropdownColor: Colors.grey.shade700,
+            hint: Text('Del diseño',
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12)),
+            dropdownColor:
+                Theme.of(context).colorScheme.surfaceContainerHighest,
             underline: const SizedBox(),
             isDense: true,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface, fontSize: 12),
             items: [
               const DropdownMenuItem(
                 value: null,
-                child: Text('Normal'),
+                child: Text('Del diseño'),
               ),
               ...weights.entries.map((entry) => DropdownMenuItem(
                     value: entry.key,

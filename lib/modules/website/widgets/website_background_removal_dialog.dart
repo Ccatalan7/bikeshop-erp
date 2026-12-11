@@ -2,10 +2,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/safe_layout_builder.dart';
 import '../models/website_editor_capability.dart';
 import '../services/website_background_removal_processor.dart';
 import '../services/website_background_removal_service.dart';
 import '../services/website_service.dart';
+import 'website_editor_dialog.dart';
+import 'website_editor_look.dart';
 
 class WebsiteBackgroundRemovalSelection {
   final Uint8List? pngBytes;
@@ -28,9 +31,9 @@ Future<WebsiteBackgroundRemovalSelection?> showWebsiteBackgroundRemovalDialog({
   WebsiteBackgroundRemovalService? service,
   WebsiteEditorRemoteWriteAuthority? Function()? remoteWriteAuthority,
 }) {
-  return showDialog<WebsiteBackgroundRemovalSelection>(
-    context: context,
-    barrierDismissible: false,
+  return showWebsiteEditorDialog<WebsiteBackgroundRemovalSelection>(
+    context,
+    dismissible: false,
     builder: (_) => WebsiteBackgroundRemovalDialog(
       imageUrl: imageUrl,
       tenantId: tenantId,
@@ -181,250 +184,119 @@ class _WebsiteBackgroundRemovalDialogState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
     final local = _localResult;
-    final canApply = _smartResultUrl != null || (local?.isUseful ?? false);
-    final localConfidence = local?.isLikelyUniformBackground == true;
+    final busy = _loading || _smartLoading;
     final alreadyTransparent = local?.alreadyTransparent == true;
-
-    return Dialog(
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860, maxHeight: 720),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 12, 14),
-              child: Row(
-                children: [
-                  const Icon(Icons.auto_fix_high_rounded, size: 22),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Quitar fondo',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'El original se conserva. La versión web se optimiza automáticamente.',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: _smartLoading
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final compact = constraints.maxWidth < 620;
-                        final original = _PreviewPanel(
-                          label: 'Original',
-                          child: Image.network(
-                            widget.imageUrl,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const _PreviewError(),
-                          ),
-                        );
-                        final result = _PreviewPanel(
-                          label: _smartResultUrl != null
-                              ? 'Resultado inteligente'
-                              : alreadyTransparent
-                                  ? 'Ya transparente'
-                                  : 'Resultado gratuito',
-                          checkerboard: true,
-                          child: _loading
-                              ? const Center(
-                                  child: CircularProgressIndicator(),
-                                )
-                              : _smartResultUrl != null
-                                  ? Image.network(
-                                      _smartResultUrl!,
-                                      fit: BoxFit.contain,
-                                    )
-                                  : local != null
-                                      ? Image.memory(
-                                          local.pngBytes,
-                                          fit: BoxFit.contain,
-                                          gaplessPlayback: true,
-                                        )
-                                      : const _PreviewError(),
-                        );
-                        if (compact) {
-                          return Column(
-                            children: [
-                              original,
-                              const SizedBox(height: 12),
-                              result,
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: original),
-                            const SizedBox(width: 12),
-                            Expanded(child: result),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Icon(
-                          localConfidence
-                              ? Icons.check_circle_outline
-                              : Icons.info_outline,
-                          size: 18,
-                          color: localConfidence
-                              ? Colors.green.shade700
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            alreadyTransparent
-                                ? 'Esta imagen ya tiene fondo transparente. No hace falta crear otra copia.'
-                                : localConfidence
-                                    ? 'Fondo uniforme detectado. Este resultado no consume API.'
-                                    : 'Ajusta la tolerancia. Para fondos complejos puedes usar el modo inteligente.',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (!alreadyTransparent)
-                      Row(
-                        children: [
-                          const SizedBox(
-                            width: 86,
-                            child: Text(
-                              'Tolerancia',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Slider(
-                              value: _tolerance.toDouble(),
-                              min: 8,
-                              max: 80,
-                              divisions: 36,
-                              label: '$_tolerance',
-                              onChanged: _loading || _smartLoading
-                                  ? null
-                                  : (value) => setState(
-                                        () => _tolerance = value.round(),
-                                      ),
-                              onChangeEnd: _loading || _smartLoading
-                                  ? null
-                                  : (_) => _processLocal(),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 34,
-                            child: Text(
-                              '$_tolerance',
-                              textAlign: TextAlign.end,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ],
-                      ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(
-                            color: theme.colorScheme.onErrorContainer,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
+    final useful = _smartResultUrl != null || (local?.isUseful ?? false);
+    final original = _PreviewPanel(
+      label: 'Original',
+      child: Image.network(
+        widget.imageUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => const _PreviewError(),
+      ),
+    );
+    final result = _PreviewPanel(
+      label: alreadyTransparent ? 'Ya no tiene fondo' : 'Sin fondo',
+      checkerboard: true,
+      child: busy
+          ? const Center(child: CircularProgressIndicator())
+          : _smartResultUrl != null
+              ? Image.network(_smartResultUrl!, fit: BoxFit.contain)
+              : local != null
+                  ? Image.memory(
+                      local.pngBytes,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                    )
+                  : const _PreviewError(),
+    );
+    return WebsiteEditorDialog(
+      title: 'Quitar fondo',
+      width: 760,
+      closable: !_smartLoading,
+      actions: [
+        TextButton(
+          onPressed: _smartLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const ValueKey('background_removal_apply'),
+          onPressed: useful && !busy ? _apply : null,
+          child: const Text('Usar'),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstraintLayoutBuilder(
+            builder: (context, constraints) => constraints.maxWidth < 560
+                ? Column(
+                    children: [original, const SizedBox(height: 12), result],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: original),
+                      const SizedBox(width: 12),
+                      Expanded(child: result),
                     ],
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('background_removal_smart'),
-                      onPressed: _loading || _smartLoading || alreadyTransparent
+                  ),
+          ),
+          const SizedBox(height: 14),
+          if (!alreadyTransparent)
+            Row(
+              children: [
+                Text('Tolerancia', style: WebsiteEditorLook.label(context)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SliderTheme(
+                    data: WebsiteEditorLook.slider(context),
+                    child: Slider(
+                      value: _tolerance.toDouble(),
+                      min: 8,
+                      max: 80,
+                      divisions: 36,
+                      onChanged: busy
                           ? null
-                          : _processSmart,
-                      icon: _smartLoading
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.auto_awesome_outlined, size: 18),
-                      label: const Text('Usar modo inteligente'),
+                          : (value) =>
+                              setState(() => _tolerance = value.round()),
+                      onChangeEnd: busy ? null : (_) => _processLocal(),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Solo este modo consume un crédito del proveedor.',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                SizedBox(
+                  width: 30,
+                  child: Text(
+                    '$_tolerance',
+                    textAlign: TextAlign.end,
+                    style: WebsiteEditorLook.value(context),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Tooltip(
+                  message: 'Para un fondo con detalle. Gasta un crédito.',
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('background_removal_smart'),
+                    onPressed: busy ? null : _processSmart,
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                    label: const Text('Con IA · 1 crédito'),
+                  ),
+                ),
+              ],
             ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _smartLoading
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: const Text('Cancelar'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    key: const ValueKey('background_removal_apply'),
-                    onPressed:
-                        canApply && !_loading && !_smartLoading ? _apply : null,
-                    child: const Text('Aplicar versión'),
-                  ),
-                ],
+          if (_error case final error?) ...[
+            const SizedBox(height: 10),
+            Text(
+              error,
+              style: WebsiteEditorLook.value(context).copyWith(
+                color: colors.error,
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -446,10 +318,7 @@ class _PreviewPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
+        Text(label, style: WebsiteEditorLook.label(context)),
         const SizedBox(height: 6),
         Container(
           height: 280,

@@ -5,6 +5,7 @@ import 'package:vinabike_erp/modules/website/models/website_block_definition.dar
 import 'package:vinabike_erp/modules/website/models/website_responsive_authoring.dart';
 import 'package:vinabike_erp/modules/website/models/website_responsive_field_state.dart';
 import 'package:vinabike_erp/modules/website/widgets/focal_point_picker.dart';
+import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_media_field.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -129,7 +130,7 @@ void main() {
       expect(find.byKey(ResponsiveMediaField.focalEditorKey), findsNothing);
     });
 
-    testWidgets('la miniatura mide 48, no un preview grande', (tester) async {
+    testWidgets('la miniatura no es un preview grande', (tester) async {
       await tester.pumpWidget(
         host(url: urlState(), focal: focalState()),
       );
@@ -137,15 +138,21 @@ void main() {
           tester.getSize(find.byKey(ResponsiveMediaField.thumbnailKey));
       expect(size.width, ResponsiveMediaField.thumbnailSize);
       expect(size.height, ResponsiveMediaField.thumbnailSize);
-      expect(size.width, 48);
+      expect(size.width, lessThanOrEqualTo(56));
     });
 
-    testWidgets('el nombre del archivo se lee, no la URL completa',
-        (tester) async {
+    testWidgets('tocar la miniatura también cambia la imagen', (tester) async {
       await tester.pumpWidget(
         host(url: urlState(), focal: focalState()),
       );
-      expect(find.text('hero-taller-2026.webp'), findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(find.byKey(ResponsiveMediaField.thumbnailKey))
+            .onTap,
+        isNotNull,
+      );
+      // Ni el nombre del archivo ni su dirección: la foto es la que se ve.
+      expect(find.textContaining('.webp'), findsNothing);
     });
   });
 
@@ -265,6 +272,7 @@ void main() {
     });
 
     testWidgets('sin imagen no se ofrece reencuadrar', (tester) async {
+      final semantics = tester.ensureSemantics();
       await tester.pumpWidget(
         host(url: urlState(url: ''), focal: focalState()),
       );
@@ -275,36 +283,44 @@ void main() {
         ),
       );
       expect(button.onPressed, isNull);
-      expect(find.text('Sin imagen'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Sin imagen')), findsOneWidget);
+      expect(find.text('Elegir'), findsOneWidget);
+      semantics.dispose();
     });
   });
 
   group('estados de herencia visibles sin depender del color', () {
-    testWidgets('heredado ofrece personalizar y nombra el estado',
+    testWidgets('heredado ofrece uno propio y nombra el estado',
         (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         host(
           url: urlState(viewport: WebsiteViewport.mobile),
           focal: focalState(viewport: WebsiteViewport.mobile),
         ),
       );
-      expect(find.text('Heredado'), findsOneWidget);
+      expect(find.byTooltip('Sólo en Móvil'), findsOneWidget);
       expect(
-        find.text('Los cambios se guardan sólo para Móvil.'),
-        findsOneWidget,
+        tester.getSemantics(find.byType(ResponsiveFieldShell<String>)).label,
+        allOf(contains('Heredado'), contains('la vista móvil')),
       );
+      handle.dispose();
     });
 
-    testWidgets('override nombra el viewport y ofrece restablecer',
-        (tester) async {
+    testWidgets('override nombra el viewport y ofrece volver', (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         host(
           url: urlState(viewport: WebsiteViewport.mobile, isOverride: true),
           focal: focalState(viewport: WebsiteViewport.mobile),
         ),
       );
-      expect(find.text('Personalizado para Móvil'), findsOneWidget);
-      expect(find.text('Restablecer a Común'), findsOneWidget);
+      expect(find.byTooltip('Igual que en los demás'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(ResponsiveFieldShell<String>)).label,
+        contains('Personalizado para Móvil'),
+      );
+      handle.dispose();
     });
 
     testWidgets('un eje legacy marca el encuadre completo como conflicto',

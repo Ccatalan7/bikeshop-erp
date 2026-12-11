@@ -2,6 +2,8 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_query.dart';
+import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_catalog_facets.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_question.dart';
@@ -28,7 +30,10 @@ Component catalogPageDocument(CatalogPageModel page) => sitePage(
     ],
     div(
       classes: 'wrap catalog',
-      attributes: page.pickSection(WebsiteCatalogDraftSection.list),
+      attributes: {
+        ...page.sized(WebsitePagePart.catalogList),
+        ...page.pickSection(WebsiteCatalogDraftSection.list),
+      },
       [_Filters(page), _Results(page)],
     ),
     if (page.guide.isShown) _Guide(page),
@@ -70,21 +75,35 @@ class _Hero extends StatelessComponent {
 
   final CatalogPageModel page;
 
+  /// A text of the category's portada; a measure's or a brand's page has
+  /// its own, edited among the category's pages.
+  Map<String, String> _own(
+    WebsitePartText text, {
+    required int weight,
+    required double fontSize,
+    required double lineHeight,
+  }) => page.landing != null
+      ? const {}
+      : page.texts.of(
+          text,
+          weight: weight,
+          fontSize: fontSize,
+          lineHeight: lineHeight,
+        );
+
   @override
   Component build(BuildContext context) {
     final look = page.presentation;
-    // Flutter draws the band at half the editor's desktop height, and on a
-    // phone at 72 % of that, never above 180.
-    final height = (look.heroSize.desktopHeight * 0.5).round();
-    final phone = (height * 0.72).clamp(0, 180).round();
     return section(
       classes: look.heroAlignment == WebsiteCatalogHeroAlignment.center
           ? 'hero center'
           : 'hero',
       attributes: {
-        'style':
-            '--hero:${height}px;--hero-phone:${phone}px;'
-            '--shade:${look.heroOverlay.toStringAsFixed(2)}',
+        ...page.sized(WebsitePagePart.categoryHero, [
+          // As tall as the size chosen for it, until it is dragged.
+          '--hero:${look.heroSize.portadaHeight.round()}px',
+          '--shade:${look.heroOverlay.toStringAsFixed(2)}',
+        ]),
         ...page.pickSection(WebsiteCatalogDraftSection.hero),
       },
       [
@@ -97,10 +116,39 @@ class _Hero extends StatelessComponent {
         div(classes: 'wrap', [
           div(classes: 'hero-text', [
             if (look.heroEyebrow.trim().isNotEmpty)
-              p(classes: 'eyebrow', [.text(look.heroEyebrow.trim())]),
-            h1([.text(page.displayTitle)]),
+              p(
+                classes: 'eyebrow',
+                attributes: _own(
+                  WebsitePartText.heroEyebrow,
+                  weight: 800,
+                  fontSize: 11,
+                  lineHeight: 1.2,
+                ),
+                page.texts.words(
+                  WebsitePartText.heroEyebrow,
+                  look.heroEyebrow.trim(),
+                ),
+              ),
+            h1(
+              attributes: _own(
+                WebsitePartText.heroTitle,
+                weight: 900,
+                fontSize: 48,
+                lineHeight: .98,
+              ),
+              page.texts.words(WebsitePartText.heroTitle, page.displayTitle),
+            ),
             if (page.intro.isNotEmpty)
-              p(classes: 'hero-intro', [.text(page.intro)]),
+              p(
+                classes: 'hero-intro',
+                attributes: _own(
+                  WebsitePartText.heroDescription,
+                  weight: 400,
+                  fontSize: 16,
+                  lineHeight: 1.5,
+                ),
+                page.texts.words(WebsitePartText.heroDescription, page.intro),
+              ),
           ]),
         ]),
       ],
@@ -199,12 +247,27 @@ class _Guide extends StatelessComponent {
           ]);
     return section(
       classes: 'guide',
-      attributes: page.pickSection(WebsiteCatalogDraftSection.guide),
+      attributes: {
+        ...page.sized(WebsitePagePart.categoryGuide),
+        ...page.pickSection(WebsiteCatalogDraftSection.guide),
+      },
       [
         div(classes: 'wrap guide-in', [
           if (title.isNotEmpty || guide.paragraphs.isNotEmpty || link != null)
             div(classes: 'guide-text', [
-              if (title.isNotEmpty) h2(classes: 'guide-t', [.text(title)]),
+              if (title.isNotEmpty)
+                h2(
+                  classes: 'guide-t',
+                  attributes: page.landing != null
+                      ? const {}
+                      : page.texts.of(
+                          WebsitePartText.guideTitle,
+                          weight: 800,
+                          fontSize: 30,
+                          lineHeight: 1.15,
+                        ),
+                  page.texts.words(WebsitePartText.guideTitle, title),
+                ),
               for (final paragraph in guide.paragraphs) p([.text(paragraph)]),
               ?link,
             ]),

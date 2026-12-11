@@ -21,7 +21,17 @@ Future<void> main() async {
   // What the database's own answers say about its room: with it strained,
   // this server sends it fewer reads and tells crawlers to come back.
   final strain = DatabaseStrain();
-  final reads = SupabasePublicReads(config, strain: strain);
+  final gate = DatabaseGate(strained: () => strain.strained);
+  final reads = SupabasePublicReads(config, strain: strain, gate: gate);
+  // The editor draws the same page with every change of its draft: what
+  // the database answered is kept until it says something changed.
+  final editorReads = SupabasePublicReads(
+    config,
+    strain: strain,
+    gate: gate,
+    shellCheckEvery: const Duration(hours: 1),
+    keepsAnswers: true,
+  );
   final handler = const Pipeline()
       .addMiddleware(logRequests())
       .addMiddleware(storefrontSourceHeader(config.source))
@@ -29,6 +39,7 @@ Future<void> main() async {
         storefrontHandler(
           config: config,
           reads: reads,
+          editorReads: editorReads,
           flutterShell: HostedFlutterShell(),
           // A public page is built once and answered from memory until the
           // database says something it shows changed.

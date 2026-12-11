@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_action.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_inline_action_editor.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 /// The button card of the editor's «Vista HTML»: the canvas's action fields
 /// under the button the operator pressed in the page.
@@ -21,6 +23,10 @@ void main() {
     late BuildContext host;
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.resolve(
+          preset: AppearancePresets.pacific,
+          brightness: Brightness.light,
+        ),
         home: Builder(
           builder: (context) {
             host = context;
@@ -49,7 +55,11 @@ void main() {
     expect(card.top, 256);
     expect(card.center.dx, closeTo(580, 0.5));
     expect(find.text('Botón'), findsOneWidget);
-    expect(find.text('Vacío, abre el WhatsApp de la tienda.'), findsOneWidget);
+    // What it does is in the field's sign.
+    expect(
+      find.byTooltip('Vacío, abre el WhatsApp de la tienda.'),
+      findsOneWidget,
+    );
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Texto del botón'),

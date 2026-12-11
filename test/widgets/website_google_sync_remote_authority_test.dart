@@ -167,7 +167,7 @@ Future<void> _openGoogleTab(WidgetTester tester) async {
   }
   await tester.tap(find.text('Google').last);
   await tester.pumpAndSettle();
-  expect(find.text('Sincronizar Datos'), findsOneWidget);
+  expect(find.text('Datos del local'), findsOneWidget);
 }
 
 Future<void> _tapSyncAction(WidgetTester tester, String label) async {
@@ -207,7 +207,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Datos');
+    await _tapSyncAction(tester, 'Datos del local');
     await tester.pump();
     expect(google.locationFetches, 1);
 
@@ -216,7 +216,7 @@ void main() {
     google.pendingLocations!.complete(<GoogleLocation>[_location()]);
     await tester.pumpAndSettle();
     expect(website.writes, isEmpty);
-    expect(find.text('Seleccionar Ubicación'), findsNothing);
+    expect(find.text('Elegir el local'), findsNothing);
   });
 
   testWidgets('locations A to B to A during fetch is rejected as ABA',
@@ -240,7 +240,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Datos');
+    await _tapSyncAction(tester, 'Datos del local');
     await tester.pump();
 
     activeProvider.value = providerB;
@@ -271,13 +271,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Datos');
+    await _tapSyncAction(tester, 'Datos del local');
     await tester.pump();
-    await tester.tap(find.text('Sincronizar Datos'));
+    await tester.tap(find.text('Datos del local'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Sincronizar Reseñas'));
+    await tester.ensureVisible(find.text('Reseñas'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sincronizar Reseñas'));
+    await tester.tap(find.text('Reseñas'));
     await tester.pump();
 
     expect(google.locationFetches, 1);
@@ -309,9 +309,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Datos');
+    await _tapSyncAction(tester, 'Datos del local');
     await tester.pumpAndSettle();
-    expect(find.text('Seleccionar Ubicación'), findsOneWidget);
+    expect(find.text('Elegir el local'), findsOneWidget);
 
     activeProvider.value = providerB;
     await tester.pump();
@@ -339,7 +339,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Datos');
+    await _tapSyncAction(tester, 'Datos del local');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tienda A'));
     await tester.pumpAndSettle();
@@ -381,7 +381,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Reseñas');
+    await _tapSyncAction(tester, 'Reseñas');
     await tester.pump();
     expect(google.reviewFetches, 1);
 
@@ -420,7 +420,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openGoogleTab(tester);
-    await _tapSyncAction(tester, 'Sincronizar Reseñas');
+    await _tapSyncAction(tester, 'Reseñas');
     await tester.pumpAndSettle();
 
     expect(website.writes, hasLength(1));

@@ -170,9 +170,7 @@ void main() {
       expect(find.text('Título A'), findsNothing);
       expect(find.text('Descripción A'), findsNothing);
       final titleField = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField &&
-            widget.decoration?.hintText == 'Título para Google',
+        (widget) => widget.key == const Key('website-page-seo-title'),
       );
       expect(titleField, findsOneWidget);
       await tester.enterText(titleField, 'Título B editado');

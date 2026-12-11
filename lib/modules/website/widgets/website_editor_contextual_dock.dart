@@ -9,8 +9,8 @@ import '../models/website_responsive_authoring.dart';
 import '../models/website_catalog_canvas.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../models/website_canvas_manipulation.dart';
-import 'website_block_delete_confirmation.dart';
 import 'website_editor_block_sheet.dart';
+import 'website_editor_undo.dart';
 
 /// The contextual dock — the compact host's answer to the desktop pane.
 ///
@@ -604,7 +604,7 @@ class _DockIconButton extends StatelessWidget {
 /// `O-01 VbMenu` · the drawer for the actions the row cannot afford.
 ///
 /// Delete lives here on purpose: a destructive command stays in a
-/// discoverable secondary location, and it still confirms.
+/// discoverable secondary location. It asks nothing: it can be undone.
 class _DockOverflowMenu extends StatelessWidget {
   const _DockOverflowMenu({
     required this.provider,
@@ -629,14 +629,14 @@ class _DockOverflowMenu extends StatelessWidget {
         tooltip: '',
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 220),
-        onSelected: (action) async {
+        onSelected: (action) {
           switch (action) {
             case 'undo':
               provider.undo();
             case 'redo':
               provider.redo();
             case 'delete':
-              await _confirmDelete(context);
+              _remove(context);
           }
         },
         itemBuilder: (context) => <PopupMenuEntry<String>>[
@@ -666,7 +666,7 @@ class _DockOverflowMenu extends StatelessWidget {
             enabled: chromeReason == null,
             child: _MenuRow(
               icon: Icons.delete_outline,
-              label: 'Eliminar bloque',
+              label: 'Eliminar sección',
               reason: chromeReason,
               destructive: chromeReason == null,
             ),
@@ -685,8 +685,7 @@ class _DockOverflowMenu extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context) =>
-      confirmWebsiteBlockDeletion(
+  void _remove(BuildContext context) => removeWebsiteBlock(
         context,
         provider: provider,
         blockId: blockId,

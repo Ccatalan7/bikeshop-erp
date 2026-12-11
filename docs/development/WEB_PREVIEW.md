@@ -242,6 +242,31 @@ comandos que pide la app quedan en el script: se comprueba qué mandó.
   no la app Android.
 - Los datos son inventados: nada de clientes en el script ni en las capturas.
 
+### The site editor in the debug app, against this checkout's store (2026-12-10)
+
+The «Vista HTML» asks the published store for its drawing. To see a change of
+`services/storefront_html` in it, serve the store from the checkout and start
+the debug session with its address:
+
+```bash
+PORT=4326 bash services/storefront_html/run_local.sh
+NATIVE_SESSION_STOREFRONT_HTML_ORIGIN=http://127.0.0.1:4326 scripts/dev/native_session.sh start
+```
+
+- The page is a native view: `read`, `tap` and `shot` do not see it. Ask it
+  with `app_control.sh web-eval 'js'` and look at it with `web-shot`. A click
+  is an event sent to the element (`new MouseEvent('click', {bubbles: true,
+  detail: 1, …})`; `detail: 2` writes on a text) and a drag is `pointerdown`
+  on the handle, `pointermove` and `pointerup`.
+- It runs against production: what is changed there is an unsaved draft until
+  «Guardar», which is never pressed. Undo (`--key editor-dense-undo`) until
+  «Guardado» shows again.
+- The server does not reload: it is started again after each change. Hot
+  reload does not take a class that changes its superclass, nor a view's
+  `didChangeDependencies`: restart.
+- In zsh, `"$ID:hero"` is not the variable and `:hero`: `:h` is a modifier
+  (the folder of a path). Write `"${ID}:hero"` (20 minutes, 2026-12-10).
+
 ### The editor's page script without the app (2026-12-10)
 
 What the editor's «Vista HTML» does on the page —marks, bar, handles, drags,
@@ -267,6 +292,14 @@ the block's elements must sit where the drag left them. A page of one block
 per type, from `websiteBaseBlockDefinitions[type].defaultData`, covers every
 family at once; this found R-55's six causes in one pass. Measure at the
 editor's real width too (1.247 CSS px on the owner's Mac), not only 1.440.
+
+**No control may move nothing** (owner, 2026-12-10). `serve_draft.dart` of
+that folder serves any draft on port 4327 and `editor.cjs` plays the editor
+in a Chrome of its own, redrawing as the app does. Two probes run on it:
+`probe_styles.cjs` sets each option of «Estilo» on each family of blocks and
+measures what changed on the picture, and `probe_letters.cjs` each option of
+«Letra» on each text. They found that four families painted over «Color de
+fondo» and that eight could not align their texts (R-62).
 
 The harness also plays the editor's part for writing (stage 2, 2026-12-10):
 it answers a text's start with its stored words and formatting, a link with

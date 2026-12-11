@@ -164,14 +164,27 @@ void main() {
       provider.selectCanvasElement('canvas-block', layer);
       await tester.pumpWidget(host(provider, WebsiteBlockEditSection.content));
       await settle(tester);
+      final section = find.text('Precio del catálogo');
       expect(
-        shellFor('priceProductIds'),
+        section,
         offered ? findsOneWidget : findsNothing,
         reason: layer,
       );
+      if (!offered) continue;
+      // Folded while nothing asks for a price: «buy» says none.
+      if (shellFor('priceProductIds').evaluate().isEmpty) {
+        await tester.ensureVisible(section);
+        await tester.tap(section);
+        await settle(tester);
+      }
+      expect(shellFor('priceProductIds'), findsOneWidget, reason: layer);
       expect(
-        find.textContaining('Escribe {precio} donde va el precio'),
-        offered ? findsOneWidget : findsNothing,
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Tooltip &&
+              (widget.message ?? '').contains('donde el texto dice {precio}'),
+        ),
+        findsOneWidget,
         reason: layer,
       );
     }

@@ -6,14 +6,13 @@ import '../support/library_source.dart';
 
 /// Authored destinations must be canonical, discriminated and fail-closed.
 ///
-/// Two defects motivated this: the picker displayed "todavía está en
-/// borrador" and still let the operator press Aplicar, and a legacy bare UUID
-/// was resolved page-first and then rewritten to `/productos/<uuid>` blindly —
-/// including when the page it found belonged to a **different tenant**.
+/// A legacy bare UUID was resolved page-first and then rewritten to
+/// `/productos/<uuid>` blindly — including when the page it found belonged to
+/// a **different tenant**. What the operator links and a customer cannot see
+/// yet (a draft, a hidden category) is said and linked all the same
+/// (`website_link_picker_test`, owner's rule of 2026-12-06); the page does not
+/// draw a link a visitor may not follow.
 void main() {
-  final editorSource = File(
-    'lib/modules/website/widgets/website_link_value_editor.dart',
-  ).readAsStringSync();
   final layoutSource = readLibrarySource('lib/public_store/widgets/public_store_layout.dart');
 
   group('the canonical route is already a stable discriminant', () {
@@ -53,62 +52,6 @@ void main() {
       final parsed = WebsiteDestination.parse(uuid);
       expect(parsed.kind, isNot(WebsiteDestinationKind.product));
       expect(parsed.kind, isNot(WebsiteDestinationKind.page));
-    });
-  });
-
-  group('the picker refuses an unusable destination', () {
-    test('a readiness gate blocks Aplicar', () {
-      expect(editorSource, contains('_blockingReadinessMessage()'));
-      expect(
-        editorSource,
-        contains('final blocking = _blockingReadinessMessage();'),
-      );
-      // The gate must run inside _apply, before the dialog pops its result.
-      final gate = editorSource.indexOf('final blocking =');
-      final pop = editorSource.indexOf('Navigator.of(context).pop(\n      '
-          '_WebsiteLinkPickerResult(url, openPanel: openPanel),');
-      expect(gate, greaterThan(0));
-      expect(pop, greaterThan(gate));
-    });
-
-    test('every owned destination type is covered', () {
-      for (final marker in const [
-        '_InternalDestinationType.page:',
-        '_InternalDestinationType.category:',
-        '_InternalDestinationType.product:',
-      ]) {
-        expect(editorSource, contains(marker));
-      }
-    });
-
-    test('a draft page, hidden category or unpublished product all block', () {
-      expect(editorSource, contains('La página está en borrador'));
-      expect(
-        editorSource,
-        contains('La categoría está oculta del catálogo público'),
-      );
-      expect(editorSource, contains('El producto no está publicado en la web'));
-    });
-
-    test('a still-loading owner blocks rather than passing optimistically', () {
-      expect(
-        editorSource,
-        contains('Todavía se está comprobando la página seleccionada.'),
-      );
-      expect(
-        editorSource,
-        contains('Todavía se está comprobando la categoría seleccionada.'),
-      );
-      expect(
-        editorSource,
-        contains('Todavía se está comprobando el producto seleccionado.'),
-      );
-    });
-
-    test('a nonexistent owner blocks', () {
-      expect(editorSource, contains('No existe una página CMS con esta ruta'));
-      expect(editorSource, contains('ya no existe en el catálogo'));
-      expect(editorSource, contains('ya no existe en este catálogo'));
     });
   });
 

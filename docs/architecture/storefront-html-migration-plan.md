@@ -1470,7 +1470,10 @@ El editor hoy es la tienda Flutter en modo edición (`PublicStoreLayout`,
 `WebsiteEditModeProvider`): borradores sin guardar, selección, manillas,
 vistas de teléfono y tableta, recuperación de borradores. El requisito 1 del
 dueño pide que el lienzo sea el sitio HTML real dentro del ERP. Se hace por
-pasos, con el lienzo Flutter como predeterminado hasta que el HTML lo iguale:
+pasos, con el lienzo Flutter como predeterminado hasta que el HTML lo iguale
+(**2026-12-10: ya se edita sobre el HTML** en el Mac, en Android y en el ERP
+web; Windows y el iPhone siguen en el lienzo Flutter. Cómo funciona hoy lo
+dicen `website-editor-contract.md` y el wiki; lo de abajo es cómo se llegó):
 
 - **5a, los bloques que faltan.** El servidor dibuja 8 de los 25 tipos de
   bloque (`homeCoveredBlockTypes`: portada, contacto, carrusel, productos,

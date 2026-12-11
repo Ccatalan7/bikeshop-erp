@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
@@ -8,8 +10,9 @@ const _tenant = '5443b130-cc28-45af-a420-cd500b288890';
 
 void main() {
   group('the photos the job copies', () {
-    test('are the card photo as the listing and as the page see it', () {
-      final photos = job.publicCardPhotos([
+    test('are the card photo as the listing sees it and the gallery as the '
+        'page does', () {
+      final photos = job.publicProductPhotos([
         {
           'id': 'a',
           'image_url': 'https://cdn.example/a.jpg',
@@ -18,53 +21,136 @@ void main() {
         },
         {
           'id': 'b',
-          'image_urls': ['https://cdn.example/b.jpg', 'https://cdn.example/b-2.jpg'],
+          'image_urls': [
+            'https://cdn.example/b.jpg',
+            'https://cdn.example/b-2.jpg'
+          ],
         },
         {'id': 'c'},
       ]);
       expect(photos, {
         'https://cdn.example/a.jpg',
         'https://cdn.example/a-web.jpg',
+        'https://cdn.example/a-2.jpg',
         'https://cdn.example/b.jpg',
+        'https://cdn.example/b-2.jpg',
       });
     });
 
     test('a replaced photo gets copies with new names', () {
       String path(String signature) => job.publicThumbnailPath(
-        tenantId: _tenant,
-        sourceUrl: 'https://cdn.example/a.jpg',
-        signature: signature,
-        width: 400,
-      );
+            tenantId: _tenant,
+            sourceUrl: 'https://cdn.example/a.jpg',
+            signature: signature,
+            width: 400,
+          );
       expect(path('"v1"'), startsWith('public/thumbs/$_tenant/'));
-      expect(path('"v1"'), endsWith('-400.jpg'));
+      expect(path('"v1"'), endsWith('-400.webp'));
       expect(path('"v1"'), path('"v1"'));
       expect(path('"v1"'), isNot(path('"v2"')));
     });
   });
 
+  group('the photos of the site', () {
+    test('are every one its content names, in any field or device', () {
+      expect(
+        publicSitePhotos([
+          {
+            'settings': {
+              'store_name': 'Vinabike',
+              // A setting keeps JSON inside its text.
+              'instagram_media_v1':
+                  '{"items":[{"image":"https://cdn.example/ig/1.jpg"}]}',
+              'theme': '{no es json, pero nombra https://cdn.example/x.jpg}',
+            },
+          },
+          [
+            {
+              'website_blocks': [
+                {
+                  'block_data': {
+                    'imageUrl': ' https://cdn.example/hero.WEBP ',
+                    'videoUrl': 'https://cdn.example/video.mp4',
+                    'link': 'https://vinabike.cl/productos',
+                    'content': 'Mire https://cdn.example/en-un-texto.jpg aquí',
+                    'responsive': {
+                      'mobile': {'imageUrl': 'https://cdn.example/m.png?v=2'},
+                    },
+                    'logo': 'assets/images/logo.webp',
+                  },
+                },
+              ],
+            },
+          ],
+        ]),
+        {
+          'https://cdn.example/ig/1.jpg',
+          'https://cdn.example/hero.WEBP',
+          'https://cdn.example/m.png?v=2',
+        },
+      );
+    });
+  });
+
   group('making the copies', () {
-    test('narrower than the photo, keeping its shape, on a white ground', () {
-      final photo = img.Image(width: 1200, height: 600, numChannels: 4)
-        ..clear(img.ColorRgba8(0, 0, 0, 0));
-      img.fillRect(photo, x1: 0, y1: 0, x2: 599, y2: 599, color: img.ColorRgba8(200, 0, 0, 255));
-      final made = job.makePublicThumbnails(img.encodePng(photo), [400, 800])!;
-      expect(made.width, 1200);
-      expect(made.height, 600);
+    // The job writes a WebP with `cwebp`; here, what Dart can write.
+    Uint8List light(img.Image copy) => img.encodeJpg(copy, quality: 60);
+
+    img.Image noise(int width, int height) {
+      final photo = img.Image(width: width, height: height);
+      var seed = 7;
+      for (final pixel in photo) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        pixel.setRgb(seed >> 8 & 255, seed >> 13 & 255, seed >> 3 & 255);
+      }
+      return photo;
+    }
+
+    test('narrower than the photo, and as wide as it, keeping its shape', () {
+      final bytes = img.encodeJpg(noise(1000, 500), quality: 100);
+      final made = job.makePublicThumbnails(
+        bytes,
+        publicImageThumbnailWidths,
+        encode: light,
+      )!;
+      expect((made.width, made.height), (1000, 500));
       expect(made.copies.map((copy) => (copy.width, copy.height)), [
         (400, 200),
+        (600, 300),
         (800, 400),
+        (1000, 500),
       ]);
-      final small = img.decodeJpg(made.copies.first.bytes)!;
-      final transparentCorner = small.getPixel(399, 0);
-      expect(transparentCorner.r, greaterThan(240), reason: 'not black');
-      expect(transparentCorner.g, greaterThan(240));
+      for (final copy in made.copies) {
+        expect(copy.bytes.length, lessThan(bytes.length));
+      }
     });
 
-    test('a photo already small gets no copies', () {
-      final photo = img.Image(width: 220, height: 220)..clear(img.ColorRgb8(1, 2, 3));
-      final made = job.makePublicThumbnails(img.encodeJpg(photo), [400, 800])!;
-      expect(made.width, 220);
+    test('never as wide as a photo no screen shows whole', () {
+      final made = job.makePublicThumbnails(
+        img.encodeJpg(noise(1000, 200), quality: 100),
+        const [200, 600],
+        encode: light,
+      )!;
+      expect(made.copies.map((copy) => copy.width), [200, 600]);
+    });
+
+    test('none that weighs about as much as the photo', () {
+      final bytes = img.encodeJpg(noise(1000, 500), quality: 10);
+      final made = job.makePublicThumbnails(
+        bytes,
+        publicImageThumbnailWidths,
+        encode: light,
+      )!;
+      expect(made.copies.map((copy) => copy.width), isNot(contains(1000)));
+    });
+
+    test('none of a picture that moves', () {
+      final moving = noise(900, 300)..addFrame(noise(900, 300));
+      final made = job.makePublicThumbnails(
+        img.encodeGif(moving),
+        publicImageThumbnailWidths,
+        encode: light,
+      )!;
       expect(made.copies, isEmpty);
     });
 
@@ -89,7 +175,11 @@ void main() {
           {'width': 800, 'height': 600, 'url': 'https://cdn.example/t-800.jpg'},
           {'width': 400, 'height': 300, 'url': 'https://cdn.example/t-400.jpg'},
           // Not narrower than the photo: never offered.
-          {'width': 1600, 'height': 1200, 'url': 'https://cdn.example/t-1600.jpg'},
+          {
+            'width': 1600,
+            'height': 1200,
+            'url': 'https://cdn.example/t-1600.jpg'
+          },
         ],
       })!;
       expect(thumbnail.smallestUrl, 'https://cdn.example/t-400.jpg');
@@ -100,12 +190,67 @@ void main() {
       );
     });
 
+    test('leaves the photo out when a copy does for it', () {
+      PublicImageThumbnail of(int width, List<int> copies) =>
+          PublicImageThumbnail.fromRow({
+            'source_url': 'https://cdn.example/a.jpg',
+            'source_width': width,
+            'source_height': width,
+            'variants': PublicImageThumbnail.variantsJson([
+              for (final copy in copies)
+                (
+                  width: copy,
+                  height: copy,
+                  url: 'https://cdn.example/$copy.jpg'
+                ),
+            ]),
+          })!;
+      // As wide as it: the same photo, lighter.
+      expect(
+        of(720, [400, 720]).srcset,
+        'https://cdn.example/400.jpg 400w, https://cdn.example/720.jpg 720w',
+      );
+      // Wider than any screen needs, of several MB.
+      expect(of(4000, [400, 2000]).srcset, isNot(contains('4000w')));
+      expect(of(1800, [400, 1600]).srcset, contains('a.jpg 1800w'));
+      // A slide made for a 1.440 px window at twice the density.
+      expect(of(2880, [400, 2000]).srcset, contains('a.jpg 2880w'));
+    });
+
+    test('says whether its copies look the same on any ground', () {
+      PublicImageThumbnail row(List<String> copies) =>
+          PublicImageThumbnail.fromRow({
+            'source_url': 'https://cdn.example/a.png',
+            'source_width': 900,
+            'source_height': 900,
+            'variants': [
+              for (final copy in copies)
+                {
+                  'width': 400,
+                  'height': 400,
+                  'url': 'https://cdn.example/$copy'
+                },
+            ],
+          })!;
+      expect(row(['t.webp', 't2.webp']).faithful, isTrue);
+      expect(
+        row(['t.jpg']).faithful,
+        isFalse,
+        reason: 'a JPEG put what was transparent on white',
+      );
+      expect(row([]).faithful, isFalse);
+    });
+
     test('a broken row is skipped', () {
       expect(PublicImageThumbnail.fromRow({'source_url': 'x'}), isNull);
       expect(
         PublicImageThumbnail.byUrl([
           null,
-          {'source_url': 'https://cdn.example/a.jpg', 'source_width': 300, 'source_height': 300},
+          {
+            'source_url': 'https://cdn.example/a.jpg',
+            'source_width': 300,
+            'source_height': 300
+          },
         ]).keys,
         ['https://cdn.example/a.jpg'],
       );

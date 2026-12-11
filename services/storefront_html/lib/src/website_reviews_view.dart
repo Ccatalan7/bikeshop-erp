@@ -168,14 +168,15 @@ class GoogleReviewsView extends StatelessComponent {
 final googleReviewsCss =
     '''
 .rv{display:flex;flex-direction:column;align-items:center;${surfacePadding(64, 24, 64, 24)};background:var(--w-bg)}
+.rv>.rv-t[style*="text-align:"]{align-self:stretch}
 .rv-t{margin:0;font:400 28px/34px var(--head);letter-spacing:1.5px;text-transform:uppercase;color:var(--rv-ink,var(--w-on));-webkit-text-stroke:.032em currentColor;text-align:center}
 .rv-score{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:12px}
 .rv-num{font:700 18px/27px var(--body);letter-spacing:.25px;color:var(--w-prim)}
 .rv-stars{display:flex;color:#fbbc04}
 .rv-stars svg{width:20px;height:20px}
 .rv-count{font:400 16px/24px var(--body);letter-spacing:.25px;color:var(--rv-mut,var(--w-onv))}
-.rv-list{display:flex;gap:24px;align-self:stretch;height:280px;margin:48px 0 0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:thin}
-.rv-card{flex:none;display:flex;flex-direction:column;width:320px;padding:24px;border:1px solid var(--w-ovar);border-radius:16px;background:var(--w-cont);box-shadow:0 4px 12px rgb(0 0 0 / .05)}
+.rv-list{display:flex;gap:var(--m-gap,24px);align-self:stretch;height:var(--m-tall,280px);margin:48px 0 0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:thin}
+.rv-card{flex:none;display:flex;flex-direction:column;box-sizing:border-box;width:var(--m-item,320px);max-width:100%;padding:24px;border:1px solid var(--w-ovar);border-radius:16px;background:var(--w-cont);box-shadow:0 4px 12px rgb(0 0 0 / .05)}
 .rv-head{display:flex;align-items:center}
 .rv-av{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--w-accent);color:var(--w-onacc);font:700 16px/1 var(--body)}
 .rv-who{flex:1;min-width:0;margin-left:12px}
@@ -187,4 +188,7 @@ final googleReviewsCss =
 .rv-rating svg{width:16px;height:16px}
 .rv-rating svg.on{color:#fbbc04}
 .rv-text{flex:1;min-height:0;margin:12px 0 0;font:400 14px/21px var(--body);letter-spacing:.25px;color:var(--w-on);display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+/* As many lines as the card's height holds whole (134 px: its padding, its
+   head, its stars and the space before the words). */
+@supports (-webkit-line-clamp:round(down,tan(atan2(3px,1px)),1)){.rv-text{-webkit-line-clamp:max(1,round(down,tan(atan2(var(--m-tall,280px) - 134px,21px)),1))}}
 ''';

@@ -1370,6 +1370,56 @@ carga use `AppTheme.resolve`, como lo que viene después
 
 ### Cerrado
 
+- 2026-12-10 · R-59, el editor del sitio bajaba el catálogo entero cada vez
+  que se tocaba algo que elige productos: 1.863 filas (unos 600 kB) al
+  seleccionar un bloque de productos, un precio, una foto de producto o un
+  enlace, en cinco lugares con su propia copia de la consulta. Además venían
+  cortadas en `.limit(2000)`: al pasar las 2.000, lo que quedara después del
+  corte habría desaparecido de todas las listas sin avisar. → Un solo dueño,
+  `WebsiteEditorCatalog`: lo elegido se lee por su id y lo demás se busca en
+  el servidor, de a 40, sin importar tildes ni el orden de las palabras
+  (`imatch`), y también por el nombre que ve el cliente (`website_name`). Los
+  cinco usan la misma lista (`showWebsiteProductPicker`,
+  `WebsiteCatalogSearch`).
+  - Queda: el editor de enlaces cuenta los productos de cada categoría
+    leyendo el `category_id` de los 1.479 publicados. Sólo al abrir
+    «Categoría»; si crece, que lo cuente la base.
+- 2026-12-10 · R-60, los enlaces del editor del sitio:
+  - «Ancla (#)» pedía un código a mano y ninguna sección lo tenía: un enlace
+    a una parte de la página no llevaba a ninguna. → Cada sección tiene su
+    marca (`WebsiteSectionAnchor`, del id del bloque, para que no cambie con
+    el título) y se elige por su nombre.
+  - Un correo o un teléfono (`mailto:`, `tel:`), que la tienda siempre supo
+    enlazar, el editor lo leía como una página llamada `/tel:…`.
+  - Enlazar una página en borrador se negaba, y su propio botón «Administrar
+    página» pasaba por la misma negativa: nunca abría nada. → Avisa y deja
+    (regla del 2026-12-06); la tienda igual no dibuja un enlace que el cliente
+    no puede seguir.
+- 2026-12-10 · R-61, en el editor, tocar una foto o una capa de un bloque que
+  no estaba elegido pedía dos toques, y el panel mostraba lo que se había
+  tocado la vez anterior. Raíz: el borrador recordaba la capa elegida de cada
+  bloque y la devolvía al elegirlo de nuevo, tapando lo recién tocado. → Un
+  bloque elegido de nuevo parte por sí mismo (`_forgetCanvasElement`), y la
+  foto tocada se elige con su bloque, como ya pasaba con los textos.
+- 2026-12-10 · R-62, el editor del sitio tenía controles que no movían nada:
+  «Color de fondo» en cuatro familias de bloques, la alineación de los textos
+  de ocho, «16» como tamaño de un título de 36. Raíz: el panel ofrecía lo que
+  el esquema del bloque declara, y nadie comprobaba que la página lo dibujara.
+  → Se probó cada control de cada bloque contra la página dibujada (un
+  Chrome aparte que cambia el valor y mide si algo se mueve) y se arregló el
+  dibujo de cada uno. La letra se le pregunta a la página (`vbDraftLetters`,
+  `roomOf`) y lo que no se notaría no se ofrece.
+- 2026-12-10 · R-63, lo que se cambiaba del encabezado, del pie, del tema o de
+  una página de catálogo no se podía deshacer: «Deshacer» se llevaba el cambio
+  anterior de la página y dejaba ése. Raíz: el historial guardaba sólo los
+  bloques. → Cada paso guarda también esos ajustes (`_keepInStep`).
+- 2026-12-10 · R-64, Servicios, las categorías y la ficha de producto no se
+  podían tocar en la vista HTML, y a las dos últimas no se llegaba. Raíz: la
+  vista HTML reemplazó al lienzo, que sí escribía en ellas, y sus textos,
+  medidas y botones nunca se marcaron en el servidor; y sin enlaces que
+  seguir, «Ir a página» era la única puerta y no las listaba. →
+  `WebsitePartEditing`, con las mismas marcas que un bloque, y la lista
+  completa.
 - 2026-12-10 · R-56, un enlace a un chat sacaba a la persona de lo que estaba
   haciendo, y en el teléfono lo que se abría desde un chat quedaba tapado. El
   dueño ya había pedido que todo chat se abriera en la barra derecha y tuvo

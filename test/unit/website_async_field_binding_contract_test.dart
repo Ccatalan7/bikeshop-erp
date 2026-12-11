@@ -14,7 +14,6 @@ void main() {
     'lib/modules/website/widgets/editor_panel/carousel_controls.dart': [
       'ResponsiveMediaField',
       'WebsiteActionEditor',
-      '_ImagePicker',
     ],
     'lib/modules/website/widgets/editor_panel/canvas_controls.dart': [
       'WebsiteActionEditor',
@@ -77,80 +76,122 @@ void main() {
   });
 
   test('every persisted editor slider supplies identity and exact binding', () {
-    const constructorsByFile = <String, String>{
-      'lib/modules/website/widgets/editor_panel/schema_controls.dart':
-          '_EditorSlider',
-      'lib/modules/website/widgets/editor_panel/carousel_controls.dart':
-          '_EditorSlider',
-      'lib/modules/website/widgets/editor_panel/canvas_controls.dart':
-          '_EditorSlider',
-      'lib/modules/website/widgets/editor_panel/edit_block_tab.dart':
-          'WebsiteTransactionalSlider',
-      'lib/modules/website/widgets/editor_panel/theme_tab.dart':
-          'WebsiteTransactionalSlider',
-    };
+    // Who names what it is tied to (its identity) and who arms its owner.
+    const sliders = <(String, String, List<String>)>[
+      (
+        'lib/modules/website/widgets/editor_panel/schema_controls.dart',
+        '_EditorSlider',
+        ['transactionIdentity:', 'asyncBinding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/carousel_controls.dart',
+        '_EditorSlider',
+        ['transactionIdentity:', 'asyncBinding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/canvas_controls.dart',
+        '_EditorSlider',
+        ['transactionIdentity:', 'asyncBinding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/theme_tab.dart',
+        '_NumberSlider',
+        ['binding:'],
+      ),
+      // A number with one value: the site's, a block's, a text's.
+      (
+        'lib/modules/website/widgets/editor_panel/header_footer_controls.dart',
+        '_NumberSlider',
+        ['binding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/products_controls.dart',
+        '_NumberSlider',
+        ['binding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/carousel_controls.dart',
+        '_NumberSlider',
+        ['binding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/letters_controls.dart',
+        '_NumberSlider',
+        ['binding: widget.binding'],
+      ),
+      // The panel's own slider: its identity is its binding's.
+      (
+        'lib/modules/website/widgets/editor_panel/edit_block_tab.dart',
+        '_PanelSlider.bound',
+        ['asyncBinding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/measures_controls.dart',
+        '_PanelSlider.bound',
+        ['asyncBinding:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/style_controls.dart',
+        '_PanelSlider',
+        ['asyncBinding:', 'onCommit:'],
+      ),
+      (
+        'lib/modules/website/widgets/editor_panel/shared_field_widgets.dart',
+        'WebsiteTransactionalSlider',
+        ['transactionIdentity:', 'asyncBinding:'],
+      ),
+    ];
 
-    for (final entry in constructorsByFile.entries) {
-      final path = entry.key;
-      final constructor = entry.value;
+    for (final (path, constructor, names) in sliders) {
       final calls = _constructorCalls(
         File(path).readAsStringSync(),
         constructor,
       );
       expect(calls, isNotEmpty, reason: '$path must contain an active slider');
       for (final call in calls) {
-        expect(
-          call,
-          contains('transactionIdentity:'),
-          reason: '$constructor in $path must name its semantic owner',
-        );
-        expect(
-          call,
-          contains('asyncBinding:'),
-          reason: '$constructor in $path must arm its exact persisted owner',
-        );
+        for (final name in names) {
+          expect(call, contains(name), reason: '$constructor in $path');
+        }
       }
     }
   });
 
-  test('every text formatting toolbar names its transactional owner', () {
-    const files = <String>[
+  test('the letters of a text name their transactional owner', () {
+    // The panel's «Letra», in each place a text of a block has it.
+    for (final path in const <String>[
       'lib/modules/website/widgets/editor_panel/schema_controls.dart',
       'lib/modules/website/widgets/editor_panel/carousel_controls.dart',
-      'lib/modules/website/widgets/inline_editable_text_v2.dart',
-    ];
-
-    for (final path in files) {
-      final calls = _constructorCalls(
-        File(path).readAsStringSync(),
-        'TextFormattingToolbar',
-      );
+      'lib/modules/website/widgets/editor_panel/products_controls.dart',
+    ]) {
+      final calls =
+          _constructorCalls(File(path).readAsStringSync(), '_Letters');
       expect(calls, isNotEmpty, reason: '$path must mount text formatting');
       for (final call in calls) {
-        expect(
-          call,
-          contains('transactionIdentity:'),
-          reason: 'TextFormattingToolbar in $path must name its semantic owner',
-        );
-        if (!path.endsWith('inline_editable_text_v2.dart')) {
-          expect(
-            call,
-            contains('asyncBinding:'),
-            reason: 'persisted TextFormattingToolbar in $path must be armed',
-          );
-        }
+        expect(call, contains('binding:'), reason: path);
+        expect(call, contains('text:'), reason: path);
       }
     }
-
-    final toolbar = File(
-      'lib/modules/website/widgets/text_formatting_toolbar.dart',
-    ).readAsStringSync();
-    expect(toolbar, contains('WebsiteTransactionalSlider('));
-    expect(
-      RegExp(r'\bSlider\s*\(').hasMatch(toolbar),
-      isFalse,
-      reason: 'text-formatting sliders must not persist raw pointer ticks',
+    // And the toolbar of the canvas.
+    final calls = _constructorCalls(
+      File('lib/modules/website/widgets/inline_editable_text_v2.dart')
+          .readAsStringSync(),
+      'TextFormattingToolbar',
     );
+    expect(calls, isNotEmpty);
+    for (final call in calls) {
+      expect(call, contains('transactionIdentity:'));
+    }
+
+    for (final path in const <String>[
+      'lib/modules/website/widgets/text_formatting_toolbar.dart',
+      'lib/modules/website/widgets/editor_panel/letters_controls.dart',
+    ]) {
+      expect(
+        RegExp(r'\bSlider\s*\(').hasMatch(File(path).readAsStringSync()),
+        isFalse,
+        reason: 'a slider of the letters never persists raw pointer ticks',
+      );
+    }
   });
 
   test('every persisted focal gesture supplies its exact binding', () {

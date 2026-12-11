@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -16,24 +17,11 @@ import 'package:vinabike_erp/shared/widgets/vb_segmented.dart';
 /// The editor host owns density. Phone and tablet require a 48 px hit target;
 /// a 420 px inspector pane inside a 1440 px desktop remains pointer-dense.
 void main() {
-  const heightPresetKeys = <Key>[
-    ValueKey<String>('website-height-preset-auto'),
-    ValueKey<String>('website-height-preset-small'),
-    ValueKey<String>('website-height-preset-medium'),
-    ValueKey<String>('website-height-preset-large'),
-    ValueKey<String>('website-height-preset-extraLarge'),
+  const sliderKeys = <Key>[
+    ValueKey<String>('website-block-height-slider'),
+    ValueKey<String>('website-block-spacing-slider'),
   ];
-  const spacingPresetKeys = <Key>[
-    ValueKey<String>('website-spacing-preset-0'),
-    ValueKey<String>('website-spacing-preset-S'),
-    ValueKey<String>('website-spacing-preset-M'),
-    ValueKey<String>('website-spacing-preset-L'),
-    ValueKey<String>('website-spacing-preset-XL'),
-  ];
-  const customToggleKey = ValueKey<String>('website-height-custom-toggle');
-  const customInputKey = ValueKey<String>('website-height-custom-input');
-  const applyKey = ValueKey<String>('website-height-apply');
-  const resetKey = ValueKey<String>('website-height-reset');
+  const heightResetKey = ValueKey<String>('website-height-reset');
   const quickActionKeys = <Key>[
     ValueKey<String>('website-block-quick-visibility'),
     ValueKey<String>('website-block-quick-duplicate'),
@@ -138,79 +126,84 @@ void main() {
     return provider;
   }
 
-  void expectMinimumHeight(
-    WidgetTester tester,
-    Iterable<Key> keys,
-    double minimum,
-  ) {
-    for (final key in keys) {
-      final finder = find.byKey(key);
-      expect(finder, findsOneWidget, reason: '$key existe');
-      expect(
-        tester.getSize(finder).height,
-        greaterThanOrEqualTo(minimum),
-        reason: '$key respeta el target del host',
-      );
-    }
-  }
+  Finder sliderIn(Key key) =>
+      find.descendant(of: find.byKey(key), matching: find.byType(Slider));
 
   group('O-05 · phone/tablet touch', () {
     for (final width in <double>[390, 834]) {
-      testWidgets('$width: presets, custom y apply cumplen F-06',
+      testWidgets('$width: cada deslizador deja lugar para un dedo',
           (tester) async {
         await pumpInspector(tester, width: width);
-        final touchTarget = VbDensity.touch.controlHeight;
 
-        expectMinimumHeight(tester, heightPresetKeys, touchTarget);
-        expectMinimumHeight(tester, spacingPresetKeys, touchTarget);
-        expectMinimumHeight(
-          tester,
-          const <Key>[customToggleKey, resetKey],
-          touchTarget,
-        );
-
-        await tester.tap(find.byKey(customToggleKey));
-        await tester.pump();
-
-        expectMinimumHeight(
-          tester,
-          const <Key>[customInputKey, applyKey],
-          touchTarget,
-        );
+        for (final key in sliderKeys) {
+          expect(sliderIn(key), findsOneWidget, reason: '$key existe');
+          expect(
+            tester.getSize(sliderIn(key)).height,
+            greaterThanOrEqualTo(VbDensity.touch.controlHeight),
+            reason: '$key respeta el target del host',
+          );
+        }
         expect(tester.takeException(), isNull);
       });
     }
 
-    testWidgets('los targets ampliados ejecutan el comando una sola vez',
+    testWidgets('una medida escrita y volver al diseño, un paso cada una',
         (tester) async {
-      final provider = await pumpInspector(tester, width: 390);
+      final provider = await pumpInspector(tester, width: 1440);
+      final height = find.byKey(sliderKeys.first);
 
       await tester.tap(
-        find.byKey(const ValueKey<String>('website-height-preset-small')),
+        find.descendant(of: height, matching: find.text('450 px')),
       );
-      await tester.pump();
-      expect(dataOf(provider)['blockHeight'], 300);
-
-      await tester.tap(
-        find.byKey(const ValueKey<String>('website-spacing-preset-M')),
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: height, matching: find.byType(TextField)),
+        '510',
       );
-      await tester.pump();
-      expect(dataOf(provider)['spacingAfter'], 32);
-
-      await tester.tap(find.byKey(customToggleKey));
-      await tester.pump();
-      final field = find.descendant(
-        of: find.byKey(customInputKey),
-        matching: find.byType(TextField),
-      );
-      await tester.enterText(field, '510');
-      await tester.tap(find.byKey(applyKey));
-      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
       expect(dataOf(provider)['blockHeight'], 510);
 
-      await tester.tap(find.byKey(resetKey));
-      await tester.pump();
+      await tester.tap(find.byKey(heightResetKey));
+      await tester.pumpAndSettle();
       expect(dataOf(provider)['blockHeight'], isNull);
+      expect(find.text('Automático'), findsOneWidget);
+
+      provider.undo();
+      expect(dataOf(provider)['blockHeight'], 510);
+      provider.undo();
+      expect(dataOf(provider)['blockHeight'], 450);
+      expect(provider.canUndo, isFalse);
+    });
+
+    testWidgets('lo escrito que no es un número, o Escape, no cambia nada',
+        (tester) async {
+      final provider = await pumpInspector(tester, width: 1440);
+      final height = find.byKey(sliderKeys.first);
+
+      for (final (text, key) in [
+        ('', LogicalKeyboardKey.enter),
+        ('quinientos', LogicalKeyboardKey.enter),
+        ('600', LogicalKeyboardKey.escape),
+      ]) {
+        await tester.tap(
+          find.descendant(of: height, matching: find.text('450 px')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(of: height, matching: find.byType(TextField)),
+          text,
+        );
+        if (key == LogicalKeyboardKey.enter) {
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+        } else {
+          await tester.sendKeyEvent(key);
+        }
+        await tester.pumpAndSettle();
+        expect(dataOf(provider)['blockHeight'], 450, reason: '«$text»');
+        expect(find.byType(TextField), findsNothing, reason: '«$text»');
+      }
+      expect(provider.canUndo, isFalse);
     });
 
     testWidgets(
@@ -286,13 +279,7 @@ void main() {
         (900, false),
       ]) {
         await pumpInspector(tester, width: entry.$1);
-        final height = tester
-            .getSize(
-              find.byKey(
-                const ValueKey<String>('website-height-preset-auto'),
-              ),
-            )
-            .height;
+        final height = tester.getSize(sliderIn(sliderKeys.first)).height;
         if (entry.$2) {
           expect(
             height,
@@ -311,26 +298,16 @@ void main() {
   });
 
   group('pane · desktop pointer no hereda los 420 px locales', () {
-    testWidgets('1440 conserva la densidad compacta existente', (tester) async {
+    testWidgets('1440 conserva la densidad compacta', (tester) async {
       await pumpInspector(tester, width: 1440);
 
-      for (final key in <Key>[
-        ...heightPresetKeys,
-        ...spacingPresetKeys,
-        customToggleKey,
-        resetKey,
-      ]) {
+      for (final key in sliderKeys) {
         expect(
-          tester.getSize(find.byKey(key)).height,
+          tester.getSize(sliderIn(key)).height,
           lessThan(VbDensity.touch.controlHeight),
           reason: '$key no se convierte en touch por vivir en un pane angosto',
         );
       }
-
-      await tester.tap(find.byKey(customToggleKey));
-      await tester.pump();
-      expect(tester.getSize(find.byKey(customInputKey)).height, 32);
-      expect(tester.getSize(find.byKey(applyKey)).height, 32);
     });
 
     testWidgets('quick actions cambian con el host, no con el pane',

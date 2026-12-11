@@ -45,17 +45,18 @@ enum WebsiteBlockType {
 extension WebsiteBlockTypeX on WebsiteBlockType {
   String get serialized => name;
 
+  /// Where the editor's «Agregar» lists it.
   String get editorCategory => switch (this) {
         WebsiteBlockType.hero ||
         WebsiteBlockType.carousel ||
-        WebsiteBlockType.categoryGrid ||
         WebsiteBlockType.canvas =>
-          'Estructura',
+          'Portadas',
         WebsiteBlockType.text ||
         WebsiteBlockType.button ||
         WebsiteBlockType.divider =>
-          'Elementos',
+          'Texto y botones',
         WebsiteBlockType.products ||
+        WebsiteBlockType.categoryGrid ||
         WebsiteBlockType.about ||
         WebsiteBlockType.services ||
         WebsiteBlockType.features ||
@@ -65,18 +66,18 @@ extension WebsiteBlockTypeX on WebsiteBlockType {
         WebsiteBlockType.videoBanner ||
         WebsiteBlockType.brandLogos ||
         WebsiteBlockType.partnersBanner =>
-          'Media',
+          'Fotos y videos',
         WebsiteBlockType.testimonials ||
         WebsiteBlockType.googleReviews ||
         WebsiteBlockType.team ||
         WebsiteBlockType.stats =>
-          'Social',
+          'Clientes y equipo',
         WebsiteBlockType.cta ||
         WebsiteBlockType.pricing ||
         WebsiteBlockType.contact ||
         WebsiteBlockType.faq =>
-          'Conversión',
-        WebsiteBlockType.footer => 'Especial',
+          'Contacto y venta',
+        WebsiteBlockType.footer => 'Todo el sitio',
       };
 }
 

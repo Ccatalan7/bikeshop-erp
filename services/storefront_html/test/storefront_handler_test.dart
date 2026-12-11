@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:jaspr/server.dart';
 import 'package:test/test.dart';
+import 'package:vinabike_public_core/modules/website/models/website_section_anchor.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
@@ -2583,18 +2584,91 @@ void main() {
       // logo and the rows are 714 px wide, centered.
       expect(
         html,
-        contains('.foot-grid{justify-content:flex-start;width:946px;'),
+        contains(
+          '.foot-grid{justify-content:flex-start;width:calc('
+          'var(--ft-brand,250px) + 3*var(--ft-col,200px) + '
+          '3*var(--ft-gap,32px));',
+        ),
       );
       expect(
         html,
-        contains('@container foot (width<946px){.foot-grid{width:714px}}'),
+        contains(
+          '@container foot (width<946px){.foot-grid{width:calc('
+          'var(--ft-brand,250px) + 2*var(--ft-col,200px) + '
+          '2*var(--ft-gap,32px))}}',
+        ),
       );
       expect(
         html,
-        contains('@container foot (width<714px){.foot-grid{width:482px}}'),
+        contains(
+          '@container foot (width<714px){.foot-grid{width:calc('
+          'var(--ft-brand,250px) + 1*var(--ft-col,200px) + '
+          '1*var(--ft-gap,32px))}}',
+        ),
       );
     },
   );
+
+  test('the header and the footer are as large, and look, as the site says: '
+      'nothing of it on a page while it is the design\'s', () async {
+    Future<String> page(Map<String, String> settings) async {
+      final shell = _shell();
+      return _html(
+        shell: {
+          ...shell,
+          'settings': {
+            ...(shell['settings']! as Map).cast<String, Object?>(),
+            ...settings,
+          },
+        },
+      );
+    }
+
+    final plain = await page(const {});
+    expect(plain, contains('<header class="top"'));
+    expect(plain, contains('min-height:var(--hd-h,56px)'));
+    expect(plain, isNot(contains('--hd-h:')));
+    expect(plain, isNot(contains('--hd-bg:')));
+    // A visitor's page carries no handles.
+    expect(plain, isNot(contains('data-vb-measures')));
+
+    final own = await page(const {
+      'header_height': '80',
+      'header_logo_height': '500',
+      'footer_gap': '60',
+      'footer_brand': '300',
+      'header_bg_color': '#101418',
+      'header_shadow': 'true',
+      'header_navigation_uppercase': 'false',
+      'tiktok': '@vinabike',
+    });
+    expect(own, contains('--hd-h:80px'));
+    expect(own, contains('--hd-logo:140px'));
+    expect(own, contains('--ft-gap:60px'));
+    expect(own, contains('--hd-shadow:'));
+    expect(own, contains('--hd-case:none'));
+    // Its words are white on a dark ground.
+    expect(own, contains('<header class="top lit"'));
+    // The columns wrap at what they take now.
+    expect(own, contains('@container foot (width<'));
+    expect(own, isNot(contains('@container foot (width<946px)')));
+    expect(own, contains('href="https://tiktok.com/@vinabike"'));
+
+    final apart = await page(const {
+      'header_style': 'transparent',
+      'header_color_mode': 'light',
+    });
+    expect(apart, contains('<header class="top goes ink"'));
+
+    // The product page's own colors, only on one.
+    expect(plain, isNot(contains('body:has(.pdp) #contenido{')));
+    final product = await page(const {
+      'theme_product_detail_accent_color': '#C5202B',
+      'theme_product_detail_line_color': '#DDDDDD',
+    });
+    expect(product, contains('body:has(.pdp) #contenido{--primary:'));
+    expect(product, contains(';--c-line:'));
+  });
 
   test(
     'a footer item without a destination passes its published children up',
@@ -3144,6 +3218,61 @@ void main() {
         );
         expect(html, contains('"@type":"Service"'));
         expect(html, isNot(contains('Mostrando')));
+      });
+
+      test('a visitor sees its texts in their letters and its parts in their '
+          'sizes, and nothing of the editor', () async {
+        final html = await (await _get(
+          _PagedReads(
+            shell: shell(
+              look: {
+                'hero_description': 'Con su precio.\nIVA incluido.',
+                'letters': {
+                  'heroTitle': {'fontSize': 64, 'italic': true},
+                  'closingTitle': {'linkUrl': '/contacto'},
+                },
+                'sizes': {'heroSpace': 60, 'closingSpace': 9000},
+                'closing_action': {
+                  'label': 'Escribir',
+                  'href': '/contacto',
+                  'look': {'fill': '#112233', 'ink': '#FFEEDD'},
+                },
+              },
+            ),
+            products: services,
+          ),
+          '/servicios',
+        )).readAsString();
+        expect(
+          html,
+          contains(
+            '<h1 style="font-style:italic;font-size:min(64px,12vw);'
+            'line-height:1">Servicios del taller</h1>',
+          ),
+        );
+        // (Never past what the editor lets it be.)
+        expect(html, matches(RegExp('class="pl-hero"[^>]*--pl-hy:60px')));
+        expect(html, matches(RegExp('class="pl-closing"[^>]*--pl-cy:240px')));
+        expect(html, contains('href="/contacto">¿No ves lo que necesitas?'));
+        expect(
+          html,
+          matches(RegExp(r'Con su precio\.<br\s*/?>\s*IVA incluido\.')),
+        );
+        // Its button in its colors.
+        expect(
+          html,
+          matches(
+            RegExp('class="pl-btn filled"[^>]*--bk:#112233;--bt:#FFEEDD'),
+          ),
+        );
+        for (final editor in [
+          'data-edit-text',
+          'data-edit-button',
+          'data-vb-fmt',
+          'data-vb-measures',
+        ]) {
+          expect(html, isNot(contains(editor)));
+        }
       });
 
       test('compares the plans by the rows the editor set: a plan without '
@@ -3972,6 +4101,91 @@ void main() {
     expect(singular.headers['location'], '/productos/$id');
   });
 
+  // A product's page brought its photo whole wherever it showed, and its
+  // neighbors' too: 137 KB for a phone's main photo and 511 KB for eight
+  // cards (2026-12-10). It is the page most visits land on.
+  group('photos of a product', () {
+    const photo = 'https://example.invalid/h911.jpg';
+    const other = 'https://example.invalid/h912.jpg';
+    Map<String, dynamic> copy(String url, String name) => {
+      'source_url': url,
+      'source_width': 1200,
+      'source_height': 1200,
+      'variants': [
+        for (final width in [400, 800, 1200])
+          {
+            'width': width,
+            'height': width,
+            'url': 'https://example.invalid/$name-$width.webp',
+          },
+      ],
+    };
+    Future<String> page(List<Object?> thumbnails) async {
+      final read = {
+        ..._page(),
+        'related': [
+          {
+            ..._product(name: 'Horquilla vecina', sku: 'H912'),
+            'id': '6f1d2a3e-0000-4000-8000-000000000912',
+            'image_urls': [other],
+          },
+        ],
+        'thumbnails': thumbnails,
+      };
+      return (await _get(_FakeReads(page: read), _canonical())).readAsString();
+    }
+
+    String image(String html, Pattern mark) => RegExp('<img[^>]*>')
+        .allMatches(html)
+        .map((match) => match.group(0)!)
+        .firstWhere((tag) => tag.contains(mark));
+
+    test(
+      'come as small as they show, the main one as it was preloaded',
+      () async {
+        final html = await page([copy(photo, 'h911'), copy(other, 'h912')]);
+        const srcset =
+            'https://example.invalid/h911-400.webp 400w, '
+            'https://example.invalid/h911-800.webp 800w, '
+            'https://example.invalid/h911-1200.webp 1200w';
+        const sizes =
+            '(max-width: 767px) 72vw, '
+            '(max-width: 840px) 50vw, (max-width: 1099px) 420px, '
+            '(max-width: 1216px) 55vw, 669px';
+        final main = image(html, 'id="foto"');
+        expect(main, contains('src="$photo"'));
+        expect(main, contains('srcset="$srcset"'));
+        expect(main, contains('sizes="$sizes"'));
+        expect(
+          html,
+          contains(
+            '<link rel="preload" as="image" href="$photo" '
+            'imagesrcset="$srcset" imagesizes="$sizes" fetchpriority="high"/>',
+          ),
+        );
+        // Its neighbor's card and the small one of the question.
+        final card = image(html, 'h912');
+        expect(card, contains('src="https://example.invalid/h912-400.webp"'));
+        expect(card, contains('sizes="(max-width: 867px) calc(40vw - 15px), '));
+        expect(
+          html,
+          contains(
+            RegExp(
+              r'class="qs-thumb"><img[^>]* src="https://example\.invalid/h911-400\.webp"',
+            ),
+          ),
+        );
+      },
+    );
+
+    test('are themselves while they have no copies', () async {
+      final html = await page(const []);
+      expect(image(html, 'id="foto"'), isNot(contains('srcset')));
+      expect(image(html, 'h912'), contains('src="$other"'));
+      expect(html, isNot(contains('.webp 400w')));
+    });
+  });
+
   group('card photos', () {
     const photo = 'https://example.invalid/h911.jpg';
     final facets = [
@@ -4633,8 +4847,10 @@ void main() {
         // Its `?category=<id>` link goes straight to the clean path.
         expect(html, contains('href="/productos/categoria/horquillas"'));
         expect(html, isNot(contains('?category=')));
-        // The brand row keeps its 510 px as a minimum, centered.
-        expect(html, contains('min-height:510px'));
+        // The brand row is as tall as its content (2026-12-10): its saved
+        // 510 px was 172 px of nothing above and below its logos.
+        expect(html, isNot(contains('min-height:510px')));
+        expect(html, contains(RegExp(r'--logo-h:[0-9.]+px')));
         expect(
           html,
           contains('https://www.youtube.com/embed/BnJCsaH5Ybs?autoplay=1'),
@@ -4984,7 +5200,8 @@ void main() {
       expect(
         html,
         contains(
-          '.guide-head+.blocks:has(>.blk:first-child>.rt){padding-top:0}',
+          '.guide-head+.blocks:has(>.blk:first-child>.rt,'
+          '>.blk:first-child>.zw>.rt){padding-top:0}',
         ),
       );
       expect(html, contains("document.querySelectorAll('.rt-chart')"));
@@ -5086,7 +5303,7 @@ void main() {
       expect(
         html,
         contains(
-          '.top.over-b.clear:not(.mega-open) .logo img'
+          '.top.over-b.clear:not(.mega-open,.ink) .logo img'
           '{filter:brightness(0) invert(1)}',
         ),
       );
@@ -5106,7 +5323,7 @@ void main() {
         html,
         matches(
           RegExp(
-            r'class="home-page blocks guide-body">\s*<div class="blk[^>]*'
+            r'class="home-page blocks guide-body">\s*<div id="[^"]*" class="blk[^>]*'
             r'data-block="route"',
           ),
         ),
@@ -5299,7 +5516,8 @@ void main() {
       expect(
         html,
         contains(
-          '<h2 class="ft txt heading" style="width:min(800px,100%);'
+          '<h2 class="ft txt heading" '
+          'style="width:min(calc(800px / var(--cz,1)),100%);'
           'font-weight:400;-webkit-text-stroke:.032em currentColor">'
           'Arriendo por día</h2>',
         ),
@@ -5325,7 +5543,8 @@ void main() {
       expect(
         html,
         contains(
-          '<p class="ft txt paragraph" style="width:min(600px,100%);'
+          '<p class="ft txt paragraph" '
+          'style="width:min(calc(600px / var(--cz,1)),100%);'
           'text-align:center;font-weight:700;color:rgb(21 101 192)">'
           'Casco incluido.&#10;Devuelve antes de las &lt;19:00&gt; &amp; '
           'listo.</p>',
@@ -5487,6 +5706,37 @@ void main() {
       expect(html, contains('--sp-t:16px'));
       expect(html, isNot(contains('--sp-b:64px')));
       expect(html, contains('var(--sp-t,112px)'));
+    });
+
+    test('a link to a section of the page finds it', () async {
+      final response = await _get(
+        _FakeReads(
+          editorPages: {
+            'arriendo': page([
+              block('5f0c2a9e-11aa-4b6d-9c3e-0a1b2c3d4e5f', 'faq', 0, const {
+                'title': 'Preguntas',
+                'items': [
+                  {'question': '¿Cuánto dura?', 'answer': 'Un día.'},
+                ],
+              }),
+              block('boton', 'button', 1, const {
+                'label': 'Ver preguntas',
+                'link': '#s-5f0c2a9e11',
+              }),
+            ]),
+          },
+        ),
+        '/pagina/arriendo',
+      );
+      final html = await _withSharedFiles(await response.readAsString());
+      expect(
+        WebsiteSectionAnchor.of('5f0c2a9e-11aa-4b6d-9c3e-0a1b2c3d4e5f'),
+        's-5f0c2a9e11',
+      );
+      expect(html, contains('<div id="s-5f0c2a9e11" class="blk'));
+      expect(html, contains('href="#s-5f0c2a9e11"'));
+      // It stops clear of the header, which stays on top.
+      expect(html, contains('scroll-margin-top:var(--top-h,56px)'));
     });
 
     test('draws the FAQ, call to action, features and about blocks as '
@@ -6938,6 +7188,16 @@ void main() {
       expect(html, contains('class="blk fill bleed car-fit"'));
       expect(html, contains('--chh:750;--chm:390;--cht:390;--chd:1440'));
       expect(html, isNot(contains('style="height:750px')));
+      // Its slides say the height they are designed in: the block is never
+      // drawn taller (`--cx*`), and their layers fit its height.
+      expect(html, contains('--chd:1440;--cxm:750;--cxt:750;--cxd:750'));
+      expect(
+        html,
+        contains(
+          '<div class="cnv-set fit" data-vp="desktop" '
+          'style="--dw:1440;--dh:750">',
+        ),
+      );
       // No slide says what the page is about in words of its own: the
       // carousel does, for a reader that goes by headings.
       expect(
@@ -6951,7 +7211,8 @@ void main() {
         html,
         contains(
           '<div class="car-ctl cm-m cm-t" data-tm="d" data-tt="l" '
-          'data-td="l" style="--dwm:390;--dwt:390;--dwd:1440;--cb:88">',
+          'data-td="l" style="--dwm:390;--dwt:390;--dwd:1440;--dhm:750;'
+          '--dht:750;--dhd:750;--cb:88">',
         ),
       );
       expect(
@@ -6999,6 +7260,113 @@ void main() {
       expect(plain, contains('letter-spacing:0.34px'));
     });
 
+    test('a carousel made shorter shows its whole composition: the layers '
+        'of a slide that says its design height fit the carousel\'s height, '
+        'its ground keeps covering, and a canvas block\'s never do', () async {
+      Map<String, dynamic> image(
+        String id,
+        num x,
+        num y,
+        num w,
+        num h, {
+        String fit = 'cover',
+      }) => {
+        'id': id,
+        'type': 'image',
+        'x': x,
+        'y': y,
+        'w': w,
+        'h': h,
+        'fit': fit,
+        'imageUrl': 'https://example.invalid/$id.webp',
+      };
+      final layers = [
+        // The ground: as tall as the design, across it and beside it.
+        image('fondo', 0, 0, 1440, 780),
+        image('fondo-izq', -560, 0, 560, 780),
+        image('fondo-der', 1440, 0, 560, 780),
+        // Not a ground: a picture shown whole, a band that is not as tall
+        // as the design, and a shape across part of it.
+        image('bici', 694, 31, 707, 707, fit: 'contain'),
+        image('recorte', 0, -40, 1440, 830, fit: 'contain'),
+        image('franja', 0, 0, 1440, 300),
+        {'id': 'linea', 'type': 'shape', 'x': 806, 'y': 150, 'w': 554, 'h': 1},
+        // A shape under everything is one.
+        {'id': 'piso', 'type': 'shape', 'x': 0, 'y': 0, 'w': 1440, 'h': 750},
+      ];
+      Map<String, dynamic> slide({num? designHeight}) => {
+        'title': 'Niños',
+        'useComposition': true,
+        'canvasResponsiveVersion': 2,
+        'designWidth': 1440,
+        'designHeight': ?designHeight,
+        'elements': layers,
+      };
+      Future<String> draw(List<Map<String, dynamic>> blocks) async {
+        final response = await _get(
+          _FakeReads(editorPages: {'arriendo': page(blocks)}),
+          '/pagina/arriendo',
+        );
+        expect(response.headers['x-storefront-uncovered'], isNull);
+        return response.readAsString();
+      }
+
+      final html = await draw([
+        block('car', 'carousel', 0, {
+          'blockHeight': 560,
+          'scaleHeight': true,
+          'slides': [slide(designHeight: 750)],
+        }),
+      ]);
+      // The saved height is under the design's: the carousel is that tall
+      // and the set of layers fits it.
+      expect(html, contains('--chh:560;'));
+      expect(html, contains('--cxm:750;--cxt:750;--cxd:750'));
+      expect(
+        html,
+        contains(
+          '<div class="cnv-set fit" data-vp="mobile tablet desktop" '
+          'style="--dw:1440;--dh:750">',
+        ),
+      );
+      String layer(String id) => RegExp(
+        '<(?:img|div)[^>]*class="(cl[^"]*)"[^>]*$id\\.webp',
+      ).firstMatch(html)![1]!;
+      expect(layer('fondo'), 'cl cl-g cl-img');
+      expect(layer('fondo-izq'), 'cl cl-g cl-img');
+      expect(layer('fondo-der'), 'cl cl-g cl-img');
+      expect(layer('bici'), 'cl cl-img');
+      expect(layer('recorte'), 'cl cl-img');
+      expect(layer('franja'), 'cl cl-img');
+      expect('class="cl cl-g cl-shape'.allMatches(html).length, 1);
+      // A slide that never said its design height keeps going by the
+      // width alone, as it always did: nothing to fit it in.
+      final unsaid = await draw([
+        block('car', 'carousel', 0, {
+          'blockHeight': 560,
+          'scaleHeight': true,
+          'slides': [slide()],
+        }),
+      ]);
+      expect(unsaid, contains('class="blk fill bleed car-fit"'));
+      expect(unsaid, isNot(contains('--cxd:')));
+      expect(unsaid, isNot(contains('class="cnv-set fit"')));
+      expect(unsaid, isNot(contains('cl-g')));
+      expect(unsaid, contains('<div class="cnv-set" data-vp='));
+
+      // A canvas block's height is its design's own: its layers never fit.
+      final canvas = await draw([
+        block('cv', 'canvas', 0, {
+          'blockHeight': 440,
+          'designWidth': 1120,
+          'elements': layers,
+        }),
+      ]);
+      expect(canvas, contains('class="cnv-set"'));
+      expect(canvas, isNot(contains('class="cnv-set fit"')));
+      expect(canvas, isNot(contains('cl-g')));
+    });
+
     test('the reviews heading reads on what is behind it, and a video '
         'banner with a surface of its own stays in HTML', () async {
       Future<(Response, String)> draw(Map<String, dynamic> data) async {
@@ -7037,10 +7405,22 @@ void main() {
         'type': 'googleReviews',
         'title': 'Reseñas',
         'backgroundColor': '#111111',
-        'surfaceStyle': {'backgroundType': 'solid', 'borderRadius': 14},
+        'surfaceStyle': {'backgroundType': 'transparent', 'borderRadius': 14},
       });
       expect(clear, contains('<section class="rv">'));
       expect(clear, isNot(contains('--rv-ink:')));
+
+      // «Sólido» with no color chosen is still the block's own (2026-12-10).
+      final (_, unset) = await draw({
+        'type': 'googleReviews',
+        'title': 'Reseñas',
+        'backgroundColor': '#111111',
+        'surfaceStyle': {'backgroundType': 'solid', 'borderRadius': 14},
+      });
+      expect(
+        unset,
+        contains('<section class="rv" style="background:rgb(17 17 17);'),
+      );
 
       final (banner, framed) = await draw({
         'type': 'videoBanner',
@@ -7071,6 +7451,21 @@ void main() {
               text.key: 'Texto ${text.key}',
               text.resolvedFormattingKey: {'textColor': ink},
             };
+            // What some texts need to be drawn at all: a photo over its
+            // caption, the gallery as a ribbon, the plan that stands out.
+            switch ((definition.type, text.key)) {
+              case (WebsiteBlockType.services, 'caption' || 'captionDetail'):
+                data['imageUrl'] = 'https://example.invalid/taller.webp';
+              case (
+                WebsiteBlockType.gallery,
+                'subtitle' || 'buttonText' || 'note',
+              ):
+                data['layout'] = 'ribbon';
+                data['buttonLink'] = 'https://example.invalid/instagram';
+              case (WebsiteBlockType.pricing, 'badge'):
+                formatted['highlighted'] = true;
+              case _:
+            }
             if (list == null) {
               data.addAll(formatted);
             } else {
@@ -8672,7 +9067,7 @@ void main() {
       // The compact bar's rules, the same as under 1080 px.
       final css = html.substring(
         html.indexOf(':root.menu-compact{'),
-        html.indexOf(':root.menu-compact{') + 400,
+        html.indexOf(':root.menu-compact{') + 700,
       );
       expect(css, contains('.menu{display:none}'));
       expect(html, contains('@media (max-width:1079px){'));
@@ -8852,7 +9247,10 @@ void main() {
       );
       expect(
         tag(r'<div[^>]*data-block-id="b-car"[^>]*>'),
-        contains('data-vb-fit="--chm:390;--cht:390;--chd:1440"'),
+        contains(
+          'data-vb-fit="--chm:390;--cht:390;--chd:1440;'
+          '--cxm:750;--cxt:750;--cxd:750"',
+        ),
       );
       // The video: `fixed` with a height.
       expect(
@@ -9038,7 +9436,7 @@ void main() {
       expect(
         html,
         contains(
-          "var tools = pick.el.querySelector('.vb-fmt');\n    if (tools) tools.remove();",
+          '.vb-mark.vb-writing .vb-fmt,.vb-mark.vb-chose .vb-fmt{display:flex}',
         ),
       );
 
@@ -9140,6 +9538,11 @@ void main() {
         "if (s.auto) s.el.setAttribute('class', s.cls); else s.el.classList.add('minh');",
         "s.el.style.setProperty('--chh', String(s.to));",
         'function startFit(s)',
+        // A carousel that goes with its composition stops at the height
+        // its slides are designed in: taller, an empty band.
+        'function fitCap(el)',
+        'Math.min(meta.height.max, s.cap || meta.height.max, v)',
+        "'máximo del diseño'",
         "if (!meta[kind].only) {",
       ]) {
         expect(html, contains(piece));
@@ -9158,11 +9561,37 @@ void main() {
       expect(html, contains('.vb-mark.vb-inside>span{'));
       expect(html, isNot(contains('.vb-mark span{')));
       expect(html, isNot(contains('.vb-mark.vb-inside span{')));
-      // The bar's buttons over the top padding band, which took them.
+      // The bar lies on the frame's top edge, over the top padding band
+      // (which took its buttons' presses): its name on one corner, its
+      // buttons on the other, and between them the band is reached.
       expect(
         html,
-        contains('.vb-bar{position:absolute;right:8px;top:8px;z-index:4;'),
+        contains(
+          '.vb-bar{position:absolute;left:0;right:0;top:0;z-index:4;'
+          'display:flex;align-items:flex-start;pointer-events:none;',
+        ),
       );
+      expect(html, contains('.vb-bar>*{pointer-events:auto}'));
+      // The controls over the page have one look of their own, whatever
+      // the editor's palette is: nothing is painted from it, and no button
+      // keeps the browser's own border (owner, 2026-12-10).
+      expect(html, contains(':root{--vb-k:#0B0D10;--vb-s:#14171C;'));
+      expect(html, contains('--vb-acc:#3DDC97;--vb-onacc:#04201C;'));
+      expect(
+        html,
+        contains(
+          '.vb-fmt>button,.vb-ends>button,.vb-card button,.vb-menu button'
+          '{all:unset;',
+        ),
+      );
+      for (final gone in [
+        'meta.accent',
+        'meta.fill',
+        'function paint(el)',
+        '#1a73e8',
+      ]) {
+        expect(html, isNot(contains(gone)), reason: gone);
+      }
       // One value at a time: a band's under the pointer or held, the
       // height's at rest; nothing shown always on a touch screen.
       expect(
@@ -9179,9 +9608,12 @@ void main() {
         html,
         contains(
           "if (key !== 'Escape') { nudge(key, !!shift); return; }\n"
-          // An open menu of the bar closes first (stage 4).
+          // An open menu of the bar closes first (stage 4); a text being
+          // written, then its layer, then the rest.
           '    if (closeBlockMenu()) return;\n'
-          '    if (edit && edit.on) done(false);\n'
+          '    if (shifting) letGo();\n'
+          '    else if (edit && edit.on) letWordsGo();\n'
+          "    else if (layerSel && can('layers')) leaveLayer();\n"
           '    else if (btn && btn.on) finishButton(false);\n'
           '    else if (pic) { if (pic.panning) framePhoto(false); else endPhoto(); }\n'
           '    else if (!letSizeGo()) letGo();',
@@ -9215,6 +9647,327 @@ void main() {
       expect(page, isNot(contains('data-pad')));
       expect(page, isNot(contains('vbDraftPadding')));
       expect(page, isNot(contains('data-vb-')));
+    });
+
+    test('every size of a block\'s design is dragged where it shows, and the '
+        'store draws the one the operator chose', () async {
+      // Owner, 2026-12-10: «¿por qué hay tantas cosas fijas?» and «toda
+      // implementación, recuadro o elemento del sitio debe ser ajustable».
+      Map<String, Object?> row(
+        String id,
+        String type,
+        int order,
+        Map<String, Object?> data,
+      ) => {
+        'id': id,
+        'block_type': type,
+        'block_data': data,
+        'is_visible': true,
+        'order_index': order,
+      };
+      final blocks = [
+        hero('b-hero', 'Portada'),
+        row('b-ft', 'features', 1, {
+          'title': 'Por qué',
+          'contentWidth': 900,
+          'itemGap': 5000,
+          'items': [
+            {'title': 'Rápido', 'description': 'En el día'},
+            {'title': 'Cerca', 'description': 'En Viña'},
+          ],
+        }),
+        row('b-ribbon', 'gallery', 2, {
+          'layout': 'ribbon',
+          'ribbonTextWidth': 300,
+        }),
+        row('b-mosaic', 'gallery', 3, {'title': 'Fotos', 'rowHeight': 180}),
+        row('b-text', 'text', 4, {'content': 'Un párrafo'}),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+        'settings': const <String, Object?>{},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      String wrapper(String id) => RegExp(
+        '<div[^>]*data-block-id="$id"[^>]*>',
+      ).firstMatch(html)![0]!.replaceAll('&quot;', '"');
+      List<String> sizes(String id) => [
+        for (final m in RegExp(r'"k":"(\w+)"').allMatches(wrapper(id))) m[1]!,
+      ];
+
+      // What the operator chose, inside its range; what they did not, the
+      // stylesheet's own.
+      expect(wrapper('b-ft'), contains('--m-col:900px'));
+      expect(wrapper('b-ft'), contains(RegExp(r'--m-gap:\d{2,3}px')));
+      expect(wrapper('b-ft'), isNot(contains('5000px')));
+      expect(wrapper('b-ft'), isNot(contains('--m-item')));
+      expect(html, contains('var(--m-item,320px)'));
+
+      // A handle for each size the block has as it is drawn: a ribbon has
+      // none of a mosaic's.
+      expect(sizes('b-ft'), ['contentWidth', 'itemWidth', 'itemGap']);
+      expect(sizes('b-ribbon'), [
+        'ribbonInset',
+        'ribbonTextWidth',
+        'ribbonPhotoShape',
+        'ribbonGap',
+      ]);
+      expect(sizes('b-mosaic'), ['contentWidth', 'rowHeight', 'itemGap']);
+      expect(wrapper('b-text'), isNot(contains('data-vb-measures')));
+
+      // The page drags them as the store draws them, and tells the editor.
+      for (final piece in [
+        'function tuneSeam(m)',
+        "s.el.style.setProperty(s.m.info['var'], s.to + (s.m.info.unit || ''));",
+        '.vb-seam',
+      ]) {
+        expect(html, contains(piece), reason: piece);
+      }
+
+      // A visitor gets the sizes and none of the handles.
+      final public = await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      );
+      final page = await public.readAsString();
+      expect(page, contains('--m-col:900px'));
+      expect(page, isNot(contains('data-vb-measures')));
+      expect(page, isNot(contains('vb-seam')));
+    });
+
+    test('«Ver como cliente» answers the page as a visitor\'s browser shows '
+        'it: nothing of the editor\'s in it', () async {
+      // Owner, 2026-12-10: «ese debería ser un preview exactamente como si
+      // uno entrara a la página web desde un navegador».
+      final blocks = [
+        hero('b-hero', 'Portada'),
+        {
+          'id': 'b-hidden',
+          'block_type': 'text',
+          'block_data': {'text': 'Todavía no'},
+          'is_visible': false,
+          'order_index': 1,
+        },
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+        'preview': true,
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      expect(html, contains('Portada'));
+      expect(html, isNot(contains('Todavía no')));
+      for (final mark in [
+        'data-block-id',
+        'data-vb-',
+        'vb-mark',
+        'vbDraftPicked',
+        'contenteditable',
+      ]) {
+        expect(html, isNot(contains(mark)), reason: mark);
+      }
+    });
+
+    test('a block\'s edge enlarges its content where it can grow, and is '
+        'not there where it could only add space', () async {
+      // Owner, 2026-12-10, on the edge that wrote a minimum height on every
+      // family: «lo único que hace… es ponerle más franja… ¿por qué el
+      // contenido no se adapta a la nueva altura?… la función de agregar o
+      // quitar márgenes debería ser aparte».
+      Map<String, Object?> row(
+        String id,
+        String type,
+        int order,
+        Map<String, Object?> data,
+      ) => {
+        'id': id,
+        'block_type': type,
+        'block_data': data,
+        'is_visible': true,
+        'order_index': order,
+      };
+      final blocks = [
+        hero('b-hero', 'Portada'),
+        row('b-logos', 'brandLogos', 1, {
+          'title': 'MARCAS',
+          'contentScale': 1.7,
+          // A height saved by the old edge moves nothing any more.
+          'blockHeight': 510,
+          'brands': [
+            {'name': 'Uno', 'imageUrl': 'https://example.invalid/1.png'},
+          ],
+        }),
+        row('b-cats', 'categoryGrid', 2, {'title': 'Categorías'}),
+        row('b-ribbon', 'gallery', 3, {
+          'layout': 'ribbon',
+          'contentScale': 0.2,
+        }),
+        row('b-collage', 'gallery', 4, {
+          'layout': 'collage',
+          'contentScale': 1.5,
+        }),
+        row('b-text', 'text', 5, {'content': 'Un párrafo', 'contentScale': 2}),
+        row('b-faq', 'faq', 6, {
+          'title': 'Preguntas',
+          'blockHeight': 900,
+          'items': const <Object?>[],
+        }),
+        row('b-cta', 'cta', 7, {'title': 'Agenda', 'blockHeight': 420}),
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+        'settings': const <String, Object?>{},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      String wrapper(String id) =>
+          RegExp('<div[^>]*data-block-id="$id"[^>]*>').firstMatch(html)![0]!;
+
+      // The logos: 1.7 times their size, and no height of the block's.
+      expect(wrapper('b-logos'), contains('--cs:1.7'));
+      expect(wrapper('b-logos'), contains('data-vb-size="scale"'));
+      expect(wrapper('b-logos'), isNot(contains('min-height')));
+      expect(wrapper('b-logos'), isNot(contains('minh')));
+      // The design's own size writes nothing.
+      expect(wrapper('b-cats'), contains('data-vb-size="scale"'));
+      expect(wrapper('b-cats'), isNot(contains('--cs')));
+      // A ribbon keeps its text beside its photos: never under 0.6.
+      expect(wrapper('b-ribbon'), contains('--cs:0.6'));
+      // A text and a list of questions too (owner, 2026-12-10: «todo debe
+      // ser ajustable»).
+      expect(wrapper('b-text'), contains('--cs:2'));
+      for (final id in ['b-text', 'b-faq', 'b-cta']) {
+        expect(wrapper(id), contains('data-vb-size="scale"'), reason: id);
+      }
+      // A collage is a composition of fixed proportions.
+      expect(wrapper('b-collage'), contains('data-vb-size="auto"'));
+      expect(wrapper('b-collage'), isNot(contains('--cs')));
+      // What a block holds is enlarged as a whole (`.zw`) in the same
+      // column and with the same margins; a ribbon by its own stylesheet,
+      // and a block that fills a height is not.
+      final magnified = RegExp(r'class="[^"]*\bzm\b');
+      for (final id in ['b-logos', 'b-cats', 'b-text', 'b-faq', 'b-cta']) {
+        expect(wrapper(id), contains(magnified), reason: id);
+      }
+      for (final id in ['b-hero', 'b-ribbon', 'b-collage']) {
+        expect(wrapper(id), isNot(contains(magnified)), reason: id);
+      }
+      for (final id in ['b-faq', 'b-text', 'b-logos']) {
+        expect(wrapper(id), isNot(contains('min-height')), reason: id);
+      }
+      // A band with a ground of its own keeps its height, and its handle.
+      expect(wrapper('b-cta'), contains('min-height:420px'));
+      expect(wrapper('b-hero'), isNot(contains('data-vb-size')));
+
+      // The whole content, in the same column: a length of the page's own
+      // (the margins, the column) is divided by what it is drawn at.
+      for (final rule in [
+        '.blk.zm{--cz:var(--cs,1)}',
+        '.zw{zoom:var(--cz,1)}',
+        '--rb-h:calc(620px * var(--cs,1))',
+      ]) {
+        expect(html, contains(rule), reason: rule);
+      }
+      // A carousel that goes with its composition stops at the height its
+      // slides are designed in; their layers go by the smaller of the
+      // width's scale and the height's, their ground by the width's alone,
+      // centered on what the height leaves of it; the counter with them.
+      for (final rule in [
+        '.blk.car-fit{--chw:var(--chd);--chx:var(--cxd,99999);'
+            'height:min(calc(var(--chh) * 1px),calc(var(--chx) * 1px),'
+            'calc(var(--chh) * 100vw / var(--chw)),'
+            'calc(var(--chx) * 100vw / var(--chw)))}',
+        '@media (max-width:599.98px){.blk.car-fit{--chw:var(--chm);'
+            '--chx:var(--cxm,99999)}}',
+        '.cnv{position:absolute;inset:0;container:cnv/size;overflow:hidden}',
+        '.cnv-set.fit{--s:min(var(--sw),100cqh / var(--dh))}',
+        '.cnv-set.fit>.cl-g{--s:var(--sw);',
+        'min(0px,(100cqh - var(--dh) * var(--s)) / 2))}',
+        '.car{position:relative;height:100%;overflow:hidden;'
+            'container:car/size}',
+        '--s:min(100cqw / var(--dw),100cqh / var(--dh,.001),1px)',
+      ]) {
+        expect(html, contains(rule), reason: rule);
+      }
+      // The pages of logos follow the row's box, and the gap between them.
+      expect(html, contains('new ResizeObserver(layout);ro.observe(track)'));
+
+      // The page's edge: the content's size where the server says so, the
+      // height where the block fills one, nothing on a block as tall as its
+      // content. An editor that still sends a height for these families
+      // gets no handle that this server would not draw.
+      for (final piece in [
+        "var size = pick.target.getAttribute('data-vb-size');",
+        "if (meta.scale && size === 'scale') {",
+        "handle('vb-edge', 'Tamaño del contenido'",
+        "} else if (meta.height && !size) {",
+        "send('vbDraftScale', [s.id, phase, v]",
+        "s.el.style.setProperty('--cs', String(s.to));",
+        "el.style.removeProperty('--cs');",
+        "chipText(edge.firstChild, 'Tamaño ' + Math.round(zv * 100) + ' %'",
+      ]) {
+        expect(html, contains(piece), reason: piece);
+      }
+      // The space above and below is the margins' own.
+      expect(html, contains("handle('vb-pad', 'Margen de arriba'"));
+      expect(html, contains("'Margen arriba ' : 'Margen abajo '"));
+    });
+
+    test('the handles show under the pointer, not always: no striped bands, '
+        'and the page tells the editor which pointer to show', () async {
+      // Owner, 2026-12-10: «¿qué es esa mierda de esos márgenes rayados que
+      // genera?». The bands of a picked block were always striped. On the
+      // Mac app the native view gets no pointer moves: the editor tells the
+      // page where the pointer is (`vbDraftHover`) and the page marks what
+      // is under it (`vb-hov`) and answers its pointer.
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': [hero('b-hero', 'Portada')],
+        'settings': const <String, Object?>{},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      expect(html, isNot(contains('--vb-hatch')));
+      // And what is dragged over it from «Agregar», whose pointer is the
+      // editor's: the page answers where it would land.
+      expect(html, contains('window.vbDraftDrop = function'));
+      // At rest a band draws nothing; it is tinted under the pointer or
+      // while held, never striped.
+      expect(
+        html,
+        contains(
+          '.vb-pad,.vb-gap{position:absolute;left:0;right:0;box-sizing:border-box;pointer-events:auto;cursor:ns-resize;z-index:1}',
+        ),
+      );
+      expect(
+        RegExp(
+          r'\.vb-(pad|gap)[^{]*\{[^}]*repeating-linear-gradient',
+        ).hasMatch(html),
+        isFalse,
+      );
+      expect(html, contains('.vb-edge.vb-hov::after'));
+      expect(html, contains('.vb-pad.vb-hov'));
+      expect(html, contains('function hoverChrome(node)'));
+      expect(html, contains('return cursorAt(node);'));
+      // The edge's zone is wide enough for a pointer: 18 px.
+      expect(
+        html,
+        contains(
+          '.vb-edge{position:absolute;left:0;right:0;bottom:-9px;height:18px;',
+        ),
+      );
     });
 
     test('its texts name the field they draw, so the operator writes them '
@@ -9361,7 +10114,9 @@ void main() {
       final preview = previewAnswer['html'] as String;
       expect(preview, isNot(contains('Guardado para después')));
       expect(RegExp(r'<div[^>]*data-hidden').hasMatch(preview), isFalse);
-      expect(preview, contains('data-block-id="b-desk"'));
+      expect(preview, contains('Sólo en escritorio'));
+      // Nothing of the editor's is in it: it answers as a visit would.
+      expect(preview, isNot(contains('data-block-id')));
       // The carousel stays on its slide while the operator edits it.
       expect(html, isNot(contains('data-interval')));
 
@@ -9501,6 +10256,79 @@ void main() {
       expect(visit, isNot(contains('vbDraftButton')));
     });
 
+    test('its header and its footer have handles for their sizes, a button '
+        'is drawn as the editor left it and the words of a hero grow with '
+        'its height', () async {
+      final blocks = [
+        {
+          'id': 'b-hero',
+          'block_type': 'hero',
+          'block_data': {
+            'title': 'Portada',
+            'subtitle': '',
+            'ctaText': 'Agendar',
+            'ctaLink': '/contacto',
+            'blockHeight': 520,
+            'contentScale': 1.3,
+            'actionLook': {'scale': 1.5, 'width': 300, 'fill': '#C5202B'},
+          },
+          'is_visible': true,
+          'order_index': 0,
+        },
+      ];
+      final (status, answer, _) = await draft(_FakeReads(), {
+        'page': {'home': true},
+        'blocks': blocks,
+        'settings': const <String, Object?>{'header_height': '90'},
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      String tag(String pattern) => RegExp(pattern).firstMatch(html)![0]!;
+
+      final header = tag(r'<header class="top[^>]*>');
+      expect(header, contains('data-block-id="header"'));
+      expect(header, contains('&quot;header_height&quot;'));
+      expect(header, contains('&quot;header_logo_height_narrow&quot;'));
+      final footer = tag(r'<footer class="foot[^>]*>');
+      expect(footer, contains('&quot;footer_gap&quot;'));
+      // The draft's own setting, before it is saved.
+      expect(html, contains('--hd-h:90px'));
+
+      final block = tag(
+        r'<div id="[^"]*" class="blk[^>]*data-block-id="b-hero"[^>]*>',
+      );
+      expect(block, contains('data-vb-grows'));
+      expect(block, isNot(contains('data-vb-size')));
+      expect(block, contains('height:520px'));
+      expect(block, contains('--cs:1.30'));
+      final button = tag(r'<a class="w-btn[^>]*data-edit-button="hero"[^>]*>');
+      expect(
+        button,
+        contains(
+          'style="zoom:1.5;width:200px;max-width:100%;'
+          'box-sizing:border-box;--bk:#C5202B"',
+        ),
+      );
+
+      // A visitor's page draws the same and carries none of the marks.
+      final visit = await (await _get(
+        _FakeReads(
+          homeRow: {
+            'id': 'home-row',
+            'slug': 'inicio',
+            'title': 'Inicio',
+            'is_published': true,
+            'website_blocks': blocks,
+          },
+        ),
+        '/_html/',
+      )).readAsString();
+      expect(visit, contains('--cs:1.30'));
+      expect(visit, contains('zoom:1.5;width:200px'));
+      expect(visit, isNot(contains('data-vb-grows')));
+      expect(visit, isNot(contains('data-vb-measures')));
+    });
+
     test(
       'its canvas layers name the slide and the layer they draw, so a '
       'click picks them in the panel; a visitor never sees the names',
@@ -9608,8 +10436,8 @@ void main() {
         expect(
           html,
           contains(
-            '[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,'
-            '.vb-wid,.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
+            '[data-vb-touch],.vb-grip,.vb-side,.vb-rot,.vb-edge,.vb-pad,.vb-gap,'
+            '.vb-wid,.vb-seam,.vb-chip,.vb-bar b[data-grip]{touch-action:none}',
           ),
         );
         final preview = Platform.environment['DRAFT_PREVIEW_OUT'];
@@ -10064,7 +10892,8 @@ void main() {
       final html = answer['html'] as String;
       expect(
         RegExp(
-          r'<p class="[^"]*txt paragraph"[^>]*style="width:min\(640px,100%\)"'
+          r'<p class="[^"]*txt paragraph"[^>]*'
+          r'style="width:min\(calc\(640px / var\(--cz,1\)\),100%\)"'
           r'[^>]*data-vb-width=""',
         ).hasMatch(html),
         isTrue,
@@ -10072,7 +10901,7 @@ void main() {
       // The page draws a drag as the server draws the value, and the editor
       // hears it once, when it ends.
       for (final part in [
-        "s.txt.style.width = 'min(' + s.to + 'px,100%)';",
+        "s.txt.style.width = 'min(calc(' + s.to + 'px / var(--cz,1)),100%)';",
         "send('vbDraftWidth', [s.id, phase, v],",
         "handle('vb-wid', 'Ancho del texto, lado derecho', tip, 'width', 'right');",
         '@media (max-width:599.98px){.vb-wid,.vb-wbox,.vb-wghost{display:none!important}}',
@@ -10096,7 +10925,7 @@ void main() {
         '/_html/',
       );
       final visit = await public.readAsString();
-      expect(visit, contains('width:min(640px,100%)'));
+      expect(visit, contains('width:min(calc(640px / var(--cz,1)),100%)'));
       expect(visit, isNot(contains('data-vb-width')));
     });
 
@@ -10243,6 +11072,58 @@ void main() {
       const script = 'window.vbDraftPicked = function';
       expect(script.allMatches(html), hasLength(1));
       expect(html.indexOf(script), greaterThan(html.indexOf('<footer')));
+      // Its title and its heights are worked on the page, as a block's.
+      expect(
+        html,
+        matches(
+          RegExp(r'<h1[^>]*data-edit-text="heroTitle"[^>]*data-vb-fmt="[^"]+"'),
+        ),
+      );
+      expect(html, matches(RegExp('class="hero"[^>]*heroHeight')));
+      expect(html, matches(RegExp('class="wrap catalog"[^>]*filtersWidth')));
+    });
+
+    test('a category draws the template of all of them: its letters and its '
+        'sizes, unless it has its own', () async {
+      Future<String> category(Map<String, Object?> own) async {
+        final (status, answer, _) = await draft(
+          _FakeReads(products: [_product()]),
+          {
+            'path': '/productos/categoria/componentes',
+            'page': null,
+            'blocks': [],
+            'settings': {
+              websiteCatalogPresentationsSettingKey: jsonEncode({
+                'items': [
+                  {
+                    'category_id': websiteCategoryTemplatePresentationId,
+                    'slug': 'categorias',
+                    'letters': {
+                      'heroTitle': {'fontSize': 30},
+                    },
+                    'sizes': {'heroHeight': 240, 'filtersWidth': 300},
+                  },
+                  {'category_id': _parent, 'slug': 'componentes', ...own},
+                ],
+              }),
+            },
+          },
+        );
+        expect(status, 200);
+        return answer['html'] as String;
+      }
+
+      final shared = await category({'own_look': false});
+      expect(
+        shared,
+        matches(RegExp('<h1[^>]*style="font-weight:900;font-size:30px')),
+      );
+      expect(shared, matches(RegExp('class="hero"[^>]*--hero:240px')));
+      expect(shared, matches(RegExp('class="wrap catalog"[^>]*--fl-w:300px')));
+      final own = await category({'own_look': true, 'hero_size': 'compact'});
+      expect(own, isNot(matches(RegExp('<h1[^>]*style="'))));
+      expect(own, matches(RegExp('class="hero"[^>]*--hero:125px')));
+      expect(own, isNot(contains('--fl-w:300px')));
     });
 
     test('the product page with the unsaved template, its sections '
@@ -10265,6 +11146,41 @@ void main() {
       expect(html, contains('data-block-id="product-page:buy"'));
       expect(html, contains('data-block-id="product-page:sheet"'));
       expect(html, contains('data-block-id="product-page:related"'));
+      // Their texts, in the design's words too, and their sizes.
+      for (final text in ['sheetTitle', 'helpTitle', 'helpText']) {
+        expect(html, contains('data-edit-text="$text"'));
+      }
+      expect(html, matches(RegExp('class="product"[^>]*photoWidth')));
+      expect(html, matches(RegExp('class="details"[^>]*helpWidth')));
+    });
+
+    test('the product page in the letters and the sizes of its '
+        'template', () async {
+      final (status, answer, _) = await draft(_FakeReads(page: _page()), {
+        'path': _canonical(),
+        'page': null,
+        'blocks': [],
+        'settings': {
+          websiteProductPageTemplateSettingKey:
+              const WebsiteProductPageTemplate(
+                helpTitle: '¿Dudas?',
+                letters: {
+                  'helpTitle': {'bold': true, 'fontSize': 22},
+                },
+                sizes: {'photoWidth': 50, 'helpWidth': 400},
+              ).encode(),
+        },
+      });
+      expect(status, 200);
+      final html = answer['html'] as String;
+      expect(
+        html,
+        matches(
+          RegExp('data-edit-text="helpTitle"[^>]*font-size:22px[^>]*>¿Dudas?'),
+        ),
+      );
+      expect(html, matches(RegExp('class="product"[^>]*--pd-ph:50"')));
+      expect(html, matches(RegExp('class="details"[^>]*--hp-w:400px')));
     });
 
     test('an information page with the blocks the editor has open, even '
@@ -14659,6 +15575,71 @@ void main() {
       },
     };
 
+    // Owner, 2026-12-10: «¿podemos optimizar qué tan rápido y fluido
+    // aparecen las imágenes?». Each photo came whole, at 1.080 px or more,
+    // to pass 349 px wide.
+    test('a photo brings the copy its place needs', () async {
+      Map<String, dynamic> copy(String id, {String as = 'webp'}) => {
+        'source_url': photo(id),
+        'source_width': 720,
+        'source_height': 1280,
+        'variants': [
+          for (final width in [400, 720])
+            {
+              'width': width,
+              'height': width * 16 ~/ 9,
+              'url': 'https://example.invalid/$id-$width.$as',
+            },
+        ],
+      };
+      final reads = {
+        ...shell(14),
+        'photo_copies': [copy('ig-1'), copy('ig-3', as: 'jpg')],
+      };
+      String img(String html, String id) => RegExp(
+        '<img[^>]* src="${RegExp.escape(photo(id))}"[^>]*>',
+      ).firstMatch(html)!.group(0)!;
+      final html = await (await _get(
+        _FakeReads(homeRow: home(ribbon), shell: reads),
+        '/',
+      )).readAsString();
+      final first = img(html, 'ig-1');
+      // The copy as wide as the photo does for it.
+      expect(
+        first,
+        contains(
+          'srcset="https://example.invalid/ig-1-400.webp 400w, '
+          'https://example.invalid/ig-1-720.webp 720w"',
+        ),
+      );
+      expect(
+        first,
+        contains(
+          'sizes="(max-width: 599px) 220px, (max-width: 1199px) 293px, '
+          '349px"',
+        ),
+      );
+      // Without a copy, or with one that may not look the same: the photo.
+      expect(img(html, 'ig-3'), isNot(contains('srcset')));
+      expect(img(html, 'ig-5'), isNot(contains('srcset')));
+
+      // A smaller ribbon shows smaller photos.
+      final smaller = await (await _get(
+        _FakeReads(
+          homeRow: home({...ribbon, 'contentScale': 0.6}),
+          shell: reads,
+        ),
+        '/',
+      )).readAsString();
+      expect(
+        img(smaller, 'ig-1'),
+        contains(
+          'sizes="(max-width: 599px) 132px, (max-width: 1199px) 176px, '
+          '210px"',
+        ),
+      );
+    });
+
     test('every photo passes twice, the copy hidden, its date inside', () async {
       final html = await (await _get(
         _FakeReads(homeRow: home(ribbon), shell: shell(14)),
@@ -14738,7 +15719,7 @@ void main() {
       expect(
         css,
         contains(
-          '@keyframes rb-move{to{transform:translateX(calc(var(--rb-n) * (var(--rb-h) * 9 / 16 + var(--rb-g)) * -1))}}',
+          '@keyframes rb-move{to{transform:translateX(calc(var(--rb-n) * (var(--rb-pw) + var(--rb-g)) * -1))}}',
         ),
       );
       final phone = RegExp(
@@ -14748,12 +15729,13 @@ void main() {
       expect(phone, contains('.rb-lede,.rb-note,.rb-btn,.rb-cn{display:none}'));
       expect(phone, contains('.rb-follow{display:grid}'));
       expect(phone, contains('clip:rect(0 0 0 0)'));
-      expect(phone, contains('--rb-h:391px'));
-      expect(phone, contains('color:#fff'));
+      // The photos' height, times the block's own size (`--cs`).
+      expect(phone, contains('--rb-h:calc(391px * var(--cs,1))'));
+      expect(phone, contains('color:var(--rb-ink)'));
       // Beside the text, the photos are as tall as the block.
-      expect(css, contains('.rb-in{height:620px;'));
-      expect(css, contains('--rb-h:620px'));
-      expect(css, contains('.rb-in{height:520px;'));
+      expect(css, contains('.rb-in{height:calc(620px * var(--cs,1));'));
+      expect(css, contains('--rb-h:calc(620px * var(--cs,1))'));
+      expect(css, contains('.rb-in{height:calc(520px * var(--cs,1));'));
       // Pointing, being in it or «Pausar» stops it; less motion, still.
       expect(
         css,
@@ -14766,6 +15748,33 @@ void main() {
         contains(
           '@media (prefers-reduced-motion:reduce){.rb-move .rb-strip{animation:none}',
         ),
+      );
+    });
+
+    test('it is on the background the operator gives it, in an ink that '
+        'reads there', () async {
+      Future<String> section(Map<String, dynamic>? style) async {
+        final html = await (await _get(
+          _FakeReads(
+            homeRow: home({...ribbon, 'style': ?style}),
+            shell: shell(2),
+          ),
+          '/',
+        )).readAsString();
+        return RegExp(r'<section class="rb[^>]*>').firstMatch(html)![0]!;
+      }
+
+      expect(await section(null), isNot(contains('--rb-ground:')));
+      expect(
+        await section({'backgroundColor': '#FFB71C1C'}),
+        allOf(
+          contains('class="rb rb-own"'),
+          contains('--rb-ground:rgb(183 28 28)'),
+        ),
+      );
+      expect(
+        await section({'backgroundColor': '#FFF4F1EA'}),
+        contains('class="rb rb-own rb-lt"'),
       );
     });
 

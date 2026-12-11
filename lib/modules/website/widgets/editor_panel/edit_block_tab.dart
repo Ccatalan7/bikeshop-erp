@@ -75,9 +75,18 @@ class _EditBlockTabState extends State<_EditBlockTab> {
 
   WebsiteEditModeProvider get editProvider => widget.editProvider;
 
+  /// Whether what is chosen has an «Estilo» to change: a block without a
+  /// surface of its own (a canvas) has none, a layer of one does.
+  bool _hasStyle = true;
+
   /// One reader for both hosts: the pane's own state, or the section the
   /// contextual host is showing.
-  _InspectorSection get _section => widget.section ?? _internalSection;
+  _InspectorSection get _section {
+    final section = widget.section ?? _internalSection;
+    return section == _InspectorSection.style && !_hasStyle
+        ? _InspectorSection.content
+        : section;
+  }
 
   set _section(_InspectorSection value) => _internalSection = value;
 
@@ -236,6 +245,8 @@ class _EditBlockTabState extends State<_EditBlockTab> {
       blockData: blockData,
       blockId: selectedId,
     );
+    _hasStyle = canvasSelection != null ||
+        websiteBlockHasSurface(_tryParseWebsiteBlockType(blockType));
     _syncSelection(
       canvasSelection == null
           ? selectedId
@@ -257,7 +268,10 @@ class _EditBlockTabState extends State<_EditBlockTab> {
           ),
         if (widget.showSectionNavigation) ...[
           _buildSectionNavigation(),
-          const Divider(height: 1, color: Colors.white12),
+          Divider(
+            height: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ],
         Expanded(
           child: SingleChildScrollView(
@@ -279,78 +293,67 @@ class _EditBlockTabState extends State<_EditBlockTab> {
     );
   }
 
+  /// What of the block the panel changes: a well with the chosen one
+  /// raised, as the bar's device.
   Widget _buildSectionNavigation() {
-    const items = <(_InspectorSection, IconData, String)>[
-      (_InspectorSection.content, Icons.edit_note_rounded, 'Contenido'),
-      (_InspectorSection.layout, Icons.dashboard_customize_outlined, 'Diseño'),
-      (_InspectorSection.style, Icons.palette_outlined, 'Estilo'),
+    final items = <(_InspectorSection, String)>[
+      (_InspectorSection.content, 'Contenido'),
+      (_InspectorSection.layout, 'Diseño'),
+      if (_hasStyle) (_InspectorSection.style, 'Estilo'),
     ];
+    final scheme = Theme.of(context).colorScheme;
+    final height = VbDensity.resolve(context).isTouch ? 48.0 : 32.0;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Container(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: scheme.outlineVariant),
         ),
         child: Row(
-          children: items.map((item) {
-            final selected = item.$1 == _section;
-            return Expanded(
-              child: Semantics(
-                button: true,
-                selected: selected,
-                label: 'Inspector: ${item.$3}',
-                child: InkWell(
-                  onTap: () => _selectSection(item.$1),
-                  borderRadius: BorderRadius.circular(7),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? websiteEditorAccent(context).withValues(alpha: 0.18)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: selected
-                            ? websiteEditorAccent(context)
-                                .withValues(alpha: 0.55)
-                            : Colors.transparent,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          item.$2,
-                          size: 15,
-                          color: selected
-                              ? const Color(0xFF20C5C1)
-                              : Colors.white54,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
+          children: [
+            for (final (section, label) in items)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: section == _section,
+                  label: 'Inspector: $label',
+                  excludeSemantics: true,
+                  onTap: () => _selectSection(section),
+                  child: Material(
+                    color: section == _section
+                        ? scheme.surfaceContainerHighest
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _selectSection(section),
+                      child: SizedBox(
+                        height: height - 4,
+                        child: Center(
                           child: Text(
-                            item.$3,
-                            overflow: TextOverflow.ellipsis,
+                            label,
                             style: TextStyle(
-                              color: selected ? Colors.white : Colors.white54,
-                              fontSize: 11.5,
-                              fontWeight:
-                                  selected ? FontWeight.w600 : FontWeight.w500,
+                              color: section == _section
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                              height: 1.2,
+                              fontWeight: section == _section
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            );
-          }).toList(),
+          ],
         ),
       ),
     );
@@ -392,36 +395,74 @@ class _EditBlockTabState extends State<_EditBlockTab> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _InspectorIntro(
-              title: 'Disposición del bloque',
-              description:
-                  'Controla el tamaño y el espacio que ocupa este bloque en la página.',
-              icon: Icons.dashboard_customize_outlined,
-            ),
-            const SizedBox(height: 18),
             // Dates first: the clock by the block's eye opens here (R-42).
             _BlockScheduleControl(
               data: blockData,
               blockId: blockId,
               provider: editProvider,
             ),
-            const SizedBox(height: 18),
-            if (heightBehavior != WebsitePageBlockHeightBehavior.intrinsic) ...[
-              _BlockHeightControl(
+            if (blockType == 'products')
+              _ProductsBlockControls(
+                key: ValueKey<String>('website-products-design-$blockId'),
                 data: blockData,
                 blockId: blockId,
-                blockType: blockType,
-                heightBehavior: heightBehavior,
+                provider: editProvider,
+                part: _SchemaPart.design,
+              ),
+            if (blockType == 'gallery')
+              _GalleryBlockControls(
+                data: blockData,
+                blockId: blockId,
+                provider: editProvider,
+                part: _SchemaPart.design,
+              )
+            // How the block is laid out, where its schema says so.
+            else if (_usesSchema(blockType) &&
+                _GenericBlockControls.hasDesign(registeredType, blockData))
+              _GenericBlockControls(
+                data: blockData,
+                blockId: blockId,
+                provider: editProvider,
+                blockType: registeredType,
+                rawBlockType: blockType,
+                part: _SchemaPart.design,
+              ),
+            _PanelGroup(
+              title: 'Tamaño',
+              children: [
+                if (heightBehavior != WebsitePageBlockHeightBehavior.intrinsic)
+                  _BlockHeightControl(
+                    blockId: blockId,
+                    blockType: blockType,
+                    provider: editProvider,
+                  ),
+                // A block whose content has a size of its own: the same value
+                // its bottom edge drags in the page.
+                if (WebsiteBlockContentScale.appliesTo(
+                  registeredType,
+                  blockData,
+                ))
+                  _BlockScaleControl(
+                    data: blockData,
+                    blockId: blockId,
+                    blockType: registeredType!,
+                    provider: editProvider,
+                  ),
+                _BlockSpacingControl(
+                  data: blockData,
+                  blockId: blockId,
+                  provider: editProvider,
+                ),
+              ],
+            ),
+            // The sizes of its design, as the page's handles drag them.
+            if (_BlockMeasuresControl.of(registeredType, blockData)
+                case final sizes when sizes.isNotEmpty)
+              _BlockMeasuresControl(
+                fields: sizes,
+                blockId: blockId,
                 provider: editProvider,
               ),
-              const SizedBox(height: 18),
-            ],
-            _BlockSpacingControl(
-              data: blockData,
-              blockId: blockId,
-              provider: editProvider,
-            ),
-            const SizedBox(height: 18),
             _BlockResponsiveVisibilityControl(
               data: blockData,
               blockId: blockId,
@@ -433,13 +474,6 @@ class _EditBlockTabState extends State<_EditBlockTab> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _InspectorIntro(
-              title: 'Apariencia del bloque',
-              description:
-                  'Personaliza fondo, relleno, bordes y sombra sin alterar el contenido.',
-              icon: Icons.palette_outlined,
-            ),
-            const SizedBox(height: 18),
             _BlockStyleControls(
               blockId: blockId,
               provider: editProvider,
@@ -512,26 +546,16 @@ class _EditBlockTabState extends State<_EditBlockTab> {
           children: [
             Icon(
               Icons.ads_click_rounded,
-              size: 40,
-              color: theme.colorScheme.onSurfaceVariant,
+              size: 28,
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: .7),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               'Elige una sección',
               style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tócala en la página o en la lista de la izquierda y aquí '
-              'aparece lo que se puede cambiar de ella.',
-              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                height: 1.4,
+                fontWeight: FontWeight.w600,
               ),
-              textAlign: TextAlign.center,
             ),
           ],
         ),
@@ -576,37 +600,31 @@ class _EditBlockTabState extends State<_EditBlockTab> {
         if (canvasSelection != null) ...[
           Row(
             children: [
-              InkWell(
-                onTap: () => editProvider.selectCanvasElement(
+              TextButton.icon(
+                onPressed: () => editProvider.selectCanvasElement(
                   blockId,
                   null,
                   slideIndex: canvasSelection.slideIndex,
                 ),
-                borderRadius: BorderRadius.circular(6),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.arrow_back_rounded,
-                          size: 15, color: Colors.white54),
-                      SizedBox(width: 5),
-                      Text('Volver al bloque',
-                          style:
-                              TextStyle(color: Colors.white54, fontSize: 11)),
-                    ],
-                  ),
+                style: TextButton.styleFrom(
+                  foregroundColor:
+                      Theme.of(context).colorScheme.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
+                icon: const Icon(Icons.arrow_back_rounded, size: 15),
+                label: const Text('Volver al bloque'),
               ),
               const Spacer(),
               Flexible(
                 child: Text(
                   canvasSelection.slideIndex == null
                       ? title
-                      : '$title > Slide ${canvasSelection.slideIndex! + 1}',
+                      : '$title · ${canvasSelection.slideIndex! + 1}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white38, fontSize: 10.5),
+                  style: _PanelLook.label(context).copyWith(fontSize: 11.5),
                 ),
               ),
             ],
@@ -618,13 +636,13 @@ class _EditBlockTabState extends State<_EditBlockTab> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: websiteEditorAccent(context).withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(6),
+                color: _PanelLook.field(context),
+                borderRadius: BorderRadius.circular(_PanelLook.radius),
               ),
               child: Icon(
                 effectiveIcon,
-                color: websiteEditorAccent(context),
-                size: 20,
+                color: Theme.of(context).colorScheme.onSurface,
+                size: 18,
               ),
             ),
             const SizedBox(width: 12),
@@ -634,28 +652,33 @@ class _EditBlockTabState extends State<_EditBlockTab> {
                 children: [
                   Text(
                     effectiveTitle,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    !isVisible ? 'Oculto' : dateLabel ?? 'Visible',
-                    key: const ValueKey<String>('website-block-header-state'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: !isVisible
-                          ? Colors.orange
-                          : dateLabel != null
-                              ? dateTone
-                              : websiteEditorAccent(context),
-                      fontSize: 11,
-                      fontWeight:
-                          dateLabel != null && isVisible ? FontWeight.w700 : null,
+                  // What keeps a customer from seeing it; nothing when
+                  // nothing does.
+                  if (!isVisible || dateLabel != null)
+                    Text(
+                      !isVisible ? 'Oculto' : dateLabel!,
+                      key: const ValueKey<String>('website-block-header-state'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: !isVisible
+                            ? VinabikeThemeRoles.maybeOf(context)
+                                    ?.warning
+                                    .accent ??
+                                Theme.of(context).colorScheme.tertiary
+                            : dateTone,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -693,7 +716,11 @@ class _EditBlockTabState extends State<_EditBlockTab> {
                 ),
                 icon: Icons.delete_outline,
                 tooltip: 'Eliminar',
-                onPressed: () => editProvider.deleteBlock(blockId),
+                onPressed: () => removeWebsiteBlock(
+                  context,
+                  provider: editProvider,
+                  blockId: blockId,
+                ),
                 isDestructive: true,
               ),
             ],
@@ -724,45 +751,42 @@ class _EditBlockTabState extends State<_EditBlockTab> {
     return parsed;
   }
 
+  /// The blocks whose panel is of their own.
+  static const _ownControls = {'carousel', 'canvas', 'products'};
+
+  bool _usesSchema(String blockType) => !_ownControls.contains(blockType);
+
   Widget _buildBlockControls(
-      String blockType, Map<String, dynamic> data, String blockId) {
-    // Build controls based on block type
-    switch (blockType) {
-      case 'carousel':
-        return _CarouselBlockControls(
-            data: data, blockId: blockId, provider: editProvider);
-      case 'canvas':
-        return _CanvasBlockControls(blockId: blockId, provider: editProvider);
-      case 'products':
-        return _ProductsBlockControls(
-            data: data, blockId: blockId, provider: editProvider);
-      case 'gallery':
-        return _GalleryBlockControls(
-            data: data, blockId: blockId, provider: editProvider);
-      case 'about':
-      case 'categoryGrid':
-      case 'partnersBanner':
-      case 'brandLogos':
-      case 'videoBanner':
-        final parsedType = _tryParseWebsiteBlockType(blockType);
-        return _GenericBlockControls(
-          data: data,
-          blockId: blockId,
-          provider: editProvider,
-          blockType: parsedType,
-          rawBlockType: blockType,
-        );
-      default:
-        final parsedType = _tryParseWebsiteBlockType(blockType);
-        return _GenericBlockControls(
-          data: data,
-          blockId: blockId,
-          provider: editProvider,
-          blockType: parsedType,
-          rawBlockType: blockType,
-        );
-    }
-  }
+    String blockType,
+    Map<String, dynamic> data,
+    String blockId,
+  ) =>
+      switch (blockType) {
+        'carousel' => _CarouselBlockControls(
+            data: data,
+            blockId: blockId,
+            provider: editProvider,
+          ),
+        'canvas' =>
+          _CanvasBlockControls(blockId: blockId, provider: editProvider),
+        'products' => _ProductsBlockControls(
+            data: data,
+            blockId: blockId,
+            provider: editProvider,
+          ),
+        'gallery' => _GalleryBlockControls(
+            data: data,
+            blockId: blockId,
+            provider: editProvider,
+          ),
+        _ => _GenericBlockControls(
+            data: data,
+            blockId: blockId,
+            provider: editProvider,
+            blockType: _tryParseWebsiteBlockType(blockType),
+            rawBlockType: blockType,
+          ),
+      };
 }
 
 class _BlockResponsiveVisibilityControl extends StatelessWidget {
@@ -890,161 +914,97 @@ class _BlockResponsiveVisibilityControl extends StatelessWidget {
       ('tablet', 'Tablet', Icons.tablet_mac_outlined),
       ('mobile', 'Móvil', Icons.phone_iphone_outlined),
     ];
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .035),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: .08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.devices_outlined,
-                  color: websiteEditorAccent(context), size: 18),
-              const SizedBox(width: 8),
-              const Text(
-                'Visibilidad responsive',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'El contenido se conserva; sólo decides en qué tamaños aparece.',
-            style: TextStyle(color: Colors.white38, fontSize: 10),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final option in options)
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: option.$1 == 'mobile' ? 0 : 6,
+    final colors = Theme.of(context).colorScheme;
+    return _PanelGroup(
+      title: 'Dónde se muestra',
+      last: true,
+      children: [
+        Row(
+          children: [
+            for (final (key, label, icon) in options) ...[
+              if (key != options.first.$1) const SizedBox(width: 6),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: visibility[key]!,
+                  label: '$label: ${visibility[key]! ? 'visible' : 'oculto'}',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: visibility[key]!
+                        ? _PanelLook.field(context)
+                        : Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(_PanelLook.radius),
+                      side: BorderSide(
+                        color: visibility[key]!
+                            ? Colors.transparent
+                            : colors.onSurface.withValues(alpha: .14),
+                      ),
                     ),
-                    child: Semantics(
-                      button: true,
-                      selected: visibility[option.$1]!,
-                      label:
-                          '${option.$2}: ${visibility[option.$1]! ? 'visible' : 'oculto'}',
-                      child: InkWell(
-                        onTap: () => _toggle(
-                          context,
-                          breakpoint: option.$1,
-                          nextValue: !visibility[option.$1]!,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: visibility[option.$1]!
-                                ? websiteEditorAccent(context)
-                                    .withValues(alpha: .18)
-                                : Colors.white.withValues(alpha: .035),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: visibility[option.$1]!
+                    child: InkWell(
+                      onTap: () => _toggle(
+                        context,
+                        breakpoint: key,
+                        nextValue: !visibility[key]!,
+                      ),
+                      borderRadius: BorderRadius.circular(_PanelLook.radius),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              visibility[key]!
+                                  ? icon
+                                  : Icons.visibility_off_outlined,
+                              size: 17,
+                              color: visibility[key]!
                                   ? websiteEditorAccent(context)
-                                  : Colors.white12,
+                                  : colors.onSurfaceVariant,
                             ),
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                option.$3,
-                                size: 18,
-                                color: visibility[option.$1]!
-                                    ? const Color(0xFF20C5C1)
-                                    : Colors.white30,
+                            const SizedBox(height: 4),
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: visibility[key]!
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
                               ),
-                              const SizedBox(height: 5),
-                              Text(
-                                option.$2,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  color: visibility[option.$1]!
-                                      ? Colors.white
-                                      : Colors.white38,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
+              ),
             ],
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-/// Block height control with presets and custom input
-class _BlockHeightControl extends StatefulWidget {
-  final Map<String, dynamic> data;
-  final String blockId;
-  final String blockType;
-  final WebsitePageBlockHeightBehavior heightBehavior;
-  final WebsiteEditModeProvider provider;
-
+/// The height of a block that fills one: a slide show's, a banner's. Its
+/// bottom edge writes the same value in the page.
+class _BlockHeightControl extends StatelessWidget {
   const _BlockHeightControl({
-    required this.data,
     required this.blockId,
     required this.blockType,
-    required this.heightBehavior,
     required this.provider,
   });
 
-  @override
-  State<_BlockHeightControl> createState() => _BlockHeightControlState();
-}
-
-class _BlockHeightControlState extends State<_BlockHeightControl> {
-  late TextEditingController _customHeightController;
-  late final FocusNode _customHeightFocusNode = FocusNode(
-    debugLabel: 'website-block-custom-height',
-  );
-  bool _showCustomInput = false;
+  final String blockId;
+  final String blockType;
+  final WebsiteEditModeProvider provider;
 
   @override
-  void initState() {
-    super.initState();
-    final currentHeight = (widget.data['blockHeight'] as num?)?.toDouble();
-    _customHeightController = TextEditingController(
-      text: currentHeight?.toStringAsFixed(0) ?? '',
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant _BlockHeightControl oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final currentHeight = (widget.data['blockHeight'] as num?)?.toDouble();
-    if (currentHeight?.toStringAsFixed(0) != _customHeightController.text) {
-      _customHeightController.text = currentHeight?.toStringAsFixed(0) ?? '';
-    }
-  }
-
-  @override
-  void dispose() {
-    _customHeightController.dispose();
-    _customHeightFocusNode.dispose();
-    super.dispose();
-  }
-
-  WebsiteResponsiveScalarBinding<num> _binding(BuildContext context) {
-    return WebsiteResponsiveScalarBinding<num>.forField(
-      provider: widget.provider,
-      blockId: widget.blockId,
+  Widget build(BuildContext context) {
+    final binding = WebsiteResponsiveScalarBinding<num>.forField(
+      provider: provider,
+      blockId: blockId,
       field: WebsiteBlockMetaFields.blockHeight,
       owner: const WebsiteResponsiveRootField(),
       decode: WebsiteResponsiveScalarBinding.decodeNumber,
@@ -1052,193 +1012,104 @@ class _BlockHeightControlState extends State<_BlockHeightControl> {
           WebsiteAuthoringHostClass.desktop,
       viewport: WebsiteEditorAuthoringViewportScope.effectiveOf(
         context,
-        fallback: widget.provider.previewViewport,
+        fallback: provider.previewViewport,
       ),
+    );
+    final own = binding.value?.toDouble();
+    return _PanelSlider.bound(
+      binding,
+      key: const ValueKey<String>('website-block-height-slider'),
+      asyncBinding: WebsiteAsyncFieldBinding.pageBlock(
+        provider: provider,
+        target: WebsiteAsyncFieldTarget.block(
+          blockId: blockId,
+          scopeKey: 'root.${WebsiteBlockMetaFields.blockHeight.key}',
+        ),
+      ),
+      value: own ??
+          BlockHeightPreset.medium.getHeight(blockType) ??
+          _automaticHeight,
+      min: 100,
+      max: 1600,
+      step: 10,
+      set: own != null,
+      unset: 'Automático',
+      reset: () => binding.write(null),
+      resetKey: const ValueKey<String>('website-height-reset'),
+      onCommit: (value) => binding.write(value.round()),
     );
   }
 
-  void _setHeight(
-    WebsiteResponsiveScalarBinding<num> binding,
-    double? height,
-  ) {
-    binding.write(height);
-    if (height != null) {
-      _customHeightController.text = height.toStringAsFixed(0);
-    } else {
-      _customHeightController.text = '';
-    }
-  }
+  /// Where the thumb rests while the block has no height of its own.
+  static const double _automaticHeight = 520;
+}
+
+/// «Tamaño del contenido»: how many times its design size a block draws its
+/// logos, tiles or photos (`WebsiteBlockContentScale`). The block's bottom
+/// edge writes the same value in the page.
+class _BlockScaleControl extends StatelessWidget {
+  final Map<String, dynamic> data;
+  final String blockId;
+  final WebsiteBlockType blockType;
+  final WebsiteEditModeProvider provider;
+
+  const _BlockScaleControl({
+    required this.data,
+    required this.blockId,
+    required this.blockType,
+    required this.provider,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final binding = _binding(context);
-    final currentHeight = binding.value?.toDouble();
-    return ResponsiveFieldShell<num>(
-      state: binding.state,
-      onCustomize: binding.customize,
-      onReset: binding.reset,
-      helpText: widget.heightBehavior.inspectorLabel,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (currentHeight != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                '${currentHeight.toStringAsFixed(0)}px',
-                style: TextStyle(
-                    color: websiteEditorAccent(context),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500),
-              ),
-            ),
-          const SizedBox(height: 8),
-          BlockHeightPresetSelector(
-            blockType: widget.blockType,
-            currentHeight: currentHeight,
-            onHeightChanged: (height) => _setHeight(binding, height),
-          ),
-          const SizedBox(height: 8),
-          // Custom height input toggle
-          Row(
-            children: [
-              WebsiteEditorControlTarget(
-                targetKey: const ValueKey<String>(
-                  'website-height-custom-toggle',
-                ),
-                semanticLabel: 'Altura personalizada',
-                onTap: () =>
-                    setState(() => _showCustomInput = !_showCustomInput),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _showCustomInput
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: Colors.white38,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Altura personalizada',
-                      style: TextStyle(
-                        color:
-                            _showCustomInput ? Colors.white70 : Colors.white38,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              if (currentHeight != null)
-                WebsiteEditorControlTarget(
-                  targetKey: const ValueKey<String>('website-height-reset'),
-                  semanticLabel: 'Restablecer altura automática',
-                  onTap: () => _setHeight(binding, null),
-                  child: const Text(
-                    'Restablecer',
-                    style: TextStyle(
-                        color: Colors.white38,
-                        fontSize: 10,
-                        decoration: TextDecoration.underline),
-                  ),
-                ),
-            ],
-          ),
-          if (_showCustomInput) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: WebsiteEditorControlTarget(
-                    targetKey: const ValueKey<String>(
-                      'website-height-custom-input',
-                    ),
-                    semanticLabel: 'Altura personalizada en píxeles',
-                    semanticsButton: false,
-                    onTap: _customHeightFocusNode.requestFocus,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Container(
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2D2D2D),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: TextField(
-                          focusNode: _customHeightFocusNode,
-                          controller: _customHeightController,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 12),
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            hintText: 'ej: 450',
-                            hintStyle:
-                                TextStyle(color: Colors.white24, fontSize: 12),
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 8),
-                            isDense: true,
-                          ),
-                          onSubmitted: (value) {
-                            final parsed = double.tryParse(value);
-                            if (parsed != null && parsed >= 100) {
-                              _setHeight(binding, parsed);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                WebsiteEditorControlTarget(
-                  targetKey: const ValueKey<String>('website-height-apply'),
-                  semanticLabel: 'Aplicar altura personalizada',
-                  minimumWidth: true,
-                  onTap: () {
-                    final parsed =
-                        double.tryParse(_customHeightController.text);
-                    if (parsed != null && parsed >= 100) {
-                      _setHeight(binding, parsed);
-                    }
-                  },
-                  child: Container(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: websiteEditorAccent(context),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Aplicar',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.heightBehavior.inspectorResizeHint!,
-              style: const TextStyle(color: Colors.white24, fontSize: 9),
-            ),
-          ],
-        ],
+    final binding = WebsiteResponsiveScalarBinding<num>.forField(
+      provider: provider,
+      blockId: blockId,
+      field: WebsiteBlockMetaFields.contentScale,
+      owner: const WebsiteResponsiveRootField(),
+      decode: WebsiteResponsiveScalarBinding.decodeNumber,
+      fallback: WebsiteBlockContentScale.standard,
+      hostClass: WebsiteEditorChromeScope.maybeOf(context)?.hostClass ??
+          WebsiteAuthoringHostClass.desktop,
+      viewport: WebsiteEditorAuthoringViewportScope.effectiveOf(
+        context,
+        fallback: provider.previewViewport,
       ),
+    );
+    final asyncBinding = WebsiteAsyncFieldBinding.pageBlock(
+      provider: provider,
+      target: WebsiteAsyncFieldTarget.block(
+        blockId: blockId,
+        scopeKey: 'root.${WebsiteBlockMetaFields.contentScale.key}',
+      ),
+    );
+    final range = WebsiteBlockContentScale.rangeFor(blockType, data);
+    final percent = ((binding.value ?? WebsiteBlockContentScale.standard)
+                .toDouble()
+                .clamp(range.min, range.max) *
+            100)
+        .roundToDouble();
+    final min = (range.min * 100).roundToDouble();
+    final max = (range.max * 100).roundToDouble();
+    return _PanelSlider.bound(
+      binding,
+      key: const ValueKey<String>('website-block-scale-slider'),
+      asyncBinding: asyncBinding,
+      value: percent,
+      min: min,
+      max: max,
+      step: 5,
+      unit: '%',
+      set: percent != 100,
+      reset: () => binding.write(null),
+      resetKey: const ValueKey<String>('website-block-scale-reset'),
+      onCommit: (value) => binding.write(value.round() / 100),
     );
   }
 }
 
-/// Control for spacing after a block (gap between blocks)
+/// «Espacio después del bloque»: the gap to the next one, the theme's until
+/// the block has its own.
 class _BlockSpacingControl extends StatefulWidget {
   final Map<String, dynamic> data;
   final String blockId;
@@ -1303,144 +1174,18 @@ class _BlockSpacingControlState extends State<_BlockSpacingControl> {
       binding.value,
       sectionSpacing: _sectionSpacing,
     );
-    return ResponsiveFieldShell<num>(
-      state: binding.state,
-      onCustomize: binding.customize,
-      onReset: binding.reset,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.height, color: Colors.white38, size: 14),
-              const Spacer(),
-              Text(
-                currentSpacing == 0 ? '0' : '${currentSpacing.toInt()}px',
-                style: TextStyle(
-                    color: websiteEditorAccent(context),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Preset buttons
-          Row(
-            children: [
-              _SpacingPresetButton(
-                label: '0',
-                isSelected: currentSpacing == 0,
-                onTap: () => _setSpacing(binding, 0),
-              ),
-              const SizedBox(width: 6),
-              _SpacingPresetButton(
-                label: 'S',
-                isSelected: currentSpacing > 0 && currentSpacing <= 16,
-                onTap: () => _setSpacing(binding, 16),
-              ),
-              const SizedBox(width: 6),
-              _SpacingPresetButton(
-                label: 'M',
-                isSelected: currentSpacing > 16 && currentSpacing <= 32,
-                onTap: () => _setSpacing(binding, 32),
-              ),
-              const SizedBox(width: 6),
-              _SpacingPresetButton(
-                label: 'L',
-                isSelected: currentSpacing > 32 && currentSpacing <= 64,
-                onTap: () => _setSpacing(binding, 64),
-              ),
-              const SizedBox(width: 6),
-              _SpacingPresetButton(
-                label: 'XL',
-                isSelected: currentSpacing > 64,
-                onTap: () => _setSpacing(binding, 96),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          WebsiteTransactionalSlider(
-            key: const ValueKey<String>('website-block-spacing-slider'),
-            value: currentSpacing.clamp(0, 200).toDouble(),
-            min: 0,
-            max: 200,
-            divisions: 50,
-            transactionIdentity: (
-              asyncBinding.identity,
-              binding.state.context.hostClass,
-              binding.state.context.previewViewport,
-              binding.state.effectiveWriteScope,
-              binding.state.status,
-            ),
-            asyncBinding: asyncBinding,
-            onCommit: (value) => _setSpacing(binding, value.roundToDouble()),
-            builder: (context, _, slider) => SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: websiteEditorAccent(context),
-                inactiveTrackColor: Colors.white12,
-                thumbColor: websiteEditorAccent(context),
-                overlayColor:
-                    websiteEditorAccent(context).withValues(alpha: 0.2),
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                trackHeight: 3,
-              ),
-              child: slider,
-            ),
-          ),
-          const Text(
-            'También puedes arrastrar la línea entre bloques',
-            style: TextStyle(color: Colors.white24, fontSize: 9),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SpacingPresetButton extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _SpacingPresetButton({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: WebsiteEditorControlTarget(
-        targetKey: ValueKey<String>('website-spacing-preset-$label'),
-        semanticLabel: 'Espaciado $label',
-        onTap: onTap,
-        child: SizedBox(
-          width: double.infinity,
-          child: Container(
-            height: 28,
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? websiteEditorAccent(context)
-                  : Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color:
-                    isSelected ? websiteEditorAccent(context) : Colors.white12,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.white54,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return _PanelSlider.bound(
+      binding,
+      key: const ValueKey<String>('website-block-spacing-slider'),
+      asyncBinding: asyncBinding,
+      value: currentSpacing,
+      min: 0,
+      max: 200,
+      step: 4,
+      set: currentSpacing != _sectionSpacing,
+      reset: () => binding.write(null),
+      resetKey: const ValueKey<String>('website-block-spacing-reset'),
+      onCommit: (value) => _setSpacing(binding, value.roundToDouble()),
     );
   }
 }
@@ -1478,7 +1223,9 @@ class _QuickActionButton extends StatelessWidget {
           padding: const EdgeInsets.all(6),
           child: Icon(
             icon,
-            color: isDestructive ? Colors.red.shade300 : color ?? Colors.white54,
+            color: isDestructive
+                ? Theme.of(context).colorScheme.error
+                : color ?? Theme.of(context).colorScheme.onSurfaceVariant,
             size: 18,
           ),
         ),

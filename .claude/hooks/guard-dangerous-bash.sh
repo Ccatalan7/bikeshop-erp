@@ -127,7 +127,7 @@ if command_matches "$dart_format_command"; then
       case "$token" in
         '>'*|'<'*|[0-9]'>'*) break ;;
         -*|'$'*|*.dart) ;;
-        *) deny "Formatea por archivo y sólo los tuyos: dart format a.dart b.dart. «$token» no es un .dart; una carpeta reescribe archivos de otros (docs/development/AGENT_VISUAL_WORKFLOW.md §3.b)." ;;
+        *) deny "Formatea por archivo y sólo los tuyos: dart format a.dart b.dart. «${token}» no es un .dart; una carpeta reescribe archivos de otros (docs/development/AGENT_VISUAL_WORKFLOW.md §3.b)." ;;
       esac
     done
   done <<<"$dart_format_invocations"

@@ -282,7 +282,7 @@ String guidePageCss(WebsiteThemeRoles theme) {
 @media (prefers-reduced-motion:reduce){.guide-rows li{transition:none}}
 /* The editor's blocks inside a guide, on the guide's column. A heading
    belongs to the text under it: at most 20 px between them. */
-.guide-body .blk:has(>.txt.heading){margin-bottom:min(var(--gap,0px),20px)}
+.guide-body .blk:has(>.txt.heading,>.zw>.txt.heading){margin-bottom:min(var(--gap,0px),20px)}
 .guide-body :is(.sec-in,.ft-in,.prod-in){max-width:var(--g-col)}
 .guide-body :is(.ft-blk,.prod-blk){padding:var(--sp-t,0px) var(--sp-r,0px) var(--sp-b,0px) var(--sp-l,0px)}
 .guide-body .sec{padding:var(--sp-t,64px) var(--sp-r,var(--g-pad)) var(--sp-b,64px) var(--sp-l,var(--g-pad))}
@@ -318,7 +318,7 @@ String guidePageCss(WebsiteThemeRoles theme) {
 .guide-body .ft-grid{grid-auto-flow:row;border-bottom:0}
 .guide-body .ft-card,.guide-body .ft-card:first-child,.guide-body .ft-card:last-child{padding:20px 0;border-left:0;border-bottom:1px solid var(--line)}
 }
-.guide-body .blk:has(>.w-btn.b-blk){align-self:stretch;width:auto}
+.guide-body .blk:has(>.w-btn.b-blk,>.zw>.w-btn.b-blk){align-self:stretch;width:auto}
 .guide-body .w-btn.b-blk{margin-left:max(0px,calc((100% - var(--g-col)) / 2));margin-right:auto}
 .guide-body .ct-in{display:block;max-width:calc(var(--g-col) + 2 * var(--g-pad));padding:var(--sp-t,56px) var(--sp-r,var(--g-pad)) var(--sp-b,56px) var(--sp-l,var(--g-pad))}
 @container (min-width:600px){.guide-body .ct-dl{margin-top:40px;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}}
@@ -329,8 +329,8 @@ String guidePageCss(WebsiteThemeRoles theme) {
 .guide-body .ct:not(:has(.ct-img)) .ct-dl dt{color:var(--muted)}
 .guide-body .ct:not(:has(.ct-img)) .ct-dl dd{color:var(--ink)}
 .guide-body .ct:not(:has(.ct-img)) .ct-line{border-top-color:var(--line);color:var(--on-variant)}
-.guide-body .ct:not(:has(.ct-img)) .sec-btn.ghost{border-color:var(--ink);color:var(--ink)}
-.guide-body .ct:not(:has(.ct-img)) .sec-btn.ghost:hover{background:var(--ink);color:var(--w-bg,#fff)}
+.guide-body .ct:not(:has(.ct-img)) .sec-btn.ghost{border-color:var(--bt,var(--ink));color:var(--bt,var(--ink))}
+.guide-body .ct:not(:has(.ct-img)) .sec-btn.ghost:hover{background:var(--bt,var(--ink));color:var(--w-bg,#fff)}
 .guide-body .ct:not(:has(.ct-img)) .sec-btn:focus-visible{outline-color:var(--primary)}
 ''';
 }

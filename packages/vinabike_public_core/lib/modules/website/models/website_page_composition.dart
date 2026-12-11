@@ -1,4 +1,5 @@
 import 'website_block_capabilities.dart';
+import 'website_block_content_scale.dart';
 import 'website_block_geometry.dart';
 import 'website_block_public_visibility.dart';
 import 'website_block_base_definitions.dart';
@@ -60,6 +61,7 @@ class WebsitePageBlockGeometry {
     required this.fullBleed,
     required this.heightBehavior,
     required this.blockHeight,
+    this.contentScale = WebsiteBlockContentScale.standard,
   });
 
   final double spacingAfter;
@@ -68,6 +70,10 @@ class WebsitePageBlockGeometry {
 
   /// A finite positive height for exact/minimum profiles, otherwise `null`.
   final double? blockHeight;
+
+  /// How many times its design size the block's content is drawn
+  /// (`WebsiteBlockContentScale`): 1 for a family without a size of its own.
+  final double contentScale;
 
   double? get exactHeight =>
       heightBehavior == WebsitePageBlockHeightBehavior.exact
@@ -114,6 +120,7 @@ class WebsitePageCompositionBlock {
           fullBleed: geometry.fullBleed,
           heightBehavior: geometry.heightBehavior,
           blockHeight: geometry.blockHeight,
+          contentScale: geometry.contentScale,
         ),
       );
 
@@ -303,6 +310,7 @@ class WebsitePageComposition {
             fullBleed: explicitFullBleed ?? profile.defaultFullBleed,
             heightBehavior: profile.heightBehavior,
             blockHeight: normalizedBlockHeight,
+            contentScale: WebsiteBlockContentScale.resolve(type, layoutData),
           ),
         );
         projected.add(composed);

@@ -278,10 +278,10 @@ class _BlockSectionsList extends StatelessWidget {
       itemBuilder: (context, index) {
         final block = blocks[index];
         final id = drawnIds[index];
-        final type = (block['block_type'] ?? block['type'] ?? '').toString();
+        final type = WebsiteBlockOutline.typeOf(block);
         final hidden = block['is_visible'] == false;
-        final label = _outlineBlockLabel(type);
-        final subtitle = _outlineBlockSubtitle(block, label: label);
+        final label = WebsiteBlockOutline.label(type);
+        final subtitle = WebsiteBlockOutline.words(block, label: label);
         // What its dates say (R-42), when «Visible» does not say it first.
         final dates = hidden ? null : _outlineDatesNote(type, block);
         return _SectionRow(
@@ -820,7 +820,7 @@ class _SectionBlockMenu extends StatelessWidget {
       ),
       constraints: const BoxConstraints(minWidth: 220),
       icon: Icon(Icons.more_horiz_rounded, color: scheme.onSurfaceVariant),
-      onSelected: (action) async {
+      onSelected: (action) {
         switch (action) {
           case 'up':
             provider.moveBlockUp(blockId);
@@ -842,11 +842,10 @@ class _SectionBlockMenu extends StatelessWidget {
           case 'visibility':
             provider.toggleBlockVisibility(blockId);
           case 'delete':
-            await confirmWebsiteBlockDeletion(
+            removeWebsiteBlock(
               context,
               provider: provider,
               blockId: blockId,
-              requiresSelection: false,
             );
         }
       },
@@ -875,7 +874,7 @@ class _SectionBlockMenu extends StatelessWidget {
         item(
           'delete',
           Icons.delete_outline_rounded,
-          'Eliminar bloque',
+          'Eliminar sección',
           destructive: true,
         ),
       ],
@@ -890,58 +889,8 @@ double _sectionTarget(BuildContext context, double pointerExtent) =>
         ?.targetExtentFor(pointerExtent) ??
     pointerExtent;
 
-WebsiteBlockType? _outlineBlockType(String raw) {
-  final normalised = raw.trim().toLowerCase();
-  if (normalised.isEmpty) return null;
-  for (final type in WebsiteBlockType.values) {
-    if (type.name.toLowerCase() == normalised) return type;
-  }
-  return null;
-}
-
 IconData _outlineBlockIcon(String type) =>
-    _outlineBlockType(type)?.icon ?? Icons.widgets_rounded;
-
-String _outlineBlockLabel(String type) {
-  final blockType = _outlineBlockType(type);
-  if (blockType == null) return type.isEmpty ? 'Bloque' : type;
-  return WebsiteBlockRegistry.definitionFor(blockType).title;
-}
-
-/// The block's own words, so two banners in a row are told apart. Words
-/// that only repeat the kind («Productos destacados» under «Productos
-/// destacados») say nothing and are left out.
-String? _outlineBlockSubtitle(
-  Map<String, dynamic> block, {
-  required String label,
-}) {
-  final data = block['block_data'];
-  if (data is! Map) return null;
-  String? clean(Object? raw) {
-    if (raw is! String) return null;
-    final text = raw
-        .replaceAll(RegExp(r'<[^>]*>'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (text.isEmpty || text.toLowerCase() == label.toLowerCase()) {
-      return null;
-    }
-    return text;
-  }
-
-  for (final key in const ['title', 'heading', 'headline']) {
-    if (clean(data[key]) case final text?) return text;
-  }
-  final slides = data['slides'];
-  if (slides is List) {
-    for (final slide in slides) {
-      if (slide is Map) {
-        if (clean(slide['title']) case final text?) return text;
-      }
-    }
-  }
-  return null;
-}
+    WebsiteBlockOutline.type(type)?.icon ?? Icons.widgets_rounded;
 
 /// What a section's dates say in the list (R-42, 2026-12-09): «terminó
 /// 8 dic», «desde 14 dic», «hasta 24 dic»; for a carousel, how many of its
@@ -1017,9 +966,8 @@ String? _outlineBlockSubtitle(
     spoken: none
         ? 'no se muestra: ninguna diapositiva en sus fechas'
         : 'diapositivas: $text',
-    tone: ended > 0 || none
-        ? _SectionNoteTone.warning
-        : _SectionNoteTone.catalog,
+    tone:
+        ended > 0 || none ? _SectionNoteTone.warning : _SectionNoteTone.catalog,
     offSite: none,
   );
 }

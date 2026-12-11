@@ -4,7 +4,7 @@ resumen: las reglas que deciden si un cambio en la tienda o el editor está bien
 fuentes: [repositorio, google-search-central, flutter-web]
 archivos: [docs/architecture/website-editor-contract.md, docs/architecture/website-builder-agent-handoff.md]
 tablas: [website_settings, website_pages, website_blocks]
-revisado: 2026-10-04
+revisado: 2026-12-10
 ---
 
 # Cómo se juzga un cambio en el sitio
@@ -28,7 +28,7 @@ sin fallas (pedido, pago, correo, cuenta), no es prioridad.
 vinabike.cl no es un sitio aparte del ERP: es **el ERP mostrado al público**. Los
 productos, precios, stock, categorías, servicios y la marca salen de la misma base
 que usa el taller, y el editor del sitio es el único lugar donde se decide cómo se
-ven `[Repo: website-editor-contract.md]`. De ahí salen ocho reglas, y la
+ven `[Repo: website-editor-contract.md]`. De ahí salen nueve reglas, y la
 primera manda sobre las demás.
 
 ## Regla 1 — Lo que hace un agente queda hecho como en el editor
@@ -96,39 +96,65 @@ viven donde el editor los muestra, pero la prueba de ida y vuelta no quedó
 registrada: el camino normal es el control o su servicio, y la prueba se hace
 `[Repo]`.
 
+## Regla 2 — Todo se ajusta, y se adapta al recuadro que lo contiene
+
+Dueño, 2026-12-10: «toda implementación, recuadro o elemento del website debe
+ser ajustable y se debe ajustar al recuadro de sus contenedores»; «porque
+mierda hay tantas cosas fijas». La vara son Wix, WordPress y Shopify.
+
+- **Nada fijo.** Una medida del diseño (el ancho de una columna, el alto de una
+  foto, el espacio entre tarjetas, el alto del encabezado, el logo del pie) es
+  un campo: se arrastra en la página y se escribe en el panel. Un número metido
+  en el CSS del que ningún control sabe es un defecto
+  (`WebsiteBlockMeasure`, `websiteSiteMeasures`).
+- **Estirar un recuadro estira lo que tiene adentro**, no le agrega una franja
+  vacía: «lo único que hace esa weá de adaptar la altura es ponerle más franja».
+  Dar o quitar margen es otra acción, aparte.
+- **Lo mismo se edita igual en todas partes.** Un texto es un texto en
+  cualquier bloque: el mismo recuadro, las mismas manijas y la misma barra; lo
+  mismo un botón, una foto, una forma. «Porque mierda un recuadro de texto del
+  carrousel se puede cambiar su tamaño y el de instagram no. ese tipo de
+  inconsistencias me tienen lleno».
+- **Se ve en el momento.** Un cambio se dibuja en la página abierta, sin
+  recargarla ni parpadear, y lo que se ve al arrastrar es lo que queda
+  (`vbDraftPatch`).
+- **Un control que no mueve nada no existe.** El panel del encabezado ofrecía
+  nueve que la tienda no leía. La guardia es
+  `test/widgets/website_site_part_panel_test.dart`.
+
 ## Las otras siete reglas
 
-2. **Un dato, un dueño.** Cada valor tiene una tabla dueña, un control en el
+3. **Un dato, un dueño.** Cada valor tiene una tabla dueña, un control en el
    editor o en el ERP, una sola operación de guardado y consumidores que lo leen
    igual: el lienzo del editor, la vista previa, la tienda Flutter, los snapshots
    HTML, el sitemap, el feed de Merchant y los correos. Un cambio que deja dos
    copias del mismo valor (un texto en el código y otro en `website_settings`)
    está mal aunque se vea bien `[Repo: website-editor-contract.md «Core invariant»]`.
-3. **Edit, Vista previa y Publicado significan lo mismo.** La única diferencia
+4. **Edit, Vista previa y Publicado significan lo mismo.** La única diferencia
    permitida son los controles de edición (bordes, manijas, barras). Una rama
    `editable ? transformado : crudo` que cambia el contenido es un defecto, y el
    arreglo va en el renderizador compartido, no en los datos de una campaña
    `[Repo]`.
-4. **Guardar no es publicar, y publicar no es que Google lo vea.** Guardar
+5. **Guardar no es publicar, y publicar no es que Google lo vea.** Guardar
    cambia la base y la tienda Flutter lo muestra al recargar; el HTML que lee
    Google, el sitemap y las redirecciones cambian sólo cuando corre el build de
    la tienda (un push de código o el build diario). Google lo lee cuando vuelve a
    rastrear. Toda afirmación de SEO dice de cuál de los tres planos habla
    `[Repo: website-editor-contract.md «SEO visibility and evidence»]`.
-5. **Lo que Google necesita, en HTML.** Flutter web dibuja en un `<canvas>`;
+6. **Lo que Google necesita, en HTML.** Flutter web dibuja en un `<canvas>`;
    su propia documentación dice que no sirve para contenido crítico de SEO
    `[FL]`. Por eso cada ficha, categoría y página indexable tiene un snapshot HTML
    con su título, descripción, canonical, JSON-LD y enlaces `<a href>` reales, y la
    app agrega semántica para rastreadores `[GSC]` `[Repo]`. Un contenido nuevo que
    sólo existe dentro de Flutter no existe para Google.
-6. **La marca viene del editor, no del código.** Colores, fuentes, logo, textos
+7. **La marca viene del editor, no del código.** Colores, fuentes, logo, textos
    y contacto salen de `website_settings` y de las páginas; el mismo código sirve
    a otra empresa (multi-tenant). Nada de literales de Viñabike en la tienda
    `[Dueño]` `[Repo: website-editor-contract.md]`.
-7. **Cada consulta filtra por empresa** (`tenant_id`), y lo que un visitante sin
+8. **Cada consulta filtra por empresa** (`tenant_id`), y lo que un visitante sin
    cuenta puede leer está acotado a columnas y funciones públicas
    ([seguridad](seguridad.md)).
-8. **Se demuestra en vivo.** Un cambio de la tienda se cierra con la página real
+9. **Se demuestra en vivo.** Un cambio de la tienda se cierra con la página real
    (escritorio y teléfono), el HTML desplegado (`release.json` con el commit) y,
    si toca SEO, con lo que Google renderiza (Prueba de resultados enriquecidos)
    `[Repo]`.

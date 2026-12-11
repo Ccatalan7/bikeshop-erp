@@ -22,18 +22,17 @@ void main() {
     }
   });
 
-  test('shared slider owns local draft, gesture lease, commit, and cancel', () {
-    final sliderStart = products.indexOf('class _InlineLeaseCommitSlider');
-    final sliderEnd = products.indexOf('/// Product picker dialog');
+  test('the sliders of a block are written as they go, by one owner', () {
+    final fields = File(
+      'lib/modules/website/widgets/editor_panel/shared_field_widgets.dart',
+    ).readAsStringSync();
+    final sliderStart = fields.indexOf('class _NumberSlider');
     expect(sliderStart, greaterThanOrEqualTo(0));
-    expect(sliderEnd, greaterThan(sliderStart));
-    final slider = products.substring(sliderStart, sliderEnd);
+    final slider = fields.substring(sliderStart);
+    expect(products, contains('_NumberSlider('));
 
-    expect(slider, contains('onChangeStart: _start'));
-    expect(slider, contains('onChanged: _change'));
-    expect(slider, contains('onChangeEnd: _commit'));
-    expect(slider, contains('onPointerCancel: (_) => _cancel()'));
-    expect(slider, contains('WebsiteInlineManipulationLease? _lease'));
+    expect(slider, contains('WebsiteTransactionalSlider('));
+    expect(slider, contains('asyncBinding: binding'));
     expect(slider, isNot(contains('updateBlockData')));
   });
 
@@ -46,10 +45,7 @@ void main() {
       'onOpenPicker: () => _showProductPicker(',
     );
     final methodStart = products.indexOf('Future<void> _showProductPicker(');
-    final awaitDialog = products.indexOf(
-      'await showDialog<List<String>>',
-      methodStart,
-    );
+    final awaitDialog = products.indexOf('await pickProducts(', methodStart);
     final commit = products.indexOf(
       'widget.provider.commitInlineMutation(',
       awaitDialog,
@@ -82,12 +78,31 @@ void main() {
     }
   });
 
-  test('Products and Canvas catalog reads are exact and tenant-scoped', () {
+  test('Products and Canvas read the catalog through one exact owner', () {
     for (final source in <String>[products, canvas]) {
-      expect(source, contains('readOwnerIdentity'));
-      expect(source, contains('websiteRemoteAuthorityResolver('));
-      expect(source, contains(".eq('tenant_id', authority.tenantId)"));
+      expect(source, contains('with _ChoosesProducts<'));
+      // Neither reads it on its own: the owner asks for the tenant and for
+      // the document in hand.
+      expect(source, isNot(contains(".from('products')")));
     }
+    final reads = File(
+      'lib/modules/website/widgets/editor_panel/chosen_products.dart',
+    ).readAsStringSync();
+    expect(reads, contains('productsBinding.readOwnerIdentity'));
+    expect(reads, contains('websiteRemoteAuthorityResolver('));
+    expect(reads, contains('tenantId: authority.tenantId'));
+    expect(reads, contains('guard: authority.claimForWrite()'));
+
+    final catalog = File(
+      'lib/modules/website/services/website_editor_catalog.dart',
+    ).readAsStringSync();
+    expect(
+      ".eq('tenant_id', tenantId)".allMatches(catalog),
+      hasLength(".from('".allMatches(catalog).length),
+      reason: 'every read of the catalog is of one shop',
+    );
+    expect(catalog, isNot(contains('.limit(2000)')));
+
     final canvasSelectors = canvas.substring(
       canvas.indexOf('class _CanvasProductSelector'),
     );
@@ -102,16 +117,12 @@ void main() {
     final rootStart = carousel.indexOf(
       'final autoPlayProperties = <WebsiteInlineManipulationProperty>[',
     );
-    final repeaterStart = carousel.indexOf(
-      "title: 'Slides (\${slides.length})'",
-      rootStart,
-    );
     expect(rootStart, greaterThanOrEqualTo(0));
-    expect(repeaterStart, greaterThan(rootStart));
-    final root = carousel.substring(rootStart, repeaterStart);
+    // The rest of the file: the list of slides and the carousel's own groups.
+    final root = carousel.substring(rootStart);
 
     expect(root, contains('_sharedRootBinding('));
-    expect(root, contains('_InlineLeaseCommitSlider('));
+    expect(root, contains('_NumberSlider('));
     expect(
         root, contains("companionKeys: const <String>['transitionDuration']"));
     expect(root, contains("'animationDurationMs': value.toInt()"));

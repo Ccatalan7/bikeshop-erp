@@ -14,7 +14,7 @@ import 'package:vinabike_erp/modules/website/widgets/website_responsive_scalar_b
 void main() {
   const responsiveNumber = WebsiteBlockFieldSchema(
     key: 'overlayOpacity',
-    label: 'Opacidad overlay',
+    label: 'Cuánto se oscurece',
     type: WebsiteBlockFieldType.number,
     responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
   );

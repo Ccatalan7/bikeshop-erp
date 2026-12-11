@@ -11,6 +11,7 @@ import 'checkout_page_css.dart';
 import 'checkout_page_script.dart';
 import 'checkout_records_script.dart';
 import 'mega_menu_view.dart';
+import 'photos_script.dart';
 import 'places_script.dart';
 import 'search_overlay_view.dart';
 import 'storefront_css.dart';
@@ -175,9 +176,10 @@ final Map<String, SharedFile> _files = {
             storefrontRulesCss(lightMenuSurface: light),
             if (menus) headerMenuRulesCss,
             searchOverlayCss,
+            photosCss,
           ].join('\n'),
         ),
-    SharedFile._('store-script', 'js', storefrontScript),
+    SharedFile._('store-script', 'js', '$storefrontScript$photosScript'),
     SharedFile._('search-script', 'js', searchOverlayScript),
     SharedFile._('menu-script', 'js', headerMenuScript),
     SharedFile._('cart-script', 'js', cartPageScript),

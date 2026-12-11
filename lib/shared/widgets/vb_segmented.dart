@@ -436,7 +436,13 @@ class _VbSegment<T> extends StatelessWidget {
 
     // `S-04` tokens: neutral.soft · surface · border. No shadow — `F-05` is
     // explicit that a surface inside a surface does not earn one.
-    final background = selected ? colorScheme.surface : Colors.transparent;
+    // On a dark theme the chosen one is raised from its well, as on a light
+    // one: there the surface is darker than most wells.
+    final background = !selected
+        ? Colors.transparent
+        : colorScheme.brightness == Brightness.dark
+            ? colorScheme.surfaceContainerHighest
+            : colorScheme.surface;
 
     // Built by precedence and never around a missing reason: interpolating a
     // null here is what made a disabled group announce the word "null".

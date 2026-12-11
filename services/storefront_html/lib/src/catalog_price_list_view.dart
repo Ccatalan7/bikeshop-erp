@@ -3,11 +3,13 @@ import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price_list.dart';
+import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
 import 'catalog_page_model.dart';
 import 'site_layout.dart';
-import 'website_blocks_view.dart' show BlockRenderContext;
+import 'website_blocks_view.dart' show BlockRenderContext, websiteButtonLooks;
 
 /// A catalog root laid out as a price list ([WebsiteCatalogLayout.priceList],
 /// `CatalogPriceListView` in Flutter): the hero with its button and the
@@ -74,23 +76,40 @@ const _chevron =
 /// a category by its clean path, `/tienda/…` as public, an anchor kept in the
 /// page, an e-mail or a phone as is); `null` hides it, as Flutter hides a
 /// destination a visitor may not follow.
+///
+/// The section's [own] is worked where it is in the editor's draft, in the
+/// colors and the size a person gave it.
 Component? _action(
   CatalogPageModel page,
   WebsiteActionValue action,
   String classes, {
-  bool whatsappIcon = false,
+  bool own = false,
 }) {
-  final href = BlockRenderContext(
+  final context = BlockRenderContext(
     shell: page.shell,
     theme: WebsiteThemeRoles.resolve(page.shell.setting),
     storeUrl: page.page.storeUrl,
-  ).publicHref(action.href);
+    draft: page.page.showsHidden,
+  );
+  final href = context.publicHref(action.href);
   if (href == null) return null;
   final isWhatsapp = href.contains('wa.me/') || href.contains('whatsapp.com');
-  return a(classes: '$classes ${action.variant.storageValue}', href: href, [
-    if (whatsappIcon && isWhatsapp) RawText(_chat),
-    .text(action.label),
-  ]);
+  return a(
+    classes: '$classes ${action.variant.storageValue}',
+    href: href,
+    attributes: own
+        ? context.editButton(WebsiteButtonFields.button, {
+            WebsiteButtonFields.button.lookKey: action.look?.toStorage(),
+          }, looks: websiteButtonLooks)
+        : const {},
+    [
+      if (own && isWhatsapp) RawText(_chat),
+      if (own)
+        span(attributes: context.buttonLabel, [.text(action.label)])
+      else
+        .text(action.label),
+    ],
+  );
 }
 
 String _slug(String label) => label
@@ -115,7 +134,7 @@ Component _hero(CatalogPageModel page) {
       : null;
   final action = look.heroAction == null
       ? null
-      : _action(page, look.heroAction!, 'pl-btn', whatsappIcon: true);
+      : _action(page, look.heroAction!, 'pl-btn', own: true);
   return section(
     classes: [
       'pl-hero',
@@ -123,8 +142,10 @@ Component _hero(CatalogPageModel page) {
       if (look.heroAlignment == WebsiteCatalogHeroAlignment.center) 'center',
     ].join(' '),
     attributes: {
-      if (page.heroImage.isNotEmpty)
-        'style': '--shade:${look.heroOverlay.toStringAsFixed(2)}',
+      ...page.sized(WebsitePagePart.servicesHero, [
+        if (page.heroImage.isNotEmpty)
+          '--shade:${look.heroOverlay.toStringAsFixed(2)}',
+      ]),
       ...page.pickSection(WebsiteCatalogDraftSection.hero),
     },
     [
@@ -146,10 +167,38 @@ Component _hero(CatalogPageModel page) {
             ],
           ),
           if (look.heroEyebrow.isNotEmpty)
-            p(classes: 'pl-eyebrow', [.text(look.heroEyebrow)]),
-          h1([.text(page.displayTitle)]),
+            p(
+              classes: 'pl-eyebrow',
+              attributes: page.texts.of(
+                WebsitePartText.heroEyebrow,
+                weight: 600,
+                fontSize: 12,
+                lineHeight: 1,
+              ),
+              page.texts.words(WebsitePartText.heroEyebrow, look.heroEyebrow),
+            ),
+          h1(
+            attributes: page.texts.of(
+              WebsitePartText.heroTitle,
+              // (The design's own, past the 400 the family is drawn at.)
+              weight: 400,
+              fontSize: 46,
+              lineHeight: 1,
+              heading: true,
+            ),
+            page.texts.words(WebsitePartText.heroTitle, page.displayTitle),
+          ),
           if (page.intro.isNotEmpty)
-            p(classes: 'pl-intro', [.text(page.intro)]),
+            p(
+              classes: 'pl-intro',
+              attributes: page.texts.of(
+                WebsitePartText.heroDescription,
+                weight: 400,
+                fontSize: 16,
+                lineHeight: 1.5,
+              ),
+              page.texts.words(WebsitePartText.heroDescription, page.intro),
+            ),
         ]),
         if (rating != null || action != null)
           div(classes: 'pl-hero-side', [
@@ -485,15 +534,38 @@ Component _closing(CatalogPageModel page) {
   final look = page.presentation;
   return section(
     classes: 'pl-closing',
-    attributes: page.pickSection(WebsiteCatalogDraftSection.closing),
+    attributes: {
+      ...page.sized(WebsitePagePart.servicesClosing),
+      ...page.pickSection(WebsiteCatalogDraftSection.closing),
+    },
     [
       div(classes: 'pl-in pl-closing-in', [
         div([
-          if (look.closingTitle.isNotEmpty) h2([.text(look.closingTitle)]),
-          if (look.closingText.isNotEmpty) p([.text(look.closingText)]),
+          if (look.closingTitle.isNotEmpty)
+            h2(
+              attributes: page.texts.of(
+                WebsitePartText.closingTitle,
+                // (The design's own, past the 400 the family is drawn at.)
+                weight: 400,
+                fontSize: 58,
+                lineHeight: 1,
+                heading: true,
+              ),
+              page.texts.words(WebsitePartText.closingTitle, look.closingTitle),
+            ),
+          if (look.closingText.isNotEmpty)
+            p(
+              attributes: page.texts.of(
+                WebsitePartText.closingText,
+                weight: 400,
+                fontSize: 18,
+                lineHeight: 1.5,
+              ),
+              page.texts.words(WebsitePartText.closingText, look.closingText),
+            ),
         ]),
         if (look.closingAction case final action?)
-          ?_action(page, action, 'pl-btn', whatsappIcon: true),
+          ?_action(page, action, 'pl-btn', own: true),
       ]),
     ],
   );
@@ -542,7 +614,7 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 .pl-hero{position:relative;overflow:hidden;background:var(--pl-navy);color:#fff}
 .pl-hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pl-hero.photo::before{content:"";position:absolute;inset:0;z-index:1;background:rgb(0 0 0 / var(--shade,.42))}
-.pl-hero-in{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-end;gap:16px 48px;padding-block:28px 32px}
+.pl-hero-in{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-end;gap:16px 48px;padding-block:var(--pl-hy,30px)}
 .pl-hero-text{flex:1 1 auto;min-width:0;max-width:820px}
 .pl-crumbs{margin:0 0 8px;font:400 13px/18px var(--body);color:rgb(255 255 255 / .66)}
 .pl-crumbs a{color:inherit;text-decoration:none}.pl-crumbs a:hover{color:#fff}
@@ -555,11 +627,11 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 .pl-hero.center .pl-hero-side{align-items:center}
 .pl-hero.center .pl-intro{margin-inline:auto}
 .pl-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border:1.5px solid transparent;border-radius:6px;font:700 15px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:center;transition:background-color .2s,border-color .2s,color .2s}
-.pl-btn.filled{background:var(--pl-acc);border-color:var(--pl-acc);color:var(--pl-onacc)}
-.pl-btn.filled:hover{background:color-mix(in srgb,var(--pl-acc) 88%,#000)}
-.pl-btn.outline{border-color:rgb(255 255 255 / .75);color:#fff}
+.pl-btn.filled{background:var(--bk,var(--pl-acc));border-color:var(--bk,var(--pl-acc));color:var(--bt,var(--pl-onacc))}
+.pl-btn.filled:hover{background:color-mix(in srgb,var(--bk,var(--pl-acc)) 88%,#000)}
+.pl-btn.outline{border-color:var(--bt,rgb(255 255 255 / .75));background:var(--bk,transparent);color:var(--bt,#fff)}
 .pl-btn.outline:hover,.pl-btn.text:hover{background:rgb(255 255 255 / .1)}
-.pl-btn.text{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.pl-btn.text{background:var(--bk,transparent);color:var(--bt,#fff);text-decoration:underline;text-underline-offset:4px}
 .pl-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .pl-rating{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font:400 14px/1.3 var(--body);color:rgb(255 255 255 / .74)}
 .pl-rating-n{font:500 24px/1 var(--head);color:#fff;font-variant-numeric:tabular-nums}
@@ -634,8 +706,9 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 .pl-empty{margin:40px 0 0;font:400 17px/1.5 var(--body);color:var(--pl-mute)}
 
 .pl-closing{background:var(--pl-navy);color:#fff}
-.pl-closing-in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:32px;padding-block:88px}
+.pl-closing-in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:32px;padding-block:var(--pl-cy,88px)}
 .pl-closing h2{margin:0;font:500 clamp(36px,4.6vw,58px)/1 var(--head);text-transform:uppercase;text-wrap:balance}
+.pl-closing-in>div:has(>[style*="text-align:"]){flex:1 1 auto}
 .pl-closing p{margin:18px 0 0;max-width:540px;font:400 18px/1.5 var(--body);color:rgb(255 255 255 / .8)}
 
 @media (max-width:1023px){
@@ -649,7 +722,7 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 }
 @media (max-width:599px){
 .pl-in{padding-inline:20px}
-.pl-hero-in{padding-block:22px 26px}
+.pl-hero-in{padding-block:calc(var(--pl-hy,30px)*.8)}
 .pl-intro{font-size:15px}
 .pl-hero-side,.pl-hero.center .pl-hero-side{align-items:stretch}
 .pl-hero.center .pl-rating{justify-content:center}
@@ -684,7 +757,7 @@ String catalogPriceListCss(WebsiteThemeRoles theme) {
 .pl-rows a{min-height:48px;padding:12px 0}
 .pl-name{font-size:16px}
 .pl-price{font-size:18px}
-.pl-closing-in{padding-block:56px}
+.pl-closing-in{padding-block:calc(var(--pl-cy,88px)*.64)}
 }
 ''';
 }

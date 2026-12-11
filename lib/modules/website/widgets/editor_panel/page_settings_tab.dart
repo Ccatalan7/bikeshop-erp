@@ -362,80 +362,26 @@ class _PageSettingsTabState extends State<_PageSettingsTab> {
       );
     }
 
-    final pageName = _currentRoute; // Always use detected route, not DB page
-
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      child: _PanelGroup(
+        // Always the detected route, not the page of the base.
+        title: 'En Google · /$_currentRoute',
+        last: true,
         children: [
-          // Page header
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: websiteEditorAccent(context).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(Icons.article_outlined,
-                    color: websiteEditorAccent(context), size: 18),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'SEO de página',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      '/$pageName',
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5),
-                          fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          _buildField(
+            fieldKey: const Key('website-page-seo-title'),
+            label: 'Título',
+            controller: _metaTitleController,
+          ),
+          const SizedBox(height: 4),
+          _buildField(
+            fieldKey: const Key('website-page-seo-description'),
+            label: 'Descripción',
+            controller: _metaDescriptionController,
+            maxLines: 3,
           ),
           const SizedBox(height: 8),
-          Text(
-            'Los cambios se guardarán al presionar "Guardar" en la barra superior.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.5),
-              fontSize: 11,
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Divider(color: Colors.white12),
-          const SizedBox(height: 16),
-
-          // Meta Title
-          _buildField(
-            label: 'Meta título',
-            controller: _metaTitleController,
-            hint: 'Título para Google',
-            helperText: 'Lo que aparece en las búsquedas de Google',
-          ),
-          const SizedBox(height: 16),
-
-          // Meta Description
-          _buildField(
-            label: 'Meta descripción',
-            controller: _metaDescriptionController,
-            hint: 'Descripción para Google',
-            maxLines: 3,
-            helperText: 'Resumen que aparece bajo el título en Google',
-          ),
-          const SizedBox(height: 24),
-
-          // SEO preview
           _buildSeoPreview(),
         ],
       ),
@@ -443,47 +389,23 @@ class _PageSettingsTabState extends State<_PageSettingsTab> {
   }
 
   Widget _buildField({
+    required Key fieldKey,
     required String label,
     required TextEditingController controller,
-    required String hint,
     int maxLines = 1,
-    String? helperText,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(label,
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            if (helperText != null) ...[
-              const SizedBox(width: 4),
-              Tooltip(
-                message: helperText,
-                child: Icon(Icons.info_outline,
-                    size: 14, color: Colors.white.withValues(alpha: 0.4)),
-              ),
-            ],
-          ],
-        ),
+        _EditorFieldLabel(label: label),
         const SizedBox(height: 6),
         TextField(
+          key: fieldKey,
           controller: controller,
           maxLines: maxLines,
           onChanged: (_) => _stageSeoChanges(),
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
-            filled: true,
-            fillColor: const Color(0xFF2D2D2D),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(6),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          ),
+          style: _PanelLook.value(context),
+          decoration: _PanelLook.input(context),
         ),
       ],
     );
@@ -506,34 +428,26 @@ class _PageSettingsTabState extends State<_PageSettingsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // As Google shows a result, its own colors.
           Text(
-            'Vista previa en Google',
-            style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 10,
-                fontWeight: FontWeight.w500),
+            'vinabike.cl › $_currentRoute',
+            style: const TextStyle(color: Color(0xFF4D5156), fontSize: 12),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             title,
             style: const TextStyle(
               color: Color(0xFF1A0DAB),
               fontSize: 16,
               fontWeight: FontWeight.w500,
-              decoration: TextDecoration.underline,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 2),
-          Text(
-            'vinabike.cl › ...',
-            style: TextStyle(color: Colors.green.shade700, fontSize: 12),
-          ),
           const SizedBox(height: 4),
           Text(
             description,
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+            style: const TextStyle(color: Color(0xFF4D5156), fontSize: 12),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),

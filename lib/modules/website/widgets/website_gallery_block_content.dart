@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_content_scale.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 import 'package:vinabike_public_core/modules/website/models/website_section_content.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_section_palette.dart';
@@ -131,13 +132,20 @@ class WebsiteGalleryBlockContent extends StatelessWidget {
     final gap = phone ? 8.0 : (scope.isDesktop ? 12.0 : 10.0);
     final width = scope.contentWidth;
     final columnWidth = (width - gap * (columns - 1)) / columns;
-    final rowHeight = grid
-        ? columnWidth * 3 / 4
-        : phone
-            ? 150.0
-            : scope.isDesktop
-                ? 230.0
-                : 170.0;
+    // The rows are their design height times the block's own size
+    // (`WebsiteBlockContentScale`), as the storefront's stylesheet draws
+    // them.
+    final rowHeight = WebsiteBlockContentScale.resolve(
+          WebsiteBlockType.gallery,
+          data,
+        ) *
+        (grid
+            ? columnWidth * 3 / 4
+            : phone
+                ? 150.0
+                : scope.isDesktop
+                    ? 230.0
+                    : 170.0);
     final spans = grid
         ? List<WebsiteMosaicSpan>.filled(count, (columns: 1, rows: 1))
         : websiteMosaicSpans(count, phone: phone);

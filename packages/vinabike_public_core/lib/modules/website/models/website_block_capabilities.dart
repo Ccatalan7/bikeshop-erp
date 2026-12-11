@@ -59,7 +59,7 @@ class WebsiteBlockCapabilityProfile {
     required this.saveMode,
     required this.hasExplicitEditableRenderer,
     required this.capabilities,
-    this.heightBehavior = WebsitePageBlockHeightBehavior.minimum,
+    this.heightBehavior = WebsitePageBlockHeightBehavior.intrinsic,
     this.usesSharedContentRendererInEdit = false,
     this.gaps = const <WebsiteEditorGap>{},
   });
@@ -69,6 +69,14 @@ class WebsiteBlockCapabilityProfile {
   final WebsiteBlockSaveMode saveMode;
   final bool hasExplicitEditableRenderer;
   final Set<WebsiteEditorCapability> capabilities;
+
+  /// How a persisted `blockHeight` constrains the block. Only a family
+  /// whose drawing fills a height has one: a photo or a video that covers
+  /// it (hero, carousel, canvas, video: exact) or a band with a ground of
+  /// its own (call to action, partners: a minimum). Every other family is
+  /// as tall as its content (2026-12-10): a minimum there only added empty
+  /// space, which is the padding's job, and the families whose content can
+  /// grow take a size instead (`WebsiteBlockContentScale`).
   final WebsitePageBlockHeightBehavior heightBehavior;
   final bool usesSharedContentRendererInEdit;
   final Set<WebsiteEditorGap> gaps;
@@ -265,6 +273,7 @@ class WebsiteBlockCapabilityRegistry {
       controlMode: WebsiteBlockControlMode.genericSchema,
       saveMode: WebsiteBlockSaveMode.staged,
       hasExplicitEditableRenderer: false,
+      heightBehavior: WebsitePageBlockHeightBehavior.minimum,
       usesSharedContentRendererInEdit: true,
       capabilities: <WebsiteEditorCapability>{
         WebsiteEditorCapability.sidePanelEditing,
@@ -414,6 +423,7 @@ class WebsiteBlockCapabilityRegistry {
       controlMode: WebsiteBlockControlMode.genericSchema,
       saveMode: WebsiteBlockSaveMode.staged,
       hasExplicitEditableRenderer: false,
+      heightBehavior: WebsitePageBlockHeightBehavior.minimum,
       usesSharedContentRendererInEdit: true,
       capabilities: <WebsiteEditorCapability>{
         WebsiteEditorCapability.sidePanelEditing,

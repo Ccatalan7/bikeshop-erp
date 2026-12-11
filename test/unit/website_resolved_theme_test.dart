@@ -196,24 +196,16 @@ void main() {
     expect(themeControl, contains('WebsiteResolvedTheme.resolve('));
     expect(themeControl, contains('editProvider.isInEditorContext'));
     expect(themeControl, contains('getEffectiveThemeSetting(key, saved)'));
+    expect(themeControl, contains('resolved.textColor'));
+    expect(themeControl, contains("'theme_text_color'"));
     expect(
       themeControl,
-      contains('serializeWebsiteEditorColor(resolved.textColor)'),
+      contains('widget.provider.updateThemeSetting(key, value)'),
     );
-    expect(themeControl, contains("label: 'Color de texto'"));
-    expect(
-      themeControl,
-      contains("updateThemeSetting('theme_text_color', val)"),
-    );
-    expect(themeControl, contains('_sectionSpacing = resolved.sectionSpacing'));
-    expect(
-      themeControl,
-      contains('_containerPadding = resolved.containerPadding'),
-    );
+    expect(themeControl, contains('resolved.sectionSpacing'));
+    expect(themeControl, contains('resolved.containerPadding'));
     expect(themeControl, contains("'theme_section_spacing'"));
     expect(themeControl, contains("'theme_container_padding'"));
-    expect(themeControl, contains("'Espaciado base'"));
-    expect(themeControl, contains("'Margen del contenedor'"));
 
     final service = File(
       'lib/modules/website/services/website_service.dart',

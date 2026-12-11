@@ -64,7 +64,9 @@ class WebsiteDestination {
         href: '',
       );
     }
-    if (href.startsWith('http://') || href.startsWith('https://')) {
+    if (href.startsWith('http://') ||
+        href.startsWith('https://') ||
+        _opensAnApp(href)) {
       return WebsiteDestination(
         kind: WebsiteDestinationKind.external,
         href: href,
@@ -147,6 +149,14 @@ class WebsiteDestination {
     );
   }
 
+  /// An e-mail or a phone: the visitor's own app opens it. The public page
+  /// has always linked them so (`publicHref`); the editor read them as a
+  /// page of the store called `/tel:…`.
+  static bool _opensAnApp(String href) {
+    final uri = Uri.tryParse(href);
+    return uri != null && (uri.isScheme('mailto') || uri.isScheme('tel'));
+  }
+
   /// Normalizes authored storefront destinations before they are classified.
   ///
   /// Absolute HTTP(S) URLs remain external by default. Callers that know the
@@ -157,7 +167,7 @@ class WebsiteDestination {
     Iterable<Uri> internalOrigins = const <Uri>[],
   }) {
     var value = rawHref.trim();
-    if (value.isEmpty || value.startsWith('#')) {
+    if (value.isEmpty || value.startsWith('#') || _opensAnApp(value)) {
       return value;
     }
 

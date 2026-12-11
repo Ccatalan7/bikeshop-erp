@@ -11,6 +11,7 @@ import 'package:vinabike_public_core/public_store/theme/header_menu_palette.dart
 
 import 'css_values.dart';
 import 'material_icons.dart';
+import 'photo_sources.dart';
 import 'storefront_shell.dart';
 
 /// The desktop header's menu with children, over the desktop projection
@@ -204,6 +205,10 @@ class _MegaMenu {
                       alt: '',
                       loading: MediaLoading.lazy,
                       attributes: {
+                        // A column of at most 280 px, less its side.
+                        ...photoSources(shell.photoCopies, url, const [
+                          PhotoPlace.pixels(240, height: 180),
+                        ]),
                         'decoding': 'async',
                         'data-branch': _key(branch),
                         if (branch != sections.first) 'hidden': '',
@@ -528,7 +533,7 @@ String headerMenuThemeCss(HeaderMenuPalette c) {
 /// browser keeps (`shared_files.dart`).
 const headerMenuRulesCss = '''
 .menu>ul>li.has-mega{position:static}
-.mega-btn,.drop-btn{display:flex;align-items:center;gap:2px;height:31px;padding:2px 0 0;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--ink);font:500 14px/21px var(--body);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
+.mega-btn,.drop-btn{display:flex;align-items:center;gap:2px;height:calc(var(--hd-tx,14px)*1.5 + 10px);padding:2px 0 0;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--ink);font:500 var(--hd-tx,14px)/1.5 var(--body);letter-spacing:.06em;text-transform:var(--hd-case,uppercase);white-space:nowrap;cursor:pointer}
 .mega-btn::after,.drop-btn::after{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--chevron) center/16px no-repeat;mask:var(--chevron) center/16px no-repeat;transition:transform .2s}
 .mega-btn:hover,.drop-btn:hover{border-bottom-color:color-mix(in srgb,currentColor 35%,transparent)}
 .has-mega.open>.mega-btn,.has-drop.open>.drop-btn{border-bottom-color:currentColor}

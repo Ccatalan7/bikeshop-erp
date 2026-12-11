@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
+import 'package:vinabike_public_core/modules/website/models/website_button_look.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 
 import 'website_html_draft_picks_stub.dart'
@@ -16,15 +17,19 @@ const websiteHtmlDraftHandlerNames = <String>[
   'vbDraftEdit',
   'vbDraftSlide',
   'vbDraftHeight',
+  'vbDraftScale',
   'vbDraftMove',
   'vbDraftButton',
   'vbDraftLayer',
   'vbDraftLayerCommand',
   'vbDraftImage',
   'vbDraftLayerDrag',
+  'vbDraftLayerSet',
   'vbDraftPadding',
   'vbDraftGap',
   'vbDraftWidth',
+  'vbDraftMeasure',
+  'vbDraftVisit',
   'vbDraftScroll',
   'vbDraftItem',
   'vbDraftValue',
@@ -91,6 +96,14 @@ sealed class WebsiteHtmlDraftMessage {
           'layer': at(2),
           'command': at(3),
         },
+      'vbDraftLayerSet' => {
+          'type': 'vb-draft-layer-set',
+          'id': at(0),
+          'slide': at(1),
+          'layer': at(2),
+          'phase': at(3),
+          'values': at(4),
+        },
       'vbDraftButton' => {
           'type': 'vb-draft-button',
           'id': at(0),
@@ -108,6 +121,13 @@ sealed class WebsiteHtmlDraftMessage {
         },
       'vbDraftHeight' => {
           'type': 'vb-draft-height',
+          'id': at(0),
+          'phase': at(1),
+          'value': at(2),
+          'words': at(3),
+        },
+      'vbDraftScale' => {
+          'type': 'vb-draft-scale',
           'id': at(0),
           'phase': at(1),
           'value': at(2),
@@ -131,6 +151,14 @@ sealed class WebsiteHtmlDraftMessage {
           'phase': at(1),
           'value': at(2),
         },
+      'vbDraftMeasure' => {
+          'type': 'vb-draft-measure',
+          'id': at(0),
+          'field': at(1),
+          'phase': at(2),
+          'value': at(3),
+        },
+      'vbDraftVisit' => {'type': 'vb-draft-visit', 'href': at(0)},
       'vbDraftScroll' => {'type': 'vb-draft-scroll', 'y': at(0)},
       'vbDraftItem' => {
           'type': 'vb-draft-item',
@@ -181,6 +209,8 @@ sealed class WebsiteHtmlDraftMessage {
           'commit' => WebsiteHtmlDraftEditStep.commit,
           'cancel' => WebsiteHtmlDraftEditStep.cancel,
           'link' => WebsiteHtmlDraftEditStep.link,
+          'look' => WebsiteHtmlDraftEditStep.look,
+          'set' => WebsiteHtmlDraftEditStep.set,
           _ => null,
         };
         final written = data['text'] is String ? data['text'] as String : null;
@@ -253,7 +283,9 @@ sealed class WebsiteHtmlDraftMessage {
         }
         // A commit carries, in the canvas's units, the layer's new place
         // (x, y), its new size (w, h, and its place too when it is turned:
-        // the corner opposite the grip stays put) or its new turn (rotation,
+        // the corner opposite the grip stays put; with the size and the
+        // spacing of its letters, for a layer of words) or its new turn
+        // (rotation,
         // in degrees), those keys only, each a finite number. A place may
         // be left of or above the canvas when the document lets layers
         // bleed; a size is never empty; a turn is within ±180°.
@@ -272,22 +304,29 @@ sealed class WebsiteHtmlDraftMessage {
                 ['rotation'],
               ],
           };
-          final keys = raw is Map
-              ? shapes
-                  .where(
-                    (shape) =>
-                        raw.length == shape.length &&
-                        shape.every((key) => raw[key] is num),
-                  )
-                  .firstOrNull
-              : null;
-          if (raw is! Map || keys == null) return null;
+          const letters = ['fontSize', 'letterSpacing'];
+          final resizes = mode == WebsiteHtmlDraftLayerDragMode.resize;
+          final matches = raw is Map &&
+              raw.values.every((value) => value is num) &&
+              shapes.any(
+                (shape) =>
+                    shape.every(raw.containsKey) &&
+                    raw.keys.every(
+                      (key) =>
+                          shape.contains(key) ||
+                          (resizes && letters.contains(key)),
+                    ),
+              );
+          if (raw is! Map || !matches) return null;
           values = {
-            for (final key in keys) key: (raw[key] as num).toDouble(),
+            for (final MapEntry(:key, :value) in raw.entries)
+              '$key': (value as num).toDouble(),
           };
           bool fits(String key, double value) => switch (key) {
                 'w' || 'h' => value > 0 && value <= 20000,
                 'rotation' => value >= -180 && value <= 180,
+                'fontSize' => value >= 1 && value <= 1000,
+                'letterSpacing' => value >= -200 && value <= 200,
                 _ => value >= -20000 && value <= 20000,
               };
           if (values.entries.any(
@@ -475,6 +514,10 @@ sealed class WebsiteHtmlDraftMessage {
             value.toInt(),
           _ => null,
         };
+        // None: the one picked is let go.
+        if (id != null && slide != null && data['layer'] == null) {
+          return WebsiteHtmlDraftLayerLeave(id, slide < 0 ? null : slide);
+        }
         if (id == null ||
             slide == null ||
             layer == null ||
@@ -493,6 +536,7 @@ sealed class WebsiteHtmlDraftMessage {
         final command = switch (data['command']) {
           'remove' => WebsiteHtmlDraftLayerCommandKind.remove,
           'duplicate' => WebsiteHtmlDraftLayerCommandKind.duplicate,
+          'photo' => WebsiteHtmlDraftLayerCommandKind.photo,
           _ => null,
         };
         if (place is! WebsiteHtmlDraftLayer || command == null) return null;
@@ -501,6 +545,33 @@ sealed class WebsiteHtmlDraftMessage {
           place.slide,
           place.layer,
           command,
+        );
+      case 'vb-draft-layer-set':
+        final place = WebsiteHtmlDraftMessage.fromPost({
+          'type': 'vb-draft-layer',
+          'id': data['id'],
+          'slide': data['slide'],
+          'layer': data['layer'],
+        });
+        final step = switch (data['phase']) {
+          'begin' => WebsiteHtmlDraftLayerSetStep.begin,
+          'commit' => WebsiteHtmlDraftLayerSetStep.commit,
+          'cancel' => WebsiteHtmlDraftLayerSetStep.cancel,
+          _ => null,
+        };
+        if (place is! WebsiteHtmlDraftLayer || step == null) return null;
+        final values = step == WebsiteHtmlDraftLayerSetStep.commit
+            ? websiteHtmlDraftLayerValues(data['values'])
+            : null;
+        if (step == WebsiteHtmlDraftLayerSetStep.commit && values == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftLayerSet(
+          place.id,
+          place.slide,
+          place.layer,
+          step,
+          values: values,
         );
       case 'vb-draft-button':
         final spec = text('button');
@@ -523,6 +594,8 @@ sealed class WebsiteHtmlDraftMessage {
         final buttonStep = switch (data['phase']) {
           null => null,
           'begin' => WebsiteHtmlDraftButtonStep.begin,
+          'look' => WebsiteHtmlDraftButtonStep.look,
+          'set' => WebsiteHtmlDraftButtonStep.set,
           'pick' => WebsiteHtmlDraftButtonStep.pick,
           'commit' => WebsiteHtmlDraftButtonStep.commit,
           'cancel' => WebsiteHtmlDraftButtonStep.cancel,
@@ -543,7 +616,8 @@ sealed class WebsiteHtmlDraftMessage {
           return raw is String && raw.length <= 2048 ? raw : null;
         }
         WebsiteActionValue? action;
-        if (buttonStep == WebsiteHtmlDraftButtonStep.commit) {
+        if (buttonStep == WebsiteHtmlDraftButtonStep.commit ||
+            buttonStep == WebsiteHtmlDraftButtonStep.set) {
           final label = valueText('label');
           final href = valueText('href');
           final variant = valueText('variant');
@@ -553,6 +627,10 @@ sealed class WebsiteHtmlDraftMessage {
             href: href,
             variant: WebsiteActionVariant.fromStorage(variant),
             size: WebsiteActionSize.fromStorage(valueText('size')),
+            // A page drawn before a button had one does not say it.
+            look: value['look'] is Map
+                ? WebsiteButtonLook.fromStorage(value['look'])
+                : null,
           );
         }
         return WebsiteHtmlDraftButton(
@@ -601,7 +679,28 @@ sealed class WebsiteHtmlDraftMessage {
         if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
           return null;
         }
-        return WebsiteHtmlDraftHeight(id, step, value);
+        // How large its words are at that height, for a block whose words
+        // grow with it; a page drawn before they did does not say it.
+        final words = switch (data['words']) {
+          final num words when words.isFinite && words > 0 && words <= 10 =>
+            words.toDouble(),
+          _ => null,
+        };
+        return WebsiteHtmlDraftHeight(id, step, value, words);
+      case 'vb-draft-scale':
+        final step = _dragStep(data['phase']);
+        // The content's size, times its design's: the binding keeps it
+        // inside the family's limits.
+        final value = switch (data['value']) {
+          final num value when value.isFinite && value > 0 && value <= 10 =>
+            value.toDouble(),
+          _ => null,
+        };
+        if (id == null || step == null) return null;
+        if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftScale(id, step, value);
       case 'vb-draft-padding':
         final step = _dragStep(data['phase']);
         final side = switch (data['side']) {
@@ -648,6 +747,26 @@ sealed class WebsiteHtmlDraftMessage {
           return null;
         }
         return WebsiteHtmlDraftWidth(id, step, value);
+      case 'vb-draft-measure':
+        final step = _dragStep(data['phase']);
+        final field = text('field');
+        // A size of the block's design: the binding keeps it inside its
+        // field's range.
+        final value = switch (data['value']) {
+          final num value when value.isFinite && value.abs() <= 100000 =>
+            value.toDouble(),
+          _ => null,
+        };
+        if (id == null || field == null || step == null) return null;
+        if (step == WebsiteHtmlDraftHeightStep.commit && value == null) {
+          return null;
+        }
+        return WebsiteHtmlDraftMeasure(id, field, step, value);
+      case 'vb-draft-visit':
+        final href = text('href');
+        return href == null || href.length > 2048
+            ? null
+            : WebsiteHtmlDraftVisit(href);
       case 'vb-draft-scroll':
         return switch (data['y']) {
           final num y when y.isFinite && y >= 0 && y <= 1000000 =>
@@ -850,9 +969,99 @@ final class WebsiteHtmlDraftLayer extends WebsiteHtmlDraftMessage {
   final String layer;
 }
 
+/// The picked canvas layer let go («Listo» on its toolbar, a click on what
+/// is behind it): the block stays picked.
+final class WebsiteHtmlDraftLayerLeave extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftLayerLeave(this.id, this.slide);
+
+  final String id;
+  final int? slide;
+}
+
+enum WebsiteHtmlDraftLayerSetStep { begin, commit, cancel }
+
+/// What the operator changes of the picked canvas layer in the page itself
+/// (owner, 2026-12-10: a text of a composed slide gets the toolbar and the
+/// writing every other text has): its words starting to be written
+/// ([WebsiteHtmlDraftLayerSetStep.begin], for the page not to be drawn
+/// under them), [values] to write as one step, or the words left as they
+/// were.
+final class WebsiteHtmlDraftLayerSet extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftLayerSet(
+    this.id,
+    this.slide,
+    this.layer,
+    this.step, {
+    this.values,
+  });
+
+  final String id;
+  final int? slide;
+  final String layer;
+  final WebsiteHtmlDraftLayerSetStep step;
+  final Map<String, Object>? values;
+}
+
+/// The properties of a canvas layer a page may set, as it sent them
+/// ([raw]): each of the kind the layer keeps it in; `null` if any is not
+/// one, or there is none.
+Map<String, Object>? websiteHtmlDraftLayerValues(Object? raw) {
+  if (raw is! Map || raw.isEmpty || raw.length > 24) return null;
+  bool within(Object? value, double low, double high) =>
+      value is num && value.isFinite && value >= low && value <= high;
+  final color = RegExp(r'^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$');
+  final values = <String, Object>{};
+  for (final MapEntry(:key, :value) in raw.entries) {
+    final fits = switch (key) {
+      'text' => value is String && value.length <= 4000,
+      'label' =>
+        value is String && value.trim().isNotEmpty && value.length <= 200,
+      'fontSize' => within(value, 1, 1000),
+      'letterSpacing' => within(value, -200, 200),
+      'lineHeight' => within(value, .5, 4),
+      'radius' => within(value, 0, 1000),
+      'fontWeight' => const {'w400', 'w500', 'w600', 'w700'}.contains(value),
+      'fontStyle' => const {'normal', 'italic'}.contains(value),
+      'decoration' => const {'none', 'underline'}.contains(value),
+      'fontRole' => const {'heading', 'body'}.contains(value),
+      'align' => const {'left', 'center', 'right'}.contains(value),
+      'fit' => const {'cover', 'contain'}.contains(value),
+      'uppercase' || 'underline' => value is bool,
+      'color' ||
+      'bgColor' ||
+      'fgColor' ||
+      'fillColor' =>
+        value is String && color.hasMatch(value),
+      'x' || 'y' => within(value, -20000, 20000),
+      'w' || 'h' => within(value, 1, 20000),
+      _ => false,
+    };
+    if (!fits || key is! String || value is! Object) return null;
+    values[key] = value;
+  }
+  return values;
+}
+
+/// What of a layer of each kind a page may set
+/// ([websiteHtmlDraftLayerValues]).
+const websiteHtmlDraftLayerKeys = <String, Set<String>>{
+  'text': {
+    'text', 'fontSize', 'letterSpacing', 'lineHeight', 'fontWeight', //
+    'fontStyle', 'decoration', 'fontRole', 'align', 'uppercase', 'color',
+    'x', 'y', 'w', 'h',
+  },
+  'button': {
+    'label', 'fontSize', 'letterSpacing', 'fontWeight', 'underline', //
+    'uppercase', 'bgColor', 'fgColor', 'radius', 'x', 'y', 'w', 'h',
+  },
+  'shape': {'fillColor', 'radius', 'x', 'y', 'w', 'h'},
+  'image': {'fit', 'radius', 'x', 'y', 'w', 'h'},
+};
+
 /// What a key does to the picked canvas layer, as on the canvas: Delete
-/// removes it, ⌘D (Ctrl+D) duplicates it.
-enum WebsiteHtmlDraftLayerCommandKind { remove, duplicate }
+/// removes it, ⌘D (Ctrl+D) duplicates it; or its toolbar: another photo for
+/// one that is a photo.
+enum WebsiteHtmlDraftLayerCommandKind { remove, duplicate, photo }
 
 /// A key pressed in the page on the picked canvas layer of block [id] (of
 /// carousel slide [slide], or the canvas block's own for `null`), for the
@@ -927,7 +1136,8 @@ final class WebsiteHtmlDraftButton extends WebsiteHtmlDraftMessage {
   /// The page's token for this button's session.
   final String? token;
 
-  /// What to write ([WebsiteHtmlDraftButtonStep.commit]).
+  /// What to write ([WebsiteHtmlDraftButtonStep.commit] and
+  /// [WebsiteHtmlDraftButtonStep.set]).
   final WebsiteActionValue? action;
 
   /// The destination it has now, for the picker
@@ -937,7 +1147,19 @@ final class WebsiteHtmlDraftButton extends WebsiteHtmlDraftMessage {
 
 /// The steps of a button written where it is: starting it, choosing its
 /// destination in the editor's picker, writing it, leaving it as it was.
-enum WebsiteHtmlDraftButtonStep { begin, pick, commit, cancel, unknown }
+///
+/// A button that is only picked (its frame and its toolbar over it) is
+/// looked at (`look`: what it holds) and what its toolbar changes is
+/// written as it changes (`set`), without holding the page.
+enum WebsiteHtmlDraftButtonStep {
+  begin,
+  look,
+  set,
+  pick,
+  commit,
+  cancel,
+  unknown
+}
 
 /// A carousel of the page turned to slide [index] with its arrows or dots.
 final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
@@ -949,7 +1171,11 @@ final class WebsiteHtmlDraftSlide extends WebsiteHtmlDraftMessage {
 
 /// The steps of a text written where it is: starting it, writing it,
 /// leaving it as it was, and choosing its link in the editor's picker.
-enum WebsiteHtmlDraftEditStep { begin, commit, cancel, link }
+///
+/// A text that is only picked (its frame and its toolbar over it) is
+/// looked at (`look`: what it holds) and what its toolbar changes is
+/// written as it changes (`set`), without holding the page.
+enum WebsiteHtmlDraftEditStep { begin, commit, cancel, link, look, set }
 
 /// The steps of a drag of the page's handles (a block's height, a side of
 /// its padding, the space after it): starting it, done with a value,
@@ -1001,6 +1227,26 @@ final class WebsiteHtmlDraftWidth extends WebsiteHtmlDraftMessage {
   final double? value;
 }
 
+/// The operator dragging one of the sizes of a block's design in the page
+/// (`WebsiteBlockMeasure`): its [field], done at [value], as the panel's
+/// control of the same field writes it.
+final class WebsiteHtmlDraftMeasure extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftMeasure(this.id, this.field, this.step, [this.value]);
+
+  final String id;
+  final String field;
+  final WebsiteHtmlDraftHeightStep step;
+  final double? value;
+}
+
+/// A link followed in «Ver como cliente»: where the visitor's browser would
+/// go from the page on screen ([href], absolute).
+final class WebsiteHtmlDraftVisit extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftVisit(this.href);
+
+  final String href;
+}
+
 /// Where the page is scrolled to ([y] CSS px), told on the ERP on the web,
 /// where the editor cannot read a frame of another origin: the next
 /// drawing of the same page opens there (R-51).
@@ -1025,7 +1271,21 @@ final class WebsiteHtmlDraftMove extends WebsiteHtmlDraftMessage {
 /// at [value] CSS px (the canvas's logical px), leaving it, or asking for
 /// the content's own height back.
 final class WebsiteHtmlDraftHeight extends WebsiteHtmlDraftMessage {
-  const WebsiteHtmlDraftHeight(this.id, this.step, [this.value]);
+  const WebsiteHtmlDraftHeight(this.id, this.step, [this.value, this.words]);
+
+  final String id;
+  final WebsiteHtmlDraftHeightStep step;
+  final double? value;
+
+  /// The size of the words on a block whose words grow with its height.
+  final double? words;
+}
+
+/// The operator dragging the edge of a block whose content has a size of
+/// its own (logos, tiles, photos, the map): starting, done at [value] times
+/// its design's size, leaving it, or asking for the design's size back.
+final class WebsiteHtmlDraftScale extends WebsiteHtmlDraftMessage {
+  const WebsiteHtmlDraftScale(this.id, this.step, [this.value]);
 
   final String id;
   final WebsiteHtmlDraftHeightStep step;
@@ -1135,3 +1395,67 @@ bool websiteHtmlDraftTell(String nonce, String call, List<Object?> arguments) =>
 /// is drawn under Flutter's own layers and nothing is needed.
 void websiteHtmlDraftFramePointer(String frameId, {required bool takes}) =>
     websiteHtmlDraftFramePointerImpl(frameId, takes: takes);
+
+/// Where what is dragged from «Agregar» would land on the page of the
+/// «Vista HTML», as the page answers it (`vbDraftDrop`): the pointer is the
+/// editor's, so it is the editor that asks.
+sealed class WebsiteHtmlDraftLanding {
+  const WebsiteHtmlDraftLanding();
+
+  /// The page's [answer]; `null` where nothing lands, or for anything else.
+  static WebsiteHtmlDraftLanding? parse(Object? answer) {
+    if (answer is! String || answer.isEmpty || answer.length > 400) return null;
+    final Object? said;
+    try {
+      said = jsonDecode(answer);
+    } on FormatException {
+      return null;
+    }
+    if (said is! Map) return null;
+    switch (said['seam']) {
+      case [final String anchor, final String side]
+          when anchor.isNotEmpty && (side == 'before' || side == 'after'):
+        return WebsiteHtmlDraftSeam(anchor, after: side == 'after');
+    }
+    switch (said['layer']) {
+      case [final String id, final Object? slide, final num x, final num y]
+          when id.isNotEmpty &&
+              (slide == null || slide is int && slide >= 0) &&
+              x.isFinite &&
+              y.isFinite:
+        return WebsiteHtmlDraftPoint(
+          id,
+          slide as int?,
+          x.toDouble(),
+          y.toDouble(),
+        );
+    }
+    return null;
+  }
+}
+
+/// Before or after the section [anchor] of the page.
+final class WebsiteHtmlDraftSeam extends WebsiteHtmlDraftLanding {
+  const WebsiteHtmlDraftSeam(this.anchor, {required this.after});
+
+  final String anchor;
+  final bool after;
+
+  /// Its place among the page's sections, whose ids are [ids] in order; the
+  /// end for one that is no longer there.
+  int indexIn(List<String> ids) {
+    final at = ids.indexOf(anchor);
+    return at < 0 ? ids.length : (after ? at + 1 : at);
+  }
+}
+
+/// A point of the composition of block [id] (of its slide [slide], or a free
+/// design's own for `null`), in the units it is designed in.
+final class WebsiteHtmlDraftPoint extends WebsiteHtmlDraftLanding {
+  const WebsiteHtmlDraftPoint(this.id, this.slide, this.x, this.y);
+
+  final String id;
+  final int? slide;
+  final double x;
+  final double y;
+}

@@ -58,14 +58,17 @@ class WebsitePartnersStripContent extends StatelessWidget {
     final surface = websiteSectionColor(tones.deeper);
     final ink = websiteSectionColor(WebsiteRgba.readableOn(tones.deeper));
     final label = websiteSectionText(data, const ['title']);
-    final names = <(int, String)>[];
+    final names = <(int, String, Object?)>[];
     final raw = data['items'];
     if (raw is List) {
       for (final (index, item) in raw.indexed) {
         final name = item is Map
             ? (item['label'] ?? item['text'] ?? '').toString()
             : item?.toString() ?? '';
-        if (name.trim().isNotEmpty) names.add((index, name));
+        if (name.trim().isNotEmpty) {
+          names
+              .add((index, name, item is Map ? item['labelFormatting'] : null));
+        }
       }
     }
     final image = websiteSectionText(data, const ['imageUrl']).trim();
@@ -108,7 +111,7 @@ class WebsitePartnersStripContent extends StatelessWidget {
                 key: labelKey,
               );
         final nameWidgets = [
-          for (final (index, name) in names)
+          for (final (index, name, letters) in names)
             websiteSectionSlot(
               context,
               presenters,
@@ -124,6 +127,8 @@ class WebsitePartnersStripContent extends StatelessWidget {
                   letterSpacing: (phone ? 19 : 24) * 0.06,
                   color: ink.withValues(alpha: 0.86),
                 ),
+                formatting: websiteSectionFormatting(letters),
+                formattingKeys: const <String>['labelFormatting'],
                 placeholder: 'Marca',
                 displayTransform: (value) => value.trim().toUpperCase(),
                 repeaterTarget: WebsiteInlineRepeaterTarget(

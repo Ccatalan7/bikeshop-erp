@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/vb_notice.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/responsive_breakpoints.dart';
 import '../models/website_editor_capability.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../services/website_editor_draft_controller.dart';
 import '../services/website_editor_draft_store.dart';
+import 'website_editor_host_theme.dart';
 
 /// Binds the durable page-draft controller to the active Website editor
 /// document and exposes the only explicit restore/discard decision surface.
@@ -207,18 +209,19 @@ class _WebsiteEditorDraftRecoveryHostState
 
   @override
   Widget build(BuildContext context) {
-    final error = _error;
-    if (error != null) {
-      return VbNotice(
+    if (_error != null) {
+      return _DraftRecoveryNotice(
         key: const ValueKey('website-draft-recovery-error'),
-        title: 'No pudimos revisar el borrador local',
-        body: 'Tu contenido actual sigue intacto. Vuelve a intentarlo antes de '
-            'cerrar el editor.',
-        tone: VbNoticeTone.danger,
-        action: _DraftRecoveryAction(
-          label: 'Reintentar',
-          onPressed: _busy ? null : _retryRecoveryRead,
-        ),
+        label: 'Borrador local sin revisar',
+        detail: 'Lo que está en pantalla sigue intacto.',
+        severe: true,
+        busy: _busy,
+        actions: [
+          _DraftRecoveryAction(
+            label: 'Reintentar',
+            onPressed: _retryRecoveryRead,
+          ),
+        ],
       );
     }
 
@@ -228,39 +231,45 @@ class _WebsiteEditorDraftRecoveryHostState
     }
     final stale =
         recovery.disposition == WebsiteEditorDraftReadDisposition.staleBase;
-    return VbNotice(
+    final since = recovery.snapshot?.updatedAt.toLocal();
+    return _DraftRecoveryNotice(
       key: ValueKey(
         stale ? 'website-draft-stale-notice' : 'website-draft-restore-notice',
       ),
-      title: stale
-          ? 'El sitio cambió desde este borrador'
-          : 'Hay un borrador local sin guardar',
-      body: stale
-          ? 'Por seguridad no se mezcló con la versión actual. Descártalo para '
-              'seguir trabajando sobre el contenido más reciente.'
-          : 'Puedes restaurarlo con su viewport, selección e historial, o '
-              'descartarlo y continuar con la versión cargada.',
-      tone: stale ? VbNoticeTone.warning : VbNoticeTone.info,
-      action: _busy
-          ? const SizedBox.square(
-              dimension: 48,
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!stale)
-                  _DraftRecoveryAction(
-                    label: 'Restaurar',
-                    onPressed: _restore,
-                  ),
-                _DraftRecoveryAction(
-                  label: 'Descartar',
-                  onPressed: _discard,
-                ),
-              ],
-            ),
+      label: stale
+          ? 'Borrador anterior al sitio actual'
+          : since == null
+              ? 'Borrador sin guardar'
+              : 'Borrador sin guardar · ${_when(since, DateTime.now())}',
+      detail: stale
+          ? 'El sitio cambió desde este borrador.'
+          : 'Cambios que no se alcanzaron a guardar.',
+      busy: _busy,
+      actions: [
+        if (!stale)
+          _DraftRecoveryAction(
+            label: 'Restaurar',
+            primary: true,
+            onPressed: _restore,
+          ),
+        _DraftRecoveryAction(label: 'Descartar', onPressed: _discard),
+      ],
     );
+  }
+
+  /// When it was left: the hour on the same day, the day before that.
+  static String _when(DateTime since, DateTime now) {
+    final sameDay = since.year == now.year &&
+        since.month == now.month &&
+        since.day == now.day;
+    if (sameDay) {
+      return '${since.hour}:${since.minute.toString().padLeft(2, '0')}';
+    }
+    const months = [
+      'ene', 'feb', 'mar', 'abr', 'may', 'jun', //
+      'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+    ];
+    return '${since.day} ${months[since.month - 1]}';
   }
 
   @override
@@ -286,21 +295,141 @@ class _WebsiteEditorDraftRecoveryHostState
   }
 }
 
+/// The draft left behind, in one line: what it is and what to do with it
+/// (owner, 2026-12-10: the old notice was «más invasiva que la chucha»).
+class _DraftRecoveryNotice extends StatelessWidget {
+  const _DraftRecoveryNotice({
+    super.key,
+    required this.label,
+    required this.detail,
+    required this.actions,
+    required this.busy,
+    this.severe = false,
+  });
+
+  final String label;
+
+  /// The rest of it, for the pointer and a screen reader.
+  final String detail;
+  final List<Widget> actions;
+  final bool busy;
+  final bool severe;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = WebsiteEditorInspectorTheme.resolveFrom(context);
+    final scheme = theme.colorScheme;
+    final roles = theme.extension<VinabikeThemeRoles>()!;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
+      child: Theme(
+        data: theme,
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: scheme.outline),
+              boxShadow: [
+                BoxShadow(
+                  color: roles.shadow,
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color:
+                            severe ? roles.danger.accent : roles.warning.accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Tooltip(
+                        message: detail,
+                        child: Text(
+                          label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontSize: 13,
+                            letterSpacing: 0,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (busy)
+                      const SizedBox.square(
+                        dimension: 32,
+                        child: Center(
+                          child: SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    else
+                      ...actions,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DraftRecoveryAction extends StatelessWidget {
   const _DraftRecoveryAction({
     required this.label,
     required this.onPressed,
+    this.primary = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // A pointer needs 32; a finger, 48.
+    final height =
+        MediaQuery.sizeOf(context).width < ResponsiveBreakpoints.desktopMin
+            ? 48.0
+            : 32.0;
     return TextButton(
       style: TextButton.styleFrom(
-        minimumSize: const Size(88, 48),
+        minimumSize: Size(0, height),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: primary ? scheme.primary : scheme.onSurfaceVariant,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: theme.textTheme.labelLarge?.copyWith(
+          fontSize: 13,
+          letterSpacing: 0,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       onPressed: onPressed,
       child: Text(label),

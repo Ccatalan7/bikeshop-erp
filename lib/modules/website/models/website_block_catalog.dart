@@ -105,11 +105,10 @@ class WebsiteBlockCatalogEntry {
 ///
 /// Design source: `Website Builder Responsive Authoring` t11 frame **11a**.
 ///
-/// Before this owner the same list was built three times — the editor panel's
-/// insert tab, [AddBlockDialog] and (in this round) the phone sheet — each with
-/// its own filter, its own idea of which families exist and its own silent
-/// exclusion of the footer. Three lists are three chances for a registered
-/// family to disappear from one surface only.
+/// Before this owner each surface (the panel's tab, a dialog and the phone's
+/// sheet) built the list on its own, with its own filter, its own idea of
+/// which families exist and its own silent exclusion of the footer: a
+/// registered family could disappear from one of them only.
 ///
 /// Canvas *elements* are deliberately NOT here. They are not page blocks: they
 /// are placed inside a selected Canvas block and follow a different command.
@@ -121,13 +120,13 @@ abstract final class WebsiteBlockCatalog {
   /// desktop tab group the same way. Unknown categories are appended in
   /// registry order rather than dropped.
   static const List<String> categoryOrder = <String>[
-    'Estructura',
-    'Elementos',
+    'Portadas',
     'Contenido',
-    'Media',
-    'Social',
-    'Conversión',
-    'Especial',
+    'Texto y botones',
+    'Fotos y videos',
+    'Clientes y equipo',
+    'Contacto y venta',
+    'Todo el sitio',
   ];
 
   /// Families the page may contain at most once.

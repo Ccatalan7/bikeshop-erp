@@ -91,8 +91,8 @@ class ResponsiveMediaField extends StatefulWidget {
   @visibleForTesting
   static const Key thumbnailKey = Key('responsive-media-thumbnail');
 
-  /// t10 frame 10a · the compact media row thumbnail.
-  static const double thumbnailSize = 48;
+  /// The photo in the field's row.
+  static const double thumbnailSize = 56;
 
   @override
   State<ResponsiveMediaField> createState() => _ResponsiveMediaFieldState();
@@ -250,112 +250,65 @@ class _MediaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = url.isNotEmpty;
-    final labelStyle = (theme.textTheme.labelMedium ?? const TextStyle())
-        .copyWith(fontSize: 11, fontWeight: FontWeight.w500);
-
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        // `F-05`: a surface inside a surface earns surfaceSunken or a hairline,
-        // never a shadow.
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: roles.neutral.border),
-      ),
-      // The row must survive a NESTED width: inside a repeater's indented
-      // section at 390 it receives roughly 250 px, and a fixed single line
-      // overflowed there. `Wrap` keeps the same one-line composition whenever
-      // it fits and moves the actions to a second line when it does not — no
-      // new value, no truncated label, no hidden action. The identity is
-      // capped at the full row width so a long file name ellipsizes instead of
-      // pushing the actions out.
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final identity = ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  key: ResponsiveMediaField.thumbnailKey,
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    width: ResponsiveMediaField.thumbnailSize,
-                    height: ResponsiveMediaField.thumbnailSize,
-                    child: hasImage
-                        ? Image.network(
-                            url,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => ColoredBox(
-                              color: roles.neutral.container,
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                size: 18,
-                                color: roles.neutral.onContainer,
-                              ),
-                            ),
-                          )
-                        : ColoredBox(
-                            color: roles.neutral.container,
-                            child: Icon(
-                              Icons.image_outlined,
-                              size: 18,
-                              color: roles.neutral.onContainer,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    hasImage ? _fileNameOf(url) : 'Sin imagen',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        labelStyle.copyWith(color: theme.colorScheme.onSurface),
-                  ),
-                ),
-              ],
-            ),
-          );
-
-          return Wrap(
-            // The gap the row already used between identity and actions.
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              identity,
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _RowAction(
-                    key: ResponsiveMediaField.replaceActionKey,
-                    label: hasImage ? 'Cambiar' : 'Elegir',
-                    density: density,
-                    onPressed: onReplace,
-                  ),
-                  if (showReframe)
-                    _RowAction(
-                      key: ResponsiveMediaField.reframeActionKey,
-                      label: 'Reencuadrar',
-                      density: density,
-                      selected: reframing,
-                      onPressed: onToggleReframe,
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
+    final empty = ColoredBox(
+      color: theme.colorScheme.onSurface.withValues(alpha: .06),
+      child: Icon(
+        hasImage ? Icons.broken_image_outlined : Icons.image_outlined,
+        size: 18,
+        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
-  }
-
-  static String _fileNameOf(String url) {
-    final path = Uri.tryParse(url)?.pathSegments;
-    if (path == null || path.isEmpty) return url;
-    return path.last.isEmpty ? url : path.last;
+    // Nested in a repeater's item of a phone it has some 250 px: where they
+    // do not fit beside the photo, what it can do goes under it.
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          label: hasImage ? 'Imagen elegida' : 'Sin imagen',
+          image: true,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ResponsiveMediaField.thumbnailKey,
+              onTap: onReplace,
+              child: SizedBox.square(
+                dimension: ResponsiveMediaField.thumbnailSize,
+                child: hasImage
+                    ? Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => empty,
+                      )
+                    : empty,
+              ),
+            ),
+          ),
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _RowAction(
+              key: ResponsiveMediaField.replaceActionKey,
+              label: hasImage ? 'Cambiar' : 'Elegir',
+              density: density,
+              onPressed: onReplace,
+            ),
+            if (showReframe)
+              _RowAction(
+                key: ResponsiveMediaField.reframeActionKey,
+                label: 'Reencuadrar',
+                density: density,
+                selected: reframing,
+                onPressed: onToggleReframe,
+              ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -386,7 +339,7 @@ class _RowAction extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           // Selection is legible without colour.
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         ),

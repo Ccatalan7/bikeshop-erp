@@ -82,70 +82,9 @@ abstract final class WebsiteEditorChromeGeometry {
   /// state that the bar reserves the band instead of painting into it.
   static const double publishedPhoneSafeAreaTop = 44;
 
-  /// Width the dense command bar needs before it may spread out.
-  ///
-  /// Derived, not chosen — the same way [paneMinimumEditorWidth] is. The bar
-  /// carries two clusters that cannot be compressed: the three authorities
-  /// (`S-04` viewport, write scope and the mode button) and the workspace
-  /// navigation strip. The strip is a second `O-04`-class cluster standing
-  /// beside the pane threshold, so the bar can only afford it at
-  /// `paneMinimumEditorWidth + inspectorWidth`.
-  ///
-  /// Below it the bar keeps every capability but stops spreading: navigation
-  /// collapses into its `O-01` menu and the secondary actions move to the
-  /// action drawer the compact composition already owns. Above it they come
-  /// back inline. Nothing is hidden at any width — only re-housed.
-  static const double denseBarInlineExtrasMinimumWidth =
-      paneMinimumEditorWidth + inspectorWidth;
-
-  /// Whether the dense bar may keep its secondary actions inline.
-  ///
-  /// Only where the workspace strip is inline too. The secondary actions have
-  /// exactly one other home — the action drawer — and that drawer is mounted
-  /// precisely when the navigation collapsed. Letting the extras go inline
-  /// while the navigation stayed collapsed would remove the drawer and, with
-  /// it, every capability the collapsed `O-01` menu does not carry: `O-01`
-  /// holds at most 7 items, so the menu is a shortlist of destinations, never
-  /// the whole editor.
-  /// From this width the write-scope base says «Escritorio es la base» beside
-  /// its «Común» badge; below it the sentence is its tooltip and semantics.
-  static const double denseBarScopeReasonMinWidth = 1240;
-
-  /// From this width the dense bar also says «Cambios sin guardar» in words;
-  /// at every width the mark on «Guardar» and its announcement say so.
-  static const double denseBarUnsavedLabelMinWidth = 1500;
-
-  /// From this width the «Vista HTML» switch sits in the dense bar; below it,
-  /// in the actions sheet («Vista»). Measured, not chosen: a sweep of the bar
-  /// with unsaved changes every 10 px from 1240 (2026-10-07) fits the switch
-  /// (48 + 8) everywhere from 1540 on; below, the bar's own steps (the
-  /// sections rail at 1360, the unsaved words at 1500) leave it short.
-  static const double denseBarHtmlToggleMinWidth = 1540;
-
-  static bool usesInlineBarExtras({
-    required double editorWidth,
-    required bool showsCanvasAuthorities,
-  }) {
-    return usesInlineWorkspaceNavigation(
-          editorWidth: editorWidth,
-          showsCanvasAuthorities: showsCanvasAuthorities,
-        ) &&
-        editorWidth >= denseBarInlineExtrasMinimumWidth;
-  }
-
-  /// Whether the dense bar may keep the workspace destinations inline.
-  ///
-  /// Only when it has the width AND is not also hosting the canvas
-  /// authorities: measured against the shipped typeface, the strip and those
-  /// three controls do not fit together at any width this product runs at, so
-  /// offering the inline strip there would be offering an overflow.
-  static bool usesInlineWorkspaceNavigation({
-    required double editorWidth,
-    required bool showsCanvasAuthorities,
-  }) {
-    if (showsCanvasAuthorities) return false;
-    return editorWidth >= denseBarInlineExtrasMinimumWidth;
-  }
+  /// From this width the bar says its devices and «Ver como cliente» in
+  /// words; below it, by their icons, named by tooltip and semantics.
+  static const double denseBarWordsMinWidth = 1240;
 
   /// t10 frames 10b/10e · framed device preview widths.
   static const double mobileFrameWidth = 390;

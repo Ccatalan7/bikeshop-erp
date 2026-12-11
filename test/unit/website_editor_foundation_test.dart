@@ -34,6 +34,48 @@ void main() {
     );
   });
 
+  test('a block chosen anew is the block, not the layer it had in hand', () {
+    final provider = WebsiteEditModeProvider();
+    provider.enterEditMode(
+      [
+        {
+          'id': 'carousel-1',
+          'block_type': 'carousel',
+          'block_data': {
+            'slides': [
+              {
+                'elements': [
+                  {'id': 'price', 'type': 'text', 'text': 'Desde'},
+                  {'id': 'photo', 'type': 'image', 'imageUrl': 'photo.png'},
+                ],
+              },
+            ],
+          },
+        },
+        {'id': 'about-1', 'block_type': 'about', 'block_data': const {}},
+      ],
+      const {},
+    );
+    void holdPrice() => provider.selectCanvasElement('carousel-1', 'price',
+        slideIndex: 0, slideCount: 1);
+
+    holdPrice();
+    provider.selectBlock('about-1');
+    // Its photo is pressed: the block first, and then the photo. The price
+    // it had in hand would have taken the photo's place.
+    provider.selectBlock('carousel-1');
+    expect(provider.selectedCanvasLayerTarget, isNull);
+
+    holdPrice();
+    provider.selectBlockFromOutline('carousel-1');
+    expect(provider.selectedCanvasLayerTarget, isNull);
+
+    // Pressed again where it is, it keeps what is in hand.
+    holdPrice();
+    provider.selectBlock('carousel-1');
+    expect(provider.selectedCanvasLayerTarget?.layerId, 'price');
+  });
+
   test('Canvas click-add keeps the new layer and selects it transiently', () {
     final provider = WebsiteEditModeProvider();
     provider.enterEditMode(

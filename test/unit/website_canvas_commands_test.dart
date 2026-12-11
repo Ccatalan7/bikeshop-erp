@@ -1100,6 +1100,37 @@ void main() {
       }
     });
 
+    test('a layer dropped on the canvas is centered where it was let go', () {
+      for (final nested in <bool>[false, true]) {
+        final probe = _Probe(<Map<String, dynamic>>[
+          nested ? _carouselBlock(_document()) : _canvasBlock(_document()),
+        ]);
+        addTearDown(probe.dispose);
+        final blockId = probe.provider.blocks.first['id'] as String;
+        Map<String, dynamic> drop(Offset center) {
+          expect(
+            probe.provider.addCanvasElementToCanvasBlock(
+              blockId,
+              'button',
+              slideIndex: nested ? 0 : null,
+              center: center,
+            ),
+            isTrue,
+          );
+          final elements =
+              _read(probe.provider, nested: nested)['elements'] as List;
+          return Map<String, dynamic>.from(elements.last as Map);
+        }
+
+        final button = drop(const Offset(600, 300));
+        expect(button['x'], 600 - (button['w'] as num) / 2);
+        expect(button['y'], 300 - (button['h'] as num) / 2);
+        // At the corner it stays whole inside.
+        final corner = drop(const Offset(4, 4));
+        expect((corner['x'], corner['y']), (0, 0));
+      }
+    });
+
     test('"Agregar capa" on a wrong target leaves no trace', () {
       final probe = _Probe(<Map<String, dynamic>>[
         _foreignBlock('hero', _document()),

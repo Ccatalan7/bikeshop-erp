@@ -16,8 +16,14 @@ import 'block_composition.dart';
 import 'block_product_picks.dart';
 import 'css_values.dart';
 import 'material_icons.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 import 'website_canvas_view.dart';
+
+/// How a slide's own photo is drawn: over the whole carousel, edge to edge.
+/// The home names the first one ahead of the page (`preloadImage`) with the
+/// same places, so it is brought once: they ignore the block's own height.
+const carouselPhotoPlaces = [PhotoPlace.window(1, height: 640)];
 
 /// The slides of a carousel block.
 List<Map<String, dynamic>> carouselSlides(Map<String, dynamic> data) => [
@@ -162,6 +168,38 @@ Map<String, double>? carouselHeightDesignWidths(Map<String, dynamic> data) {
     widths[viewport.wireName[0]] = width;
   }
   return widths;
+}
+
+/// The height [slide]'s composition is designed in at [viewport], when the
+/// slide says one (`designHeight`): the height its layers fit in. A slide
+/// that never said it has none, so its layers keep going by the width alone.
+double? carouselSlideDesignHeight(
+  Map<String, dynamic> slide,
+  WebsiteViewport viewport,
+) {
+  final declared = numberValue(slide['designHeight']);
+  if (declared == null || declared <= 0) return null;
+  final projected = WebsiteCanvasResponsiveDocument.project(
+    data: _slideDocument(slide),
+    viewport: viewport,
+  );
+  final height = numberValue(projected['blockHeight']);
+  return height != null && height > 0 ? height : declared;
+}
+
+/// The design height of the first slide drawn as layers in each viewport,
+/// by its initial (`m`, `t`, `d`), where that slide says one: the tallest
+/// the carousel is drawn, since its composition could not fill a taller
+/// one, and what the counter is fitted in with it.
+Map<String, double> carouselDesignHeights(Map<String, dynamic> data) {
+  for (final slide in carouselSlides(data)) {
+    if (!carouselSlideUsesComposition(slide)) continue;
+    return {
+      for (final viewport in _carouselViewports)
+        viewport.wireName[0]: ?carouselSlideDesignHeight(slide, viewport),
+    };
+  }
+  return const {};
 }
 
 /// The picture a visit to the carousel sees first at [viewport]: the first
@@ -362,6 +400,12 @@ class CarouselBlockView extends StatelessComponent {
         'style': [
           for (final MapEntry(:key, :value) in widths.entries)
             if (value != null) '--dw${key.wireName[0]}:${cssNum(value)}',
+          // The height the slides are designed in: the counter is fitted
+          // in the carousel's height as their layers are.
+          for (final MapEntry(:key, :value) in carouselDesignHeights(
+            data,
+          ).entries)
+            '--dh$key:${cssNum(value)}',
           '--cb:${cssNum(lift)}',
         ].join(';'),
       },
@@ -472,6 +516,7 @@ class CarouselBlockView extends StatelessComponent {
             classes: 'car-img',
             attributes: {
               if (first) 'src': image else 'data-src': image,
+              ...context.photo(image, carouselPhotoPlaces, deferred: !first),
               'alt': alt,
               'style':
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
@@ -497,6 +542,7 @@ class CarouselBlockView extends StatelessComponent {
             // slide's; a layered slide's title is a section under it.
             headingTag: 'h2',
             firstImageFirst: first,
+            fitHeight: (numberValue(slide['designHeight']) ?? 0) > 0,
           ),
         ] else
           div(
@@ -565,6 +611,7 @@ class CarouselBlockView extends StatelessComponent {
                     href: href,
                     attributes: context.editButton(
                       WebsiteButtonFields.slide,
+                      slide,
                       index: stored,
                       looks: websiteButtonLooks,
                     ),
@@ -664,7 +711,7 @@ function blank(v){return !v.src||v.src==="about:blank"}
 function hear(v){if(v.dataset.hears)return;v.dataset.hears="1";v.addEventListener("load",function(){if(blank(v))return;var k=0,t=setInterval(function(){if(v.dataset.ready||blank(v)||++k>40){clearInterval(t);return}if(v.contentWindow)v.contentWindow.postMessage('{"event":"listening","id":"car","channel":"widget"}',"*")},250)})}
 function media(i,on){[].forEach.call(slides[i].querySelectorAll(".car-media video,.car-media iframe"),function(v){var frame=!v.play;if(on){if(still||!loaded)return;if(v.dataset.vsrc){if(frame)hear(v);v.src=v.dataset.vsrc;v.removeAttribute("data-vsrc");if(!frame)v.play().catch(function(){})}else if(frame)yt(v,"playVideo");else v.play().catch(function(){})}else if(!v.dataset.vsrc){if(!frame)v.pause();else if(v.dataset.ready)yt(v,"pauseVideo");else{v.dataset.vsrc=v.src;v.src="about:blank"}}})}
 addEventListener("message",function(e){if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin))return;var v=frames.filter(function(f){return f.contentWindow===e.source})[0],d;if(!v||v.dataset.ready)return;try{d=JSON.parse(e.data)}catch(_){return}if(!d||!/^(onReady|initialDelivery|infoDelivery)$/.test(d.event))return;v.dataset.ready="1";if(slides.indexOf(v.closest(".car-slide"))!==cur)yt(v,"pauseVideo")});
-function ready(i){return Promise.all([].map.call(slides[i].querySelectorAll("img"),function(m){var s=m.closest(".cnv-set");if(s&&getComputedStyle(s).display==="none")return 0;if(m.dataset.src){m.src=m.dataset.src;m.removeAttribute("data-src")}m.loading="eager";return m.decode?m.decode().catch(function(){}):0}))}
+function ready(i){return Promise.all([].map.call(slides[i].querySelectorAll("img"),function(m){var s=m.closest(".cnv-set");if(s&&getComputedStyle(s).display==="none")return 0;if(m.dataset.srcset){m.srcset=m.dataset.srcset;m.removeAttribute("data-srcset")}if(m.dataset.src){m.src=m.dataset.src;m.removeAttribute("data-src")}m.loading="eager";return m.decode?m.decode().catch(function(){}):0}))}
 function restart(){clearInterval(timer);if(ms&&!still&&n>1)timer=setInterval(function(){go(cur+1)},ms)}
 function show(i){var old=slides[cur];media(cur,false);media(i,true);old.classList.remove("on");old.inert=true;slides[i].classList.add("on");slides[i].inert=false;dots.forEach(function(d,k){d.setAttribute("aria-pressed",k===i?"true":"false")});if(cnt)cnt.textContent=i+1;if(ctl)["td","tt","tm"].forEach(function(k){ctl.dataset[k]=slides[i].dataset[k]||"l"});cur=i;ready((i+1)%n);restart();c.dispatchEvent(new CustomEvent("car:shown",{detail:i,bubbles:true}))}
 function go(i){i=(i%n+n)%n;if(i===cur){want=-1;restart();return}clearInterval(timer);want=i;ready(i).then(function(){if(want===i){want=-1;show(i)}})}

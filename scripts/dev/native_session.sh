@@ -65,6 +65,21 @@ esac
 # microphone and speech recognition itself.
 FLUTTER_ROLLOUT_ARGS+=(--dart-define=VINABIKE_OWN_PERMISSIONS=true)
 
+# The site editor's «Vista HTML» asks the store's HTML server for its drafts:
+# production's, unless this names a server of this computer
+# (`PORT=4326 services/storefront_html/run_local.sh`). That is how the page's
+# own script (`editor_draft_view.dart`) is tried in the real app before it is
+# deployed; on 2026-12-10 five stages of it had only been seen on a stand-in
+# page. Start the session without it again when the round ends: with the local
+# server down, the editor draws nothing.
+if [ -n "${NATIVE_SESSION_STOREFRONT_HTML_ORIGIN:-}" ]; then
+  if [[ ! "$NATIVE_SESSION_STOREFRONT_HTML_ORIGIN" =~ ^http://(127\.0\.0\.1|localhost):[0-9]{2,5}$ ]]; then
+    echo "NATIVE_SESSION_STOREFRONT_HTML_ORIGIN sólo acepta http://127.0.0.1:<puerto> o http://localhost:<puerto>" >&2
+    exit 64
+  fi
+  FLUTTER_ROLLOUT_ARGS+=("--dart-define=STOREFRONT_HTML_ORIGIN=$NATIVE_SESSION_STOREFRONT_HTML_ORIGIN")
+fi
+
 # The public client key is process configuration, not repository state. Prefer
 # an explicit per-launch value, otherwise use the approved Keychain entry. A
 # gateway launch without it used to compile successfully and fail only after
@@ -101,9 +116,12 @@ session_alive() {
   printf '%s\n' "$listing" | grep -q "\.${SESSION}[[:space:]]"
 }
 
+# The address may come on the line after: past 80 columns the terminal wraps
+# it, and the sentence itself was read as the address (2026-12-10).
 vm_uri() {
-  grep -a "Dart VM Service on macOS is available at:" "$LOG" 2>/dev/null |
-    tail -1 | sed 's/.*at: //' | tr -d ' \r\n'
+  grep -a -A1 "Dart VM Service on macOS is available at:" "$LOG" 2>/dev/null |
+    tr -d '\r' | grep -ao 'http://[^ ]*' | grep -v devtools | tail -1 |
+    tr -d ' \n'
 }
 
 effective_bundle_id() { # effective_bundle_id <Debug|Release>

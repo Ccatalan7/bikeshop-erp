@@ -1,11 +1,17 @@
-// Makes the 400 px and 800 px copies of the photo each public product card
-// shows, and records them in `public.public_image_thumbnails`
-// (20261005130000), which the HTML storefront reads to give each card a
-// `srcset` (services/storefront_html/lib/src/product_card.dart).
+// Makes the lighter copies of the photos the public store shows, and records
+// them in `public.public_image_thumbnails` (20261005130000), which the HTML
+// storefront reads to give each one a `srcset`:
 //
-// One owner for every card photo: the ERP uploads product photos from about a
-// dozen places and some are hosted elsewhere (AliExpress), so the copies are
-// made here, from what the card links, not at upload. The store build runs it
+// - each photo of a published product, on its card and its page
+//   (services/storefront_html/lib/src/product_card.dart, product_images.dart);
+// - each photo of the site itself: what the published pages' blocks name,
+//   the menus' photos and the shop's Instagram
+//   (services/storefront_html/lib/src/photo_sources.dart). Until 2026-12-10
+//   the home brought a 364 KB Instagram photo to show it at 220 px.
+//
+// One owner for every photo: the ERP uploads them from about a dozen places
+// and some are hosted elsewhere (AliExpress), so the copies are made here,
+// from what the page links, not at upload. The store build runs it
 // (.github/workflows/firebase-hosting-store.yml); by hand, for a backfill:
 //
 //   SUPABASE_SECRET_KEY=… SUPABASE_URL=https://xzdvtzdqjeyqxnkqprtf.supabase.co \
@@ -30,27 +36,24 @@ import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.
 
 const _bucket = 'vinabike-assets';
 const _maxPhotoBytes = 25 * 1024 * 1024;
-const _jpegQuality = 80;
 
-/// The photos public cards show for these product rows: the first photo as
-/// the catalog listing returns it (no website columns) and as the product
-/// page completes it (with them). Usually the same one.
-Set<String> publicCardPhotos(Iterable<Map<String, dynamic>> products) {
+/// The photos the store shows of these product rows: the card's, which is the
+/// first one as the catalog listing returns it (no website columns), and
+/// the page's gallery, as the page completes it (with them).
+Set<String> publicProductPhotos(Iterable<Map<String, dynamic>> products) {
   const websiteOnly = {
     'website_image_url',
     'website_image_url_optimized',
     'website_image_urls',
   };
   return {
-    for (final row in products)
-      for (final candidate in [
-        {
-          for (final entry in row.entries)
-            if (!websiteOnly.contains(entry.key)) entry.key: entry.value,
-        },
-        row,
-      ])
-        ...PublicCommerceProductProjection.fromJson(candidate).imageUrls.take(1),
+    for (final row in products) ...[
+      ...PublicCommerceProductProjection.fromJson({
+        for (final entry in row.entries)
+          if (!websiteOnly.contains(entry.key)) entry.key: entry.value,
+      }).imageUrls.take(1),
+      ...PublicCommerceProductProjection.fromJson(row).imageUrls,
+    ],
   };
 }
 
@@ -66,13 +69,32 @@ String publicThumbnailPath({
       .convert(utf8.encode('$sourceUrl\n$signature'))
       .toString()
       .substring(0, 24);
-  return 'public/thumbs/$tenantId/$key-$width.jpg';
+  return 'public/thumbs/$tenantId/$key-$width.webp';
 }
 
-/// The photo's size and its JPEG copies narrower than it, on a white ground
-/// (a transparent PNG would turn black), with the camera's rotation applied.
-({int width, int height, List<({int width, int height, Uint8List bytes})> copies})?
-makePublicThumbnails(Uint8List bytes, List<int> widths) {
+/// What says a photo's copies are current: the photo's own [signature] and
+/// how they are made. A change here makes them all again.
+String publicThumbnailSignature(String signature) => '$signature|webp-1';
+
+/// A copy is kept only this much lighter than the photo: an illustration
+/// already saved as a light WebP weighs less than its own smaller copy.
+const _lighter = 0.85;
+
+typedef PublicThumbnails = ({
+  int width,
+  int height,
+  List<({int width, int height, Uint8List bytes})> copies,
+});
+
+/// The photo's size and its lighter copies at [widths], with the camera's
+/// rotation applied; one as wide as the photo too, the same lighter: the
+/// browser keeps a copy for a year and the photo for an hour. `null` when it
+/// is not a photo; one that moves has no copies.
+PublicThumbnails? makePublicThumbnails(
+  Uint8List bytes,
+  List<int> widths, {
+  Uint8List Function(img.Image copy) encode = encodeWebp,
+}) {
   img.Image? decoded;
   try {
     decoded = img.decodeImage(bytes);
@@ -81,43 +103,70 @@ makePublicThumbnails(Uint8List bytes, List<int> widths) {
     decoded = null;
   }
   if (decoded == null) return null;
-  var photo = img.bakeOrientation(decoded);
-  if (photo.hasAlpha) {
-    final ground = img.Image(
-      width: photo.width,
-      height: photo.height,
-      numChannels: 3,
-    )..clear(img.ColorRgb8(255, 255, 255));
-    photo = img.compositeImage(ground, photo);
-  }
+  final photo = img.bakeOrientation(decoded);
+  final moves = decoded.numFrames > 1;
+  final copies = [
+    for (final width in {
+      for (final width in widths)
+        if (width < photo.width) width,
+      if (photo.width <= widths.last) photo.width,
+    })
+      if (!moves)
+        (() {
+          final copy = width == photo.width
+              ? photo
+              : img.copyResize(
+                  photo,
+                  width: width,
+                  interpolation: img.Interpolation.average,
+                );
+          return (
+            width: copy.width,
+            height: copy.height,
+            bytes: encode(copy),
+          );
+        })(),
+  ];
   return (
     width: photo.width,
     height: photo.height,
     copies: [
-      for (final width in widths)
-        if (width < photo.width)
-          (() {
-            final copy = img.copyResize(
-              photo,
-              width: width,
-              interpolation: img.Interpolation.average,
-            );
-            return (
-              width: copy.width,
-              height: copy.height,
-              bytes: img.encodeJpg(copy, quality: _jpegQuality),
-            );
-          })(),
+      for (final copy in copies)
+        if (copy.bytes.length < bytes.length * _lighter) copy,
     ],
   );
 }
 
+/// A copy as a WebP, at a quality that looks like the photo: it weighs about
+/// half of the JPEGs made until 2026-12-10 and keeps what is transparent.
+/// The `image` package only reads the format; `cwebp` writes it.
+Uint8List encodeWebp(img.Image copy) {
+  final folder = Directory.systemTemp.createTempSync('miniatura-');
+  try {
+    final from = File('${folder.path}/copia.png')
+      ..writeAsBytesSync(img.encodePng(copy, level: 1));
+    final to = '${folder.path}/copia.webp';
+    final run = Process.runSync('cwebp', [
+      '-quiet',
+      '-q',
+      '80',
+      '-m',
+      '6',
+      '-sharp_yuv',
+      from.path,
+      '-o',
+      to,
+    ]);
+    if (run.exitCode != 0) throw StateError('cwebp: ${run.stderr}');
+    return File(to).readAsBytesSync();
+  } finally {
+    folder.deleteSync(recursive: true);
+  }
+}
+
 /// Decoding and resizing run on another core; the closure must carry only
 /// the bytes (an HTTP client cannot cross isolates).
-Future<
-  ({int width, int height, List<({int width, int height, Uint8List bytes})> copies})?
->
-_makeInIsolate(Uint8List bytes) =>
+Future<PublicThumbnails?> _makeInIsolate(Uint8List bytes) =>
     Isolate.run(() => makePublicThumbnails(bytes, publicImageThumbnailWidths));
 
 Future<void> main(List<String> args) async {
@@ -134,13 +183,19 @@ Future<void> main(List<String> args) async {
     exitCode = 2;
     return;
   }
+  try {
+    Process.runSync('cwebp', const ['-version']);
+  } on ProcessException {
+    stderr.writeln('Falta cwebp (apt-get install webp, o brew install webp).');
+    exitCode = 2;
+    return;
+  }
   final limit = int.tryParse(options['limit'] ?? '');
   final dryRun = options.containsKey('dry-run');
   final api = _Supabase(supabaseUrl, key);
   try {
     final products = await api.selectAll('products', {
-      'select':
-          'id,image_url,image_url_optimized,image_urls,website_image_url,'
+      'select': 'id,image_url,image_url_optimized,image_urls,website_image_url,'
           'website_image_url_optimized,website_image_urls',
       'tenant_id': 'eq.$tenantId',
       'is_active': 'is.true',
@@ -148,7 +203,23 @@ Future<void> main(List<String> args) async {
       'show_on_website': 'is.true',
       'order': 'id.asc',
     });
-    final photos = publicCardPhotos(products).toList()..sort();
+    final goods = publicProductPhotos(products);
+    // What the store's own pages show: the public settings (the menus'
+    // photos, the shop's Instagram), as the storefront reads them, and the
+    // blocks of every published page.
+    final site = publicSitePhotos([
+      await api.rpc('get_public_storefront_shell_v1', {
+        'p_tenant_id': tenantId,
+      }),
+      await api.selectAll('website_pages', {
+        'select': 'id,website_blocks(block_data)',
+        'tenant_id': 'eq.$tenantId',
+        'is_published': 'is.true',
+        'website_blocks.tenant_id': 'eq.$tenantId',
+        'order': 'id.asc',
+      }),
+    ]);
+    final photos = {...goods, ...site}.toList()..sort();
     final known = {
       for (final row in await api.selectAll('public_image_thumbnails', {
         'select': 'source_url,source_signature',
@@ -158,8 +229,8 @@ Future<void> main(List<String> args) async {
         row['source_url'].toString(): row['source_signature'].toString(),
     };
     stdout.writeln(
-      '${products.length} productos publicados, ${photos.length} fotos de '
-      'tarjeta, ${known.length} con copias registradas',
+      '${products.length} productos publicados, ${goods.length} fotos suyas '
+      'y ${site.length} del sitio, ${known.length} con copias registradas',
     );
 
     var made = 0;
@@ -172,15 +243,18 @@ Future<void> main(List<String> args) async {
         if (limit != null && attempted >= limit) return;
         final url = photos[next++];
         try {
-          final signature = await api.signature(url);
+          final signature = switch (await api.signature(url)) {
+            final value? => publicThumbnailSignature(value),
+            null => null,
+          };
           if (signature != null && known[url] == signature) {
             current++;
             continue;
           }
           attempted++;
           final bytes = await api.download(url);
-          final finalSignature =
-              signature ?? 'sha256:${sha256.convert(bytes)}';
+          final finalSignature = signature ??
+              publicThumbnailSignature('sha256:${sha256.convert(bytes)}');
           if (known[url] == finalSignature) {
             current++;
             continue;
@@ -288,7 +362,7 @@ class _Supabase {
   ) async {
     const page = 1000;
     final rows = <Map<String, dynamic>>[];
-    for (var offset = 0; ; offset += page) {
+    for (var offset = 0;; offset += page) {
       final request = await _client.getUrl(
         Uri.parse('$url/rest/v1/$table').replace(
           queryParameters: {
@@ -310,6 +384,21 @@ class _Supabase {
       rows.addAll(batch);
       if (batch.length < page) return rows;
     }
+  }
+
+  Future<Object?> rpc(String function, Map<String, Object?> body) async {
+    final request = await _client.postUrl(
+      Uri.parse('$url/rest/v1/rpc/$function'),
+    );
+    _auth(request);
+    request.headers.set('content-type', 'application/json');
+    request.write(jsonEncode(body));
+    final response = await request.close();
+    final text = await response.transform(utf8.decoder).join();
+    if (response.statusCode != 200) {
+      throw _WriteFailed('leer $function → ${response.statusCode}: $text');
+    }
+    return text.isEmpty ? null : jsonDecode(text);
   }
 
   /// The photo's ETag, or its length and date; `null` when the host gives
@@ -355,7 +444,7 @@ class _Supabase {
     );
     _auth(request);
     request.headers
-      ..set('content-type', 'image/jpeg')
+      ..set('content-type', 'image/webp')
       ..set('cache-control', 'max-age=31536000')
       ..set('x-upsert', 'true');
     request.add(bytes);

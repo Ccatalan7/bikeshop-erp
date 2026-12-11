@@ -137,7 +137,14 @@ void main() {
       for (final group in ['Fotos', 'Precio', 'Botones']) {
         expect(find.text(group), findsOneWidget, reason: group);
       }
-      expect(find.textContaining('4 en Horquilla Suntour'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Tooltip &&
+              (widget.message ?? '').contains('4 en Horquilla Suntour'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Derecha'));
       await tester.pump();

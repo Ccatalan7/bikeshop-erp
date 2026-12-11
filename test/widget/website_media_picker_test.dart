@@ -59,27 +59,31 @@ class _FakeWebsiteMediaService extends WebsiteMediaService {
   }
 
   @override
-  Future<List<WebsiteProductMediaItem>> listProductMedia() async => const [
-        WebsiteProductMediaItem(
-          id: 'product-1',
-          name: 'Cámara Maxxis 29',
-          sku: 'MAX-29',
-          brand: 'Maxxis',
-          categoryName: 'Cámaras',
-          inventoryQty: 7,
-          isPublished: true,
-          imageUrls: [
-            'https://cdn.example.com/maxxis-main.png',
-            'https://cdn.example.com/maxxis-side.png',
-          ],
-        ),
-        WebsiteProductMediaItem(
-          id: 'product-2',
-          name: 'Producto sin foto',
-          sku: 'NO-PHOTO',
-          imageUrls: [],
-        ),
-      ];
+  Future<({List<WebsiteProductMediaItem> found, int total})> searchProductMedia(
+          {String query = '', int offset = 0}) async =>
+      (found: _products, total: _products.length);
+
+  static const _products = [
+    WebsiteProductMediaItem(
+      id: 'product-1',
+      name: 'Cámara Maxxis 29',
+      sku: 'MAX-29',
+      brand: 'Maxxis',
+      categoryName: 'Cámaras',
+      inventoryQty: 7,
+      isPublished: true,
+      imageUrls: [
+        'https://cdn.example.com/maxxis-main.png',
+        'https://cdn.example.com/maxxis-side.png',
+      ],
+    ),
+    WebsiteProductMediaItem(
+      id: 'product-2',
+      name: 'Producto sin foto',
+      sku: 'NO-PHOTO',
+      imageUrls: [],
+    ),
+  ];
 }
 
 /// Usa el `optimizeLibraryAsset` real con la búsqueda de variantes inyectada:
@@ -169,7 +173,7 @@ void main() {
     expect(result!.linksProduct, isTrue);
   });
 
-  testWidgets('upload explains the automatic web optimization', (tester) async {
+  testWidgets('upload is one area that opens the files', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -192,17 +196,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(
-        'El editor ajusta el tamaño y publica WebP automáticamente.',
-      ),
+      find.byKey(const ValueKey('website_media_upload')),
       findsOneWidget,
     );
-    expect(
-      find.text(
-        'JPG, PNG o WebP. Transparencia y calidad visual se conservan.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('JPG, PNG o WebP'), findsOneWidget);
   });
 
   test('sólo una imagen antigua de la biblioteca se vuelve a optimizar', () {

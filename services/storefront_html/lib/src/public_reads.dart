@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
 import 'package:vinabike_public_core/public_store/models/cart_suggestions_copy.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
 import 'package:vinabike_public_core/public_store/models/customer_portal_snapshot.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
+import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_identity_columns.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
@@ -15,6 +17,7 @@ import 'block_product_picks.dart';
 import 'database_gate.dart';
 import 'machine_turns.dart';
 import 'storefront_config.dart';
+import 'storefront_shell.dart';
 
 /// What every page reads first: the shell (`get_public_storefront_shell_v1`)
 /// and the payment methods the store can confirm, at the same time.
@@ -552,6 +555,7 @@ class SupabasePublicReads implements PublicReads {
     DatabaseGate? gate,
     DatabaseStrain? strain,
     this.shellCheckEvery = const Duration(seconds: 15),
+    this.keepsAnswers = false,
   }) : _strain = strain,
        _client =
            client ??
@@ -572,6 +576,57 @@ class SupabasePublicReads implements PublicReads {
 
   final StorefrontConfig config;
   final HttpClient _client;
+
+  /// Keeps what the database answered until something a page shows changes
+  /// ([renewAnswers]): for the editor, which draws the same page again with
+  /// every change of its draft. Each drawing read it all anew, two seconds
+  /// after every change (owner, 2026-12-10: «todos los cambios tienen como
+  /// un delay… así no funcionan otros editores»).
+  final bool keepsAnswers;
+  final _answers = <String, String>{};
+  int _answersWeight = 0;
+  String? _answersMark;
+  DateTime _answersCheckedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The most the kept answers weigh, in characters.
+  static const _answersLimit = 24 * 1024 * 1024;
+
+  /// Those who may edit the site, by the digest of their session, and until
+  /// when their answer is good. The session itself is never kept.
+  final _editors = <String, DateTime>{};
+
+  /// Lets go of the kept answers when the database says something a page
+  /// shows changed since ([changeStamp]); asked again when [mark] is
+  /// another (the editor saved), or after a few seconds.
+  Future<void> renewAnswers({required String mark}) async {
+    if (!keepsAnswers) return;
+    final now = DateTime.now();
+    if (mark == _answersMark &&
+        now.difference(_answersCheckedAt) < const Duration(seconds: 5)) {
+      return;
+    }
+    final known = _lastChangeStamp;
+    try {
+      if (await changeStamp() != known) _letAnswersGo();
+    } on Object {
+      // Unknown: read everything again.
+      _letAnswersGo();
+    }
+    _answersMark = mark;
+    _answersCheckedAt = now;
+  }
+
+  void _letAnswersGo() {
+    _answers.clear();
+    _answersWeight = 0;
+  }
+
+  void _keepAnswer(String key, String text) {
+    if (!keepsAnswers) return;
+    if (_answersWeight + text.length > _answersLimit) _letAnswersGo();
+    _answersWeight += text.length - (_answers[key]?.length ?? 0);
+    _answers[key] = text;
+  }
 
   /// How long a page trusts the kept shell before asking whether it changed:
   /// an edit in the site editor reaches every page within this time.
@@ -618,13 +673,47 @@ class SupabasePublicReads implements PublicReads {
       }),
     ]);
     final page = results[2];
+    if (page is! Map) {
+      return (
+        shell: results[0] as Map<String, dynamic>,
+        payments: results[1],
+        page: null,
+      );
+    }
+    final read = Map<String, dynamic>.from(page);
+    // Beside the offers, and it never fails.
+    final copies = _copiesOf(_productPagePhotos(read));
+    final offered = await _pageWithSoldOutOffers(read);
     return (
       shell: results[0] as Map<String, dynamic>,
       payments: results[1],
-      page: page is Map
-          ? await _pageWithSoldOutOffers(Map<String, dynamic>.from(page))
-          : null,
+      page: {...offered, 'thumbnails': await copies},
     );
+  }
+
+  /// The photos a product's page shows: all of its own, and the first of
+  /// its other sizes and colors, of what goes with it and of what is like
+  /// it.
+  static Set<String> _productPagePhotos(Map<String, dynamic> read) {
+    List<String> photos(Object? row) => row is Map
+        ? PublicCommerceProductProjection.fromJson(
+            Map<String, dynamic>.from(row),
+          ).imageUrls
+        : const [];
+    Object? inside(String key, String list) => switch (read[key]) {
+      final Map<Object?, Object?> map => map[list],
+      _ => null,
+    };
+    return {
+      ...photos(read['product']),
+      for (final rows in [
+        read['related'],
+        inside('fits', 'items'),
+        inside('model', 'variants'),
+      ])
+        if (rows is List)
+          for (final row in rows) ...photos(row).take(1),
+    };
   }
 
   /// How the product and its related ones are offered without stock: one
@@ -952,11 +1041,14 @@ class SupabasePublicReads implements PublicReads {
     final page = pages.isNotEmpty && pages.first is Map
         ? Map<String, dynamic>.from(pages.first as Map)
         : null;
+    final shell = results[0] as Map<String, dynamic>;
+    // Beside the products, and it never fails.
+    final copies = _copiesOf(publicSitePhotos(page?['website_blocks']));
     final listing = await _pageProducts(
       page == null ? const PagePicks() : picks(page),
     );
     return (
-      shell: results[0] as Map<String, dynamic>,
+      shell: _withCopies(shell, await copies),
       payments: results[1],
       page: page,
       products: listing.rows,
@@ -1114,9 +1206,20 @@ class SupabasePublicReads implements PublicReads {
     if (_sessionUser(accessToken) == null) {
       throw const CustomerSessionRefused();
     }
+    final now = DateTime.now();
+    final session = keepsAnswers
+        ? sha256.convert(utf8.encode(accessToken)).toString()
+        : null;
+    if (session != null) {
+      _editors.removeWhere((_, until) => until.isBefore(now));
+      if (_editors.containsKey(session)) return true;
+    }
     final answer = await _customerRpc(accessToken, 'can_edit_tenant_settings', {
       'p_tenant_id': config.tenantId,
     });
+    if (session != null && answer == true) {
+      _editors[session] = now.add(const Duration(minutes: 1));
+    }
     return answer == true;
   }
 
@@ -2375,10 +2478,16 @@ class SupabasePublicReads implements PublicReads {
     }
   }
 
-  Future<List<Object?>> _select(String table, Map<String, String> query) =>
-      _retrying(() => _selectOnce(table, query));
+  Future<List<Object?>> _select(String table, Map<String, String> query) async {
+    final key = '$table?${jsonEncode(query)}';
+    final String text =
+        _answers[key] ?? await _retrying(() => _selectOnce(table, query));
+    _keepAnswer(key, text);
+    final decoded = jsonDecode(text);
+    return decoded is List ? decoded : const <Object?>[];
+  }
 
-  Future<List<Object?>> _selectOnce(String table, Map<String, String> query) =>
+  Future<String> _selectOnce(String table, Map<String, String> query) =>
       _atTheDatabase(() async {
         final uri = Uri.parse(
           '${config.supabaseUrl}/rest/v1/$table',
@@ -2394,16 +2503,17 @@ class SupabasePublicReads implements PublicReads {
             statusCode: response.statusCode,
           );
         }
-        final decoded = jsonDecode(text);
-        return decoded is List ? decoded : const <Object?>[];
+        return text;
       });
 
   /// How long the payment methods named in the footer are kept.
   static const _paymentsKeptFor = Duration(minutes: 1);
 
   /// The shell every page shows (menus, categories, public settings,
-  /// shipping tiers) with the stamp the database gave it, as text.
-  ({String stamp, String text, DateTime checkedAt})? _keptShell;
+  /// shipping tiers) with the stamp the database gave it, as text, and the
+  /// photos it names.
+  ({String stamp, String text, Set<String> photos, DateTime checkedAt})?
+  _keptShell;
   Future<String>? _shellCheck;
   ({String text, DateTime at})? _keptPayments;
 
@@ -2425,7 +2535,82 @@ class SupabasePublicReads implements PublicReads {
           }));
     final shell = jsonDecode(text);
     if (shell is! Map) throw PublicReadException('shell is not an object');
-    return Map<String, dynamic>.from(shell);
+    return _withCopies(
+      Map<String, dynamic>.from(shell),
+      await _copiesOf(_keptShell?.photos ?? const {}),
+    );
+  }
+
+  /// [shell] with the records of these [copies] too
+  /// (`StorefrontShell.photoCopies`).
+  Map<String, dynamic> _withCopies(
+    Map<String, dynamic> shell,
+    List<Object?> copies,
+  ) => copies.isEmpty
+      ? shell
+      : {
+          ...shell,
+          StorefrontShell.photoCopiesKey: [
+            if (shell[StorefrontShell.photoCopiesKey]
+                case final List<Object?> known)
+              ...known,
+            ...copies,
+          ],
+        };
+
+  /// The record of the smaller copies of each photo of the site this server
+  /// has asked about (`null`, the database has none yet), and until when it
+  /// is good. A page shows dozens of them on every visit and their copies
+  /// change when the site's content does.
+  final _copies = <String, ({Object? row, DateTime until})>{};
+  static const _copiesKeptFor = Duration(minutes: 10);
+
+  /// The records of the copies of [photos]. A page waits for them only the
+  /// first time, and not for long: without them an image is its photo.
+  Future<List<Object?>> _copiesOf(Set<String> photos) async {
+    if (photos.isEmpty) return const [];
+    final now = DateTime.now();
+    final asked = [
+      for (final photo in photos)
+        if (_copies[photo]?.until.isBefore(now) ?? true) photo,
+    ];
+    if (asked.isNotEmpty) {
+      final read = _readCopies(asked, now);
+      if (asked.any((photo) => !_copies.containsKey(photo))) {
+        await read.timeout(const Duration(seconds: 2), onTimeout: () {});
+      }
+    }
+    return [for (final photo in photos) ?_copies[photo]?.row];
+  }
+
+  Future<void> _readCopies(List<String> photos, DateTime now) async {
+    // The read takes 200 photos at a time.
+    for (var start = 0; start < photos.length; start += 200) {
+      final some = photos.skip(start).take(200).toList();
+      try {
+        final rows = await _rpc('get_public_image_thumbnails_v1', {
+          'p_tenant_id': config.tenantId,
+          'p_urls': some,
+        });
+        final found = {
+          if (rows is List)
+            for (final row in rows)
+              if (row is Map) row['source_url']?.toString(): row,
+        };
+        for (final photo in some) {
+          _copies[photo] = (row: found[photo], until: now.add(_copiesKeptFor));
+        }
+      } on Object catch (error) {
+        stderr.writeln('photo copies unavailable: $error');
+        // What was known stays, and it is asked again in a moment.
+        for (final photo in some) {
+          _copies[photo] = (
+            row: _copies[photo]?.row,
+            until: now.add(const Duration(minutes: 1)),
+          );
+        }
+      }
+    }
   }
 
   Future<String> _checkShell() async {
@@ -2446,7 +2631,12 @@ class SupabasePublicReads implements PublicReads {
     } else {
       throw PublicReadException('shell is not an object');
     }
-    _keptShell = (stamp: stamp, text: text, checkedAt: DateTime.now());
+    _keptShell = (
+      stamp: stamp,
+      text: text,
+      photos: shell == null ? kept!.photos : publicSitePhotos(shell),
+      checkedAt: DateTime.now(),
+    );
     return text;
   }
 
@@ -2477,10 +2667,13 @@ class SupabasePublicReads implements PublicReads {
     final key = '$function ${jsonEncode(body)}';
     // A block body: `remove` returns this very future, and `whenComplete`
     // would wait for it forever.
-    final text = await (_inFlight[key] ??=
-        _retrying(() => _rpcOnce(function, body)).whenComplete(() {
-          _inFlight.remove(key);
-        }));
+    final String text =
+        _answers[key] ??
+        await (_inFlight[key] ??= _retrying(() => _rpcOnce(function, body))
+            .whenComplete(() {
+              _inFlight.remove(key);
+            }));
+    _keepAnswer(key, text);
     return text.isEmpty ? null : jsonDecode(text);
   }
 
@@ -2555,6 +2748,7 @@ class SupabasePublicReads implements PublicReads {
         _keptShell = (
           stamp: kept.stamp,
           text: kept.text,
+          photos: kept.photos,
           checkedAt: DateTime.fromMillisecondsSinceEpoch(0),
         );
       }

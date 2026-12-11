@@ -95,6 +95,9 @@ Middleware storefrontSourceHeader(String? source) =>
 Handler storefrontHandler({
   required StorefrontConfig config,
   required PublicReads reads,
+
+  /// Where the editor's drafts read what is saved; [reads] without it.
+  PublicReads? editorReads,
   FlutterShell? flutterShell,
   OrderSummaryFonts? orderSummaryFonts,
 
@@ -103,7 +106,8 @@ Handler storefrontHandler({
   bool draft = false,
 
   /// In the draft, while the operator edits: blocks the store hides are
-  /// drawn veiled ([PageContext.showsHidden]); «Vista previa» shows the store.
+  /// drawn veiled and every part says what it is
+  /// ([PageContext.showsHidden]); «Ver como cliente» shows the store alone.
   bool draftShowsHidden = false,
 
   /// The public pages already built ([PageCopies]): a page that reads the
@@ -160,7 +164,7 @@ Handler storefrontHandler({
     if (path == editorDraftPath) {
       return editorDraftResponse(
         request,
-        reads: reads,
+        reads: editorReads ?? reads,
         config: config,
         fonts: fonts,
       );
@@ -1255,7 +1259,11 @@ class _Route {
     final context = _context((shell: data.shell, payments: data.payments));
     if (_closed(context)) return _unpublished(context);
     if (data.page == null) return notFound();
-    final model = HomePageModel.build(page: context, reads: data, draft: draft);
+    final model = HomePageModel.build(
+      page: context,
+      reads: data,
+      draft: showsHidden,
+    );
     if (await _flutterFallback(
           context,
           model.uncoveredTypes,
@@ -1326,7 +1334,7 @@ class _Route {
       page: context,
       reads: data,
       guides: await reads.guides(),
-      draft: draft,
+      draft: showsHidden,
     );
     return _render(
       guidesIndexDocument(model),
@@ -1357,7 +1365,7 @@ class _Route {
       page: context,
       slug: slug,
       reads: data,
-      draft: draft,
+      draft: showsHidden,
       guides: isGuide ? await reads.guides() : const [],
       guidesIndexPage: isGuide ? _guidesIndexRow(data.shell) : null,
     );

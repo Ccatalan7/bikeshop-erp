@@ -42,6 +42,9 @@ class WebsiteRibbonLayout {
     required this.noteSize,
     this.textLeft = 16,
     this.textWidth = 0,
+    this.photoShape = 56.25,
+    this.insetAuthored = false,
+    this.scale = 1,
   });
 
   final WebsiteRibbonBand band;
@@ -58,28 +61,54 @@ class WebsiteRibbonLayout {
   final double eyebrowSize;
   final double noteSize;
 
-  /// Where the text column starts on a block as wide as [contentWidth] or
-  /// narrower; a wider block centers [contentWidth] and the text follows it.
+  /// The space at each side of the text: on the phone, where its line
+  /// starts; beside the photos, only where the operator set it
+  /// ([insetAuthored]), in place of [marginFor].
   final double textLeft;
   final double textWidth;
 
-  /// A photo is a story's shape, 9:16.
-  double get photoWidth => height * 9 / 16;
+  /// A photo's width, in hundredths of its height: a story's shape, 9:16,
+  /// unless the operator changes it.
+  final double photoShape;
+
+  /// The operator set where the text starts ([textLeft]): it no longer
+  /// follows the page's margin.
+  final bool insetAuthored;
+
+  /// How many times its design size the block is ([scaled]).
+  final double scale;
+
+  double get photoWidth => height * photoShape / 100;
 
   /// One photo and its gap: how far the ribbon moves per photo.
   double get pitch => photoWidth + gap;
 
-  /// The first photo starts here, past the text and its fade.
-  double get stripStart =>
-      band == WebsiteRibbonBand.phone ? textLeft : textLeft + textWidth + 120;
+  /// The photos fade out over the last of the text's side.
+  static const fade = 48.0;
 
-  /// The photos fade out under the text from here to [stripStart].
-  double get fadeFrom =>
-      band == WebsiteRibbonBand.phone ? 0 : textLeft + textWidth + 32;
+  /// A text column this narrow still holds its buttons on one line.
+  static const minTextWidth = 240.0;
+
+  /// The space at each side of the text beside the photos, on a block
+  /// [width] wide: the same on both, so the text is in the middle of its
+  /// side at every width (owner, 2026-12-10: «el contenido no quedó
+  /// centrado dentro del cuadro azul»).
+  double marginFor(double width) {
+    if (stacked || insetAuthored) return textLeft;
+    final space = width * 0.05 * (scale < 1 ? scale : 1);
+    return space < 32
+        ? 32
+        : space > 80
+        ? 80
+        : space;
+  }
+
+  /// How wide the text's side is: the photos start where it ends.
+  double panelFor(double width) =>
+      stacked ? 0 : textWidth + marginFor(width) * 2;
 
   bool get stacked => band == WebsiteRibbonBand.phone;
 
-  static const contentWidth = 1200.0;
   static const tabletFrom = 600.0;
   static const desktopFrom = 1200.0;
 
@@ -104,8 +133,7 @@ class WebsiteRibbonLayout {
     ledeSize: 18,
     eyebrowSize: 13,
     noteSize: 13,
-    textLeft: 120,
-    textWidth: 360,
+    textWidth: 340,
   );
 
   static const tablet = WebsiteRibbonLayout._(
@@ -117,8 +145,7 @@ class WebsiteRibbonLayout {
     ledeSize: 17,
     eyebrowSize: 12,
     noteSize: 13,
-    textLeft: 40,
-    textWidth: 310,
+    textWidth: 290,
   );
 
   static const phone = WebsiteRibbonLayout._(
@@ -140,11 +167,76 @@ class WebsiteRibbonLayout {
     return phone;
   }
 
-  /// Where the text starts on a block [width] wide: [textLeft], or the edge
-  /// of the centered [contentWidth] on a wider screen.
-  double textLeftFor(double width) {
-    if (stacked) return textLeft;
-    final centered = (width - contentWidth) / 2;
-    return centered > textLeft ? centered : textLeft;
+  /// This layout as the block with [data] draws it: the operator's sizes
+  /// (the fields `ribbonTextWidth`, `ribbonInset`, `ribbonPhotoShape` and
+  /// `ribbonGap`, which the storefront's stylesheet reads as `--m-*`) in
+  /// place of the design's, after its scale ([scaled]).
+  WebsiteRibbonLayout withSizes(Map<String, dynamic> data) {
+    double? size(String key) => switch (data[key]) {
+      final num value when value.isFinite && value >= 0 => value.toDouble(),
+      _ => null,
+    };
+    final width = size('ribbonTextWidth');
+    final inset = size('ribbonInset');
+    final shape = size('ribbonPhotoShape');
+    final space = size('ribbonGap');
+    if (width == null && inset == null && shape == null && space == null) {
+      return this;
+    }
+    return _with(
+      textWidth: stacked ? null : width,
+      textLeft: stacked ? null : inset,
+      insetAuthored: !stacked && inset != null,
+      photoShape: shape,
+      gap: space,
+    );
   }
+
+  /// This layout at [scale] times its size (the block's own,
+  /// `WebsiteBlockContentScale`): its photos and, beside them, its text and
+  /// the column it takes, so a shorter block is the same composition,
+  /// smaller, with the rest for the photos. The storefront's stylesheet does
+  /// the same with `--cs`.
+  WebsiteRibbonLayout scaled(double scale) {
+    if (scale == 1) return this;
+    if (stacked) return _with(height: height * scale, scale: scale);
+    double atLeast(double value, double floor) => value < floor ? floor : value;
+    return _with(
+      height: height * scale,
+      titleSize: titleSize * scale,
+      ledeSize: atLeast(ledeSize * scale, 12),
+      eyebrowSize: atLeast(eyebrowSize * scale, 10),
+      noteSize: atLeast(noteSize * scale, 11),
+      textWidth: atLeast(textWidth * scale, minTextWidth),
+      scale: scale,
+    );
+  }
+
+  WebsiteRibbonLayout _with({
+    double? height,
+    double? gap,
+    double? titleSize,
+    double? ledeSize,
+    double? eyebrowSize,
+    double? noteSize,
+    double? textLeft,
+    double? textWidth,
+    double? photoShape,
+    bool? insetAuthored,
+    double? scale,
+  }) => WebsiteRibbonLayout._(
+    band: band,
+    height: height ?? this.height,
+    gap: gap ?? this.gap,
+    secondsPerPhoto: secondsPerPhoto,
+    titleSize: titleSize ?? this.titleSize,
+    ledeSize: ledeSize ?? this.ledeSize,
+    eyebrowSize: eyebrowSize ?? this.eyebrowSize,
+    noteSize: noteSize ?? this.noteSize,
+    textLeft: textLeft ?? this.textLeft,
+    textWidth: textWidth ?? this.textWidth,
+    photoShape: photoShape ?? this.photoShape,
+    insetAuthored: insetAuthored ?? this.insetAuthored,
+    scale: scale ?? this.scale,
+  );
 }

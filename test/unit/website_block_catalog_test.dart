@@ -83,7 +83,7 @@ void main() {
         hasLength(1),
       );
       expect(
-        WebsiteBlockCatalog.filtered(category: 'Especial')
+        WebsiteBlockCatalog.filtered(category: 'Todo el sitio')
             .where((entry) => entry.type == WebsiteBlockType.footer),
         hasLength(1),
       );
@@ -116,16 +116,16 @@ void main() {
     });
 
     test('encuentra por categoría', () {
-      final results = WebsiteBlockCatalog.filtered(query: 'Conversión');
+      final results = WebsiteBlockCatalog.filtered(query: 'Fotos y videos');
       expect(results, isNotEmpty);
       for (final entry in results) {
-        expect(entry.searchText, contains('conversi'));
+        expect(entry.searchText, contains('fotos y videos'));
       }
     });
 
     test('ignora acentos y mayúsculas: se teclea en un teléfono', () {
-      final withAccent = WebsiteBlockCatalog.filtered(query: 'Conversión');
-      final withoutAccent = WebsiteBlockCatalog.filtered(query: 'conversion');
+      final withAccent = WebsiteBlockCatalog.filtered(query: 'Reseñas');
+      final withoutAccent = WebsiteBlockCatalog.filtered(query: 'resenas');
       expect(
         withoutAccent.map((entry) => entry.type).toList(),
         withAccent.map((entry) => entry.type).toList(),
@@ -149,7 +149,7 @@ void main() {
 
     test('la categoría y la búsqueda se combinan', () {
       final results = WebsiteBlockCatalog.filtered(
-        category: 'Estructura',
+        category: 'Portadas',
         query: 'hero',
       );
       // `Carrusel Hero` también contiene la palabra, y eso es correcto: la
@@ -157,10 +157,10 @@ void main() {
       expect(
           results.map((entry) => entry.type), contains(WebsiteBlockType.hero));
       for (final entry in results) {
-        expect(entry.category, 'Estructura');
+        expect(entry.category, 'Portadas');
         expect(entry.searchText, contains('hero'));
       }
-      // Y la categoría sí excluye: `Footer` es `Especial`.
+      // Y la categoría sí excluye: el pie es de todo el sitio.
       expect(
         results.map((entry) => entry.type),
         isNot(contains(WebsiteBlockType.footer)),

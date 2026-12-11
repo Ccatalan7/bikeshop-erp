@@ -46,20 +46,20 @@ const Key repeaterDeleteKey = Key('website-repeater-delete');
 Key repeaterDragHandleKey(int index) =>
     Key('website-repeater-drag-handle-$index');
 
-/// The ONLY thing in a collection chip that starts a drag.
+/// The ONLY thing in a row of a collection that starts a drag.
 ///
-/// A finger that swipes the strip must still scroll it, so the drag is not on
-/// the chip and not on the row: it lives on an explicit handle and it starts on
-/// long press, which is the gesture a scrollable does not claim. The button
-/// pair stays the accessible alternative — `F-06` asks for 48 and for a
-/// non-drag path, not for a drag that steals the scroll.
+/// A finger that swipes the list must still scroll it, so the drag is not on
+/// the row: it lives on an explicit handle and under a finger it starts on
+/// long press, which is the gesture a scrollable does not claim. A pointer
+/// takes it at once. The button pair stays the accessible alternative —
+/// `F-06` asks for 48 and for a non-drag path, not for a drag that steals the
+/// scroll.
 class _RepeaterDragHandle extends StatelessWidget {
   const _RepeaterDragHandle({
     required this.index,
     required this.itemRef,
     required this.commit,
     required this.label,
-    required this.color,
     required this.size,
   });
 
@@ -67,45 +67,67 @@ class _RepeaterDragHandle extends StatelessWidget {
   final WebsiteRepeaterItemRef itemRef;
   final _RepeaterCommandCallback commit;
   final String label;
-  final Color color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final handle = SizedBox(
-      width: size,
-      height: size,
-      child: Center(
-        child: Icon(Icons.drag_indicator_rounded, size: 18, color: color),
+    final scheme = Theme.of(context).colorScheme;
+    final touch = VbDensity.resolve(context).isTouch;
+    final handle = MouseRegion(
+      cursor: SystemMouseCursors.grab,
+      child: SizedBox(
+        width: size,
+        height: touch ? size : 36,
+        child: Icon(
+          Icons.drag_indicator_rounded,
+          size: 16,
+          color: scheme.onSurfaceVariant.withValues(alpha: .7),
+        ),
       ),
     );
-    final scheme = Theme.of(context).colorScheme;
-
-    return Semantics(
-      label: 'Reordenar $label',
-      hint: 'Mantén presionado y arrastra',
-      child: LongPressDraggable<_RepeaterDragPayload>(
-        key: repeaterDragHandleKey(index),
-        data: _RepeaterDragPayload(source: itemRef, commit: commit),
-        // Touch, mouse and stylus all begin the same way, so pointer and
-        // finger keep one behaviour.
-        feedback: Material(
-          color: Colors.transparent,
-          child: Opacity(
-            opacity: 0.9,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: scheme.primary),
-              ),
-              child: handle,
+    final key = repeaterDragHandleKey(index);
+    final data = _RepeaterDragPayload(source: itemRef, commit: commit);
+    final feedback = Material(
+      color: scheme.surfaceContainerHighest,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(_PanelLook.radius),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 220),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
-        childWhenDragging: Opacity(opacity: 0.4, child: handle),
-        child: handle,
       ),
+    );
+    final lifted = Opacity(opacity: .35, child: handle);
+
+    return Semantics(
+      label: 'Reordenar $label',
+      hint: touch ? 'Mantén presionado y arrastra' : 'Arrastra',
+      child: touch
+          ? LongPressDraggable<_RepeaterDragPayload>(
+              key: key,
+              data: data,
+              feedback: feedback,
+              childWhenDragging: lifted,
+              child: handle,
+            )
+          : Draggable<_RepeaterDragPayload>(
+              key: key,
+              data: data,
+              feedback: feedback,
+              childWhenDragging: lifted,
+              child: handle,
+            ),
     );
   }
 }
@@ -277,355 +299,213 @@ class _SchemaRepeaterEditorState extends State<_SchemaRepeaterEditor> {
     if (index != null) _selectAfterChange(index);
   }
 
+  /// The photo an item is told by, when it has one.
+  String _itemPhoto(Map<String, dynamic> item) {
+    for (final field in widget.field.itemFields) {
+      if (field.type != WebsiteBlockFieldType.image) continue;
+      for (final key in [field.key, ...field.migrationAliases]) {
+        final url = item[key]?.toString().trim() ?? '';
+        if (url.startsWith('http')) return url;
+      }
+    }
+    return '';
+  }
+
+  /// What the row of an item starts with: its handle, and its photo or its
+  /// place in the list.
+  Widget _leading(
+    BuildContext context,
+    int index,
+    Map<String, dynamic> item,
+    WebsiteRepeaterItemRef ref,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final touch = VbDensity.resolve(context).isTouch;
+    final photo = _itemPhoto(item);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _RepeaterDragHandle(
+          index: index,
+          itemRef: ref,
+          commit: widget.onCommand,
+          label: _itemTitle(item, index),
+          size: touch ? 48 : 24,
+        ),
+        if (photo.isEmpty)
+          SizedBox(
+            width: 22,
+            child: Text(
+              '${index + 1}',
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 12,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: Image.network(
+                photo,
+                width: 28,
+                height: 28,
+                cacheWidth: 84,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => ColoredBox(
+                  color: _PanelLook.field(context),
+                  child: const SizedBox.square(dimension: 28),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(
+    BuildContext context, {
+    required int index,
+    required bool selected,
+    required bool canAdd,
+  }) {
+    final items = widget.items;
+    final item = items[index];
+    final ref = widget.target.itemRef(item, index);
+    final mark = widget.itemMark?.call(context, item);
+    return DragTarget<_RepeaterDragPayload>(
+      onWillAcceptWithDetails: (details) => details.data.source != ref,
+      onAcceptWithDetails: (details) => _moveItem(
+        details.data.source,
+        ref,
+        details.data.source.fallbackIndex < ref.fallbackIndex
+            ? WebsiteRepeaterMovePlacement.after
+            : WebsiteRepeaterMovePlacement.before,
+        commit: details.data.commit,
+      ),
+      builder: (context, candidate, rejected) => _PanelRow(
+        key: ValueKey('website-repeater-row-$index'),
+        title: _itemTitle(item, index),
+        leading: _leading(context, index, item, ref),
+        detail: mark?.label,
+        detailStyle: TextStyle(color: mark?.color, fontWeight: FontWeight.w600),
+        detailKey:
+            selected ? const ValueKey('website-repeater-item-mark') : null,
+        mark: mark == null
+            ? null
+            : Icon(
+                mark.icon,
+                key: ValueKey('website-repeater-mark-$index'),
+                size: 14,
+                color: mark.color,
+                semanticLabel: mark.label,
+              ),
+        selected: selected,
+        faded: mark?.offSite == true,
+        receiving: candidate.isNotEmpty,
+        onTap: () => _select(index),
+        actions: !selected
+            ? const <Widget>[]
+            : [
+                _PanelRowAction(
+                  key: repeaterMoveBackKey,
+                  icon: Icons.keyboard_arrow_up_rounded,
+                  tooltip: 'Subir',
+                  onPressed: index == 0
+                      ? null
+                      : () => _moveItem(
+                            ref,
+                            widget.target.itemRef(items[index - 1], index - 1),
+                            WebsiteRepeaterMovePlacement.before,
+                          ),
+                ),
+                _PanelRowAction(
+                  key: repeaterMoveForwardKey,
+                  icon: Icons.keyboard_arrow_down_rounded,
+                  tooltip: 'Bajar',
+                  onPressed: index == items.length - 1
+                      ? null
+                      : () => _moveItem(
+                            ref,
+                            widget.target.itemRef(items[index + 1], index + 1),
+                            WebsiteRepeaterMovePlacement.after,
+                          ),
+                ),
+                _PanelRowAction(
+                  key: repeaterDuplicateKey,
+                  icon: Icons.copy_outlined,
+                  tooltip: 'Duplicar',
+                  onPressed: canAdd ? () => _duplicateItem(index) : null,
+                ),
+                _PanelRowAction(
+                  key: repeaterDeleteKey,
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Eliminar',
+                  danger: true,
+                  onPressed: widget.field.minItems == null ||
+                          items.length > widget.field.minItems!
+                      ? () => _selectCommitted(
+                            widget.onCommand(WebsiteRepeaterDeleteItem(ref)),
+                          )
+                      : null,
+                ),
+              ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
     final canAdd =
         widget.field.maxItems == null || items.length < widget.field.maxItems!;
-    final safeIndex =
+    final at =
         items.isEmpty ? 0 : _selectedIndex.clamp(0, items.length - 1).toInt();
-    final marks = [
-      for (final item in items) widget.itemMark?.call(context, item),
-    ];
-    // The inspector's own graphite scheme, resolved by
-    // `WebsiteEditorInspectorTheme` above this subtree. Consuming it here is
-    // what keeps O-05 dark end to end without this control owning a second
-    // palette or a literal of its own.
-    final scheme = Theme.of(context).colorScheme;
-    final accent = scheme.primary;
-    // `F-06`: under 900 the density is forced to touch, and these are the
-    // collection's only actions. 48 is the floor for all of them.
-    const minTarget = 48.0;
-    const targetConstraints = BoxConstraints(
-      minWidth: minTarget,
-      minHeight: minTarget,
-    );
+    final item = widget.field.itemLabel ?? 'item';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                widget.field.label,
-                style: TextStyle(
-                  color: scheme.onSurface,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            if (widget.attribution != null) ...[
-              const SizedBox(width: 6),
-              widget.attribution!,
-              const SizedBox(width: 6),
-            ],
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '${items.length}',
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
-              ),
-            ),
-            const SizedBox(width: 6),
-            IconButton(
+        _PanelListHead(
+          title: widget.field.label,
+          count: items.length,
+          help: _FieldNote.maybeOf(context)?.help,
+          attribution: widget.attribution,
+          actions: [
+            _PanelRowAction(
               key: repeaterAddKey,
-              tooltip: 'Agregar ${widget.field.itemLabel ?? 'item'}',
-              constraints: targetConstraints,
-              iconSize: 18,
-              color: accent,
+              icon: Icons.add_rounded,
+              tooltip: 'Agregar $item',
               onPressed: canAdd ? _addItem : null,
-              icon: const Icon(Icons.add_circle_outline_rounded),
             ),
           ],
         ),
-        if (items.isEmpty) ...[
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: scheme.outlineVariant),
+        const SizedBox(height: 4),
+        if (items.isEmpty)
+          if (canAdd)
+            _AddItemButton(label: 'Agregar $item', onPressed: _addItem)
+          else
+            const SizedBox.shrink()
+        else ...[
+          for (var index = 0; index < items.length; index++)
+            _row(
+              context,
+              index: index,
+              selected: index == at,
+              canAdd: canAdd,
             ),
-            child: Column(
-              children: [
-                Text(
-                  'Todavía no hay elementos',
-                  style:
-                      TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-                ),
-                if (canAdd) ...[
-                  const SizedBox(height: 8),
-                  _AddItemButton(
-                    label: 'Agregar ${widget.field.itemLabel ?? 'item'}',
-                    onPressed: _addItem,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ] else ...[
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: List.generate(items.length, (index) {
-                final selected = index == safeIndex;
-                final anchor = widget.target.itemRef(items[index], index);
-                return Padding(
-                  padding: EdgeInsets.only(
-                    right: index == items.length - 1 ? 0 : 6,
-                  ),
-                  child: DragTarget<_RepeaterDragPayload>(
-                    onWillAcceptWithDetails: (details) =>
-                        details.data.source != anchor,
-                    onAcceptWithDetails: (details) => _moveItem(
-                      details.data.source,
-                      anchor,
-                      details.data.source.fallbackIndex < anchor.fallbackIndex
-                          ? WebsiteRepeaterMovePlacement.after
-                          : WebsiteRepeaterMovePlacement.before,
-                      commit: details.data.commit,
-                    ),
-                    builder: (context, candidate, rejected) {
-                      final receiving = candidate.isNotEmpty;
-                      return Tooltip(
-                        message: _itemTitle(items[index], index),
-                        child: Material(
-                          color: selected
-                              ? accent.withValues(alpha: 0.16)
-                              : scheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(8),
-                          child: InkWell(
-                            onTap: () => _select(index),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              // The chip grew by exactly the handle's 48: the
-                              // label keeps the room it had.
-                              constraints: const BoxConstraints(
-                                minWidth: 42 + minTarget,
-                                maxWidth: 132 + minTarget,
-                              ),
-                              padding: const EdgeInsets.only(right: 10),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: receiving
-                                      ? accent
-                                      : selected
-                                          ? accent.withValues(alpha: 0.65)
-                                          : scheme.outlineVariant,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _RepeaterDragHandle(
-                                    index: index,
-                                    itemRef: anchor,
-                                    commit: widget.onCommand,
-                                    label: _itemTitle(items[index], index),
-                                    color: selected
-                                        ? scheme.onSurface
-                                        : scheme.onSurfaceVariant,
-                                    size: minTarget,
-                                  ),
-                                  Flexible(
-                                    child: Opacity(
-                                      opacity: marks[index]?.offSite == true
-                                          ? 0.62
-                                          : 1,
-                                      child: Text(
-                                        '${index + 1}  '
-                                        '${_itemTitle(items[index], index)}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: selected
-                                              ? scheme.onSurface
-                                              : scheme.onSurfaceVariant,
-                                          fontSize: 11.5,
-                                          fontWeight: selected
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (marks[index] case final mark?) ...[
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      mark.icon,
-                                      key: ValueKey(
-                                        'website-repeater-mark-$index',
-                                      ),
-                                      size: 14,
-                                      color: mark.color,
-                                      semanticLabel: mark.label,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _itemTitle(items[safeIndex], safeIndex),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: scheme.onSurface,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      key: repeaterMoveBackKey,
-                      tooltip: 'Mover hacia arriba',
-                      constraints: targetConstraints,
-                      iconSize: 18,
-                      onPressed: safeIndex > 0
-                          ? () => _moveItem(
-                                widget.target.itemRef(
-                                  items[safeIndex],
-                                  safeIndex,
-                                ),
-                                widget.target.itemRef(
-                                  items[safeIndex - 1],
-                                  safeIndex - 1,
-                                ),
-                                WebsiteRepeaterMovePlacement.before,
-                              )
-                          : null,
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    IconButton(
-                      key: repeaterMoveForwardKey,
-                      tooltip: 'Mover hacia abajo',
-                      constraints: targetConstraints,
-                      iconSize: 18,
-                      onPressed: safeIndex < items.length - 1
-                          ? () => _moveItem(
-                                widget.target.itemRef(
-                                  items[safeIndex],
-                                  safeIndex,
-                                ),
-                                widget.target.itemRef(
-                                  items[safeIndex + 1],
-                                  safeIndex + 1,
-                                ),
-                                WebsiteRepeaterMovePlacement.after,
-                              )
-                          : null,
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                    ),
-                    IconButton(
-                      key: repeaterDuplicateKey,
-                      tooltip: 'Duplicar',
-                      constraints: targetConstraints,
-                      iconSize: 18,
-                      onPressed:
-                          canAdd ? () => _duplicateItem(safeIndex) : null,
-                      icon: const Icon(Icons.copy_outlined),
-                    ),
-                    IconButton(
-                      key: repeaterDeleteKey,
-                      tooltip: 'Eliminar',
-                      constraints: targetConstraints,
-                      iconSize: 18,
-                      color: scheme.error,
-                      onPressed: widget.field.minItems == null ||
-                              items.length > widget.field.minItems!
-                          ? () {
-                              _selectCommitted(
-                                widget.onCommand(
-                                  WebsiteRepeaterDeleteItem(
-                                    widget.target.itemRef(
-                                      items[safeIndex],
-                                      safeIndex,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }
-                          : null,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                    ),
-                  ],
-                ),
-                if (marks.isNotEmpty)
-                  if (marks[safeIndex] case final mark?)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: mark.color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              mark.label,
-                              key: const ValueKey('website-repeater-item-mark'),
-                              style: TextStyle(
-                                color: mark.color,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                const Divider(height: 14, color: Colors.white10),
-                widget.itemBuilder(
-                  context,
-                  safeIndex,
-                  items[safeIndex],
-                  _SchemaRepeaterItemContext(
-                    collectionTarget: widget.target,
-                    itemRef: widget.target.itemRef(
-                      items[safeIndex],
-                      safeIndex,
-                    ),
-                    index: safeIndex,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 12),
+          widget.itemBuilder(
+            context,
+            at,
+            items[at],
+            _SchemaRepeaterItemContext(
+              collectionTarget: widget.target,
+              itemRef: widget.target.itemRef(items[at], at),
+              index: at,
             ),
           ),
         ],
@@ -634,12 +514,20 @@ class _SchemaRepeaterEditorState extends State<_SchemaRepeaterEditor> {
   }
 }
 
+/// Which of a block's fields are drawn: what it says, in «Contenido», or how
+/// it is laid out, in «Diseño».
+enum _SchemaPart { content, design }
+
 class _GenericBlockControls extends StatelessWidget {
   final Map<String, dynamic> data;
   final String blockId;
   final WebsiteEditModeProvider provider;
   final WebsiteBlockType? blockType;
   final String? rawBlockType;
+  final _SchemaPart part;
+
+  /// Fields of its schema that do nothing as the block is now.
+  final Set<String> hides;
 
   const _GenericBlockControls({
     required this.data,
@@ -647,7 +535,27 @@ class _GenericBlockControls extends StatelessWidget {
     required this.provider,
     required this.blockType,
     required this.rawBlockType,
+    this.part = _SchemaPart.content,
+    this.hides = const <String>{},
   });
+
+  /// The sections of a block's fields that say how it is laid out.
+  static const _designSections = {'Diseño', 'Layout', 'Estilo', 'Apariencia'};
+
+  /// Whether [type] has fields for «Diseño» ([_SchemaPart.design]).
+  static bool hasDesign(WebsiteBlockType? type, Map<String, dynamic> data) {
+    if (type == null) return false;
+    final definition = WebsiteBlockRegistry.definitionFor(type);
+    final shown = {
+      for (final field in definition.fields)
+        if (field.measure == null && field.appliesTo(data)) field.key,
+    };
+    return definition.controlSections.any(
+      (section) =>
+          _designSections.contains(section.label) &&
+          section.fieldKeys.any(shown.contains),
+    );
+  }
 
   List<String> _toStringList(dynamic value) {
     if (value is List) {
@@ -678,20 +586,6 @@ class _GenericBlockControls extends StatelessWidget {
           .toList();
     }
     return const [];
-  }
-
-  Widget _helpText(String? text) {
-    if (text == null || text.trim().isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.45),
-          fontSize: 12,
-        ),
-      ),
-    );
   }
 
   /// `F-06` · the density the editor chrome publishes for this host.
@@ -1019,51 +913,42 @@ class _GenericBlockControls extends StatelessWidget {
           itemContext: itemContext,
           propertyKey: field.key,
         );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorTextField(
-              label: field.label,
-              value: raw?.toString() ?? field.defaultValue?.toString() ?? '',
-              asyncBinding: textBinding,
-              onChanged: (value) => write(valueUpdates(value)),
-              maxLines: switch (field.type) {
-                WebsiteBlockFieldType.text => 1,
-                WebsiteBlockFieldType.textarea => 4,
-                _ => 6,
-              },
-              hint: field.type == WebsiteBlockFieldType.richtext
-                  ? '<p>...</p>'
-                  : null,
+        final textField = _EditorTextField(
+          label: field.label,
+          value: raw?.toString() ?? field.defaultValue?.toString() ?? '',
+          asyncBinding: textBinding,
+          onChanged: (value) => write(valueUpdates(value)),
+          maxLines: switch (field.type) {
+            WebsiteBlockFieldType.text => 1,
+            WebsiteBlockFieldType.textarea => 4,
+            _ => 6,
+          },
+          hint: field.type == WebsiteBlockFieldType.richtext
+              ? '<p>...</p>'
+              : null,
+        );
+        if (!field.supportsFormatting) return textField;
+        final formatting = TextFormatting.fromJson(
+          currentData[formattingKey] is Map
+              ? Map<String, dynamic>.from(currentData[formattingKey] as Map)
+              : null,
+        );
+        return _LetteredField(
+          name: field.key,
+          own: formatting.toJson().isNotEmpty,
+          field: textField,
+          letters: _Letters(
+            provider: provider,
+            blockId: blockId,
+            text: '${field.key}@'
+                '${itemContext.collectionTarget.collectionKeys.first}'
+                '#${itemContext.itemRef.fallbackIndex}',
+            formatting: formatting,
+            binding: formattingBinding,
+            onChanged: (value) => write(
+              <String, dynamic>{formattingKey: value.toJson()},
             ),
-            if (field.supportsFormatting) ...[
-              const SizedBox(height: 10),
-              const _SectionHeader('Formato'),
-              const SizedBox(height: 8),
-              TextFormattingToolbar(
-                currentFormatting: TextFormatting.fromJson(
-                  currentData[formattingKey] is Map
-                      ? Map<String, dynamic>.from(
-                          currentData[formattingKey] as Map,
-                        )
-                      : null,
-                ),
-                preset: TextToolbarPreset.basic,
-                showAdvancedOptions: false,
-                transactionIdentity: formattingBinding.identity,
-                asyncBinding: formattingBinding,
-                onFormattingChanged: (value) => write(
-                  <String, dynamic>{formattingKey: value.toJson()},
-                ),
-              ),
-            ],
-            _helpText(
-              field.helpText ??
-                  (field.type == WebsiteBlockFieldType.richtext
-                      ? 'Acepta HTML.'
-                      : null),
-            ),
-          ],
+          ),
         );
 
       case WebsiteBlockFieldType.link:
@@ -1079,8 +964,7 @@ class _GenericBlockControls extends StatelessWidget {
             label: field.label,
             value: current,
             helpText: field.helpText,
-            dense: true,
-            darkStyle: true,
+            removable: true,
             asyncBinding: asyncBinding,
             onChanged: (value) => write(valueUpdates(value)),
           );
@@ -1096,27 +980,25 @@ class _GenericBlockControls extends StatelessWidget {
         final variantKey = field.actionVariantKey;
         final editsVariantHere =
             variantKey != null && actionVariantField == null;
-        // An item's button keeps its own size too (a plan's), as the page's
-        // card writes it.
-        final itemSizeKeys =
-            WebsiteButtonFields.forLink(blockType, field.key)?.size ??
-                const <String>[];
-        final itemSizeKey = itemSizeKeys.isEmpty ? null : itemSizeKeys.first;
+        // An item's button keeps what it changes of its design too (a
+        // plan's), as the page's handles and toolbar write it.
+        final button = WebsiteButtonFields.forLink(blockType, field.key);
         Object? workingActions = currentData['actions'];
+        final action = WebsiteActionValue.resolvePrimary(
+              currentData,
+              labelKeys: labelKeys,
+              hrefKeys: hrefKeys,
+              sizeKeys: button?.size ?? const <String>[],
+              defaultLabel: label,
+              defaultHref: current,
+            ) ??
+            WebsiteActionValue(label: label, href: current);
         return WebsiteActionEditor(
-          value: WebsiteActionValue.resolvePrimary(
-                currentData,
-                labelKeys: labelKeys,
-                hrefKeys: hrefKeys,
-                sizeKeys: itemSizeKeys,
-                defaultLabel: label,
-                defaultHref: current,
-              ) ??
-              WebsiteActionValue(label: label, href: current),
-          darkStyle: true,
+          value: button == null
+              ? action
+              : action.withLook(button.lookIn(currentData)),
           dense: true,
           showVariant: editsVariantHere,
-          showSize: itemSizeKey != null,
           asyncBinding: asyncBinding,
           onChanged: (next) {
             final updates = <String, dynamic>{
@@ -1126,7 +1008,8 @@ class _GenericBlockControls extends StatelessWidget {
                   in actionLabelField?.migrationAliases ?? const <String>[])
                 alias: next.label,
               if (editsVariantHere) variantKey: next.variant.storageValue,
-              if (itemSizeKey != null) itemSizeKey: next.size?.storageValue,
+              if (button != null && next.look != null)
+                button.lookKey: next.look!.toStorage(),
               'actions': WebsiteActionValue.mergePrimary(workingActions, next),
             };
             final result = write(updates);
@@ -1207,18 +1090,22 @@ class _GenericBlockControls extends StatelessWidget {
         );
 
       case WebsiteBlockFieldType.color:
-        final current = raw?.toString() ?? field.defaultValue?.toString() ?? '';
-        return WebsiteColorPickerField(
-          label: field.label,
-          value: current.isEmpty ? '#000000' : current,
-          helperText: field.helpText,
-          allowAlpha: true,
-          asyncBinding: _nestedAsyncBinding(
-            context: context,
-            itemContext: itemContext,
-            propertyKey: field.key,
-          ),
-          onChanged: (value) => write(valueUpdates(value)),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _EditorFieldLabel(label: field.label),
+            const SizedBox(height: 6),
+            _schemaColor(
+              field: field,
+              value: raw?.toString() ?? field.defaultValue?.toString() ?? '',
+              asyncBinding: _nestedAsyncBinding(
+                context: context,
+                itemContext: itemContext,
+                propertyKey: field.key,
+              ),
+              onChanged: (value) => write(valueUpdates(value)),
+            ),
+          ],
         );
 
       case WebsiteBlockFieldType.video:
@@ -1241,6 +1128,32 @@ class _GenericBlockControls extends StatelessWidget {
     }
   }
 
+  /// A color of the block. One that is the design's until it is chosen says
+  /// so, and can be it again.
+  Widget _schemaColor({
+    required WebsiteBlockFieldSchema field,
+    required String value,
+    required WebsiteAsyncFieldBinding asyncBinding,
+    required void Function(String value) onChanged,
+  }) {
+    final designed = (field.defaultValue?.toString() ?? '').isEmpty;
+    return WebsiteColorPickerField(
+      label: field.label,
+      showLabel: false,
+      value: value,
+      unsetLabel: designed ? 'Del diseño' : null,
+      allowTransparent: designed,
+      showInlineOpacity: false,
+      asyncBinding: asyncBinding,
+      onChanged: (color) => onChanged(
+        designed &&
+                websiteEditorColorOpacity(parseWebsiteEditorColor(color)) == 0
+            ? ''
+            : color,
+      ),
+    );
+  }
+
   /// Mounts a control under the canonical inheritance shell.
   ///
   /// The shell owns label, help, status badge, scope sentence and the
@@ -1257,6 +1170,7 @@ class _GenericBlockControls extends StatelessWidget {
       onCustomize: binding.customize,
       onReset: binding.reset,
       helpText: helpText,
+      inline: child is _EditorToggle,
       child: child,
     );
   }
@@ -1285,13 +1199,15 @@ class _GenericBlockControls extends StatelessWidget {
     return ResponsiveFieldAttribution<Object?>(state: binding.state);
   }
 
-  Widget _buildTextFormattingInspector({
+  /// [control] with the letters of its text, where the text has letters.
+  Widget _lettered({
     required BuildContext context,
     required WebsiteBlockFieldSchema field,
     required Map<String, dynamic> currentData,
     required WebsiteResponsiveFieldOwner owner,
+    required Widget control,
   }) {
-    if (!field.supportsFormatting) return const SizedBox.shrink();
+    if (!field.supportsFormatting) return control;
 
     final rawFormatting = currentData[field.resolvedFormattingKey];
     final formatting = TextFormatting.fromJson(
@@ -1306,7 +1222,6 @@ class _GenericBlockControls extends StatelessWidget {
     final writeFormatting = _schemaTransaction(
       context: context,
       owner: owner,
-      recaptureAccepted: false,
       properties: <WebsiteInlineManipulationProperty>[
         WebsiteInlineManipulationProperty(
           canonicalKey: formattingKey,
@@ -1315,27 +1230,59 @@ class _GenericBlockControls extends StatelessWidget {
       ],
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 10),
-        const _SectionHeader('Formato'),
-        const SizedBox(height: 8),
-        TextFormattingToolbar(
-          currentFormatting: formatting,
-          preset: TextToolbarPreset.basic,
-          showAdvancedOptions: false,
-          transactionIdentity: formattingBinding.identity,
-          asyncBinding: formattingBinding,
-          onFormattingChanged: (value) => writeFormatting(
-            <String, Object?>{formattingKey: value.toJson()},
-          ),
+    return _LetteredField(
+      name: field.key,
+      own: formatting.toJson().isNotEmpty,
+      field: control,
+      letters: _Letters(
+        provider: provider,
+        blockId: blockId,
+        text: switch (owner) {
+          WebsiteResponsiveRootField() => field.key,
+          WebsiteResponsiveRepeaterField(
+            :final collectionKeys,
+            :final itemIndex,
+          ) =>
+            '${field.key}@${collectionKeys.first}#$itemIndex',
+        },
+        formatting: formatting,
+        binding: formattingBinding,
+        onChanged: (value) => writeFormatting(
+          <String, Object?>{formattingKey: value.toJson()},
         ),
-      ],
+      ),
     );
   }
 
+  /// A field of the schema, with what it is for a touch away.
   Widget _buildSchemaField({
+    required BuildContext context,
+    required WebsiteBlockFieldSchema field,
+    required Map<String, dynamic> currentData,
+    required void Function(dynamic value) setValue,
+    WebsiteBlockFieldSchema? actionLabelField,
+    WebsiteBlockFieldSchema? actionVariantField,
+    _SchemaRepeaterItemContext? itemContext,
+    WebsiteResponsiveFieldOwner owner = const WebsiteResponsiveRootField(),
+  }) =>
+      _FieldNote(
+        help: field.helpText ??
+            (field.type == WebsiteBlockFieldType.richtext
+                ? 'Acepta HTML.'
+                : null),
+        child: _schemaControl(
+          context: context,
+          field: field,
+          currentData: currentData,
+          setValue: setValue,
+          actionLabelField: actionLabelField,
+          actionVariantField: actionVariantField,
+          itemContext: itemContext,
+          owner: owner,
+        ),
+      );
+
+  Widget _schemaControl({
     required BuildContext context,
     required WebsiteBlockFieldSchema field,
     required Map<String, dynamic> currentData,
@@ -1388,53 +1335,40 @@ class _GenericBlockControls extends StatelessWidget {
               ),
             ],
           );
-          return _CollapsibleSection(
-            title: 'YouTube / enlace avanzado',
-            icon: Icons.link_rounded,
-            initiallyExpanded: current.trim().isNotEmpty,
-            children: [
-              _EditorTextField(
-                label: label,
-                value: current,
-                attribution: _bindingAttribution(binding),
-                asyncBinding: _schemaAsyncBinding(
-                  context: context,
-                  owner: owner,
-                  propertyKey: field.key,
-                ),
-                onChanged: (v) => writeVideoUrl(
-                  <String, Object?>{
-                    field.key: v,
-                    if (v.trim().isNotEmpty) 'videoFileUrl': '',
-                  },
-                ),
-              ),
-              _helpText(field.helpText),
-            ],
+          return _EditorTextField(
+            label: label,
+            value: current,
+            hint: 'https://youtu.be/…',
+            attribution: _bindingAttribution(binding),
+            asyncBinding: _schemaAsyncBinding(
+              context: context,
+              owner: owner,
+              propertyKey: field.key,
+            ),
+            onChanged: (v) => writeVideoUrl(
+              <String, Object?>{
+                field.key: v,
+                if (v.trim().isNotEmpty) 'videoFileUrl': '',
+              },
+            ),
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorTextField(
-              label: label,
-              value: binding.value ?? '',
-              attribution: _bindingAttribution(binding),
-              asyncBinding: _schemaAsyncBinding(
-                context: context,
-                owner: owner,
-                propertyKey: field.key,
-              ),
-              onChanged: binding.write,
-            ),
-            _buildTextFormattingInspector(
+        return _lettered(
+          context: context,
+          field: field,
+          currentData: currentData,
+          owner: owner,
+          control: _EditorTextField(
+            label: label,
+            value: binding.value ?? '',
+            attribution: _bindingAttribution(binding),
+            asyncBinding: _schemaAsyncBinding(
               context: context,
-              field: field,
-              currentData: currentData,
               owner: owner,
+              propertyKey: field.key,
             ),
-            _helpText(field.helpText),
-          ],
+            onChanged: binding.write,
+          ),
         );
       case WebsiteBlockFieldType.textarea:
         final binding = _schemaFieldBinding<String>(
@@ -1444,29 +1378,23 @@ class _GenericBlockControls extends StatelessWidget {
           decode: WebsiteResponsiveScalarBinding.decodeText,
           fallback: field.defaultValue?.toString(),
         );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorTextField(
-              label: label,
-              value: binding.value ?? '',
-              attribution: _bindingAttribution(binding),
-              asyncBinding: _schemaAsyncBinding(
-                context: context,
-                owner: owner,
-                propertyKey: field.key,
-              ),
-              onChanged: binding.write,
-              maxLines: 4,
-            ),
-            _buildTextFormattingInspector(
+        return _lettered(
+          context: context,
+          field: field,
+          currentData: currentData,
+          owner: owner,
+          control: _EditorTextField(
+            label: label,
+            value: binding.value ?? '',
+            attribution: _bindingAttribution(binding),
+            asyncBinding: _schemaAsyncBinding(
               context: context,
-              field: field,
-              currentData: currentData,
               owner: owner,
+              propertyKey: field.key,
             ),
-            _helpText(field.helpText),
-          ],
+            onChanged: binding.write,
+            maxLines: 4,
+          ),
         );
       case WebsiteBlockFieldType.richtext:
         final binding = _schemaFieldBinding<String>(
@@ -1476,24 +1404,18 @@ class _GenericBlockControls extends StatelessWidget {
           decode: WebsiteResponsiveScalarBinding.decodeText,
           fallback: field.defaultValue?.toString(),
         );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorTextField(
-              label: label,
-              value: binding.value ?? '',
-              attribution: _bindingAttribution(binding),
-              asyncBinding: _schemaAsyncBinding(
-                context: context,
-                owner: owner,
-                propertyKey: field.key,
-              ),
-              onChanged: binding.write,
-              maxLines: 6,
-              hint: '<p>...</p>',
-            ),
-            _helpText(field.helpText ?? 'Acepta HTML.'),
-          ],
+        return _EditorTextField(
+          label: label,
+          value: binding.value ?? '',
+          attribution: _bindingAttribution(binding),
+          asyncBinding: _schemaAsyncBinding(
+            context: context,
+            owner: owner,
+            propertyKey: field.key,
+          ),
+          onChanged: binding.write,
+          maxLines: 6,
+          hint: '<p>...</p>',
         );
       case WebsiteBlockFieldType.link:
         final binding = _schemaFieldBinding<String>(
@@ -1529,13 +1451,13 @@ class _GenericBlockControls extends StatelessWidget {
           // structured `actions` mirror belongs to the primary action.
           final secondary =
               field.resolvedActionRole == WebsiteActionRole.secondary;
-          // Where the button keeps its own size, the one the page's card
-          // writes (2026-12-10); none for a button drawn at one size.
-          final sizeKeys =
-              WebsiteButtonFields.forLink(blockType, field.key)?.size ??
-                  const <String>[];
+          // Which of the block's buttons it is: where it keeps its size and
+          // what it changes of its design, which the page's handles and
+          // toolbar write (2026-12-10).
+          final button = WebsiteButtonFields.forLink(blockType, field.key);
+          final sizeKeys = button?.size ?? const <String>[];
           final sizeKey = sizeKeys.isEmpty ? null : sizeKeys.first;
-          final action = secondary
+          final stored = secondary
               // An empty label is no second button: never a «Ver más».
               ? WebsiteActionValue(
                   label: currentData[actionLabelKey]?.toString().trim() ?? '',
@@ -1562,6 +1484,9 @@ class _GenericBlockControls extends StatelessWidget {
                     href: current,
                     variant: fallbackVariant,
                   );
+          final action = button == null
+              ? stored
+              : stored.withLook(button.lookIn(currentData));
           final actionProperties = <WebsiteInlineManipulationProperty>[
             WebsiteInlineManipulationProperty.fromSchema(field),
             actionLabelField == null
@@ -1580,6 +1505,11 @@ class _GenericBlockControls extends StatelessWidget {
             if (sizeKey != null)
               WebsiteInlineManipulationProperty(
                 canonicalKey: sizeKey,
+                policy: WebsiteResponsivePropertyPolicy.sharedOnly,
+              ),
+            if (button != null)
+              WebsiteInlineManipulationProperty(
+                canonicalKey: button.lookKey,
                 policy: WebsiteResponsivePropertyPolicy.sharedOnly,
               ),
             if (!secondary)
@@ -1605,16 +1535,14 @@ class _GenericBlockControls extends StatelessWidget {
               const SizedBox(height: 6),
               WebsiteActionEditor(
                 value: action,
-                title: secondary ? 'Segundo botón' : 'Acción principal',
+                title: secondary ? 'Segundo botón' : 'Botón',
                 destinationHelp: field.helpText,
-                darkStyle: true,
                 dense: true,
                 asyncBinding: asyncBinding,
                 // A schema-owned variant already has its own responsive shell
                 // in Diseño. Showing it here would create a second control
                 // with a different scope attribution for the same key.
                 showVariant: editsVariantHere,
-                showSize: sizeKey != null,
                 onChanged: (next) {
                   final updates = <String, Object?>{
                     field.key: next.href,
@@ -1625,6 +1553,9 @@ class _GenericBlockControls extends StatelessWidget {
                   }
                   if (sizeKey != null) {
                     updates[sizeKey] = next.size?.storageValue;
+                  }
+                  if (button != null && next.look != null) {
+                    updates[button.lookKey] = next.look!.toStorage();
                   }
                   if (!secondary) {
                     updates['actions'] = WebsiteActionValue.mergePrimary(
@@ -1648,15 +1579,12 @@ class _GenericBlockControls extends StatelessWidget {
             _EditorFieldLabel(
               label: label,
               attribution: _bindingAttribution(binding),
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
             const SizedBox(height: 6),
             WebsiteLinkValueEditor(
               label: '',
               value: current,
-              helpText: field.helpText,
-              dense: true,
-              darkStyle: true,
+              removable: true,
               asyncBinding: asyncBinding,
               onChanged: binding.write,
             ),
@@ -1675,38 +1603,24 @@ class _GenericBlockControls extends StatelessWidget {
           owner: owner,
           propertyKey: field.key,
         );
+        final picker = _schemaColor(
+          field: field,
+          value: binding.value ?? field.defaultValue?.toString() ?? '',
+          asyncBinding: asyncBinding,
+          onChanged: binding.write,
+        );
         if (isResponsive) {
-          final resolvedColor =
-              binding.value ?? (field.defaultValue?.toString() ?? '');
-          return _responsiveField<String>(
-            binding: binding,
-            child: WebsiteColorPickerField(
-              label: '',
-              value: resolvedColor.isEmpty ? '#000000' : resolvedColor,
-              allowAlpha: true,
-              asyncBinding: asyncBinding,
-              onChanged: binding.write,
-            ),
-          );
+          return _responsiveField<String>(binding: binding, child: picker);
         }
-        final current = binding.value ?? '';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _EditorFieldLabel(
               label: label,
               attribution: _bindingAttribution(binding),
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
             const SizedBox(height: 6),
-            WebsiteColorPickerField(
-              label: '',
-              value: current.isEmpty ? '#000000' : current,
-              helperText: field.helpText,
-              allowAlpha: true,
-              asyncBinding: asyncBinding,
-              onChanged: binding.write,
-            ),
+            picker,
           ],
         );
       case WebsiteBlockFieldType.image:
@@ -1792,7 +1706,6 @@ class _GenericBlockControls extends StatelessWidget {
                 onChanged: altBinding.write,
               ),
             ],
-            _helpText(field.helpText),
           ],
         );
       case WebsiteBlockFieldType.video:
@@ -1822,7 +1735,6 @@ class _GenericBlockControls extends StatelessWidget {
             _EditorFieldLabel(
               label: label,
               attribution: _bindingAttribution(binding),
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
             const SizedBox(height: 8),
             _VideoPicker(
@@ -1839,7 +1751,6 @@ class _GenericBlockControls extends StatelessWidget {
                 },
               ),
             ),
-            _helpText(field.helpText),
           ],
         );
       case WebsiteBlockFieldType.number:
@@ -1879,7 +1790,9 @@ class _GenericBlockControls extends StatelessWidget {
             min: min,
             max: max,
             divisions: divisions,
-            valueLabel: clamped.toStringAsFixed(0),
+            valueLabel: max <= 1
+                ? '${(clamped * 100).round()} %'
+                : clamped.toStringAsFixed(0),
             transactionIdentity: asyncBinding.identity,
             asyncBinding: asyncBinding,
             onCommit: writeNumber,
@@ -1890,10 +1803,7 @@ class _GenericBlockControls extends StatelessWidget {
               child: slider,
             );
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [slider, _helpText(field.helpText)],
-          );
+          return slider;
         }
 
         final numberField = _EditorTextField(
@@ -1917,10 +1827,7 @@ class _GenericBlockControls extends StatelessWidget {
             child: numberField,
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [numberField, _helpText(field.helpText)],
-        );
+        return numberField;
       case WebsiteBlockFieldType.toggle:
         final binding = _schemaFieldBinding<bool>(
           context: context,
@@ -1940,17 +1847,11 @@ class _GenericBlockControls extends StatelessWidget {
           );
         }
         final currentBool = binding.value ?? false;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorToggle(
-              label: label,
-              attribution: _bindingAttribution(binding),
-              value: currentBool,
-              onChanged: binding.write,
-            ),
-            _helpText(field.helpText),
-          ],
+        return _EditorToggle(
+          label: label,
+          attribution: _bindingAttribution(binding),
+          value: currentBool,
+          onChanged: binding.write,
         );
       case WebsiteBlockFieldType.select:
         final options = field.options
@@ -1978,18 +1879,12 @@ class _GenericBlockControls extends StatelessWidget {
           );
         }
         final current = binding.value ?? '';
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorDropdown(
-              label: label,
-              attribution: _bindingAttribution(binding),
-              value: current,
-              options: options,
-              onChanged: binding.write,
-            ),
-            _helpText(field.helpText),
-          ],
+        return _EditorDropdown(
+          label: label,
+          attribution: _bindingAttribution(binding),
+          value: current,
+          options: options,
+          onChanged: binding.write,
         );
       case WebsiteBlockFieldType.chips:
         final binding = _schemaFieldBinding<List<String>>(
@@ -2017,24 +1912,18 @@ class _GenericBlockControls extends StatelessWidget {
           );
         }
         final chips = binding.value ?? const <String>[];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EditorTextField(
-              label: label,
-              attribution: _bindingAttribution(binding),
-              value: chips.join(', '),
-              hint: 'separado por comas',
-              asyncBinding: _schemaAsyncBinding(
-                context: context,
-                owner: owner,
-                propertyKey: field.key,
-              ),
-              onChanged: (v) => binding.write(_toStringList(v)),
-              maxLines: 2,
-            ),
-            _helpText(field.helpText),
-          ],
+        return _EditorTextField(
+          label: label,
+          attribution: _bindingAttribution(binding),
+          value: chips.join(', '),
+          hint: 'separado por comas',
+          asyncBinding: _schemaAsyncBinding(
+            context: context,
+            owner: owner,
+            propertyKey: field.key,
+          ),
+          onChanged: (v) => binding.write(_toStringList(v)),
+          maxLines: 2,
         );
       case WebsiteBlockFieldType.repeater:
         final items = _toMapList(raw);
@@ -2147,63 +2036,23 @@ class _GenericBlockControls extends StatelessWidget {
                   );
                 }
 
-                Widget buildGroup({
-                  required String title,
-                  required IconData icon,
-                  required List<WebsiteBlockFieldSchema> fields,
-                  required bool expanded,
-                }) {
-                  return _CollapsibleSection(
-                    title: title,
-                    icon: icon,
-                    initiallyExpanded: expanded,
-                    children: fields.map(buildSubField).toList(),
-                  );
-                }
-
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (contentFields.isNotEmpty)
-                      buildGroup(
-                        title: 'Texto y datos',
-                        icon: Icons.text_fields_rounded,
-                        fields: contentFields,
-                        expanded: true,
-                      ),
-                    if (mediaFields.isNotEmpty)
-                      buildGroup(
-                        title: 'Imagen y medios',
-                        icon: Icons.image_outlined,
-                        fields: mediaFields,
-                        expanded: false,
-                      ),
-                    if (actionFields.isNotEmpty)
-                      buildGroup(
-                        title: 'Acción y enlace',
-                        icon: Icons.ads_click_rounded,
-                        fields: actionFields,
-                        expanded: false,
-                      ),
-                    if (collectionFields.isNotEmpty)
-                      buildGroup(
-                        title: 'Elementos relacionados',
-                        icon: Icons.format_list_bulleted_rounded,
-                        fields: collectionFields,
-                        expanded: false,
-                      ),
+                    ...mediaFields.map(buildSubField),
+                    ...contentFields.map(buildSubField),
+                    ...actionFields.map(buildSubField),
+                    ...collectionFields.map(buildSubField),
                     if (optionFields.isNotEmpty)
-                      buildGroup(
+                      _CollapsibleSection(
                         title: 'Opciones',
-                        icon: Icons.tune_rounded,
-                        fields: optionFields,
-                        expanded: false,
+                        initiallyExpanded: false,
+                        children: optionFields.map(buildSubField).toList(),
                       ),
                   ],
                 );
               },
             ),
-            _helpText(field.helpText),
           ],
         );
     }
@@ -2214,7 +2063,17 @@ class _GenericBlockControls extends StatelessWidget {
     final parsed = blockType;
     final definition =
         parsed != null ? WebsiteBlockRegistry.definitionFor(parsed) : null;
-    final fields = definition?.fields ?? const <WebsiteBlockFieldSchema>[];
+    // The gallery's «Mostrar la fecha» is the ribbon's alone: a control that
+    // changes nothing is not shown. The sizes of the block's design are in
+    // «Medidas» (`_BlockMeasuresControl`).
+    final fields = [
+      for (final field
+          in definition?.fields ?? const <WebsiteBlockFieldSchema>[])
+        if (field.measure == null &&
+            field.appliesTo(data) &&
+            !hides.contains(field.key))
+          field,
+    ];
 
     void setFieldValue(String key, dynamic value) {
       provider.updateBlockData(blockId, key, value);
@@ -2239,105 +2098,86 @@ class _GenericBlockControls extends StatelessWidget {
     }
 
     if (definition != null && fields.isNotEmpty) {
-      final sections = definition.controlSections;
       final fieldByKey = {for (final f in fields) f.key: f};
+      // A button's label is drawn with its destination.
       final actionLabelKeys = fields
           .where((field) => field.actionLabelKey != null)
           .map((field) => field.actionLabelKey!)
           .toSet();
       final usedKeys = <String>{};
-
-      final sectionWidgets = <Widget>[];
-      if (sections.isNotEmpty) {
-        for (final section in sections) {
-          final allSectionFields = section.fieldKeys
-              .map((k) => fieldByKey[k])
-              .whereType<WebsiteBlockFieldSchema>()
-              .toList();
-          final sectionFields = allSectionFields
-              .where((field) => !actionLabelKeys.contains(field.key))
-              .toList();
-
-          if (sectionFields.isEmpty) continue;
-          usedKeys.addAll(allSectionFields.map((f) => f.key));
-          final isFirstVisibleSection = sectionWidgets.isEmpty;
-
-          sectionWidgets.add(
-            _CollapsibleSection(
-              title: section.label,
-              initiallyExpanded: isFirstVisibleSection,
-              children: [
-                if (section.description != null &&
-                    section.description!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      section.description!,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ...sectionFields.expand((f) sync* {
-                  yield _buildSchemaField(
-                    context: context,
-                    field: f,
-                    currentData: data,
-                    setValue: (v) => setSchemaFieldValue(f, v),
-                    actionLabelField: f.actionLabelKey == null
-                        ? null
-                        : fieldByKey[f.actionLabelKey],
-                    actionVariantField: f.actionVariantKey == null
-                        ? null
-                        : fieldByKey[f.actionVariantKey],
-                  );
-                  yield const SizedBox(height: 16);
-                }),
-              ],
-            ),
-          );
-          sectionWidgets.add(const SizedBox(height: 12));
+      final groups = <({
+        String label,
+        String? help,
+        List<WebsiteBlockFieldSchema> fields
+      })>[];
+      for (final section in definition.controlSections) {
+        final sectionFields = section.fieldKeys
+            .map((key) => fieldByKey[key])
+            .whereType<WebsiteBlockFieldSchema>()
+            .toList();
+        usedKeys.addAll(sectionFields.map((field) => field.key));
+        final drawn = sectionFields
+            .where((field) => !actionLabelKeys.contains(field.key))
+            .toList();
+        final design = _designSections.contains(section.label);
+        if (drawn.isEmpty || design != (part == _SchemaPart.design)) continue;
+        groups.add((
+          label: section.label,
+          help: section.description,
+          fields: drawn,
+        ));
+      }
+      if (part == _SchemaPart.content) {
+        final rest = fields
+            .where((field) =>
+                !usedKeys.contains(field.key) &&
+                !actionLabelKeys.contains(field.key))
+            .toList();
+        if (rest.isNotEmpty) {
+          groups.add((label: 'Otros', help: null, fields: rest));
         }
       }
 
-      final remainingFields = fields
-          .where((f) => !usedKeys.contains(f.key))
-          .where((f) => !actionLabelKeys.contains(f.key))
-          .toList();
-      if (remainingFields.isNotEmpty) {
-        sectionWidgets.add(
-          _CollapsibleSection(
-            title: 'Otros',
-            initiallyExpanded: sections.isEmpty,
-            children: [
-              ...remainingFields.expand((f) sync* {
-                yield _buildSchemaField(
-                  context: context,
-                  field: f,
-                  currentData: data,
-                  setValue: (v) => setSchemaFieldValue(f, v),
-                  actionLabelField: f.actionLabelKey == null
-                      ? null
-                      : fieldByKey[f.actionLabelKey],
-                  actionVariantField: f.actionVariantKey == null
-                      ? null
-                      : fieldByKey[f.actionVariantKey],
-                );
-                yield const SizedBox(height: 16);
-              }),
-            ],
-          ),
-        );
-      }
+      Widget control(WebsiteBlockFieldSchema field) => _buildSchemaField(
+            context: context,
+            field: field,
+            currentData: data,
+            setValue: (value) => setSchemaFieldValue(field, value),
+            actionLabelField: field.actionLabelKey == null
+                ? null
+                : fieldByKey[field.actionLabelKey],
+            actionVariantField: field.actionVariantKey == null
+                ? null
+                : fieldByKey[field.actionVariantKey],
+          );
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ...sectionWidgets,
+          for (final (index, group) in groups.indexed)
+            _PanelGroup(
+              // The first one says what the tab over it already does.
+              title: part == _SchemaPart.design
+                  ? group.label == 'Diseño'
+                      ? 'Presentación'
+                      : group.label
+                  : index == 0
+                      ? ''
+                      : group.label,
+              help: group.help,
+              last: part == _SchemaPart.content && index == groups.length - 1,
+              children: [
+                for (final (at, field) in group.fields.indexed) ...[
+                  if (at > 0) const SizedBox(height: 6),
+                  control(field),
+                ],
+              ],
+            ),
         ],
       );
     }
+
+    if (part == _SchemaPart.design) return const SizedBox.shrink();
 
     // Legacy fallback: show title/subtitle/description if they exist
     final hasTitle = data.containsKey('title');
@@ -2394,15 +2234,7 @@ class _GenericBlockControls extends StatelessWidget {
           ),
         ],
         if (!hasTitle && !hasSubtitle && !hasDescription)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                'Edición avanzada disponible próximamente',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-              ),
-            ),
-          ),
+          Text('Sin opciones', style: _PanelLook.label(context)),
       ],
     );
   }

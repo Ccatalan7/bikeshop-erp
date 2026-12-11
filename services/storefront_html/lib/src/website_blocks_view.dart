@@ -4,9 +4,13 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_base_definitions.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_content_scale.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_geometry.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_measure.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_section_anchor.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 import 'package:vinabike_public_core/modules/website/models/website_destination.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_color_value.dart';
@@ -16,8 +20,10 @@ import 'package:vinabike_public_core/public_store/models/public_policy_content.d
 import 'package:vinabike_public_core/shared/models/product.dart';
 
 import 'block_composition.dart';
+import 'block_measures.dart';
 import 'block_surface.dart';
 import 'material_icons.dart';
+import 'photo_sources.dart';
 import 'storefront_fonts.dart';
 import 'storefront_shell.dart';
 import 'website_brand_logos_view.dart';
@@ -66,6 +72,24 @@ class BlockRenderContext {
 
   /// Smaller copies of product photos, by the photo's URL.
   final Map<String, PublicImageThumbnail> thumbnails;
+
+  /// What an image of the photo [url], one of the block's own, takes to
+  /// bring the copy its [places] need ([photoSources]). The editor's draft
+  /// draws the photo itself: it has just been chosen.
+  Map<String, String> photo(
+    String url,
+    List<PhotoPlace> places, {
+    bool contain = false,
+    bool deferred = false,
+  }) => draft
+      ? const {}
+      : photoSources(
+          shell.photoCopies,
+          url,
+          places,
+          contain: contain,
+          deferred: deferred,
+        );
   final uncovered = <String>{};
 
   /// The editor's draft ([PageContext.draft]): its texts say which field
@@ -107,6 +131,7 @@ class BlockRenderContext {
     required double lineHeight,
     bool responsiveSize = false,
     bool onlyFormatted = false,
+    bool scaledSize = false,
     String extra = '',
   }) => {
     if (draft)
@@ -117,6 +142,7 @@ class BlockRenderContext {
         's': fontSize,
         'h': lineHeight,
         if (responsiveSize) 'r': 1,
+        if (scaledSize) 'k': 1,
         if (onlyFormatted) 'o': 1,
         if (extra.isNotEmpty) 'x': extra,
         // The theme's families, for a text style that names one.
@@ -162,29 +188,36 @@ class BlockRenderContext {
     };
   }
 
-  /// For the editor's draft, which of the block's buttons an element draws
+  /// One of the block's buttons, kept in [data] (the block's, or its
+  /// item's): its size and colors where the operator changed them
+  /// ([WebsiteButtonLook]).
+  ///
+  /// In the editor's draft, also which button it is
   /// ([WebsiteButtonFields.spec]: `cta`, `plan#2` for the plan stored at
-  /// [index]), so the operator edits its label, destination and look where
-  /// it is, as the Flutter canvas's `WebsiteInlineActionSlot`. Nothing for a
-  /// visitor.
+  /// [index]), so the operator works it where it is, as the Flutter
+  /// canvas's `WebsiteInlineActionSlot`; a visitor gets none of that.
   ///
   /// [looks] is the class the element takes for each look it draws apart,
   /// for the page to draw the look chosen at once as this server will
   /// (`data-vb-look`); its size is the `sz-*` class of its
   /// [WebsiteActionSize].
   Map<String, String> editButton(
-    WebsiteButtonFields fields, {
+    WebsiteButtonFields fields,
+    Map<String, dynamic> data, {
     int index = 0,
     Map<WebsiteActionVariant, String> looks = const {},
   }) {
-    if (!draft) return const {};
+    final css = fields.lookIn(data).css;
     return {
-      'data-edit-button': fields.spec(index),
-      if (looks.isNotEmpty)
-        'data-vb-look': jsonEncode({
-          for (final MapEntry(:key, :value) in looks.entries)
-            key.storageValue: value,
-        }),
+      if (css.isNotEmpty) 'style': css,
+      if (draft) ...{
+        'data-edit-button': fields.spec(index),
+        if (looks.isNotEmpty)
+          'data-vb-look': jsonEncode({
+            for (final MapEntry(:key, :value) in looks.entries)
+              key.storageValue: value,
+          }),
+      },
     };
   }
 
@@ -331,23 +364,52 @@ Component composedBlock(
       draft && exact == null && composed.block.type == WebsiteBlockType.carousel
       ? carouselHeightDesignWidths(composed.data)
       : null;
+  // The height that composition is designed in, where its slide says it:
+  // the tallest the block is drawn (`--cx*`), since the composition could
+  // not fill a taller one.
+  final fitHeights = fit != null || fitOnceSized != null
+      ? carouselDesignHeights(composed.data)
+      : const <String, double>{};
+  // The size of its content, for a family that has one
+  // (`WebsiteBlockContentScale`, `--cs`): drawn at that size as a whole
+  // (`.zw`), in the same column and with the same padding (`--cz`), its
+  // layout following the room it then has; or, a ribbon, by its stylesheet.
+  final scale = geometry.contentScale;
+  final scales = WebsiteBlockContentScale.appliesTo(
+    composed.block.type,
+    composed.data,
+  );
+  final magnified =
+      WebsiteBlockContentScale.magnifies(composed.block.type, composed.data) &&
+      (draft || scale != WebsiteBlockContentScale.standard);
+  final content = magnified ? div(classes: 'zw', [child]) : child;
   final style = [
     if (composed.gapAfter > 0) '--gap:${_px(composed.gapAfter)}',
+    if (scales && scale != WebsiteBlockContentScale.standard)
+      '--cs:${_num(scale)}',
     if (exact != null && fit != null) ...[
       '--chh:${_num(exact)}',
       for (final MapEntry(:key, :value) in fit.entries)
         '--ch$key:${_num(value)}',
+      for (final MapEntry(:key, :value) in fitHeights.entries)
+        '--cx$key:${_num(value)}',
     ] else if (exact != null)
       'height:${_px(exact)}',
     if (minimum != null) 'min-height:${_px(minimum)}',
     ...surface.paddingVars,
+    // The sizes of its design the operator changed ([WebsiteBlockMeasure]).
+    if (websiteBaseBlockDefinitions[composed.block.type] case final own?)
+      ...websiteBlockMeasureVars(own.fields, composed.data),
   ];
   return div(
+    // Where a link to this section of the page goes.
+    id: WebsiteSectionAnchor.of(composed.block.id),
     classes: [
       'blk',
       if (fill) 'fill',
       if (geometry.fullBleed) 'bleed',
       if (fit != null) 'car-fit',
+      if (magnified) 'zm',
       if (minimum != null) 'minh',
       if (surface.ownsBackground) 'own-bg',
     ].join(' '),
@@ -364,11 +426,33 @@ Component composedBlock(
             DraftHidden.everywhere => '',
           },
       if (draft) 'data-hidden-label': ?composed.hiddenLabel,
+      // What the block's bottom edge does in the editor's draft: enlarges
+      // its content (`scale`), or nothing, for a block as tall as its
+      // content (`auto`); a block that fills a height says nothing. A page
+      // drawn for an editor that still sends a height for these families
+      // does not offer a handle that this server would not draw.
+      if (draft)
+        // Its height, and the words on it with it.
+        if (WebsiteBlockContentScale.goesWithHeight(composed.block.type))
+          'data-vb-grows': ''
+        else if (scales)
+          'data-vb-size': 'scale'
+        else if (geometry.heightBehavior ==
+            WebsitePageBlockHeightBehavior.intrinsic)
+          'data-vb-size': 'auto',
+      // The sizes of its design, each with where the page drags it.
+      if (draft)
+        'data-vb-measures': ?blockMeasureHandles(
+          composed.block.type,
+          composed.data,
+        ),
       if (draft && surface.padsWrapper) 'data-pad': 'wrap',
       if (fitOnceSized != null)
         'data-vb-fit': [
           for (final MapEntry(:key, :value) in fitOnceSized.entries)
             '--ch$key:${_num(value)}',
+          for (final MapEntry(:key, :value) in fitHeights.entries)
+            '--cx$key:${_num(value)}',
         ].join(';'),
       if (composed.bands case final bands?) 'data-bands': bands.join(' '),
       if (style.isNotEmpty) 'style': style.join(';'),
@@ -382,10 +466,10 @@ Component composedBlock(
           attributes: {
             if (surface.wrapperStyle.isNotEmpty) 'style': surface.wrapperStyle,
           },
-          [child],
+          [content],
         )
       else
-        child,
+        content,
     ],
   );
 }
@@ -439,13 +523,17 @@ const pageCoveredBlockTypes = {
 bool sharedBlockCovers(ComposedBlock composed, Set<WebsiteBlockType> types) {
   final type = composed.block.type;
   if (type == null || !types.contains(type)) return false;
-  return switch (type) {
+  return _contentIsCovered[composed] ??= switch (type) {
     WebsiteBlockType.carousel => carouselIsCovered(composed.data),
     // A canvas reads its whole document: it resolves its own viewports.
     WebsiteBlockType.canvas => canvasBlockIsCovered(composed.block.blockData),
     _ => true,
   };
 }
+
+/// What a block holds is read once: a page asks for its blocks, for their
+/// scripts and for what it leaves out.
+final Expando<bool> _contentIsCovered = Expando('a block the HTML draws');
 
 /// A block drawn by its shared renderer, or `null` when the HTML storefront
 /// does not cover its type yet. The page decides which types it draws
@@ -530,7 +618,9 @@ class _TextBlock extends StatelessComponent {
       'subheading' => 28 / 22,
       _ => 1.5,
     };
-    final extra = width == null ? '' : 'width:min(${_px(width)},100%)';
+    final extra = width == null
+        ? ''
+        : 'width:min(calc(${_px(width)} / var(--cz,1)),100%)';
     final style = <String>[
       if (extra.isNotEmpty) extra,
       ...textFormattingCss(
@@ -616,6 +706,7 @@ Map<String, String> formattedStyle(
   required double fontSize,
   required double lineHeight,
   bool responsiveSize = false,
+  bool scaledSize = false,
 }) {
   final hint = context.formatHint(
     family: family,
@@ -624,6 +715,7 @@ Map<String, String> formattedStyle(
     fontSize: fontSize,
     lineHeight: lineHeight,
     responsiveSize: responsiveSize,
+    scaledSize: scaledSize,
     onlyFormatted: true,
   );
   if (raw is! Map || raw.isEmpty) return hint;
@@ -636,9 +728,42 @@ Map<String, String> formattedStyle(
     fontSize: fontSize,
     lineHeight: lineHeight,
     responsiveSize: responsiveSize,
+    scaledSize: scaledSize,
   );
   return {...hint, if (rules.isNotEmpty) 'style': rules.join(';')};
 }
+
+/// A text of a block that the editor writes ([BlockRenderContext.editText])
+/// and formats ([formattedStyle]) where it is: every text of a block takes
+/// a format (owner, 2026-12-10, on one that had none: «acá ni siquiera
+/// aparece ninguna opción»). In the theme's body font, or its heading font
+/// ([heading]).
+Map<String, String> writtenText(
+  BlockRenderContext context,
+  List<String> keys,
+  Object? formatting, {
+  required int weight,
+  required double fontSize,
+  required double lineHeight,
+  bool heading = false,
+  bool responsiveSize = false,
+  bool scaledSize = false,
+  List<String> collection = const [],
+  int index = 0,
+}) => {
+  ...context.editText(keys, collection: collection, index: index),
+  ...formattedStyle(
+    formatting,
+    context: context,
+    family: heading ? context.theme.headingFont : context.theme.bodyFont,
+    weight: weight,
+    fallback: heading ? 'var(--head)' : 'var(--body)',
+    fontSize: fontSize,
+    lineHeight: lineHeight,
+    responsiveSize: responsiveSize,
+    scaledSize: scaledSize,
+  ),
+};
 
 /// [TextFormatting.applyTo] as declarations over a preset's own style
 /// ([family] at [weight]): the theme's text style it names (`textStyle`,
@@ -653,6 +778,12 @@ Map<String, String> formattedStyle(
 ///
 /// The editor's page draws a change with a copy of this
 /// (`draftFormattingScript`, held to it by `text_formatting_parity_test`).
+///
+/// A size over [largeTextSize] is never wider than the window lets it be
+/// (12 % of it): what fills a title on a computer does not fit a phone, and
+/// the size is one for both unless the editor sets the phone's own.
+const largeTextSize = 40.0;
+
 List<String> textFormattingCss(
   Map<String, dynamic> formatting, {
   required WebsiteThemeRoles theme,
@@ -665,6 +796,10 @@ List<String> textFormattingCss(
   /// The preset's size changes with the width (a block title): an authored
   /// height alone is then a multiplier of whichever size is drawn.
   bool responsiveSize = false,
+
+  /// The text goes with its block's height (`--ct`, the gallery's ribbon):
+  /// an authored size does too.
+  bool scaledSize = false,
 }) {
   double? number(Object? raw) =>
       raw is num && raw.toDouble().isFinite ? raw.toDouble() : null;
@@ -704,12 +839,26 @@ List<String> textFormattingCss(
   final drawnFamily = safeFamily ? authoredFamily : baseFamily;
   final regularOnly = storefrontFontDrawsRegularOnly(drawnFamily);
   final align = switch (formatting['textAlign']) {
+    'left' => 'left',
     'center' => 'center',
     'end' || 'right' => 'right',
     'justify' => 'justify',
     _ => null,
   };
+  // The box the words fall into place in, centered where they are.
+  final box = WebsiteTextFormattingKeys.boxWidthOf(formatting);
   return [
+    if (box != null) ...[
+      'width:min(${scaledSize ? 'calc(${_px(box)} * var(--ct,1))' : _px(box)},100%)',
+      'max-width:none',
+      'flex:0 1 auto',
+      'margin-inline:${switch (align) {
+        'center' => 'auto',
+        'right' => 'auto 0',
+        null => 'var(--bx,0)',
+        _ => '0',
+      }}',
+    ],
     if (align != null) 'text-align:$align',
     if (style != null) 'font-family:$baseFallback',
     if (authoredWeight != null ||
@@ -721,20 +870,30 @@ List<String> textFormattingCss(
               'font-weight:400',
               if (effectiveWeight >= 600)
                 '-webkit-text-stroke:.032em currentColor'
-              else if (style != null)
+              else if (style != null || authoredWeight != null)
                 '-webkit-text-stroke:0',
             ]
           : ['font-weight:$effectiveWeight'],
     if (formatting['italic'] == true) 'font-style:italic',
     if (formatting['underline'] == true) 'text-decoration:underline',
     if (sized)
-      'font-size:${_px(size)}'
+      switch ((
+        scaledSize ? 'calc(${_px(size)} * var(--ct,1))' : _px(size),
+        size > largeTextSize,
+      )) {
+        (final drawn, true) => 'font-size:min($drawn,12vw)',
+        (final drawn, false) => 'font-size:$drawn',
+      }
     else if (style != null)
-      'font-size:var(${style.cssVariable})',
+      scaledSize
+          ? 'font-size:calc(var(${style.cssVariable}) * var(--ct,1))'
+          : 'font-size:var(${style.cssVariable})',
     if (style != null && !sized)
-      height == null
+      height == null && !scaledSize
           ? 'line-height:var(${style.cssVariable}-lh)'
-          : 'line-height:${_num(height)}'
+          : 'line-height:${_num(height ?? style.lineHeight)}'
+    else if (sized && (scaledSize || size > largeTextSize))
+      'line-height:${_num(height ?? style?.lineHeight ?? lineHeight)}'
     else if (sized || height != null)
       responsiveSize && !sized
           ? 'line-height:${_num(height!)}'
@@ -800,6 +959,7 @@ class _ButtonBlock extends StatelessComponent {
       href: href,
       attributes: context.editButton(
         WebsiteButtonFields.button,
+        composed.data,
         looks: websiteButtonLooks,
       ),
       [.text(action.label)],
@@ -919,6 +1079,9 @@ class _HeroBlock extends StatelessComponent {
             src: image.trim(),
             alt: alt,
             attributes: {
+              ...context.photo(image.trim(), [
+                PhotoPlace.window(1, height: configuredHeight ?? 520),
+              ]),
               'style': 'object-position:${_num(focalX)}% ${_num(focalY)}%',
               'fetchpriority': 'high',
               ...context.editImage(WebsiteImageFields.hero),
@@ -991,6 +1154,7 @@ class _HeroBlock extends StatelessComponent {
                 href: href,
                 attributes: context.editButton(
                   WebsiteButtonFields.hero,
+                  data,
                   looks: websiteButtonLooks,
                 ),
                 [.text(action.label)],
@@ -1081,14 +1245,30 @@ class _ContactBlock extends StatelessComponent {
       div(classes: 'contact-in', [
         h2(
           classes: 'contact-t',
-          attributes: context.editText(const ['title']),
-          [.text(title)],
+          attributes: writtenText(
+            context,
+            const ['title'],
+            data['titleFormatting'],
+            heading: true,
+            weight: 600,
+            fontSize: 40,
+            lineHeight: 1.12,
+            responsiveSize: true,
+          ),
+          [formattedWords(context, title, data['titleFormatting'])],
         ),
         if (subtitle.isNotEmpty)
           p(
             classes: 'contact-s',
-            attributes: context.editText(const ['subtitle']),
-            [.text(subtitle)],
+            attributes: writtenText(
+              context,
+              const ['subtitle'],
+              data['subtitleFormatting'],
+              weight: 400,
+              fontSize: 17,
+              lineHeight: 1.45,
+            ),
+            [formattedWords(context, subtitle, data['subtitleFormatting'])],
           ),
         if (cards.isNotEmpty)
           div(

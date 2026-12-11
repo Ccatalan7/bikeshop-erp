@@ -378,6 +378,8 @@ scripts/dev/app_control.sh hover X Y [X2 Y2] # pasa un mouse sin apretar
 scripts/dev/app_control.sh type "texto"
 scripts/dev/app_control.sh key 36            # 36 return · 53 esc · 48 tab
 scripts/dev/app_control.sh choose-file /ruta/absoluta/cartola.png
+scripts/dev/app_control.sh web-eval 'js'     # la página de una vista web nativa (la «Vista HTML» del editor)
+scripts/dev/app_control.sh web-shot out.png  # esa página: en `shot` sale en blanco
 ```
 
 ### Una lista horizontal no construye lo que no se ve (2026-10-06)

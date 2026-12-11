@@ -27,6 +27,7 @@ import '../services/website_service.dart';
 import '../../../shared/models/product.dart';
 import 'website_editor_dates_badge.dart';
 import 'website_editor_host_theme.dart';
+import 'website_editor_undo.dart';
 
 WebsiteEditorRemoteWriteAuthority? _canvasRemoteWriteAuthority({
   required WebsiteEditModeProvider provider,
@@ -550,8 +551,11 @@ class _EditableBlockWrapperState extends State<_EditableBlockWrapper> {
                   blockId: widget.blockId,
                   blockType: widget.blockType,
                 ),
-                onDelete: () =>
-                    confirmWebsiteBlockDelete(context, widget.blockId),
+                onDelete: () => removeWebsiteBlock(
+                  context,
+                  provider: editProvider,
+                  blockId: widget.blockId,
+                ),
                 onToggleVisibility: () =>
                     editProvider.toggleBlockVisibility(widget.blockId),
               ),

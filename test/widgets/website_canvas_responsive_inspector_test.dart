@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -268,6 +269,27 @@ void main() {
     await settle(tester);
   }
 
+  /// What a layer's row can do shows with the pointer over it.
+  Future<void> rowAction(
+    WidgetTester tester,
+    String layerId,
+    String tooltip,
+  ) async {
+    final row = find.byKey(ValueKey<String>('website-canvas-layer-$layerId'));
+    await tester.ensureVisible(row);
+    await settle(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(row));
+    await settle(tester);
+    await tapAction(
+      tester,
+      find.descendant(of: row, matching: find.byTooltip(tooltip)),
+    );
+    await mouse.removePointer();
+    await settle(tester);
+  }
+
   group('A · el valor visible es la proyección del viewport', () {
     for (final probe in const <(double, DevicePreviewMode, double, double)>[
       (390, DevicePreviewMode.mobile, 320.0, 100.0),
@@ -388,7 +410,7 @@ void main() {
 
     await tester.pumpWidget(host(provider, WebsiteBlockEditSection.content));
     await settle(tester);
-    await expand(tester, 'Fondo y capa oscura');
+    await expand(tester, 'Fondo');
 
     expect(
       shellFor('focalPoint'),
@@ -435,7 +457,7 @@ void main() {
 
     await tester.pumpWidget(host(provider, WebsiteBlockEditSection.content));
     await settle(tester);
-    await expand(tester, 'Fondo y capa oscura');
+    await expand(tester, 'Fondo');
     await tapAction(tester, find.text('Reencuadrar'));
 
     var notifications = 0;
@@ -495,7 +517,7 @@ void main() {
 
     await tester.pumpWidget(host(provider, WebsiteBlockEditSection.content));
     await settle(tester);
-    await expand(tester, 'Fondo y capa oscura');
+    await expand(tester, 'Fondo');
     await tapAction(tester, find.text('Reencuadrar'));
 
     final area = tester.getRect(find.byType(FocalPointPicker));
@@ -532,7 +554,10 @@ void main() {
     await tester.pumpWidget(host(provider, WebsiteBlockEditSection.content));
     await settle(tester);
 
-    await tapAction(tester, find.widgetWithText(OutlinedButton, 'Texto'));
+    await tapAction(
+      tester,
+      find.byKey(const ValueKey<String>('website-canvas-add-text')),
+    );
     var ids = (documentOf(provider, 'canvas-block')['elements'] as List)
         .map((e) => (e as Map)['id'].toString())
         .toList();
@@ -549,8 +574,7 @@ void main() {
     // seleccionada el inspector muestra su editor, así que se deselecciona.
     provider.selectCanvasElement('canvas-block', null);
     await settle(tester);
-    expect(find.byTooltip('Duplicar'), findsNWidgets(3));
-    await tapAction(tester, find.byTooltip('Duplicar').first);
+    await rowAction(tester, 'layer-a', 'Duplicar');
     ids = (documentOf(provider, 'canvas-block')['elements'] as List)
         .map((e) => (e as Map)['id'].toString())
         .toList();
@@ -558,7 +582,9 @@ void main() {
     expect(ids[1], 'layer-a_copia', reason: 'la copia queda junto al original');
     expect(ids.toSet().length, 4, reason: 'identidades únicas');
 
-    await tapAction(tester, find.byTooltip('Eliminar').first);
+    provider.selectCanvasElement('canvas-block', null);
+    await settle(tester);
+    await rowAction(tester, 'layer-a', 'Eliminar');
     ids = (documentOf(provider, 'canvas-block')['elements'] as List)
         .map((e) => (e as Map)['id'].toString())
         .toList();
@@ -603,7 +629,10 @@ void main() {
 
     await tester.pumpWidget(host(provider, WebsiteBlockEditSection.content));
     await settle(tester);
-    await tapAction(tester, find.widgetWithText(OutlinedButton, 'Texto'));
+    await tapAction(
+      tester,
+      find.byKey(const ValueKey<String>('website-canvas-add-text')),
+    );
 
     expect(
       (documentOf(provider, 'carousel-block', slideIndex: 1)['elements']
@@ -1531,7 +1560,7 @@ void main() {
       find.descendant(
         of: find
             .ancestor(
-              of: find.text('Diseño avanzado por capas'),
+              of: find.text('Diseño por capas'),
               matching: find.byWidgetPredicate(
                 (widget) => widget.runtimeType.toString() == '_EditorToggle',
               ),

@@ -19,7 +19,7 @@ Component policyPageDocument(PolicyPageModel model) {
     shell: model.page.shell,
     theme: model.theme,
     storeUrl: model.page.storeUrl,
-    draft: model.page.draft,
+    draft: model.page.showsHidden,
     now: model.page.now,
   );
   return sitePage(
@@ -55,7 +55,7 @@ Component policyPageDocument(PolicyPageModel model) {
             ]),
             div(classes: 'pol-main blocks', [
               for (final composed in model.blocks)
-                ?_block(composed, render, draft: model.page.draft),
+                ?_block(composed, render, draft: model.page.showsHidden),
             ]),
           ]),
         ]),

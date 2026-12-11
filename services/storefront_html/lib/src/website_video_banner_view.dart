@@ -7,6 +7,7 @@ import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.d
 
 import 'block_composition.dart';
 import 'css_values.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 
 /// `_VideoBannerWidget`: the video muted and looping behind a darkening
@@ -96,6 +97,9 @@ class VideoBannerView extends StatelessComponent {
             alt: '',
             loading: MediaLoading.lazy,
             attributes: {
+              ...context.photo(image, const [
+                PhotoPlace.window(1, height: 640),
+              ]),
               'style':
                   'object-position:${cssNum(fx * 100)}% ${cssNum(fy * 100)}%',
               ...context.editImage(WebsiteImageFields.video),
@@ -158,6 +162,7 @@ class VideoBannerView extends StatelessComponent {
               href: href,
               attributes: context.editButton(
                 WebsiteButtonFields.video,
+                data,
                 looks: websiteButtonLooks,
               ),
               [.text(action.label)],
@@ -179,9 +184,10 @@ final videoBannerCss =
 .vb-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .vb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .vb-ov{position:absolute;inset:0;pointer-events:none}
-.vb-in{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:800px;height:100%;margin:0 auto;${surfacePadding(24, 24, 24, 24)};text-align:center}
+.vb-in{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:var(--m-col,800px);height:100%;margin:0 auto;${surfacePadding(24, 24, 24, 24)};text-align:center}
 .vb-t{margin:0;font:400 40px/46px var(--head);letter-spacing:2px;color:#fff;-webkit-text-stroke:.032em currentColor}
 .vb-s{margin:16px 0 0;font:italic 600 18px/23px var(--body);color:rgb(255 255 255 / .702)}
 /* No text style of its own: the theme button's spacing (Material's .1). */
+.vb-in>[style*="text-align:"]{align-self:stretch}
 .vb-in .w-btn{margin-top:32px;letter-spacing:.1px}
 ''';

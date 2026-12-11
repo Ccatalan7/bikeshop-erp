@@ -75,70 +75,51 @@ Color websiteEditorAccent(BuildContext context) {
   return (host?.theme ?? theme).colorScheme.primary;
 }
 
-/// The Website Builder inspector's own dark appearance.
+/// The editor's own appearance: its bar, its rail and its inspector, one
+/// instrument around the page being edited.
 ///
-/// The inspector is an authoring instrument, not authored storefront content
-/// and not ordinary ERP chrome. Its desktop pane was designed on a graphite
-/// canvas and its controls use the matching dark ink hierarchy. O-05 reuses
-/// those exact controls, so the whole surface must cross this boundary
-/// together: title, tabs, controls and footer. Applying dark only to the
-/// deferred body creates the split light/dark sheet this owner prevents.
-///
-/// Design source: `ERP Bikeshop UI Mockups` ->
-/// `Website Builder · Estilo de bloque.dc.html`, turn t19, frames 19a-19k.
-/// The inspector remains graphite in both host brightnesses. These three
-/// literals are the published graphite variant-B layers; semantic tones still
-/// resolve through the active ERP preset so universal controls such as
-/// `VbSubTabs` and `VbStatusBadge` keep their canonical role model.
+/// The editor is an authoring tool, not the storefront it shows and not
+/// ordinary ERP chrome, so the whole of it crosses this boundary together:
+/// title, tabs, controls and footer. It wears the ERP's visual language
+/// ([AppearancePresets.language]) in its dark surfaces on every host
+/// brightness and palette: the page is the bright thing on the screen.
 abstract final class WebsiteEditorInspectorTheme {
-  static const Color canvas = Color(0xFF0A1524);
-  static const Color raised = Color(0xFF111A25);
-  static const Color selection = Color(0xFF17263B);
+  /// The panels themselves.
+  static const Color canvas = Color(0xFF14171C);
 
-  /// Resolves a dark inspector regardless of the ERP's current brightness.
-  static ThemeData resolveFrom(BuildContext context) {
-    final host = WebsiteEditorHostTheme.maybeOf(context);
-    final hostTheme = host?.theme ?? Theme.of(context);
-    final hostRoles = host?.roles ?? hostTheme.extension<VinabikeThemeRoles>();
-    final preset = AppearancePresets.byCode(
-      hostRoles?.presetCode ?? AppearancePresets.vinabike.code,
-    );
+  /// The fields, tiles and tracks on them.
+  static const Color raised = Color(0xFF1C2027);
+
+  /// What is chosen.
+  static const Color selection = Color(0xFF262B33);
+
+  static final ThemeData _theme = _resolve();
+
+  /// The editor's theme, whatever the ERP's current brightness and palette.
+  static ThemeData resolveFrom(BuildContext context) => _theme;
+
+  static ThemeData _resolve() {
     final dark = AppTheme.resolve(
-      preset: preset,
+      preset: AppearancePresets.language,
       brightness: Brightness.dark,
     );
-    final scheme = dark.colorScheme.copyWith(
-      surface: canvas,
-      surfaceDim: canvas,
-      surfaceBright: raised,
-      surfaceContainerLowest: canvas,
-      surfaceContainerLow: canvas,
-      surfaceContainer: raised,
-      surfaceContainerHigh: raised,
-      surfaceContainerHighest: raised,
-    );
-    final resolvedRoles = dark.extension<VinabikeThemeRoles>();
+    final roles = dark.extension<VinabikeThemeRoles>();
     final extensions = List<ThemeExtension<dynamic>>.of(
       dark.extensions.values,
     )..removeWhere((extension) => extension is VinabikeThemeRoles);
-    if (resolvedRoles != null) {
+    if (roles != null) {
       extensions.add(
-        resolvedRoles.copyWith(selectionContainer: selection),
+        roles.copyWith(
+          selectionContainer: selection,
+          onSelectionContainer: dark.colorScheme.onSurface,
+        ),
       );
     }
-
     return dark.copyWith(
-      colorScheme: scheme,
       extensions: extensions,
       scaffoldBackgroundColor: canvas,
       canvasColor: canvas,
       cardColor: raised,
-      dividerColor: Colors.white12,
-      dividerTheme: const DividerThemeData(
-        color: Colors.white12,
-        thickness: 1,
-        space: 1,
-      ),
     );
   }
 }

@@ -161,7 +161,6 @@ Future<WebsiteInsertionAbort?> commitWebsiteInsertion({
 
   final selection = await showWebsiteBlockCatalogSheet(
     context: context,
-    theme: Theme.of(Navigator.of(context, rootNavigator: true).context),
     presentBlockTypes: <String>[
       for (final block in openingOwner.blocks)
         (block['block_type'] ?? block['type'] ?? '').toString(),

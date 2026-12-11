@@ -13,9 +13,10 @@ import 'package:vinabike_erp/modules/website/widgets/responsive_media_field.dart
 import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_action_editor.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/website_block_panel.dart';
 
 /// The generic schema editor consuming the canonical scalar binding.
 ///
@@ -88,10 +89,7 @@ void main() {
           // a write would never rebuild the inspector.
           child: Consumer<WebsiteEditModeProvider>(
             builder: (context, watched, _) => Scaffold(
-              body: WebsiteBlockEditSurface(
-                editProvider: watched,
-                section: section,
-              ),
+              body: WebsiteBlockPanel(editProvider: watched),
             ),
           ),
         ),
@@ -217,7 +215,7 @@ void main() {
 
       // Una sola etiqueta por campo: la del shell.
       expect(find.text('Alineación'), findsOneWidget);
-      expect(find.text('Opacidad overlay'), findsOneWidget);
+      expect(find.text('Cuánto se oscurece'), findsOneWidget);
 
       // Valor efectivo, no `block_data` leído a mano.
       expect(stateOf(tester, 'alignment').resolved.value, 'left');
@@ -362,7 +360,7 @@ void main() {
             .status,
         WebsiteResponsiveFieldStatus.sharedOnly,
       );
-      expect(find.text('Siempre común'), findsOneWidget);
+      expect(find.text('Siempre común'), findsNothing);
     });
 
     testWidgets(
@@ -538,7 +536,7 @@ void main() {
       expect(shellFor('link'), findsNothing);
       expect(shellFor('label'), findsNothing);
       expect(attributionFor('link'), findsOneWidget);
-      expect(find.text('Siempre común'), findsOneWidget);
+      expect(find.text('Siempre común'), findsNothing);
 
       final actionEditor =
           tester.widget<WebsiteActionEditor>(find.byType(WebsiteActionEditor));

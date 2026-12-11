@@ -322,7 +322,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Make the copies of new or changed card photos
+      # What writes the copies as WebP: the `image` package only reads it.
+      - name: Install cwebp
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends webp
+
+      - name: Make the copies of new or changed photos
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_URL: https://xzdvtzdqjeyqxnkqprtf.supabase.co

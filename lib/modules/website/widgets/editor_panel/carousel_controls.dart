@@ -193,9 +193,9 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
       ) ??
       const WebsiteBlockFieldSchema(
         key: 'slides',
-        label: 'Slides',
+        label: 'Diapositivas',
         type: WebsiteBlockFieldType.repeater,
-        itemLabel: 'Slide',
+        itemLabel: 'Diapositiva',
         minItems: 1,
       );
 
@@ -224,8 +224,8 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
   /// defaults are this family's business content and do not change by adopting
   /// that owner.
   Map<String, dynamic> _newSlideSeed() => <String, dynamic>{
-        'title': 'Nuevo Slide',
-        'subtitle': 'Descripción del slide',
+        'title': 'Nueva diapositiva',
+        'subtitle': 'Descripción',
         'imageUrl': '',
         'ctaText': 'Ver más',
         'ctaLink': '/productos',
@@ -287,111 +287,67 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // R-42: until when this slide is on the site. Open when it has
-        // dates, so what decides whether it shows today is in sight.
-        _CollapsibleSection(
-          key: ValueKey('website-slide-schedule-section-$slideIdentity'),
-          title: 'Cuándo se muestra',
-          icon: Icons.schedule_rounded,
-          initiallyExpanded: !schedule.isEmpty,
-          children: [
-            _ScheduleControl(
-              key: ValueKey('website-slide-schedule-$slideIdentity'),
-              keyPrefix: 'website-slide-schedule',
-              schedule: schedule,
-              onChanged: (next) =>
-                  writeSlide(<String, dynamic>{websiteScheduleKey: next.toJson()}),
-            ),
-          ],
-        ),
-        _CollapsibleSection(
-          title: 'Contenido del slide',
-          icon: Icons.edit_note_rounded,
-          initiallyExpanded: true,
-          children: [
-            _EditorToggle(
-              label: 'Diseño avanzado por capas',
-              value: usesComposition,
+        // A slide of layers is written on the page; a plain one, here.
+        if (usesComposition)
+          // The Canvas inspector owns its own document: it addresses this
+          // exact slide and writes through the Canvas commands, so nothing
+          // here rebuilds `elements` or `slides` on its behalf.
+          _CanvasBlockControls(
+            blockId: widget.blockId,
+            provider: widget.provider,
+            slideIndex: slideIndex,
+            elementsOnly: true,
+          )
+        else ...[
+          _LetteredField(
+            name: 'slide-title',
+            own: titleFormatting.toJson().isNotEmpty,
+            field: _EditorTextField(
+              label: 'Título',
+              value: slide['title']?.toString() ?? '',
+              asyncBinding: _slideAsyncBinding(slide, slideIndex, 'title'),
               onChanged: (value) =>
-                  _setCompositionEnabled(slide, slideIndex, value),
+                  writeSlide(<String, dynamic>{'title': value}),
             ),
-            const SizedBox(height: 8),
-            Text(
-              usesComposition
-                  ? 'Cada texto, imagen, forma y botón es una capa editable. Arrástrala directamente sobre el slide.'
-                  : 'Actívalo para crear campañas con composición libre sin perder los controles del editor.',
-              style: const TextStyle(color: Colors.white54, fontSize: 11),
+            letters: _Letters(
+              provider: widget.provider,
+              blockId: widget.blockId,
+              text: 'title@slides#$slideIndex',
+              formatting: titleFormatting,
+              binding: titleFormattingBinding,
+              onChanged: (value) => writeSlide(
+                <String, dynamic>{'titleFormatting': value.toJson()},
+              ),
             ),
-            const SizedBox(height: 16),
-            if (usesComposition) ...[
-              // The Canvas inspector owns its own document: it addresses this
-              // exact slide and writes through the Canvas commands, so nothing
-              // here rebuilds `elements` or `slides` on its behalf.
-              _CanvasBlockControls(
-                blockId: widget.blockId,
-                provider: widget.provider,
-                slideIndex: slideIndex,
-                elementsOnly: true,
+          ),
+          const SizedBox(height: 12),
+          _LetteredField(
+            name: 'slide-subtitle',
+            own: subtitleFormatting.toJson().isNotEmpty,
+            field: _EditorTextField(
+              label: 'Subtítulo',
+              value: slide['subtitle']?.toString() ?? '',
+              asyncBinding: _slideAsyncBinding(slide, slideIndex, 'subtitle'),
+              onChanged: (value) =>
+                  writeSlide(<String, dynamic>{'subtitle': value}),
+              maxLines: 2,
+            ),
+            letters: _Letters(
+              provider: widget.provider,
+              blockId: widget.blockId,
+              text: 'subtitle@slides#$slideIndex',
+              formatting: subtitleFormatting,
+              binding: subtitleFormattingBinding,
+              onChanged: (value) => writeSlide(
+                <String, dynamic>{'subtitleFormatting': value.toJson()},
               ),
-              _buildNestedLayers(widget.provider.blocks),
-              const SizedBox(height: 20),
-            ] else ...[
-              _EditorTextField(
-                label: 'Título',
-                value: slide['title']?.toString() ?? '',
-                asyncBinding: _slideAsyncBinding(
-                  slide,
-                  slideIndex,
-                  'title',
-                ),
-                onChanged: (value) =>
-                    writeSlide(<String, dynamic>{'title': value}),
-              ),
-              const SizedBox(height: 8),
-              TextFormattingToolbar(
-                currentFormatting: titleFormatting,
-                preset: TextToolbarPreset.basic,
-                showAdvancedOptions: false,
-                transactionIdentity: titleFormattingBinding.identity,
-                asyncBinding: titleFormattingBinding,
-                onFormattingChanged: (value) => writeSlide(
-                  <String, dynamic>{'titleFormatting': value.toJson()},
-                ),
-              ),
-              const SizedBox(height: 12),
-              _EditorTextField(
-                label: 'Subtítulo',
-                value: slide['subtitle']?.toString() ?? '',
-                asyncBinding: _slideAsyncBinding(
-                  slide,
-                  slideIndex,
-                  'subtitle',
-                ),
-                onChanged: (value) =>
-                    writeSlide(<String, dynamic>{'subtitle': value}),
-                maxLines: 2,
-              ),
-              const SizedBox(height: 8),
-              TextFormattingToolbar(
-                currentFormatting: subtitleFormatting,
-                preset: TextToolbarPreset.basic,
-                showAdvancedOptions: false,
-                transactionIdentity: subtitleFormattingBinding.identity,
-                asyncBinding: subtitleFormattingBinding,
-                onFormattingChanged: (value) => writeSlide(
-                  <String, dynamic>{'subtitleFormatting': value.toJson()},
-                ),
-              ),
-              const SizedBox(height: 12),
-              WebsiteActionEditor(
-                showVariant: true,
-                showSize: true,
-                asyncBinding: _slideAsyncBinding(
-                  slide,
-                  slideIndex,
-                  'action',
-                ),
-                value: WebsiteActionValue.resolvePrimary(
+            ),
+          ),
+          const SizedBox(height: 12),
+          WebsiteActionEditor(
+            showVariant: true,
+            asyncBinding: _slideAsyncBinding(slide, slideIndex, 'action'),
+            value: (WebsiteActionValue.resolvePrimary(
                       slide,
                       labelKeys: const ['ctaText', 'buttonText'],
                       hrefKeys: const ['ctaLink', 'buttonLink'],
@@ -403,34 +359,51 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
                       label: 'Ver más',
                       href: '/productos',
                       variant: WebsiteActionVariant.outline,
-                    ),
-                onChanged: (action) {
-                  final updates = <String, dynamic>{
-                    'ctaText': action.label,
-                    'buttonText': action.label,
-                    'ctaLink': action.href,
-                    'buttonLink': action.href,
-                    'actionVariant': action.variant.storageValue,
-                    'actionSize': action.size?.storageValue,
-                    'actions': WebsiteActionValue.mergePrimary(
-                      workingActions,
-                      action,
-                    ),
-                  };
-                  final result = writeSlide(updates);
-                  if (result.accepted) {
-                    workingActions = updates['actions'];
-                  }
-                  return result;
-                },
+                    ))
+                .withLook(WebsiteButtonFields.slide.lookIn(slide)),
+            onChanged: (action) {
+              final updates = <String, dynamic>{
+                'ctaText': action.label,
+                'buttonText': action.label,
+                'ctaLink': action.href,
+                'buttonLink': action.href,
+                'actionVariant': action.variant.storageValue,
+                'actionSize': action.size?.storageValue,
+                WebsiteButtonFields.slide.lookKey: action.look?.toStorage(),
+                'actions': WebsiteActionValue.mergePrimary(
+                  workingActions,
+                  action,
+                ),
+              };
+              final result = writeSlide(updates);
+              if (result.accepted) {
+                workingActions = updates['actions'];
+              }
+              return result;
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
+        // R-42: until when this slide is on the site. Open when it has
+        // dates, so what decides whether it shows today is in sight.
+        _CollapsibleSection(
+          key: ValueKey('website-slide-schedule-section-$slideIdentity'),
+          title: 'Cuándo se muestra',
+          initiallyExpanded: !schedule.isEmpty,
+          children: [
+            _ScheduleControl(
+              key: ValueKey('website-slide-schedule-$slideIdentity'),
+              keyPrefix: 'website-slide-schedule',
+              schedule: schedule,
+              onChanged: (next) => writeSlide(
+                <String, dynamic>{websiteScheduleKey: next.toJson()},
               ),
-              const SizedBox(height: 4),
-            ],
+            ),
           ],
         ),
         _CollapsibleSection(
-          title: 'Imagen y encuadre',
-          icon: Icons.image_outlined,
+          key: ValueKey('website-slide-background-$slideIdentity'),
+          title: 'Fondo',
           initiallyExpanded: !usesComposition,
           children: [
             // Same owner as the generic schema path: one media row, one focal
@@ -439,111 +412,68 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
             // made the inspector disagree with the renderer.
             _buildSlideMedia(slide, slideIndex),
             const SizedBox(height: 12),
-            _EditorTextField(
-              label: 'Texto alternativo',
-              value: slide['altText']?.toString() ?? '',
-              asyncBinding: _slideAsyncBinding(
-                slide,
-                slideIndex,
-                'altText',
+            _FieldNote(
+              help: 'Lo que dice la foto para Google y los lectores de '
+                  'pantalla.',
+              child: _EditorTextField(
+                label: 'Texto alternativo',
+                value: slide['altText']?.toString() ?? '',
+                asyncBinding: _slideAsyncBinding(slide, slideIndex, 'altText'),
+                onChanged: (value) =>
+                    writeSlide(<String, dynamic>{'altText': value}),
               ),
-              onChanged: (value) =>
-                  writeSlide(<String, dynamic>{'altText': value}),
-            ),
-          ],
-        ),
-        _CollapsibleSection(
-          title: 'Video de fondo',
-          icon: Icons.play_circle_outline_rounded,
-          initiallyExpanded:
-              hasVideoFile || (slide['videoUrl']?.toString() ?? '').isNotEmpty,
-          children: [
-            const Text(
-              'Si se configura un video, se usará en vez de la imagen',
-              style: TextStyle(color: Colors.white38, fontSize: 11),
             ),
             const SizedBox(height: 12),
-
-            // Upload/file selection is the primary workflow.
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _uploadSlideVideoFile(slide, slideIndex),
-                icon: const Icon(Icons.upload_file, size: 18),
-                label: const Text('Subir archivo de video'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: websiteEditorAccent(context),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
+            // A video goes in the photo's place: a file, or YouTube.
+            const _FieldNote(
+              help: 'Con video, la foto queda mientras carga.',
+              child: _EditorFieldLabel(label: 'Video'),
             ),
-
-            // Show current video file if exists
-            if (hasVideoFile) ...[
+            const SizedBox(height: 6),
+            if (hasVideoFile)
+              _PanelRow(
+                title: 'Archivo de video',
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(
+                    Icons.movie_outlined,
+                    size: 17,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                selected: true,
+                actions: [
+                  _PanelRowAction(
+                    icon: Icons.upload_rounded,
+                    tooltip: 'Cambiar',
+                    onPressed: () => _uploadSlideVideoFile(slide, slideIndex),
+                  ),
+                  _PanelRowAction(
+                    icon: Icons.close_rounded,
+                    tooltip: 'Quitar',
+                    onPressed: () =>
+                        writeSlide(<String, dynamic>{'videoFileUrl': ''}),
+                  ),
+                ],
+              )
+            else ...[
+              _AddItemButton(
+                label: 'Subir video',
+                onPressed: () => _uploadSlideVideoFile(slide, slideIndex),
+              ),
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(4),
-                  border:
-                      Border.all(color: Colors.green.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle,
-                        color: Colors.green, size: 16),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Archivo de video cargado',
-                        style: TextStyle(color: Colors.green, fontSize: 12),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close,
-                          size: 16, color: Colors.green),
-                      onPressed: () => writeSlide(
-                        <String, dynamic>{'videoFileUrl': ''},
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
+              _EditorTextField(
+                label: '',
+                value: slide['videoUrl']?.toString() ?? '',
+                asyncBinding: _slideAsyncBinding(slide, slideIndex, 'videoUrl'),
+                onChanged: (value) => writeSlide(<String, dynamic>{
+                  'videoUrl': value,
+                  if (value.isNotEmpty) 'videoFileUrl': '',
+                }),
+                hint: 'Enlace de YouTube',
               ),
             ],
             const SizedBox(height: 12),
-            _CollapsibleSection(
-              title: 'YouTube / enlace avanzado',
-              icon: Icons.link_rounded,
-              initiallyExpanded:
-                  (slide['videoUrl']?.toString() ?? '').isNotEmpty,
-              children: [
-                _EditorTextField(
-                  label: 'URL de YouTube',
-                  value: slide['videoUrl']?.toString() ?? '',
-                  asyncBinding: _slideAsyncBinding(
-                    slide,
-                    slideIndex,
-                    'videoUrl',
-                  ),
-                  onChanged: (value) => writeSlide(<String, dynamic>{
-                    'videoUrl': value,
-                    if (value.isNotEmpty) 'videoFileUrl': '',
-                  }),
-                  hint: 'https://youtube.com/watch?v=...',
-                ),
-              ],
-            ),
-          ],
-        ),
-        _CollapsibleSection(
-          title: 'Capa oscura',
-          icon: Icons.gradient_outlined,
-          initiallyExpanded: false,
-          children: [
             // Same protocol as the generic inspector: the slide's overlay is a
             // presentation property of THIS item, so it resolves and writes
             // through the canonical repeater binding instead of `_updateSlide`,
@@ -556,8 +486,7 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
                 onChanged: binding.write,
               ),
             ),
-            if (showOverlay) ...[
-              const SizedBox(height: 12),
+            if (showOverlay)
               _mountSlideField<num>(
                 overlayOpacityBinding,
                 (binding) {
@@ -574,238 +503,33 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
                     min: 0.0,
                     max: 1.0,
                     divisions: 20,
-                    valueLabel: value.toStringAsFixed(2),
+                    valueLabel: '${(value * 100).round()} %',
                     transactionIdentity: asyncBinding.identity,
                     asyncBinding: asyncBinding,
                     onCommit: binding.write,
                   );
                 },
               ),
-            ],
           ],
+        ),
+        // Turning a plain slide into layers is one way; a composed one goes
+        // back to its plain text with the same switch.
+        const SizedBox(height: 8),
+        _FieldNote(
+          help: usesComposition
+              ? 'Cada texto, foto, forma y botón va donde se deje.'
+              : 'Pasa el título, el texto y el botón a capas que se mueven '
+                  'libres en la página.',
+          child: _EditorToggle(
+            label: 'Diseño por capas',
+            value: usesComposition,
+            onChanged: (value) =>
+                _setCompositionEnabled(slide, slideIndex, value),
+          ),
         ),
       ],
     );
   }
-
-  Widget _buildNestedLayers(List<Map<String, dynamic>> blocks) {
-    final selectedId = editProvider.selectedBlockId;
-    if (selectedId == null) return const SizedBox.shrink();
-    final block = blocks.cast<Map<String, dynamic>?>().firstWhere(
-          (candidate) => candidate?['id']?.toString() == selectedId,
-          orElse: () => null,
-        );
-    if (block == null) return const SizedBox.shrink();
-    final type = (block['block_type'] ?? block['type'] ?? '').toString();
-    final data = Map<String, dynamic>.from(
-      block['block_data'] as Map? ?? const <String, dynamic>{},
-    );
-    int? slideIndex;
-    if (type == WebsiteBlockType.carousel.name) {
-      final slides = List<dynamic>.from(data['slides'] as List? ?? const []);
-      if (slides.isEmpty) return const SizedBox.shrink();
-      slideIndex = editProvider.carouselSlideSelection(
-        selectedId,
-        slides.length,
-      );
-      final slide = Map<String, dynamic>.from(slides[slideIndex] as Map? ?? {});
-      if (slide['useComposition'] != true) return const SizedBox.shrink();
-    } else if (type != WebsiteBlockType.canvas.name) {
-      return const SizedBox.shrink();
-    }
-
-    // The list is the PROJECTED one: the rows show what the previewed viewport
-    // resolves, in the z-order that viewport really draws.
-    final document = editProvider.canvasDocument(
-      selectedId,
-      slideIndex: slideIndex,
-    );
-    if (document == null) return const SizedBox.shrink();
-    final legacy = WebsiteCanvasLegacyInventory.of(document);
-    final layers = WebsiteCanvasResponsiveDocument.projectLayers(
-      data: document,
-      viewport: editProvider.previewViewport,
-    );
-    if (layers.isEmpty) return const SizedBox.shrink();
-    final selectedElementId = editProvider.canvasElementSelection(
-      selectedId,
-      slideIndex: slideIndex,
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF242424),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: .08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-            child: Text(
-              slideIndex == null
-                  ? 'CAPAS DEL CANVAS'
-                  : 'CAPAS · SLIDE ${slideIndex + 1}',
-              style: const TextStyle(
-                color: Colors.white38,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .8,
-              ),
-            ),
-          ),
-          for (var index = layers.length - 1; index >= 0; index--)
-            _buildNestedLayerRow(
-              blockId: selectedId,
-              slideIndex: slideIndex,
-              legacy: legacy,
-              layer: layers[index],
-              selected: layers[index].id == selectedElementId,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNestedLayerRow({
-    required String blockId,
-    required int? slideIndex,
-    required WebsiteCanvasLegacyInventory legacy,
-    required WebsiteCanvasLayerProjection layer,
-    required bool selected,
-  }) {
-    final id = layer.id;
-    final element = layer.data;
-    final elementType = element['type']?.toString() ?? 'element';
-    final locked = element['locked'] == true;
-    // Visibility is the typed property, resolved for the previewed viewport.
-    // The old `hidden` flag was written by this row and read by nothing.
-    final hidden = !layer.visible;
-    final label = (element['name'] ??
-            element['text'] ??
-            element['label'] ??
-            element['title'] ??
-            _canvasElementLabel(elementType))
-        .toString();
-
-    WebsiteCanvasFieldBinding<bool>? toggle(String propertyKey, String label) {
-      return WebsiteCanvasFieldBinding.resolve<bool>(
-        provider: editProvider,
-        blockId: blockId,
-        slideIndex: slideIndex,
-        layerId: id,
-        propertyKey: propertyKey,
-        label: label,
-        decode: WebsiteResponsiveScalarBinding.decodeBoolean,
-        type: WebsiteBlockFieldType.toggle,
-        legacyInventory: legacy,
-      );
-    }
-
-    final visibility = toggle(
-      WebsiteCanvasResponsivePolicy.visibleKey,
-      'Mostrar esta capa',
-    );
-    final lock = toggle('locked', 'Bloquear ajustes directos');
-    // A value that still reaches this layer through a legacy twin or alias is
-    // readable, not writable: which branch the write belongs in is exactly the
-    // ambiguity the deliberate migration resolves.
-    final visibilityBlocked = visibility == null ||
-        visibility.state.status == WebsiteResponsiveFieldStatus.unavailable;
-    final lockBlocked = lock == null ||
-        lock.state.status == WebsiteResponsiveFieldStatus.unavailable;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      decoration: BoxDecoration(
-        color: selected
-            ? websiteEditorAccent(context).withValues(alpha: .14)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: InkWell(
-        onTap: () => editProvider.selectCanvasElement(
-          blockId,
-          id,
-          slideIndex: slideIndex,
-        ),
-        borderRadius: BorderRadius.circular(7),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          child: Row(
-            children: [
-              Icon(_canvasElementIcon(elementType),
-                  size: 15,
-                  color:
-                      selected ? websiteEditorAccent(context) : Colors.white54),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: hidden ? Colors.white30 : Colors.white70,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: visibilityBlocked
-                    ? 'Esta capa viene de una configuración anterior. '
-                        'Revísala en la migración antes de cambiarla.'
-                    : hidden
-                        ? 'Mostrar capa'
-                        : 'Ocultar capa',
-                onPressed:
-                    visibilityBlocked ? null : () => visibility.write(hidden),
-                icon: Icon(hidden ? Icons.visibility_off : Icons.visibility,
-                    size: 15,
-                    color: visibilityBlocked ? Colors.white24 : Colors.white38),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: lockBlocked
-                    ? 'Esta capa viene de una configuración anterior. '
-                        'Revísala en la migración antes de cambiarla.'
-                    : locked
-                        ? 'Desbloquear capa'
-                        : 'Bloquear capa',
-                onPressed: lockBlocked ? null : () => lock.write(!locked),
-                icon: Icon(locked ? Icons.lock : Icons.lock_open,
-                    size: 15,
-                    color: lockBlocked ? Colors.white24 : Colors.white38),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  static IconData _canvasElementIcon(String type) => switch (type) {
-        'text' => Icons.text_fields_rounded,
-        'button' => Icons.smart_button_rounded,
-        'image' => Icons.image_outlined,
-        'shape' => Icons.rectangle_outlined,
-        'product' => Icons.inventory_2_outlined,
-        'productsGallery' => Icons.grid_view_rounded,
-        _ => Icons.layers_outlined,
-      };
-
-  static String _canvasElementLabel(String type) => switch (type) {
-        'text' => 'Texto',
-        'button' => 'Botón',
-        'image' => 'Imagen',
-        'shape' => 'Forma',
-        'product' => 'Producto',
-        'productsGallery' => 'Galería de productos',
-        _ => 'Elemento',
-      };
 
   Future<void> _uploadSlideVideoFile(
     Map<String, dynamic> slide,
@@ -885,7 +609,8 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'El slide cambió mientras se subía el video. Vuelve a intentarlo.',
+                'La diapositiva cambió mientras se subía el video. Se sube '
+                'de nuevo.',
               ),
             ),
           );
@@ -1033,6 +758,7 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
       state: binding.state,
       onCustomize: binding.customize,
       onReset: binding.reset,
+      inline: T == bool,
       child: build(binding),
     );
   }
@@ -1149,56 +875,52 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _CollapsibleSection(
-          title: 'Comportamiento del carrusel',
-          icon: Icons.motion_photos_auto_outlined,
-          initiallyExpanded: false,
+        // ONE collection owner for the whole product. The Carousel used to
+        // keep a private strip that could only add and remove — no
+        // duplicate, no reorder, a 14 px close target — while every
+        // schema-defined family already had all five operations here.
+        // Selection stays the provider's, because the active slide also
+        // drives the canvas and the inline presenters.
+        _SchemaRepeaterEditor(
+          field: _slidesSchema,
+          target: _slidesTarget,
+          items: slides,
+          onCommand: _slidesCommandBinding(),
+          selectedIndex: slides.isEmpty
+              ? 0
+              : _selectedSlideIndex.clamp(0, slides.length - 1).toInt(),
+          onSelectedIndexChanged: _selectSlide,
+          itemSeed: _newSlideSeed,
+          itemMark: _slideScheduleMark,
+          itemBuilder: (context, index, item, itemContext) =>
+              _buildSlideFields(item, index),
+        ),
+        const SizedBox(height: 22),
+        _PanelGroup(
+          title: 'Movimiento',
           children: [
             _EditorToggle(
-              label: 'Reproducción automática',
+              label: 'Pasa solo',
               value: autoPlay,
               onChanged: (value) => writeAutoPlay(
                 <String, Object?>{'autoPlay': value},
               ),
             ),
-            const SizedBox(height: 12),
-            if (autoPlay) ...[
-              _InlineLeaseCommitSlider(
-                label: 'Intervalo (segundos)',
+            if (autoPlay)
+              _NumberSlider(
+                binding: _rootAsyncBinding('intervalSeconds'),
+                label: 'Cada',
                 value: intervalSeconds.toDouble(),
                 min: 2,
                 max: 15,
-                divisions: 13,
-                onLeaseStart: () =>
-                    _captureSharedRootLease(context, intervalProperties),
-                onCommitted: (lease, value) =>
-                    widget.provider.commitInlineMutation(
-                  lease,
-                  <String, Object?>{'intervalSeconds': value.toInt()},
-                ),
+                figure: (value) => '${value.round()} s',
+                onChanged: (value) => _sharedRootBinding(
+                  context,
+                  intervalProperties,
+                )(<String, Object?>{'intervalSeconds': value.toInt()}),
               ),
-              const SizedBox(height: 12),
-            ],
-            _InlineLeaseCommitSlider(
-              label: 'Duración animación (ms)',
-              value: ((widget.data['animationDurationMs'] ??
-                          widget.data['transitionDuration']) as num?)
-                      ?.toDouble() ??
-                  600,
-              min: 200,
-              max: 2000,
-              divisions: 18, // (2000-200)/100 = 18 steps of 100ms
-              onLeaseStart: () =>
-                  _captureSharedRootLease(context, durationProperties),
-              onCommitted: (lease, value) =>
-                  widget.provider.commitInlineMutation(
-                lease,
-                <String, Object?>{'animationDurationMs': value.toInt()},
-              ),
-            ),
-            const SizedBox(height: 12),
             _EditorDropdown(
-              label: 'Animación',
+              label: 'Transición',
               value: animation,
               options: const [
                 ('slide', 'Deslizar'),
@@ -1209,487 +931,114 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
                 <String, Object?>{'animation': value},
               ),
             ),
-            const SizedBox(height: 12),
-            _EditorToggle(
-              label: 'Mostrar indicadores',
-              value: showIndicators,
-              onChanged: (value) => writeIndicators(
-                <String, Object?>{'showIndicators': value},
-              ),
+            _NumberSlider(
+              binding: _rootAsyncBinding('animationDurationMs'),
+              label: 'Duración',
+              value: ((widget.data['animationDurationMs'] ??
+                          widget.data['transitionDuration']) as num?)
+                      ?.toDouble() ??
+                  600,
+              min: 200,
+              max: 2000,
+              step: 100,
+              factor: .001,
+              figure: (value) =>
+                  '${(value / 1000).toStringAsFixed(1).replaceFirst('.', ',')} s',
+              onChanged: (value) => _sharedRootBinding(
+                context,
+                durationProperties,
+              )(<String, Object?>{'animationDurationMs': value.toInt()}),
             ),
-            const SizedBox(height: 12),
+          ],
+        ),
+        _PanelGroup(
+          title: 'Flechas e indicadores',
+          children: [
             _EditorToggle(
-              label: 'Mostrar flechas',
+              label: 'Flechas',
               value: showArrows,
               onChanged: (value) => writeArrows(
                 <String, Object?>{'showArrows': value},
               ),
             ),
-            const SizedBox(height: 12),
-            _EditorDropdown(
-              label: 'Estilo de los indicadores',
-              value: indicatorStyle,
-              options: const [
-                ('dots', 'Puntos'),
-                ('bars', 'Contador y barras'),
-              ],
-              onChanged: (value) => writeIndicatorStyle(
-                <String, Object?>{'indicatorStyle': value},
+            _EditorToggle(
+              label: 'Indicadores',
+              value: showIndicators,
+              onChanged: (value) => writeIndicators(
+                <String, Object?>{'showIndicators': value},
               ),
             ),
-            if (indicatorStyle == 'bars') ...[
-              const SizedBox(height: 6),
-              const _CarouselHint(
-                'Muestra «4 / 7» y una barra por diapositiva. En una '
-                'composición ancha va al pie del texto; en una angosta '
-                '(teléfono), centrado. El color sobre cada diapositiva se '
-                'elige en sus «Reglas del lienzo».',
+            if (showIndicators)
+              _FieldNote(
+                help: 'El contador muestra «4 / 7» y una barra por '
+                    'diapositiva; su color se elige en cada una, en «Lienzo».',
+                child: _SiteOptions(
+                  label: 'Estilo',
+                  value: indicatorStyle,
+                  options: const [
+                    ('dots', 'Puntos'),
+                    ('bars', 'Contador y barras'),
+                  ],
+                  onChanged: (value) => writeIndicatorStyle(
+                    <String, Object?>{'indicatorStyle': value},
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              _InlineLeaseCommitSlider(
+            if (showIndicators && indicatorStyle == 'bars')
+              _NumberSlider(
+                binding: _rootAsyncBinding('indicatorBottomCompact'),
                 label: 'Altura del contador en teléfono',
                 value: indicatorLift,
                 min: 0,
                 max: 200,
-                divisions: 50,
-                onLeaseStart: () =>
-                    _captureSharedRootLease(context, indicatorLiftProperties),
-                onCommitted: (lease, value) =>
-                    widget.provider.commitInlineMutation(
-                  lease,
-                  <String, Object?>{'indicatorBottomCompact': value.round()},
-                ),
-              ),
-              const SizedBox(height: 6),
-              const _CarouselHint(
-                'Distancia desde el borde inferior, en unidades del diseño. '
-                'Súbelo para dejarlo sobre un botón puesto al pie.',
-              ),
-            ],
-            const SizedBox(height: 12),
-            _EditorToggle(
-              label: 'El alto acompaña al ancho',
-              value: scaleHeight,
-              onChanged: (value) => writeScaleHeight(
-                <String, Object?>{'scaleHeight': value},
-              ),
-            ),
-            const SizedBox(height: 6),
-            const _CarouselHint(
-              'Con diapositivas por capas: en una pantalla más angosta que '
-              'el diseño, el carrusel se achica entero con su composición, '
-              'sin dejar una franja vacía debajo.',
-            ),
-            const SizedBox(height: 12),
-            _EditorTextField(
-              label: 'Título de la página',
-              value: widget.data['accessibleTitle']?.toString() ?? '',
-              hint: 'Tienda y taller de bicicletas en…',
-              asyncBinding: _rootAsyncBinding('accessibleTitle'),
-              onChanged: (value) {
-                final lease = _captureSharedRootLease(
+                step: 4,
+                onChanged: (value) => _sharedRootBinding(
                   context,
-                  accessibleTitleProperties,
-                );
-                if (lease == null) return WebsiteInlineMutationResult.rejected;
-                return widget.provider.commitInlineMutation(
-                  lease,
-                  <String, Object?>{'accessibleTitle': value},
-                );
-              },
-            ),
-            const SizedBox(height: 6),
-            const _CarouselHint(
-              'No se ve: es el título que leen Google y los lectores de '
-              'pantalla cuando la primera diapositiva es por capas. Los '
-              'títulos de las diapositivas quedan debajo de él.',
-            ),
+                  indicatorLiftProperties,
+                )(<String, Object?>{'indicatorBottomCompact': value.round()}),
+              ),
           ],
         ),
-        _CollapsibleSection(
-          title: 'Slides (${slides.length})',
-          icon: Icons.view_carousel_outlined,
-          initiallyExpanded: true,
+        _PanelGroup(
+          title: 'Pantallas',
+          last: true,
           children: [
-            // ONE collection owner for the whole product. The Carousel used to
-            // keep a private strip that could only add and remove — no
-            // duplicate, no reorder, a 14 px close target — while every
-            // schema-defined family already had all five operations here.
-            // Selection stays the provider's, because the active slide also
-            // drives the canvas and the inline presenters.
-            _SchemaRepeaterEditor(
-              field: _slidesSchema,
-              target: _slidesTarget,
-              items: slides,
-              onCommand: _slidesCommandBinding(),
-              selectedIndex: slides.isEmpty
-                  ? 0
-                  : _selectedSlideIndex.clamp(0, slides.length - 1).toInt(),
-              onSelectedIndexChanged: _selectSlide,
-              itemSeed: _newSlideSeed,
-              itemMark: _slideScheduleMark,
-              itemBuilder: (context, index, item, itemContext) =>
-                  _buildSlideFields(item, index),
+            _FieldNote(
+              help: 'En una pantalla más angosta que el diseño, el carrusel '
+                  'se achica entero, sin una franja vacía debajo.',
+              child: _EditorToggle(
+                label: 'El alto acompaña al ancho',
+                value: scaleHeight,
+                onChanged: (value) => writeScaleHeight(
+                  <String, Object?>{'scaleHeight': value},
+                ),
+              ),
+            ),
+            _FieldNote(
+              help: 'No se ve: lo leen Google y los lectores de pantalla.',
+              child: _EditorTextField(
+                label: 'Título de la página',
+                value: widget.data['accessibleTitle']?.toString() ?? '',
+                hint: 'Tienda y taller de bicicletas en…',
+                asyncBinding: _rootAsyncBinding('accessibleTitle'),
+                onChanged: (value) {
+                  final lease = _captureSharedRootLease(
+                    context,
+                    accessibleTitleProperties,
+                  );
+                  if (lease == null) {
+                    return WebsiteInlineMutationResult.rejected;
+                  }
+                  return widget.provider.commitInlineMutation(
+                    lease,
+                    <String, Object?>{'accessibleTitle': value},
+                  );
+                },
+              ),
             ),
           ],
         ),
       ],
     );
   }
-}
-
-/// Individual slide editor - now supports video backgrounds
-class _SlideEditor extends StatefulWidget {
-  final Map<String, dynamic> slide;
-  final void Function(String key, dynamic value) onUpdate;
-  final Object transactionIdentity;
-  final WebsiteAsyncFieldBinding asyncBinding;
-
-  const _SlideEditor({
-    required this.slide,
-    required this.onUpdate,
-    required this.transactionIdentity,
-    required this.asyncBinding,
-  });
-
-  @override
-  State<_SlideEditor> createState() => _SlideEditorState();
-}
-
-class _SlideEditorState extends State<_SlideEditor> {
-  bool _isUploading = false;
-
-  Future<void> _uploadVideoFile() async {
-    final arm = widget.asyncBinding.capture();
-    if (arm == null) return;
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.video,
-        allowMultiple: false,
-        withData: true,
-      );
-
-      if (!mounted) return;
-      if (result == null || result.files.isEmpty) {
-        widget.asyncBinding.commit(
-          arm,
-          () => WebsiteInlineMutationResult.unchanged,
-        );
-        return;
-      }
-
-      final file = result.files.first;
-      if (file.bytes == null) {
-        if (widget.asyncBinding
-            .commit(arm, () => WebsiteInlineMutationResult.unchanged)
-            .accepted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Error: No se pudo leer el archivo')),
-          );
-        }
-        return;
-      }
-
-      setState(() => _isUploading = true);
-
-      // Get tenant ID
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) throw Exception('Usuario no autenticado');
-
-      final profileResponse = await Supabase.instance.client
-          .from('user_profiles')
-          .select('tenant_id')
-          .eq('user_id', user.id)
-          .single();
-
-      final tenantId = profileResponse['tenant_id'] as String;
-
-      // Upload to Supabase Storage
-      final fileName =
-          'carousel_video_${DateTime.now().millisecondsSinceEpoch}_${file.name}';
-      final storagePath = '$tenantId/videos/$fileName';
-
-      await Supabase.instance.client.storage
-          .from('website-assets')
-          .uploadBinary(storagePath, file.bytes!,
-              fileOptions: FileOptions(
-                contentType: file.extension == 'mp4'
-                    ? 'video/mp4'
-                    : 'video/${file.extension ?? 'mp4'}',
-              ));
-
-      // Get public URL
-      final publicUrl = Supabase.instance.client.storage
-          .from('website-assets')
-          .getPublicUrl(storagePath);
-
-      if (!mounted) return;
-      final accepted = widget.asyncBinding.commit(arm, () {
-        widget.onUpdate('videoFileUrl', publicUrl);
-        // Clear the YouTube URL in the same admitted intent.
-        widget.onUpdate('videoUrl', '');
-        return WebsiteInlineMutationResult.committed;
-      }).accepted;
-
-      if (accepted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Video subido correctamente'),
-              backgroundColor: Colors.green),
-        );
-      }
-    } catch (e) {
-      debugPrint('[SlideEditor] Error uploading video: $e');
-      if (mounted &&
-          widget.asyncBinding
-              .commit(arm, () => WebsiteInlineMutationResult.unchanged)
-              .accepted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Error al subir video: $e'),
-              backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isUploading = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final showOverlay = widget.slide['showOverlay'] ?? true;
-    final overlayOpacity =
-        (widget.slide['overlayOpacity'] as num?)?.toDouble() ?? 0.55;
-    final hasVideoFile =
-        (widget.slide['videoFileUrl']?.toString() ?? '').isNotEmpty;
-    final hasYoutubeUrl =
-        (widget.slide['videoUrl']?.toString() ?? '').isNotEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _EditorTextField(
-          label: 'Título',
-          value: widget.slide['title']?.toString() ?? '',
-          asyncBinding: widget.asyncBinding,
-          onChanged: (v) => widget.onUpdate('title', v),
-        ),
-        const SizedBox(height: 12),
-        _EditorTextField(
-          label: 'Subtítulo',
-          value: widget.slide['subtitle']?.toString() ?? '',
-          asyncBinding: widget.asyncBinding,
-          onChanged: (v) => widget.onUpdate('subtitle', v),
-          maxLines: 2,
-        ),
-        const SizedBox(height: 16),
-        const _SectionHeader('Imagen de fondo'),
-        const SizedBox(height: 8),
-        _ImagePicker(
-          currentUrl: widget.slide['imageUrl']?.toString(),
-          asyncBinding: widget.asyncBinding,
-          onChanged: (url) => widget.onUpdate('imageUrl', url),
-        ),
-
-        const SizedBox(height: 20),
-        // Video section
-        const Text('VIDEO DE FONDO (OPCIONAL)',
-            style: TextStyle(
-                color: Colors.white54,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1)),
-        const SizedBox(height: 8),
-        const Text(
-          'Si se configura un video, se usará en vez de la imagen',
-          style: TextStyle(color: Colors.white38, fontSize: 11),
-        ),
-        const SizedBox(height: 12),
-
-        // Upload/file selection is the primary workflow.
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _isUploading ? null : _uploadVideoFile,
-            icon: _isUploading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.upload_file, size: 18),
-            label:
-                Text(_isUploading ? 'Subiendo...' : 'Subir archivo de video'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: websiteEditorAccent(context),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-          ),
-        ),
-
-        // Show current video file if exists
-        if (hasVideoFile) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.green, size: 16),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Archivo de video cargado',
-                    style: TextStyle(color: Colors.green, fontSize: 12),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.delete_outline,
-                      color: Colors.red.shade300, size: 18),
-                  onPressed: () => widget.onUpdate('videoFileUrl', ''),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Eliminar video',
-                ),
-              ],
-            ),
-          ),
-        ],
-
-        // Show YouTube status if exists
-        if (hasYoutubeUrl && !hasVideoFile) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.play_circle_filled,
-                    color: Colors.red, size: 16),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Video de YouTube configurado',
-                    style: TextStyle(color: Colors.red.shade200, fontSize: 12),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.delete_outline,
-                      color: Colors.red.shade300, size: 18),
-                  onPressed: () => widget.onUpdate('videoUrl', ''),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Eliminar video',
-                ),
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        _CollapsibleSection(
-          title: 'YouTube / enlace avanzado',
-          icon: Icons.link_rounded,
-          initiallyExpanded: hasYoutubeUrl,
-          children: [
-            _EditorTextField(
-              label: 'URL de YouTube',
-              value: widget.slide['videoUrl']?.toString() ?? '',
-              asyncBinding: widget.asyncBinding,
-              onChanged: (v) {
-                widget.onUpdate('videoUrl', v);
-                if (v.isNotEmpty) {
-                  widget.onUpdate('videoFileUrl', '');
-                }
-              },
-              hint: 'https://youtube.com/watch?v=...',
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 20),
-        _EditorToggle(
-          label: 'Oscurecer la foto',
-          value: showOverlay,
-          onChanged: (v) => widget.onUpdate('showOverlay', v),
-        ),
-        if (showOverlay) ...[
-          const SizedBox(height: 12),
-          _EditorSlider(
-            label: 'Intensidad',
-            value: overlayOpacity,
-            min: 0.1,
-            max: 0.9,
-            divisions: 8,
-            transactionIdentity: (widget.transactionIdentity, 'overlayOpacity'),
-            asyncBinding: widget.asyncBinding,
-            onCommit: (v) => widget.onUpdate('overlayOpacity', v),
-          ),
-        ],
-        const SizedBox(height: 16),
-        const _SectionHeader('Botón'),
-        const SizedBox(height: 8),
-        WebsiteActionEditor(
-          showVariant: true,
-          showSize: true,
-          asyncBinding: widget.asyncBinding,
-          value: WebsiteActionValue.resolvePrimary(
-                widget.slide,
-                labelKeys: const ['ctaText', 'buttonText'],
-                hrefKeys: const ['ctaLink', 'buttonLink'],
-                defaultLabel: 'Ver más',
-                defaultHref: '/productos',
-                defaultVariant: WebsiteActionVariant.outline,
-              ) ??
-              const WebsiteActionValue(
-                label: 'Ver más',
-                href: '/productos',
-                variant: WebsiteActionVariant.outline,
-              ),
-          onChanged: (action) {
-            widget.onUpdate('ctaText', action.label);
-            widget.onUpdate('buttonText', action.label);
-            widget.onUpdate('ctaLink', action.href);
-            widget.onUpdate('buttonLink', action.href);
-            widget.onUpdate('actionVariant', action.variant.storageValue);
-            widget.onUpdate('actionSize', action.size?.storageValue);
-            widget.onUpdate(
-              'actions',
-              WebsiteActionValue.mergePrimary(
-                widget.slide['actions'],
-                action,
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// A line of help under a carousel control.
-class _CarouselHint extends StatelessWidget {
-  const _CarouselHint(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white38,
-          fontSize: 11,
-          height: 1.35,
-        ),
-      );
 }

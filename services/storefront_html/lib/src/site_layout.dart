@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/models/website_page_models.dart';
+import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
+import 'package:vinabike_public_core/modules/website/models/website_site_measures.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/header_menu_help.dart';
 import 'package:vinabike_public_core/public_store/models/public_business_hours.dart';
@@ -15,11 +17,13 @@ import 'package:vinabike_public_core/public_store/seo/public_product_structured_
 import 'package:vinabike_public_core/public_store/utils/social_url.dart';
 import 'package:vinabike_public_core/shared/models/public_product_visibility_policy.dart';
 
+import 'block_measures.dart';
 import 'material_icons.dart';
 import 'mega_menu_view.dart';
 import 'phone_menu_view.dart';
 import 'search_overlay_view.dart';
 import 'shared_files.dart';
+import 'site_header_look.dart';
 import 'storefront_css.dart';
 import 'storefront_fonts.dart';
 import 'storefront_shell.dart';
@@ -155,20 +159,34 @@ class PageContext {
   final String supabaseUrl;
   final String publishableKey;
 
-  /// The editor's draft (`POST /editor/borrador`): what a click picks is
-  /// named on the page ([pick]).
+  /// The editor's draft (`POST /editor/borrador`): one page in one answer,
+  /// never measured nor kept.
   final bool draft;
 
-  /// The draft while the operator edits (not «Vista previa»): blocks the
-  /// store does not show are drawn veiled, as the canvas edits them.
+  /// The draft while the operator edits (not «Ver como cliente»): blocks
+  /// the store does not show are drawn veiled, as the canvas edits them, and
+  /// what a click picks is named on the page ([pick]).
   final bool showsHidden;
 
   /// In the editor's draft, the attributes that make an element the part
   /// [selectionId] names (a block's id, `header`, `footer`, a catalog or
   /// product page section), called [label] as on the canvas: a click on it
   /// selects that part in the panel.
-  Map<String, String> pick(String selectionId, String label) => draft
-      ? {'data-block-id': selectionId, 'data-block-label': label}
+  Map<String, String> pick(
+    String selectionId,
+    String label, {
+    WebsitePagePart? part,
+  }) => showsHidden
+      ? {
+          'data-block-id': selectionId,
+          'data-block-label': label,
+          // The header's and the footer's sizes are dragged as a block's,
+          // and those of a page that is not made of blocks.
+          if (WebsiteSitePart.of(selectionId) case final part?)
+            'data-vb-measures': sitePartHandles(part)
+          else if (part != null)
+            'data-vb-measures': pagePartHandles(part),
+        }
       : const {};
 }
 
@@ -191,6 +209,7 @@ Component sitePage({
   final roles = WebsiteThemeRoles.resolve(s.setting);
   final indexable = meta.indexable && !context.hidden;
   final menuColors = headerMenuPalette(s, roles);
+  final headerLook = SiteHeaderLook.of(s.setting);
   final menus = s
       .menuFor(MenuLocation.header, mobile: false, storeUrl: context.storeUrl)
       .any((item) => item.children.any((c) => c.isVisible && c.showOnDesktop));
@@ -215,6 +234,11 @@ Component sitePage({
     },
     head: [
       link(rel: 'canonical', href: meta.canonicalUrl),
+      // The photos come from there: the connection is ready when the first
+      // one is asked for (0.1 to 0.3 s on a phone).
+      if (Uri.tryParse(context.supabaseUrl) case final photos?
+          when photos.hasAuthority)
+        link(rel: 'preconnect', href: photos.origin),
       // The brand's icons, the files `web/index.html` declares for the
       // Flutter store: the tab and the search result show them (2026-10-24;
       // the server pages had none, and `/favicon.ico` answered 404).
@@ -294,8 +318,15 @@ Component sitePage({
               onSurface: roles.onSurface.css,
               onSurfaceVariant: roles.onSurfaceVariant.css,
               outlineVariant: roles.outlineVariant.css,
+              measures: [
+                websiteSiteMeasuresCss(s.setting),
+                headerLook.css,
+              ].where((css) => css.isNotEmpty).join(';'),
             ),
           ),
+          if (productPageColorsCss(s.setting) case final own
+              when own.isNotEmpty)
+            RawText(own),
           if (menus) RawText(headerMenuThemeCss(menuColors)),
           if (meta.overlayHeader)
             if (meta.overlayHeaderMedia case final media?)
@@ -340,7 +371,8 @@ Component sitePage({
       a(classes: 'skip', href: '#contenido', [.text('Ir al contenido')]),
       SiteHeader(
         context,
-        overlay: meta.overlayHeader,
+        look: headerLook,
+        overlay: meta.overlayHeader && headerLook.floats,
         overlayMedia: meta.overlayHeaderMedia,
       ),
       searchOverlay(
@@ -379,7 +411,8 @@ Component sharedScriptTag(PageContext context, SharedFile file) =>
 String _bodyData(PageContext context) {
   final key =
       'flutter.public_store_cart_v2.${base64Url.encode(utf8.encode(context.tenantId))}';
-  return 'document.body.dataset.tenant=${jsonEncode(context.tenantId)};'
+  return '${context.showsHidden ? 'document.body.dataset.editing="1";' : ''}'
+      'document.body.dataset.tenant=${jsonEncode(context.tenantId)};'
       'document.body.dataset.cartKey=${jsonEncode(key)};'
       'document.body.dataset.sbUrl=${jsonEncode(context.supabaseUrl)};'
       'document.body.dataset.sbKey=${jsonEncode(context.publishableKey)};';
@@ -424,7 +457,7 @@ const _menuFitScript =
     'u=n&&n.querySelector(":scope>ul");if(!u)return;function f(){'
     'r.classList.remove("menu-compact");if(innerWidth>=1080&&'
     'u.scrollWidth+24>n.clientWidth)r.classList.add("menu-compact")}'
-    'f();addEventListener("resize",f);'
+    'f();addEventListener("resize",f);addEventListener("vb-patched",f);'
     'document.fonts&&document.fonts.ready.then(f)})'
     '(document.currentScript.parentNode)';
 
@@ -436,12 +469,14 @@ const _overlayHeaderScript =
 class SiteHeader extends StatelessComponent {
   const SiteHeader(
     this.page, {
+    required this.look,
     this.overlay = false,
     this.overlayMedia,
     super.key,
   });
 
   final PageContext page;
+  final SiteHeaderLook look;
 
   /// See [PageMeta.overlayHeader].
   final bool overlay;
@@ -473,11 +508,11 @@ class SiteHeader extends StatelessComponent {
       storeName: s.storeName,
     );
     return header(
-      classes: !overlay
-          ? 'top'
-          : overlayMedia == null
-          ? 'top over'
-          : 'top over-b',
+      classes: [
+        'top',
+        if (overlay) overlayMedia == null ? 'over' : 'over-b',
+        if (look.classes.isNotEmpty) look.classes,
+      ].join(' '),
       attributes: page.pick('header', 'Encabezado'),
       [
         if (banner.isNotEmpty) p(classes: 'banner', [.text(banner)]),
@@ -671,6 +706,20 @@ class SiteHeader extends StatelessComponent {
   }
 }
 
+/// TikTok's mark (Simple Icons, CC0).
+const _tiktokIcon =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" '
+    'aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 '
+    '1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89'
+    '-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 '
+    '1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31'
+    '-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 '
+    '1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 '
+    '4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 '
+    '1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19'
+    '-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>'
+    '</svg>';
+
 class SiteFooter extends StatelessComponent {
   const SiteFooter(this.page, {super.key});
 
@@ -722,6 +771,14 @@ class SiteFooter extends StatelessComponent {
         '\u{f167}',
       ),
       (
+        'TikTok',
+        normalizeSocialUrl(
+          s.setting('tiktok', s.setting('tiktok_handle')),
+          'https://tiktok.com/@',
+        ),
+        '',
+      ),
+      (
         'WhatsApp',
         s.whatsappDigits.isEmpty
             ? null
@@ -754,11 +811,16 @@ class SiteFooter extends StatelessComponent {
                   'target': '_blank',
                 },
                 [
-                  span(
-                    classes: 'fab',
-                    attributes: {'aria-hidden': 'true'},
-                    [.text(glyph)],
-                  ),
+                  // The brands' font the store serves holds only the glyphs
+                  // the app draws, and TikTok's is not one of them.
+                  if (glyph.isEmpty)
+                    const RawText(_tiktokIcon)
+                  else
+                    span(
+                      classes: 'fab',
+                      attributes: {'aria-hidden': 'true'},
+                      [.text(glyph)],
+                    ),
                 ],
               ),
         ]);
@@ -890,48 +952,61 @@ class SiteFooter extends StatelessComponent {
   /// and about 1000 px the «Contacto» column drops under the logo, not under
   /// the middle. A wrapping flex line cannot shrink to its widest run, so
   /// the width the `Wrap` takes is worked out here for every width the
-  /// footer's inside can have (the 250 px brand, 200 px columns, 32 px
-  /// apart, as Flutter wraps them) and set with container queries.
+  /// footer's inside can have (the brand's column, the others, the space
+  /// between them: `websiteSiteMeasures`) and set with container queries.
   static String wrapCss(StorefrontShell shell) {
+    double size(String key) =>
+        websiteSiteMeasure(WebsiteSitePart.footer, key, shell.setting);
+    final brand = size('footer_brand');
+    final column = size('footer_column');
+    final spacing = size('footer_gap');
+    final inside = size('footer_width').round();
     final widths = [
-      250,
-      for (final _ in _footerFor(shell, desktop: true)) 200,
-      if (_hasContact(shell)) 200,
+      brand,
+      for (final _ in _footerFor(shell, desktop: true)) column,
+      if (_hasContact(shell)) column,
     ];
-    const spacing = 32;
-    int widest(int available) {
-      var widest = 0;
-      var run = 0;
-      var count = 0;
-      for (final width in widths) {
-        if (count > 0 && run + spacing + width > available) {
-          if (run > widest) widest = run;
-          run = width;
-          count = 1;
+    // The widest run: how many of the columns it holds (the brand's is in
+    // the first one only).
+    ({double width, int from, int count}) widest(int available) {
+      var best = (width: 0.0, from: 0, count: 0);
+      var run = (width: 0.0, from: 0, count: 0);
+      for (final (index, width) in widths.indexed) {
+        if (run.count > 0 && run.width + spacing + width > available) {
+          if (run.width > best.width) best = run;
+          run = (width: width, from: index, count: 1);
         } else {
-          run = count == 0 ? width : run + spacing + width;
-          count++;
+          run = (
+            width: run.count == 0 ? width : run.width + spacing + width,
+            from: run.from,
+            count: run.count + 1,
+          );
         }
       }
-      return run > widest ? run : widest;
+      return run.width > best.width ? run : best;
     }
 
-    // The footer's inside is at most 1200 px; each rule below holds until
-    // the next narrower one takes over.
+    // In the sizes' own properties, so it goes with one being dragged.
+    String css(({double width, int from, int count}) run) {
+      final columns = run.count - (run.from == 0 ? 1 : 0);
+      return 'calc(${[if (run.from == 0) 'var(--ft-brand,250px)', if (columns > 0) '$columns*var(--ft-col,200px)', if (run.count > 1) '${run.count - 1}*var(--ft-gap,32px)'].join(' + ')})';
+    }
+
+    // Each rule below holds until the next narrower one takes over.
+    var current = widest(inside);
     final rules = StringBuffer(
       '.foot-wide{container:foot/inline-size}'
-      '.foot-grid{justify-content:flex-start;width:${widest(1200)}px;'
+      '.foot-grid{justify-content:flex-start;width:${css(current)};'
       'max-width:100%;margin:0 auto}',
     );
-    var current = widest(1200);
-    for (var available = 1199; available >= 250; available--) {
-      final width = widest(available);
-      if (width == current) continue;
+    for (var available = inside - 1; available >= 250; available--) {
+      final run = widest(available);
+      if (run.width == current.width) continue;
       rules.write(
         '@container foot (width<${available + 1}px){'
-        '.foot-grid{width:${width}px}}',
+        '.foot-grid{width:${css(run)}}}',
       );
-      current = width;
+      current = run;
     }
     return rules.toString();
   }

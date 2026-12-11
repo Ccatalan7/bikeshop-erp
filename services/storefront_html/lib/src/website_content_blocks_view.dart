@@ -6,6 +6,7 @@ import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.d
 import 'block_composition.dart';
 import 'material_icons.dart';
 import 'website_block_icons.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 
 /// The editor's content blocks as Flutter's shared contents draw them: the
@@ -330,6 +331,11 @@ class AboutBlockView extends StatelessComponent {
                   src: image,
                   alt: alt,
                   attributes: {
+                    // The whole column, then half of one of 1.200.
+                    ...context.photo(image, const [
+                      PhotoPlace.window(1, tall: 0.6667, upTo: 1023),
+                      PhotoPlace.pixels(600, height: 450),
+                    ]),
                     'style': 'object-position:${_focal(data)}',
                     'loading': 'lazy',
                   },

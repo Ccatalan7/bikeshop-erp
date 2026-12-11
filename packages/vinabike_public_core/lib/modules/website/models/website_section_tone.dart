@@ -1,4 +1,7 @@
+import '../theme/website_theme_roles.dart';
+import 'website_block_surface_spec.dart';
 import 'website_block_type.dart';
+import 'website_responsive_authoring.dart';
 
 /// The background a section block is drawn on (the editor's «Fondo de la
 /// sección» of stats, services, plans, testimonials, gallery, team and
@@ -22,14 +25,32 @@ enum WebsiteSectionTone {
     return fallback;
   }
 
-  /// [data]'s background: its `tone`, or [type]'s default.
+  /// [data]'s background: its `tone`, or [type]'s default; under a
+  /// background the operator gave the block, the one whose words read there
+  /// ([under]).
   static WebsiteSectionTone of(
     WebsiteBlockType type,
     Map<String, dynamic> data,
   ) => fromStorage(
     data['tone'],
     fallback: websiteSectionDefaultTone(type) ?? WebsiteSectionTone.light,
-  );
+  ).under(data);
+
+  /// The tone whose words read on the background the operator gave the block
+  /// with [data] («Fondo»), or this one while it has the design's.
+  WebsiteSectionTone under(Map<String, dynamic> data) {
+    final surface = WebsiteBlockSurfaceSpec.resolve(
+      data: data,
+      viewport: WebsiteViewport.desktop,
+    );
+    if (!surface.hasAuthoredBackground) return this;
+    final ground = surface.paintedColor;
+    if (ground != null &&
+        WebsiteRgba.alphaBlend(ground, WebsiteRgba.white).isDark) {
+      return dark;
+    }
+    return this == dark ? light : this;
+  }
 }
 
 /// The background a section block has when it says none (`tone`): the

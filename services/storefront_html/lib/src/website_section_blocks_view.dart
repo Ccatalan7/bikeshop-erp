@@ -14,6 +14,7 @@ import 'block_surface.dart';
 import 'css_values.dart';
 import 'material_icons.dart';
 import 'storefront_fonts.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 import 'website_collage_view.dart';
 import 'website_ribbon_view.dart';
@@ -86,6 +87,19 @@ Component _text(
   ),
 );
 
+/// What writes and formats a section's eyebrow.
+Map<String, String> _eyebrow(
+  Map<String, dynamic> data,
+  BlockRenderContext context,
+) => writtenText(
+  context,
+  const ['eyebrow'],
+  data['eyebrowFormatting'],
+  weight: 600,
+  fontSize: 13,
+  lineHeight: 1,
+);
+
 /// The band a section is drawn in: its tone and the centered column.
 Component _section(
   String classes,
@@ -119,8 +133,8 @@ Component? _header(
   return div(classes: ['sec-hd', if (ruled) 'ruled'].join(' '), [
     div(classes: 'sec-hd-t', [
       if (eyebrow.isNotEmpty)
-        p(classes: 'sec-eye', attributes: context.editText(const ['eyebrow']), [
-          .text(eyebrow),
+        p(classes: 'sec-eye', attributes: _eyebrow(data, context), [
+          formattedWords(context, eyebrow, data['eyebrowFormatting']),
         ]),
       if (title.isNotEmpty)
         _text(
@@ -371,18 +385,36 @@ class ServicesSectionView extends StatelessComponent {
                 src: image,
                 alt: websiteSectionText(data, const ['imageAltText']).trim(),
                 attributes: {
+                  ...context.photo(image, const [
+                    PhotoPlace.pixels(420, height: 525),
+                  ]),
                   'style': 'object-position:${_focal(data)}',
                   'loading': 'lazy',
                 },
               ),
               if (caption.isNotEmpty || captionDetail.isNotEmpty)
                 figcaption([
-                  span(attributes: context.editText(const ['caption']), [
-                    .text(caption),
-                  ]),
-                  span(attributes: context.editText(const ['captionDetail']), [
-                    .text(captionDetail),
-                  ]),
+                  for (final (key, words) in [
+                    ('caption', caption),
+                    ('captionDetail', captionDetail),
+                  ])
+                    span(
+                      attributes: writtenText(
+                        context,
+                        [key],
+                        data['${key}Formatting'],
+                        weight: 400,
+                        fontSize: 14,
+                        lineHeight: 1.4,
+                      ),
+                      [
+                        formattedWords(
+                          context,
+                          words,
+                          data['${key}Formatting'],
+                        ),
+                      ],
+                    ),
                 ]),
             ],
           ),
@@ -441,6 +473,21 @@ class PricingSectionView extends StatelessComponent {
     const collection = ['plans', 'items'];
     Map<String, String> edit(String key) =>
         context.editText([key], collection: collection, index: index);
+    Map<String, String> small(
+      String key, {
+      required int weight,
+      required double size,
+      double line = 1.4,
+    }) => writtenText(
+      context,
+      [key],
+      plan['${key}Formatting'],
+      weight: weight,
+      fontSize: size,
+      lineHeight: line,
+      collection: collection,
+      index: index,
+    );
     return div(
       classes: ['pr-plan', if (featured) 'inv'].join(' '),
       attributes: context.editItem(
@@ -450,9 +497,11 @@ class PricingSectionView extends StatelessComponent {
       ),
       [
         if (featured && badge.isNotEmpty)
-          span(classes: 'pr-badge top', attributes: edit('badge'), [
-            .text(badge),
-          ]),
+          span(
+            classes: 'pr-badge top',
+            attributes: small('badge', weight: 700, size: 12, line: 1.2),
+            [formattedWords(context, badge, plan['badgeFormatting'])],
+          ),
         div(classes: 'pr-head', [
           _text(
             'h3',
@@ -470,7 +519,11 @@ class PricingSectionView extends StatelessComponent {
           if (featured && badge.isNotEmpty)
             span(classes: 'pr-badge side', [.text(badge)])
           else if (tag.isNotEmpty)
-            span(classes: 'pr-tag', attributes: edit('tag'), [.text(tag)]),
+            span(
+              classes: 'pr-tag',
+              attributes: small('tag', weight: 600, size: 12),
+              [formattedWords(context, tag, plan['tagFormatting'])],
+            ),
           if (price.isNotEmpty) span(classes: 'pr-price small', [.text(price)]),
         ]),
         if (price.isNotEmpty)
@@ -488,7 +541,11 @@ class PricingSectionView extends StatelessComponent {
             attributes: edit('price'),
           ),
         if (note.isNotEmpty)
-          p(classes: 'pr-note', attributes: edit('note'), [.text(note)]),
+          p(
+            classes: 'pr-note',
+            attributes: small('note', weight: 400, size: 15, line: 1.45),
+            [formattedWords(context, note, plan['noteFormatting'])],
+          ),
         if (features.isNotEmpty) ...[
           p(classes: 'pr-inc', [.text('Incluye')]),
           ul(classes: 'pr-feats', [
@@ -509,6 +566,7 @@ class PricingSectionView extends StatelessComponent {
               href: href,
               attributes: context.editButton(
                 WebsiteButtonFields.plan,
+                plan,
                 index: index,
               ),
               [.text(label)],
@@ -565,11 +623,9 @@ class TestimonialsSectionView extends StatelessComponent {
       div(classes: 'ts-cols', [
         div(classes: 'ts-score', [
           if (eyebrow.isNotEmpty)
-            p(
-              classes: 'sec-eye',
-              attributes: context.editText(const ['eyebrow']),
-              [.text(eyebrow)],
-            ),
+            p(classes: 'sec-eye', attributes: _eyebrow(data, context), [
+              formattedWords(context, eyebrow, data['eyebrowFormatting']),
+            ]),
           if (title.isNotEmpty)
             _text(
               'h2',
@@ -772,6 +828,7 @@ class GallerySectionView extends StatelessComponent {
                 src: src,
                 alt: websiteSectionText(item, const ['altText']).trim(),
                 attributes: {
+                  ...context.photo(src, _cellPlaces(data, span, mobile)),
                   'style': 'object-position:${_focal(item)}',
                   'loading': 'lazy',
                 },
@@ -797,6 +854,38 @@ class GallerySectionView extends StatelessComponent {
       ?_header(data, context, titleClass: 'gl-t', note: false),
       if (cells.isNotEmpty) div(classes: grid ? 'gl-grid' : 'gl-mosaic', cells),
     ]);
+  }
+
+  /// How a photo is drawn: the columns and rows of the mosaic it spans
+  /// ([wide], and [phone] on one), or a cell of the even grid.
+  List<PhotoPlace> _cellPlaces(
+    Map<String, dynamic> data,
+    WebsiteMosaicSpan? wide,
+    WebsiteMosaicSpan? phone,
+  ) {
+    if (wide == null || phone == null) {
+      return const [
+        PhotoPlace.window(0.5, tall: 0.375, upTo: 1023),
+        PhotoPlace.pixels(392, height: 294),
+      ];
+    }
+    final row = numberValue(data['rowHeight']);
+    return [
+      PhotoPlace.window(
+        phone.columns / 2,
+        height: (row ?? 150) * phone.rows,
+        upTo: 599,
+      ),
+      PhotoPlace.window(
+        wide.columns / 4,
+        height: (row ?? 170) * wide.rows,
+        upTo: 1023,
+      ),
+      PhotoPlace.pixels(
+        291.0 * wide.columns + 12 * (wide.columns - 1),
+        height: (row ?? 230) * wide.rows + 12 * (wide.rows - 1),
+      ),
+    ];
   }
 }
 
@@ -934,7 +1023,12 @@ class TeamSectionView extends StatelessComponent {
           img(
             src: photo,
             alt: websiteSectionText(member, const ['avatarAltText']).trim(),
-            attributes: {'loading': 'lazy'},
+            attributes: {
+              ...context.photo(photo, const [
+                PhotoPlace.pixels(88, height: 88),
+              ]),
+              'loading': 'lazy',
+            },
           )
         else
           RawText(materialIcon(mdPersonOutline, size: 36)),
@@ -979,11 +1073,9 @@ class FaqSectionView extends StatelessComponent {
       div(classes: 'fq-cols', [
         div(classes: 'fq-side', [
           if (eyebrow.isNotEmpty)
-            p(
-              classes: 'sec-eye',
-              attributes: context.editText(const ['eyebrow']),
-              [.text(eyebrow)],
-            ),
+            p(classes: 'sec-eye', attributes: _eyebrow(data, context), [
+              formattedWords(context, eyebrow, data['eyebrowFormatting']),
+            ]),
           if (title.isNotEmpty)
             _text(
               'h2',
@@ -1117,7 +1209,7 @@ class PartnersStripView extends StatelessComponent {
       for (final (index, item) in websiteSectionItems(data, 'items'))
         if (websiteSectionText(item, const ['label', 'text']).trim()
             case final name when name.isNotEmpty)
-          (index, name),
+          (index, name, item['labelFormatting']),
     ];
     final image = websiteSectionText(data, const ['imageUrl']).trim();
     return section(classes: 'pb', [
@@ -1127,6 +1219,7 @@ class PartnersStripView extends StatelessComponent {
           src: image,
           alt: websiteSectionText(data, const ['imageAltText']).trim(),
           attributes: {
+            ...context.photo(image, const [PhotoPlace.window(1, height: 160)]),
             'style': 'object-position:${_focal(data)}',
             'loading': 'lazy',
             ...context.editImage(WebsiteImageFields.partners),
@@ -1147,15 +1240,22 @@ class PartnersStripView extends StatelessComponent {
             lineHeight: 1.5,
             attributes: context.editText(const ['title']),
           ),
-        for (final (index, name) in names)
+        for (final (index, name, letters) in names)
           span(
             classes: 'pb-n',
-            attributes: context.editText(
+            attributes: writtenText(
+              context,
               const ['label'],
+              letters,
+              weight: 500,
+              fontSize: 24,
+              lineHeight: 1.3,
+              heading: true,
+              responsiveSize: true,
               collection: const ['items'],
               index: index,
             ),
-            [.text(name)],
+            [formattedWords(context, name, letters)],
           ),
       ]),
     ]);
@@ -1234,11 +1334,16 @@ class CtaSectionView extends StatelessComponent {
       data,
       composed.viewport,
     ).hasPadding;
+    // On a background of the operator's, words that read there.
+    final onLight =
+        image.isEmpty &&
+        WebsiteSectionTone.dark.under(data) != WebsiteSectionTone.dark;
     return section(
       classes: [
         'ct',
         if (height != null) 'fixed',
         if (height != null && padded) 'pad',
+        if (onLight) 'ct-lt',
       ].join(' '),
       attributes: {
         if (height != null)
@@ -1262,6 +1367,9 @@ class CtaSectionView extends StatelessComponent {
               'imageAltText',
             ]).trim(),
             attributes: {
+              ...context.photo(image, [
+                PhotoPlace.window(1, height: height ?? 480),
+              ]),
               'style': 'object-position:${_focal(data)}',
               'loading': 'lazy',
               ...context.editImage(WebsiteImageFields.cta),
@@ -1325,6 +1433,7 @@ class CtaSectionView extends StatelessComponent {
                     href: primaryHref,
                     attributes: context.editButton(
                       WebsiteButtonFields.cta,
+                      data,
                       looks: const {
                         WebsiteActionVariant.filled: 'acc',
                         WebsiteActionVariant.outline: 'ghost',
@@ -1354,6 +1463,7 @@ class CtaSectionView extends StatelessComponent {
                     href: secondaryHref,
                     attributes: context.editButton(
                       WebsiteButtonFields.ctaSecondary,
+                      data,
                     ),
                     [
                       span(attributes: context.buttonLabel, [
@@ -1429,11 +1539,16 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 .sec[data-tone=band]{${vars(band)}}
 .sec[data-tone=dark],.sec .inv{${vars(dark)};color-scheme:dark}
 .sec[data-tone=dark] .inv{--s-bg:${dark.card.css}}
-.sec-in{max-width:1136px;margin:0 auto}
+.sec-in{max-width:${blockColumn(1136)};margin:0 auto}
 :where(.sec) :where(p,h2,h3,figure,blockquote,dl,dd,ul){margin:0}
 .sec-hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:24px 32px}
 .sec-hd.ruled{padding-bottom:36px;border-bottom:2px solid var(--s-strong)}
 .sec-hd-t{min-width:0;max-width:760px}
+/* A text at a side of its own (its letters, in the editor) takes the width
+   of its header: as narrow as its words it would not move. */
+.sec-hd-t:has(>[style*="text-align:"]){flex:1 1 auto;max-width:100%!important}
+.st-t:is([style*="text-align:center"],[style*="text-align: center"]){margin-inline:auto}
+.st-t:is([style*="text-align:right"],[style*="text-align: right"]){margin-left:auto}
 .sec-eye{margin:0 0 14px;font:600 13px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--s-eye)}
 .sec-t{font:$head 48px/${_lh(48, 1.05)} var(--head);text-transform:uppercase;color:var(--s-ink);overflow-wrap:break-word}
 .sec-note{max-width:400px;font:400 17px/${_lh(17, 1.5)} var(--body);color:var(--s-mut)}
@@ -1441,11 +1556,13 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 .sec-btn:focus-visible{outline:2px solid var(--s-mark);outline-offset:3px}
 .sec-btn.sz-s{min-height:40px;padding:0 18px;font-size:14px}
 .sec-btn.sz-l{min-height:56px;padding:0 32px;font-size:16px}
-.sec-btn.line{border:1.5px solid var(--s-ink);color:var(--s-ink)}
-.sec-btn.line:hover{background:var(--s-ink);color:var(--s-bg)}
-.sec-btn.acc{background:var(--s-acc);color:var(--s-onacc);font-weight:700}
-.sec-btn.acc:hover{background:color-mix(in srgb,var(--s-acc) 88%,#000)}
-.sec-btn.ghost{border:1.5px solid rgb(255 255 255 / .8);color:#fff}
+/* Its own colors, where the operator chose them (`WebsiteButtonLook`):
+   `--bk` what it is filled with, `--bt` its letters and its edge. */
+.sec-btn.line{border:1.5px solid var(--bt,var(--s-ink));color:var(--bt,var(--s-ink))}
+.sec-btn.line:hover{background:var(--bt,var(--s-ink));color:var(--s-bg)}
+.sec-btn.acc{background:var(--bk,var(--s-acc));color:var(--bt,var(--s-onacc));font-weight:700}
+.sec-btn.acc:hover{background:color-mix(in srgb,var(--bk,var(--s-acc)) 88%,#000)}
+.sec-btn.ghost{border:1.5px solid var(--bt,rgb(255 255 255 / .8));color:var(--bt,#fff)}
 .sec-btn.ghost:hover{background:rgb(255 255 255 / .1)}
 .sec a:not(.sec-btn){color:var(--s-mark)}
 @container (min-width:600px) and (max-width:1023.98px){
@@ -1465,11 +1582,16 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 .sec.st{${surfacePadding(104, 32, 96, 32)}}
 .st-t{font-size:56px;line-height:${_lh(56, 1.04)};max-width:680px}
 .sec.st .sec-hd-t{max-width:680px}
+/* A text with a width of its own (its box, in the editor) is as wide as it
+   says: the column it is in does not stop it. */
+.sec-hd-t:has(>[style*="max-width:none"],>[style*="max-width: none"]){max-width:100%!important}
 .sec.st .sec-eye{margin-bottom:18px}
-.st-grid{display:grid;grid-template-columns:repeat(var(--cd),minmax(0,1fr));column-gap:28px;margin-top:64px;border-top:1px solid var(--s-rule)}
-.st-m{padding:30px 28px 0 0;border-right:1px solid var(--s-rule);min-width:0}
+.st-grid{display:grid;grid-template-columns:repeat(var(--cd),minmax(0,1fr));column-gap:var(--m-gap,28px);margin-top:64px;border-top:1px solid var(--s-rule)}
+.st-m{padding:30px var(--m-gap,28px) 0 0;border-right:1px solid var(--s-rule);min-width:0}
 .st-m:nth-child(4n),.st-m:last-child{border-right:0}
 .st-v{display:flex;align-items:baseline;gap:8px;min-width:0}
+.st-v:has(>.st-num:is([style*="text-align:center"],[style*="text-align: center"])){justify-content:center}
+.st-v:has(>.st-num:is([style*="text-align:right"],[style*="text-align: right"])){justify-content:flex-end}
 .st-num{font:$head 76px/76px var(--head);font-variant-numeric:tabular-nums;color:var(--s-ink);overflow-wrap:anywhere}
 .st-suf{font:$head 26px/26px var(--head);color:var(--s-eye)}
 .st-l{max-width:220px;margin-top:16px;font:500 16px/${_lh(16, 1.45)} var(--body);color:var(--s-mut)}
@@ -1495,15 +1617,15 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 }
 
 /* Services: numbered rows with the price to the right, the photo beside. */
-.sv-body{display:flex;gap:56px;margin-top:8px}
+.sv-body{display:flex;gap:var(--m-apart,56px);margin-top:8px}
 .sv-list{flex:1 1 0;min-width:0}
 .sv-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:20px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--s-rule)}
 .sv-n{font:$head 15px/1 var(--head);letter-spacing:.06em;color:var(--s-mut);font-variant-numeric:tabular-nums}
 .sv-name{font:600 19px/${_lh(19, 1.3)} var(--body);color:var(--s-ink)}
 .sv-d{margin-top:4px;font:400 15px/${_lh(15, 1.45)} var(--body);color:var(--s-mut)}
 .sv-p{font:$head 26px/26px var(--head);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--s-ink)}
-.sv-fig{flex:0 0 420px;margin-top:30px;align-self:flex-start}
-.sv-fig img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:6px}
+.sv-fig{flex:0 0 var(--m-side,420px);margin-top:30px;align-self:flex-start}
+.sv-fig img{display:block;width:100%;aspect-ratio:1/calc(var(--m-shape,125) / 100);object-fit:cover;border-radius:6px}
 .sv-fig figcaption{display:flex;justify-content:space-between;gap:16px;margin-top:14px;font:400 14px/${_lh(14, 1.4)} var(--body);color:var(--s-mut)}
 @container (max-width:1023.98px){.sv-fig{display:none}}
 @container (max-width:599.98px){
@@ -1521,6 +1643,7 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 .pr-plan.inv{background:var(--s-bg)}
 .pr-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .pr-name{min-width:0;font:$head 30px/${_lh(30, 1.2)} var(--head);text-transform:uppercase;color:var(--s-ink)}
+.pr-name[style*="text-align:"]{flex:1 1 auto}
 .pr-tag{font:600 12px/1.4 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--s-mut);white-space:nowrap}
 .pr-badge{padding:6px 10px;border-radius:4px;background:var(--s-acc);color:var(--s-onacc);font:700 12px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
 .pr-badge.top,.pr-price.small{display:none}
@@ -1536,8 +1659,8 @@ String sectionBlocksCss(WebsiteThemeRoles theme) {
 ${_plansStackRules(head)}
 
 /* Testimonials: the score on one side, the quotes on the other. */
-.ts-cols{display:flex;gap:72px}
-.ts-score{flex:0 0 340px;min-width:0}
+.ts-cols{display:flex;gap:var(--m-apart,72px)}
+.ts-score{flex:0 0 var(--m-side,340px);min-width:0}
 .sec.ts .sec-eye{margin-bottom:18px}
 .ts-t{margin-bottom:16px}
 .ts-num{display:block;font:$head 148px/${_lh(148, 0.9)} var(--head);color:var(--s-mark);font-variant-numeric:tabular-nums}
@@ -1580,10 +1703,12 @@ ${_plansStackRules(head)}
 /* Gallery: the mosaic (or an even grid), captions on the photos, the
    address in a dark tile. */
 .sec.gl .sec-hd{margin-bottom:40px}
-.gl-mosaic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:230px;gap:12px}
+/* Photos as wide as their column grow with the block's size in height
+   (`--cz`). */
+.gl-mosaic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:var(--m-row,230px);gap:var(--m-gap,12px)}
 .gl-mosaic .gl-cell{grid-column:span var(--dc,1);grid-row:span var(--dr,1)}
-.gl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.gl-grid .gl-cell{aspect-ratio:4/3}
+.gl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--m-gap,12px)}
+.gl-grid .gl-cell{aspect-ratio:1/calc(var(--m-shape,75) / 100 * var(--cz,1))}
 .gl-cell{position:relative;min-width:0;overflow:hidden;border-radius:6px;background:var(--s-tint)}
 .gl-cell img{display:block;width:100%;height:100%;object-fit:cover}
 .gl-none{position:absolute;inset:0;margin:auto;color:var(--s-mark)}
@@ -1593,26 +1718,26 @@ ${_plansStackRules(head)}
 .gl-street{font:$head 24px/${_lh(24, 1.15)} var(--head);text-transform:uppercase;color:var(--s-ink)}
 .gl-city{margin-top:6px;font:400 15px/1.4 var(--body);color:var(--s-mut)}
 @container (min-width:600px) and (max-width:1023.98px){
-.gl-mosaic{grid-auto-rows:170px;gap:10px}
-.gl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gl-mosaic{grid-auto-rows:var(--m-row,170px);gap:var(--m-gap,10px)}
+.gl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--m-gap,10px)}
 .gl-street{font-size:20px;line-height:${_lh(20, 1.15)}}
 }
 @container (max-width:599.98px){
 .sec.gl .sec-hd{margin-bottom:24px}
-.gl-mosaic{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:8px}
+.gl-mosaic{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:var(--m-row,150px);gap:var(--m-gap,8px)}
 .gl-mosaic .gl-cell{grid-column:span var(--mc,1);grid-row:span var(--mr,1)}
-.gl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--m-gap,8px)}
 .gl-cell figcaption,.gl-addr{display:none}
 }
 
 ${collageCss()}
 ${ribbonCss()}
 /* Team: the ruled header, then each member with the portrait. */
-.tm-grid{display:grid;grid-template-columns:repeat(var(--cd),minmax(0,1fr));column-gap:28px}
+.tm-grid{display:grid;grid-template-columns:repeat(var(--cd),minmax(0,1fr));column-gap:var(--m-gap,28px)}
 .tm-m{display:flex;gap:20px;align-items:flex-start;padding:32px 0;min-width:0}
-.tm-av{flex:none;display:grid;place-items:center;width:88px;height:88px;border-radius:50%;overflow:hidden;background:var(--s-tint);color:var(--s-mark)}
+.tm-av{flex:none;display:grid;place-items:center;width:var(--m-item,88px);height:var(--m-item,88px);border-radius:50%;overflow:hidden;background:var(--s-tint);color:var(--s-mark)}
 .tm-av img{width:100%;height:100%;object-fit:cover}
-.tm-tx{min-width:0}
+.tm-tx{flex:1 1 auto;min-width:0}
 .tm-name{font:$head 24px/${_lh(24, 1.2)} var(--head);text-transform:uppercase;color:var(--s-ink)}
 .tm-role{margin-top:4px;font:600 13px/1.4 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--s-eye)}
 .tm-bio{margin-top:12px;font:400 16px/${_lh(16, 1.5)} var(--body);color:var(--s-mut)}
@@ -1622,7 +1747,7 @@ ${ribbonCss()}
 @container (max-width:599.98px){
 .tm-grid{display:block}
 .tm-m{gap:16px;padding:22px 0;border-bottom:1px solid var(--s-rule)}
-.tm-av{width:64px;height:64px}
+.tm-av{width:var(--m-item,64px);height:var(--m-item,64px)}
 .tm-av svg{width:28px;height:28px}
 .tm-name{font-size:20px;line-height:${_lh(20, 1.2)}}
 .tm-role{margin-top:3px;font-size:12px}
@@ -1630,8 +1755,8 @@ ${ribbonCss()}
 }
 
 /* Questions: the title on one side, the questions on the other. */
-.fq-cols{display:flex;gap:72px}
-.fq-side{flex:0 0 360px;min-width:0}
+.fq-cols{display:flex;gap:var(--m-apart,72px)}
+.fq-side{flex:0 0 var(--m-side,360px);min-width:0}
 .fq-s,.fq-c{margin-top:22px;font:400 17px/${_lh(17, 1.55)} var(--body);color:var(--s-mut)}
 .fq-c a{font-weight:600}
 .fq-list{flex:1 1 0;min-width:0;border-top:2px solid var(--s-strong)}
@@ -1664,34 +1789,37 @@ ${ribbonCss()}
 /* Brands strip: the deepest tone, the names in a row. */
 .pb{position:relative;overflow:hidden;${surfacePadding(44, 32, 44, 32)};background:${tones.deeper.css};color:${onDeeper.css}}
 .pb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.24}
-.pb-in{position:relative;max-width:1136px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:20px 48px}
+.pb-in{position:relative;max-width:${blockColumn(1136)};margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:20px var(--m-gap,48px)}
 .pb-l{margin:0;font:600 12px/1.5 var(--body);letter-spacing:.18em;text-transform:uppercase;color:${onDeeper.withAlpha(0.6).css}}
 .pb-n{font:$head 24px/1.3 var(--head);letter-spacing:.06em;text-transform:uppercase;color:${onDeeper.withAlpha(0.86).css}}
 @container (max-width:599.98px){
 .pb{${surfacePadding(32, 20, 32, 20)}}
-.pb-in{gap:10px 24px}
+.pb-in{gap:10px var(--m-gap,24px)}
 .pb-l{flex:0 0 100%;margin-bottom:6px;font-size:11px}
 .pb-n{font-size:19px}
 }
 
 /* Call to action: the title over the photo and its veil, or the dark tone. */
-.ct{position:relative;overflow:hidden;background:${tones.deep.css};color:#fff;font-family:var(--body)}
+.ct{--ct-ink:255 255 255;position:relative;overflow:hidden;background:${tones.deep.css};color:rgb(var(--ct-ink));font-family:var(--body)}
+.ct.ct-lt{--ct-ink:${_channels(light.ink)}}
 .ct.fixed{display:flex;flex-direction:column;justify-content:safe center}
 .ct-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ct-ov{position:absolute;inset:0;background:${tones.deeper.css};opacity:.8;pointer-events:none}
-.ct-in{position:relative;box-sizing:border-box;width:100%;max-width:calc(1136px + var(--sp-l,32px) + var(--sp-r,32px));margin:0 auto;${surfacePadding(120, 32, 120, 32)};display:flex;justify-content:space-between;align-items:flex-end;gap:48px}
+.ct-in{position:relative;box-sizing:border-box;width:100%;max-width:${unscaled('(var(--m-col,1136px) + var(--sp-l,32px) + var(--sp-r,32px))')};margin:0 auto;${surfacePadding(120, 32, 120, 32)};display:flex;justify-content:space-between;align-items:flex-end;gap:var(--m-apart,48px)}
 .ct.fixed:not(.pad) .ct-in{padding-block:0}
 .ct-main{flex:1 1 0;min-width:0}
-.ct-t{margin:0;font:$head 72px/72px var(--head);text-transform:uppercase;color:#fff;overflow-wrap:break-word}
-.ct-s{margin:24px 0 0;max-width:520px;font:400 19px/${_lh(19, 1.5)} var(--body);color:rgb(255 255 255 / .8)}
+.ct-t{margin:0;font:$head 72px/72px var(--head);text-transform:uppercase;color:rgb(var(--ct-ink));overflow-wrap:break-word}
+.ct-s{margin:24px 0 0;max-width:520px;font:400 19px/${_lh(19, 1.5)} var(--body);color:rgb(var(--ct-ink) / .8)}
 .ct-btns{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px}
 .ct-btns .sec-btn{min-height:52px;padding:0 26px}
 .ct-btns .sec-btn.acc{--s-acc:${theme.accent.css};--s-onacc:${WebsiteRgba.readableOn(theme.accent).css}}
-.ct-btns .sec-btn:focus-visible{outline-color:#fff}
-.ct-dl{flex:0 0 340px;margin:0;display:grid;gap:18px;padding-top:24px;border-top:1px solid rgb(255 255 255 / .24)}
-.ct-dl dt{font:600 12px/1.4 var(--body);letter-spacing:.16em;text-transform:uppercase;color:rgb(255 255 255 / .6)}
-.ct-dl dd{margin:6px 0 0;font:400 18px/1.4 var(--body);font-variant-numeric:tabular-nums;color:#fff;overflow-wrap:anywhere}
-.ct-line{display:none;margin:28px 0 0;padding-top:20px;border-top:1px solid rgb(255 255 255 / .24);font:400 15px/${_lh(15, 1.6)} var(--body);color:rgb(255 255 255 / .8)}
+.ct-btns .sec-btn:focus-visible{outline-color:rgb(var(--ct-ink))}
+.ct.ct-lt .sec-btn.ghost{border-color:var(--bt,rgb(var(--ct-ink) / .8));color:var(--bt,rgb(var(--ct-ink)))}
+.ct.ct-lt .sec-btn.ghost:hover{background:rgb(var(--ct-ink) / .06)}
+.ct-dl{flex:0 0 var(--m-side,340px);margin:0;display:grid;gap:18px;padding-top:24px;border-top:1px solid rgb(var(--ct-ink) / .24)}
+.ct-dl dt{font:600 12px/1.4 var(--body);letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--ct-ink) / .6)}
+.ct-dl dd{margin:6px 0 0;font:400 18px/1.4 var(--body);font-variant-numeric:tabular-nums;color:rgb(var(--ct-ink));overflow-wrap:anywhere}
+.ct-line{display:none;margin:28px 0 0;padding-top:20px;border-top:1px solid rgb(var(--ct-ink) / .24);font:400 15px/${_lh(15, 1.6)} var(--body);color:rgb(var(--ct-ink) / .8)}
 .ct-line span{display:block}
 @container (min-width:600px) and (max-width:1023.98px){
 .ct-in{display:block;${surfacePadding(96, 32, 96, 32)}}
@@ -1709,6 +1837,11 @@ ${ribbonCss()}
 @media (prefers-reduced-motion:reduce){.sec-btn{transition:none}}
 ''';
 }
+
+/// A color's channels, for `rgb(… / alpha)`.
+String _channels(WebsiteRgba color) => [
+  for (final channel in [color.r, color.g, color.b]) (channel * 255).round(),
+].join(' ');
 
 /// The plans side by side while each has 260 (`websitePlansSideBySide`),
 /// otherwise stacked: one rule per count of plans, at the block width where

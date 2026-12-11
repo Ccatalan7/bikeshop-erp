@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +18,7 @@ import '../../modules/website/widgets/website_editor_contextual_dock.dart';
 import '../../modules/website/widgets/website_editor_contextual_operation_scope.dart';
 import '../../modules/website/widgets/website_editor_draft_recovery_host.dart';
 import '../../modules/website/widgets/website_editor_command_scope.dart';
+import '../../modules/website/widgets/website_editor_dialog.dart';
 import '../../modules/website/widgets/website_html_draft_view.dart';
 import 'website_insertion_host.dart';
 
@@ -226,7 +229,7 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
       child: WebsiteEditorCommandScope(
         isSaving: _isSaving,
         onSave: _handleSave,
-        onDiscard: _handleDiscard,
+        onDiscard: () => unawaited(_handleDiscard()),
         onRestoreComplete: _handleRestoreComplete,
         onAddSection: _handleAddSection,
         // The ERP appearance is captured HERE, above the storefront's own theme,
@@ -318,11 +321,8 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
                               right: 0,
                               bottom: 0,
                               width: paneWidth,
-                              child: _PersistentEditorPanel(
-                                editProvider: editProvider,
-                                onRestoreComplete: _handleRestoreComplete,
-                                onDiscard: _handleDiscard,
-                              ),
+                              // Persistent across page navigations.
+                              child: const DeferredWebsiteEditorPanel(),
                             ),
                           if (mountsRail)
                             Positioned(
@@ -365,7 +365,8 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
                           // and the recovery host, rebuilt, flushed the
                           // operator's draft and offered it back as one to
                           // «Restaurar» (2026-10-07).
-                          if (editProvider.mountsHtmlCanvas)
+                          if (editProvider.mountsHtmlCanvas &&
+                              WebsiteHtmlDraftView.available)
                             Positioned(
                               key: const ValueKey('website-html-draft-slot'),
                               top: editorTopBand,
@@ -378,12 +379,20 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
                             Positioned(
                               key:
                                   const ValueKey('website-draft-recovery-slot'),
-                              top: editorTopBand + 8,
+                              // Over the end of the page, where nothing of
+                              // it is pressed: its top is the site's header.
+                              bottom:
+                                  16 + (mountsDock ? _contextualDockHeight : 0),
                               left: mountsRail ? railWidth + 12 : 12,
                               right: mountsPane ? paneWidth + 12 : 12,
-                              child: WebsiteEditorDraftRecoveryHost(
-                                provider: editProvider,
-                                store: widget.draftStore,
+                              // Mounted all along, out of sight in «Ver como
+                              // cliente», where nothing of the editor is.
+                              child: Offstage(
+                                offstage: !isEditMode,
+                                child: WebsiteEditorDraftRecoveryHost(
+                                  provider: editProvider,
+                                  store: widget.draftStore,
+                                ),
                               ),
                             ),
                         ],
@@ -399,6 +408,8 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
     );
   }
 
+  /// «Guardar»: the page stays open to go on with it. The bar says when it
+  /// is saving and when all of it is saved; only what it cannot say is told.
   Future<void> _handleSave() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
@@ -417,40 +428,24 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
 
       final tenantId = await _resolveTenantId();
       if (tenantId == null) {
-        _showError('No se pudo identificar el tenant');
+        _tell('No se pudo identificar la tienda', failed: true);
         return;
       }
 
-      _showMessage('Guardando cambios...');
       final result = await coordinator.save(
         tenantId: tenantId,
         document: editProvider,
       );
-
       if (result.appliedToActiveDocument) {
-        if (editProvider.hasUnsavedChanges) {
-          _showMessage(
-            '✅ Cambios guardados; hay ediciones nuevas sin guardar.',
-          );
-        } else {
-          _showSuccess('✅ Cambios guardados');
-        }
+        // What was wrong the last time no longer is.
+        if (mounted) ScaffoldMessenger.of(context).removeCurrentSnackBar();
       } else {
-        _showMessage(
-          'La sesión cambió durante el guardado; revisa el estado actual '
-          'antes de continuar.',
-        );
-      }
-
-      if (mounted &&
-          result.appliedToActiveDocument &&
-          !editProvider.hasUnsavedChanges) {
-        editProvider.setMode(WebsiteEditorMode.preview);
+        _tell('La sesión del editor cambió mientras se guardaba');
       }
     } on WebsiteEditorWriteSupersededException {
-      _showMessage('El guardado quedó obsoleto por un cambio de sesión.');
+      _tell('La sesión del editor cambió: no se guardó');
     } catch (error) {
-      _showError('Error al guardar: $error');
+      _tell('No se pudo guardar: $error', failed: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -469,10 +464,19 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
     );
   }
 
-  void _handleDiscard() {
+  /// «Descartar cambios»: all that is not saved goes, and it does not come
+  /// back with «Deshacer», so it is asked. The page stays open.
+  Future<void> _handleDiscard() async {
     final editProvider = context.read<WebsiteEditModeProvider>();
+    final sure = await confirmInWebsiteEditor(
+      context,
+      title: '¿Descartar los cambios?',
+      detail: 'Vuelve a lo último que se guardó.',
+      action: 'Descartar',
+      actionKey: const ValueKey('editor-discard-confirm'),
+    );
+    if (!sure || !mounted) return;
     editProvider.discardPendingChanges();
-    editProvider.setMode(WebsiteEditorMode.preview);
   }
 
   Future<void> _handleRestoreComplete() {
@@ -489,48 +493,19 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
     return TenantService().getTenantId();
   }
 
-  void _showMessage(String message) {
+  void _tell(String message, {bool failed = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  void _showSuccess(String message) {
-    if (!mounted) return;
+    final colors = Theme.of(context).colorScheme;
     final messenger = ScaffoldMessenger.of(context);
     messenger.removeCurrentSnackBar();
     messenger.showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.green),
-    );
-  }
-
-  void _showError(String message) {
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.removeCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
-    );
-  }
-}
-
-/// The editor panel widget, designed to be persistent across page navigations.
-class _PersistentEditorPanel extends StatelessWidget {
-  final WebsiteEditModeProvider editProvider;
-  final Future<void> Function() onRestoreComplete;
-  final VoidCallback onDiscard;
-
-  const _PersistentEditorPanel({
-    required this.editProvider,
-    required this.onRestoreComplete,
-    required this.onDiscard,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DeferredWebsiteEditorPanel(
-      onRestoreComplete: onRestoreComplete,
-      onDiscard: onDiscard,
+      SnackBar(
+        content: Text(
+          message,
+          style: failed ? TextStyle(color: colors.onError) : null,
+        ),
+        backgroundColor: failed ? colors.error : null,
+      ),
     );
   }
 }

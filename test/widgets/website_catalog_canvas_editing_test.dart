@@ -224,7 +224,13 @@ void main() {
       await pump(tester, provider);
 
       expect(find.text('Mantenciones · 3 servicios'), findsOneWidget);
-      expect(find.textContaining('3 planes.'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Tooltip && (widget.message ?? '').contains('3 planes.'),
+        ),
+        findsOneWidget,
+      );
       // Without the plans themselves there is nothing to compare by.
       expect(find.text('Filas para comparar'), findsNothing);
     });

@@ -15,6 +15,7 @@ import 'block_product_picks.dart';
 import 'css_values.dart';
 import 'material_icons.dart';
 import 'product_card.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 import 'website_products_view.dart';
 
@@ -27,6 +28,29 @@ const canvasReferenceWidth = 1200.0;
 bool canvasLayerIsCovered(Map<String, dynamic> layer) =>
     WebsiteCanvasLayerKind.fromRaw(layer['type']) !=
     WebsiteCanvasLayerKind.unknown;
+
+/// Whether [layer] is the ground of a composition designed [width] by
+/// [height]: a picture that covers its box or a shape, as tall as the
+/// design, that spans its whole width or lies beside it (the wings a wider
+/// screen shows). A ground keeps covering what the composition is drawn in
+/// when the rest of it is fitted in a shorter height.
+bool canvasLayerIsGround(
+  Map<String, dynamic> layer, {
+  required double width,
+  required double height,
+}) {
+  final kind = WebsiteCanvasLayerKind.fromRaw(layer['type']);
+  final covers =
+      kind == WebsiteCanvasLayerKind.shape ||
+      (kind == WebsiteCanvasLayerKind.image && layer['fit'] != 'contain');
+  if (!covers || (numberValue(layer['rotation']) ?? 0) != 0) return false;
+  final x = numberValue(layer['x']) ?? 20;
+  final y = numberValue(layer['y']) ?? 20;
+  final w = numberValue(layer['w']) ?? 240;
+  final h = numberValue(layer['h']) ?? 56;
+  if (y > 0 || y + h < height) return false;
+  return (x <= 0 && x + w >= width) || x + w <= 0 || x >= width;
+}
 
 /// Every layer of [document] the HTML storefront can draw, in every
 /// viewport.
@@ -72,6 +96,7 @@ class CanvasLayersView extends StatelessComponent {
     this.slide,
     this.headingTag = 'h2',
     this.firstImageFirst = false,
+    this.fitHeight = false,
     super.key,
   });
 
@@ -96,12 +121,24 @@ class CanvasLayersView extends StatelessComponent {
   /// are about to show (a carousel's later slides).
   final bool deferImages;
 
+  /// Whether the layers fit the height of what they are drawn in too, by
+  /// the height the document says it is designed in (`blockHeight`, a
+  /// slide's `designHeight`): a carousel made shorter shows the whole
+  /// composition smaller instead of the top of it (owner, 2026-12-10: «el
+  /// carrousel sigue sin adaptar el tamaño del contenido»). A canvas
+  /// block's own height is its design's, so its layers never do.
+  final bool fitHeight;
+
   @override
   Component build(BuildContext _) {
     final canonical = WebsiteCanvasResponsiveDocument.isCanonical(document);
-    // viewport names → (design width, layers), merged when identical.
+    // viewport names → (design width, design height when the layers fit
+    // it, layers), merged when identical.
     final sets =
-        <String, ({double width, List<Map<String, dynamic>> layers})>{};
+        <
+          String,
+          ({double width, double? height, List<Map<String, dynamic>> layers})
+        >{};
     final names = <String, List<String>>{};
     for (final viewport in _viewportsOf(document)) {
       final projected = WebsiteCanvasResponsiveDocument.project(
@@ -119,8 +156,13 @@ class CanvasLayersView extends StatelessComponent {
         ))
           layer.data,
       ];
-      final key = jsonEncode([width, layers]);
-      sets.putIfAbsent(key, () => (width: width, layers: layers));
+      final designed = fitHeight ? numberValue(projected['blockHeight']) : null;
+      final height = designed != null && designed > 0 ? designed : null;
+      final key = jsonEncode([width, height, layers]);
+      sets.putIfAbsent(
+        key,
+        () => (width: width, height: height, layers: layers),
+      );
       final drawn = names.putIfAbsent(key, () => []);
       drawn.add(viewport.wireName);
       // A legacy document has no tablet of its own: its «desktop» starts at
@@ -151,16 +193,28 @@ class CanvasLayersView extends StatelessComponent {
       [
         for (final MapEntry(:key, :value) in sets.entries)
           div(
-            classes: 'cnv-set',
+            classes: value.height == null ? 'cnv-set' : 'cnv-set fit',
             attributes: {
               'data-vp': names[key]!.join(' '),
-              'style': '--dw:${cssNum(value.width)}',
+              'style': [
+                '--dw:${cssNum(value.width)}',
+                if (value.height case final height?) '--dh:${cssNum(height)}',
+              ].join(';'),
             },
             [
               for (final (index, layer) in value.layers.indexed)
                 if (canvasLayerIsCovered(layer))
                   ?_layer(
                     layer,
+                    designWidth: value.width,
+                    ground: switch (value.height) {
+                      final height? => canvasLayerIsGround(
+                        layer,
+                        width: value.width,
+                        height: height,
+                      ),
+                      null => false,
+                    },
                     first:
                         firstImageFirst &&
                         index ==
@@ -178,7 +232,12 @@ class CanvasLayersView extends StatelessComponent {
     );
   }
 
-  Component? _layer(Map<String, dynamic> layer, {bool first = false}) {
+  Component? _layer(
+    Map<String, dynamic> layer, {
+    required double designWidth,
+    bool first = false,
+    bool ground = false,
+  }) {
     final kind = WebsiteCanvasLayerKind.fromRaw(layer['type']);
     final x = numberValue(layer['x']) ?? 20;
     final y = numberValue(layer['y']) ?? 20;
@@ -200,6 +259,9 @@ class CanvasLayersView extends StatelessComponent {
     ];
     final classes = [
       'cl',
+      // The ground of a composition fitted in its height (`cl-g`) keeps
+      // going by the width.
+      if (ground) 'cl-g',
       if (anim == 'fade' || anim == 'fadeUp') 'cl-a-$anim',
     ];
     final mark = context.editLayer(layer['id']);
@@ -209,7 +271,22 @@ class CanvasLayersView extends StatelessComponent {
       case WebsiteCanvasLayerKind.shape:
         return _shape(layer, classes, box, mark);
       case WebsiteCanvasLayerKind.image:
-        return _image(layer, classes, box, mark, first: first);
+        return _image(
+          layer,
+          classes,
+          box,
+          mark,
+          places: [
+            // It goes with the canvas, which grows up to its design's width.
+            PhotoPlace.window(
+              w / designWidth,
+              tall: h / designWidth,
+              upTo: designWidth,
+            ),
+            PhotoPlace.pixels(w, height: h),
+          ],
+          first: first,
+        );
       case WebsiteCanvasLayerKind.button:
         return _button(layer, classes, box, mark);
       case WebsiteCanvasLayerKind.product:
@@ -460,6 +537,7 @@ class CanvasLayersView extends StatelessComponent {
     List<String> classes,
     List<String> box,
     Map<String, String> mark, {
+    required List<PhotoPlace> places,
     bool first = false,
   }) {
     // A product's public photo when it takes one and the product is public
@@ -495,6 +573,12 @@ class CanvasLayersView extends StatelessComponent {
       attributes: {
         ...mark,
         if (deferImages) 'data-src': url else 'src': url,
+        ...context.photo(
+          url,
+          places,
+          contain: fit == 'contain',
+          deferred: deferImages,
+        ),
         'alt': (layer['altText'] ?? '').toString(),
         'loading': 'lazy',
         if (first) 'fetchpriority': 'high',
@@ -791,6 +875,9 @@ class CanvasBlockView extends StatelessComponent {
               tag: 'img',
               attributes: {
                 'src': image,
+                ...context.photo(image, contain: contain, [
+                  PhotoPlace.window(1, height: height),
+                ]),
                 'alt': alt,
                 'loading': 'lazy',
                 'decoding': 'async',

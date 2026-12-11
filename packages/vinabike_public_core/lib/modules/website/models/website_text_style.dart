@@ -32,6 +32,22 @@ abstract final class WebsiteTextFormattingKeys {
   /// One of the theme's colors ([WebsiteTextColorRole]). Not in `textColor`:
   /// the apps before it read that key as a number.
   static const colorRole = 'colorRole';
+
+  /// How wide the text's box is, in pixels, never wider than its block:
+  /// its words fall into place inside, as in a text of a composed slide
+  /// (owner, 2026-12-10: «¿por qué un recuadro de texto del carrusel se
+  /// puede cambiar de tamaño y el de Instagram no?»).
+  static const boxWidth = 'boxWidth';
+  static const boxWidthMin = 60.0;
+  static const boxWidthMax = 2400.0;
+
+  /// The box's width [formatting] holds, inside its range; `null` for none.
+  static double? boxWidthOf(Map<dynamic, dynamic> formatting) =>
+      switch (formatting[boxWidth]) {
+        final num width when width.isFinite && width > 0 =>
+          width.toDouble().clamp(boxWidthMin, boxWidthMax).toDouble(),
+        _ => null,
+      };
 }
 
 /// A style of the site's theme a text takes (`formatting.textStyle`): the

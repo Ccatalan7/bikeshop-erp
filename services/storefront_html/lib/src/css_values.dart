@@ -42,17 +42,29 @@ String? cssImageUrl(String address) {
 String lineHeightPx(double fontSize, double height) =>
     '${(fontSize * height).round()}px';
 
+/// A length of a block that stays what it is when the block's content is
+/// drawn at another size (`--cz`, `WebsiteBlockContentScale.magnifies`): its
+/// padding, its column.
+String unscaled(String length) => 'calc($length / var(--cz,1))';
+
 /// A block family's padding, each side the operator set in its place
 /// (`--sp-t`, `--sp-r`, `--sp-b`, `--sp-l` from `BlockSurface`).
 String surfacePadding(double top, double right, double bottom, double left) =>
-    'padding:var(--sp-t,${cssPx(top)}) var(--sp-r,${cssPx(right)}) '
-    'var(--sp-b,${cssPx(bottom)}) var(--sp-l,${cssPx(left)})';
+    'padding:${unscaled('var(--sp-t,${cssPx(top)})')} '
+    '${unscaled('var(--sp-r,${cssPx(right)})')} '
+    '${unscaled('var(--sp-b,${cssPx(bottom)})')} '
+    '${unscaled('var(--sp-l,${cssPx(left)})')}';
 
 /// A family's side padding by the block's width, a side the operator set
 /// in its place.
 String surfacePaddingInline(double side) =>
-    'padding-right:var(--sp-r,${cssPx(side)});'
-    'padding-left:var(--sp-l,${cssPx(side)})';
+    'padding-right:${unscaled('var(--sp-r,${cssPx(side)})')};'
+    'padding-left:${unscaled('var(--sp-l,${cssPx(side)})')}';
+
+/// The column a block's content is in, [width] wide by design or as wide as
+/// the operator made it (`--m-col`), at any size of the content.
+String blockColumn(double width) =>
+    unscaled('var(--m-col,${cssPx(width)})');
 
 /// An editor color written as `#RRGGBB` or `#AARRGGBB` (alpha first, as
 /// Flutter's `Color`), or [fallback] when it cannot be read.

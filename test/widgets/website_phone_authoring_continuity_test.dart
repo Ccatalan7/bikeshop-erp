@@ -343,7 +343,7 @@ void main() {
       );
       expect(find.text('Texto del botón'), findsOneWidget);
       expect(find.text('Destino'), findsOneWidget);
-      expect(find.text('Presentación'), findsOneWidget);
+      expect(find.text('Estilo'), findsOneWidget);
     });
 
     testWidgets(
@@ -382,7 +382,7 @@ void main() {
       );
       expect(apply.bottom, lessThanOrEqualTo(896));
       expect(apply.height, WebsiteBlockEditSheetGeometry.ctaHeight);
-      expect(find.text('Presentación'), findsOneWidget);
+      expect(find.text('Estilo'), findsOneWidget);
     });
 
     testWidgets('con el teclado arriba la acción principal sigue accesible',

@@ -6,12 +6,13 @@ import 'package:vinabike_erp/modules/website/models/website_responsive_authoring
 import 'package:vinabike_erp/modules/website/models/website_responsive_field_state.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_color_picker.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/website_block_panel.dart';
 
 /// Divider through the real generic inspector.
 ///
@@ -84,10 +85,7 @@ void main() {
           canvasWidth: WebsiteEditorChromeGeometry.canvasWidthFor(editorWidth),
           child: Consumer<WebsiteEditModeProvider>(
             builder: (context, watched, _) => Scaffold(
-              body: WebsiteBlockEditSurface(
-                editProvider: watched,
-                section: WebsiteBlockEditSection.content,
-              ),
+              body: WebsiteBlockPanel(editProvider: watched),
             ),
           ),
         ),
@@ -208,8 +206,15 @@ void main() {
           WebsiteViewport.tablet,
           reason: key,
         );
+        expect(
+          find.descendant(
+            of: shellFor(key),
+            matching: find.byTooltip('Sólo en Tablet'),
+          ),
+          findsOneWidget,
+          reason: key,
+        );
       }
-      expect(find.text('Personalizar para Tablet'), findsNWidgets(keys.length));
     });
 
     testWidgets('1440 en Escritorio: Común y sin personalizar', (tester) async {
@@ -280,7 +285,7 @@ void main() {
         await pumpDivider(tester, width: width, viewport: viewport);
         final provider = tester
             .widget<WebsiteBlockEditSurface>(
-              find.byType(WebsiteBlockEditSurface),
+              find.byType(WebsiteBlockEditSurface).first,
             )
             .editProvider;
         final original = dataOf(provider);

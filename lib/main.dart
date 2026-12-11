@@ -128,6 +128,7 @@ import 'shared/widgets/global_search/global_search_shortcut.dart';
 import 'shared/widgets/copyable_text_scope.dart';
 import 'shared/widgets/escape_key_scope.dart';
 import 'shared/widgets/keyboard_scroll_scope.dart';
+import 'shared/widgets/notice_width_scope.dart';
 import 'public_router_app.dart';
 import 'shared/services/deep_link_handler.dart';
 import 'shared/services/route_share_service.dart';
@@ -1018,7 +1019,10 @@ class VinabikeApp extends StatelessWidget {
                           .captureBoundaryKey,
                       // Ingresos y gastos en la pantalla de inicio (Android).
                       child: FinanceHomeWidgetSync(
-                        child: child ?? const SizedBox.shrink(),
+                        // Los avisos, compactos en una ventana ancha.
+                        child: NoticeWidthScope(
+                          child: child ?? const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ),

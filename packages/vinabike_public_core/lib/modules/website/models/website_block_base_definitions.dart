@@ -1,4 +1,5 @@
 import 'website_block_definition.dart';
+import 'website_block_measures.dart';
 import 'website_block_type.dart';
 import 'website_responsive_authoring.dart';
 
@@ -284,6 +285,26 @@ class WebsiteProductsTab {
   );
 }
 
+/// What the gallery's ribbon («Cinta») shows, or not. Its sizes are
+/// measures (`websiteBlockDesignMeasures`).
+const _ribbonOnly = (key: 'layout', values: {'ribbon'});
+const _ribbonToggles = <WebsiteBlockFieldSchema>[
+  WebsiteBlockFieldSchema(
+    key: 'ribbonDates',
+    label: 'Mostrar la fecha en la foto',
+    type: WebsiteBlockFieldType.toggle,
+    defaultValue: true,
+    appliesWhen: _ribbonOnly,
+  ),
+  WebsiteBlockFieldSchema(
+    key: 'ribbonLines',
+    label: 'Mostrar las líneas del fondo',
+    type: WebsiteBlockFieldType.toggle,
+    defaultValue: true,
+    appliesWhen: _ribbonOnly,
+  ),
+];
+
 /// The small capitals above a section's title («Servicios», «El taller en
 /// números»): what the section is about, before what it says. The section
 /// blocks share it (`WebsiteSectionPalette`); empty, nothing is drawn.
@@ -291,6 +312,7 @@ const _sectionEyebrowField = WebsiteBlockFieldSchema(
   key: 'eyebrow',
   label: 'Antetítulo',
   type: WebsiteBlockFieldType.text,
+  supportsFormatting: true,
   helpText: 'Palabras cortas sobre el título. Vacío, no se muestra.',
   group: 'content',
   textRole: WebsiteTextRole.caption,
@@ -328,6 +350,19 @@ const _sectionToneBand = WebsiteBlockFieldSchema(
   helpText: _sectionToneHelp,
   group: 'layout',
 );
+
+/// The gallery's: a ribbon and a collage are on the brand's deep tone,
+/// whatever it says.
+const _galleryTone = WebsiteBlockFieldSchema(
+  key: 'tone',
+  appliesWhen: (key: 'layout', values: {'', 'masonry', 'grid'}),
+  label: 'Fondo de la sección',
+  type: WebsiteBlockFieldType.select,
+  defaultValue: 'band',
+  options: _sectionToneOptions,
+  helpText: _sectionToneHelp,
+  group: 'layout',
+);
 const _sectionToneDark = WebsiteBlockFieldSchema(
   key: 'tone',
   label: 'Fondo de la sección',
@@ -346,15 +381,18 @@ const _sectionToneDark = WebsiteBlockFieldSchema(
 /// schema. The editor's registry merges the marketplace metadata over it, but
 /// the schema and the default data here win (`WebsiteBlockRegistry
 /// .definitionFor`), so the HTML storefront projects a block with exactly the
-/// fields the editor writes.
+/// fields the editor writes. A block's fields are its own and the sizes of
+/// its design (`websiteBlockDesignMeasures`).
 final Map<WebsiteBlockType, WebsiteBlockDefinition>
-websiteBaseBlockDefinitions = Map.unmodifiable(<
-  WebsiteBlockType,
-  WebsiteBlockDefinition
->{
+websiteBaseBlockDefinitions = Map.unmodifiable({
+  for (final MapEntry(:key, :value) in _definitions.entries)
+    key: value.withFields(websiteBlockDesignMeasures(key)),
+});
+
+final _definitions = <WebsiteBlockType, WebsiteBlockDefinition>{
   WebsiteBlockType.hero: const WebsiteBlockDefinition(
     type: WebsiteBlockType.hero,
-    title: 'Hero / Banner',
+    title: 'Portada',
     description:
         'Encabezado destacado con imagen de fondo, título, subtítulo y botón.',
     defaultData: {
@@ -463,7 +501,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockFieldSchema(
         key: 'showOverlay',
-        label: 'Mostrar overlay',
+        label: 'Oscurecer la foto',
         type: WebsiteBlockFieldType.toggle,
         defaultValue: true,
         responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
@@ -471,7 +509,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockFieldSchema(
         key: 'overlayOpacity',
-        label: 'Opacidad overlay',
+        label: 'Cuánto se oscurece',
         type: WebsiteBlockFieldType.number,
         min: 0,
         max: 1,
@@ -485,7 +523,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       WebsiteBlockControlSection(
         id: 'content',
         label: 'Contenido',
-        fieldKeys: ['title', 'subtitle'],
+        fieldKeys: ['title', 'subtitle', 'imageUrl'],
       ),
       WebsiteBlockControlSection(
         id: 'cta',
@@ -494,13 +532,8 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockControlSection(
         id: 'layout',
-        label: 'Layout',
-        fieldKeys: [
-          'isFullScreen',
-          'alignment',
-          'verticalAlignment',
-          'imageUrl',
-        ],
+        label: 'Diseño',
+        fieldKeys: ['isFullScreen', 'alignment', 'verticalAlignment'],
       ),
       WebsiteBlockControlSection(
         id: 'style',
@@ -511,7 +544,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   ),
   WebsiteBlockType.carousel: const WebsiteBlockDefinition(
     type: WebsiteBlockType.carousel,
-    title: 'Carrusel Hero',
+    title: 'Carrusel',
     description: 'Presenta varias diapositivas con título, subtítulo y botón.',
     defaultData: {
       'slides': [
@@ -532,9 +565,9 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
     fields: [
       WebsiteBlockFieldSchema(
         key: 'slides',
-        label: 'Slides',
+        label: 'Diapositivas',
         type: WebsiteBlockFieldType.repeater,
-        itemLabel: 'Slide',
+        itemLabel: 'Diapositiva',
         minItems: 1,
         propertyFamily: WebsiteResponsivePropertyFamily.collection,
         itemFields: [
@@ -590,7 +623,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
           ),
           WebsiteBlockFieldSchema(
             key: 'showOverlay',
-            label: 'Mostrar overlay',
+            label: 'Oscurecer la foto',
             type: WebsiteBlockFieldType.toggle,
             defaultValue: true,
             responsivePolicy:
@@ -599,7 +632,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
           ),
           WebsiteBlockFieldSchema(
             key: 'overlayOpacity',
-            label: 'Opacidad overlay',
+            label: 'Cuánto se oscurece',
             type: WebsiteBlockFieldType.number,
             min: 0,
             max: 1,
@@ -620,7 +653,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   // =====================================================================
   WebsiteBlockType.canvas: const WebsiteBlockDefinition(
     type: WebsiteBlockType.canvas,
-    title: 'Canvas',
+    title: 'Diseño libre',
     description:
         'Sección de diseño libre con elementos arrastrables (tipo Wix).',
     defaultData: {
@@ -818,7 +851,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   ),
   WebsiteBlockType.products: const WebsiteBlockDefinition(
     type: WebsiteBlockType.products,
-    title: 'Productos Destacados',
+    title: 'Productos',
     description: 'Lista productos seleccionados desde tu inventario.',
     defaultData: {
       'title': 'Productos Destacados',
@@ -1065,6 +1098,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         key: 'caption',
         label: 'Pie de foto',
         type: WebsiteBlockFieldType.text,
+        supportsFormatting: true,
         group: 'media',
         textRole: WebsiteTextRole.caption,
       ),
@@ -1072,6 +1106,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         key: 'captionDetail',
         label: 'Pie de foto, a la derecha',
         type: WebsiteBlockFieldType.text,
+        supportsFormatting: true,
         group: 'media',
         textRole: WebsiteTextRole.caption,
       ),
@@ -1097,7 +1132,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   ),
   WebsiteBlockType.about: const WebsiteBlockDefinition(
     type: WebsiteBlockType.about,
-    title: 'Sobre Nosotros',
+    title: 'Sobre nosotros',
     description:
         'Bloque de texto/imágenes orientado a presentar la historia del taller.',
     defaultData: {
@@ -1407,7 +1442,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   // el bloque nuevo ya lleva a algún lado sin que nadie escriba un enlace.
   WebsiteBlockType.cta: const WebsiteBlockDefinition(
     type: WebsiteBlockType.cta,
-    title: 'Llamado a la Acción',
+    title: 'Llamado a la acción',
     description:
         'Cierra la página con lo que el visitante debe hacer: escribir, '
         'agendar, venir.',
@@ -1539,12 +1574,13 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
           'secondaryText',
           'secondaryLink',
           'showContact',
+          'backgroundImage',
         ],
       ),
       WebsiteBlockControlSection(
         id: 'design',
         label: 'Diseño',
-        fieldKeys: ['backgroundImage', 'overlayColor', 'overlayOpacity'],
+        fieldKeys: ['overlayColor', 'overlayOpacity'],
       ),
     ],
   ),
@@ -1607,8 +1643,10 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
         propertyFamily: WebsiteResponsivePropertyFamily.geometry,
       ),
+      ..._ribbonToggles,
       WebsiteBlockFieldSchema(
         key: 'source',
+        appliesWhen: (key: 'layout', values: {'collage', 'ribbon'}),
         label: 'Fotos',
         type: WebsiteBlockFieldType.select,
         defaultValue: 'images',
@@ -1627,21 +1665,26 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockFieldSchema(
         key: 'subtitle',
+        appliesWhen: (key: 'layout', values: {'collage', 'ribbon'}),
         label: 'Texto',
         type: WebsiteBlockFieldType.textarea,
+        supportsFormatting: true,
         textRole: WebsiteTextRole.paragraph,
         helpText:
             'Bajo el título del collage o la cinta. Vacío, no se muestra.',
       ),
       WebsiteBlockFieldSchema(
         key: 'buttonText',
+        appliesWhen: (key: 'layout', values: {'collage', 'ribbon'}),
         label: 'Texto del botón',
         type: WebsiteBlockFieldType.text,
+        supportsFormatting: true,
         textRole: WebsiteTextRole.buttonLabel,
         helpText: 'Del collage o la cinta. Vacío, sin botón.',
       ),
       WebsiteBlockFieldSchema(
         key: 'buttonLink',
+        appliesWhen: (key: 'layout', values: {'collage', 'ribbon'}),
         label: 'Enlace del botón',
         type: WebsiteBlockFieldType.link,
         defaultValue: '',
@@ -1651,8 +1694,10 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockFieldSchema(
         key: 'note',
+        appliesWhen: (key: 'layout', values: {'collage', 'ribbon'}),
         label: 'Nota bajo el botón',
         type: WebsiteBlockFieldType.text,
+        supportsFormatting: true,
         textRole: WebsiteTextRole.caption,
         helpText: 'Del collage o la cinta. Vacío, no se muestra.',
       ),
@@ -1702,6 +1747,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockFieldSchema(
         key: 'showAddress',
+        appliesWhen: (key: 'layout', values: {'', 'masonry'}),
         label: 'Mostrar la dirección',
         type: WebsiteBlockFieldType.toggle,
         defaultValue: true,
@@ -1709,7 +1755,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             'Un recuadro del mosaico con la dirección de Configuración → '
             'Contacto (no va en el teléfono ni en el collage).',
       ),
-      _sectionToneBand,
+      _galleryTone,
     ],
     controlSections: [
       WebsiteBlockControlSection(
@@ -1730,7 +1776,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       WebsiteBlockControlSection(
         id: 'layout',
         label: 'Diseño',
-        fieldKeys: ['layout', 'tone'],
+        fieldKeys: ['layout', 'tone', 'ribbonDates', 'ribbonLines'],
       ),
     ],
   ),
@@ -1757,11 +1803,13 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
         key: 'title',
         label: 'Título',
         type: WebsiteBlockFieldType.text,
+        supportsFormatting: true,
       ),
       WebsiteBlockFieldSchema(
         key: 'subtitle',
         label: 'Subtítulo',
         type: WebsiteBlockFieldType.text,
+        supportsFormatting: true,
       ),
       WebsiteBlockFieldSchema(
         key: 'showForm',
@@ -1796,7 +1844,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   // dispositivos.
   WebsiteBlockType.faq: const WebsiteBlockDefinition(
     type: WebsiteBlockType.faq,
-    title: 'Preguntas Frecuentes',
+    title: 'Preguntas frecuentes',
     description:
         'Listado de dudas habituales con respuestas claras y editables.',
     defaultData: {
@@ -1896,7 +1944,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   // `website_conversion_responsive_policies_test.dart`.
   WebsiteBlockType.pricing: const WebsiteBlockDefinition(
     type: WebsiteBlockType.pricing,
-    title: 'Planes y Precios',
+    title: 'Planes y precios',
     description:
         'Niveles de un servicio lado a lado: precio, qué incluye y el botón '
         'para agendarlo.',
@@ -1986,6 +2034,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             key: 'tag',
             label: 'Etiqueta',
             type: WebsiteBlockFieldType.text,
+            supportsFormatting: true,
             defaultValue: '',
             helpText: 'Junto al nombre, como «Nivel 1».',
             textRole: WebsiteTextRole.caption,
@@ -2002,6 +2051,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             key: 'note',
             label: 'Nota del precio',
             type: WebsiteBlockFieldType.text,
+            supportsFormatting: true,
             defaultValue: '',
             helpText: 'Bajo el precio: una condición o una variante.',
             textRole: WebsiteTextRole.paragraph,
@@ -2042,6 +2092,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             key: 'badge',
             label: 'Distintivo',
             type: WebsiteBlockFieldType.text,
+            supportsFormatting: true,
             defaultValue: '',
             helpText:
                 'Sólo en el plan destacado, en lugar de la etiqueta: '
@@ -2199,7 +2250,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   ),
   WebsiteBlockType.videoBanner: const WebsiteBlockDefinition(
     type: WebsiteBlockType.videoBanner,
-    title: 'Video Banner',
+    title: 'Video',
     description: 'Banner con video (web) o imagen fallback.',
     defaultData: {
       'title': 'Vive la experiencia',
@@ -2253,7 +2304,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       // help text describes.
       WebsiteBlockFieldSchema(
         key: 'videoUrl',
-        label: 'URL de YouTube',
+        label: 'Enlace de YouTube',
         type: WebsiteBlockFieldType.text,
         helpText:
             'Si ingresas un YouTube URL, se limpiará el archivo de video.',
@@ -2293,7 +2344,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
       WebsiteBlockFieldSchema(
         key: 'overlayOpacity',
-        label: 'Opacidad overlay',
+        label: 'Cuánto se oscurece',
         type: WebsiteBlockFieldType.number,
         min: 0,
         max: 1,
@@ -2367,6 +2418,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
             type: WebsiteBlockFieldType.text,
             defaultValue: 'Marca',
             textRole: WebsiteTextRole.heading,
+            supportsFormatting: true,
           ),
         ],
       ),
@@ -2402,7 +2454,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   ),
   WebsiteBlockType.brandLogos: const WebsiteBlockDefinition(
     type: WebsiteBlockType.brandLogos,
-    title: 'Logos de Marcas',
+    title: 'Logos de marcas',
     description: 'Carrusel/cuadrícula de logos de marcas.',
     defaultData: {
       'title': 'Marcas',
@@ -2485,7 +2537,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   // composición por dispositivo: tarjeta de 320 y alto de 280 fijos.
   WebsiteBlockType.googleReviews: const WebsiteBlockDefinition(
     type: WebsiteBlockType.googleReviews,
-    title: 'Google Reviews',
+    title: 'Reseñas de Google',
     description: 'Carrusel de reseñas desde Google Business Profile.',
     defaultData: {'title': 'Reseñas', 'minRating': 4, 'maxItems': 8},
     fields: [
@@ -3072,7 +3124,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
   // `website_conversion_responsive_policies_test.dart`.
   WebsiteBlockType.footer: WebsiteBlockDefinition(
     type: WebsiteBlockType.footer,
-    title: 'Footer',
+    title: 'Pie de página',
     description:
         'Cierra la página con datos de contacto, links rápidos y redes sociales.',
     defaultData: {
@@ -3173,7 +3225,7 @@ websiteBaseBlockDefinitions = Map.unmodifiable(<
       ),
     ],
   ),
-});
+};
 
 /// The field schema of a block type, as the editor's registry resolves it:
 /// the baked-in schema (only `canvas` has none, and no marketplace file gives

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_section_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_section_tone.dart';
 import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 
 import 'website_section_frame.dart';
@@ -55,7 +56,7 @@ class WebsiteCollageBlockContent extends StatelessWidget {
       setting: setting,
       includeEmpty: !instagram,
     );
-    final palette = _CollagePalette(primaryColor);
+    final palette = _CollagePalette.of(context, primaryColor, data);
     final moment = now ?? DateTime.now();
     return KeyedSubtree(
       key: rootKey,
@@ -147,19 +148,42 @@ class WebsiteCollageBlockContent extends StatelessWidget {
 }
 
 /// The collage's colors, from the theme's primary as the storefront mixes
-/// them (`collageCss`).
+/// them (`collageCss`), or on the background the operator gave the block.
 class _CollagePalette {
-  _CollagePalette(Color primary)
-      : ground = Color.lerp(primary, Colors.black, 0.42)!,
+  _CollagePalette._(Color primary, {Color? own, bool onDark = false})
+      : ground = own == null ? Color.lerp(primary, Colors.black, 0.42)! : null,
         tile = Color.lerp(primary, Colors.black, 0.28)!,
-        mist = Color.lerp(Colors.white, primary, 0.09)!,
-        ink = Color.lerp(primary, Colors.black, 0.42)!,
-        kicker = Color.lerp(primary, Colors.white, 0.22)!;
+        mist = own ?? Color.lerp(Colors.white, primary, 0.09)!,
+        ink = onDark ? Colors.white : Color.lerp(primary, Colors.black, 0.42)!,
+        onInk = onDark ? own! : Colors.white,
+        kicker = own == null
+            ? Color.lerp(primary, Colors.white, 0.22)!
+            : (onDark ? Colors.white : Color.lerp(primary, Colors.black, 0.42)!)
+                .withValues(alpha: 0.78);
 
-  final Color ground;
+  factory _CollagePalette.of(
+    BuildContext context,
+    Color primary,
+    Map<String, dynamic> data,
+  ) {
+    final own = websiteBlockGround(context, data);
+    return _CollagePalette._(
+      primary,
+      own: own,
+      onDark: own != null &&
+          WebsiteSectionTone.light.under(data) == WebsiteSectionTone.dark,
+    );
+  }
+
+  /// What shows between the photos; `null`: the block's own background,
+  /// painted around it.
+  final Color? ground;
   final Color tile;
   final Color mist;
   final Color ink;
+
+  /// What is written on a button of its words' color.
+  final Color onInk;
   final Color kicker;
 
   Color get lede => Color.lerp(ink, mist, 0.2)!;
@@ -374,12 +398,12 @@ class _CollageText extends StatelessWidget {
                       fontSize: _size(16, min: 15),
                       fontWeight: FontWeight.w700,
                       height: 1.1,
-                      color: Colors.white,
+                      color: palette.onInk,
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(Icons.arrow_forward, size: 18, color: Colors.white),
+                Icon(Icons.arrow_forward, size: 18, color: palette.onInk),
               ],
             ),
           ),

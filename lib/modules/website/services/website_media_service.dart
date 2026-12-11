@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import 'website_editor_catalog.dart';
 import 'website_image_upload_processor.dart';
 import 'website_service.dart';
 
@@ -88,13 +89,6 @@ class WebsiteProductMediaItem {
   final List<String> imageUrls;
 
   int get availableStockQuantity => inventoryQty;
-
-  String get searchableText => <String>[
-        name,
-        sku,
-        brand ?? '',
-        categoryName ?? '',
-      ].join(' ').toLowerCase();
 
   WebsiteMediaAsset assetFor(
     String imageUrl, {
@@ -207,34 +201,29 @@ class WebsiteMediaService {
       ..._legacyFolders,
     ];
 
-    for (final folder in folders) {
-      try {
-        final objects = await _client.storage
+    // All of them at once: one after the other they took 4 s to open.
+    final listed = await Future.wait(folders.map(_listFolder));
+    for (final (index, objects) in listed.indexed) {
+      final folder = folders[index];
+      for (final object in objects) {
+        if (!_isImageName(object.name)) continue;
+        final path = '$folder/${object.name}';
+        final url = _client.storage
             .from(StorageConfig.defaultBucket)
-            .list(path: folder, searchOptions: const SearchOptions(limit: 100));
-        for (final object in objects) {
-          if (!_isImageName(object.name)) continue;
-          final path = '$folder/${object.name}';
-          final url = _client.storage
-              .from(StorageConfig.defaultBucket)
-              .getPublicUrl(path);
-          if (!seenUrls.add(url)) continue;
-          assets.add(
-            WebsiteMediaAsset(
-              name: object.name,
-              path: path,
-              publicUrl: url,
-              createdAt: _parseDate(object.createdAt),
-              updatedAt: _parseDate(object.updatedAt),
-              metadata: Map<String, dynamic>.from(
-                object.metadata ?? const <String, dynamic>{},
-              ),
+            .getPublicUrl(path);
+        if (!seenUrls.add(url)) continue;
+        assets.add(
+          WebsiteMediaAsset(
+            name: object.name,
+            path: path,
+            publicUrl: url,
+            createdAt: _parseDate(object.createdAt),
+            updatedAt: _parseDate(object.updatedAt),
+            metadata: Map<String, dynamic>.from(
+              object.metadata ?? const <String, dynamic>{},
             ),
-          );
-        }
-      } catch (_) {
-        // A legacy folder may not exist or may not be listable for this role.
-        // Keep the rest of the library usable instead of failing the picker.
+          ),
+        );
       }
     }
 
@@ -255,45 +244,74 @@ class WebsiteMediaService {
     return assets;
   }
 
-  Future<List<WebsiteProductMediaItem>> listProductMedia() async {
+  /// Everything [folder] holds, page by page (a listing stops at 100 unless
+  /// asked for more, and what is after those would never be found).
+  Future<List<FileObject>> _listFolder(String folder) async {
+    const page = 1000;
+    final found = <FileObject>[];
+    try {
+      while (true) {
+        final objects =
+            await _client.storage.from(StorageConfig.defaultBucket).list(
+                  path: folder,
+                  searchOptions: SearchOptions(
+                    limit: page,
+                    offset: found.length,
+                  ),
+                );
+        found.addAll(objects);
+        if (objects.length < page) return found;
+      }
+    } catch (_) {
+      // A legacy folder may not exist or may not be listable for this role.
+      // Keep the rest of the library usable instead of failing the picker.
+      return found;
+    }
+  }
+
+  /// The products that answer [query], a screenful at a time, with their
+  /// photos.
+  Future<({List<WebsiteProductMediaItem> found, int total})> searchProductMedia(
+      {String query = '', int offset = 0}) async {
     final tenantId = await (_tenantService ?? TenantService()).getTenantId();
     if (tenantId == null || tenantId.isEmpty) {
       throw StateError('No se pudo determinar la tienda activa.');
     }
 
-    final response = await _client
-        .from('products')
-        .select(
-          'id,name,sku,brand,category_name,stock_quantity,inventory_qty,'
+    final page =
+        await WebsiteEditorCatalog(tenantId: tenantId, client: _client).search(
+      query: query,
+      offset: offset,
+      columns: 'id,name,sku,brand,category_name,stock_quantity,inventory_qty,'
           'is_set,parent_set_id,'
           'is_active,is_published,image_url,image_url_optimized,image_urls,'
           'website_image_url,website_image_url_optimized,website_image_urls',
-        )
-        .eq('tenant_id', tenantId)
-        .order('name', ascending: true)
-        .limit(2000);
+    );
+    await Future.wait([
+      for (final row in page.products)
+        if (row['is_set'] == true) _readSetStock(row),
+    ]);
+    return (
+      found: WebsiteProductMediaItem.fromRows(page.products),
+      total: page.total,
+    );
+  }
 
-    final rows = (response as List)
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-    for (final row in rows.where((row) => row['is_set'] == true)) {
-      final preview = await _client.rpc(
-        'preview_product_stock_impact',
-        params: {'p_product_id': row['id'], 'p_quantity': 1},
-      );
-      final payload = preview is Map
-          ? Map<String, dynamic>.from(preview)
-          : preview is List && preview.length == 1 && preview.first is Map
-              ? Map<String, dynamic>.from(preview.first as Map)
-              : null;
-      final available = (payload?['available_quantity'] as num?)?.round();
-      if (available != null) {
-        row['inventory_qty'] = available;
-        row['stock_quantity'] = available;
-      }
-    }
-    return WebsiteProductMediaItem.fromRows(rows);
+  /// A set has what its parts let it: asked for, not stored.
+  Future<void> _readSetStock(Map<String, dynamic> row) async {
+    final preview = await _client.rpc(
+      'preview_product_stock_impact',
+      params: {'p_product_id': row['id'], 'p_quantity': 1},
+    );
+    final payload = preview is Map
+        ? Map<String, dynamic>.from(preview)
+        : preview is List && preview.length == 1 && preview.first is Map
+            ? Map<String, dynamic>.from(preview.first as Map)
+            : null;
+    final available = (payload?['available_quantity'] as num?)?.round();
+    if (available == null) return;
+    row['inventory_qty'] = available;
+    row['stock_quantity'] = available;
   }
 
   /// Una imagen de la biblioteca anterior al flujo de subida (2026-07-24) se

@@ -158,8 +158,8 @@ class _OnlineOrderSupplierPanelState extends State<OnlineOrderSupplierPanel> {
     // nota de arriba ya dice que se pide cuando el cliente pague.
     if (!order.isPaid && !order.isCancelled) return const SizedBox.shrink();
     final canCheck = order.isPaid && order.waiting && !order.isCancelled;
-    final showOrders =
-        order.purchases.isNotEmpty || (order.isPaid && order.missingSupplier > 0);
+    final showOrders = order.purchases.isNotEmpty ||
+        (order.isPaid && order.missingSupplier > 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

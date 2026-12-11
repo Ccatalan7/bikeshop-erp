@@ -21,16 +21,13 @@ import 'package:vinabike_erp/public_store/widgets/public_store_layout.dart';
 import 'package:vinabike_erp/shared/services/tenant_detection_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
-import 'package:vinabike_erp/shared/widgets/vb_segmented.dart';
 import 'package:vinabike_erp/shared/widgets/window_chrome_layout_region_scope.dart';
 import 'package:vinabike_erp/shared/widgets/workspace_shell_scope.dart';
 
-/// The editor command bar, in both compositions.
-///
-/// Design source: project `a0fa3196-6315-4b96-bde7-7cc801e7a74e`,
-/// `Website Builder Responsive Authoring` t10 frames **10e/10f/10h** (390) and
-/// **10j** (834). The dense bar at 1440 is the regression canary: the compact
-/// composition is a replacement, never a change to the pane host.
+/// The editor command bar, in both compositions: three zones over the three
+/// columns of a window (where one is, the device, what is done with the
+/// page), and a short row on a phone or a tablet, whose «⋯» opens a sheet
+/// with the rest.
 class _GrantingWebsiteService extends WebsiteService {
   static const _lease = WebsiteEditorCapabilitySnapshot(
     identity: 'test-user',
@@ -72,33 +69,32 @@ class _GrantingWebsiteService extends WebsiteService {
   }
 }
 
-/// Registers the typeface the editor bar actually renders with.
+/// Registers the typefaces the editor's bars actually render with: the
+/// desktop one wears the ERP's visual language (Manrope), the compact one
+/// the storefront theme it is built inside (Barlow). Without them the
+/// harness measures the test placeholder font, whose glyphs are far wider,
+/// so a bar that fits in the product overflows here and a width assertion
+/// becomes meaningless in both directions.
 ///
-/// `WebsiteThemeBuilder` applies `WebsiteFontRegistry.bodyDefault` — Barlow —
-/// to the storefront theme the bar is built inside, and Barlow ships in this
-/// repository's `pubspec.yaml` assets. Without this the harness measures the
-/// test placeholder font, whose glyphs are far wider than Barlow's, so a bar
-/// that fits in the product overflows here and an overflow assertion becomes
-/// meaningless in both directions.
-///
-/// `FontLoader` is not weight-aware, so the whole family is registered from the
-/// weights the bar uses; the measured advance widths are Barlow's.
-Future<void> _loadEditorBarFont() async {
-  final loader = FontLoader('Barlow');
-  for (final asset in const <String>[
-    'assets/fonts/Barlow-Regular.ttf',
-    'assets/fonts/Barlow-Medium.ttf',
-    'assets/fonts/Barlow-SemiBold.ttf',
+/// `FontLoader` is not weight-aware, so each family is registered from the
+/// weights the bars use; the measured advance widths are the family's.
+Future<void> _loadEditorBarFonts() async {
+  for (final (family, weights) in const <(String, List<String>)>[
+    ('Barlow', ['Regular', 'Medium', 'SemiBold']),
+    ('Manrope', ['Regular', 'Medium', 'SemiBold', 'Bold']),
   ]) {
-    loader.addFont(rootBundle.load(asset));
+    final loader = FontLoader(family);
+    for (final weight in weights) {
+      loader.addFont(rootBundle.load('assets/fonts/$family-$weight.ttf'));
+    }
+    await loader.load();
   }
-  await loader.load();
 }
 
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    await _loadEditorBarFont();
+    await _loadEditorBarFonts();
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
@@ -546,12 +542,7 @@ void main() {
       expect(discardCalls, 1);
     });
 
-    testWidgets(
-        'el switch de publicación delega UNA vez en el owner del '
-        'layout y conserva la confirmación', (tester) async {
-      await pumpEditor(tester, width: 390);
-      expect(website.settingStatements, isEmpty);
-
+    Future<void> tapPublishSwitch(WidgetTester tester) async {
       await tester.tap(find.byKey(const ValueKey('editor-compact-more')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -560,6 +551,23 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey('editor-compact-publish-switch')),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'cerrar la tienda pregunta primero y delega UNA vez en el owner del '
+        'layout', (tester) async {
+      await pumpEditor(tester, width: 390);
+      expect(website.settingStatements, isEmpty);
+
+      await tapPublishSwitch(tester);
+      // Les quita la tienda a todos los clientes: un toque no basta.
+      expect(find.text('¿Cerrar la tienda?'), findsOneWidget);
+      expect(website.settingStatements, isEmpty);
+
+      await tester.tap(
+        find.byKey(const ValueKey('editor-close-store-confirm')),
       );
       await tester.pumpAndSettle();
 
@@ -571,8 +579,18 @@ void main() {
         website.settingStatements.single.settings,
         const <String, String>{'site_published': 'false'},
       );
-      // Y el feedback sigue siendo el mismo que da la barra densa.
       expect(find.text('Sitio despublicado'), findsOneWidget);
+    });
+
+    testWidgets('cancelar deja la tienda abierta', (tester) async {
+      await pumpEditor(tester, width: 390);
+      await tapPublishSwitch(tester);
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(website.settingStatements, isEmpty);
+      expect(find.text('¿Cerrar la tienda?'), findsNothing);
     });
 
     testWidgets('la fila compacta de publicación no conoce el servicio',
@@ -604,8 +622,11 @@ void main() {
     });
   });
 
-  group('1440 · la composición de panel queda intacta', () {
-    testWidgets('la barra densa consume la misma región sin mover el canvas',
+  group('escritorio · tres zonas sobre las tres columnas', () {
+    Rect rectOf(WidgetTester tester, String key) =>
+        tester.getRect(find.byKey(ValueKey(key)));
+
+    testWidgets('consume la región de la ventana sin mover el lienzo',
         (tester) async {
       const adapted = EdgeInsets.only(left: 80, right: 40);
       await pumpEditor(
@@ -616,13 +637,11 @@ void main() {
       );
 
       expect(
-        tester
-            .getRect(find.byKey(const ValueKey('editor-dense-nav-menu')))
-            .left,
+        rectOf(tester, 'editor-dense-close').left,
         greaterThanOrEqualTo(adapted.left),
       );
       expect(
-        tester.getRect(find.byKey(const ValueKey('editor-dense-more'))).right,
+        rectOf(tester, 'editor-dense-more').right,
         lessThanOrEqualTo(1440 - adapted.right),
       );
       expect(
@@ -631,117 +650,80 @@ void main() {
       );
     });
 
-    testWidgets('conserva la barra densa y sus controles inline, sin desbordar',
-        (tester) async {
+    testWidgets('el aparato va sobre el medio de la página, y nada se separa '
+        'de su borde', (tester) async {
       await pumpEditor(tester, width: 1440, height: 900);
 
-      // La barra densa sigue siendo la de pane — no la compacta — aunque su
-      // navegación viaje en el cajón `O-01` a este ancho.
-      expect(find.byKey(const ValueKey('editor-dense-bar')), findsOneWidget);
+      final device = rectOf(tester, 'editor-viewport-selector');
+      final page = WebsiteEditorChromeGeometry.canvasWidthFor(1440);
+      expect(device.center.dx, closeTo(page / 2, 1));
+      // Dueño, 2026-12-10: «está centrada en un lugar súper random».
+      expect(rectOf(tester, 'editor-dense-close').left, lessThan(24));
       expect(
-        find.byKey(const ValueKey('editor-dense-nav-menu')),
-        findsOneWidget,
+        rectOf(tester, 'editor-dense-more').right,
+        greaterThan(1440 - 24),
       );
-      expect(find.byKey(const ValueKey('editor-compact-close')), findsNothing);
-      expect(find.byKey(const ValueKey('editor-compact-save')), findsNothing);
-      expect(find.byKey(const ValueKey('editor-compact-more')), findsNothing);
-      // Los destinos siguen a un clic de distancia.
-      await tester.tap(find.byKey(const ValueKey('editor-dense-nav-menu')));
-      await tester.pumpAndSettle();
-      expect(find.text('Catálogo'), findsOneWidget);
-      expect(find.text('Páginas'), findsOneWidget);
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-      expect(
-        tester.getSize(find.byKey(const ValueKey('editor-dense-bar'))).height,
-        WebsiteEditorChromeGeometry.topBarHeight,
-      );
-      // Sin intercepción y sin inflar el viewport: si la barra densa desborda
-      // a 1440 con la tipografía real, este test lo dice.
-      expect(tester.takeException(), isNull);
     });
-  });
 
-  group('la barra densa cabe en el ancho real', () {
-    // Dos defectos, una causa: la barra se dibujaba con más contenido del que
-    // cabía. En Escritorio el alcance se montaba inerte y `A-01` ponía su
-    // explicación bajo el track — `BOTTOM OVERFLOWED BY 8.2 PIXELS` en la
-    // ventana real de ~1375 — y la franja de navegación completa junto a las
-    // tres autoridades desbordaba a lo ancho (+537 a 1375, +472 a 1440).
-    //
-    // Aquí no se filtra ni se silencia nada: se capturan TODOS los
-    // `FlutterError` del montaje y se exige cero.
-    for (final width in const <double>[1050, 1375, 1440, 1920]) {
+    for (final width in const <double>[1050, 1240, 1375, 1440, 1920]) {
       for (final brightness in Brightness.values) {
         testWidgets(
-          'a ${width.toStringAsFixed(0)} en ${brightness.name} no desborda '
-          'en ningún eje',
+          'a ${width.toStringAsFixed(0)} en ${brightness.name} cabe, en los '
+          'tres aparatos',
           (tester) async {
             final errors = <String>[];
             final previous = FlutterError.onError;
             FlutterError.onError =
                 (details) => errors.add(details.exceptionAsString());
-            await pumpEditor(
+            addTearDown(() => FlutterError.onError = previous);
+            final provider = await pumpEditor(
               tester,
               width: width,
               height: 900,
               brightness: brightness,
             );
+            // Lo de la izquierda, el aparato y lo de la derecha no se pisan.
+            final between = <(Rect, Rect, Rect)>[];
+            for (final device in DevicePreviewMode.values) {
+              provider.setDevicePreviewMode(device);
+              await tester.pumpAndSettle();
+              between.add((
+                rectOf(tester, 'editor-dense-page-picker'),
+                rectOf(tester, 'editor-viewport-selector'),
+                rectOf(tester, 'editor-dense-undo'),
+              ));
+            }
+            // Antes de cualquier expectativa: una que falle con el manejador
+            // de la prueba cambiado la deja colgada.
             FlutterError.onError = previous;
 
             expect(errors, isEmpty, reason: errors.join(' · '));
+            for (final (place, device, undo) in between) {
+              expect(place.right, lessThanOrEqualTo(device.left));
+              expect(device.right, lessThanOrEqualTo(undo.left));
+            }
             expect(tester.takeException(), isNull);
             expect(
               tester.getSize(find.byKey(const ValueKey('editor-dense-bar'))),
               Size(width, WebsiteEditorChromeGeometry.topBarHeight),
               reason: 'la barra conserva su altura publicada',
             );
-            // Las tres autoridades siguen visibles y caben.
-            for (final key in const <ValueKey<String>>[
-              ValueKey('editor-viewport-selector'),
-              ValueKey('editor-write-scope-base'),
+            for (final key in const <String>[
+              'editor-dense-close',
+              'editor-dense-nav-menu',
+              'editor-dense-page-picker',
+              'editor-dense-undo',
+              'editor-dense-redo',
+              'editor-dense-preview',
+              'editor-dense-save',
+              'editor-dense-more',
             ]) {
-              expect(find.byKey(key), findsOneWidget);
-              expect(
-                tester.getSize(find.byKey(key)).height,
-                lessThanOrEqualTo(WebsiteEditorChromeGeometry.topBarHeight),
-              );
+              expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
             }
-            // The customer's view in words where they fit, its eye below.
+            // Con palabras donde caben; donde no, el ojo.
             expect(
-              width >= WebsiteEditorChromeGeometry.denseBarScopeReasonMinWidth
-                  ? find.text('Ver como cliente')
-                  : find.byKey(const ValueKey('editor-dense-preview')),
-              findsOneWidget,
-            );
-            // The proposal's bar: the page in sight and «Guardar» always
-            // there; the history and the unsaved state in words where they
-            // fit, in the actions sheet where they do not.
-            expect(
-              find.byKey(const ValueKey('editor-dense-page-picker')),
-              findsOneWidget,
-            );
-            expect(
-              find.byKey(const ValueKey('editor-dense-save')),
-              findsOneWidget,
-            );
-            // The history at every dense width; the unsaved state always as
-            // the mark on «Guardar», in words where they fit.
-            expect(
-              find.byKey(const ValueKey('editor-dense-undo')),
-              findsOneWidget,
-            );
-            expect(
-              find.byKey(const ValueKey('editor-dense-redo')),
-              findsOneWidget,
-            );
-            expect(
-              find.byKey(const ValueKey('editor-dense-unsaved-mark')),
-              findsOneWidget,
-            );
-            expect(
-              find.byKey(const ValueKey('editor-dense-unsaved')),
-              width >= WebsiteEditorChromeGeometry.denseBarUnsavedLabelMinWidth
+              find.text('Ver como cliente'),
+              width >= WebsiteEditorChromeGeometry.denseBarWordsMinWidth
                   ? findsOneWidget
                   : findsNothing,
             );
@@ -750,187 +732,166 @@ void main() {
       }
     }
 
-    // `O-01` lleva 7 ítems como máximo, así que el menú colapsado es un atajo
-    // de destinos, nunca el editor entero. Mientras la navegación esté
-    // colapsada el cajón es el ÚNICO sitio donde vive el resto, y por eso no
-    // puede desaparecer por ancho: con las autoridades montadas la franja no
-    // cabe a ningún ancho, luego el cajón se queda a todo ancho.
-    for (final width in const <double>[1375, 1920]) {
-      testWidgets(
-        'a ${width.toStringAsFixed(0)} en pageEditor el cajón conserva TODAS '
-        'las capacidades',
+    testWidgets('«Sitio web» lleva a los tres lugares del editor',
         (tester) async {
-          await pumpEditor(tester, width: width, height: 900);
+      final provider = await pumpEditor(tester, width: 1440, height: 900);
 
-          expect(
-            find.byKey(const ValueKey('editor-dense-nav-menu')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const ValueKey('editor-dense-more')),
-            findsOneWidget,
-            reason: 'con la navegación colapsada el cajón es la única casa '
-                'del resto del editor',
-          );
-          // Las tres autoridades siguen en la barra, separadas.
-          expect(
-            find.byKey(const ValueKey('editor-viewport-selector')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const ValueKey('editor-write-scope-base')),
-            findsOneWidget,
-          );
-          expect(find.text('Ver como cliente'), findsOneWidget);
-
-          await tester.tap(find.byKey(const ValueKey('editor-dense-more')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const ValueKey('editor-compact-actions-sheet')),
-            findsOneWidget,
-          );
-
-          // Un representante de cada capacidad que el menú de 7 no lleva.
-          for (final capability in const <String>[
-            'SEO',
-            'Integraciones',
-            'Dominio y URL',
-            'Métodos de pago',
-            'Pedidos online',
-            'Analytics',
-            'Abrir feed de productos',
-            'Copiar feed de productos',
-            'Cambiar de página',
-            'Copiar enlace de la página',
-            'Abrir la página en otra pestaña',
-            'Capturar página',
-            'Nueva página',
-            'Abrir tienda pública',
-            'Copiar URL',
-          ]) {
-            await tester.scrollUntilVisible(
-              find.text(capability),
-              120,
-              scrollable: find
-                  .descendant(
-                    of: find.byKey(
-                      const ValueKey('editor-compact-actions-sheet'),
-                    ),
-                    matching: find.byType(Scrollable),
-                  )
-                  .first,
-            );
-            expect(
-              find.text(capability),
-              findsOneWidget,
-              reason: '«$capability» tiene que seguir alcanzable',
-            );
-          }
-          // Y la publicación, que es un interruptor y no una acción.
-          await tester.scrollUntilVisible(
-            find.byKey(const ValueKey('editor-compact-publish-switch')),
-            -120,
-            scrollable: find
-                .descendant(
-                  of: find.byKey(
-                    const ValueKey('editor-compact-actions-sheet'),
-                  ),
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-          expect(
-            find.byKey(const ValueKey('editor-compact-publish-switch')),
-            findsOneWidget,
-          );
-
-          expect(tester.takeException(), isNull);
-        },
-      );
-    }
-
-    testWidgets('sin autoridades del canvas, el ancho sí despliega la barra',
-        (tester) async {
-      final provider = await pumpEditor(tester, width: 1920, height: 900);
-      provider.openWorkspace(WebsiteWorkspaceMode.catalog);
+      await tester.tap(find.byKey(const ValueKey('editor-dense-nav-menu')));
+      await tester.pumpAndSettle();
+      for (final place in const ['Páginas', 'Catálogo', 'Ajustes del sitio']) {
+        expect(find.text(place), findsOneWidget);
+      }
+      await tester.tapAt(const Offset(700, 400));
       await tester.pumpAndSettle();
 
-      expect(find.text('Catálogo'), findsOneWidget);
-      expect(find.text('Ajustes del sitio'), findsOneWidget);
-      expect(find.text('Publicado'), findsOneWidget);
-      // A draft started on a page is saved from here too.
-      expect(find.byKey(const ValueKey('editor-dense-save')), findsOneWidget);
-      expect(find.text('Cambios sin guardar'), findsOneWidget);
+      // En otro lugar el aparato y la historia no se ofrecen; lo empezado
+      // en una página sigue guardándose desde ahí.
+      provider.openWorkspace(WebsiteWorkspaceMode.catalog);
+      await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('editor-dense-nav-menu')),
-        findsNothing,
-        reason: 'sin los tres controles del lienzo la franja sí cabe',
+        find.descendant(
+          of: find.byKey(const ValueKey('editor-dense-bar')),
+          matching: find.text('Catálogo'),
+        ),
+        findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('editor-dense-more')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('editor-viewport-selector')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('editor-dense-undo')), findsNothing);
+      expect(find.byKey(const ValueKey('editor-dense-save')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('en Escritorio dice que se edita el común, y no ofrece elegir',
+    testWidgets('«⋯» es un menú con lo que la barra no muestra',
         (tester) async {
-      await pumpEditor(tester, width: 1375, height: 900);
+      await pumpEditor(tester, width: 1440, height: 900);
+      // Guardar no es un clic que se escape al buscar otra cosa.
+      await tester.tap(find.byKey(const ValueKey('editor-dense-more')));
+      await tester.pumpAndSettle();
 
+      for (final item in const [
+        'Versiones guardadas',
+        'Descartar cambios',
+        'Ver la tienda publicada',
+        'Copiar la dirección',
+        'Foto de la página',
+        'Vista HTML',
+        'Cerrar la tienda',
+      ]) {
+        expect(find.text(item), findsOneWidget, reason: item);
+      }
       expect(
-        find.byKey(const ValueKey('editor-write-scope-base')),
-        findsOneWidget,
-        reason: 'el estado base se declara, no se simula un control',
-      );
-      expect(
-        find.byKey(const ValueKey('editor-write-scope-selector')),
+        find.byKey(const ValueKey('editor-compact-actions-sheet')),
         findsNothing,
-        reason: 'un grupo sin nada que elegir no se monta inerte en la barra',
       );
-      // La razón queda VISIBLE, no sólo en tooltip.
-      expect(find.textContaining('Escritorio es la base'), findsOneWidget);
-      expect(find.text('Común'), findsOneWidget);
-      // El estado se anuncia entero, con la frase completa de t10 10a.
+
+      await tester.tap(find.byKey(const ValueKey('editor-more-discard')));
+      await tester.pumpAndSettle();
+      expect(discardCalls, 1);
+      expect(saveCalls, 0);
+    });
+
+    testWidgets('sin cambios no hay nada que descartar ni guardar',
+        (tester) async {
+      await pumpEditor(tester, width: 1440, height: 900, dirty: false);
+
+      expect(find.text('Guardado'), findsOneWidget);
       expect(
         tester
-            .getSemantics(find.byKey(const ValueKey('editor-write-scope-base')))
-            .label,
-        contains('Cambia a Tablet o Móvil para crear un override'),
+            .widget<TextButton>(find.byKey(const ValueKey('editor-dense-save')))
+            .onPressed,
+        isNull,
       );
-      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('editor-dense-more')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<MenuItemButton>(
+              find.byKey(const ValueKey('editor-more-discard')),
+            )
+            .onPressed,
+        isNull,
+      );
     });
 
-    testWidgets('en Tablet y en Móvil el selector sigue operativo y separado',
-        (tester) async {
-      final provider = await pumpEditor(tester, width: 1375, height: 900);
+    testWidgets('cerrar la tienda desde «⋯» también pregunta', (tester) async {
+      await pumpEditor(tester, width: 1440, height: 900);
+      await tester.tap(find.byKey(const ValueKey('editor-dense-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('editor-more-published')));
+      await tester.pumpAndSettle();
 
-      for (final mode in const <DevicePreviewMode>[
-        DevicePreviewMode.tablet,
-        DevicePreviewMode.mobile,
+      expect(find.text('¿Cerrar la tienda?'), findsOneWidget);
+      expect(website.settingStatements, isEmpty);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(website.settingStatements, isEmpty);
+    });
+
+    testWidgets('«Guardar» es el estado: guarda una vez y lo dice',
+        (tester) async {
+      await pumpEditor(tester, width: 1440, height: 900);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('editor-dense-save')),
+          matching: find.text('Guardar'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('editor-dense-save')));
+      await tester.pump();
+      expect(saveCalls, 1);
+    });
+
+    testWidgets('«Ver como cliente» deja sólo la vuelta, el aparato y el '
+        'navegador', (tester) async {
+      final provider = await pumpEditor(tester, width: 1440, height: 900);
+      provider.setMode(WebsiteEditorMode.preview);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Volver a editar'), findsOneWidget);
+      expect(find.byKey(const ValueKey('editor-dense-browser')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('editor-viewport-selector')),
+        findsOneWidget,
+      );
+      for (final key in const <String>[
+        'editor-dense-save',
+        'editor-dense-undo',
+        'editor-dense-more',
+        'editor-dense-page-picker',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+      }
+    });
+
+    testWidgets('a quién llega el cambio se elige en Tablet y en Móvil, '
+        'no en Escritorio', (tester) async {
+      final provider = await pumpEditor(tester, width: 1375, height: 900);
+      final selector = find.byKey(
+        const ValueKey('editor-write-scope-selector'),
+      );
+      // La base es de todos: no hay nada que elegir.
+      expect(selector, findsNothing);
+
+      for (final (mode, only) in const [
+        (DevicePreviewMode.tablet, 'Sólo tablet'),
+        (DevicePreviewMode.mobile, 'Sólo móvil'),
       ]) {
         provider.setDevicePreviewMode(mode);
         await tester.pumpAndSettle();
 
-        final selector = find.byKey(
-          const ValueKey('editor-write-scope-selector'),
-        );
         expect(selector, findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('editor-write-scope-base')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const ValueKey('editor-viewport-selector')),
-          findsOneWidget,
-          reason: 'viewport y alcance siguen siendo autoridades separadas',
-        );
-        expect(
-          tester.widget<VbSegmented<WebsiteWriteScope>>(selector).onChanged,
-          isNotNull,
-          reason: 'en ${mode.name} el alcance sí se elige',
-        );
-        expect(
-          tester.getSize(selector).height,
-          lessThanOrEqualTo(WebsiteEditorChromeGeometry.topBarHeight),
-          reason: 'operativo también cabe en la barra',
-        );
+        await tester.tap(find.text(only));
+        await tester.pumpAndSettle();
+        expect(provider.writeScope, WebsiteWriteScope.viewport);
+        await tester.tap(find.text('Todos los tamaños'));
+        await tester.pumpAndSettle();
+        expect(provider.writeScope, WebsiteWriteScope.shared);
+        await tester.tap(find.text(only));
+        await tester.pumpAndSettle();
       }
 
       // Y volver a Escritorio devuelve el alcance a Común, sin dejar un
@@ -938,10 +899,7 @@ void main() {
       provider.setDevicePreviewMode(DevicePreviewMode.desktop);
       await tester.pumpAndSettle();
       expect(provider.writeScope, WebsiteWriteScope.shared);
-      expect(
-        find.byKey(const ValueKey('editor-write-scope-selector')),
-        findsNothing,
-      );
+      expect(selector, findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

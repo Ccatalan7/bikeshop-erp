@@ -82,7 +82,8 @@ void main() {
     expect(first.top, root.top);
     expect(first.height, 620);
     expect(first.width, closeTo(348.75, 0.01));
-    expect(first.left, 600);
+    // The text's side: as wide as its words, its margins at each side.
+    expect(first.left, 484);
     expect(find.text('DESDE EL TALLER'), findsOneWidget);
     expect(find.text('Síguenos en Instagram'), findsOneWidget);
     // The first photo is the newest publication, its date inside it.

@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:flutter/services.dart';
 
+import '../../../shared/widgets/vb_anchored_popover.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../providers/website_edit_mode_provider.dart';
+import 'text_formatting_toolbar.dart' show WebsiteTextTheme;
+import 'website_color_panel.dart';
 import 'website_media_picker.dart';
 
 typedef WebsiteTransactionalSliderBuilder = Widget Function(
@@ -14,10 +19,10 @@ typedef WebsiteTransactionalSliderBuilder = Widget Function(
 
 /// One transactional owner for Website sliders.
 ///
-/// Pointer ticks update only the local draft. The persisted callback runs once
-/// on a successful end and never on pointer-cancel. Inspector number controls
-/// and the color opacity shortcut both reuse this owner, which prevents a
-/// drag from creating one provider write/history entry per pixel.
+/// A drag is one change: one step of the history, and none when the pointer
+/// is cancelled. A field that can be written as it goes
+/// ([WebsiteAsyncFieldBinding.beginContinuous]) is, so the page shows the
+/// drag; any other is written once, where the thumb is let go.
 class WebsiteTransactionalSlider extends StatefulWidget {
   const WebsiteTransactionalSlider({
     super.key,
@@ -61,6 +66,14 @@ class _WebsiteTransactionalSliderState
   WebsiteAsyncFieldArm? _arm;
   WebsiteAsyncFieldBinding? _openingBinding;
 
+  /// The change in hand of a field that is written as it goes, what was
+  /// last written of it and the next write: a drag gives sixty values a
+  /// second, and the page shows a few of them.
+  WebsiteContinuousFieldArm? _live;
+  double? _written;
+  Timer? _tick;
+  static const _every = Duration(milliseconds: 60);
+
   double get _visibleValue => (_draft ?? widget.value).clamp(
         widget.min,
         widget.max,
@@ -75,17 +88,45 @@ class _WebsiteTransactionalSliderState
             oldWidget.min != widget.min ||
             oldWidget.max != widget.max ||
             oldWidget.divisions != widget.divisions ||
-            oldWidget.value != widget.value;
+            // (Written as it goes, its value is the drag's own.)
+            _live == null && oldWidget.value != widget.value;
     if (ownerChanged) {
       _active = false;
       _draft = null;
+      _letGo(liveBinding: widget.asyncBinding);
       _rejectArm(liveBinding: widget.asyncBinding);
       oldWidget.onCancel?.call();
     }
   }
 
+  @override
+  void dispose() {
+    final live = _live;
+    _tick?.cancel();
+    if (live != null) {
+      (widget.asyncBinding ?? _openingBinding)?.finishContinuous?.call(live);
+    }
+    super.dispose();
+  }
+
   void _start(double value) {
     final binding = widget.asyncBinding;
+    final begin = binding?.beginContinuous;
+    if (begin != null) {
+      final live = begin(widget.value);
+      if (live == null) {
+        widget.onCancel?.call();
+        return;
+      }
+      _live = live;
+      _written = widget.value;
+      _active = true;
+      _draft = value;
+      _openingBinding = binding;
+      widget.onStart?.call();
+      setState(() {});
+      return;
+    }
     final arm = binding?.capture();
     if (binding != null && arm == null) {
       widget.onCancel?.call();
@@ -105,10 +146,67 @@ class _WebsiteTransactionalSliderState
       if (!_active) return;
     }
     setState(() => _draft = value);
+    if (_live != null) _tick ??= Timer(_every, _write);
+  }
+
+  /// Writes what the thumb is at now.
+  void _write() {
+    _tick?.cancel();
+    _tick = null;
+    final live = _live;
+    final value = _draft?.clamp(widget.min, widget.max).toDouble();
+    if (live == null || value == null || value == _written) return;
+    _written = value;
+    final result = widget.asyncBinding?.updateContinuous?.call(
+          live,
+          value,
+          () {
+            widget.onCommit(value);
+            return WebsiteInlineMutationResult.committed;
+          },
+        ) ??
+        WebsiteInlineMutationResult.rejected;
+    if (result.accepted) return;
+    // It is no longer this drag's to write (it was undone, or another
+    // control took the block): the thumb goes back to what there is.
+    _active = false;
+    _draft = null;
+    _live = null;
+    _openingBinding = null;
+    if (mounted) setState(() {});
+    widget.onCancel?.call();
+  }
+
+  /// Leaves the field as it was before the drag.
+  void _letGo({required WebsiteAsyncFieldBinding? liveBinding}) {
+    _tick?.cancel();
+    _tick = null;
+    final live = _live;
+    if (live == null) return;
+    final binding = liveBinding ?? _openingBinding;
+    _live = null;
+    _openingBinding = null;
+    binding?.cancelContinuous?.call(live);
   }
 
   void _end(double value) {
     if (!_active) return;
+    if (_live != null) {
+      _draft = value;
+      _write();
+      final live = _live;
+      if (live == null) return;
+      _active = false;
+      _live = null;
+      _openingBinding = null;
+      widget.asyncBinding?.finishContinuous?.call(live);
+      // Until the field's own value comes back, where it was let go.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_active) setState(() => _draft = null);
+      });
+      setState(() {});
+      return;
+    }
     final committed = (_draft ?? value).clamp(widget.min, widget.max);
     final arm = _arm;
     final openingBinding = _openingBinding;
@@ -154,6 +252,7 @@ class _WebsiteTransactionalSliderState
     if (!_active) return;
     _active = false;
     _draft = null;
+    _letGo(liveBinding: widget.asyncBinding);
     _rejectArm(liveBinding: widget.asyncBinding);
     setState(() {});
     widget.onCancel?.call();
@@ -213,11 +312,13 @@ class WebsiteColorPickerField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onChanged,
-    this.onEditStart,
-    this.onEditCancel,
     this.allowAlpha = true,
     this.allowTransparent = false,
     this.showInlineOpacity = true,
+    this.showLabel = true,
+    this.name,
+    this.unsetLabel,
+    this.unsetColor,
     this.helperText,
     this.palette = websiteEditorColorPalette,
     this.asyncBinding,
@@ -230,36 +331,34 @@ class WebsiteColorPickerField extends StatefulWidget {
         );
 
   final String label;
+
+  /// `false` where what holds it already says the label.
+  final bool showLabel;
+
+  /// The color's name, where it has one (the theme's «Marca»): what it looks
+  /// like otherwise.
+  final String? name;
+
+  /// What it says while it has no color of its own (an empty [value]), and
+  /// the color there is meanwhile, where it is known.
+  final String? unsetLabel;
+  final Color? unsetColor;
   final String value;
   final ValueChanged<String> onChanged;
 
-  /// Captures the exact document/selection lease before the dialog awaits.
-  /// Returning false keeps the picker closed instead of letting a stale
-  /// callback redirect its Apply action to a newer editor document.
-  final bool Function()? onEditStart;
-
-  /// Releases any interaction state when the dialog closes without Apply.
-  final VoidCallback? onEditCancel;
   final bool allowAlpha;
   final bool allowTransparent;
 
-  /// Keeps the compact opacity shortcut available to existing consumers.
-  ///
-  /// Transactional inspectors can hide it and retain the dialog's draft +
-  /// Apply flow, so a drag never emits one persisted mutation per tick.
+  /// Whether how opaque it is has a slider of its own under the field.
   final bool showInlineOpacity;
   final String? helperText;
   final List<String> palette;
 
-  /// Exact authority captured before the dialog and consumed by the binding
-  /// that is live when Apply/Cancel returns.
+  /// What writes the color as it is chosen: all of it one step of the
+  /// history, and none if it is left as it was.
   final WebsiteAsyncFieldBinding? asyncBinding;
 
-  /// Exact identity for an unbound inline-opacity consumer.
-  ///
-  /// Page-block and sitewide consumers get this from [asyncBinding]. Legacy
-  /// lease-owned consumers that deliberately omit the inline shortcut do not
-  /// need one.
+  /// Whose color it is, where there is no [asyncBinding].
   final Object? transactionIdentity;
 
   @override
@@ -288,10 +387,11 @@ const List<String> websiteEditorColorPalette = [
 
 class _WebsiteColorPickerFieldState extends State<WebsiteColorPickerField> {
   static final LinkedHashSet<String> _recentColors = LinkedHashSet<String>();
-  WebsiteAsyncFieldArm? _opacityArm;
-  bool _opacityAdmitted = true;
 
   Color get _currentColor => parseWebsiteEditorColor(widget.value);
+
+  /// It has no color of its own.
+  bool get _unset => widget.unsetLabel != null && widget.value.trim().isEmpty;
 
   void _remember(Color color) {
     final serialized = serializeWebsiteEditorColor(
@@ -305,520 +405,290 @@ class _WebsiteColorPickerFieldState extends State<WebsiteColorPickerField> {
     }
   }
 
-  void _startOpacity() {
-    final binding = widget.asyncBinding;
-    _opacityArm = binding?.capture();
-    _opacityAdmitted = binding == null || _opacityArm != null;
-  }
-
-  void _cancelOpacity() {
-    final arm = _opacityArm;
-    _opacityArm = null;
-    _opacityAdmitted = true;
-    if (arm != null) {
-      widget.asyncBinding?.commit(
-        arm,
-        () => WebsiteInlineMutationResult.unchanged,
-      );
-    }
-  }
-
   void _commitOpacity(double opacity) {
-    if (!_opacityAdmitted) {
-      _cancelOpacity();
-      return;
-    }
     final next = _currentColor.withValues(alpha: opacity.clamp(0.0, 1.0));
-    final serialized = serializeWebsiteEditorColor(
-      next,
-      includeAlpha: widget.allowAlpha,
-    );
-    final arm = _opacityArm;
-    _opacityArm = null;
-    _opacityAdmitted = true;
-    if (arm != null) {
-      final liveBinding = widget.asyncBinding;
-      if (liveBinding == null) return;
-      liveBinding.commit(arm, () {
-        if (serialized == widget.value) {
-          return WebsiteInlineMutationResult.unchanged;
-        }
-        _remember(next);
-        widget.onChanged(serialized);
-        return WebsiteInlineMutationResult.committed;
-      });
-      return;
-    }
-    if (widget.asyncBinding != null || serialized == widget.value) return;
+    final code = _codeOf(next);
+    if (code == widget.value) return;
     _remember(next);
-    widget.onChanged(serialized);
+    widget.onChanged(code);
   }
 
-  Future<void> _openPicker() async {
-    final initialValue = widget.value;
-    final label = widget.label;
-    final allowAlpha = widget.allowAlpha;
-    final allowTransparent = widget.allowTransparent;
-    final palette = widget.palette;
-    final openingOnChanged = widget.onChanged;
-    final openingOnEditCancel = widget.onEditCancel;
-    final openingBinding = widget.asyncBinding;
-    final arm = openingBinding?.capture();
-    if (openingBinding != null && arm == null) return;
-    if (widget.onEditStart?.call() == false) {
-      if (arm != null) {
-        openingBinding!.commit(
-          arm,
-          () => WebsiteInlineMutationResult.unchanged,
-        );
-      }
-      return;
+  /// The panel that is open.
+  bool _open = false;
+  ModalRoute<Object?>? _panel;
+
+  /// The color in hand, what was last written of it and the next write: a
+  /// drag gives sixty a second, and the page shows a few of them.
+  WebsiteContinuousFieldArm? _live;
+  WebsiteAsyncFieldBinding? _liveBinding;
+  Color? _picked;
+  String? _written;
+  Timer? _tick;
+  static const _every = Duration(milliseconds: 60);
+
+  Object? get _identity =>
+      widget.asyncBinding?.identity ?? widget.transactionIdentity;
+
+  @override
+  void didUpdateWidget(covariant WebsiteColorPickerField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before =
+        oldWidget.asyncBinding?.identity ?? oldWidget.transactionIdentity;
+    if (before != _identity) _shut();
+  }
+
+  @override
+  void dispose() {
+    _shut();
+    super.dispose();
+  }
+
+  /// The color is not this field's any more: what was written of it stays,
+  /// and its panel goes.
+  void _shut() {
+    _letGo();
+    _picked = null;
+    final panel = _panel;
+    _panel = null;
+    if (panel == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (panel.isActive) panel.navigator?.removeRoute(panel);
+    });
+  }
+
+  /// A color without opacity: none at all, where none may be chosen.
+  bool _isNone(Color color) =>
+      widget.allowTransparent && websiteEditorColorOpacity(color) == 0;
+
+  String _codeOf(Color color) => serializeWebsiteEditorColor(
+        color,
+        includeAlpha: widget.allowAlpha || _isNone(color),
+      );
+
+  /// Writes the color in hand, so the page shows it.
+  void _write() {
+    _tick?.cancel();
+    _tick = null;
+    final live = _live;
+    final picked = _picked;
+    if (live == null || picked == null) return;
+    final code = _codeOf(picked);
+    if (code == _written) return;
+    _written = code;
+    final result = widget.asyncBinding?.updateContinuous?.call(live, code, () {
+          widget.onChanged(code);
+          return WebsiteInlineMutationResult.committed;
+        }) ??
+        WebsiteInlineMutationResult.rejected;
+    // It is no longer this field's to write (it was undone, or another
+    // control took the block).
+    if (!result.accepted) _live = null;
+  }
+
+  /// Ends the color in hand: as it is, or as it was.
+  void _letGo({bool restore = false}) {
+    _tick?.cancel();
+    _tick = null;
+    final live = _live;
+    final binding = _liveBinding;
+    _live = null;
+    _liveBinding = null;
+    if (live == null) return;
+    if (restore) {
+      binding?.cancelContinuous?.call(live);
+    } else {
+      binding?.finishContinuous?.call(live);
     }
-    var draft = parseWebsiteEditorColor(initialValue);
-    if (!allowAlpha) draft = draft.withValues(alpha: 1);
-    final codeController = TextEditingController(
-      text: serializeWebsiteEditorColor(
-        draft,
-        includeAlpha: allowAlpha,
+  }
+
+  /// Opens the color's panel by its field ([anchor]). What is chosen in it
+  /// is the color, and the page shows it at once. Escape leaves the color as
+  /// it was.
+  Future<void> _openPicker(BuildContext anchor) async {
+    if (_open) return;
+    final binding = widget.asyncBinding;
+    final live = binding?.beginContinuous?.call(widget.value);
+    // The block it belongs to is not the one in hand.
+    if (binding != null && live == null) return;
+    final opening = _identity;
+    _open = true;
+    _live = live;
+    _liveBinding = binding;
+    _picked = null;
+    _written = widget.value;
+    var color = _unset
+        ? widget.unsetColor ?? const Color(0x00FFFFFF)
+        : parseWebsiteEditorColor(widget.value);
+    if (!widget.allowAlpha && !_isNone(color)) {
+      color = color.withValues(alpha: 1);
+    }
+
+    final kept = await _showColorPanel(
+      anchor,
+      onOpen: (route) => _panel = route,
+      panel: WebsiteColorPanel(
+        color: color,
+        allowAlpha: widget.allowAlpha,
+        noneLabel:
+            !widget.allowTransparent ? null : widget.unsetLabel ?? 'Sin color',
+        groups: [
+          ('Del sitio', _siteColors(anchor)),
+          ('Usados', _recent()),
+          (
+            'Más',
+            [for (final raw in widget.palette) parseWebsiteEditorColor(raw)],
+          ),
+        ],
+        onChanged: (color) {
+          _picked = widget.allowAlpha || _isNone(color)
+              ? color
+              : color.withValues(alpha: 1);
+          if (_live != null) _tick ??= Timer(_every, _write);
+        },
       ),
     );
-
-    Color? selected;
-    try {
-      selected = await showDialog<Color>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            void setDraft(Color color) {
-              setDialogState(() {
-                draft = allowAlpha ? color : color.withValues(alpha: 1);
-                codeController.text = serializeWebsiteEditorColor(
-                  draft,
-                  includeAlpha: allowAlpha,
-                );
-              });
-            }
-
-            final recent = _recentColors.toList().reversed.toList();
-            final opacity = websiteEditorColorOpacity(draft);
-
-            return Dialog(
-              backgroundColor: const Color(0xFF202221),
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Colors.white12),
-              ),
-              child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 460, maxHeight: 720),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 10, 12),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.palette_outlined,
-                            color: Color(0xFF20C5C1),
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  label,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const Text(
-                                  'Selecciona visualmente el color y su intensidad.',
-                                  style: TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Cerrar',
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                            icon:
-                                const Icon(Icons.close, color: Colors.white60),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1, color: Colors.white12),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _ColorPreviewRow(color: draft),
-                            const SizedBox(height: 16),
-                            const _PickerSectionLabel('Paleta del sitio'),
-                            const SizedBox(height: 8),
-                            _ColorSwatchGrid(
-                              colors: palette,
-                              selected: draft,
-                              onSelected: setDraft,
-                            ),
-                            if (recent.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              const _PickerSectionLabel('Usados recientemente'),
-                              const SizedBox(height: 8),
-                              _ColorSwatchGrid(
-                                colors: recent,
-                                selected: draft,
-                                onSelected: setDraft,
-                              ),
-                            ],
-                            const SizedBox(height: 18),
-                            ColorPicker(
-                              pickerColor: draft,
-                              onColorChanged: (color) => setDraft(
-                                color.withValues(
-                                  alpha: opacity == 0 ? 1 : opacity,
-                                ),
-                              ),
-                              enableAlpha: false,
-                              displayThumbColor: true,
-                              paletteType: PaletteType.hsvWithHue,
-                              pickerAreaHeightPercent: 0.68,
-                              labelTypes: const [],
-                              hexInputBar: false,
-                              portraitOnly: true,
-                            ),
-                            if (allowAlpha) ...[
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  const Expanded(
-                                    child: Text(
-                                      'Opacidad',
-                                      style: TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${(opacity * 100).round()}%',
-                                    style: const TextStyle(
-                                      color: Color(0xFF20C5C1),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Slider(
-                                key: const ValueKey(
-                                  'website_color_picker_dialog_opacity',
-                                ),
-                                value: opacity,
-                                onChanged: (value) => setDraft(
-                                  draft.withValues(alpha: value),
-                                ),
-                              ),
-                            ],
-                            if (allowTransparent) ...[
-                              const SizedBox(height: 6),
-                              OutlinedButton.icon(
-                                onPressed: () =>
-                                    setDraft(draft.withValues(alpha: 0)),
-                                icon: const Icon(Icons.block, size: 16),
-                                label: const Text('Sin color'),
-                              ),
-                            ],
-                            const SizedBox(height: 8),
-                            Theme(
-                              data: Theme.of(context).copyWith(
-                                dividerColor: Colors.transparent,
-                              ),
-                              child: ExpansionTile(
-                                key: const ValueKey(
-                                  'website_color_picker_advanced',
-                                ),
-                                tilePadding: EdgeInsets.zero,
-                                childrenPadding:
-                                    const EdgeInsets.only(bottom: 8),
-                                title: const Text(
-                                  'Código avanzado',
-                                  style: TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                children: [
-                                  TextField(
-                                    controller: codeController,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                    ),
-                                    decoration: InputDecoration(
-                                      labelText: allowAlpha
-                                          ? '#AARRGGBB o #RRGGBB'
-                                          : '#RRGGBB',
-                                      helperText:
-                                          'Sólo para copiar o introducir un código exacto.',
-                                      filled: true,
-                                      fillColor: Colors.black26,
-                                      border: const OutlineInputBorder(),
-                                    ),
-                                    onChanged: (value) {
-                                      final parsed = tryParseWebsiteEditorColor(
-                                        value,
-                                      );
-                                      if (parsed != null) {
-                                        setDialogState(() {
-                                          draft = allowAlpha
-                                              ? parsed
-                                              : parsed.withValues(alpha: 1);
-                                        });
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1, color: Colors.white12),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                            child: const Text('Cancelar'),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            key: const ValueKey('website_color_picker_apply'),
-                            onPressed: () =>
-                                Navigator.of(dialogContext).pop(draft),
-                            child: const Text('Aplicar'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    } catch (_) {
-      if (mounted && arm != null) {
-        widget.asyncBinding?.commit(arm, () {
-          widget.onEditCancel?.call();
-          return WebsiteInlineMutationResult.unchanged;
-        });
-      } else if (mounted &&
-          identical(widget.onChanged, openingOnChanged) &&
-          identical(widget.onEditCancel, openingOnEditCancel)) {
-        widget.onEditCancel?.call();
-      }
-      rethrow;
-    } finally {
-      codeController.dispose();
-    }
-    if (!mounted) return;
-
-    final configIsCurrent = widget.value == initialValue &&
-        widget.allowAlpha == allowAlpha &&
-        widget.allowTransparent == allowTransparent &&
-        widget.palette == palette;
-    if (!configIsCurrent) {
-      if (arm != null) {
-        widget.asyncBinding?.commit(
-          arm,
-          () => WebsiteInlineMutationResult.rejected,
-        );
-      }
+    _open = false;
+    _panel = null;
+    if (!mounted || opening != _identity) return;
+    final picked = kept ? _picked : null;
+    if (picked == null) {
+      _letGo(restore: true);
       return;
     }
-
-    if (selected == null) {
-      if (arm != null) {
-        widget.asyncBinding?.commit(arm, () {
-          widget.onEditCancel?.call();
-          return WebsiteInlineMutationResult.unchanged;
-        });
-      } else if (identical(widget.onChanged, openingOnChanged) &&
-          identical(widget.onEditCancel, openingOnEditCancel)) {
-        widget.onEditCancel?.call();
-      }
-      return;
+    _remember(picked);
+    if (live != null) {
+      _write();
+      _letGo();
+    } else if (_codeOf(picked) != widget.value) {
+      widget.onChanged(_codeOf(picked));
     }
+  }
 
-    final serialized = serializeWebsiteEditorColor(
-      selected,
-      includeAlpha: allowAlpha,
-    );
-    if (arm != null) {
-      final liveBinding = widget.asyncBinding;
-      if (liveBinding == null) return;
-      liveBinding.commit(arm, () {
-        if (serialized == initialValue) {
-          widget.onEditCancel?.call();
-          return WebsiteInlineMutationResult.unchanged;
-        }
-        _remember(selected!);
-        widget.onChanged(serialized);
-        return WebsiteInlineMutationResult.committed;
-      });
-      return;
-    }
+  List<Color> _recent() => [
+        for (final raw in _recentColors.toList().reversed)
+          parseWebsiteEditorColor(raw),
+      ];
 
-    if (!identical(widget.onChanged, openingOnChanged) ||
-        !identical(widget.onEditCancel, openingOnEditCancel)) {
-      return;
-    }
-    _remember(selected);
-    widget.onChanged(serialized);
+  /// The site's own colors, as its theme has them now.
+  List<Color> _siteColors(BuildContext context) {
+    final site = WebsiteTextTheme.ofSite(context);
+    return {
+      for (final color in [site.brand, site.accent, site.text, site.muted])
+        color.withValues(alpha: 1),
+    }.toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final color = _currentColor;
+    final unset = _unset;
+    final color =
+        unset ? widget.unsetColor ?? const Color(0x00000000) : _currentColor;
     final opacity = websiteEditorColorOpacity(color);
     final helperText = widget.helperText;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+        if (widget.showLabel) ...[
+          Text(
+            widget.label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-        ),
-        const SizedBox(height: 7),
-        Semantics(
-          button: true,
-          label: 'Elegir ${widget.label}',
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: ValueKey('website_color_picker_${widget.label}'),
-              onTap: _openPicker,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2D2D2D),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white12),
-                ),
-                child: Row(
-                  children: [
-                    _CheckerboardSwatch(color: color, size: 38),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            websiteEditorColorName(color),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
+          const SizedBox(height: 6),
+        ],
+        Builder(
+          builder: (field) => Semantics(
+            button: true,
+            label: 'Elegir ${widget.label}',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: ValueKey('website_color_picker_${widget.label}'),
+                onTap: () => unawaited(_openPicker(field)),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: .06),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      WebsiteColorSwatch(color: color, size: 26),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          unset
+                              ? widget.unsetLabel!
+                              : widget.name ?? websiteEditorColorName(color),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontSize: 13,
                           ),
-                          Text(
-                            widget.allowAlpha
-                                ? 'Opacidad ${(opacity * 100).round()}%'
-                                : 'Color sólido',
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.tune_rounded,
-                      color: Color(0xFF20C5C1),
-                      size: 18,
-                    ),
-                  ],
+                      if (widget.allowAlpha &&
+                          !widget.showInlineOpacity &&
+                          opacity > 0 &&
+                          opacity < 1)
+                        Text(
+                          '${(opacity * 100).round()} %',
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        size: 18,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
         if (widget.allowAlpha && widget.showInlineOpacity) ...[
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              const SizedBox(
-                width: 66,
-                child: Text(
-                  'Opacidad',
-                  style: TextStyle(color: Colors.white54, fontSize: 11),
-                ),
+          const SizedBox(height: 4),
+          _OpacityLine(
+            opacity: opacity,
+            slider: WebsiteTransactionalSlider(
+              key: ValueKey(
+                'website_color_opacity_${widget.label}',
               ),
-              Expanded(
-                child: WebsiteTransactionalSlider(
-                  key: ValueKey(
-                    'website_color_opacity_${widget.label}',
-                  ),
-                  value: opacity,
-                  min: 0,
-                  max: 1,
-                  transactionIdentity: widget.asyncBinding?.identity ??
-                      widget.transactionIdentity!,
-                  onStart: _startOpacity,
-                  onCancel: _cancelOpacity,
-                  onCommit: _commitOpacity,
-                ),
-              ),
-              SizedBox(
-                width: 38,
-                child: Text(
-                  '${(opacity * 100).round()}%',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    color: Color(0xFF20C5C1),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+              value: opacity,
+              min: 0,
+              max: 1,
+              transactionIdentity:
+                  widget.asyncBinding?.identity ?? widget.transactionIdentity!,
+              asyncBinding: widget.asyncBinding,
+              onCommit: _commitOpacity,
+            ),
           ),
         ],
         if (helperText != null && helperText.trim().isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             helperText,
-            style: const TextStyle(
-              color: Colors.white38,
-              fontSize: 11,
-              height: 1.3,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
+              height: 1.35,
             ),
           ),
         ],
@@ -827,116 +697,68 @@ class _WebsiteColorPickerFieldState extends State<WebsiteColorPickerField> {
   }
 }
 
-class _PickerSectionLabel extends StatelessWidget {
-  const _PickerSectionLabel(this.label);
+/// How opaque a color is: its name, its slider and its figure, in a line.
+class _OpacityLine extends StatelessWidget {
+  const _OpacityLine({required this.opacity, required this.slider});
 
-  final String label;
+  final double opacity;
+  final Widget slider;
 
   @override
-  Widget build(BuildContext context) => Text(
-        label.toUpperCase(),
-        style: const TextStyle(
-          color: Colors.white54,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.8,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        SizedBox(
+          width: 62,
+          child: Text(
+            'Opacidad',
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+          ),
         ),
-      );
-}
-
-class _ColorSwatchGrid extends StatelessWidget {
-  const _ColorSwatchGrid({
-    required this.colors,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final List<String> colors;
-  final Color selected;
-  final ValueChanged<Color> onSelected;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: colors.map((raw) {
-          final color = parseWebsiteEditorColor(raw);
-          final isSelected = (selected.toARGB32() & 0x00FFFFFF) ==
-              (color.toARGB32() & 0x00FFFFFF);
-          return Tooltip(
-            message: websiteEditorColorName(color),
-            child: InkWell(
-              key: ValueKey('website_color_swatch_$raw'),
-              onTap: () {
-                final opacity = websiteEditorColorOpacity(selected);
-                onSelected(
-                  color.withValues(alpha: opacity == 0 ? 1 : opacity),
-                );
-              },
-              borderRadius: BorderRadius.circular(7),
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
-                    color:
-                        isSelected ? const Color(0xFF20C5C1) : Colors.white24,
-                    width: isSelected ? 2 : 1,
-                  ),
-                ),
-                child: isSelected
-                    ? Icon(
-                        Icons.check,
-                        size: 16,
-                        color: color.computeLuminance() > .5
-                            ? Colors.black
-                            : Colors.white,
-                      )
-                    : null,
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              activeTrackColor: colors.primary,
+              inactiveTrackColor: colors.onSurface.withValues(alpha: .12),
+              thumbColor: colors.onSurface,
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+              thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: 6,
+                elevation: 0,
+                pressedElevation: 0,
               ),
             ),
-          );
-        }).toList(),
-      );
-}
-
-class _ColorPreviewRow extends StatelessWidget {
-  const _ColorPreviewRow({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          _CheckerboardSwatch(color: color, size: 52),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  websiteEditorColorName(color),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  'Opacidad ${(websiteEditorColorOpacity(color) * 100).round()}%',
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-              ],
+            child: slider,
+          ),
+        ),
+        SizedBox(
+          width: 44,
+          child: Text(
+            '${(opacity * 100).round()} %',
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: colors.onSurface,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 }
 
-class _CheckerboardSwatch extends StatelessWidget {
-  const _CheckerboardSwatch({required this.color, required this.size});
+/// A color as it is, over a checkered ground that shows how much of it is
+/// seen.
+class WebsiteColorSwatch extends StatelessWidget {
+  const WebsiteColorSwatch({
+    super.key,
+    required this.color,
+    required this.size,
+  });
 
   final Color color;
   final double size;
@@ -959,23 +781,87 @@ class _CheckerboardPainter extends CustomPainter {
   const _CheckerboardPainter();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const cell = 6.0;
-    final light = Paint()..color = const Color(0xFFE7E7E7);
-    final dark = Paint()..color = const Color(0xFFBDBDBD);
-    for (var y = 0.0; y < size.height; y += cell) {
-      for (var x = 0.0; x < size.width; x += cell) {
-        final even = ((x / cell).floor() + (y / cell).floor()).isEven;
-        canvas.drawRect(
-          Rect.fromLTWH(x, y, cell, cell),
-          even ? light : dark,
-        );
-      }
-    }
-  }
+  void paint(Canvas canvas, Size size) =>
+      paintWebsiteCheckerboard(canvas, size);
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// What is seen through a color that does not cover.
+void paintWebsiteCheckerboard(Canvas canvas, Size size) {
+  const cell = 6.0;
+  final light = Paint()..color = const Color(0xFFE7E7E7);
+  final dark = Paint()..color = const Color(0xFFBDBDBD);
+  for (var y = 0.0; y < size.height; y += cell) {
+    for (var x = 0.0; x < size.width; x += cell) {
+      final even = ((x / cell).floor() + (y / cell).floor()).isEven;
+      canvas.drawRect(Rect.fromLTWH(x, y, cell, cell), even ? light : dark);
+    }
+  }
+}
+
+/// Opens a color's [panel]: by its field ([anchor]) on a computer, where
+/// the page stays in sight, and at the foot of a phone. `false` when it was
+/// left with Escape.
+Future<bool> _showColorPanel(
+  BuildContext anchor, {
+  required Widget panel,
+  required ValueChanged<ModalRoute<Object?>?> onOpen,
+}) async {
+  final theme = Theme.of(anchor);
+  Widget content(BuildContext context) {
+    onOpen(ModalRoute.of(context));
+    return Theme(
+      data: theme,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).pop(false),
+        },
+        child: Focus(autofocus: true, child: panel),
+      ),
+    );
+  }
+
+  final bool? kept;
+  if (VbDensity.resolve(anchor).isTouch) {
+    kept = await showModalBottomSheet<bool>(
+      context: anchor,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      // Its strips are dragged: a drag never takes the sheet away.
+      enableDrag: false,
+      barrierColor: Colors.transparent,
+      backgroundColor: theme.colorScheme.surface,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            18,
+            18,
+            18 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: content(context),
+        ),
+      ),
+    );
+  } else {
+    kept = await showVbAnchoredPopover<bool>(
+      anchorContext: anchor,
+      builder: (context) => Theme(
+        data: theme,
+        child: VbPopoverSurface(
+          width: 288,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(14),
+            child: content(context),
+          ),
+        ),
+      ),
+    );
+  }
+  return kept ?? true;
 }
 
 Color parseWebsiteEditorColor(String? raw) =>

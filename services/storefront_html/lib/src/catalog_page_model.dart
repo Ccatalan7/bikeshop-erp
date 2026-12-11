@@ -1,6 +1,7 @@
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price_list.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_query.dart';
+import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
 import 'package:vinabike_public_core/public_store/models/catalog_filter_rail_policy.dart';
 import 'package:vinabike_public_core/public_store/models/public_catalog_facets.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
@@ -14,6 +15,7 @@ import 'package:vinabike_public_core/public_store/utils/public_spec_display.dart
 import 'package:vinabike_public_core/shared/models/product.dart';
 import 'package:vinabike_public_core/shared/models/public_product_visibility_policy.dart';
 
+import 'part_text.dart';
 import 'product_card.dart';
 import 'public_reads.dart';
 import 'site_layout.dart';
@@ -243,6 +245,24 @@ class CatalogPageModel {
       (services ? WebsiteCatalogRoot.services : WebsiteCatalogRoot.products)
           .presentationId;
 
+  /// The page's own texts, written and formatted where they are.
+  late final PartTexts texts = PartTexts(
+    page,
+    // A measure's or a brand's page has its own words, edited among the
+    // category's pages.
+    landing == null ? presentation.letters : const {},
+  );
+
+  /// The style of [part] of this page: [own], then the sizes a person gave
+  /// it in the editor.
+  Map<String, String> sized(
+    WebsitePagePart part, [
+    List<String> own = const [],
+  ]) {
+    final style = [...own, ...websitePartMeasureVars(part, presentation.sizes)];
+    return style.isEmpty ? const {} : {'style': style.join(';')};
+  }
+
   /// In the editor's draft, [section] of this page picked by a click, named
   /// as the canvas names it.
   ///
@@ -265,6 +285,18 @@ class CatalogPageModel {
         WebsiteCatalogDraftSection.closing => 'Cierre',
         WebsiteCatalogDraftSection.guide => 'Guía y preguntas',
         WebsiteCatalogDraftSection.landings => 'Páginas por medida o marca',
+      },
+      // The sizes of it dragged there.
+      part: switch (shown) {
+        WebsiteCatalogDraftSection.hero =>
+          categoryId == null
+              ? WebsitePagePart.servicesHero
+              : WebsitePagePart.categoryHero,
+        WebsiteCatalogDraftSection.closing => WebsitePagePart.servicesClosing,
+        WebsiteCatalogDraftSection.guide => WebsitePagePart.categoryGuide,
+        WebsiteCatalogDraftSection.list when priceList == null =>
+          WebsitePagePart.catalogList,
+        _ => null,
       },
     );
   }

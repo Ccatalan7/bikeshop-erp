@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "website-everything-on-the-page-tools",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {"path": ".github/workflows/firebase-hosting-store.yml", "sha256": "5ea547124594e73ab6a3899571f12c10bba1dbedf3761c64b463740efcc900ea"},
+    {"path": "lib/dev/agent_input.dart", "sha256": "425d258f9551efcbaa389f40ffcdbfc5655c360e9e142230aeb74149436f674f"},
+    {"path": "scripts/dev/app_control.sh", "sha256": "0f2454ac9fb655e70c5378732ae21992845bc4326ef03e035ecc665de7430787"},
+    {"path": "scripts/dev/native_session.sh", "sha256": "f04803a676f8365ffceaa691e21309e40914db6a083f205a1b1e3dcda0e1dd26"},
+    {"path": "lib/dev/agent_web_views.dart", "sha256": "cffeceb323cb72c9ae9efc0dee3efa428710939cbbfffaefd79fc4f3569ae70a"},
+    {"path": "services/storefront_html/tool/draft_harness/editor.cjs", "sha256": "c179f952f9437e97323c38181e33a73498e7299a769f53b61603397c748eebaa"},
+    {"path": "services/storefront_html/tool/draft_harness/probe_letters.cjs", "sha256": "2dd9f575cadd4b56dc46f83e17f2d181d53dc67ecc94268044f22585b5eb3414"},
+    {"path": "services/storefront_html/tool/draft_harness/probe_styles.cjs", "sha256": "0e5325cbe1ae7861edeef393aef84b6ae60eb65658f682c7ad80e0a687d26514"},
+    {"path": "services/storefront_html/tool/draft_harness/serve_draft.dart", "sha256": "eaf578087c9e373634b3496b6b9aab179658cb43c1a345058c49b0a320bdb0b3"}
+  ]
+}

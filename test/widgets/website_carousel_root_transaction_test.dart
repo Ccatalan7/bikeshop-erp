@@ -92,17 +92,9 @@ void main() {
     }
   }
 
-  Future<void> openBehavior(WidgetTester tester) async {
-    final title = find.text('Comportamiento del carrusel');
-    expect(title, findsOneWidget);
-    await tester.ensureVisible(title);
-    await tester.tap(title);
-    await settle(tester);
-  }
-
   void usePhoneSurface(WidgetTester tester) {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.physicalSize = const Size(390, 2600);
     addTearDown(tester.view.reset);
   }
 
@@ -112,9 +104,18 @@ void main() {
     final provider = providerFor(carouselData());
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openBehavior(tester);
 
-    final autoPlay = tester.widget<Switch>(find.byType(Switch).first);
+    final autoPlay = tester.widget<Switch>(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Pasa solo'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget.runtimeType.toString() == '_EditorToggle',
+          ),
+        ),
+        matching: find.byType(Switch),
+      ),
+    );
     expect(autoPlay.value, isTrue);
     autoPlay.onChanged!(false);
     autoPlay.onChanged!(true);
@@ -134,7 +135,6 @@ void main() {
     final provider = providerFor(carouselData());
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openBehavior(tester);
 
     final anchor = find.text('Deslizar').first;
     await tester.ensureVisible(anchor);
@@ -164,7 +164,6 @@ void main() {
     final provider = providerFor(carouselData(transitionDuration: 600));
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openBehavior(tester);
 
     final durationFinder = find.byWidgetPredicate(
       (widget) => widget is Slider && widget.min == 200 && widget.max == 2000,
@@ -202,19 +201,12 @@ void main() {
     final provider = providerFor(carouselData());
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openBehavior(tester);
 
     expect(find.text('Altura del contador en teléfono'), findsNothing,
         reason: 'the counter height belongs to the counter style');
-    final anchor = find.text('Puntos').first;
-    await tester.ensureVisible(anchor);
-    await tester.tap(anchor);
-    await settle(tester);
-    tester
-        .widget<MenuItemButton>(
-          find.widgetWithText(MenuItemButton, 'Contador y barras'),
-        )
-        .onPressed!();
+    final bars = find.text('Contador y barras');
+    await tester.ensureVisible(bars);
+    await tester.tap(bars);
     await settle(tester);
 
     final written = dataOf(provider);
@@ -233,7 +225,6 @@ void main() {
     final provider = providerFor(carouselData());
     await tester.pumpWidget(host(provider));
     await settle(tester);
-    await openBehavior(tester);
 
     final field = find.byWidgetPredicate(
       (widget) =>

@@ -52,69 +52,47 @@ void main() {
     expect(layout, contains('_HeaderMenuProbe('));
     expect(
         layout, contains('final isDesktopHeader = headerGeometry.isDesktop'));
-    // La autoridad de estos dos valores es `effective(...)`: al reabrir el
-    // control, el borrador PENDIENTE gana sobre lo guardado, porque un staged
-    // sin guardar no puede contradecir el lienzo que está previsualizando.
-    // `getSetting` sigue existiendo dentro de ese resolvedor, como el
-    // respaldo guardado, no como el lector directo del control.
+    // La autoridad de estos valores es `_value(...)`: el borrador PENDIENTE
+    // gana sobre lo guardado, porque un cambio sin guardar no puede
+    // contradecir el lienzo que está previsualizando.
     expect(
       inspector,
       matches(
         RegExp(
-          r'String effective\(String key, String defaultValue\) =>\s*'
-          r'widget\.provider\.getEffectiveHeaderSetting\(\s*key,\s*'
-          r'service\.getSetting\(key, defaultValue\),',
+          r'provider\.getEffectiveHeaderSetting\(\s*key,\s*'
+          r'context\.read<WebsiteService>\(\)\.getSetting\(key, fallback\),',
           multiLine: true,
         ),
       ),
-    );
-    expect(
-      inspector,
-      matches(
-        RegExp(
-          r"effective\(\s*'header_menu_surface_color',\s*''\s*\)",
-          multiLine: true,
-        ),
-      ),
-    );
-    expect(
-      inspector,
-      matches(
-        RegExp(
-          r"effective\(\s*'header_menu_rail_color',\s*''\s*\)",
-          multiLine: true,
-        ),
-      ),
-    );
-    expect(
-      inspector,
-      contains("'header_menu_surface_color':"),
-    );
-    expect(
-      inspector,
-      contains("'header_menu_rail_color':"),
-    );
-    expect(
-      inspector,
-      contains(
-          "'header_navigation_uppercase': _navigationUppercase.toString()"),
-    );
-    expect(
-      inspector,
-      contains("effective('header_navigation_uppercase', 'true')"),
-    );
-    expect(
-      inspector,
-      contains('Títulos del menú en mayúsculas'),
     );
     for (final key in const [
-      'HeaderMenuHelp.showKey',
+      'header_menu_surface_color',
+      'header_menu_rail_color',
+    ]) {
+      expect(inspector, contains("_color(context, '$key', "));
+    }
+    expect(
+      inspector,
+      contains("_on(context, 'header_navigation_uppercase', unset: true)"),
+    );
+    expect(
+      inspector,
+      contains("_set('header_navigation_uppercase', '\$on')"),
+    );
+    expect(inspector, contains('Menú en mayúsculas'));
+    expect(
+      inspector,
+      contains('_on(context, HeaderMenuHelp.showKey, unset: true)'),
+    );
+    for (final key in const [
       'HeaderMenuHelp.titleKey',
       'HeaderMenuHelp.textKey',
       'HeaderMenuHelp.actionKey',
     ]) {
-      expect(inspector, contains('$key:'));
-      expect(inspector, contains('effective($key,'));
+      expect(
+        inspector,
+        matches(RegExp('_text\\(\\s*context,\\s*$key,', multiLine: true)),
+      );
     }
     expect(
       File('lib/public_store/widgets/mega_menu.dart').readAsStringSync(),

@@ -187,20 +187,15 @@ void main() {
       expect(resolved.decoration().border, isNull);
     });
 
-    test('t19 publishes closed surface scales and exact F-05 depths', () {
-      expect(
-        WebsiteBlockSurfaceFields.verticalPaddingChoices,
-        <double>[0, 32, 48, 64],
-      );
-      expect(
-        WebsiteBlockSurfaceFields.horizontalPaddingChoices,
-        <double>[0, 16, 24, 32],
-      );
-      expect(WebsiteBlockSurfaceFields.borderWidthChoices, <double>[0, 1]);
-      expect(
-        WebsiteBlockSurfaceFields.borderRadiusChoices,
-        <double>[0, 4, 10, 14],
-      );
+    test('every size is free, and the depths are the exact F-05 ones', () {
+      for (final field in <WebsiteBlockFieldSchema>[
+        WebsiteBlockSurfaceFields.paddingTop,
+        WebsiteBlockSurfaceFields.paddingRight,
+        WebsiteBlockSurfaceFields.paddingBottom,
+        WebsiteBlockSurfaceFields.paddingLeft,
+      ]) {
+        expect((field.min, field.max), (0, 240), reason: field.key);
+      }
 
       for (final preset in <String>['raised', 'popover', 'overlay']) {
         final values = WebsiteBlockSurfaceFields.depthChoices[preset]!;

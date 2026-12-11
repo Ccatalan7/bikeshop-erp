@@ -9,11 +9,10 @@ import 'package:vinabike_erp/modules/website/models/website_responsive_projectio
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_media_field.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import '../support/website_block_panel.dart';
 
 /// Campaign/cover batch through the real inspector.
 ///
@@ -89,10 +88,7 @@ void main() {
           canvasWidth: WebsiteEditorChromeGeometry.canvasWidthFor(editorWidth),
           child: Consumer<WebsiteEditModeProvider>(
             builder: (context, watched, _) => Scaffold(
-              body: WebsiteBlockEditSurface(
-                editProvider: watched,
-                section: WebsiteBlockEditSection.content,
-              ),
+              body: WebsiteBlockPanel(editProvider: watched),
             ),
           ),
         ),

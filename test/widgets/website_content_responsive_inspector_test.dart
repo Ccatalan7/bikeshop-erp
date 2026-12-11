@@ -13,14 +13,14 @@ import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart
 import 'package:vinabike_erp/modules/website/widgets/responsive_media_field.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_about_block_content.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_content_presenters.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_features_block_content.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_services_block_content.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_stats_block_content.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/website_block_panel.dart';
 
 /// El lote de contenido por sus superficies reales.
 ///
@@ -96,6 +96,7 @@ void main() {
     required WebsiteEditModeProvider provider,
     required double editorWidth,
     Brightness brightness = Brightness.light,
+    bool design = true,
   }) {
     return MaterialApp(
       theme: AppTheme.resolve(
@@ -109,10 +110,7 @@ void main() {
           canvasWidth: WebsiteEditorChromeGeometry.canvasWidthFor(editorWidth),
           child: Consumer<WebsiteEditModeProvider>(
             builder: (context, watched, _) => Scaffold(
-              body: WebsiteBlockEditSurface(
-                editProvider: watched,
-                section: WebsiteBlockEditSection.content,
-              ),
+              body: WebsiteBlockPanel(editProvider: watched, design: design),
             ),
           ),
         ),
@@ -197,6 +195,7 @@ void main() {
     required double width,
     required DevicePreviewMode viewport,
     Brightness brightness = Brightness.light,
+    bool design = true,
   }) async {
     useViewport(tester, width: width);
     final provider = providerFor(type, data, viewport: viewport);
@@ -205,6 +204,7 @@ void main() {
         provider: provider,
         editorWidth: width,
         brightness: brightness,
+        design: design,
       ),
     );
     await settle(tester);
@@ -285,7 +285,7 @@ void main() {
         expect(
           find.descendant(
             of: shellFor('imageUrl'),
-            matching: find.text('Personalizar para $label'),
+            matching: find.byTooltip('Sólo en $label'),
           ),
           findsOneWidget,
         );
@@ -528,6 +528,7 @@ void main() {
           data: data,
           width: 390,
           viewport: DevicePreviewMode.mobile,
+          design: false,
         );
         final before = dataOf(provider);
 

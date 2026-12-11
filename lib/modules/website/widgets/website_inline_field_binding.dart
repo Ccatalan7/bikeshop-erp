@@ -1,3 +1,5 @@
+import 'package:vinabike_public_core/modules/website/models/website_block_content_scale.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_measure.dart';
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_image_fields.dart';
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
@@ -59,6 +61,38 @@ class WebsiteInlineFieldBinding {
       }
     }
     return names;
+  }
+
+  /// The letters of the block's texts that have some of their own, each by
+  /// the name the page has the text under (`data-edit-text`).
+  Map<String, Object?> get letters {
+    final type = registeredType;
+    if (type == null) return const {};
+    final found = <String, Object?>{};
+    void of(WebsiteBlockFieldSchema field, Object? data, [String at = '']) {
+      if (!field.supportsFormatting || data is! Map) return;
+      final letters = data[field.resolvedFormattingKey];
+      if (letters is Map && letters.isNotEmpty) {
+        found['${field.key}$at'] = letters;
+      }
+    }
+
+    final data = _data;
+    for (final field in WebsiteBlockRegistry.definitionFor(type).fields) {
+      of(field, data);
+      if (field.itemFields.isEmpty) continue;
+      for (final key in [field.key, ...field.migrationAliases]) {
+        final items = data[key];
+        if (items is! List) continue;
+        for (final (index, item) in items.indexed) {
+          for (final text in field.itemFields) {
+            of(text, item, '@$key#$index');
+          }
+        }
+        break;
+      }
+    }
+    return found;
   }
 
   /// Where a field of [item] (or of the block itself) is, as the panel
@@ -162,6 +196,7 @@ class WebsiteInlineFieldBinding {
     required List<String> hrefKeys,
     List<String> variantKeys = const <String>[],
     List<String> sizeKeys = const <String>[],
+    String? lookKey,
     String? actionsKey,
   }) {
     return WebsiteInlineActionFields._(
@@ -169,6 +204,9 @@ class WebsiteInlineFieldBinding {
       href: propertyFor(item, hrefKeys),
       variant: propertyFor(item, variantKeys, mayLackSchema: true),
       size: propertyFor(item, sizeKeys, mayLackSchema: true),
+      look: lookKey == null
+          ? null
+          : propertyFor(item, <String>[lookKey], mayLackSchema: true),
       actions: actionsKey == null
           ? null
           : propertyFor(item, <String>[actionsKey], mayLackSchema: true),
@@ -193,6 +231,7 @@ class WebsiteInlineFieldBinding {
       hrefKeys: spec.href,
       variantKeys: spec.variant,
       sizeKeys: spec.size,
+      lookKey: spec.lookKey,
       actionsKey: spec.actionsKey,
     );
     final value = _buttonValue(spec, item);
@@ -523,15 +562,87 @@ class WebsiteInlineFieldBinding {
       WebsiteInlineManipulationProperty.fromSchema(
         WebsiteBlockMetaFields.blockHeight,
       ),
+      if (_wordsGoWithHeight)
+        WebsiteInlineManipulationProperty.fromSchema(
+          WebsiteBlockMetaFields.contentScale,
+        ),
     ]);
     return target == null ? null : provider.beginInlineManipulation(target);
   }
 
+  bool get _wordsGoWithHeight =>
+      WebsiteBlockContentScale.goesWithHeight(registeredType);
+
   /// Writes [height] (`null`: back to the content's own) with [lease], as
-  /// one step of the history; `false` when the draft changed under it.
-  bool commitHeight(WebsiteInlineManipulationLease lease, double? height) {
+  /// one step of the history, and the size of the [words] that grow with it
+  /// (`WebsiteBlockContentScale.goesWithHeight`; a height taken off takes it
+  /// off too); `false` when the draft changed under it.
+  bool commitHeight(
+    WebsiteInlineManipulationLease lease,
+    double? height, {
+    double? words,
+  }) {
+    final range = scaleRange;
     final written = provider.commitInlineManipulation(lease, {
       WebsiteBlockMetaFields.blockHeight.key: height,
+      if (_wordsGoWithHeight && (height == null || words != null))
+        WebsiteBlockMetaFields.contentScale.key: words == null
+            ? null
+            : (words.clamp(range.min, range.max) * 100).round() / 100,
+    });
+    if (!written) provider.cancelInlineManipulation(lease);
+    return written;
+  }
+
+  /// Whether the block's content has a size of its own
+  /// (`WebsiteBlockContentScale`): its bottom edge then enlarges what it
+  /// shows —logos, tiles, photos, the map— instead of adding space.
+  bool get scalesContent =>
+      WebsiteBlockContentScale.appliesTo(registeredType, _data);
+
+  /// The limits of that size.
+  ({double min, double max}) get scaleRange =>
+      WebsiteBlockContentScale.rangeFor(registeredType, _data);
+
+  /// The size of the block's content where it is drawn and the scope a drag
+  /// of its edge writes; `null` for a block without one, or not drawn yet.
+  ({double value, WebsiteWriteScope scope})? get scaleState {
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    final scope = _scopeOf(WebsiteBlockMetaFields.contentScale);
+    if (!scalesContent || viewport == null || scope == null) return null;
+    final layout = WebsiteResponsiveBlockProjection.projectMeta(
+      data: _data,
+      viewport: viewport,
+    );
+    return (
+      value: WebsiteBlockContentScale.resolve(registeredType, layout),
+      scope: scope,
+    );
+  }
+
+  /// The content size's transaction, leased now for one drag of the block's
+  /// edge; `null` for a block without one, one not drawn yet or not picked.
+  WebsiteInlineManipulationLease? beginScale() {
+    if (!scalesContent) return null;
+    final target = targetFor(null, [
+      WebsiteInlineManipulationProperty.fromSchema(
+        WebsiteBlockMetaFields.contentScale,
+      ),
+    ]);
+    return target == null ? null : provider.beginInlineManipulation(target);
+  }
+
+  /// Writes [scale] (`null`: the value is taken off, back to the design's
+  /// own size or to every size's) with [lease], inside the family's limits
+  /// and to two decimals, as one step of the history; `false` when the
+  /// draft changed under it.
+  bool commitScale(WebsiteInlineManipulationLease lease, double? scale) {
+    final range = scaleRange;
+    final value = scale == null
+        ? null
+        : (scale.clamp(range.min, range.max) * 100).round() / 100;
+    final written = provider.commitInlineManipulation(lease, {
+      WebsiteBlockMetaFields.contentScale.key: value,
     });
     if (!written) provider.cancelInlineManipulation(lease);
     return written;
@@ -555,7 +666,7 @@ class WebsiteInlineFieldBinding {
     final viewport = provider.renderedBlockViewportFor(blockId);
     if (field == null || viewport == null) return null;
     final node = _node(item, viewport);
-    if (node == null) return null;
+    if (node == null || !field.appliesTo(Map.from(node))) return null;
     final scope = item == null
         ? _scopeOf(field)
         : provider.fieldWriteScope(
@@ -982,6 +1093,86 @@ class WebsiteInlineFieldBinding {
     return lease != null && commitWidth(lease, fallback);
   }
 
+  /// The sizes of the block's design that a person changes
+  /// ([WebsiteBlockMeasure]), as the block is drawn now: the gallery's
+  /// «Ancho del texto» only as a ribbon.
+  List<WebsiteBlockFieldSchema> get measures => [
+        if (registeredType case final type?)
+          for (final field in WebsiteBlockRegistry.definitionFor(type).fields)
+            if (field.measure != null && field.appliesTo(_data)) field,
+      ];
+
+  WebsiteBlockFieldSchema? _measureField(String key) {
+    for (final field in measures) {
+      if (field.key == key) return field;
+    }
+    return null;
+  }
+
+  /// The value of the size [key] where the block is drawn (`null`: the
+  /// design's) and the scope a drag of it writes; `null` for a size that is
+  /// not the block's, or one not drawn yet.
+  ({WebsiteBlockFieldSchema field, double? value, WebsiteWriteScope scope})?
+      measureState(String key) {
+    final field = _measureField(key);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (field == null || viewport == null) return null;
+    final scope = _scopeOf(field);
+    if (scope == null) return null;
+    return (
+      field: field,
+      value: websiteBlockMeasureValue(field, {
+        ..._data,
+        field.key: _value(null, field.key, viewport),
+      }),
+      scope: scope,
+    );
+  }
+
+  /// The size [key], leased now for one drag of its handle; `null` for one
+  /// that is not the block's, a block not drawn yet or not picked.
+  WebsiteInlineManipulationLease? beginMeasure(String key) {
+    final field = _measureField(key);
+    if (field == null) return null;
+    final target = targetFor(null, [
+      WebsiteInlineManipulationProperty.fromSchema(field),
+    ]);
+    return target == null ? null : provider.beginInlineManipulation(target);
+  }
+
+  /// Writes [value] (`null`: the design's again) to the size [key] with
+  /// [lease], inside the field's range and on its step, as one step of the
+  /// history; `false` when the draft changed under it.
+  bool commitMeasure(
+    WebsiteInlineManipulationLease lease,
+    String key,
+    double? value,
+  ) {
+    final field = _measureField(key);
+    final written = field != null &&
+        (value == null || value.isFinite) &&
+        provider.commitInlineManipulation(lease, {
+          field.key: value == null ? null : _snapped(field, value),
+        });
+    if (!written) provider.cancelInlineManipulation(lease);
+    return written;
+  }
+
+  /// The size [key] back one level, as one step of the history: for one
+  /// device, to what every device has (its override cleared); for all of
+  /// them, to the design's.
+  bool resetMeasure(String key) {
+    final field = _measureField(key);
+    final viewport = provider.renderedBlockViewportFor(blockId);
+    if (field == null || viewport == null) return false;
+    if (viewport.supportsOverride &&
+        _scopeOf(field) == WebsiteWriteScope.viewport) {
+      return _clearOverrides([field], viewport);
+    }
+    final lease = beginMeasure(key);
+    return lease != null && commitMeasure(lease, key, null);
+  }
+
   /// Starts writing the text field of [keys] (of [item], for one in a list)
   /// where it is drawn, as the canvas's `InlineEditableTextV2` does: one
   /// transaction leased now and written once, as one step of the history.
@@ -1046,6 +1237,7 @@ class WebsiteInlineActionFields {
     required this.actions,
     required this.actionsKey,
     this.size,
+    this.look,
   });
 
   final WebsiteInlineManipulationProperty? label;
@@ -1055,6 +1247,9 @@ class WebsiteInlineActionFields {
 
   /// Where its size is kept; `null` for a button drawn at one size.
   final WebsiteInlineManipulationProperty? size;
+
+  /// Where what it changes of the design is kept ([WebsiteButtonLook]).
+  final WebsiteInlineManipulationProperty? look;
 
   /// Where the block's primary action is mirrored; `null` for a button that
   /// is not it, which never writes over the primary there.
@@ -1066,6 +1261,7 @@ class WebsiteInlineActionFields {
         if (href case final property?) property,
         if (variant case final property?) property,
         if (size case final property?) property,
+        if (look case final property?) property,
         if (actions case final property?) property,
       ];
 
@@ -1086,11 +1282,14 @@ class WebsiteInlineActionFields {
       return null;
     }
     final size = this.size;
+    final look = this.look;
+    final looks = action.look;
     return <String, Object?>{
       label.canonicalKey: action.label,
       href.canonicalKey: action.href,
       if (variant != null) variant.canonicalKey: action.variant.storageValue,
       if (size != null) size.canonicalKey: action.size?.storageValue,
+      if (look != null && looks != null) look.canonicalKey: looks.toStorage(),
       if (actions != null && actionsKey != null)
         actions.canonicalKey: WebsiteActionValue.mergePrimary(
           owner?[actionsKey],
@@ -1152,9 +1351,22 @@ class WebsiteInlineImageWrite {
   }
 }
 
-/// A button being edited where the page draws it
+/// A button being edited where the page draws it: a block's
+/// ([WebsiteInlineButtonWrite]), or one of a page that is not made of
+/// blocks (`WebsitePartButtonWrite`).
+abstract interface class WebsiteButtonWrite {
+  /// The button as the draft held it when the editing began.
+  WebsiteActionValue get value;
+
+  /// Writes [action] as one step of the history; `false` when it changes
+  /// nothing or the draft changed since the editing began (nothing is
+  /// written then).
+  bool commit(WebsiteActionValue action);
+}
+
+/// A button of a block being edited where the page draws it
 /// ([WebsiteInlineFieldBinding.beginButton]).
-class WebsiteInlineButtonWrite {
+class WebsiteInlineButtonWrite implements WebsiteButtonWrite {
   WebsiteInlineButtonWrite._(
     this._provider,
     this._fields,
@@ -1169,15 +1381,13 @@ class WebsiteInlineButtonWrite {
   final WebsiteInlineManipulationLease _lease;
   final Map<dynamic, dynamic>? Function() _owner;
 
-  /// The button as the draft held it when the editing began.
+  @override
   final WebsiteActionValue value;
 
   /// What an empty destination does, as the block's schema says it.
   final String? destinationHelp;
 
-  /// Writes [action] as one step of the history; `false` when it changes
-  /// nothing or the draft changed since the editing began (nothing is
-  /// written then).
+  @override
   bool commit(WebsiteActionValue action) {
     if (action.sameAs(value)) return false;
     final changes = _fields.changes(action, _owner());
@@ -1186,8 +1396,60 @@ class WebsiteInlineButtonWrite {
   }
 }
 
-/// A text being written where it is drawn ([WebsiteInlineFieldBinding.beginText]).
-class WebsiteInlineTextWrite {
+/// A text being written, or formatted, where it is drawn: a block's
+/// ([WebsiteInlineTextWrite]), or one of a page that is not made of blocks
+/// (`WebsitePartTextWrite`).
+abstract class WebsiteTextWrite {
+  const WebsiteTextWrite();
+
+  /// The text as drawn, when the writing began.
+  String get text;
+
+  /// Its formatting as drawn when the writing began (`TextFormatting`'s
+  /// JSON); `null` for a text without one.
+  Map<String, Object?>? get formatting;
+
+  /// [formatting] with [changes] applied (see
+  /// [WebsiteInlineTextWrite.acceptsFormattingChanges]), or `null` when they
+  /// change nothing.
+  Map<String, Object?>? formattingWith(Map<String, Object?> changes) {
+    final current = formatting;
+    if (current == null ||
+        changes.isEmpty ||
+        !WebsiteInlineTextWrite.acceptsFormattingChanges(changes)) {
+      return null;
+    }
+    final next = Map<String, Object?>.of(current);
+    for (final MapEntry(:key, :value) in changes.entries) {
+      if (value == null || value == false) {
+        next.remove(key);
+      } else {
+        // A color and a weight are read back as whole numbers.
+        next[key] = switch (value) {
+          final num number when key == 'textColor' || key == 'fontWeight' =>
+            number.toInt(),
+          final num number => number.toDouble(),
+          _ => value,
+        };
+      }
+    }
+    final same = next.length == current.length &&
+        next.entries.every((entry) => current[entry.key] == entry.value);
+    return same ? null : next;
+  }
+
+  /// Writes [value], and [formatting] if given, as one step; `false` when
+  /// the draft changed under it (nothing is written then) or nothing would
+  /// change.
+  bool commit(String value, {Map<String, Object?>? formatting});
+
+  /// Leaves the text as it was.
+  void cancel();
+}
+
+/// A text of a block being written where it is drawn
+/// ([WebsiteInlineFieldBinding.beginText]).
+class WebsiteInlineTextWrite extends WebsiteTextWrite {
   WebsiteInlineTextWrite._(
     this._provider,
     this.key,
@@ -1203,22 +1465,21 @@ class WebsiteInlineTextWrite {
   final String key;
   final WebsiteInlineManipulationLease _lease;
 
-  /// The text it holds as drawn, when the writing began.
+  @override
   final String text;
 
   /// Where its formatting is kept, for a text that has one.
   final String? formattingKey;
 
-  /// Its formatting as drawn when the writing began (`TextFormatting`'s
-  /// JSON); `null` for a text without one.
+  @override
   final Map<String, Object?>? formatting;
 
   /// The formatting a toolbar may change, each a value or `null` for
   /// none: bold, italic, underline and the size; the theme's style and
-  /// color, the alignment and the link (2026-12-10); and, to clear them
-  /// when a theme style or color takes their place, the text's own color,
-  /// line, spacing, weight and family. Anything else keeps what
-  /// [formatting] has.
+  /// color, a color of its own, the alignment, the link and how wide its
+  /// box is (2026-12-10); and, to clear them when a theme style takes their
+  /// place, the text's line, spacing, weight and family. Anything else
+  /// keeps what [formatting] has.
   static const formattingChanges = {
     'bold',
     'italic',
@@ -1228,6 +1489,7 @@ class WebsiteInlineTextWrite {
     WebsiteTextFormattingKeys.colorRole,
     'textAlign',
     'linkUrl',
+    WebsiteTextFormattingKeys.boxWidth,
     'textColor',
     'lineHeight',
     'letterSpacing',
@@ -1237,9 +1499,9 @@ class WebsiteInlineTextWrite {
 
   /// Whether [changes] are ones a toolbar may make: [formattingChanges]
   /// only, of their kinds — a size between 6 and 200, a style and a color
-  /// the theme has, an alignment the store draws, a link of up to 2.048
-  /// characters; the text's own color, line, spacing, weight and family
-  /// only cleared.
+  /// the theme has or any opaque color, an alignment the store draws, a link
+  /// of up to 2.048 characters, a box between 60 and 2.400 px, a weight; the
+  /// text's line, spacing and family only cleared.
   static bool acceptsFormattingChanges(Map<String, Object?> changes) =>
       changes.entries.every(
         (entry) => switch ((entry.key, entry.value)) {
@@ -1254,9 +1516,19 @@ class WebsiteInlineTextWrite {
           (WebsiteTextFormattingKeys.colorRole, final String role) =>
             WebsiteTextColorRole.fromStorage(role) != null,
           ('textAlign', null) => true,
-          ('textAlign', 'center' || 'right' || 'justify') => true,
+          ('textAlign', 'left' || 'center' || 'right' || 'justify') => true,
           ('linkUrl', null) => true,
           ('linkUrl', final String href) => _linkable(href),
+          (WebsiteTextFormattingKeys.boxWidth, null) => true,
+          (WebsiteTextFormattingKeys.boxWidth, final num width) =>
+            width.isFinite &&
+                width >= WebsiteTextFormattingKeys.boxWidthMin &&
+                width <= WebsiteTextFormattingKeys.boxWidthMax,
+          ('textColor', final num color) => color == color.roundToDouble() &&
+              color >= 0xFF000000 &&
+              color <= 0xFFFFFFFF,
+          ('fontWeight', final num weight) =>
+            weight == weight.roundToDouble() && weight >= 0 && weight < 9,
           (
             'textColor' ||
                 'lineHeight' ||
@@ -1284,31 +1556,7 @@ class WebsiteInlineTextWrite {
             value.startsWith('tel:'));
   }
 
-  /// [formatting] with [changes] applied (see [acceptsFormattingChanges]),
-  /// or `null` when they change nothing.
-  Map<String, Object?>? formattingWith(Map<String, Object?> changes) {
-    final current = formatting;
-    if (current == null ||
-        changes.isEmpty ||
-        !acceptsFormattingChanges(changes)) {
-      return null;
-    }
-    final next = Map<String, Object?>.of(current);
-    for (final MapEntry(:key, :value) in changes.entries) {
-      if (value == null || value == false) {
-        next.remove(key);
-      } else {
-        next[key] = value is num ? value.toDouble() : value;
-      }
-    }
-    final same = next.length == current.length &&
-        next.entries.every((entry) => current[entry.key] == entry.value);
-    return same ? null : next;
-  }
-
-  /// Writes [value], and [formatting] if given, as one step; `false` when
-  /// the draft changed under it (nothing is written then) or nothing would
-  /// change.
+  @override
   bool commit(String value, {Map<String, Object?>? formatting}) {
     final formattingKey = this.formattingKey;
     final written = _provider.commitInlineManipulation(_lease, {
@@ -1320,6 +1568,6 @@ class WebsiteInlineTextWrite {
     return written;
   }
 
-  /// Leaves the field as it was.
+  @override
   void cancel() => _provider.cancelInlineManipulation(_lease);
 }

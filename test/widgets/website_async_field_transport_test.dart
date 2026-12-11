@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -7,12 +8,20 @@ import 'package:vinabike_erp/modules/website/models/website_editor_capability.da
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/focal_point_picker.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_action_editor.dart';
+import 'package:vinabike_erp/modules/website/widgets/website_color_panel.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_color_picker.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_inline_action_editor.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_media_picker.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 const _blockId = 'block-async';
+
+final _appTheme = AppTheme.resolve(
+  preset: AppearancePresets.pacific,
+  brightness: Brightness.light,
+);
 
 WebsiteEditModeProvider _provider() {
   return WebsiteEditModeProvider()
@@ -381,7 +390,7 @@ void main() {
   );
 
   testWidgets(
-    'color result from provider A cannot adopt live provider B with same State',
+    'a color being chosen for provider A is let go when its field is of B',
     (tester) async {
       final providerA = _provider();
       final providerB = _provider();
@@ -431,6 +440,9 @@ void main() {
         find.byKey(const ValueKey('website_color_picker_Color exacto')),
       );
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('website_color_swatch_#F0642F')).first,
+      );
 
       rebuild(() => live = providerB);
       await tester.pump();
@@ -439,14 +451,8 @@ void main() {
       );
       expect(identical(stateA, stateB), isTrue,
           reason: 'same State was reused');
-
-      await tester.tap(
-        find.byKey(const ValueKey('website_color_swatch_#F0642F')),
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('website_color_picker_apply')),
-      );
       await tester.pumpAndSettle();
+      expect(find.byType(WebsiteColorPanel), findsNothing);
 
       expect(callsA, 0);
       expect(callsB, 0);
@@ -457,7 +463,7 @@ void main() {
     },
   );
 
-  testWidgets('valid color apply writes exactly once and cancel writes zero',
+  testWidgets('a color is written as it is chosen, in one step of the history',
       (tester) async {
     final provider = _provider();
     addTearDown(provider.dispose);
@@ -489,24 +495,31 @@ void main() {
       find.byKey(const ValueKey('website_color_picker_Color válido')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancelar'));
+    Finder swatch(String code) =>
+        find.byKey(ValueKey('website_color_swatch_$code')).first;
+
+    // Left with Escape, it is what it was, with nothing to undo.
+    await tester.tap(swatch('#F0642F'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_data(provider)['color'], '#F0642F', reason: 'the page shows it');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(calls, 0);
+    expect(_data(provider)['color'], '#FF08100D');
     expect(provider.canUndo, isFalse);
 
+    calls = 0;
     await tester.tap(
       find.byKey(const ValueKey('website_color_picker_Color válido')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('website_color_swatch_#F0642F')),
-    );
-    await tester.tap(
-      find.byKey(const ValueKey('website_color_picker_apply')),
-    );
+    await tester.tap(swatch('#A33A32'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(swatch('#F0642F'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(const Offset(780, 590));
     await tester.pumpAndSettle();
 
-    expect(calls, 1);
+    expect(calls, 2);
     expect(_data(provider)['color'], '#F0642F');
     expect(provider.canUndo, isTrue);
     provider.undo();
@@ -532,6 +545,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: _appTheme,
           home: StatefulBuilder(
             builder: (context, setState) {
               rebuild = setState;
@@ -632,6 +646,7 @@ void main() {
       ChangeNotifierProvider<WebsiteEditModeProvider>.value(
         value: provider,
         child: MaterialApp(
+          theme: _appTheme,
           home: WebsiteEditorChromeScope(
             editorWidth: 390,
             canvasWidth: 390,
@@ -690,6 +705,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Comprar ahora');
     await tester.pump();
+    await tester
+        .ensureVisible(find.byKey(WebsiteInlineActionEditor.sheetOpenKey));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(WebsiteInlineActionEditor.sheetOpenKey));
     await tester.pumpAndSettle();
 

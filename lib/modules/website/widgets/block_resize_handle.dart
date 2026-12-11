@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'website_editor_control_density.dart';
 import 'website_editor_host_theme.dart';
 
 /// A minimalist resize handle for website blocks in edit mode.
@@ -497,86 +496,5 @@ extension BlockHeightPresetExtension on BlockHeightPreset {
       default:
         return 650;
     }
-  }
-}
-
-/// Widget to display height presets in the editor panel
-class BlockHeightPresetSelector extends StatelessWidget {
-  final String blockType;
-  final double? currentHeight;
-  final ValueChanged<double?> onHeightChanged;
-
-  const BlockHeightPresetSelector({
-    super.key,
-    required this.blockType,
-    this.currentHeight,
-    required this.onHeightChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final presets = [
-      BlockHeightPreset.auto,
-      BlockHeightPreset.small,
-      BlockHeightPreset.medium,
-      BlockHeightPreset.large,
-      BlockHeightPreset.extraLarge,
-    ];
-
-    return Row(
-      children: presets.map((preset) {
-        final presetHeight = preset.getHeight(blockType);
-        final isSelected = _isPresetSelected(preset, presetHeight);
-
-        return Expanded(
-          child: WebsiteEditorControlTarget(
-            targetKey: ValueKey<String>('website-height-preset-${preset.name}'),
-            semanticLabel: 'Altura ${preset.label}',
-            selected: isSelected,
-            onTap: () => onHeightChanged(presetHeight),
-            child: SizedBox(
-              width: double.infinity,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? websiteEditorAccent(context)
-                      : const Color(0xFF2D2D2D),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: isSelected
-                        ? websiteEditorAccent(context)
-                        : Colors.white12,
-                  ),
-                ),
-                child: Text(
-                  preset.label,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.white54,
-                    fontSize: 11,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.normal,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  bool _isPresetSelected(BlockHeightPreset preset, double? presetHeight) {
-    if (preset == BlockHeightPreset.auto) {
-      return currentHeight == null;
-    }
-    if (presetHeight == null) return false;
-
-    // Allow some tolerance for "close enough" matches
-    if (currentHeight == null) return false;
-    return (currentHeight! - presetHeight).abs() < 20;
   }
 }

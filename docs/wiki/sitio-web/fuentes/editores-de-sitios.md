@@ -2,7 +2,7 @@
 titulo: Editores de sitios (Wix Studio, Squarespace, Framer, Webflow, Elementor, Shopify)
 resumen: qué deja hacer cada editor profesional sobre la página misma (alto, espaciado, fondo, foto, texto, atajos), leído en su ayuda oficial para medir la edición directa del editor de Viñabike
 tipo: externa
-revisado: 2026-12-09
+revisado: 2026-12-10
 ---
 
 # Editores de sitios `[Ed]`
@@ -30,6 +30,23 @@ ella en [editor del sitio](../paginas/editor-del-sitio.md).
 - Punto focal y recorte de una imagen, los dos por tamaño de pantalla; si
   detecta una cara la usa como punto focal `[Ed 2026-12-09]`
   (<https://support.wix.com/en/article/studio-editor-editing-and-customizing-images>).
+
+## Wix (el editor clásico, usado)
+
+El 2026-12-10 se probó el editor de un sitio de Wix en el Chrome del dueño,
+sin publicar nada: «que todas las implementaciones inline que sean las más
+limpias y las más útiles, quiero que las repliques» y «tenemos que ser bien
+selectivos», porque lo encuentra sobrecargado `[Dueño]`.
+
+- **Se tomó:** elegir en dos pasos (la sección y después lo de adentro); una
+  barra chica sobre lo elegido que parte por la acción principal, escrita; el
+  alto en el borde de abajo, con doble clic para quitar el aire que sobra; el
+  «+» en la costura entre dos secciones; el menú del clic derecho; y borrar
+  sin preguntar, con «Deshacer» `[Ed 2026-12-10]`.
+- **No se tomó:** poner cada cosa en cualquier lugar (avisa cuando algo queda
+  fuera de su grilla, y en el teléfono hay que ordenarlo de nuevo), el árbol
+  de capas, las animaciones, los bordes con forma, la escritura con IA y el
+  cajón gigante de elementos `[Ed 2026-12-10]`.
 
 ## Squarespace (Fluid Engine)
 

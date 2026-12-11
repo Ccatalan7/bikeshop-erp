@@ -163,25 +163,28 @@ void main() {
   });
 
   test('capability registry is the single owner of block height behavior', () {
+    // Only a family whose drawing fills a height has one (2026-12-10): a
+    // photo or a video that covers it, or a band with a ground of its own.
+    // On every other family a height only added empty space around a
+    // content that stayed the same (the owner: «lo único que hace… es
+    // ponerle más franja»).
     const exact = <WebsiteBlockType>{
       WebsiteBlockType.hero,
       WebsiteBlockType.carousel,
       WebsiteBlockType.canvas,
       WebsiteBlockType.videoBanner,
     };
-    const intrinsic = <WebsiteBlockType>{
-      WebsiteBlockType.text,
-      WebsiteBlockType.button,
-      WebsiteBlockType.divider,
-      WebsiteBlockType.footer,
+    const minimum = <WebsiteBlockType>{
+      WebsiteBlockType.cta,
+      WebsiteBlockType.partnersBanner,
     };
 
     for (final profile in WebsiteBlockCapabilityRegistry.all) {
       final expected = exact.contains(profile.type)
           ? WebsitePageBlockHeightBehavior.exact
-          : intrinsic.contains(profile.type)
-              ? WebsitePageBlockHeightBehavior.intrinsic
-              : WebsitePageBlockHeightBehavior.minimum;
+          : minimum.contains(profile.type)
+              ? WebsitePageBlockHeightBehavior.minimum
+              : WebsitePageBlockHeightBehavior.intrinsic;
       expect(profile.heightBehavior, expected, reason: profile.type.name);
     }
   });
@@ -276,7 +279,7 @@ void main() {
     expect(mediaBindingSource, contains('field.hasFocalPointControl'));
     expect(panelSource, contains('field.hasAltTextControl'));
     expect(panelSource, contains('field.resolvedFormattingKey'));
-    expect(panelSource, contains('TextFormattingToolbar('));
+    expect(panelSource, contains('_Letters('));
     expect(panelSource, contains("'titleFormatting'"));
     expect(
       mediaBindingSource,
@@ -292,10 +295,6 @@ void main() {
 
   test('add-block picker is registry-driven and legacy editors stay removed',
       () {
-    final addDialogSource =
-        File('lib/modules/website/widgets/add_block_dialog.dart')
-            .readAsStringSync();
-
     // The guard's invariant is unchanged — the picker may not hand-maintain a
     // list — but it now has ONE owner instead of a copy per surface. Asserting
     // the registry call inside each surface would force those copies back.
@@ -304,14 +303,6 @@ void main() {
             .readAsStringSync();
     expect(catalogSource, contains('WebsiteBlockRegistry.all()'));
     expect(catalogSource, contains('type: type'));
-
-    expect(addDialogSource, contains('WebsiteBlockCatalog.entries('));
-    expect(addDialogSource, contains('entry.type.name'));
-    expect(
-      addDialogSource,
-      isNot(contains('WebsiteBlockRegistry.all()')),
-      reason: 'el diálogo consume el catálogo, no re-deriva el registro',
-    );
 
     final panelSource = readLibrarySource(
         'lib/modules/website/widgets/website_editor_panel.dart');
@@ -438,8 +429,8 @@ void main() {
 
     expect(panelSource, contains('WebsiteFontRegistry.supportedFamilies'));
     expect(panelSource, contains('WebsiteResolvedTheme.resolve('));
-    expect(panelSource, contains('_headingFont = resolved.headingFont'));
-    expect(panelSource, contains('_bodyFont = resolved.bodyFont'));
+    expect(panelSource, contains('resolved.headingFont'));
+    expect(panelSource, contains('resolved.bodyFont'));
     expect(
       resolvedThemeSource,
       contains('WebsiteFontRegistry.resolveHeadingFont'),

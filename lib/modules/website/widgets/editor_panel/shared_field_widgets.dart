@@ -1,29 +1,792 @@
 part of '../website_editor_panel.dart';
 
-class _EditorFieldLabel extends StatelessWidget {
-  const _EditorFieldLabel({
-    required this.label,
-    required this.style,
-    this.attribution,
+/// How the panel looks, and the rows of its lists: the editor's own, shared
+/// with its dialogs.
+typedef _PanelLook = WebsiteEditorLook;
+typedef _PanelRow = WebsiteEditorRow;
+
+/// What a field holds, at the end of its label's line: a figure that is
+/// written over with a touch ([onNumber]), and the design's again beside it
+/// where it has one to go back to ([reset]).
+class _PanelFigure extends StatefulWidget {
+  const _PanelFigure(
+    this.text, {
+    this.set = true,
+    this.number,
+    this.onNumber,
+    this.reset,
+    this.resetKey,
   });
 
+  final String text;
+
+  /// Whether it is the operator's value, not the design's.
+  final bool set;
+
+  /// The figure as it is written, and what writes another.
+  final double? number;
+  final ValueChanged<double>? onNumber;
+  final VoidCallback? reset;
+  final Key? resetKey;
+
+  @override
+  State<_PanelFigure> createState() => _PanelFigureState();
+}
+
+class _PanelFigureState extends State<_PanelFigure> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
+  bool _writing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _writing) _finish();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    final number = widget.number ?? 0;
+    final text = number == number.roundToDouble()
+        ? '${number.round()}'
+        : number.toStringAsFixed(2);
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+    setState(() => _writing = true);
+    _focus.requestFocus();
+  }
+
+  void _finish({bool keep = true}) {
+    if (!_writing) return;
+    setState(() => _writing = false);
+    final typed = double.tryParse(_controller.text.trim().replaceAll(',', '.'));
+    if (keep && typed != null && typed.isFinite && typed != widget.number) {
+      widget.onNumber?.call(typed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      color: widget.set ? colors.onSurface : colors.onSurfaceVariant,
+      fontSize: 12,
+      height: 1.2,
+      fontWeight: widget.set ? FontWeight.w600 : FontWeight.w500,
+      fontFeatures: const [ui.FontFeature.tabularFigures()],
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.reset != null && !_writing)
+          IconButton(
+            key: widget.resetKey,
+            tooltip: 'Volver al diseño',
+            onPressed: widget.reset,
+            iconSize: 15,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: colors.onSurfaceVariant,
+            ),
+            icon: const Icon(Icons.restart_alt_rounded),
+          ),
+        if (_writing)
+          SizedBox(
+            width: 72,
+            height: 24,
+            child: Focus(
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.escape) {
+                  _finish(keep: false);
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                textAlign: TextAlign.end,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                style: style.copyWith(color: colors.onSurface),
+                decoration: _PanelLook.input(context).copyWith(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                ),
+                onSubmitted: (_) => _finish(),
+              ),
+            ),
+          )
+        else
+          InkWell(
+            onTap: widget.onNumber == null ? null : _start,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+              child: Text(widget.text, style: style),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A number of a block's field: its label, its figure and its slider, the
+/// same for every size the panel changes.
+class _PanelSlider extends StatelessWidget {
+  const _PanelSlider({
+    super.key,
+    required this.state,
+    required this.asyncBinding,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.onCommit,
+    this.onCustomize,
+    this.onRestore,
+    this.set = true,
+    this.unset,
+    this.reset,
+    this.resetKey,
+  }) : unit = 'px';
+
+  /// The slider of a field bound to its block.
+  _PanelSlider.bound(
+    WebsiteResponsiveScalarBinding<num> binding, {
+    super.key,
+    required this.asyncBinding,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.onCommit,
+    this.unit = 'px',
+    this.set = true,
+    this.unset,
+    this.reset,
+    this.resetKey,
+  })  : state = binding.state,
+        onCustomize = binding.customize,
+        onRestore = binding.reset;
+
+  final WebsiteResponsiveFieldState<Object?> state;
+
+  /// What a drag is tied to (another block under it lets the drag go), and
+  /// what writes it as it goes.
+  final WebsiteAsyncFieldBinding asyncBinding;
+
+  /// Gives the previewed device a value of its own, and takes it back.
+  final VoidCallback? onCustomize;
+  final VoidCallback? onRestore;
+
+  final double value;
+  final double min;
+  final double max;
+  final double step;
+  final ValueChanged<double> onCommit;
+  final String unit;
+
+  /// Whether the block has a value of its own; what its figure says when it
+  /// has none (the design's, when it has a number).
+  final bool set;
+  final String? unset;
+
+  /// The design's again, for every device (a device's own goes back with
+  /// the device's button).
+  final VoidCallback? reset;
+  final Key? resetKey;
+
+  double _snapped(double at) =>
+      ((at / step).round() * step).clamp(min, max).toDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = value.clamp(min, max).toDouble();
+    // A finger needs room to take the thumb.
+    final extent = VbDensity.resolve(context).isTouch ? 48.0 : 28.0;
+    return WebsiteTransactionalSlider(
+      value: shown,
+      min: min,
+      max: max,
+      divisions: ((max - min) / step).round(),
+      transactionIdentity: (
+        asyncBinding.identity,
+        state.context.hostClass,
+        state.context.previewViewport,
+        state.effectiveWriteScope,
+      ),
+      asyncBinding: asyncBinding,
+      onCommit: (at) => onCommit(_snapped(at)),
+      builder: (context, draft, slider) {
+        final own = set || draft != shown;
+        return ResponsiveFieldShell<Object?>(
+          state: state,
+          onCustomize: onCustomize,
+          onReset: onRestore,
+          trailing: _PanelFigure(
+            own || unset == null ? '${draft.round()} $unit' : unset!,
+            set: own,
+            number: draft,
+            onNumber: (typed) => onCommit(typed.clamp(min, max).toDouble()),
+            reset: set && !state.canReset ? reset : null,
+            resetKey: resetKey,
+          ),
+          child: SizedBox(
+            height: extent,
+            child: SliderTheme(
+              data: _PanelLook.slider(context, set: own),
+              child: slider,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A number with one value for every device (the site's, a block's, a
+/// text's): its label, its figure and its slider, which the page follows as
+/// it is dragged.
+class _NumberSlider extends StatelessWidget {
+  const _NumberSlider({
+    super.key,
+    required this.binding,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.step = 1,
+    this.figure,
+    this.factor = 1,
+    this.set = true,
+    this.reset,
+    this.resetKey,
+  });
+
+  /// What a drag is tied to (another block or site under it lets the drag
+  /// go), and what writes it as it goes.
+  final WebsiteAsyncFieldBinding binding;
   final String label;
-  final TextStyle style;
+  final double value;
+  final double min;
+  final double max;
+  final double step;
+
+  /// Writes one value.
+  final ValueChanged<double> onChanged;
+
+  /// What it says it holds; its pixels where it doesn't say.
+  final String Function(double value)? figure;
+
+  /// What it is multiplied by where a person reads and types it (a hundred,
+  /// for a part of one said in %).
+  final double factor;
+
+  /// Whether it is the operator's value, not the design's.
+  final bool set;
+  final VoidCallback? reset;
+  final Key? resetKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = value.clamp(min, max).toDouble();
+    // (Steps of a tenth add up to a little more or less than the number.)
+    double snapped(double at) => double.parse(
+          (min + ((at - min) / step).round() * step)
+              .clamp(min, max)
+              .toStringAsFixed(3),
+        );
+    return WebsiteTransactionalSlider(
+      value: shown,
+      min: min,
+      max: max,
+      divisions: ((max - min) / step).round(),
+      transactionIdentity: (binding.identity, label),
+      asyncBinding: binding,
+      onCommit: (at) => onChanged(snapped(at)),
+      builder: (context, draft, slider) {
+        final own = set || draft != shown;
+        final says = figure?.call(draft) ?? '${draft.round()} px';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: _EditorFieldLabel(label: label)),
+                _PanelFigure(
+                  says,
+                  set: own,
+                  number: draft * factor,
+                  onNumber: (typed) =>
+                      onChanged((typed / factor).clamp(min, max).toDouble()),
+                  reset: reset,
+                  resetKey: resetKey,
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Semantics(
+              label: label,
+              value: says,
+              child: SizedBox(
+                // A finger needs room to take the thumb.
+                height: VbDensity.resolve(context).isTouch ? 48 : 28,
+                child: SliderTheme(
+                  data: _PanelLook.slider(context, set: own),
+                  child: slider,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// What goes with the label of the field under it: what the field is for, a
+/// touch away, and what opens beside it (a text's letters).
+class _FieldNote extends InheritedWidget {
+  const _FieldNote({this.help, this.action, required super.child});
+
+  final String? help;
+  final Widget? action;
+
+  static _FieldNote? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_FieldNote>();
+
+  @override
+  bool updateShouldNotify(_FieldNote old) =>
+      help != old.help || action != old.action;
+}
+
+class _EditorFieldLabel extends StatelessWidget {
+  const _EditorFieldLabel({required this.label, this.style, this.attribution});
+
+  final String label;
+  final TextStyle? style;
   final Widget? attribution;
 
   @override
   Widget build(BuildContext context) {
     final hasLabel = label.trim().isNotEmpty;
     if (!hasLabel && attribution == null) return const SizedBox.shrink();
+    final note = _FieldNote.maybeOf(context);
+    final help = note?.help?.trim() ?? '';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (hasLabel) Expanded(child: Text(label, style: style)),
-        if (hasLabel && attribution != null) const SizedBox(width: 6),
-        if (attribution != null) Flexible(child: attribution!),
+        if (hasLabel)
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(label, style: style ?? _PanelLook.label(context)),
+                ),
+                if (help.isNotEmpty) ResponsiveFieldHelp(help),
+              ],
+            ),
+          ),
+        // (Its own size: what says nothing takes none of the line.)
+        if (attribution != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: attribution,
+          ),
+        if (note?.action case final action?) action,
       ],
     );
   }
+}
+
+/// A text's field and its letters: «Aa» at the end of its label opens them
+/// under it. On the page they are changed over the text itself.
+class _LetteredField extends StatefulWidget {
+  const _LetteredField({
+    required this.name,
+    required this.field,
+    required this.letters,
+    this.own = false,
+  });
+
+  /// The field's key, for its button's.
+  final String name;
+  final Widget field;
+  final Widget letters;
+
+  /// Whether the text has letters of its own.
+  final bool own;
+
+  @override
+  State<_LetteredField> createState() => _LetteredFieldState();
+}
+
+class _LetteredFieldState extends State<_LetteredField> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final extent = VbDensity.resolve(context).isTouch ? 48.0 : 24.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _FieldNote(
+          help: _FieldNote.maybeOf(context)?.help,
+          action: IconButton(
+            key: ValueKey<String>('website-letters-${widget.name}'),
+            tooltip: 'Letra',
+            isSelected: _open,
+            onPressed: () => setState(() => _open = !_open),
+            iconSize: 18,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: extent, height: extent),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: _open || widget.own
+                  ? websiteEditorAccent(context)
+                  : colors.onSurfaceVariant,
+              backgroundColor:
+                  _open ? colors.onSurface.withValues(alpha: .08) : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            icon: const Icon(Icons.text_format_rounded),
+          ),
+          child: widget.field,
+        ),
+        if (_open) ...[const SizedBox(height: 8), widget.letters],
+      ],
+    );
+  }
+}
+
+/// One of the things a [_PanelRow] can do.
+class _PanelRowAction extends StatelessWidget {
+  const _PanelRowAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final extent = VbDensity.resolve(context).isTouch ? 48.0 : 28.0;
+    // What it does is its name to whoever doesn't see it, and not a second
+    // time as the sign that shows under the pointer.
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: IconButton(
+        onPressed: onPressed,
+        iconSize: 16,
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(width: extent, height: extent),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: danger ? colors.error : colors.onSurfaceVariant,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+        icon: Icon(icon, semanticLabel: tooltip),
+      ),
+    );
+  }
+}
+
+/// The name of a list of the panel, how many it has and what adds one more.
+class _PanelListHead extends StatelessWidget {
+  const _PanelListHead({
+    required this.title,
+    required this.count,
+    this.help,
+    this.attribution,
+    this.actions = const <Widget>[],
+  });
+
+  final String title;
+  final int count;
+  final String? help;
+  final Widget? attribution;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final help = this.help?.trim() ?? '';
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 32),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontFeatures: const [ui.FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (help.isNotEmpty) ResponsiveFieldHelp(help),
+              ],
+            ),
+          ),
+          if (attribution case final attribution?) ...[
+            attribution,
+            const SizedBox(width: 6),
+          ],
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// The head of a part of a page: where it is and what goes back there.
+class _PanelCrumbs extends StatelessWidget {
+  const _PanelCrumbs({
+    required this.parent,
+    required this.title,
+    required this.backKey,
+    required this.onBack,
+  });
+
+  final String parent;
+  final String title;
+  final Key backKey;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final extent = VbDensity.resolve(context).isTouch ? 48.0 : 36.0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 16, 8),
+          child: Row(
+            children: [
+              Tooltip(
+                message: 'Volver a las secciones',
+                child: InkWell(
+                  key: backKey,
+                  onTap: onBack,
+                  borderRadius: BorderRadius.circular(_PanelLook.radius),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: extent,
+                      minWidth: extent,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.arrow_back_rounded,
+                            size: 16,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            parent,
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: colors.onSurfaceVariant.withValues(alpha: .7),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: colors.outlineVariant),
+      ],
+    );
+  }
+}
+
+/// What the controls under it change, when it is more than what is in hand
+/// (the template of many pages, what comes from the catalog): a well with
+/// its name, the rest in its sign, and what can be done about it.
+class _PanelScope extends StatelessWidget {
+  const _PanelScope({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.help,
+    this.marked = false,
+    this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? help;
+
+  /// It reaches further than it looks: in the editor's accent.
+  final bool marked;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final accent = websiteEditorAccent(context);
+    return Container(
+      padding: EdgeInsets.fromLTRB(12, 4, 8, child == null ? 4 : 8),
+      decoration: BoxDecoration(
+        color:
+            marked ? accent.withValues(alpha: .14) : _PanelLook.field(context),
+        borderRadius: BorderRadius.circular(_PanelLook.radius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: marked ? accent : colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 12.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (help case final help?) ResponsiveFieldHelp(help),
+              ],
+            ),
+          ),
+          if (child case final child?) child,
+        ],
+      ),
+    );
+  }
+}
+
+/// What goes together in the panel: its name, what it holds and a hairline
+/// before the next one. No card around it: the panel is already one.
+class _PanelGroup extends StatelessWidget {
+  const _PanelGroup({
+    super.key,
+    required this.title,
+    required this.children,
+    this.help,
+    this.last = false,
+  });
+
+  /// Empty: what it holds, without a name.
+  final String title;
+  final List<Widget> children;
+
+  /// What it is for, a touch away.
+  final String? help;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty) ...[
+            Row(
+              children: [
+                Flexible(child: _SectionHeader(title)),
+                if (help?.trim() case final help? when help.isNotEmpty)
+                  ResponsiveFieldHelp(help),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const SizedBox(height: 8),
+            child,
+          ],
+          if (!last) ...[
+            const SizedBox(height: 18),
+            Divider(
+              height: 1,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: .08),
+            ),
+            const SizedBox(height: 18),
+          ],
+        ],
+      );
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -36,68 +799,10 @@ class _SectionHeader extends StatelessWidget {
     return Text(
       title.toUpperCase(),
       style: TextStyle(
-        color: Colors.white.withValues(alpha: 0.8),
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.5,
-      ),
-    );
-  }
-}
-
-class _InspectorIntro extends StatelessWidget {
-  final String title;
-  final String description;
-  final IconData icon;
-
-  const _InspectorIntro({
-    required this.title,
-    required this.description,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: websiteEditorAccent(context).withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: websiteEditorAccent(context).withValues(alpha: 0.2),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: const Color(0xFF20C5C1)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 11,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.7,
       ),
     );
   }
@@ -144,65 +849,73 @@ class _CollapsibleSectionState extends State<_CollapsibleSection> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.025),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
+    final colors = Theme.of(context).colorScheme;
+    // What the section is for goes to a sign by its name, a touch away; a
+    // warning stays in sight.
+    bool isNote(Widget child) => child is _CatalogHelp && !child.warning;
+    final help = widget.children
+        .where(isNote)
+        .map((note) => (note as _CatalogHelp).text)
+        .join('\n\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _isExpanded,
+          child: InkWell(
             onTap: () => setState(() => _isExpanded = !_isExpanded),
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+            borderRadius: BorderRadius.circular(_PanelLook.radius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
               child: Row(
                 children: [
                   if (widget.icon != null) ...[
-                    Icon(
-                      widget.icon,
-                      color: const Color(0xFF20C5C1),
-                      size: 17,
-                    ),
+                    Icon(widget.icon, color: colors.onSurfaceVariant, size: 17),
                     const SizedBox(width: 9),
                   ],
                   Expanded(
-                    child: Text(
-                      widget.title,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.15,
-                      ),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.title,
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (help.isNotEmpty) ResponsiveFieldHelp(help),
+                      ],
                     ),
                   ),
                   Icon(
                     _isExpanded
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
-                    color: Colors.white54,
+                    color: colors.onSurfaceVariant,
                     size: 20,
                   ),
                 ],
               ),
             ),
           ),
-          if (_isExpanded) ...[
-            const Divider(height: 1, color: Colors.white10),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: widget.children,
-              ),
+        ),
+        if (_isExpanded)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final child in widget.children)
+                  if (!isNote(child)) child,
+              ],
             ),
-          ],
-        ],
-      ),
+          ),
+        Divider(height: 1, color: colors.onSurface.withValues(alpha: .08)),
+      ],
     );
   }
 }
@@ -368,10 +1081,6 @@ class _EditorTextFieldState extends State<_EditorTextField> {
           _EditorFieldLabel(
             label: widget.label,
             attribution: widget.attribution,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-            ),
           ),
           const SizedBox(height: 6),
         ],
@@ -389,29 +1098,8 @@ class _EditorTextFieldState extends State<_EditorTextField> {
             focusNode: _focusNode,
             controller: _effectiveController,
             maxLines: widget.maxLines,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
-              filled: true,
-              fillColor: const Color(0xFF2D2D2D),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide:
-                    BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide:
-                    BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: BorderSide(color: websiteEditorAccent(context)),
-              ),
-            ),
+            style: _PanelLook.value(context),
+            decoration: _PanelLook.input(context, hint: widget.hint),
             onChanged: _publish,
             onEditingComplete: () {
               _finishTransaction();
@@ -440,6 +1128,18 @@ class _EditorToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final toggle = Switch(
+      value: value,
+      onChanged: onChanged,
+      activeThumbColor: colors.onPrimary,
+      activeTrackColor: websiteEditorAccent(context),
+      inactiveThumbColor: colors.onSurfaceVariant,
+      inactiveTrackColor: _PanelLook.field(context),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    );
+    // Its label is the shell's: at the end of its line.
+    if (label.trim().isEmpty && attribution == null) return toggle;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -447,20 +1147,11 @@ class _EditorToggle extends StatelessWidget {
           child: _EditorFieldLabel(
             label: label,
             attribution: attribution,
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
+            style: _PanelLook.value(context).copyWith(fontSize: 12.5),
           ),
         ),
         const SizedBox(width: 8),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-          // ON state: bright teal color (highlighted)
-          activeThumbColor: Colors.white,
-          activeTrackColor: websiteEditorAccent(context),
-          // OFF state: dim/dark (muted)
-          inactiveThumbColor: Colors.grey.shade400,
-          inactiveTrackColor: Colors.grey.shade700,
-        ),
+        toggle,
       ],
     );
   }
@@ -481,11 +1172,10 @@ class _EditorChoice<T> {
   final String? description;
 }
 
-/// A choice among a handful of options, all in sight (2026-11-30): a row of
-/// at least 48 each, its name and a line that says what it does, the chosen
-/// one marked in the inspector's accent. For more options than
-/// `VbSegmented`'s four, or when each needs its word; never a floating menu.
-/// [keyPrefix] names each row (`<keyPrefix>-<value>`).
+/// A choice among a handful of options, all in sight (2026-11-30): a line
+/// each, the chosen one filled and marked. For more options than
+/// `VbSegmented`'s four; never a floating menu. What an option does is in
+/// its sign. [keyPrefix] names each row (`<keyPrefix>-<value>`).
 class _EditorChoiceList<T> extends StatelessWidget {
   const _EditorChoiceList({
     super.key,
@@ -504,7 +1194,9 @@ class _EditorChoiceList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final accent = websiteEditorAccent(context);
+    final touch = VbDensity.resolve(context).isTouch;
     return Semantics(
       container: true,
       label: groupLabel,
@@ -512,81 +1204,54 @@ class _EditorChoiceList<T> extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final option in options)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Semantics(
-                inMutuallyExclusiveGroup: true,
-                checked: option.value == value,
-                button: true,
-                label: option.label,
-                hint: option.description,
-                excludeSemantics: true,
-                child: Material(
-                  color: option.value == value
-                      ? accent.withValues(alpha: 0.14)
-                      : Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    side: BorderSide(
-                      color: option.value == value
-                          ? accent.withValues(alpha: 0.7)
-                          : Colors.white12,
-                    ),
-                  ),
-                  child: InkWell(
-                    key: ValueKey<String>('$keyPrefix-${option.value}'),
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: onChanged == null
-                        ? null
-                        : () => onChanged!(option.value),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              option.value == value
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_unchecked,
-                              size: 18,
-                              color: option.value == value
-                                  ? accent
-                                  : Colors.white38,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    option.label,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (option.description != null) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      option.description!,
-                                      style: const TextStyle(
-                                        color: Colors.white60,
-                                        fontSize: 11.5,
-                                        height: 1.3,
-                                      ),
-                                    ),
-                                  ],
-                                ],
+            Semantics(
+              inMutuallyExclusiveGroup: true,
+              checked: option.value == value,
+              button: true,
+              label: option.label,
+              hint: option.description,
+              excludeSemantics: true,
+              child: Material(
+                color: option.value == value
+                    ? colors.onSurface.withValues(alpha: .08)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(_PanelLook.radius),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey<String>('$keyPrefix-${option.value}'),
+                  onTap:
+                      onChanged == null ? null : () => onChanged!(option.value),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: touch ? 48 : 36),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 10, right: 6),
+                      child: Row(
+                        children: [
+                          Icon(
+                            option.value == value
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            size: 17,
+                            color: option.value == value
+                                ? accent
+                                : colors.onSurfaceVariant.withValues(alpha: .7),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              option.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _PanelLook.value(context).copyWith(
+                                fontWeight: option.value == value
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          if (option.description case final description?)
+                            ResponsiveFieldHelp(description),
+                        ],
                       ),
                     ),
                   ),
@@ -634,44 +1299,43 @@ class _EditorSlider extends StatelessWidget {
       onCommit: onCommit,
       transactionIdentity: transactionIdentity,
       asyncBinding: asyncBinding,
-      builder: (context, draft, slider) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      builder: (context, draft, slider) {
+        final figure = _PanelFigure(valueLabel ?? draft.toInt().toString());
+        final track = SizedBox(
+          height: VbDensity.resolve(context).isTouch ? 48 : 28,
+          child: SliderTheme(data: _PanelLook.slider(context), child: slider),
+        );
+        // Its label is the shell's, over it: its figure, at its end.
+        if (label.trim().isEmpty && attribution == null) {
+          return Row(
             children: [
-              Expanded(
-                child: _EditorFieldLabel(
-                  label: label,
-                  attribution: attribution,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2D2D2D),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  valueLabel ?? draft.toInt().toString(),
-                  style: TextStyle(
-                      color: websiteEditorAccent(context), fontSize: 12),
-                ),
+              Expanded(child: track),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48),
+                child: Align(alignment: Alignment.centerRight, child: figure),
               ),
             ],
-          ),
-          SliderTheme(
-            data: SliderThemeData(
-              activeTrackColor: websiteEditorAccent(context),
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
-              thumbColor: websiteEditorAccent(context),
-              overlayColor: websiteEditorAccent(context).withValues(alpha: 0.2),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _EditorFieldLabel(
+                    label: label,
+                    attribution: attribution,
+                  ),
+                ),
+                figure,
+              ],
             ),
-            child: slider,
-          ),
-        ],
-      ),
+            const SizedBox(height: 2),
+            track,
+          ],
+        );
+      },
     );
   }
 }
@@ -684,6 +1348,7 @@ class _EditorDropdown extends StatelessWidget {
   final Widget? attribution;
 
   const _EditorDropdown({
+    super.key,
     required this.label,
     required this.value,
     required this.options,
@@ -704,22 +1369,21 @@ class _EditorDropdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label.trim().isNotEmpty || attribution != null) ...[
-          _EditorFieldLabel(
-            label: label,
-            attribution: attribution,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
+          _EditorFieldLabel(label: label, attribution: attribution),
           const SizedBox(height: 6),
         ],
         MenuAnchor(
           style: MenuStyle(
-            backgroundColor: WidgetStateProperty.all(const Color(0xFF2D2D2D)),
+            backgroundColor:
+                WidgetStateProperty.all(WebsiteEditorInspectorTheme.raised),
             surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
-            padding: WidgetStateProperty.all(EdgeInsets.zero),
+            padding: WidgetStateProperty.all(const EdgeInsets.all(4)),
             shape: WidgetStateProperty.all(
               RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
             ),
           ),
@@ -727,14 +1391,24 @@ class _EditorDropdown extends StatelessWidget {
             final isSelected = opt.$1 == value;
             return MenuItemButton(
               onPressed: () => onChanged(opt.$1),
+              trailingIcon: isSelected
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: websiteEditorAccent(context),
+                    )
+                  : null,
               style: ButtonStyle(
-                backgroundColor: isSelected
-                    ? WidgetStateProperty.all(
-                        Colors.white.withValues(alpha: 0.1))
-                    : null,
-                foregroundColor: WidgetStateProperty.all(Colors.white),
+                foregroundColor: WidgetStateProperty.all(
+                  Theme.of(context).colorScheme.onSurface,
+                ),
                 padding: WidgetStateProperty.all(
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                shape: WidgetStateProperty.all(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
+                  ),
                 ),
               ),
               child: Container(
@@ -756,15 +1430,13 @@ class _EditorDropdown extends StatelessWidget {
                   controller.open();
                 }
               },
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(_PanelLook.radius),
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2D2D2D),
-                  borderRadius: BorderRadius.circular(6),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                  color: _PanelLook.field(context),
+                  borderRadius: BorderRadius.circular(_PanelLook.radius),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -772,13 +1444,15 @@ class _EditorDropdown extends StatelessWidget {
                     Expanded(
                       child: Text(
                         selectedLabel,
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13),
+                        style: _PanelLook.value(context),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Icon(Icons.expand_more,
-                        color: Colors.white54, size: 18),
+                    Icon(
+                      Icons.expand_more_rounded,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      size: 18,
+                    ),
                   ],
                 ),
               ),
@@ -944,30 +1618,17 @@ class _VideoPickerState extends State<_VideoPicker> {
         return;
       }
 
-      var accepted = false;
+      // (Its row says it is there: nothing else has to.)
       if (arm != null) {
-        final liveBinding = widget.asyncBinding;
-        accepted = liveBinding != null &&
-            liveBinding.commit(arm, () {
-              if (publicUrl == currentUrl) {
-                return WebsiteInlineMutationResult.unchanged;
-              }
-              widget.onChanged(publicUrl);
-              return WebsiteInlineMutationResult.committed;
-            }).accepted;
+        widget.asyncBinding?.commit(arm, () {
+          if (publicUrl == currentUrl) {
+            return WebsiteInlineMutationResult.unchanged;
+          }
+          widget.onChanged(publicUrl);
+          return WebsiteInlineMutationResult.committed;
+        });
       } else if (identical(widget.onChanged, openingCallback)) {
         widget.onChanged(publicUrl);
-        accepted = true;
-      }
-
-      if (mounted && accepted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('✅ Video subido correctamente'),
-            backgroundColor: websiteEditorAccent(context),
-            duration: const Duration(seconds: 2),
-          ),
-        );
       }
     } catch (e) {
       debugPrint('[VideoPicker] Error uploading video: $e');
@@ -999,62 +1660,35 @@ class _VideoPickerState extends State<_VideoPicker> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _isUploading ? null : _uploadVideoFile,
-            icon: _isUploading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Icon(Icons.upload_file, size: 18),
-            label:
-                Text(_isUploading ? 'Subiendo...' : 'Subir archivo de video'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: websiteEditorAccent(context),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-          ),
+    if (_isUploading || !_hasVideo) {
+      return _AddItemButton(
+        label: _isUploading ? 'Subiendo…' : 'Subir video',
+        icon: Icons.upload_rounded,
+        onPressed: _isUploading ? null : _uploadVideoFile,
+      );
+    }
+    return _PanelRow(
+      title: 'Archivo de video',
+      selected: true,
+      leading: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Icon(
+          Icons.movie_outlined,
+          size: 17,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-        if (_hasVideo) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.green, size: 16),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Archivo de video cargado',
-                    style: TextStyle(color: Colors.green, fontSize: 12),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.delete_outline,
-                      color: Colors.red.shade300, size: 18),
-                  onPressed: () => widget.onChanged(''),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Eliminar video',
-                ),
-              ],
-            ),
-          ),
-        ],
+      ),
+      actions: [
+        _PanelRowAction(
+          icon: Icons.upload_rounded,
+          tooltip: 'Cambiar',
+          onPressed: _uploadVideoFile,
+        ),
+        _PanelRowAction(
+          icon: Icons.close_rounded,
+          tooltip: 'Quitar',
+          onPressed: () => widget.onChanged(''),
+        ),
       ],
     );
   }
@@ -1296,346 +1930,75 @@ class _ImagePickerState extends State<_ImagePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = widget.currentUrl != null && widget.currentUrl!.isNotEmpty;
-
-    return Column(
+    final colors = Theme.of(context).colorScheme;
+    final url = widget.currentUrl?.trim() ?? '';
+    final hasImage = url.isNotEmpty;
+    final empty = ColoredBox(
+      color: _PanelLook.field(context),
+      child: Icon(
+        hasImage ? Icons.broken_image_outlined : Icons.image_outlined,
+        size: 18,
+        color: colors.onSurfaceVariant,
+      ),
+    );
+    // As `ResponsiveMediaField`: the photo, and what it can do beside it.
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        // Image preview / upload area
-        InkWell(
-          onTap: _pickAndUploadImage,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 140,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D2D2D),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.1),
-                width: 1,
+        Semantics(
+          label: hasImage ? 'Imagen elegida' : 'Sin imagen',
+          image: true,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _pickAndUploadImage,
+              child: SizedBox.square(
+                dimension: ResponsiveMediaField.thumbnailSize,
+                child: hasImage
+                    ? Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => empty,
+                      )
+                    : empty,
               ),
-              image: hasImage
-                  ? DecorationImage(
-                      image: NetworkImage(widget.currentUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
             ),
-            child: hasImage
-                ? Stack(
-                    children: [
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Row(
-                          children: [
-                            _buildActionButton(
-                              icon: Icons.edit,
-                              tooltip: 'Cambiar imagen',
-                              onTap: _pickAndUploadImage,
-                            ),
-                            const SizedBox(width: 4),
-                            _buildActionButton(
-                              icon: _isRemovingBackground
-                                  ? Icons.hourglass_top_rounded
-                                  : Icons.auto_fix_high_rounded,
-                              tooltip: _isRemovingBackground
-                                  ? 'Quitando fondo...'
-                                  : 'Quitar fondo',
-                              onTap: _isRemovingBackground
-                                  ? () {}
-                                  : _removeBackground,
-                            ),
-                            const SizedBox(width: 4),
-                            _buildActionButton(
-                              icon: Icons.delete,
-                              tooltip: 'Eliminar',
-                              onTap: () => _emitUrl(''),
-                              isDestructive: true,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: websiteEditorAccent(context)
-                              .withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        child: Icon(
-                          Icons.cloud_upload_outlined,
-                          color: websiteEditorAccent(context),
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Haz clic para elegir imagen',
-                        style: TextStyle(
-                          color: websiteEditorAccent(context),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'JPG, PNG, WebP • Optimización automática',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.4),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
           ),
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _action(
+              hasImage ? 'Cambiar' : 'Elegir',
+              _pickAndUploadImage,
+            ),
+            if (hasImage) ...[
+              _action(
+                _isRemovingBackground ? 'Quitando fondo…' : 'Quitar fondo',
+                _isRemovingBackground ? null : _removeBackground,
+              ),
+              _action('Quitar', () => _emitUrl('')),
+            ],
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildActionButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    bool isDestructive = false,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: isDestructive
-                ? Colors.red.shade700.withValues(alpha: 0.9)
-                : Colors.black.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Icon(icon, color: Colors.white, size: 16),
+  Widget _action(String label, VoidCallback? onPressed) => TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          minimumSize: Size(0, VbDensity.resolve(context).controlHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-      ),
-    );
-  }
-}
-
-class _ColorField extends StatefulWidget {
-  final String label;
-  final TextEditingController controller;
-  final bool allowAlpha;
-  final WebsiteAsyncFieldBinding asyncBinding;
-
-  const _ColorField({
-    required this.label,
-    required this.controller,
-    required this.asyncBinding,
-    this.allowAlpha = true,
-  });
-
-  @override
-  State<_ColorField> createState() => _ColorFieldState();
-}
-
-class _ColorFieldState extends State<_ColorField> {
-  String _colorToHex(Color color) {
-    return serializeWebsiteEditorColor(
-      color,
-      includeAlpha: widget.allowAlpha,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        WebsiteColorPickerField(
-          label: widget.label,
-          value: widget.controller.text.isEmpty
-              ? '#FFFFFF'
-              : widget.controller.text,
-          allowAlpha: widget.allowAlpha,
-          asyncBinding: widget.asyncBinding,
-          onChanged: (value) {
-            widget.controller.text = value;
-            setState(() {});
-          },
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
         ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () => _activateEyedropper(context),
-            icon: const Icon(Icons.colorize, size: 16),
-            label: const Text('Tomar color de la página'),
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF20C5C1),
-              visualDensity: VisualDensity.compact,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _activateEyedropper(BuildContext context) async {
-    final provider = context.read<WebsiteEditModeProvider>();
-    final boundaryKey = provider.previewRepaintKey;
-    final openingBinding = widget.asyncBinding;
-    final arm = openingBinding.capture();
-    if (arm == null) return;
-
-    if (boundaryKey.currentContext == null) {
-      openingBinding.commit(
-        arm,
-        () => WebsiteInlineMutationResult.unchanged,
       );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'No se pudo acceder al área de vista previa. Asegúrate de estar en modo edición.')),
-      );
-      return;
-    }
-
-    OverlayEntry? entry;
-    // Create full screen overlay to capture click
-    entry = OverlayEntry(
-      builder: (context) => Positioned.fill(
-        child: MouseRegion(
-          cursor: SystemMouseCursors.precise, // Crosshair cursor
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (details) {
-              // Capture position and process
-              _processColorPick(
-                details.globalPosition,
-                boundaryKey,
-                arm: arm,
-                openingBinding: openingBinding,
-              );
-              entry?.remove();
-              entry = null;
-            },
-            child: Container(
-              color: Colors.transparent, // Transparent hit shield
-            ),
-          ),
-        ),
-      ),
-    );
-
-    Overlay.of(context).insert(entry!);
-
-    // Optional: visual feedback that picking started
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-            'Toca cualquier punto de la vista previa para copiar el color'),
-        duration: Duration(milliseconds: 1500),
-      ),
-    );
-  }
-
-  Future<void> _processColorPick(
-    Offset globalPosition,
-    GlobalKey key, {
-    required WebsiteAsyncFieldArm arm,
-    required WebsiteAsyncFieldBinding openingBinding,
-  }) async {
-    var consumed = false;
-    try {
-      final renderBox =
-          key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (renderBox == null) {
-        openingBinding.commit(
-          arm,
-          () => WebsiteInlineMutationResult.unchanged,
-        );
-        return;
-      }
-
-      // Convert global tap position to local coordinates of the boundary
-      final localPosition = renderBox.globalToLocal(globalPosition);
-
-      // Capture the image of the boundary
-      // pixelRatio 1.0 is enough for color picking and faster
-      final image = await renderBox.toImage(pixelRatio: 1.0);
-      final byteData =
-          await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-
-      if (byteData != null) {
-        final width = image.width;
-        final height = image.height;
-
-        // Ensure coordinates are within bounds
-        final x = localPosition.dx.round().clamp(0, width - 1);
-        final y = localPosition.dy.round().clamp(0, height - 1);
-
-        // RGBA is 4 bytes per pixel
-        final offset = (y * width + x) * 4;
-
-        final r = byteData.getUint8(offset);
-        final g = byteData.getUint8(offset + 1);
-        final b = byteData.getUint8(offset + 2);
-        // We ignore alpha for the picked color effectively, forcing full opacity for the background setting
-        // or we could read it: final a = byteData.getUint8(offset + 3);
-
-        final color = Color.fromARGB(255, r, g, b);
-
-        if (mounted) {
-          final serialized = _colorToHex(color);
-          final accepted = widget.asyncBinding.commit(arm, () {
-            if (widget.controller.text == serialized) {
-              return WebsiteInlineMutationResult.unchanged;
-            }
-            widget.controller.text = serialized;
-            return WebsiteInlineMutationResult.committed;
-          }).accepted;
-          consumed = true;
-          if (!accepted) return;
-          setState(() {});
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(children: [
-                Container(width: 20, height: 20, color: color),
-                const SizedBox(width: 8),
-                Text('Color copiado: ${_colorToHex(color)}')
-              ]),
-              duration: const Duration(seconds: 1),
-            ),
-          );
-        } else {
-          openingBinding.commit(
-            arm,
-            () => WebsiteInlineMutationResult.unchanged,
-          );
-          consumed = true;
-        }
-      } else {
-        final liveBinding = mounted ? widget.asyncBinding : openingBinding;
-        liveBinding.commit(
-          arm,
-          () => WebsiteInlineMutationResult.unchanged,
-        );
-        consumed = true;
-      }
-    } catch (e) {
-      if (!consumed) {
-        final liveBinding = mounted ? widget.asyncBinding : openingBinding;
-        liveBinding.commit(
-          arm,
-          () => WebsiteInlineMutationResult.unchanged,
-        );
-      }
-      debugPrint('Eyedropper error: $e');
-    }
-  }
 }

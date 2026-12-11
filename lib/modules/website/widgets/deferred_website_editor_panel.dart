@@ -48,14 +48,7 @@ mixin _EditorLibrary<T extends StatefulWidget> on State<T> {
 }
 
 class DeferredWebsiteEditorPanel extends StatefulWidget {
-  final VoidCallback? onDiscard;
-  final Future<void> Function()? onRestoreComplete;
-
-  const DeferredWebsiteEditorPanel({
-    super.key,
-    this.onDiscard,
-    this.onRestoreComplete,
-  });
+  const DeferredWebsiteEditorPanel({super.key});
 
   @override
   State<DeferredWebsiteEditorPanel> createState() =>
@@ -95,10 +88,7 @@ class _DeferredWebsiteEditorPanelState extends State<DeferredWebsiteEditorPanel>
               );
             }
 
-            return editor.WebsiteEditorPanel(
-              onRestoreComplete: widget.onRestoreComplete,
-              onDiscard: widget.onDiscard,
-            );
+            return editor.WebsiteEditorPanel();
           },
         ),
       ),

@@ -27,6 +27,9 @@ void main() {
     final result = <String, WebsiteBlockFieldSchema>{};
     void walk(Iterable<WebsiteBlockFieldSchema> fields, String prefix) {
       for (final field in fields) {
+        // The sizes of the design are every block's and each one is the
+        // device's own (`website_block_measures_test.dart`).
+        if (field.measure != null) continue;
         result['$prefix${field.key}'] = field;
         walk(field.itemFields, '$prefix${field.key}.');
       }

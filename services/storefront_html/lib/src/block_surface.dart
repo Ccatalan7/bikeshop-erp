@@ -156,11 +156,35 @@ class BlockSurface {
       cssPx(double.parse(value.toStringAsFixed(2)));
 }
 
+/// The color behind the words of a block whose operator gave it a background
+/// (`null`: it has the design's): the page's own shows through one that does
+/// not cover it.
+WebsiteRgba? websiteBlockGround(
+  Map<String, dynamic> data,
+  WebsiteThemeRoles theme,
+) {
+  final surface = WebsiteBlockSurfaceSpec.resolve(
+    data: data,
+    viewport: WebsiteViewport.desktop,
+  );
+  if (!surface.hasAuthoredBackground) return null;
+  return switch (surface.paintedColor) {
+    final color? => WebsiteRgba.alphaBlend(color, theme.background),
+    null => theme.background,
+  };
+}
+
 /// The wrapper and the families' backgrounds under a block's own.
 const blockSurfaceCss = '''
+/* A block's content at another size (`contentScale`): enlarged as a whole,
+   laid out for the room that leaves it. */
+.blk.zm{--cz:var(--cs,1)}
+.zw{zoom:var(--cz,1)}
+.blk.fill .zw{container-type:inline-size}
+.blk.minh .zw{display:flex;flex-direction:column}.blk.minh .zw>*{flex:1 0 auto}
 .srf{box-sizing:border-box;width:100%;height:100%}
 .blk.minh>.srf{display:flex;flex-direction:column}.blk.minh>.srf>*{flex:1 0 auto}
-.own-bg .sec,.own-bg .pb,.own-bg .rv,.own-bg .prod-blk,.own-bg .cat-blk,.own-bg .brands,.own-bg .vb{background:transparent}
+.own-bg .sec,.own-bg .pb,.own-bg .rv,.own-bg .prod-blk,.own-bg .cat-blk,.own-bg .brands,.own-bg .vb,.own-bg .ct{background:transparent}
 .own-bg .hero-blk:not(:has(>.hero-img)){background:transparent}.own-bg .hero-fallback{display:none}
 .own-bg .car-slide.dflt{background:transparent!important}
 ''';

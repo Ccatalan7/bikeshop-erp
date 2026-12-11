@@ -10,6 +10,7 @@ import '../providers/website_edit_mode_provider.dart';
 import '../services/website_service.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_content_scale.dart';
 import 'package:vinabike_public_core/modules/website/models/website_collage.dart';
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 import 'package:vinabike_public_core/modules/website/models/website_google_reviews.dart';
@@ -1128,6 +1129,13 @@ class WebsiteBlockRenderer {
         logoHeight = 80;
         break;
     }
+    // The block's own size (`WebsiteBlockContentScale`): larger logos, and
+    // fewer of them to a page, as the storefront's stylesheet draws them.
+    final contentScale = WebsiteBlockContentScale.resolve(
+      WebsiteBlockType.brandLogos,
+      data,
+    );
+    logoHeight *= contentScale;
 
     // Parse brand logos list
     List<Map<String, dynamic>> brands = [];
@@ -1206,13 +1214,15 @@ class WebsiteBlockRenderer {
                     title,
                     (value) => value.toUpperCase(),
                   ),
-                  style: titleFormatting.applyTo(TextStyle(
-                    fontFamily: headingFont,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 2,
-                    color: Colors.black87,
-                  ), theme: WebsiteTextTheme.of(context)),
+                  style: titleFormatting.applyTo(
+                      TextStyle(
+                        fontFamily: headingFont,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                        color: Colors.black87,
+                      ),
+                      theme: WebsiteTextTheme.of(context)),
                   textAlign: titleFormatting.textAlign,
                 ),
                 Padding(
@@ -1221,6 +1231,7 @@ class WebsiteBlockRenderer {
                     brands: brands,
                     bodyFont: bodyFont,
                     logoHeight: logoHeight,
+                    minLogoWidth: 100 * contentScale,
                     gap: gap,
                     visitorInteractionsEnabled: visitorInteractionsEnabled,
                     onNavigate: onNavigate,
@@ -1244,6 +1255,9 @@ class _BrandLogosCarousel extends StatefulWidget {
   final List<Map<String, dynamic>> brands;
   final String? bodyFont;
   final double logoHeight;
+
+  /// The least width a logo takes: as many to a page as fit at it.
+  final double minLogoWidth;
   final double gap;
   final bool visitorInteractionsEnabled;
   final void Function(String route)? onNavigate;
@@ -1253,6 +1267,7 @@ class _BrandLogosCarousel extends StatefulWidget {
     required this.brands,
     this.bodyFont,
     this.logoHeight = 90,
+    this.minLogoWidth = 100,
     this.gap = 40,
     this.visitorInteractionsEnabled = true,
     this.onNavigate,
@@ -1286,9 +1301,8 @@ class _BrandLogosCarouselState extends State<_BrandLogosCarousel> {
 
         // Items per page = total brands (show all on one page, like reference site)
         // Only paginate if we truly can't fit them all
-        const minLogoWidth = 100.0; // Minimum width per logo
         final maxItemsPerPage =
-            ((availableWidth) / (minLogoWidth + widget.gap)).floor();
+            ((availableWidth) / (widget.minLogoWidth + widget.gap)).floor();
 
         // Show as many as we can fit, up to all brands
         final itemsPerPage = maxItemsPerPage.clamp(1, brandCount);
@@ -1689,7 +1703,7 @@ class _AutoCategoryGridState extends State<_AutoCategoryGrid> {
                         color: Colors.black87,
                       ) ??
                       const TextStyle(),
-                      theme: WebsiteTextTheme.of(context),
+                  theme: WebsiteTextTheme.of(context),
                 ),
                 // `start` means "not set" across the product, so the block's
                 // own default wins until the author chooses an alignment.
@@ -1715,6 +1729,10 @@ class _AutoCategoryGridState extends State<_AutoCategoryGrid> {
           ],
           _CategoryGridLayout(
             categories: categories,
+            scale: WebsiteBlockContentScale.resolve(
+              WebsiteBlockType.categoryGrid,
+              widget.data,
+            ),
             primaryColor: widget.primaryColor,
             accentColor: widget.accentColor,
             bodyFont: widget.bodyFont,
@@ -1733,6 +1751,10 @@ class _AutoCategoryGridState extends State<_AutoCategoryGrid> {
 // ============================================================================
 class _CategoryGridLayout extends StatelessWidget {
   final List<Map<String, dynamic>> categories;
+
+  /// The block's own size (`WebsiteBlockContentScale`): the tiles are their
+  /// design height times it, as the storefront's stylesheet draws them.
+  final double scale;
   final Color primaryColor;
   final Color accentColor;
   final String? bodyFont;
@@ -1741,6 +1763,7 @@ class _CategoryGridLayout extends StatelessWidget {
 
   const _CategoryGridLayout({
     required this.categories,
+    this.scale = WebsiteBlockContentScale.standard,
     required this.primaryColor,
     required this.accentColor,
     this.bodyFont,
@@ -1768,7 +1791,7 @@ class _CategoryGridLayout extends StatelessWidget {
           for (final card in largeCards) ...[
             _CategoryCard(
               data: card,
-              height: 300, // Slightly shorter than desktop large
+              height: 300 * scale, // Slightly shorter than desktop large
               primaryColor: primaryColor,
               accentColor: accentColor,
               bodyFont: bodyFont,
@@ -1789,14 +1812,14 @@ class _CategoryGridLayout extends StatelessWidget {
                 for (int i = 0; i < otherCards.length; i += 2) ...[
                   if (i > 0) const SizedBox(height: cardGap),
                   SizedBox(
-                    height: 220,
+                    height: 220 * scale,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
                           child: _CategoryCard(
                             data: otherCards[i],
-                            height: 220,
+                            height: 220 * scale,
                             primaryColor: primaryColor,
                             accentColor: accentColor,
                             bodyFont: bodyFont,
@@ -1810,7 +1833,7 @@ class _CategoryGridLayout extends StatelessWidget {
                           child: i + 1 < otherCards.length
                               ? _CategoryCard(
                                   data: otherCards[i + 1],
-                                  height: 220,
+                                  height: 220 * scale,
                                   primaryColor: primaryColor,
                                   accentColor: accentColor,
                                   bodyFont: bodyFont,
@@ -1835,7 +1858,7 @@ class _CategoryGridLayout extends StatelessWidget {
         // Large cards row (2 per row, taller) - edge to edge
         if (largeCards.isNotEmpty)
           SizedBox(
-            height: 380,
+            height: 380 * scale,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1844,7 +1867,7 @@ class _CategoryGridLayout extends StatelessWidget {
                   Expanded(
                     child: _CategoryCard(
                       data: largeCards[i],
-                      height: 380,
+                      height: 380 * scale,
                       primaryColor: primaryColor,
                       accentColor: accentColor,
                       bodyFont: bodyFont,
@@ -1860,7 +1883,7 @@ class _CategoryGridLayout extends StatelessWidget {
         if (otherCards.isNotEmpty) ...[
           const SizedBox(height: cardGap),
           SizedBox(
-            height: 220,
+            height: 220 * scale,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1869,7 +1892,7 @@ class _CategoryGridLayout extends StatelessWidget {
                   Expanded(
                     child: _CategoryCard(
                       data: otherCards[i],
-                      height: 220,
+                      height: 220 * scale,
                       primaryColor: primaryColor,
                       accentColor: accentColor,
                       bodyFont: bodyFont,

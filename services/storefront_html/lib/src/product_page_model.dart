@@ -1,7 +1,9 @@
 import 'package:vinabike_public_core/modules/website/models/website_action.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
+import 'package:vinabike_public_core/modules/website/models/website_part_measures.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 import 'package:vinabike_public_core/public_store/models/public_commerce_product_projection.dart';
+import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_on_order_lead.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_brand_names.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_model.dart';
@@ -13,6 +15,7 @@ import 'package:vinabike_public_core/public_store/seo/storefront_seo_route.dart'
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
 
+import 'part_text.dart';
 import 'product_images.dart';
 import 'product_question_view.dart' show productQuestionCss;
 import 'site_layout.dart';
@@ -72,6 +75,7 @@ class ProductPageModel {
     required this.productUrl,
     required this.structuredData,
     required this.photos,
+    required this.photoCopies,
     required this.isService,
     required this.group,
     required this.variantAxes,
@@ -230,6 +234,7 @@ class ProductPageModel {
             variants: variants,
           );
 
+    final photoCopies = PublicImageThumbnail.byUrl(rowsOf(read['thumbnails']));
     return ProductPageModel._(
       group: variantAxes.isEmpty ? null : group,
       variantAxes: variantAxes,
@@ -272,7 +277,8 @@ class ProductPageModel {
       path: path,
       productUrl: productUrl,
       structuredData: groupedData,
-      photos: productPhotos(row, commerce.imageUrls),
+      photos: productPhotos(commerce.imageUrls, copies: photoCopies),
+      photoCopies: photoCopies,
       isService: isService,
     );
   }
@@ -296,6 +302,13 @@ class ProductPageModel {
 
   /// The gallery: the main photo at the size it is shown, then the rest.
   final List<ProductImage> photos;
+
+  /// The lighter copies of the photos the page shows, by photo: its own, its
+  /// sizes' and colors', and those of what goes with it or is like it.
+  final Map<String, PublicImageThumbnail> photoCopies;
+
+  /// [photo] where it shows as small as a stamp.
+  String small(String photo) => photoCopies[photo]?.smallestUrl ?? photo;
 
   /// The model this product is a size or color of, when the store shows
   /// more than one of them (20261120230000); null otherwise.
@@ -388,6 +401,16 @@ class ProductPageModel {
   WebsiteProductPageTemplate get template => WebsiteProductPageTemplate.decode(
     shell.setting(websiteProductPageTemplateSettingKey),
   );
+
+  /// The template's texts, written and formatted where they are.
+  late final PartTexts texts = PartTexts(page, template.letters);
+
+  /// The style of [part] of the page: the sizes a person gave it in the
+  /// editor.
+  Map<String, String> sized(WebsitePagePart part) {
+    final style = websitePartMeasureVars(part, template.sizes);
+    return style.isEmpty ? const {} : {'style': style.join(';')};
+  }
 
   String? get model => textOf(row['model']);
 

@@ -24,77 +24,25 @@ class _ProductPageSectionControls extends StatelessWidget {
     void stage(WebsiteProductPageTemplate next) =>
         provider.stageProductPageTemplate(next);
 
+    final texts = WebsiteProductPartEditing(provider, target);
     final children = switch (target.section) {
-      WebsiteProductPageSection.buy => _buy(context, value, canvas, stage),
-      WebsiteProductPageSection.fits => _fits(value, canvas, stage),
-      WebsiteProductPageSection.sheet => _sheet(value, canvas, stage),
-      WebsiteProductPageSection.related => _related(value, canvas, stage),
+      WebsiteProductPageSection.buy =>
+        _buy(context, value, canvas, stage, texts),
+      WebsiteProductPageSection.fits => _fits(value, canvas, stage, texts),
+      WebsiteProductPageSection.sheet => _sheet(value, canvas, stage, texts),
+      WebsiteProductPageSection.related =>
+        _related(value, canvas, stage, texts),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showHeader) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 16, 10),
-            child: Row(
-              children: [
-                Tooltip(
-                  message: 'Volver a las secciones',
-                  child: InkWell(
-                    key: const ValueKey('product-section-back'),
-                    onTap: () => provider.selectBlock(null),
-                    borderRadius: BorderRadius.circular(6),
-                    child: ConstrainedBox(
-                      constraints:
-                          const BoxConstraints(minHeight: 40, minWidth: 40),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.arrow_back_rounded,
-                              size: 16,
-                              color: Colors.white60,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Ficha de producto',
-                              style: TextStyle(
-                                color: Colors.white60,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: Colors.white38,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    target.section.label,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        if (showHeader)
+          _PanelCrumbs(
+            parent: 'Ficha de producto',
+            title: target.section.label,
+            backKey: const ValueKey('product-section-back'),
+            onBack: () => provider.selectBlock(null),
           ),
-          const Divider(height: 1, color: Colors.white12),
-        ],
         Expanded(
           child: ListView(
             key: PageStorageKey<String>(
@@ -117,6 +65,7 @@ class _ProductPageSectionControls extends StatelessWidget {
     WebsiteProductPageTemplate value,
     WebsiteProductCanvasContext? canvas,
     ValueChanged<WebsiteProductPageTemplate> stage,
+    WebsitePartEditing texts,
   ) {
     String site(String key) => provider.getEffectiveSiteSetting(key, '');
     String savedSite(String key) {
@@ -142,6 +91,8 @@ class _ProductPageSectionControls extends StatelessWidget {
             ],
             onChanged: (side) => stage(value.copyWith(photoSide: side)),
           ),
+          const SizedBox(height: 10),
+          _PartMeasures(part: texts),
           const _CatalogHelp(
             'En el teléfono las fotos van siempre arriba, y la compra debajo.',
           ),
@@ -151,12 +102,16 @@ class _ProductPageSectionControls extends StatelessWidget {
         title: 'Precio',
         icon: Icons.sell_outlined,
         children: [
-          _EditorTextField(
-            key: const ValueKey('product-tax-note'),
-            label: 'Nota bajo el precio',
-            value: value.taxNote,
-            hint: 'Vacía, no se muestra',
-            onChanged: (text) => stage(value.copyWith(taxNote: text)),
+          _PartTextField(
+            texts: texts,
+            text: WebsitePartText.taxNote,
+            field: _EditorTextField(
+              key: const ValueKey('product-tax-note'),
+              label: 'Nota bajo el precio',
+              value: value.taxNote,
+              hint: 'Vacía, no se muestra',
+              onChanged: (text) => stage(value.copyWith(taxNote: text)),
+            ),
           ),
           const SizedBox(height: 4),
           _EditorToggle(
@@ -303,6 +258,7 @@ class _ProductPageSectionControls extends StatelessWidget {
     WebsiteProductPageTemplate value,
     WebsiteProductCanvasContext? canvas,
     ValueChanged<WebsiteProductPageTemplate> stage,
+    WebsitePartEditing texts,
   ) {
     final technical = canvas?.technical ?? true;
     return [
@@ -310,13 +266,16 @@ class _ProductPageSectionControls extends StatelessWidget {
         title: 'Título',
         icon: Icons.title_rounded,
         children: [
-          const _CatalogHelp('También se escribe directo en la página.'),
-          _EditorTextField(
-            key: const ValueKey('product-sheet-title'),
-            label: 'Título de la sección',
-            value: value.sheetTitle,
-            hint: 'Ficha técnica, o Detalles del producto si no tiene datos',
-            onChanged: (text) => stage(value.copyWith(sheetTitle: text)),
+          _PartTextField(
+            texts: texts,
+            text: WebsitePartText.sheetTitle,
+            field: _EditorTextField(
+              key: const ValueKey('product-sheet-title'),
+              label: 'Título de la sección',
+              value: value.sheetTitle,
+              hint: 'Ficha técnica, o Detalles del producto si no tiene datos',
+              onChanged: (text) => stage(value.copyWith(sheetTitle: text)),
+            ),
           ),
           const SizedBox(height: 4),
           _EditorToggle(
@@ -339,31 +298,40 @@ class _ProductPageSectionControls extends StatelessWidget {
           ),
           if (value.showHelp) ...[
             const SizedBox(height: 8),
-            _EditorTextField(
-              key: const ValueKey('product-help-title'),
-              label: 'Pregunta',
-              value: value.helpTitle,
-              hint: value
-                  .copyWith(helpTitle: '')
-                  .resolvedHelpTitle(technical: technical),
-              onChanged: (text) => stage(value.copyWith(helpTitle: text)),
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.helpTitle,
+              field: _EditorTextField(
+                key: const ValueKey('product-help-title'),
+                label: 'Pregunta',
+                value: value.helpTitle,
+                hint: value
+                    .copyWith(helpTitle: '')
+                    .resolvedHelpTitle(technical: technical),
+                onChanged: (text) => stage(value.copyWith(helpTitle: text)),
+              ),
             ),
             const SizedBox(height: 12),
-            _EditorTextField(
-              key: const ValueKey('product-help-text'),
-              label: 'Texto',
-              value: value.helpText,
-              hint: value
-                  .copyWith(helpText: '')
-                  .resolvedHelpText(technical: technical),
-              maxLines: 3,
-              onChanged: (text) => stage(value.copyWith(helpText: text)),
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.helpText,
+              field: _EditorTextField(
+                key: const ValueKey('product-help-text'),
+                label: 'Texto',
+                value: value.helpText,
+                hint: value
+                    .copyWith(helpText: '')
+                    .resolvedHelpText(technical: technical),
+                maxLines: 3,
+                onChanged: (text) => stage(value.copyWith(helpText: text)),
+              ),
             ),
             const _CatalogHelp(
               'Vacíos, dicen lo suyo según el producto: con ficha técnica '
               'pregunta por la bicicleta; sin ella, si hay dudas. El botón '
               'abre «Pregunta por este producto»: WhatsApp o el chat.',
             ),
+            _PartMeasures(part: texts),
           ],
         ],
       ),
@@ -375,6 +343,7 @@ class _ProductPageSectionControls extends StatelessWidget {
     WebsiteProductPageTemplate value,
     WebsiteProductCanvasContext? canvas,
     ValueChanged<WebsiteProductPageTemplate> stage,
+    WebsitePartEditing texts,
   ) {
     final kind = canvas?.fitsKind ?? '';
     return [
@@ -390,12 +359,16 @@ class _ProductPageSectionControls extends StatelessWidget {
           ),
           if (value.showFits) ...[
             const SizedBox(height: 8),
-            _EditorTextField(
-              key: const ValueKey('product-fits-title'),
-              label: 'Título',
-              value: value.fitsTitle,
-              hint: value.copyWith(fitsTitle: '').resolvedFitsTitle(kind),
-              onChanged: (text) => stage(value.copyWith(fitsTitle: text)),
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.fitsTitle,
+              field: _EditorTextField(
+                key: const ValueKey('product-fits-title'),
+                label: 'Título',
+                value: value.fitsTitle,
+                hint: value.copyWith(fitsTitle: '').resolvedFitsTitle(kind),
+                onChanged: (text) => stage(value.copyWith(fitsTitle: text)),
+              ),
             ),
           ],
           _CatalogHelp(
@@ -415,6 +388,7 @@ class _ProductPageSectionControls extends StatelessWidget {
     WebsiteProductPageTemplate value,
     WebsiteProductCanvasContext? canvas,
     ValueChanged<WebsiteProductPageTemplate> stage,
+    WebsitePartEditing texts,
   ) {
     return [
       _CollapsibleSection(
@@ -429,12 +403,16 @@ class _ProductPageSectionControls extends StatelessWidget {
           ),
           if (value.showRelated) ...[
             const SizedBox(height: 8),
-            _EditorTextField(
-              key: const ValueKey('product-related-title'),
-              label: 'Título',
-              value: value.relatedTitle,
-              hint: WebsiteProductPageTemplate.defaultRelatedTitle,
-              onChanged: (text) => stage(value.copyWith(relatedTitle: text)),
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.relatedTitle,
+              field: _EditorTextField(
+                key: const ValueKey('product-related-title'),
+                label: 'Título',
+                value: value.relatedTitle,
+                hint: WebsiteProductPageTemplate.defaultRelatedTitle,
+                onChanged: (text) => stage(value.copyWith(relatedTitle: text)),
+              ),
             ),
           ],
           _CatalogHelp(
@@ -456,46 +434,12 @@ class _ProductTemplateScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = websiteEditorAccent(context);
-    return Container(
-      key: const ValueKey('product-template-scope'),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.copy_all_rounded, size: 16, color: accent),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Plantilla · cambia todas las fichas',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Cada producto se ve con este diseño. Lo que cambies aquí cambia '
-            'en la página de todos.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.7),
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
+    return const _PanelScope(
+      key: ValueKey('product-template-scope'),
+      icon: Icons.copy_all_rounded,
+      title: 'Plantilla · cambia todas las fichas',
+      marked: true,
+      help: 'Cada producto se ve con este diseño.',
     );
   }
 }

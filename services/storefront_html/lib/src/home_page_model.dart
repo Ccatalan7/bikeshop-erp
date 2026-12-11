@@ -8,6 +8,7 @@ import 'package:vinabike_public_core/shared/models/public_product_visibility_pol
 
 import 'block_composition.dart';
 import 'block_product_picks.dart';
+import 'photo_sources.dart';
 import 'public_reads.dart';
 import 'shared_files.dart';
 import 'site_layout.dart';
@@ -147,7 +148,18 @@ class HomePageModel {
         siteStyles: [siteStylesheet('blocks', theme)],
         overlayHeader: true,
         preloadImage: switch (_firstSlideImage(rows, page.now)) {
-          final src? => (src: src, srcset: null, sizes: null),
+          // The candidates its slide offers, so it is brought once.
+          final src? => switch (photoSources(
+            draft ? const {} : shell.photoCopies,
+            src,
+            carouselPhotoPlaces,
+          )) {
+            final copies => (
+              src: src,
+              srcset: copies['srcset'],
+              sizes: copies['sizes'],
+            ),
+          },
           null => null,
         },
       ),

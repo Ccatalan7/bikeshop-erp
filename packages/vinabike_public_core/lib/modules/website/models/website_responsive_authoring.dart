@@ -208,15 +208,13 @@ abstract final class WebsiteResponsiveDataCodec {
     required WebsiteViewport viewport,
     required WebsiteResponsiveDecoder<T> decode,
   }) {
-    if (!viewport.supportsOverride) {
-      return WebsiteResponsiveEntry<T>.absent();
-    }
-    final container = _stringKeyedMap(data[containerKey]);
-    final values = _stringKeyedMap(container?[viewport.wireName]);
+    final values = _overrides(data, viewport);
     if (values == null || !values.containsKey(propertyKey)) {
       return WebsiteResponsiveEntry<T>.absent();
     }
-    return WebsiteResponsiveEntry<T>.present(decode(values[propertyKey]));
+    return WebsiteResponsiveEntry<T>.present(
+      decode(_deepCopy(values[propertyKey])),
+    );
   }
 
   static bool hasOverride(
@@ -224,10 +222,29 @@ abstract final class WebsiteResponsiveDataCodec {
     String propertyKey,
     WebsiteViewport viewport,
   ) {
-    if (!viewport.supportsOverride) return false;
-    final container = _stringKeyedMap(data[containerKey]);
-    final values = _stringKeyedMap(container?[viewport.wireName]);
-    return values?.containsKey(propertyKey) ?? false;
+    return _overrides(data, viewport)?.containsKey(propertyKey) ?? false;
+  }
+
+  /// The properties [data] overrides in [viewport].
+  static Iterable<String> overriddenKeys(
+    Map<String, dynamic> data,
+    WebsiteViewport viewport,
+  ) =>
+      _overrides(data, viewport)?.keys.map((key) => key.toString()) ??
+      const <String>[];
+
+  /// The values [viewport] overrides, where they are stored: read here, and
+  /// never handed out. One question copied all of them until 2026-12-10, and
+  /// a page asks once per property, per layer and per viewport: half of what
+  /// drawing the home cost.
+  static Map<Object?, Object?>? _overrides(
+    Map<String, dynamic> data,
+    WebsiteViewport viewport,
+  ) {
+    if (!viewport.supportsOverride) return null;
+    final container = data[containerKey];
+    final values = container is Map ? container[viewport.wireName] : null;
+    return values is Map ? values : null;
   }
 
   static Map<String, dynamic> setShared({

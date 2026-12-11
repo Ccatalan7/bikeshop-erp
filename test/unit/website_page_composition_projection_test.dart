@@ -570,7 +570,7 @@ void main() {
           ),
           _block(
             id: 'minimum',
-            blockType: 'products',
+            blockType: 'cta',
             orderIndex: 1,
             blockData: <String, dynamic>{'blockHeight': 360},
           ),
@@ -588,7 +588,7 @@ void main() {
           ),
           _block(
             id: 'infinity',
-            blockType: 'products',
+            blockType: 'cta',
             orderIndex: 4,
             blockData: <String, dynamic>{
               'blockHeight': double.infinity,
@@ -653,41 +653,143 @@ void main() {
         WebsiteBlockType.canvas,
         WebsiteBlockType.videoBanner,
       };
-      const intrinsicTypes = <WebsiteBlockType>{
-        WebsiteBlockType.text,
-        WebsiteBlockType.button,
-        WebsiteBlockType.divider,
-        WebsiteBlockType.footer,
+      const minimumTypes = <WebsiteBlockType>{
+        WebsiteBlockType.cta,
+        WebsiteBlockType.partnersBanner,
       };
-      final minimumTypes =
-          WebsiteBlockType.values.toSet().difference(exactTypes).difference(
-                intrinsicTypes,
-              );
 
       for (final type in WebsiteBlockType.values) {
         final behavior =
             WebsitePageBlockGeometryProfile.forType(type).heightBehavior;
-        if (exactTypes.contains(type)) {
-          expect(
-            behavior,
-            WebsitePageBlockHeightBehavior.exact,
-            reason: type.name,
-          );
-        } else if (intrinsicTypes.contains(type)) {
-          expect(
-            behavior,
-            WebsitePageBlockHeightBehavior.intrinsic,
-            reason: type.name,
-          );
-        } else {
-          expect(minimumTypes, contains(type));
-          expect(
-            behavior,
-            WebsitePageBlockHeightBehavior.minimum,
-            reason: type.name,
-          );
-        }
+        expect(
+          behavior,
+          exactTypes.contains(type)
+              ? WebsitePageBlockHeightBehavior.exact
+              : minimumTypes.contains(type)
+                  ? WebsitePageBlockHeightBehavior.minimum
+                  : WebsitePageBlockHeightBehavior.intrinsic,
+          reason: type.name,
+        );
       }
+    });
+
+    test('a block as tall as its content ignores a saved height', () {
+      // The home's «Marcas» was saved at 510 px over a content of 262: 172 px
+      // of nothing above and below it. Its content owns its height now.
+      final composition = WebsitePageComposition.project(
+        blocks: <Map<String, dynamic>>[
+          _block(
+            id: 'brands',
+            blockType: 'brandLogos',
+            orderIndex: 0,
+            blockData: <String, dynamic>{'blockHeight': 510},
+          ),
+          _block(
+            id: 'products',
+            blockType: 'products',
+            orderIndex: 1,
+            blockData: <String, dynamic>{'blockHeight': 900},
+          ),
+        ],
+        mode: WebsitePageCompositionMode.public,
+        breakpoint: 'desktop',
+      );
+      for (final block in composition.blocks) {
+        expect(block.geometry.blockHeight, isNull, reason: block.id);
+        expect(block.geometry.minimumHeight, isNull, reason: block.id);
+        expect(block.geometry.exactHeight, isNull, reason: block.id);
+      }
+    });
+
+    test('the content scale is the family\'s, inside its limits', () {
+      Map<String, dynamic> row(String id, String type, Object? scale,
+              {String? layout}) =>
+          _block(
+            id: id,
+            blockType: type,
+            orderIndex: 0,
+            blockData: <String, dynamic>{
+              'contentScale': scale,
+              if (layout != null) 'layout': layout,
+            },
+          );
+      final composition = WebsitePageComposition.project(
+        blocks: <Map<String, dynamic>>[
+          row('logos', 'brandLogos', 1.7),
+          row('logos-text', 'brandLogos', '1.25'),
+          row('logos-huge', 'brandLogos', 9),
+          row('logos-none', 'brandLogos', null),
+          row('logos-bad', 'brandLogos', double.nan),
+          row('tiles', 'categoryGrid', 0.2),
+          row('ribbon', 'gallery', 0.5, layout: 'ribbon'),
+          row('mosaic', 'gallery', 1.333),
+          row('collage', 'gallery', 1.5, layout: 'collage'),
+          row('text', 'text', 1.5),
+          row('products', 'products', 1.5),
+        ],
+        mode: WebsitePageCompositionMode.public,
+        breakpoint: 'desktop',
+      );
+      final scales = <String, double>{
+        for (final block in composition.blocks)
+          block.id: block.geometry.contentScale,
+      };
+      expect(scales, <String, double>{
+        'logos': 1.7,
+        'logos-text': 1.25,
+        'logos-huge': 2.5,
+        'logos-none': 1,
+        'logos-bad': 1,
+        'tiles': 0.5,
+        // A ribbon keeps its text beside its photos.
+        'ribbon': 0.6,
+        'mosaic': 1.33,
+        // A collage is a composition of fixed proportions.
+        'collage': 1,
+        'text': 1.5,
+        'products': 1.5,
+      });
+    });
+
+    test('the content scale is read for the width the block is drawn at', () {
+      final composition = WebsitePageComposition.project(
+        blocks: <Map<String, dynamic>>[
+          _block(
+            id: 'logos',
+            blockType: 'brandLogos',
+            orderIndex: 0,
+            blockData: <String, dynamic>{
+              'contentScale': 1.5,
+              'responsive': <String, dynamic>{
+                'mobile': <String, dynamic>{'contentScale': 0.8},
+              },
+            },
+          ),
+        ],
+        mode: WebsitePageCompositionMode.public,
+        breakpoint: 'mobile',
+        logicalWidth: 390,
+      );
+      expect(composition.blocks.single.geometry.contentScale, 0.8);
+      final desktop = WebsitePageComposition.project(
+        blocks: <Map<String, dynamic>>[
+          _block(
+            id: 'logos',
+            blockType: 'brandLogos',
+            orderIndex: 0,
+            blockData: <String, dynamic>{
+              'contentScale': 1.5,
+              'responsive': <String, dynamic>{
+                'mobile': <String, dynamic>{'contentScale': 0.8},
+              },
+            },
+          ),
+        ],
+        mode: WebsitePageCompositionMode.public,
+        breakpoint: 'desktop',
+        logicalWidth: 1440,
+      );
+      expect(desktop.blocks.single.geometry.contentScale, 1.5);
     });
   });
 }

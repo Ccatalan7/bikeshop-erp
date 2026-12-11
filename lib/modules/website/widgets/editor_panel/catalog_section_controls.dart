@@ -73,58 +73,15 @@ class _CatalogSourceNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = websiteEditorAccent(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.inventory_2_outlined, size: 16, color: accent),
-              const SizedBox(width: 8),
-              const Text(
-                'Lo que viene del catálogo',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            text,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.7),
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-          TextButton.icon(
-            key: const ValueKey('catalog-open-inventory'),
-            onPressed: () => _openCatalogSource(context, provider),
-            style: TextButton.styleFrom(
-              foregroundColor: accent,
-              padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
-              minimumSize: const Size(0, 40),
-            ),
-            icon: const Icon(Icons.open_in_new_rounded, size: 16),
-            label: Text(
-              _catalogSourceFor(provider).label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
+    return _PanelScope(
+      icon: Icons.inventory_2_outlined,
+      title: 'Lo que viene del catálogo',
+      help: text,
+      child: _AddItemButton(
+        key: const ValueKey('catalog-open-inventory'),
+        icon: Icons.open_in_new_rounded,
+        label: _catalogSourceFor(provider).label,
+        onPressed: () => _openCatalogSource(context, provider),
       ),
     );
   }
@@ -148,28 +105,22 @@ class _CatalogSectionControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final saved = _savedCatalogPresentation(context, provider, target.ownerId);
-    final value = provider.effectiveCatalogPresentation(saved);
     final canvas = provider.catalogCanvas?.ownerId == target.ownerId
         ? provider.catalogCanvas
         : null;
     final noun = canvas?.noun ?? 'servicios';
-    void stage(WebsiteCatalogPresentation next) =>
-        provider.stageCatalogPresentation(next, saved: saved);
-
-    // A category's look (portada height, alignment and darkening, cards,
-    // filters, trail, subcategories) is the category template's, shared by
-    // every category page, unless this category has its own.
-    final templateSaved = canvas != null && canvas.collection
-        ? canvas.template ?? WebsiteCatalogPresentation.categoryTemplate()
-        : null;
-    final followsTemplate = templateSaved != null && !value.ownLook;
-    final look = followsTemplate
-        ? provider.effectiveCatalogPresentation(templateSaved)
-        : value;
-    void stageLook(WebsiteCatalogPresentation next) => followsTemplate
-        ? provider.stageCatalogPresentation(next, saved: templateSaved)
-        : stage(next);
-    final lookScope = templateSaved == null
+    // A category's look (portada height, alignment and darkening, letters,
+    // cards, filters, trail, subcategories) is the category template's,
+    // shared by every category page, unless this category has its own.
+    final page = canvas == null
+        ? WebsiteCatalogEditing(provider, saved: saved)
+        : WebsiteCatalogEditing.of(provider, canvas);
+    final value = page.value;
+    final look = page.look;
+    final stage = page.stage;
+    final stageLook = page.stageLook;
+    final texts = WebsiteCatalogPartEditing(page, target, noun: noun);
+    final lookScope = page.template == null
         ? null
         : _CategoryLookScope(
             categoryName: canvas!.rootLabel,
@@ -192,11 +143,12 @@ class _CatalogSectionControls extends StatelessWidget {
               value,
               canvas!,
               stage,
+              texts: texts,
               look: look,
               stageLook: stageLook,
               lookScope: lookScope!,
             )
-          : _hero(context, value, canvas, stage),
+          : _hero(context, value, canvas, stage, texts),
       WebsiteCatalogSection.plans => _plans(context, value, canvas, stage),
       WebsiteCatalogSection.list => priceList
           ? _list(context, canvas)
@@ -205,10 +157,12 @@ class _CatalogSectionControls extends StatelessWidget {
               look,
               canvas,
               stageLook,
+              part: texts,
               lookScope: lookScope,
             ),
-      WebsiteCatalogSection.closing => _closing(context, value, stage),
-      WebsiteCatalogSection.guide => _guide(context, value, canvas, stage),
+      WebsiteCatalogSection.closing => _closing(context, value, stage, texts),
+      WebsiteCatalogSection.guide =>
+        _guide(context, value, canvas, stage, texts),
       WebsiteCatalogSection.landings =>
         _landings(context, value, canvas, stage),
       WebsiteCatalogSection.page => _page(
@@ -222,68 +176,13 @@ class _CatalogSectionControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showHeader) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 16, 10),
-            child: Row(
-              children: [
-                Tooltip(
-                  message: 'Volver a las secciones',
-                  child: InkWell(
-                    key: const ValueKey('catalog-section-back'),
-                    onTap: () => provider.selectBlock(null),
-                    borderRadius: BorderRadius.circular(6),
-                    child: ConstrainedBox(
-                      constraints:
-                          const BoxConstraints(minHeight: 40, minWidth: 40),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.arrow_back_rounded,
-                              size: 16,
-                              color: Colors.white60,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              canvas?.rootLabel ?? 'Servicios',
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: Colors.white38,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    target.labelFor(noun: noun),
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        if (showHeader)
+          _PanelCrumbs(
+            parent: canvas?.rootLabel ?? 'Servicios',
+            title: target.labelFor(noun: noun),
+            backKey: const ValueKey('catalog-section-back'),
+            onBack: () => provider.selectBlock(null),
           ),
-          const Divider(height: 1, color: Colors.white12),
-        ],
         Expanded(
           child: ListView(
             key: PageStorageKey<String>(
@@ -302,39 +201,18 @@ class _CatalogSectionControls extends StatelessWidget {
     WebsiteCatalogPresentation value,
     WebsiteCatalogCanvasContext? canvas,
     ValueChanged<WebsiteCatalogPresentation> stage,
+    WebsitePartEditing texts,
   ) {
     return [
       _CollapsibleSection(
         title: 'Textos',
         icon: Icons.short_text_rounded,
-        children: [
-          const _CatalogHelp(
-            'También se escriben directo en la página: toca el texto.',
-          ),
-          _EditorTextField(
-            key: const ValueKey('catalog-hero-eyebrow'),
-            label: 'Etiqueta sobre el título',
-            value: value.heroEyebrow,
-            hint: 'Opcional, en mayúsculas',
-            onChanged: (text) => stage(value.copyWith(heroEyebrow: text)),
-          ),
-          const SizedBox(height: 12),
-          _EditorTextField(
-            key: const ValueKey('catalog-hero-title'),
-            label: 'Título',
-            value: value.heroTitle,
-            hint: canvas?.rootLabel ?? 'Servicios',
-            onChanged: (text) => stage(value.copyWith(heroTitle: text)),
-          ),
-          const SizedBox(height: 12),
-          _EditorTextField(
-            key: const ValueKey('catalog-hero-intro'),
-            label: 'Texto bajo el título',
-            value: value.heroDescription,
-            maxLines: 4,
-            onChanged: (text) => stage(value.copyWith(heroDescription: text)),
-          ),
-        ],
+        children: _heroTexts(
+          value,
+          stage,
+          texts,
+          title: canvas?.rootLabel ?? 'Servicios',
+        ),
       ),
       _CollapsibleSection(
         title: 'Botón',
@@ -380,16 +258,9 @@ class _CatalogSectionControls extends StatelessWidget {
             onChanged: (url) => stage(value.copyWith(heroImageUrl: url.trim())),
           ),
           if (value.heroImageUrl.isNotEmpty) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => stage(value.copyWith(heroImageUrl: '')),
-                icon: const Icon(Icons.close_rounded, size: 16),
-                label: const Text('Quitar la foto'),
-              ),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             _CatalogOverlaySlider(
+              identity: (provider, target.selectionId, 'overlay'),
               value: value.heroOverlay,
               onChanged: (overlay) =>
                   stage(value.copyWith(heroOverlay: overlay)),
@@ -423,8 +294,61 @@ class _CatalogSectionControls extends StatelessWidget {
           ),
         ],
       ),
+      _CollapsibleSection(
+        title: 'Medidas',
+        icon: Icons.straighten_rounded,
+        children: [_PartMeasures(part: texts)],
+      ),
     ];
   }
+
+  /// The texts of a portada, each with its letters; [title] and [intro] are
+  /// what it shows where it has none of its own.
+  List<Widget> _heroTexts(
+    WebsiteCatalogPresentation value,
+    ValueChanged<WebsiteCatalogPresentation> stage,
+    WebsitePartEditing texts, {
+    required String title,
+    String? intro,
+  }) =>
+      [
+        _PartTextField(
+          texts: texts,
+          text: WebsitePartText.heroEyebrow,
+          field: _EditorTextField(
+            key: const ValueKey('catalog-hero-eyebrow'),
+            label: 'Etiqueta sobre el título',
+            value: value.heroEyebrow,
+            hint: 'Opcional, en mayúsculas',
+            onChanged: (text) => stage(value.copyWith(heroEyebrow: text)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _PartTextField(
+          texts: texts,
+          text: WebsitePartText.heroTitle,
+          field: _EditorTextField(
+            key: const ValueKey('catalog-hero-title'),
+            label: 'Título',
+            value: value.heroTitle,
+            hint: title,
+            onChanged: (text) => stage(value.copyWith(heroTitle: text)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _PartTextField(
+          texts: texts,
+          text: WebsitePartText.heroDescription,
+          field: _EditorTextField(
+            key: const ValueKey('catalog-hero-intro'),
+            label: 'Texto bajo el título',
+            value: value.heroDescription,
+            hint: intro,
+            maxLines: 4,
+            onChanged: (text) => stage(value.copyWith(heroDescription: text)),
+          ),
+        ),
+      ];
 
   /// A category's portada: its own texts and photo over the category's name,
   /// description and photo, which stay the category's; its look is the
@@ -434,6 +358,7 @@ class _CatalogSectionControls extends StatelessWidget {
     WebsiteCatalogPresentation value,
     WebsiteCatalogCanvasContext canvas,
     ValueChanged<WebsiteCatalogPresentation> stage, {
+    required WebsitePartEditing texts,
     required WebsiteCatalogPresentation look,
     required ValueChanged<WebsiteCatalogPresentation> stageLook,
     required Widget lookScope,
@@ -442,36 +367,13 @@ class _CatalogSectionControls extends StatelessWidget {
       _CollapsibleSection(
         title: 'Textos',
         icon: Icons.short_text_rounded,
-        children: [
-          const _CatalogHelp(
-            'También se escriben directo en la página: toca el texto. Vacíos, '
-            'la portada muestra el nombre y la descripción de la categoría.',
-          ),
-          _EditorTextField(
-            key: const ValueKey('catalog-hero-eyebrow'),
-            label: 'Etiqueta sobre el título',
-            value: value.heroEyebrow,
-            hint: 'Opcional, en mayúsculas',
-            onChanged: (text) => stage(value.copyWith(heroEyebrow: text)),
-          ),
-          const SizedBox(height: 12),
-          _EditorTextField(
-            key: const ValueKey('catalog-hero-title'),
-            label: 'Título',
-            value: value.heroTitle,
-            hint: canvas.rootLabel,
-            onChanged: (text) => stage(value.copyWith(heroTitle: text)),
-          ),
-          const SizedBox(height: 12),
-          _EditorTextField(
-            key: const ValueKey('catalog-hero-intro'),
-            label: 'Texto bajo el título',
-            value: value.heroDescription,
-            hint: 'Vacío usa la descripción de la categoría',
-            maxLines: 4,
-            onChanged: (text) => stage(value.copyWith(heroDescription: text)),
-          ),
-        ],
+        children: _heroTexts(
+          value,
+          stage,
+          texts,
+          title: canvas.rootLabel,
+          intro: 'La descripción de la categoría',
+        ),
       ),
       _CollapsibleSection(
         title: 'Foto',
@@ -481,16 +383,7 @@ class _CatalogSectionControls extends StatelessWidget {
             currentUrl: value.heroImageUrl.isEmpty ? null : value.heroImageUrl,
             onChanged: (url) => stage(value.copyWith(heroImageUrl: url.trim())),
           ),
-          if (value.heroImageUrl.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => stage(value.copyWith(heroImageUrl: '')),
-                icon: const Icon(Icons.close_rounded, size: 16),
-                label: const Text('Quitar la foto'),
-              ),
-            )
-          else
+          if (value.heroImageUrl.isEmpty)
             const _CatalogHelp(
               'Sin foto propia, usa la de la categoría; sin ninguna, el color '
               'de la marca.',
@@ -504,6 +397,7 @@ class _CatalogSectionControls extends StatelessWidget {
           lookScope,
           const SizedBox(height: 14),
           _CatalogOverlaySlider(
+            identity: (provider, target.selectionId, 'overlay'),
             value: look.heroOverlay,
             onChanged: (overlay) =>
                 stageLook(look.copyWith(heroOverlay: overlay)),
@@ -516,8 +410,20 @@ class _CatalogSectionControls extends StatelessWidget {
               for (final size in WebsiteCatalogHeroSize.values)
                 VbSegmentedOption(value: size, label: size.label),
             ],
-            onChanged: (size) => stageLook(look.copyWith(heroSize: size)),
+            // (One of them takes the place of a height of its own.)
+            onChanged: (size) => stageLook(
+              look.copyWith(
+                heroSize: size,
+                sizes: websitePartSizesWith(
+                  look.sizes,
+                  websiteCategoryHeroHeight,
+                  null,
+                ),
+              ),
+            ),
           ),
+          const SizedBox(height: 10),
+          _PartMeasures(part: texts),
           const SizedBox(height: 12),
           VbSegmented<WebsiteCatalogHeroAlignment>(
             groupLabel: 'Alineación de la portada',
@@ -558,6 +464,7 @@ class _CatalogSectionControls extends StatelessWidget {
     WebsiteCatalogPresentation value,
     WebsiteCatalogCanvasContext? canvas,
     ValueChanged<WebsiteCatalogPresentation> stage, {
+    required WebsitePartEditing part,
     Widget? lookScope,
   }) {
     final noun = canvas?.noun ?? 'productos';
@@ -587,6 +494,7 @@ class _CatalogSectionControls extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _CatalogHelp(value.gridDensity.description),
+          _PartMeasures(part: part),
         ],
       ),
       _CollapsibleSection(
@@ -804,17 +712,13 @@ class _CatalogSectionControls extends StatelessWidget {
           ),
         ],
         if (available.isNotEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('catalog-plan-tab-add'),
-              onPressed: () => write([
-                ...tabs,
-                CatalogPlanTab(categoryId: available.first.id),
-              ]),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Agregar una pestaña'),
-            ),
+          _AddItemButton(
+            key: const ValueKey('catalog-plan-tab-add'),
+            label: 'Agregar una pestaña',
+            onPressed: () => write([
+              ...tabs,
+              CatalogPlanTab(categoryId: available.first.id),
+            ]),
           ),
         const SizedBox(height: 8),
         const _CatalogHelp(
@@ -858,6 +762,7 @@ class _CatalogSectionControls extends StatelessWidget {
     WebsiteCatalogPresentation value,
     WebsiteCatalogCanvasContext? canvas,
     ValueChanged<WebsiteCatalogPresentation> stage,
+    WebsitePartEditing texts,
   ) {
     final subject = (canvas?.rootLabel ?? 'esta categoría').toLowerCase();
     return [
@@ -873,6 +778,13 @@ class _CatalogSectionControls extends StatelessWidget {
         (guide) => stage(value.copyWith(guide: guide)),
         keyPrefix: 'catalog-guide',
         subject: subject,
+        texts: texts,
+      ),
+      _CollapsibleSection(
+        title: 'Medidas',
+        icon: Icons.straighten_rounded,
+        initiallyExpanded: false,
+        children: [_PartMeasures(part: texts)],
       ),
     ];
   }
@@ -885,7 +797,17 @@ class _CatalogSectionControls extends StatelessWidget {
     ValueChanged<WebsiteCatalogGuide> onChanged, {
     required String keyPrefix,
     required String subject,
+
+    /// The category's, whose title takes its own letters.
+    WebsitePartEditing? texts,
   }) {
+    final title = _EditorTextField(
+      key: ValueKey('$keyPrefix-title'),
+      label: 'Título',
+      value: guide.title,
+      hint: 'Cómo elegir $subject',
+      onChanged: (text) => onChanged(guide.copyWith(title: text)),
+    );
     final questions = guide.questions;
     void setQuestions(List<WebsiteCatalogQuestion> next) =>
         onChanged(guide.copyWith(questions: next));
@@ -898,13 +820,14 @@ class _CatalogSectionControls extends StatelessWidget {
         title: 'Texto',
         icon: Icons.short_text_rounded,
         children: [
-          _EditorTextField(
-            key: ValueKey('$keyPrefix-title'),
-            label: 'Título',
-            value: guide.title,
-            hint: 'Cómo elegir $subject',
-            onChanged: (text) => onChanged(guide.copyWith(title: text)),
-          ),
+          if (texts == null)
+            title
+          else
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.guideTitle,
+              field: title,
+            ),
           const SizedBox(height: 12),
           _EditorTextField(
             key: ValueKey('$keyPrefix-text'),
@@ -977,17 +900,13 @@ class _CatalogSectionControls extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: ValueKey('$keyPrefix-add-question'),
-              onPressed: () => setQuestions([
-                ...questions,
-                const WebsiteCatalogQuestion(question: '', answer: ''),
-              ]),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Agregar una pregunta'),
-            ),
+          _AddItemButton(
+            key: ValueKey('$keyPrefix-add-question'),
+            label: 'Agregar una pregunta',
+            onPressed: () => setQuestions([
+              ...questions,
+              const WebsiteCatalogQuestion(question: '', answer: ''),
+            ]),
           ),
           const _CatalogHelp(
             'Se abren de a una. Una pregunta sin su respuesta no se muestra.',
@@ -1181,7 +1100,13 @@ class _CatalogSectionControls extends StatelessWidget {
               onChanged: (text) =>
                   setLanding(index, landing.copyWith(slug: text)),
             ),
-            _CatalogHelp('$categoryPath/${landing.slug}'),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '$categoryPath/${landing.slug}',
+                style: _PanelLook.label(context),
+              ),
+            ),
             const SizedBox(height: 12),
             _EditorTextField(
               key: ValueKey('catalog-landing-$index-title'),
@@ -1300,6 +1225,7 @@ class _CatalogSectionControls extends StatelessWidget {
     BuildContext context,
     WebsiteCatalogPresentation value,
     ValueChanged<WebsiteCatalogPresentation> stage,
+    WebsitePartEditing texts,
   ) {
     return [
       _CollapsibleSection(
@@ -1311,19 +1237,27 @@ class _CatalogSectionControls extends StatelessWidget {
               'Vacío, la página termina en la lista. Escribe un título para '
               'cerrar con una invitación.',
             ),
-          _EditorTextField(
-            key: const ValueKey('catalog-closing-title'),
-            label: 'Título',
-            value: value.closingTitle,
-            onChanged: (text) => stage(value.copyWith(closingTitle: text)),
+          _PartTextField(
+            texts: texts,
+            text: WebsitePartText.closingTitle,
+            field: _EditorTextField(
+              key: const ValueKey('catalog-closing-title'),
+              label: 'Título',
+              value: value.closingTitle,
+              onChanged: (text) => stage(value.copyWith(closingTitle: text)),
+            ),
           ),
           const SizedBox(height: 12),
-          _EditorTextField(
-            key: const ValueKey('catalog-closing-text'),
-            label: 'Texto',
-            value: value.closingText,
-            maxLines: 3,
-            onChanged: (text) => stage(value.copyWith(closingText: text)),
+          _PartTextField(
+            texts: texts,
+            text: WebsitePartText.closingText,
+            field: _EditorTextField(
+              key: const ValueKey('catalog-closing-text'),
+              label: 'Texto',
+              value: value.closingText,
+              maxLines: 3,
+              onChanged: (text) => stage(value.copyWith(closingText: text)),
+            ),
           ),
         ],
       ),
@@ -1341,6 +1275,11 @@ class _CatalogSectionControls extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      _CollapsibleSection(
+        title: 'Medidas',
+        icon: Icons.straighten_rounded,
+        children: [_PartMeasures(part: texts)],
       ),
     ];
   }
@@ -1425,9 +1364,10 @@ class _CatalogSectionControls extends StatelessWidget {
             onChanged: (allow) => stage(value.copyWith(allowIndexing: allow)),
           ),
           const SizedBox(height: 12),
-          Text(
-            'Imagen al compartir',
-            style: Theme.of(context).textTheme.labelMedium,
+          const _FieldNote(
+            help: 'Sin una propia, al compartir el enlace va la de la '
+                'portada o la del sitio.',
+            child: _EditorFieldLabel(label: 'Imagen al compartir'),
           ),
           const SizedBox(height: 6),
           _ImagePicker(
@@ -1436,20 +1376,6 @@ class _CatalogSectionControls extends StatelessWidget {
             onChanged: (url) =>
                 stage(value.copyWith(socialImageUrl: url.trim())),
           ),
-          if (value.socialImageUrl.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => stage(value.copyWith(socialImageUrl: '')),
-                icon: const Icon(Icons.close_rounded, size: 16),
-                label: const Text('Quitar la imagen'),
-              ),
-            )
-          else
-            const _CatalogHelp(
-              'Sin imagen propia, al compartir el enlace se usa la de la '
-              'portada o la del sitio.',
-            ),
         ],
       ),
       if (collection) ...[
@@ -1482,16 +1408,6 @@ class _CatalogSectionControls extends StatelessWidget {
               onChanged: (url) =>
                   stage(value.copyWith(megaMenuImageUrl: url.trim())),
             ),
-            if (value.megaMenuImageUrl.isNotEmpty) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => stage(value.copyWith(megaMenuImageUrl: '')),
-                  icon: const Icon(Icons.close_rounded, size: 16),
-                  label: const Text('Quitar la foto'),
-                ),
-              ),
-            ],
           ],
         ),
         _CollapsibleSection(
@@ -1640,66 +1556,20 @@ class _CategoryLookScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = websiteEditorAccent(context);
-    return Container(
+    return _PanelScope(
       key: const ValueKey('catalog-look-scope'),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      decoration: BoxDecoration(
-        color: ownLook
-            ? Colors.white.withValues(alpha: 0.05)
-            : accent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: ownLook
-              ? Colors.white.withValues(alpha: 0.14)
-              : accent.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                ownLook ? Icons.brush_outlined : Icons.copy_all_rounded,
-                size: 16,
-                color: ownLook ? Colors.white70 : accent,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            ownLook
-                ? 'Sólo esta categoría se ve así. Las demás siguen la '
-                    'plantilla.'
-                : 'La portada, las tarjetas y los filtros se ven igual en '
-                    'todas las categorías: lo que cambies aquí cambia en '
-                    'todas.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.7),
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 4),
-          _EditorToggle(
-            key: const ValueKey('catalog-own-look'),
-            label: 'Diseño propio para $categoryName',
-            value: ownLook,
-            onChanged: onOwnLookChanged,
-          ),
-        ],
+      icon: ownLook ? Icons.brush_outlined : Icons.copy_all_rounded,
+      title: _title,
+      marked: !ownLook,
+      help: ownLook
+          ? 'Sólo esta categoría se ve así. Las demás siguen la plantilla.'
+          : 'La portada, las tarjetas y los filtros son los mismos en todas '
+              'las categorías.',
+      child: _EditorToggle(
+        key: const ValueKey('catalog-own-look'),
+        label: 'Diseño propio para $categoryName',
+        value: ownLook,
+        onChanged: onOwnLookChanged,
       ),
     );
   }
@@ -1906,44 +1776,49 @@ class _CatalogActionField extends StatelessWidget {
   }
 }
 
-class _CatalogOverlaySlider extends StatefulWidget {
-  const _CatalogOverlaySlider({required this.value, required this.onChanged});
+/// How much the photo of a cover is darkened. Its page follows the drag:
+/// what is staged is the draft, and a drag left half way is what it was.
+class _CatalogOverlaySlider extends StatelessWidget {
+  const _CatalogOverlaySlider({
+    required this.identity,
+    required this.value,
+    required this.onChanged,
+  });
 
+  /// Whose cover it is.
+  final Object identity;
   final double value;
   final ValueChanged<double> onChanged;
 
   @override
-  State<_CatalogOverlaySlider> createState() => _CatalogOverlaySliderState();
-}
-
-class _CatalogOverlaySliderState extends State<_CatalogOverlaySlider> {
-  double? _dragging;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = _dragging ?? widget.value;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Oscurecer la foto · ${(shown * 100).round()} %',
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
-        ),
-        Slider(
-          value: shown.clamp(0.0, 0.85),
-          max: 0.85,
-          divisions: 17,
-          activeColor: websiteEditorAccent(context),
-          label: '${(shown * 100).round()} %',
-          onChanged: (next) => setState(() => _dragging = next),
-          onChangeEnd: (next) {
-            setState(() => _dragging = null);
-            widget.onChanged(next);
+  Widget build(BuildContext context) => _NumberSlider(
+        binding: WebsiteAsyncFieldBinding(
+          identity: identity,
+          capture: () => null,
+          commit: (_, __) => WebsiteInlineMutationResult.rejected,
+          beginContinuous: (_) => _CatalogOverlayArm(value),
+          updateContinuous: (_, __, write) => write(),
+          finishContinuous: (_) => WebsiteInlineMutationResult.unchanged,
+          cancelContinuous: (arm) {
+            onChanged((arm as _CatalogOverlayArm).before);
+            return WebsiteInlineMutationResult.committed;
           },
         ),
-      ],
-    );
-  }
+        label: 'Oscurecer la foto',
+        value: value,
+        min: 0,
+        max: 0.85,
+        step: 0.05,
+        factor: 100,
+        figure: (value) => '${(value * 100).round()} %',
+        onChanged: onChanged,
+      );
+}
+
+final class _CatalogOverlayArm implements WebsiteContinuousFieldArm {
+  const _CatalogOverlayArm(this.before);
+
+  final double before;
 }
 
 /// The rows the plans are compared by (2026-11-18): each row a line of the
@@ -2028,17 +1903,13 @@ class _CatalogPlanRowsEditorState extends State<_CatalogPlanRowsEditor> {
               setState(() => _open = null);
             },
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const ValueKey('catalog-plan-row-add'),
-            onPressed: () {
-              setRows([...rows, CatalogPlanRow(label: '')]);
-              setState(() => _open = rows.length);
-            },
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Agregar una fila'),
-          ),
+        _AddItemButton(
+          key: const ValueKey('catalog-plan-row-add'),
+          label: 'Agregar una fila',
+          onPressed: () {
+            setRows([...rows, CatalogPlanRow(label: '')]);
+            setState(() => _open = rows.length);
+          },
         ),
         if (rows.isNotEmpty)
           for (final (index, titles) in unplaced)
@@ -2060,6 +1931,7 @@ class _CatalogPlanRowsEditorState extends State<_CatalogPlanRowsEditor> {
     required VoidCallback? onMoveUp,
     required VoidCallback onRemove,
   }) {
+    final colors = Theme.of(context).colorScheme;
     final accent = websiteEditorAccent(context);
     final open = _open == index;
     final answered = [
@@ -2067,95 +1939,66 @@ class _CatalogPlanRowsEditorState extends State<_CatalogPlanRowsEditor> {
         if (row.picksOf(plan.item.id).isNotEmpty) planName(each),
     ];
     final title = row.label.isEmpty ? 'Fila ${index + 1}' : row.label;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: open ? 0.06 : 0.03),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: open
-              ? accent.withValues(alpha: 0.45)
-              : Colors.white.withValues(alpha: 0.1),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          _PanelRow(
             key: ValueKey('catalog-plan-row-$index'),
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => setState(() => _open = open ? null : index),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            answered.isEmpty
-                                ? 'Ningún plan todavía'
-                                : answered.join(', '),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.55),
-                              fontSize: 12,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      open
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 20,
-                      color: Colors.white.withValues(alpha: 0.6),
-                    ),
-                  ],
-                ),
-              ),
+            title: title,
+            detail:
+                answered.isEmpty ? 'Ningún plan todavía' : answered.join(', '),
+            selected: open,
+            mark: Icon(
+              open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+              color: colors.onSurfaceVariant,
             ),
+            actions: [
+              if (open) ...[
+                _PanelRowAction(
+                  key: ValueKey('catalog-plan-row-up-$index'),
+                  icon: Icons.arrow_upward_rounded,
+                  tooltip: 'Subir la fila',
+                  onPressed: onMoveUp,
+                ),
+                _PanelRowAction(
+                  key: ValueKey('catalog-plan-row-remove-$index'),
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Quitar la fila',
+                  onPressed: onRemove,
+                ),
+              ],
+            ],
+            onTap: () => setState(() => _open = open ? null : index),
           ),
           if (open)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _EditorTextField(
-                    key: ValueKey('catalog-plan-row-label-$index'),
-                    label: 'Nombre de la fila',
-                    value: row.label,
-                    hint: 'Mantención de transmisión',
-                    onChanged: (text) => onChanged(row.copyWith(label: text)),
+                  _FieldNote(
+                    help: 'Sale junto a la ✕ en los planes que no la '
+                        'incluyen.',
+                    child: _EditorTextField(
+                      key: ValueKey('catalog-plan-row-label-$index'),
+                      label: 'Nombre de la fila',
+                      value: row.label,
+                      hint: 'Mantención de transmisión',
+                      onChanged: (text) => onChanged(row.copyWith(label: text)),
+                    ),
                   ),
-                  const _CatalogHelp(
-                    'Sale junto a la ✕ en los planes que no la incluyen.',
-                  ),
+                  const SizedBox(height: 8),
                   for (final (each, plan) in widget.plans.indexed)
                     if (plan.includes.isNotEmpty) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 4, bottom: 2),
                         child: Text(
                           planName(each),
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.7),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: _PanelLook.label(context)
+                              .copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                       for (final include in plan.includes)
@@ -2172,26 +2015,6 @@ class _CatalogPlanRowsEditorState extends State<_CatalogPlanRowsEditor> {
                           ),
                         ),
                     ],
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        key: ValueKey('catalog-plan-row-up-$index'),
-                        tooltip: 'Subir la fila',
-                        onPressed: onMoveUp,
-                        icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                      ),
-                      IconButton(
-                        key: ValueKey('catalog-plan-row-remove-$index'),
-                        tooltip: 'Quitar la fila',
-                        onPressed: onRemove,
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -2226,17 +2049,21 @@ class _CatalogPlanRowsEditorState extends State<_CatalogPlanRowsEditor> {
                       ? Icons.check_box_rounded
                       : Icons.check_box_outline_blank_rounded,
                   size: 18,
-                  color: picked ? accent : Colors.white.withValues(alpha: 0.45),
+                  color: picked
+                      ? accent
+                      : Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: .7),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     text,
-                    style: TextStyle(
-                      color: Colors.white.withValues(
-                        alpha: picked ? 0.92 : 0.7,
-                      ),
-                      fontSize: 12.5,
+                    style: _PanelLook.value(context).copyWith(
+                      color: picked
+                          ? null
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                       height: 1.4,
                     ),
                   ),
@@ -2274,8 +2101,8 @@ class _CatalogHelp extends StatelessWidget {
               text,
               style: TextStyle(
                 color: warning
-                    ? Color.lerp(warningTone, Colors.white, 0.45)
-                    : Colors.white.withValues(alpha: 0.55),
+                    ? warningTone
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 11.5,
                 height: 1.4,
               ),

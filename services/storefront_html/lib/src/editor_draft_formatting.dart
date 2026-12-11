@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 
 import 'storefront_fonts.dart';
+import 'website_blocks_view.dart' show largeTextSize;
 
 /// [textFormattingCss] for the editor's page: a text being written is
 /// drawn with its formatting the moment the toolbar changes it, exactly as
@@ -34,6 +35,7 @@ var vbFmt = (function () {
       for (final face in storefrontFontFaces)
         if (storefrontFontDrawsRegularOnly(face.family)) face.family.toLowerCase(),
     ])};
+  var LARGE = $largeTextSize;
 $_formatter
 })();
 ''';
@@ -78,25 +80,39 @@ const _formatter = r'''
     var family = String(f.fontFamily === null || f.fontFamily === undefined ? '' : f.fontFamily).trim();
     var safe = family.length > 0 && !/[";{}<>\\]/.test(family);
     var drawn = safe ? family : baseFamily;
-    var align = { center: 'center', end: 'right', right: 'right', justify: 'justify' }[f.textAlign] || null;
+    var align = { left: 'left', center: 'center', end: 'right', right: 'right', justify: 'justify' }[f.textAlign] || null;
     var out = [];
+    if (finite(f.boxWidth) && f.boxWidth > 0) {
+      var box = px(Math.max(60, Math.min(2400, f.boxWidth)));
+      out.push('width:min(' + (p.k ? 'calc(' + box + ' * var(--ct,1))' : box) + ',100%)');
+      out.push('max-width:none');
+      out.push('flex:0 1 auto');
+      out.push('margin-inline:' + (align === 'center' ? 'auto' : align === 'right' ? 'auto 0'
+        : align ? '0' : 'var(--bx,0)'));
+    }
     if (align) out.push('text-align:' + align);
     if (style) out.push('font-family:' + baseFallback);
     if (authoredWeight !== null || baseWeight !== 400 || safe || style) {
       if (regularOnly(drawn)) {
         out.push('font-weight:400');
         if (effective >= 600) out.push('-webkit-text-stroke:.032em currentColor');
-        else if (style) out.push('-webkit-text-stroke:0');
+        else if (style || authoredWeight !== null) out.push('-webkit-text-stroke:0');
       } else {
         out.push('font-weight:' + effective);
       }
     }
     if (f.italic === true) out.push('font-style:italic');
     if (f.underline === true) out.push('text-decoration:underline');
-    if (sized) out.push('font-size:' + px(size));
-    else if (style) out.push('font-size:var(' + style.v + ')');
+    if (sized) {
+      var sizeCss = p.k ? 'calc(' + px(size) + ' * var(--ct,1))' : px(size);
+      out.push('font-size:' + (size > LARGE ? 'min(' + sizeCss + ',12vw)' : sizeCss));
+    }
+    else if (style) out.push('font-size:' + (p.k ? 'calc(var(' + style.v + ') * var(--ct,1))' : 'var(' + style.v + ')'));
     if (style && !sized) {
-      out.push(height === null ? 'line-height:var(' + style.v + '-lh)' : 'line-height:' + num(height));
+      out.push(height === null && !p.k ? 'line-height:var(' + style.v + '-lh)'
+        : 'line-height:' + num(height === null ? style.lh : height));
+    } else if (sized && (p.k || size > LARGE)) {
+      out.push('line-height:' + num(height !== null ? height : (style ? style.lh : p.h)));
     } else if (sized || height !== null) {
       out.push(p.r && !sized ? 'line-height:' + num(height)
         : 'line-height:' + Math.round((sized ? size : p.s) *

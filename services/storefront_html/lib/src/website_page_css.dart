@@ -70,14 +70,16 @@ ${websiteTextStyleVars(theme)}
    content (a widget that expands takes the whole width), the theme's side
    padding unless full-bleed, and the space after it. */
 .blocks{display:flex;flex-direction:column;align-items:center}
-.blk{max-width:100%;width:fit-content;padding-inline:var(--w-cp);margin-bottom:var(--gap,0px)}
+.blk{max-width:100%;width:fit-content;padding-inline:var(--w-cp);margin-bottom:var(--gap,0px);scroll-margin-top:var(--top-h,56px)}
 .blk.fill{width:100%;container-type:inline-size}
 .blk.bleed{padding-inline:0}
 /* A carousel as tall as its composition: its saved height at the design
-   width of the viewport on screen, proportionally less under it. */
-.blk.car-fit{height:min(calc(var(--chh) * 1px),calc(var(--chh) * 100vw / var(--chd)))}
-@media (max-width:899.98px){.blk.car-fit{height:min(calc(var(--chh) * 1px),calc(var(--chh) * 100vw / var(--cht)))}}
-@media (max-width:599.98px){.blk.car-fit{height:min(calc(var(--chh) * 1px),calc(var(--chh) * 100vw / var(--chm)))}}
+   width of the viewport on screen (`--chw`), proportionally less under it,
+   and never taller than its slides are designed (`--chx`, where they say
+   it): their layers could not fill a taller one. */
+.blk.car-fit{--chw:var(--chd);--chx:var(--cxd,99999);height:min(calc(var(--chh) * 1px),calc(var(--chx) * 1px),calc(var(--chh) * 100vw / var(--chw)),calc(var(--chx) * 100vw / var(--chw)))}
+@media (max-width:899.98px){.blk.car-fit{--chw:var(--cht);--chx:var(--cxt,99999)}}
+@media (max-width:599.98px){.blk.car-fit{--chw:var(--chm);--chx:var(--cxm,99999)}}
 .blk.minh{display:flex;flex-direction:column}.blk.minh>*{flex:1 0 auto}
 $blockSurfaceCss
 /* Hero (website_hero_block_content.dart). Oswald bold is the 400 outline
@@ -88,6 +90,14 @@ $blockSurfaceCss
 .hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero-ov{position:absolute;inset:0;pointer-events:none}
 .hero-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;${surfacePadding(0, 24, 0, 24)};text-align:center}
+/* The size of its words (`--cs`, `WebsiteBlockContentScale`), which goes
+   with the block's height; on a phone, half of what it grows. */
+.hero-in,.vb-in{zoom:var(--cs,1)}
+/* A text at a side of its own (its letters, in the editor) takes the width
+   of the column it is in: as narrow as its words it would not move. */
+:is(.hero-in,.car-col,.ab-tx,.ft-card)>[style*="text-align:"]{align-self:stretch}
+.car-col:has(>[style*="text-align:"]),.ab-blk .ab-tx:has(>[style*="text-align:"]){width:100%}
+.prod-ht:has(>[style*="text-align:"]){flex:1 1 auto}
 .hero-in[data-align=start]{align-items:flex-start;text-align:left}
 .hero-in[data-align=end]{align-items:flex-end;text-align:right}
 ${_heroPositionCss()}
@@ -106,10 +116,12 @@ ${_heroPositionCss()}
 .w-btn.sz-s{--w-btn-h:32px;--w-btn-px:14px}
 .w-btn.sz-m{--w-btn-h:40px;--w-btn-px:20px}
 .w-btn.sz-l{--w-btn-h:48px;--w-btn-px:28px}
-.w-btn.on-dark{color:#fff}
-.w-btn.on-dark.outline{border-color:#fff}
+/* Its own colors, where the operator chose them (`WebsiteButtonLook`):
+   `--bk` what it is filled with, `--bt` its letters and its edge. */
+.w-btn.on-dark{color:var(--bt,#fff)}
+.w-btn.on-dark.outline{border-color:var(--bt,#fff)}
 .w-btn.on-dark.outline:hover,.w-btn.on-dark.text:hover{background:rgb(255 255 255 / .08)}
-.w-btn.on-dark.filled{background:var(--w-accent);border-color:var(--w-accent)}
+.w-btn.on-dark.filled{background:var(--bk,var(--w-accent));border-color:var(--bk,var(--w-accent))}
 .w-btn.plain{border-color:var(--w-ovar);color:var(--w-prim);letter-spacing:0}
 
 /* Text (WebsiteTextBlockContent): the theme's styles for each preset, with
@@ -137,14 +149,14 @@ ${_heroPositionCss()}
 .w-btn.b-blk{display:flex;width:fit-content;max-width:100%;margin-inline:auto;box-sizing:border-box;font-size:${_n(body)}px;line-height:${_lh(body, 20 / 14)};letter-spacing:.1px;white-space:normal;text-align:center;transition:background-color .2s,box-shadow .2s,transform .14s cubic-bezier(.215,.61,.355,1)}
 /* ElevatedButton: elevation 1 at rest and 3 under the pointer, measured
    against Flutter's shadow. */
-.w-btn.b-blk.filled{background:var(--w-accent);border-color:var(--w-accent);color:var(--w-onacc);box-shadow:0 .7px 1px rgb(0 0 0 / .18),0 0 1px rgb(0 0 0 / .04)}
+.w-btn.b-blk.filled{background:var(--bk,var(--w-accent));border-color:var(--bk,var(--w-accent));color:var(--bt,var(--w-onacc));box-shadow:0 .7px 1px rgb(0 0 0 / .18),0 0 1px rgb(0 0 0 / .04)}
 .w-btn.b-blk.filled:hover{box-shadow:0 2px 3px rgb(0 0 0 / .18),0 1px 5px rgb(0 0 0 / .08)}
 /* Its label reads on the white page: the primary color, not the accent
    (the store's orange gave 2.9:1). */
-.w-btn.b-blk.outline{border-color:var(--w-prim);color:var(--w-prim)}
-.w-btn.b-blk.text{color:var(--w-prim)}
-.w-btn.b-blk.filled:hover{background:color-mix(in srgb,#fff 8%,var(--w-accent))}
-.w-btn.b-blk.outline:hover,.w-btn.b-blk.text:hover{background:color-mix(in srgb,var(--w-prim) 8%,transparent)}
+.w-btn.b-blk.outline{border-color:var(--bt,var(--w-prim));color:var(--bt,var(--w-prim))}
+.w-btn.b-blk.text{color:var(--bt,var(--w-prim))}
+.w-btn.b-blk.filled:hover{background:color-mix(in srgb,#fff 8%,var(--bk,var(--w-accent)))}
+.w-btn.b-blk.outline:hover,.w-btn.b-blk.text:hover{background:color-mix(in srgb,var(--bt,var(--w-prim)) 8%,transparent)}
 .w-btn.b-blk:hover{transform:scale(1.03)}
 .w-btn.b-blk:active{transform:scale(.98)}
 
@@ -156,10 +168,10 @@ ${_heroPositionCss()}
 .contact-blk{${surfacePadding(64, 24, 64, 24)}}
 /* 16 on a phone: a canvas under 640, which is the block less its padding. */
 @container (max-width:${_n(640 - 2 * theme.containerPadding - 0.02)}px){.contact-blk{${surfacePaddingInline(16)}}}
-.contact-in{max-width:1100px;margin:0 auto;container-type:inline-size}
-.contact-t{margin:0;text-align:center;font:400 26px/${_lh(26, 1.12)} var(--head);color:var(--w-on);-webkit-text-stroke:.032em currentColor}
-.contact-s{margin:12px 0 0;text-align:center;font:400 17px/${_lh(17, 1.45)} var(--body);letter-spacing:.5px;color:var(--w-onv)}
-.contact-cards{display:flex;flex-direction:column;gap:24px;margin-top:36px}
+.contact-in{max-width:${blockColumn(1100)};margin:0 auto;container-type:inline-size}
+.contact-t{margin:0;text-align:center;--bx:auto;font:400 26px/${_lh(26, 1.12)} var(--head);color:var(--w-on);-webkit-text-stroke:.032em currentColor}
+.contact-s{margin:12px 0 0;text-align:center;--bx:auto;font:400 17px/${_lh(17, 1.45)} var(--body);letter-spacing:.5px;color:var(--w-onv)}
+.contact-cards{display:flex;flex-direction:column;gap:var(--m-gap,24px);margin-top:36px}
 .contact-cards[data-count="1"]{align-items:center}
 .contact-cards[data-count="1"]>*{width:min(520px,100%)}
 @container (min-width:552px){
@@ -170,8 +182,8 @@ ${_heroPositionCss()}
 @container (min-width:1088px){
 .contact-t{font-size:40px;line-height:${_lh(40, 1.12)}}
 .contact-cards[data-count="2"],.contact-cards[data-count="3"]{display:flex;flex-direction:row;justify-content:center;align-items:flex-start}
-.contact-cards:not([data-count="1"])>.info{width:320px}
-.contact-cards:not([data-count="1"])>.form,.contact-cards:not([data-count="1"])>.map{width:360px}
+.contact-cards:not([data-count="1"])>.info{width:calc(var(--m-col,1100px) * .2909)}
+.contact-cards:not([data-count="1"])>.form,.contact-cards:not([data-count="1"])>.map{width:calc(var(--m-col,1100px) * .3273)}
 }
 .c-card{padding:24px;border-radius:20px;background:var(--w-low);box-shadow:0 1px 2px rgb(0 0 0 / .18),0 2px 6px rgb(0 0 0 / .1)}
 .c-card h3{margin:0 0 16px;font:400 16px/24px var(--head);letter-spacing:.15px;color:var(--w-on);-webkit-text-stroke:.032em currentColor}
@@ -267,20 +279,20 @@ String contentBlocksCss(WebsiteThemeRoles theme) {
 .ft-blk,.ab-blk{${surfacePadding(64, 24, 64, 24)}}
 @container (max-width:${phone}px){.ft-blk,.ab-blk{${surfacePaddingInline(16)}}}
 @supports (interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}}
-.ft-t{margin:0;text-align:center;font:400 26px/${_lh(26, 1.15)} var(--head);letter-spacing:.25px;color:var(--w-on)}
+.ft-t{margin:0;text-align:center;--bx:auto;font:400 26px/${_lh(26, 1.15)} var(--head);letter-spacing:.25px;color:var(--w-on)}
 
 /* Features: cards of 320 in a centered wrap (the whole column on a phone),
    or a list with the icon in a circle of the primary at 10 %. */
-.ft-in{max-width:1100px;margin:0 auto;container-type:inline-size}
+.ft-in{max-width:${blockColumn(1100)};margin:0 auto;container-type:inline-size}
 @container (min-width:600px){.ft-t{font-size:34px;line-height:${_lh(34, 1.15)}}}
 @container (min-width:1100px){.ft-t{font-size:40px;line-height:${_lh(40, 1.15)}}}
-.ft-grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:24px;margin-top:48px}
+.ft-grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:var(--m-gap,24px);margin-top:48px}
 .ft-card{box-sizing:border-box;width:100%;display:flex;flex-direction:column;align-items:center;padding:24px;border-radius:12px;background:var(--w-low);box-shadow:var(--card-shadow);text-align:center}
-@container (min-width:600px){.ft-card{width:320px}}
+@container (min-width:600px){.ft-card{width:min(var(--m-item,320px),100%)}}
 .ft-ic{color:var(--w-prim)}
 .ft-ct{margin:16px 0 0;font:400 18px/${_lh(18, 28 / 22)} var(--head);color:var(--w-on)}
 .ft-cd{margin:8px 0 0;font:400 ${_n(body)}px/${_lh(body, 1.5)} var(--body);letter-spacing:.25px;color:var(--w-onv)}
-.ft-list{display:flex;flex-direction:column;gap:32px;margin-top:48px}
+.ft-list{display:flex;flex-direction:column;gap:var(--m-gap,32px);margin-top:48px}
 .ft-row{display:flex;align-items:flex-start;gap:20px}
 .ft-dot{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--w-prim10);color:var(--w-prim)}
 .ft-rtx{flex:1;min-width:0}
@@ -289,25 +301,26 @@ String contentBlocksCss(WebsiteThemeRoles theme) {
 
 /* About: the text beside the photo (4:3) from a block of 900, the photo
    above it (16:9, 3:2 on a phone) below that, a column of 700 without one. */
-.ab-in{max-width:1200px;margin:0 auto}
+.ab-in{max-width:${blockColumn(1200)};margin:0 auto}
 .ab-blk:not([data-media]) .ab-tx{width:fit-content;max-width:700px;margin:0 auto}
 .ab-tx{display:flex;flex-direction:column;align-items:flex-start}
 .ab-t{margin:0;font:400 26px/${_lh(26, 1.15)} var(--head);letter-spacing:.25px;color:var(--w-on)}
 .ab-c{margin:24px 0 0;font:400 16px/${_lh(16, 1.6)} var(--body);letter-spacing:.25px;color:var(--w-onv)}
-.ab-media{aspect-ratio:3/2;border-radius:16px;overflow:hidden;background:${highest.css}}
+.ab-media{aspect-ratio:1/calc(var(--m-shape,66.667) / 100 * var(--cz,1));border-radius:16px;overflow:hidden;background:${highest.css}}
 .ab-media img{display:block;width:100%;height:100%;object-fit:cover}
 .ab-blk[data-media] .ab-in{display:flex;flex-direction:column;gap:24px}
 @container (min-width:600px){
 .ab-t{font-size:34px;line-height:${_lh(34, 1.15)}}
 .ab-c{font-size:16.5px;line-height:${_lh(16.5, 1.6)}}
-.ab-media{aspect-ratio:16/9}
+.ab-media{aspect-ratio:1/calc(var(--m-shape,56.25) / 100 * var(--cz,1))}
 .ab-blk[data-media] .ab-in{gap:32px}
 }
 @container (min-width:900px){
 .ab-t{font-size:40px;line-height:${_lh(40, 1.15)}}
 .ab-c{font-size:17px;line-height:${_lh(17, 1.6)}}
-.ab-media{aspect-ratio:4/3}
-.ab-blk[data-media] .ab-in{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:48px}
+.ab-media{aspect-ratio:1/calc(var(--m-shape,75) / 100 * var(--cz,1))}
+.ab-blk[data-media] .ab-in{display:grid;grid-template-columns:var(--m-side,1fr) 1fr;align-items:center;gap:var(--m-apart,48px)}
+.ab-blk[data-media=right] .ab-in{grid-template-columns:1fr var(--m-side,1fr)}
 .ab-blk[data-media=right] .ab-media{order:2}
 }
 ''';
@@ -326,15 +339,17 @@ String editorPageEmptyCss(WebsiteThemeRoles theme) {
 }
 
 /// The counter and its bars (`indicatorStyle: bars`) in the slides' design
-/// space: `--dw` is the design width of the composition in each viewport, so
-/// they stay at the foot of the text column of a wide composition (80 in, 34
-/// up) and centered on a narrow one (`cm-*`, `--cb` up), at any scale. They
+/// space: `--dw` is the design width of the composition in each viewport and
+/// `--dh` its design height, where the slides say it, so they stay at the
+/// foot of the text column of a wide composition (80 in, 34 up) and centered
+/// on a narrow one (`cm-*`, `--cb` up), at any scale: the scale the slides'
+/// layers take, by the carousel's width and by its height. They
 /// keep their own size: a bar is a 24 px target at least. A slide says its
 /// ink (`l` light, `d` dark) and whether they sit on a plate (`p`); on a
 /// narrow composition they always do.
 final String _carouselCounterCss = [
   '.car-nav.bars{inset:0;display:block}',
-  '.car-ctl{position:absolute;left:calc(80 * var(--s) + var(--ox));bottom:calc(34 * var(--s));display:flex;align-items:center;gap:16px;margin:0;color:#fff;font:500 16px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;--dw:var(--dwd);--s:min(100cqw / var(--dw),1px);--ox:max(0px,(100cqw - var(--dw) * var(--s)) / 2);transition:color .3s,background-color .3s}',
+  '.car-ctl{position:absolute;left:calc(80 * var(--s) + var(--ox));bottom:calc(34 * var(--s));display:flex;align-items:center;gap:16px;margin:0;color:#fff;font:500 16px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;--dw:var(--dwd);--dh:var(--dhd);--s:min(100cqw / var(--dw),100cqh / var(--dh,.001),1px);--ox:max(0px,(100cqw - var(--dw) * var(--s)) / 2);transition:color .3s,background-color .3s}',
   '.car-ctl.flat{--s:1px;--ox:0px;left:max(24px,5.5cqw)}',
   '.car-cnt b{font-weight:inherit}',
   '.car-bars{display:flex;gap:6px}',
@@ -350,7 +365,7 @@ final String _carouselCounterCss = [
     ('m', '(max-width:599.98px)'),
   ])
     '@container car $query{'
-        '${letter == 'd' ? '' : '.car-ctl{--dw:var(--dw$letter)}'}'
+        '${letter == 'd' ? '' : '.car-ctl{--dw:var(--dw$letter);--dh:var(--dh$letter)}'}'
         '.car-ctl[data-t$letter^=d]{color:#17211b}'
         '.car-ctl[data-t$letter\$=p]{margin:-8px -14px;padding:8px 14px;border-radius:999px;background:rgb(0 0 0 / .42)}'
         '.car-ctl[data-t$letter=dp]{background:rgb(255 255 255 / .82)}'
@@ -374,7 +389,7 @@ String carouselCss(WebsiteThemeRoles theme) {
   return '''
 /* Every slide stacked; the current one on top. A fade cross-fades, a slide
    comes in from 15 % to the right, a zoom from 95 %. */
-.car{position:relative;height:100%;overflow:hidden;container:car/inline-size}
+.car{position:relative;height:100%;overflow:hidden;container:car/size}
 .car.auto{height:520px}
 .car-slide{position:absolute;inset:0;overflow:hidden;visibility:hidden;transition:opacity var(--car-dur) $ease,translate var(--car-dur) $ease,scale var(--car-dur) $ease,visibility 0s var(--car-dur)}
 .car-slide.on{z-index:1;visibility:visible;transition:opacity var(--car-dur) $ease,translate var(--car-dur) $ease,scale var(--car-dur) $ease}
@@ -390,6 +405,7 @@ String carouselCss(WebsiteThemeRoles theme) {
 .car-col{display:flex;flex-direction:column;align-items:center;max-width:min(900px,100%);text-align:center}
 .car-t{margin:0;max-width:100%;font:400 ${_n(title)}px/${_lh(title, 1.12)} var(--head);letter-spacing:3px;text-transform:uppercase;color:#fff;-webkit-text-stroke:.032em currentColor;overflow-wrap:break-word}
 .car-s{margin:20px 0 0;max-width:100%;font:600 ${_n(subtitle)}px/${_lh(subtitle, 32 / 24)} var(--body);color:rgb(255 255 255 / .702)}
+:is(.car-col,.ab-tx):has(>[style*="max-width:none"],>[style*="max-width: none"]){max-width:100%!important}
 .car-col .w-btn{margin-top:40px;font-size:13px;text-transform:uppercase}
 
 /* Arrows at the sides and dots 32 px from the bottom; on a phone one row 16
@@ -425,9 +441,15 @@ $_carouselCounterCss
 /* Canvas layers: placed in the design width (--dw), scaled down to the
    canvas and never up (--s, px per design unit), centered when the canvas
    is wider (--ox). Text keeps its size, as in Flutter, unless the document
-   sizes it in design units too (`scaleText`). */
-.cnv{position:absolute;inset:0;container:cnv/inline-size;overflow:hidden}
-.cnv-set{display:none;position:absolute;inset:0;--s:min(100cqw / var(--dw),1px);--ox:max(0px,(100cqw - var(--dw) * var(--s)) / 2)}
+   sizes it in design units too (`scaleText`). A slide that says the height
+   it is designed in (`fit`, --dh) is scaled down to the canvas's height
+   too: a shorter carousel shows the whole composition, smaller. Its ground
+   (`cl-g`) keeps going by the width alone (--sw), so it still covers the
+   carousel, centered on what the height leaves of it. */
+.cnv{position:absolute;inset:0;container:cnv/size;overflow:hidden}
+.cnv-set{display:none;position:absolute;inset:0;--sw:min(100cqw / var(--dw),1px);--s:var(--sw);--ox:max(0px,(100cqw - var(--dw) * var(--s)) / 2)}
+.cnv-set.fit{--s:min(var(--sw),100cqh / var(--dh))}
+.cnv-set.fit>.cl-g{--s:var(--sw);--ox:max(0px,(100cqw - var(--dw) * var(--sw)) / 2);top:calc(var(--y) * var(--s) + min(0px,(100cqh - var(--dh) * var(--s)) / 2))}
 @container cnv (max-width:599.98px){.cnv-set[data-vp~=mobile]{display:block}}
 @container cnv (min-width:600px) and (max-width:899.98px){.cnv-set[data-vp~=tablet]{display:block}}
 @container cnv (min-width:900px){.cnv-set[data-vp~=desktop]{display:block}}
@@ -489,14 +511,14 @@ $_carouselCounterCss
 final productsBlockCss =
     '''
 .prod-blk{background:#fff;${surfacePadding(48, 24, 48, 24)}}
-.prod-in{max-width:1200px;margin:0 auto}
+.prod-in{max-width:${blockColumn(1200)};margin:0 auto}
 /* The header (2026-10-24): the title as written in the heading font, the
    subtitle under it and «Ver todos» at the right. */
 .prod-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
 .prod-ht{display:flex;flex-direction:column;gap:8px;min-width:0}
 .prod-head h2{margin:0;font:600 36px/1.1 var(--head);letter-spacing:-.005em;color:var(--w-on);text-wrap:balance}
 .prod-sub{margin:0;font:400 16px/1.5 var(--body);color:var(--w-onv)}
-.prod-all{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:700 15px/1.2 var(--body);color:var(--w-prim);text-decoration:none}
+.prod-all{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:700 15px/1.2 var(--body);color:var(--bt,var(--w-prim));text-decoration:none}
 .prod-all svg{fill:currentColor;transition:transform .2s}
 .prod-all:hover svg{transform:translateX(3px)}
 .prod-all:focus-visible{outline:2px solid var(--w-prim);outline-offset:2px}
@@ -518,7 +540,7 @@ final productsBlockCss =
 .prod-tab[aria-selected=true]{color:var(--w-on);border-bottom-color:var(--w-accent)}
 .prod-tab:focus-visible{outline:2px solid var(--w-prim);outline-offset:-2px}
 .prod-pane[hidden]{display:none}
-.prod-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:36px 16px;list-style:none;margin:28px 0 0;padding:0}
+.prod-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:calc(var(--m-gap,16px) * 2.25) var(--m-gap,16px);list-style:none;margin:28px 0 0;padding:0}
 /* PremiumProductCard (2026-11-30, «no son tan elegantes… se ven un poco
    todos con lo mismo»; Specialized's and Apple's tiles in Viñabike's voice):
    the photo on a rounded tile lit from above, where a white supplier photo
@@ -563,10 +585,12 @@ final productsBlockCss =
    bar under it says where it is. It scrolls by touch and trackpad, by the
    arrows, and by itself when the block asks. */
 .prod-blk.is-rail{overflow-x:clip}
-.prod-car{--gap:20px;--W:min(1200px,100vw - 48px);margin:28px calc(50% - 50vw) 0 0}
+.prod-grid .pcard-shot{aspect-ratio:1/calc(var(--m-shape,100) / 100 * var(--cz,1))}
+.prod-row .pcard-shot{aspect-ratio:1/calc(var(--m-shape,100) / 100)}
+.prod-car{--gap:var(--m-gap,20px);--W:${unscaled('min(var(--m-col,1200px),100vw - 48px)')};--ne:calc(var(--n) / var(--cz,1));margin:28px ${unscaled('(50% * var(--cz,1) - 50vw)')} 0 0}
 .prod-row{display:flex;gap:var(--gap);margin:0;padding:0 24px 4px 0;list-style:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
 .prod-row::-webkit-scrollbar{display:none}
-.prod-row>li{flex:0 0 calc((var(--W) - (var(--n) - 1) * var(--gap)) / var(--n));min-width:0;scroll-snap-align:start}
+.prod-row>li{flex:0 0 calc((var(--W) - (var(--ne) - 1) * var(--gap)) / var(--ne));min-width:0;scroll-snap-align:start}
 .prod-bar{position:relative;max-width:var(--W);height:2px;margin-top:22px;background:var(--w-ovar);border-radius:2px;overflow:hidden}
 .prod-bar span{position:absolute;left:0;top:0;bottom:0;width:30%;background:var(--w-on);border-radius:2px;transition:transform .15s linear}
 .prod-car.fits .prod-bar{visibility:hidden}
@@ -589,10 +613,10 @@ final productsBlockCss =
 @media (max-width:899.98px){.prod-blk.cn .prod-grid{--cols:2!important}}
 @media (max-width:639.98px){.prod-blk.lg .prod-rows{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:599.98px){.prod-blk.cn .prod-rows{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:1023.98px){.prod-blk.lg .prod-car{--W:calc(100vw - 48px);--n:2.4!important}}
-@media (max-width:899.98px){.prod-blk.cn .prod-car{--W:calc(100vw - 48px);--n:2.4!important}}
-@media (max-width:639.98px){.prod-blk.lg{${surfacePaddingInline(0)}}.prod-blk.lg .prod-head,.prod-blk.lg .prod-tabs{margin-inline:16px}.prod-blk.lg .prod-grid{--cols:2!important;gap:28px 10px;padding:0 12px}.prod-blk.lg .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.lg .pcard-tag{top:8px;left:8px}.prod-blk.lg .pcard-name{font-size:14px}.prod-blk.lg .pcard-price{font-size:18px}.prod-blk.lg .prod-head h2{font-size:28px}.prod-blk.lg .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.lg .prod-nav .prod-prev,.prod-blk.lg .prod-nav .prod-next{display:none}.prod-blk.lg .prod-car{--gap:12px;--W:calc(100vw - 32px);--n:1.55!important;margin:20px 0 0}.prod-blk.lg .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.lg .prod-bar{margin-inline:16px}.prod-blk.lg .prod-tabs{gap:4px 22px}.prod-blk.lg .prod-tab{font-size:14px}}
-@media (max-width:599.98px){.prod-blk.cn{${surfacePaddingInline(0)}}.prod-blk.cn .prod-head,.prod-blk.cn .prod-tabs{margin-inline:16px}.prod-blk.cn .prod-grid{--cols:2!important;gap:28px 10px;padding:0 12px}.prod-blk.cn .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.cn .pcard-tag{top:8px;left:8px}.prod-blk.cn .pcard-name{font-size:14px}.prod-blk.cn .pcard-price{font-size:18px}.prod-blk.cn .prod-head h2{font-size:28px}.prod-blk.cn .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.cn .prod-nav .prod-prev,.prod-blk.cn .prod-nav .prod-next{display:none}.prod-blk.cn .prod-car{--gap:12px;--W:calc(100vw - 32px);--n:1.55!important;margin:20px 0 0}.prod-blk.cn .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.cn .prod-bar{margin-inline:16px}.prod-blk.cn .prod-tabs{gap:4px 22px}.prod-blk.cn .prod-tab{font-size:14px}}
+@media (max-width:1023.98px){.prod-blk.lg .prod-car{--W:${unscaled('(100vw - 48px)')};--n:2.4!important}}
+@media (max-width:899.98px){.prod-blk.cn .prod-car{--W:${unscaled('(100vw - 48px)')};--n:2.4!important}}
+@media (max-width:639.98px){.prod-blk.lg{${surfacePaddingInline(0)}}.prod-blk.lg .prod-head,.prod-blk.lg .prod-tabs{margin-inline:16px}.prod-blk.lg .prod-grid{--cols:2!important;gap:calc(var(--m-gap,10px) * 2.8) var(--m-gap,10px);padding:0 12px}.prod-blk.lg .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.lg .pcard-tag{top:8px;left:8px}.prod-blk.lg .pcard-name{font-size:14px}.prod-blk.lg .pcard-price{font-size:18px}.prod-blk.lg .prod-head h2{font-size:28px}.prod-blk.lg .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.lg .prod-nav .prod-prev,.prod-blk.lg .prod-nav .prod-next{display:none}.prod-blk.lg .prod-car{--gap:var(--m-gap,12px);--W:${unscaled('(100vw - 32px)')};--n:1.55!important;margin:20px 0 0}.prod-blk.lg .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.lg .prod-bar{margin-inline:16px}.prod-blk.lg .prod-tabs{gap:4px 22px}.prod-blk.lg .prod-tab{font-size:14px}}
+@media (max-width:599.98px){.prod-blk.cn{${surfacePaddingInline(0)}}.prod-blk.cn .prod-head,.prod-blk.cn .prod-tabs{margin-inline:16px}.prod-blk.cn .prod-grid{--cols:2!important;gap:calc(var(--m-gap,10px) * 2.8) var(--m-gap,10px);padding:0 12px}.prod-blk.cn .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.cn .pcard-tag{top:8px;left:8px}.prod-blk.cn .pcard-name{font-size:14px}.prod-blk.cn .pcard-price{font-size:18px}.prod-blk.cn .prod-head h2{font-size:28px}.prod-blk.cn .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.cn .prod-nav .prod-prev,.prod-blk.cn .prod-nav .prod-next{display:none}.prod-blk.cn .prod-car{--gap:var(--m-gap,12px);--W:${unscaled('(100vw - 32px)')};--n:1.55!important;margin:20px 0 0}.prod-blk.cn .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.cn .prod-bar{margin-inline:16px}.prod-blk.cn .prod-tabs{gap:4px 22px}.prod-blk.cn .prod-tab{font-size:14px}}
 ''';
 
 /// Category grid (`_AutoCategoryGrid`, `_CategoryGridLayout` and
@@ -606,10 +630,10 @@ String categoryGridCss(WebsiteThemeRoles theme) {
 .cat-t{margin:0;padding:0 var(--sp-rx,24px) 0 var(--sp-lx,24px);font:400 32px/40px var(--head);color:rgb(0 0 0 / .87);-webkit-text-stroke:.032em currentColor}
 .cat-s{margin:8px 0 0;padding:0 var(--sp-rx,24px) 0 var(--sp-lx,24px);font:400 ${_n(subtitle)}px/1.5 var(--body);letter-spacing:.5px;color:rgb(0 0 0 / .54)}
 .cat-t~.cat-grid{margin-top:32px}
-.cat-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
-.cat-grid.no-lg{padding-top:4px}
+.cat-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--m-gap,4px)}
+.cat-grid.no-lg{padding-top:var(--m-gap,4px)}
 .cat{grid-column:span var(--span);position:relative;display:flex;flex-direction:column;overflow:hidden;text-decoration:none}
-.cat.lg{height:380px}.cat.sm{height:220px}
+.cat.lg{height:var(--m-large,380px)}.cat.sm{height:var(--m-small,220px)}
 .cat:focus-visible{outline:2px solid var(--w-prim);outline-offset:-2px}
 .cat.light{background:#f1f0ed;color:#141414;transition:background-color .2s}
 .cat.light:hover{background:#e7e6e4}
@@ -640,10 +664,10 @@ String categoryGridCss(WebsiteThemeRoles theme) {
 @media (max-width:599.98px){
 .cat-grid{grid-template-columns:1fr 1fr}
 .cat-grid.no-lg{padding-top:0}
-.cat-grid.only-lg{padding-bottom:4px}
-.cat.lg{grid-column:1/-1;height:300px}
+.cat-grid.only-lg{padding-bottom:var(--m-gap,4px)}
+.cat.lg{grid-column:1/-1;height:var(--m-large,300px)}
 .cat.sm{grid-column:auto}
-.cat.fo{margin-top:4px}
+.cat.fo{margin-top:var(--m-gap,4px)}
 .cat.light.lg .cat-name,.cat.dark.lg .cat-name{font-size:20px}
 }
 ''';
@@ -676,5 +700,6 @@ String _heroPositionCss() {
       '.hero-in[data-valign=end]{justify-content:flex-end}'
       '${rules(WebsiteViewport.desktop)}'
       '@container (max-width:1023.98px){${rules(WebsiteViewport.tablet)}}'
-      '@container (max-width:599.98px){${rules(WebsiteViewport.mobile)}}';
+      '@container (max-width:599.98px){${rules(WebsiteViewport.mobile)}'
+      '.hero-in,.vb-in{zoom:calc(1 + (var(--cs,1) - 1) / 2)}}';
 }

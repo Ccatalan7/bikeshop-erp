@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +11,7 @@ import 'package:vinabike_erp/modules/website/models/website_responsive_authoring
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
+import 'package:vinabike_erp/modules/website/widgets/website_color_panel.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_host_theme.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
@@ -108,7 +110,42 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('390 and 834 use graphite owner and 48pt Style targets',
+  Finder side(WebsiteBlockFieldSchema field) =>
+      find.byKey(ValueKey<String>('surface-padding-${field.key}'));
+
+  /// Drags the slider in [field] through each of [values] and lets it go.
+  Future<void> drag(
+    WidgetTester tester,
+    Finder field,
+    List<double> values,
+  ) async {
+    Slider live() => tester.widget<Slider>(
+          find.descendant(of: field, matching: find.byType(Slider)),
+        );
+    live().onChangeStart!(live().value);
+    for (final value in values) {
+      live().onChanged!(value);
+      await tester.pump();
+    }
+    live().onChangeEnd!(values.last);
+    await tester.pumpAndSettle();
+  }
+
+  /// Types [number] over the figure of the slider in [field].
+  Future<void> type(WidgetTester tester, Finder field, String number) async {
+    await tester.tap(
+      find.descendant(of: field, matching: find.textContaining('px')).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(of: field, matching: find.byType(TextField)),
+      number,
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('390 and 834 wear the editor\'s dark look, 48pt targets',
       (tester) async {
     for (final (width, preview) in <(double, DevicePreviewMode)>[
       (390, DevicePreviewMode.mobile),
@@ -133,297 +170,284 @@ void main() {
       );
       await pumpStyle(tester, provider, width: width);
 
-      final targetKeys = <Key>[
-        const ValueKey<String>('surface-background-type'),
-        const ValueKey<String>('surface-padding-vertical'),
-        const ValueKey<String>('surface-padding-horizontal'),
-        const ValueKey<String>('surface-border-preset'),
-        const ValueKey<String>('surface-shadow-preset'),
-        const ValueKey<String>('surface-gradient-to-top'),
-      ];
-      for (final key in targetKeys) {
-        final target = find.byKey(key);
-        expect(target, findsOneWidget, reason: '$width $key');
+      for (final target in <Finder>[
+        find.byKey(const ValueKey<String>('surface-background-type')),
+        find.byKey(const ValueKey<String>('surface-shadow-preset')),
+        find.byKey(const ValueKey<String>('surface-gradient-to-top')),
+        for (final key in <String>[
+          'surface-padding-surfacePaddingTop',
+          'surface-padding-surfacePaddingBottom',
+          'surface-padding-surfacePaddingLeft',
+          'surface-padding-surfacePaddingRight',
+          'surface-border-width',
+          'surface-border-radius',
+        ])
+          find.descendant(
+            of: find.byKey(ValueKey<String>(key)),
+            matching: find.byType(Slider),
+          ),
+        find.descendant(
+          of: side(WebsiteBlockSurfaceFields.paddingTop),
+          matching: find.byKey(ResponsiveFieldShell.customizeActionKey),
+        ),
+      ]) {
+        expect(target, findsOneWidget, reason: '$width $target');
         expect(
           tester.getSize(target).height,
           greaterThanOrEqualTo(48),
-          reason: '$width $key uses the touch-density owner',
+          reason: '$width $target has room for a finger',
         );
       }
 
-      final element = tester.element(
-        find.byKey(const ValueKey<String>('surface-padding-vertical')),
-      );
+      final element =
+          tester.element(side(WebsiteBlockSurfaceFields.paddingTop));
       expect(Theme.of(element).brightness, Brightness.dark);
       expect(
-        Theme.of(element).colorScheme.surface,
+        Theme.of(element).scaffoldBackgroundColor,
         WebsiteEditorInspectorTheme.canvas,
       );
       expect(tester.takeException(), isNull);
     }
   });
 
-  testWidgets('padding axis writes both stored sides in exactly one undo',
-      (tester) async {
+  testWidgets('a margin takes any number, in exactly one undo', (tester) async {
     final provider = providerFor(<String, dynamic>{
       'title': 'Superficie',
-      'style': <String, dynamic>{'futureStyleOwner': 'preserved'},
-    });
-    for (final field in <WebsiteBlockFieldSchema>[
-      WebsiteBlockSurfaceFields.paddingTop,
-      WebsiteBlockSurfaceFields.paddingBottom,
-    ]) {
-      provider.setFieldWriteScope(
-        blockId: blockId,
-        propertyKey: field.key,
-        policy: field.responsivePolicy,
-        scope: WebsiteWriteScope.viewport,
-        viewport: WebsiteViewport.mobile,
-      );
-    }
-    await pumpStyle(tester, provider, width: 390);
-
-    final vertical = find.byKey(
-      const ValueKey<String>('surface-padding-vertical'),
-    );
-    expect(vertical, findsOneWidget);
-    final before = dataOf(provider);
-    await tester.tap(
-      find.descendant(of: vertical, matching: find.text('48')),
-    );
-    await tester.pumpAndSettle();
-    final changed = dataOf(provider);
-    final mobile = (changed['responsive'] as Map)['mobile'] as Map;
-    expect(mobile['surfacePaddingTop'], 48);
-    expect(mobile['surfacePaddingBottom'], 48);
-    expect((changed['style'] as Map)['futureStyleOwner'], 'preserved');
-    expect(provider.canUndo, isTrue);
-
-    provider.undo();
-    await tester.pumpAndSettle();
-    expect(dataOf(provider), before);
-    expect(provider.canUndo, isFalse,
-        reason: 'one axis selection is one history entry');
-  });
-
-  testWidgets(
-      'legacy padding stays byte-stable until explicit scale adjustment',
-      (tester) async {
-    final provider = providerFor(<String, dynamic>{
-      'title': 'Superficie heredada',
       'style': <String, dynamic>{
         'paddingTop': 55,
         'paddingBottom': 23,
-        'paddingLeft': 12,
-        'paddingRight': 29,
         'futureStyleOwner': 'preserved',
       },
     });
-    final before = dataOf(provider);
     await pumpStyle(tester, provider, width: 390);
-
-    expect(dataOf(provider), before);
+    final before = dataOf(provider);
+    final top = side(WebsiteBlockSurfaceFields.paddingTop);
+    // Opening the panel writes nothing, and it says what the block holds.
     expect(provider.hasUnsavedChanges, isFalse);
     expect(provider.canUndo, isFalse);
-    // The vertical sides are what the page's handles write too (any value,
-    // each its own): the panel says what each holds and selects no preset
-    // (2026-12-09). The horizontal ones keep their scale's notice.
-    expect(find.text('Personalizado heredado'), findsOneWidget);
     expect(
-      find.byKey(const ValueKey<String>('surface-padding-vertical-sides')),
+      find.descendant(of: top, matching: find.text('55 px')),
       findsOneWidget,
     );
-    expect(find.text('Arriba 55 · Abajo 23 px'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey<String>('surface-padding-horizontal')),
-      findsNothing,
-    );
 
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey<String>('surface-padding-vertical')),
-        matching: find.text('32'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final changed = dataOf(provider);
-    final style = changed['style'] as Map;
-    expect(style['paddingTop'], 32);
-    expect(style['paddingBottom'], 32);
-    expect(style['paddingLeft'], 12);
-    expect(style['paddingRight'], 29);
+    await drag(tester, top, [60, 80, 120]);
+    var style = dataOf(provider)['style'] as Map;
+    expect(style['paddingTop'], 120);
+    expect(style['paddingBottom'], 23, reason: 'each side is its own');
     expect(style['futureStyleOwner'], 'preserved');
-    expect(provider.canUndo, isTrue);
 
     provider.undo();
     await tester.pumpAndSettle();
     expect(dataOf(provider), before);
-    expect(provider.canUndo, isFalse);
+    expect(provider.canUndo, isFalse, reason: 'one drag is one step');
+
+    await type(tester, top, '37');
+    style = dataOf(provider)['style'] as Map;
+    expect(style['paddingTop'], 37);
+    provider.undo();
+    await tester.pumpAndSettle();
+    expect(dataOf(provider), before);
   });
 
-  testWidgets('padding axis customize and reset own both responsive sides',
-      (tester) async {
-    final provider = providerFor(<String, dynamic>{
-      'title': 'Superficie',
-      'style': <String, dynamic>{
-        'paddingTop': 32,
-        'paddingBottom': 32,
-      },
-    });
+  testWidgets('a number past the range stops at it', (tester) async {
+    final provider = providerFor(<String, dynamic>{'title': 'Superficie'});
     await pumpStyle(tester, provider, width: 390);
 
-    final verticalField = find.byKey(
-      const ValueKey<String>('surface-padding-vertical-field'),
+    await type(tester, side(WebsiteBlockSurfaceFields.paddingLeft), '900');
+    expect(
+      WebsiteBlockSurfaceFields.baseMap(dataOf(provider))['paddingLeft'],
+      240,
     );
+  });
+
+  testWidgets('the phone\'s margin is its own, and goes back', (tester) async {
+    final provider = providerFor(<String, dynamic>{
+      'title': 'Superficie',
+      'style': <String, dynamic>{'paddingTop': 32, 'paddingBottom': 32},
+    });
+    await pumpStyle(tester, provider, width: 390);
+    final top = side(WebsiteBlockSurfaceFields.paddingTop);
+
     await tester.tap(
       find.descendant(
-        of: verticalField,
+        of: top,
         matching: find.byKey(ResponsiveFieldShell.customizeActionKey),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: verticalField,
-        matching: find.text('64'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await drag(tester, top, [64]);
 
-    var mobile = (dataOf(provider)['responsive'] as Map)['mobile'] as Map;
-    expect(mobile['surfacePaddingTop'], 64);
-    expect(mobile['surfacePaddingBottom'], 64);
+    Map? phone() => (dataOf(provider)['responsive'] as Map?)?['mobile'] as Map?;
+    expect(phone()?['surfacePaddingTop'], 64);
+    expect((dataOf(provider)['style'] as Map)['paddingTop'], 32);
 
     await tester.tap(
       find.descendant(
-        of: verticalField,
+        of: top,
         matching: find.byKey(ResponsiveFieldShell.resetActionKey),
       ),
     );
     await tester.pumpAndSettle();
-    final responsiveAfterReset = dataOf(provider)['responsive'] as Map?;
-    final mobileAfterReset = responsiveAfterReset?['mobile'] as Map?;
-    expect(
-      mobileAfterReset?.containsKey('surfacePaddingTop') ?? false,
-      isFalse,
-    );
-    expect(
-      mobileAfterReset?.containsKey('surfacePaddingBottom') ?? false,
-      isFalse,
-    );
-    expect(provider.canUndo, isTrue);
+    expect(phone()?.containsKey('surfacePaddingTop') ?? false, isFalse);
 
     provider.undo();
     await tester.pumpAndSettle();
-    mobile = (dataOf(provider)['responsive'] as Map)['mobile'] as Map;
-    expect(mobile['surfacePaddingTop'], 64);
-    expect(mobile['surfacePaddingBottom'], 64);
+    expect(phone()?['surfacePaddingTop'], 64);
   });
 
-  testWidgets('padding axis cannot split its two sides across write scopes',
-      (tester) async {
-    final provider = providerFor(<String, dynamic>{
-      'title': 'Superficie',
-      'style': <String, dynamic>{
-        'paddingTop': 32,
-        'paddingBottom': 32,
+  testWidgets('a margin of its own goes back to the design', (tester) async {
+    final provider = providerFor(
+      <String, dynamic>{
+        'title': 'Superficie',
+        'style': <String, dynamic>{'paddingTop': 12},
       },
-    });
-    provider.setFieldWriteScope(
-      blockId: blockId,
-      propertyKey: WebsiteBlockSurfaceFields.paddingTop.key,
-      policy: WebsiteBlockSurfaceFields.paddingTop.responsivePolicy,
-      scope: WebsiteWriteScope.viewport,
-      viewport: WebsiteViewport.mobile,
+      preview: DevicePreviewMode.desktop,
     );
-    await pumpStyle(tester, provider, width: 390);
+    await pumpStyle(tester, provider, width: 1200);
 
-    final vertical = find.byKey(
-      const ValueKey<String>('surface-padding-vertical'),
-    );
     await tester.tap(
-      find.descendant(of: vertical, matching: find.text('48')),
+      find.byKey(
+        const ValueKey<String>('surface-padding-surfacePaddingTop-reset'),
+      ),
     );
     await tester.pumpAndSettle();
-
-    final data = dataOf(provider);
-    final style = data['style'] as Map;
-    final mobile = (data['responsive'] as Map)['mobile'] as Map;
-    expect(style['paddingTop'], 32);
-    expect(style['paddingBottom'], 32);
-    expect(mobile['surfacePaddingTop'], 48);
-    expect(mobile['surfacePaddingBottom'], 48);
-    expect(provider.canUndo, isTrue);
-
-    provider.undo();
-    await tester.pumpAndSettle();
-    expect(dataOf(provider)['responsive'], isNull);
-    expect(provider.canUndo, isFalse);
+    expect(
+      (dataOf(provider)['style'] as Map?)?.containsKey('paddingTop') ?? false,
+      isFalse,
+    );
+    expect(
+      find.byKey(
+        const ValueKey<String>('surface-padding-surfacePaddingTop-reset'),
+      ),
+      findsNothing,
+    );
   });
 
-  testWidgets('Style color drafts in dialog and commits once on Apply',
-      (tester) async {
-    final provider = providerFor(<String, dynamic>{
-      'title': 'Superficie',
-      'style': <String, dynamic>{'backgroundColor': '#FF112233'},
-    });
+  testWidgets('the border and the corners take any number', (tester) async {
+    final provider = providerFor(<String, dynamic>{'title': 'Superficie'});
     await pumpStyle(tester, provider, width: 390);
+    final width = find.byKey(const ValueKey<String>('surface-border-width'));
+    final radius = find.byKey(const ValueKey<String>('surface-border-radius'));
+    expect(
+      find.descendant(of: width, matching: find.text('Sin borde')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: radius, matching: find.text('Rectas')),
+      findsOneWidget,
+    );
+
+    await drag(tester, width, [3]);
+    await drag(tester, radius, [22]);
+    var style = WebsiteBlockSurfaceFields.baseMap(dataOf(provider));
+    expect(style['borderWidth'], 3);
+    expect(style['borderStyle'], 'solid');
+    expect(style['borderRadius'], 22);
+
+    await drag(tester, width, [0]);
+    style = WebsiteBlockSurfaceFields.baseMap(dataOf(provider));
+    expect(style['borderStyle'], 'none');
+  });
+
+  Finder colorPart(String key) => find.descendant(
+        of: find.byType(WebsiteColorPanel),
+        matching: find.byKey(ValueKey<String>(key)),
+      );
+
+  testWidgets('a color is seen as it is chosen, and it is one step',
+      (tester) async {
+    final provider = providerFor(
+      <String, dynamic>{
+        'title': 'Superficie',
+        'style': <String, dynamic>{'backgroundColor': '#FF112233'},
+      },
+      preview: DevicePreviewMode.desktop,
+    );
+    await pumpStyle(tester, provider, width: 1200);
     final before = dataOf(provider);
+    String shown() =>
+        (dataOf(provider)['style'] as Map)['backgroundColor'] as String;
 
     expect(
       find.byKey(const ValueKey<String>('website_color_opacity_Color')),
       findsNothing,
-      reason: 'Style does not expose the per-tick opacity shortcut',
+      reason: 'how opaque it is, is in its panel',
     );
     await tester.tap(
       find.byKey(const ValueKey<String>('website_color_picker_Color')),
     );
     await tester.pumpAndSettle();
+    expect(dataOf(provider), before, reason: 'opening it writes nothing');
 
-    final dialogOpacity = find.byKey(
-      const ValueKey<String>('website_color_picker_dialog_opacity'),
+    final opacity = tester.getRect(colorPart('website_color_opacity'));
+    final finger = await tester.startGesture(
+      opacity.centerRight - const Offset(120, 0),
     );
-    expect(dialogOpacity, findsOneWidget);
-    final opacitySlider = tester.widget<Slider>(dialogOpacity);
-    opacitySlider.onChanged!(0.75);
-    await tester.pump();
-    tester.widget<Slider>(dialogOpacity).onChanged!(0.5);
-    await tester.pump();
-    expect(dataOf(provider), before);
-    expect(provider.canUndo, isFalse);
+    await tester.pump(const Duration(milliseconds: 100));
+    final first = shown();
+    expect(first, matches(RegExp(r'^#[0-9A-E][0-9A-F]112233$')),
+        reason: 'the block has it while the finger is down');
+    await finger.moveTo(opacity.centerLeft + const Offset(60, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shown(), isNot(first));
+    await finger.up();
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('website_color_picker_apply')),
-    );
+    await tester.tapAt(const Offset(1190, 2590));
     await tester.pumpAndSettle();
-    expect(dataOf(provider), isNot(before));
-    expect(provider.canUndo, isTrue);
+    expect(find.byType(WebsiteColorPanel), findsNothing);
+    expect(shown(), isNot('#FF112233'));
 
     provider.undo();
     await tester.pumpAndSettle();
     expect(dataOf(provider), before);
-    expect(provider.canUndo, isFalse);
+    expect(provider.canUndo, isFalse, reason: 'one step');
   });
 
-  testWidgets(
-      'Style color Apply keeps the document lease captured before the dialog',
+  testWidgets('a slider is seen as it is dragged, and it is one step',
       (tester) async {
-    final provider = providerFor(<String, dynamic>{
-      'title': 'Documento A',
-      'style': <String, dynamic>{'backgroundColor': '#FF112233'},
-    });
+    final provider = providerFor(<String, dynamic>{'title': 'Superficie'});
     await pumpStyle(tester, provider, width: 390);
+    final before = dataOf(provider);
+    final field = find.byKey(const ValueKey<String>('surface-border-radius'));
+    Slider live() => tester.widget<Slider>(
+          find.descendant(of: field, matching: find.byType(Slider)),
+        );
+    Object? shown() =>
+        WebsiteBlockSurfaceFields.baseMap(dataOf(provider))['borderRadius'];
+
+    live().onChangeStart!(0);
+    live().onChanged!(10);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shown(), 10, reason: 'the block has it before it is let go');
+    live().onChanged!(24);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shown(), 24);
+    live().onChangeEnd!(24);
+    await tester.pumpAndSettle();
+    expect(shown(), 24);
+    provider.undo();
+    expect(dataOf(provider), before);
+    expect(provider.canUndo, isFalse, reason: 'one step');
+  });
+
+  testWidgets('a color in hand does not write over another page',
+      (tester) async {
+    final provider = providerFor(
+      <String, dynamic>{
+        'title': 'Documento A',
+        'style': <String, dynamic>{'backgroundColor': '#FF112233'},
+      },
+      preview: DevicePreviewMode.desktop,
+    );
+    await pumpStyle(tester, provider, width: 1200);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('website_color_picker_Color')),
     );
     await tester.pumpAndSettle();
-    final opacity = find.byKey(
-      const ValueKey<String>('website_color_picker_dialog_opacity'),
-    );
-    tester.widget<Slider>(opacity).onChanged!(0.25);
-    await tester.pump();
+    final opacity = tester.getRect(colorPart('website_color_opacity'));
+    await tester.tapAt(opacity.center);
+    await tester.pump(const Duration(milliseconds: 100));
 
     const documentB = <Map<String, dynamic>>[
       <String, dynamic>{
@@ -445,12 +469,12 @@ void main() {
         pageSlug: '/style-b',
       )
       ..selectBlock(blockId)
-      ..reportRenderedBlockViewport(blockId, WebsiteViewport.mobile);
+      ..reportRenderedBlockViewport(blockId, WebsiteViewport.desktop);
     await tester.pump();
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('website_color_picker_apply')),
-    );
+    await tester.tapAt(opacity.centerLeft + const Offset(40, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
     expect(dataOf(provider)['title'], 'Documento B');
@@ -478,7 +502,8 @@ void main() {
     expect(source, isNot(contains('_SurfaceSlider')));
     expect(source, isNot(contains('_PaddingLinkControl')));
     expect(source, contains('VbSegmented'));
-    expect(source, contains('verticalPaddingChoices'));
-    expect(source, contains('horizontalPaddingChoices'));
+    // Every size is free: none is a closed list (owner, 2026-12-10).
+    expect(source, isNot(contains('PaddingChoices')));
+    expect(source, isNot(contains('borderWidthChoices')));
   });
 }

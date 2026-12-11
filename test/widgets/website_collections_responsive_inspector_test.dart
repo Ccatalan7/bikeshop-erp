@@ -12,10 +12,8 @@ import 'package:vinabike_erp/modules/website/models/website_responsive_projectio
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_field_shell.dart';
 import 'package:vinabike_erp/modules/website/widgets/responsive_media_field.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_block_edit_section.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_renderer.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_editor_chrome_geometry.dart';
-import 'package:vinabike_erp/modules/website/widgets/website_editor_panel.dart';
 import 'package:vinabike_erp/modules/website/widgets/google_reviews_carousel.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_faq_block_content.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_gallery_block_content.dart';
@@ -23,6 +21,8 @@ import 'package:vinabike_erp/modules/website/widgets/website_team_block_content.
 import 'package:vinabike_erp/modules/website/widgets/website_testimonials_block_content.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/website_block_panel.dart';
 
 /// El lote de colecciones por sus superficies reales.
 ///
@@ -88,6 +88,7 @@ void main() {
     required WebsiteEditModeProvider provider,
     required double editorWidth,
     Brightness brightness = Brightness.light,
+    bool design = true,
   }) {
     return MaterialApp(
       theme: AppTheme.resolve(
@@ -101,10 +102,7 @@ void main() {
           canvasWidth: WebsiteEditorChromeGeometry.canvasWidthFor(editorWidth),
           child: Consumer<WebsiteEditModeProvider>(
             builder: (context, watched, _) => Scaffold(
-              body: WebsiteBlockEditSurface(
-                editProvider: watched,
-                section: WebsiteBlockEditSection.content,
-              ),
+              body: WebsiteBlockPanel(editProvider: watched, design: design),
             ),
           ),
         ),
@@ -202,11 +200,17 @@ void main() {
     required double width,
     required DevicePreviewMode viewport,
     Brightness brightness = Brightness.light,
+    bool design = true,
   }) async {
     useViewport(tester, width: width);
     final provider = providerFor(type, data, viewport: viewport);
     await tester.pumpWidget(
-      host(provider: provider, editorWidth: width, brightness: brightness),
+      host(
+        provider: provider,
+        editorWidth: width,
+        brightness: brightness,
+        design: design,
+      ),
     );
     await settle(tester);
     await discloseSections(tester);
@@ -306,7 +310,7 @@ void main() {
         expect(
           find.descendant(
             of: shellFor('layout'),
-            matching: find.text('Personalizar para $label'),
+            matching: find.byTooltip('Sólo en $label'),
           ),
           findsOneWidget,
           reason: '@ $width',
@@ -580,6 +584,7 @@ void main() {
           data: data,
           width: 390,
           viewport: DevicePreviewMode.mobile,
+          design: false,
         );
         final before = dataOf(provider);
 
@@ -617,6 +622,7 @@ void main() {
         data: teamData(),
         width: 390,
         viewport: DevicePreviewMode.mobile,
+        design: false,
       );
 
       final media = find.byType(ResponsiveMediaField);
@@ -1262,10 +1268,20 @@ void main() {
       // el centrado propio del bloque.
       await pumpCarousel(tester, <String, dynamic>{
         'title': 'Reseñas',
-        'titleFormatting': <String, dynamic>{'textAlign': 'left'},
+        'titleFormatting': <String, dynamic>{'textAlign': 'start'},
       });
       expect(tester.widget<Text>(find.text('RESEÑAS')).textAlign,
           TextAlign.center);
+
+      // A la izquierda es un lado elegido (2026-12-10): gana al centrado.
+      await pumpCarousel(tester, <String, dynamic>{
+        'title': 'Reseñas',
+        'titleFormatting': <String, dynamic>{'textAlign': 'left'},
+      });
+      expect(
+        tester.widget<Text>(find.text('RESEÑAS')).textAlign,
+        TextAlign.left,
+      );
 
       // Y sin formato guardado, la base intacta y centrada.
       await pumpCarousel(tester, <String, dynamic>{'title': 'Reseñas'});

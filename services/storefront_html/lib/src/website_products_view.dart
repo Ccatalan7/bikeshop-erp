@@ -160,7 +160,10 @@ class ProductsBlockView extends StatelessComponent {
       ].join(' '),
       attributes: {
         if (carousel || tabbed) 'data-pblk': '',
-        if (carousel && contract.autoplay) 'data-autoplay': '',
+        // (The editor draws it still: what is being worked on does not go
+        // away.)
+        if (carousel && contract.autoplay && !context.draft)
+          'data-autoplay': '',
       },
       [
         div(classes: 'prod-in', [
@@ -172,7 +175,10 @@ class ProductsBlockView extends StatelessComponent {
                   a(
                     classes: 'prod-all',
                     href: viewAllHref,
-                    attributes: context.editButton(WebsiteButtonFields.viewAll),
+                    attributes: context.editButton(
+                      WebsiteButtonFields.viewAll,
+                      data,
+                    ),
                     [
                       span(attributes: context.buttonLabel, [
                         .text(viewAll.label),

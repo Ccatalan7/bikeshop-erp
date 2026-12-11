@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_ground.dart';
+import 'package:vinabike_public_core/modules/website/models/website_block_type.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
@@ -233,10 +235,19 @@ class _WebsiteBlockEditSheetState extends State<WebsiteBlockEditSheet> {
                 key: WebsiteBlockEditSheet.sectionTabsKey,
                 tabs: [
                   for (final value in WebsiteBlockEditSection.values)
-                    VbSubTab<WebsiteBlockEditSection>(
-                      value: value,
-                      label: value.label,
-                    ),
+                    // A block without a surface of its own (a canvas) has
+                    // no «Estilo»; a layer of one does.
+                    if (value != WebsiteBlockEditSection.style ||
+                        hasCanvasLayerTarget ||
+                        websiteBlockHasSurface(
+                          parseWebsiteBlockType(
+                            (block?['block_type'] ?? '').toString(),
+                          ),
+                        ))
+                      VbSubTab<WebsiteBlockEditSection>(
+                        value: value,
+                        label: value.label,
+                      ),
                 ],
                 value: _section,
                 onChanged: (value) => setState(() => _section = value),

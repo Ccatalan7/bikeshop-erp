@@ -468,7 +468,6 @@ class _InlineActionSheetState extends State<_InlineActionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final canOpen = widget.canOpen && _draft.href.trim().isNotEmpty;
 
     return WebsiteContextualSheetScaffold(
@@ -500,7 +499,6 @@ class _InlineActionSheetState extends State<_InlineActionSheet> {
               // The component ships a light and a dark treatment. The sheet
               // paints on `colorScheme.surface`, so the treatment follows the
               // active theme instead of being fixed to the dark inspector's.
-              darkStyle: theme.brightness == Brightness.dark,
             ),
             if (canOpen) ...[
               const SizedBox(height: 4),
@@ -622,8 +620,6 @@ class _ActionEditorCard extends StatelessWidget {
           WebsiteLinkValueEditor(
             label: 'Destino',
             value: hrefController.text,
-            darkStyle: true,
-            dense: true,
             onChanged: (value) {
               hrefController.text = value;
               onHrefChanged();
@@ -829,7 +825,6 @@ class _WebsiteButtonCardState extends State<_WebsiteButtonCard> {
                 showVariant: true,
                 destinationHelp: widget.destinationHelp,
                 title: '',
-                darkStyle: theme.brightness == Brightness.dark,
               ),
               const SizedBox(height: 12),
               Row(

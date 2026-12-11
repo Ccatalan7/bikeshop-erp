@@ -2,7 +2,7 @@
 titulo: Rendimiento y carga
 resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra contenido antes de Flutter, el borde, las imágenes y cómo se mide contra las Core Web Vitals
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
-archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
+archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/photo_sources.dart, services/storefront_html/lib/src/photos_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
 revisado: 2026-12-09
 ---
@@ -482,13 +482,33 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
 
 ## Imágenes
 
-- **Fotos de tarjeta en su tamaño (2026-10-05).** Cada foto de tarjeta pública
-  tiene copias de 400 y 800 px (`public_image_thumbnails`, las hace
-  `scripts/generate_public_image_thumbnails.dart` en cada publicación de la
-  tienda) y las tarjetas HTML las ofrecen en `srcset` con `sizes` según la
-  grilla; la precarga de la primera tarjeta lleva los mismos candidatos. En 40
-  fotos al azar: 120 KB la original, 19,6 KB la de 400 px, 64 KB la de 800 px
-  `[Prod 2026-10-05]`. La tienda Flutter todavía baja la de 1.200 px.
+- **Todas las fotos en su tamaño (2026-12-10).** El dueño pidió «optimizar
+  qué tan rápido y fluido aparecen las imágenes». Cada foto de producto y cada
+  foto que el editor puso en el sitio tiene copias WebP de 400, 600, 800,
+  1.200, 1.600 y 2.000 px, hasta su propio ancho (`public_image_thumbnails`;
+  las hace `scripts/generate_public_image_thumbnails.dart` con `cwebp` en
+  cada publicación de la tienda), y cada lugar dice de qué ancho la dibuja
+  (`photo_sources.dart`: `PhotoPlace`), así que el navegador baja la justa.
+  Una copia que pesa más del 85 % de la foto no se guarda. Antes eran JPEG de
+  400 y 800, sólo para las tarjetas de producto; el JPEG además aplastaba la
+  transparencia.
+- **Aparecen antes de llegar a ellas.** Con la página ya cargada y quieta, el
+  navegador trae de a cuatro las más cercanas a lo que se ve
+  (`photos_script.dart`); una que llega tarde entra con un fundido, no de
+  golpe. No lo hace con ahorro de datos ni en 2G/3G.
+- **Medido el 2026-12-10**, la tienda publicada contra la del repo `[Repo]`:
+
+  | | Pesaba | Pesa | Fotos listas antes de bajar |
+  |---|---|---|---|
+  | Portada, computador | 2,27 MB | 1,56 MB | 16 de 28 → 30 de 30 |
+  | Portada, teléfono | 2,06 MB | 1,24 MB | 10 de 18 → 19 de 19 |
+  | Una ficha de producto | 0,65 MB | 0,22 MB | 2 de 11 (teléfono) → 11 de 11 |
+
+  Al publicar, la primera pasada rehace unas 1.480 fotos (unos 10 minutos);
+  las copias JPEG de antes quedan sueltas en el almacenamiento (~130 MB).
+- **De dónde venía: fotos de tarjeta (2026-10-05).** Las copias de 400 y
+  800 px nacieron para las tarjetas: en 40 fotos al azar, 120 KB la original,
+  19,6 KB la de 400 px, 64 KB la de 800 px `[Prod 2026-10-05]`.
 - **«Productos destacados» mostraba la foto original** (`product.imageUrl`),
   no la optimizada de la que salen las copias: en la portada, una captura de
   pantalla en PNG de 267 KB compitiendo con la foto principal en el teléfono

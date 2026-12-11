@@ -83,10 +83,12 @@ enum WebsiteHtmlDraftNeed {
 }
 
 /// Which draft the «Vista HTML» asks for, and whether an answer is still
-/// wanted when it arrives. Every change of the draft makes the answers on
-/// their way old; a change back to the page on screen asks for nothing, and
-/// the page that was on its way never lands (Codex review, 2026-10-07: with
-/// A shown, B scheduled and the editor back on A, B used to land).
+/// wanted when it arrives. One is on its way at a time: a change made
+/// meanwhile waits for it and is asked for next, and the one that was on its
+/// way is shown on the way to it, so what a person drags or writes is seen
+/// as it goes. A change back to the page on screen asks for nothing, and the
+/// page that was on its way never lands (review of 2026-10-07: with A shown,
+/// B scheduled and the editor back on A, B used to land).
 class WebsiteHtmlDraftQueue {
   String? _shown;
   String? _wanted;
@@ -116,8 +118,52 @@ class WebsiteHtmlDraftQueue {
     _wanted = null;
   }
 
+  /// The answer to an older draft is on screen, on the way to the wanted
+  /// one.
+  void passed(String body) => _shown = body;
+
   /// The wanted draft got no page; the same draft may be asked again.
   void failed() => _wanted = null;
+}
+
+/// What is different between two drawings of a page: the first [start]
+/// letters and the last [tail] ones are the same, and [middle] goes between.
+/// The editor tells the page only that (a page is some 650 KB, and one
+/// change of it, a few hundred bytes).
+({int start, int tail, String middle}) websiteHtmlDraftChange(
+  String before,
+  String after,
+) {
+  final most = before.length < after.length ? before.length : after.length;
+  var start = 0;
+  while (start < most && before.codeUnitAt(start) == after.codeUnitAt(start)) {
+    start++;
+  }
+  var tail = 0;
+  while (tail < most - start &&
+      before.codeUnitAt(before.length - 1 - tail) ==
+          after.codeUnitAt(after.length - 1 - tail)) {
+    tail++;
+  }
+  // A letter of two units (an emoji) is never cut in half.
+  bool half(String text, int at) =>
+      at > 0 &&
+      at < text.length &&
+      text.codeUnitAt(at) >= 0xDC00 &&
+      text.codeUnitAt(at) <= 0xDFFF;
+  while (start > 0 && (half(before, start) || half(after, start))) {
+    start--;
+  }
+  while (tail > 0 &&
+      (half(before, before.length - tail) ||
+          half(after, after.length - tail))) {
+    tail--;
+  }
+  return (
+    start: start,
+    tail: tail,
+    middle: after.substring(start, after.length - tail),
+  );
 }
 
 enum WebsiteHtmlDraftState { expired, forbidden, invalid, unavailable }
@@ -248,6 +294,7 @@ String websiteHtmlDraftBody({
   required Map<String, String> settings,
   List<Map<String, dynamic>>? footerNavigation,
   bool preview = false,
+  int saved = 0,
 }) {
   return jsonEncode(
     {
@@ -255,6 +302,8 @@ String websiteHtmlDraftBody({
       // «Vista previa»: the store as the customer sees it, without the
       // hidden blocks the editor draws veiled.
       if (preview) 'preview': true,
+      // How many times the editor saved: what is saved changed since.
+      if (saved > 0) 'saved': saved,
       'page': _document(pageId, pageSlug),
       'blocks': [
         for (final (index, block) in blocks.indexed)

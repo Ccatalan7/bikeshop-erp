@@ -6352,7 +6352,7 @@ Current canonical controls/capabilities:
 - Click-to-replace images: `InlineEditableImage` / the shared image picker path, not ad-hoc URL-only controls.
 - Cover/background focal point: `FocalPointPicker`, promoted as the shared focal-point control for every cover/background image.
 - Block field controls: schema-driven `WebsiteBlockFieldSchema` rendering where the field type can describe the capability.
-- Add-block discovery: the registry-driven `AddBlockDialog`; do not maintain a separate hardcoded block list.
+- Add-block discovery: `WebsiteBlockCatalog`, derived from the registry; do not maintain a separate hardcoded block list.
 - Public typography: the active `WebsiteThemeBuilder`/Flutter `Theme`; public widgets must inherit it rather than forcing `PublicStoreTheme.defaultHeadingFont/defaultBodyFont`.
 
 ### Mandatory media picker rule
@@ -7278,8 +7278,7 @@ template.
 | `lib/modules/website/models/website_block_definition.dart` | Field schema definitions |
 | `lib/modules/website/models/website_block_registry.dart` | Block registration & defaults |
 | `lib/modules/website/widgets/website_block_renderer.dart` | Pure shared block content used by `PageComposition`; Edit adds chrome outside it |
-| `lib/modules/website/widgets/inline_editable_text.dart` | Inline text editing widget (V1) |
-| `lib/modules/website/widgets/inline_editable_text_v2.dart` | Inline text editing widget (V2 with formatting) |
+| `lib/modules/website/widgets/inline_editable_text_v2.dart` | Inline text editing widget (with formatting) |
 | `lib/modules/website/widgets/inline_editable_image.dart` | Inline image editing/upload widget |
 | `lib/modules/website/services/website_service.dart` | Database operations for blocks/pages (**includes page_id in saves**) |
 

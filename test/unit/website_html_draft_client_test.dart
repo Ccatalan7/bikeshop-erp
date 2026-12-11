@@ -147,6 +147,48 @@ void main() {
     expect(queue.want('B'), WebsiteHtmlDraftNeed.ask);
   });
 
+  test('an older draft is shown on the way to the wanted one', () {
+    final queue = WebsiteHtmlDraftQueue();
+    expect(queue.want('A'), WebsiteHtmlDraftNeed.ask);
+    final a = queue.send();
+    expect(queue.want('B'), WebsiteHtmlDraftNeed.ask);
+    expect(queue.wanted(a), isFalse);
+    queue.passed('A');
+    // B is still the one wanted, and A is what going back to it finds.
+    expect(queue.want('B'), WebsiteHtmlDraftNeed.waiting);
+    expect(queue.want('A'), WebsiteHtmlDraftNeed.onScreen);
+  });
+
+  test('the page is told only what is different between two drawings', () {
+    String rebuilt(String before, String after) {
+      final change = websiteHtmlDraftChange(before, after);
+      return before.substring(0, change.start) +
+          change.middle +
+          before.substring(before.length - change.tail);
+    }
+
+    for (final (before, after) in [
+      ('<p>hola</p>', '<p>chao</p>'),
+      ('<p>hola</p>', '<p>hola</p>'),
+      ('<p>hola</p>', '<p>hola, hola</p>'),
+      ('<p>hola, hola</p>', '<p>hola</p>'),
+      ('', '<p>a</p>'),
+      ('<p>a</p>', ''),
+      ('aaaa', 'aaa'),
+      ('aaa', 'aaaa'),
+      ('<p>🚲 uno</p>', '<p>🚴 uno</p>'),
+      ('🚲', '🚲🚲'),
+    ]) {
+      expect(rebuilt(before, after), after, reason: '$before → $after');
+    }
+    final change = websiteHtmlDraftChange('<p>🚲 uno</p>', '<p>🚴 uno</p>');
+    expect(change.middle, '🚴');
+    expect(
+      websiteHtmlDraftChange('a' * 1000, '${'a' * 500}b${'a' * 499}'),
+      (start: 500, tail: 499, middle: 'b'),
+    );
+  });
+
   test('the editor asks only a safe, configured server', () {
     expect(
       websiteHtmlDraftServer('https://vinabike.cl').toString(),

@@ -1080,6 +1080,22 @@ const storefrontScript = r'''
   openSearch();
   window.addEventListener('hashchange', openSearch);
 
+  // A link to a section of this page (`WebsiteSectionAnchor`) takes the
+  // visitor there in sight, not in a jump.
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('a[href*="#"]');
+    if (!link || link.target || event.defaultPrevented || event.button ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.pathname !== location.pathname || link.search !== location.search || link.host !== location.host) return;
+    var name = link.hash.slice(1);
+    var to = name === 'top' ? document.documentElement : /^s-/.test(name) ? document.getElementById(name) : null;
+    if (!to) return;
+    event.preventDefault();
+    if (link.hash !== location.hash) history.pushState(history.state, '', link.hash);
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    to.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+  });
+
   // Back from the results the page may come from the cache with those fields
   // still disabled.
   window.addEventListener('pageshow', function () {

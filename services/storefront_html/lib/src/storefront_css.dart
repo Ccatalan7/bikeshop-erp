@@ -1,3 +1,6 @@
+import 'package:vinabike_public_core/modules/website/theme/website_theme_color_value.dart';
+import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+
 import 'storefront_fonts.dart';
 
 /// The rules of a header that floats over the page's first block, for the
@@ -6,9 +9,11 @@ import 'storefront_fonts.dart';
 String _floatingHeaderRules(String over, String light) =>
     '''
 .top.$over{position:fixed;top:0;left:0;right:0}
+.top.$over.goes{position:absolute}
 .top.$over:not(.clear) .banner{display:none}
-.top.$over.clear:not(.mega-open){background-color:transparent}
+.top.$over.clear:not(.mega-open){background-color:transparent;box-shadow:none}
 .top.$over.clear::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgb(0 0 0 / .52),rgb(0 0 0 / .24));pointer-events:none;transition:opacity .3s ease-in-out}
+.top.$over.ink.clear::before{background:linear-gradient(rgb(255 255 255 / .72),rgb(255 255 255 / .3))}
 .top.$over.clear.mega-open::before{opacity:0}
 $light .logo img{filter:brightness(0) invert(1)}
 $light :is(.logo-name,.menu>ul>li>a,.menu>ul>li>button,.tools,.menu-button){color:#fff}
@@ -23,7 +28,7 @@ $light .tools>a.login:hover{background:linear-gradient(rgb(255 255 255 / .08),rg
 /// every other screen.
 String floatingHeaderCssAt(String media) =>
     '@media $media{'
-    "${_floatingHeaderRules('over-b', '.top.over-b.clear:not(.mega-open)')}"
+    "${_floatingHeaderRules('over-b', '.top.over-b.clear:not(.mega-open,.ink)')}"
     '}';
 
 /// The storefront's stylesheet. Colors and fonts come from the editor's theme
@@ -49,9 +54,10 @@ String storefrontCss({
   String onSurfaceVariant = 'rgb(61.2 61.2 61.2 / .899)',
   String outlineVariant = '#d7d7d7',
   bool lightMenuSurface = true,
+  String measures = '',
 }) =>
     '${storefrontRulesCss(lightMenuSurface: lightMenuSurface)}\n'
-    '${storefrontThemeCss(primary: primary, accent: accent, headingFont: headingFont, bodyFont: bodyFont, onSurface: onSurface, onSurfaceVariant: onSurfaceVariant, outlineVariant: outlineVariant)}';
+    '${storefrontThemeCss(primary: primary, accent: accent, headingFont: headingFont, bodyFont: bodyFont, onSurface: onSurface, onSurfaceVariant: onSurfaceVariant, outlineVariant: outlineVariant, measures: measures)}';
 
 /// The editor's theme as the custom properties [storefrontRulesCss] reads:
 /// the only part of the store's stylesheet that changes from one site to
@@ -66,11 +72,41 @@ String storefrontThemeCss({
   String onSurface = 'rgb(0 0 0 / .867)',
   String onSurfaceVariant = 'rgb(61.2 61.2 61.2 / .899)',
   String outlineVariant = '#d7d7d7',
+  // The header's and the footer's own sizes (`websiteSiteMeasuresCss`).
+  String measures = '',
 }) =>
     ':root{--primary:$primary;--accent:$accent;--sheet-on:$onSurface;'
     '--sheet-onv:$onSurfaceVariant;--sheet-line:$outlineVariant;'
     '--head:"$headingFont","Arial Narrow",Arial,sans-serif;'
-    '--body:"$bodyFont","Segoe UI",Roboto,Arial,sans-serif}';
+    '--body:"$bodyFont","Segoe UI",Roboto,Arial,sans-serif'
+    '${measures.isEmpty ? '' : ';$measures'}}';
+
+/// The product page's own colors («Tema» → «Ficha de producto»): its price
+/// and buttons, its words and its lines, where the site's [setting] values
+/// hold them; '' while they are the theme's.
+String productPageColorsCss(String Function(String key) setting) {
+  String? color(String key) => switch (parseWebsiteThemeColorValue(
+    setting(key),
+  )) {
+    final argb? => WebsiteRgba.fromArgb(argb).css,
+    null => null,
+  };
+  final text = color('theme_product_detail_text_color');
+  final rules = [
+    if (color('theme_product_detail_accent_color') case final accent?)
+      '--primary:$accent',
+    if (text != null) ...[
+      '--ink:$text',
+      '--c-2nd:color-mix(in srgb,$text 68%,#fff)',
+      '--c-muted:color-mix(in srgb,$text 48%,#fff)',
+    ],
+    if (color('theme_product_detail_line_color') case final line?)
+      '--c-line:$line',
+  ];
+  return rules.isEmpty
+      ? ''
+      : 'body:has(.pdp) #contenido{${rules.join(';')}}';
+}
 
 /// The store's rules, the same on every site but for the header's words on
 /// an open wide menu: white on a dark surface ([lightMenuSurface], from
@@ -78,9 +114,11 @@ String storefrontThemeCss({
 String storefrontRulesCss({required bool lightMenuSurface}) {
   // The header with white words: clear over the home's first block, or
   // painted with a dark menu surface.
-  final light = lightMenuSurface
-      ? ':is(.top.over.clear:not(.mega-open),.top.mega-open)'
-      : '.top.over.clear:not(.mega-open)';
+  // A header whose background asks for them (`lit`) has them too while it
+  // is painted.
+  final light = ':is(.top.over.clear:not(.mega-open,.ink),'
+      '.top.lit:not(.mega-open,.clear.ink)'
+      '${lightMenuSurface ? ',.top.mega-open' : ''})';
   return '''
 ${storefrontFontFacesCss()}
 :root{--ink:#1e293b;--on-variant:#475569;--outline-variant:#cbd5e1;--chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");--muted:#5b6b7f;--faint:#94a3b8;--line:#e2e8f0;--soft:#f4f6f9;--ok:#15803d;--bad:#b42318;--foot:#1e293b;--r:14px;--c-line:#e8e2d8;--c-2nd:#666d7a;--c-muted:#93989f;--c-soft:#f6f6f6;--c-ok:#10b981}
@@ -100,18 +138,21 @@ img{max-width:100%;display:block}a{color:var(--primary)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 /* Header */
-.top{position:sticky;top:0;z-index:10;background:#fff}
+.top{position:sticky;top:0;z-index:10;background:var(--hd-bg,#fff);box-shadow:var(--hd-shadow,none)}
+.top.goes{position:relative}
 .banner{margin:0;padding:7px 16px;background:var(--primary);color:#fff;text-align:center;font:600 13px/1.3 var(--body);letter-spacing:.04em}
-.top .wrap.bar{max-width:none;padding-inline:24px}
-.bar{display:flex;align-items:center;height:56px}
-.logo{display:flex;align-items:center;flex:none;margin-right:22px}.logo img{display:block;height:38px;width:auto}
-.logo-name{font:400 24px var(--head);text-transform:uppercase;color:var(--ink);text-decoration:none}
+/* Its sizes are the site's (`websiteSiteMeasures`), with the design's after
+   them. */
+.top .wrap.bar{max-width:none;padding-inline:var(--hd-x,24px)}
+.bar{display:flex;align-items:center;min-height:var(--hd-h,56px)}
+.logo{display:flex;align-items:center;flex:none;margin-right:22px}.logo img{display:block;height:var(--hd-logo,38px);width:auto;max-width:none}
+.logo-name{font:400 calc(var(--hd-logo,38px)*.632) var(--head);text-transform:uppercase;color:var(--ink);text-decoration:none}
 .menu{flex:1;display:flex;align-items:center;min-width:0}.menu-toggle{position:absolute;opacity:0;pointer-events:none}.menu-button,.menu-sheet,.sheet-scrim{display:none}
-.menu>ul{display:flex;gap:24px;list-style:none;margin:0;padding:0}
-.menu>ul>li{position:relative;display:flex;align-items:center;height:56px}
+.menu>ul{display:flex;gap:var(--hd-gap,24px);list-style:none;margin:0;padding:0}
+.menu>ul>li{position:relative;display:flex;align-items:center;height:var(--hd-h,56px)}
 /* Links and the buttons that open a menu (`mega_menu_view.dart`) share one
    line: same font, height and underline, so the row reads as one. */
-.menu>ul>li>a{display:flex;align-items:center;height:31px;padding:2px 0 0;font:500 14px/21px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+.menu>ul>li>a{display:flex;align-items:center;height:calc(var(--hd-tx,14px)*1.5 + 10px);padding:2px 0 0;font:500 var(--hd-tx,14px)/1.5 var(--body);letter-spacing:.06em;text-transform:var(--hd-case,uppercase);color:var(--ink);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
 .menu>ul>li>a:hover{border-bottom-color:color-mix(in srgb,currentColor 35%,transparent)}
 /* The current item takes the header's own text color (`_buildNavItemLink`
    gets `textColor`), not the brand's. */
@@ -171,8 +212,8 @@ ${_floatingHeaderRules('over', light)}
 .crumbs a{font:500 13px/1.5 var(--body);color:var(--c-2nd);text-decoration:none}.crumbs a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .crumbs .plain{font:500 13px/1.5 var(--body);color:var(--c-2nd)}
 .crumbs [aria-current] span{font:600 13px/1.5 var(--body);color:var(--ink)}
-.product{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);align-items:stretch}
-.photos-right{grid-template-columns:minmax(0,38fr) minmax(0,62fr)}.photos-right>.gallery{order:2}
+.product{display:grid;grid-template-columns:calc(var(--pd-ph,62)*1%) minmax(0,1fr);align-items:stretch}
+.photos-right{grid-template-columns:minmax(0,1fr) calc(var(--pd-ph,62)*1%)}.photos-right>.gallery{order:2}
 /* While the buy column scrolls, the photo stays in sight under the header,
    as Specialized and Canyon keep their buy panel. */
 .gallery{container-type:inline-size;min-width:0;position:sticky;top:var(--top-h,56px);align-self:start}
@@ -334,7 +375,9 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .section-title{margin:0;font:400 28px/1.2 var(--head);letter-spacing:.2px;text-transform:uppercase;color:var(--ink)}
 .section-title::after{content:"";display:block;width:72px;height:2px;margin-top:10px;background:var(--primary)}
 .section-title.accent{color:var(--primary)}
-.sheet-row{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start;gap:56px}
+.section-title:is([style*="text-align:center"],[style*="text-align: center"])::after{margin-inline:auto}
+.section-title:is([style*="text-align:right"],[style*="text-align: right"])::after{margin-left:auto}
+.sheet-row{display:grid;grid-template-columns:minmax(0,1fr) var(--hp-w,340px);align-items:start;gap:56px}
 .sheet{min-width:0;max-width:820px}
 .sheet h3{margin:0;font:800 12px/1.4 var(--body);letter-spacing:1px;text-transform:uppercase;color:var(--primary)}
 .description{max-width:720px;margin:0;font-size:15.5px;line-height:1.7;color:var(--ink)}.description p{margin:0 0 12px}.description p:last-child{margin-bottom:0}
@@ -345,6 +388,7 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .pd-fold summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0;cursor:pointer;list-style:none}
 .pd-fold summary::-webkit-details-marker{display:none}
 .pd-fold summary h2{margin:0;font:500 24px/1.2 var(--head);color:var(--ink)}
+.pd-fold summary h2[style*="text-align:"]{flex:1 1 auto}
 .pd-fold .fold-chev{flex:none;color:var(--ink);transition:transform .2s}
 .pd-fold[open] .fold-chev{transform:rotate(180deg)}
 .pd-fold-body{padding:0 0 28px}
@@ -399,12 +443,12 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .cards-box{container-type:inline-size}
 /* The tiles stand close together like one wall (Canyon's idea,
    2026-10-24): 8 px between columns, 6 on a phone. */
-.cards{--cols:4;--ratio:.75;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:40px 16px;list-style:none;margin:0;padding:0}
-.cards.compact{--cols:5;gap:40px 14px}.cards.editorial{--cols:4;--ratio:.82}
-@container (max-width:987px){.cards,.cards.compact{--cols:4;--ratio:.72;gap:36px 14px}.cards.editorial{--cols:3;--ratio:.76}}
-@container (max-width:859px){.cards,.cards.compact,.cards.editorial{--cols:3;--ratio:.69;gap:30px 12px}}
-@container (max-width:567px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.63;gap:28px 10px}}
-@container (max-width:367px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.58;gap:26px 8px}}
+.cards{--cols:4;--ratio:.75;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:40px var(--cd-x,16px);list-style:none;margin:0;padding:0}
+.cards.compact{--cols:5;gap:40px var(--cd-x,14px)}.cards.editorial{--cols:4;--ratio:.82}
+@container (max-width:987px){.cards,.cards.compact{--cols:4;--ratio:.72;gap:36px var(--cd-x,14px)}.cards.editorial{--cols:3;--ratio:.76}}
+@container (max-width:859px){.cards,.cards.compact,.cards.editorial{--cols:3;--ratio:.69;gap:30px min(var(--cd-x,12px),24px)}}
+@container (max-width:567px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.63;gap:28px min(var(--cd-x,10px),14px)}}
+@container (max-width:367px){.cards,.cards.compact,.cards.editorial{--cols:2;--ratio:.58;gap:26px min(var(--cd-x,8px),10px)}}
 .card{min-width:0}
 /* 2026-11-30: the rounded tile lit from above (a white supplier photo melts
    into it), then the brand, the name as written and the price in ink, as
@@ -433,12 +477,15 @@ html:has(.opts-sheet[open]){overflow:hidden}
 @media (prefers-reduced-motion:reduce){.card .shot img{transition:none}}
 
 /* Catalog: product_catalog_page.dart and catalog_collection_presentation.dart */
-.hero{position:relative;display:grid;align-items:center;height:var(--hero,130px);color:#fff;background:linear-gradient(90deg,#0c2234,#315266);overflow:hidden}
+/* As tall as it is set, or as its words need: they are never cut. */
+.hero{position:relative;display:grid;align-items:center;min-height:var(--hero,130px);color:#fff;background:linear-gradient(90deg,#0c2234,#315266);overflow:hidden}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--shade,.35))}
 .hero .wrap{position:relative;z-index:1;width:100%;max-width:1504px;padding:24px 56px}
 .hero.center .wrap{text-align:center}.hero.center .hero-text{margin-inline:auto}
 .hero-text{max-width:720px}
+/* A text whose box a person made wider goes past the design's column. */
+:is(.hero-text,.pl-hero-text):has(>[style*="max-width:none"],>[style*="max-width: none"]){max-width:100%!important}
 .eyebrow{margin:0 0 12px;font:800 11px/1.2 var(--body);letter-spacing:1.8px;text-transform:uppercase}
 .hero h1{margin:0;font:900 48px/.98 var(--body);letter-spacing:.8px;text-transform:uppercase;color:#fff}
 .hero-intro{margin:16px 0 0;font-size:16px;line-height:1.5;color:rgba(255,255,255,.92);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
@@ -458,7 +505,7 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .landings a[aria-current]{border-color:var(--primary);background:var(--primary);color:#fff}
 /* The category's guide and its questions, under the list. */
 .guide{border-top:1px solid #eee;background:var(--soft)}
-.guide-in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:64px;align-items:start;max-width:1560px;padding:56px 28px 64px}
+.guide-in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:64px;align-items:start;max-width:1560px;padding:var(--gd-y,60px) 28px}
 .guide-in>:only-child{grid-column:1/-1;max-width:820px}
 .guide-t{margin:0 0 18px;font:800 30px/1.15 var(--body);letter-spacing:.2px;color:var(--ink);text-wrap:balance}
 .guide-text p{max-width:68ch;margin:0 0 14px;font-size:16px;line-height:1.65;color:var(--on-variant)}
@@ -477,7 +524,7 @@ html:has(.opts-sheet[open]){overflow:hidden}
 @media (max-width:979px){.guide-in{grid-template-columns:minmax(0,1fr);gap:36px}}
 @media (prefers-reduced-motion:reduce){.guide-q .plus{transition:none}}
 .top .wrap,.catalog.wrap,.subcats .wrap{max-width:1560px;padding-inline:28px}
-.catalog{display:grid;grid-template-columns:236px minmax(0,1fr);gap:40px;padding-block:30px;align-items:start}
+.catalog{display:grid;grid-template-columns:var(--fl-w,236px) minmax(0,1fr);gap:40px;padding-block:30px;align-items:start}
 .filters-panel,.results{min-width:0}
 /* The rail's words were placed on their glyphs from 33 px down. */
 .filters-panel{padding-top:3px}
@@ -595,19 +642,19 @@ html:has(.opts-sheet[open]){overflow:hidden}
 .foot{background:var(--foot);color:rgba(255,255,255,.7)}
 .foot a{color:inherit;text-decoration:none}.foot a:hover{color:#fff}
 .foot ul{list-style:none;margin:0;padding:0}
-.foot-wide{max-width:1248px;margin:0 auto;padding:24px}
+.foot-wide{max-width:calc(var(--ft-w,1200px) + 48px);margin:0 auto;padding:var(--ft-y,24px) 24px}
 /* Its width (Flutter's `Wrap`, as wide as its widest run) is
    `SiteFooter.wrapCss`, computed from the columns the store has. */
-.foot-grid{display:flex;flex-wrap:wrap;gap:24px 32px}
-.foot-brand{flex:none;width:250px}.foot-col{flex:none;width:200px}
-.foot-logo{display:flex}.foot-logo img{height:60px;width:auto;max-width:250px;object-fit:contain;filter:brightness(0) invert(1)}
+.foot-grid{display:flex;flex-wrap:wrap;gap:24px var(--ft-gap,32px)}
+.foot-brand{flex:none;width:var(--ft-brand,250px)}.foot-col{flex:none;width:var(--ft-col,200px)}
+.foot-logo{display:flex}.foot-logo img{height:var(--ft-logo,60px);width:auto;max-width:100%;object-fit:contain;filter:brightness(0) invert(1)}
 .foot-name{font:400 26px var(--head);color:#fff;text-transform:uppercase}
-.foot-about{margin:16px 0 0;font-size:16px;line-height:1.5}
+.foot-about{margin:16px 0 0;font-size:calc(var(--ft-tx,14px) + 2px);line-height:1.5}
 .foot-social{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
 .foot-social a{display:grid;place-items:center;width:40px;height:40px;border-radius:50%}
 .foot-social a:hover{background:rgba(255,255,255,.08)}
-.foot-title{margin:0 0 16px;font:400 16px/1.5 var(--head);letter-spacing:.15px;color:#fff}
-.foot-col li{padding-bottom:8px;font-size:14px;line-height:21px;letter-spacing:.4px}
+.foot-title{margin:0 0 16px;font:400 calc(var(--ft-tx,14px) + 2px)/1.5 var(--head);letter-spacing:.15px;color:#fff}
+.foot-col li{padding-bottom:8px;font-size:var(--ft-tx,14px);line-height:1.5;letter-spacing:.4px}
 .foot-col a[aria-current]{font-weight:700}
 .foot .contact li{display:flex;align-items:flex-start;gap:8px;padding-bottom:12px}
 .foot .contact svg{flex:none}
@@ -625,15 +672,15 @@ html:has(.opts-sheet[open]){overflow:hidden}
 /* Without the payment methods the columns keep their air above the line. */
 .foot-grid+.foot-rule{margin-top:32px}
 .legal{margin:24px 0 0;font-size:14px;line-height:21px;letter-spacing:.4px;text-align:center}
-.foot-narrow{display:none;padding:32px 16px 24px}
+.foot-narrow{display:none;padding:var(--ftn-y,32px) 16px 24px}
 @media (max-width:799px){
 .foot-wide{display:none}.foot-narrow{display:block}
-.foot-narrow>.foot-logo{display:flex;justify-content:center;margin-bottom:32px}.foot-narrow>.foot-logo img{height:50px}
-.foot-sec summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:0 16px;font:400 14px/1.4 var(--head);letter-spacing:1px;color:#fff;cursor:pointer;list-style:none}
+.foot-narrow>.foot-logo{display:flex;justify-content:center;margin-bottom:32px}.foot-narrow>.foot-logo img{height:var(--ftn-logo,50px);max-width:min(100%,calc(var(--ftn-logo,50px)*5))}
+.foot-sec summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:0 16px;font:400 calc(var(--ftn-tx,16px) - 2px)/1.4 var(--head);letter-spacing:1px;color:#fff;cursor:pointer;list-style:none}
 .foot-sec summary::-webkit-details-marker{display:none}
 .foot-sec summary svg{transition:transform .2s}.foot-sec[open] summary svg{transform:rotate(180deg)}
 .foot-sec>ul{padding:0 0 16px 16px}
-.foot-sec li>a,.foot-sec li>span{display:inline-block;padding:8px 0;font-size:16px;line-height:1.5}
+.foot-sec li>a,.foot-sec li>span{display:inline-block;padding:8px 0;font-size:var(--ftn-tx,16px);line-height:1.5}
 .foot-sec .contact li{gap:12px;padding:0}.foot-sec .contact svg{width:18px;height:18px;margin-top:11px}
 .follow{margin:32px 0 16px;padding:0 16px;font:400 14px/20px var(--head);letter-spacing:1px;color:#fff}
 .foot-social.round{margin:0;padding:0 16px}
@@ -668,11 +715,11 @@ $_compactHeaderCss}
 @keyframes vb-drawer{from{transform:translateX(100%)}}
 @keyframes vb-level{from{opacity:0;transform:translateX(24px)}}
 @keyframes vb-fade{from{opacity:0}to{opacity:1}}
-@media (max-width:359px){.top .wrap.bar{padding-inline:12px}.logo img{height:34px;max-width:110px}.tools{margin-left:8px}}
+@media (max-width:359px){.top .wrap.bar{padding-inline:min(var(--hdn-x,12px),12px)}.logo img{height:calc(var(--hdn-logo,40px)*.85);max-width:calc(var(--hdn-logo,40px)*2.75)}.tools{margin-left:8px}}
 @media (max-width:1099px){
 .details-in,.related{width:calc(100% - 48px)}
-.product{grid-template-columns:minmax(0,56fr) minmax(0,44fr)}
-.photos-right{grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
+.product{grid-template-columns:calc(var(--pd-ph,56)*1%) minmax(0,1fr)}
+.photos-right{grid-template-columns:minmax(0,1fr) calc(var(--pd-ph,56)*1%)}
 .buy{padding:24px 24px 40px}
 }
 @media (max-width:767px){
@@ -697,10 +744,10 @@ $_compactHeaderCss}
 .related{margin-block:56px 72px}
 }
 @media (max-width:699px){
-.hero{height:var(--hero-phone,130px)}.hero .wrap{padding:16px 22px}.hero h1{font-size:32px}.hero-intro{font-size:14px;-webkit-line-clamp:3}
+.hero{min-height:calc(var(--hero,130px)*.72)}.hero .wrap{padding:16px 22px}.hero h1{font-size:32px}.hero-intro{font-size:14px;-webkit-line-clamp:3}
 .subcats .wrap,.catalog.wrap{padding-inline:16px}.subcats ul{padding:9px 0}
 .landings .wrap{gap:10px;padding:8px 16px}
-.guide-in{padding:36px 16px 44px}.guide-t{font-size:24px}
+.guide-in{padding:calc(var(--gd-y,60px)*.66) 16px}.guide-t{font-size:24px}
 /* Flutter's phone heading: 18 px on its 1.5 line (27), 6 px, the count's
    20 px line, the bar 12 px below. */
 .catalog{display:block;padding-block:20px 16px}.filters-panel{padding-top:0}
@@ -743,8 +790,8 @@ body{font-size:16px}.wrap{padding-inline:16px}
 /// of the menu. Under 1080 px always; wider, when the menu does not fit
 /// (`_menuFitScript` in `site_layout.dart`).
 const _compactHeaderCss = '''
-.top .wrap.bar{padding-inline:16px}
-.bar{height:68px}.logo{order:1;margin-right:auto}.logo img{height:40px;max-width:140px;object-fit:contain;object-position:left center}
+.top .wrap.bar{padding-inline:var(--hdn-x,16px)}
+.bar{min-height:var(--hdn-h,68px)}.logo{order:1;margin-right:auto;min-width:0}.logo img{height:var(--hdn-logo,40px);max-width:calc(var(--hdn-logo,40px)*3.5);object-fit:contain;object-position:left center}
 .tools{order:2;gap:4px;margin-left:16px}.tools>a{width:48px;height:48px}.tools>a svg{width:23px;height:23px}.tools .login,.tools .acct{display:none}
 .menu{display:none}
 .menu-button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;cursor:pointer;color:var(--ink);border-radius:50%}.menu-button svg{width:23px;height:23px}

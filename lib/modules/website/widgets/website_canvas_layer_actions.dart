@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/website_canvas_alignment.dart';
@@ -9,6 +8,7 @@ import '../models/website_canvas_responsive_document.dart';
 import '../models/website_responsive_authoring.dart';
 import '../providers/website_edit_mode_provider.dart';
 import 'website_editor_contextual_dock.dart';
+import 'website_editor_undo.dart';
 
 /// Every Canvas layer operation, in the surface Design gives them.
 ///
@@ -495,20 +495,30 @@ class WebsiteCanvasLayerActions extends StatelessWidget {
             );
           },
         ),
-        // `O-03 VbConfirmDialog` · the safe exit holds the initial focus and
-        // the buttons name the act. Never Sí/No.
+        // It asks nothing: it can be undone.
         _TextAction(
           actionKey: WebsiteCanvasLayerActions.deleteKey,
           label: 'Eliminar capa · común',
           destructive: true,
-          onPressed: () => _confirmDelete(
-            context,
-            provider,
-            target,
-            requestedViewport,
-            viewport,
-            selectionVersion,
-          ),
+          onPressed: () {
+            if (!_isRenderedCommandCurrent(
+              provider,
+              target,
+              requestedViewport,
+              viewport,
+              selectionVersion,
+            )) {
+              return;
+            }
+            final removed = provider.removeCanvasLayer(
+              target.document.blockId,
+              target.layerId,
+              slideIndex: target.document.slideIndex,
+            );
+            if (removed) {
+              offerWebsiteUndo(context, provider, done: 'Capa eliminada');
+            }
+          },
         ),
       ],
     );
@@ -591,61 +601,6 @@ class WebsiteCanvasLayerActions extends StatelessWidget {
       scope: writeScope,
       viewport: viewport,
     );
-  }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WebsiteEditModeProvider provider,
-    WebsiteCanvasLayerTarget target,
-    WebsiteViewport requestedViewport,
-    WebsiteViewport viewport,
-    int selectionVersion,
-  ) async {
-    final intent = provider.captureAsyncIntent(
-      blockId: target.document.blockId,
-    );
-    if (intent == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Eliminar esta capa?'),
-        content: const Text(
-          'Se quita del lienzo. Puedes deshacerlo mientras no guardes.',
-        ),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Conservar capa'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Eliminar capa'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    final live = context.read<WebsiteEditModeProvider>();
-    live.commitAsyncIntent(intent, () {
-      if (!_isRenderedCommandCurrent(
-        live,
-        target,
-        requestedViewport,
-        viewport,
-        selectionVersion,
-      )) {
-        return WebsiteInlineMutationResult.rejected;
-      }
-      final changed = live.removeCanvasLayer(
-        target.document.blockId,
-        target.layerId,
-        slideIndex: target.document.slideIndex,
-      );
-      return changed
-          ? WebsiteInlineMutationResult.committed
-          : WebsiteInlineMutationResult.unchanged;
-    });
   }
 }
 

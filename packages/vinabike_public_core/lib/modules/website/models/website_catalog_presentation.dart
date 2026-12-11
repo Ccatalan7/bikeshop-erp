@@ -1,8 +1,11 @@
 import 'dart:convert';
 
 import 'website_action.dart';
+import 'website_button_look.dart';
 import 'website_catalog_guide.dart';
 import 'website_catalog_price_list.dart';
+import 'website_part_measures.dart';
+import 'website_text_letters.dart';
 
 export 'website_catalog_guide.dart';
 
@@ -70,6 +73,9 @@ extension WebsiteCatalogHeroSizeX on WebsiteCatalogHeroSize {
     WebsiteCatalogHeroSize.standard => 360,
     WebsiteCatalogHeroSize.immersive => 500,
   };
+
+  /// How tall the page draws a category's portada of this size: half of it.
+  double get portadaHeight => desktopHeight / 2;
 
   static WebsiteCatalogHeroSize fromStorage(Object? raw) =>
       WebsiteCatalogHeroSize.values.firstWhere(
@@ -180,8 +186,16 @@ WebsiteActionValue? _actionFromJson(Object? raw) {
     label: label,
     href: href,
     variant: WebsiteActionVariant.fromStorage(raw['variant']?.toString()),
+    size: WebsiteActionSize.fromStorage(raw['size']?.toString()),
+    look: WebsiteButtonLook.fromStorage(raw['look']),
   );
 }
+
+/// A button with what it changes of the design, where it does.
+Map<String, dynamic>? _actionToJson(WebsiteActionValue? action) =>
+    action == null
+    ? null
+    : {...action.toJson(), 'look': ?action.look?.toStorage()};
 
 /// Facets currently backed by the public catalog query contract.
 ///
@@ -253,7 +267,11 @@ class WebsiteCatalogPresentation {
     this.guide = WebsiteCatalogGuide.empty,
     List<WebsiteCatalogLanding> landings = const [],
     String landingsLabel = '',
+    WebsiteTextLetters letters = const {},
+    WebsitePartSizes sizes = const {},
   }) : plansCategoryId = plansCategoryId.trim(),
+       letters = websiteTextLetters(letters),
+       sizes = websitePartSizes(sizes),
        planRows = List<CatalogPlanRow>.unmodifiable(planRows),
        planTabs = List<CatalogPlanTab>.unmodifiable(planTabs),
        landingsLabel = landingsLabel.trim(),
@@ -345,8 +363,7 @@ class WebsiteCatalogPresentation {
         rows: planRows,
       ),
     for (final tab in planTabs)
-      if (list.tabPlans[tab.categoryId] case final plans?
-          when plans.isNotEmpty)
+      if (list.tabPlans[tab.categoryId] case final plans? when plans.isNotEmpty)
         CatalogPlanTabView(
           categoryId: tab.categoryId,
           label: tab.label.isNotEmpty
@@ -376,6 +393,15 @@ class WebsiteCatalogPresentation {
   /// What the row of links to [landings] is called («Por tipo de freno»);
   /// empty, the page names it after their filter («Por aro»).
   final String landingsLabel;
+
+  /// The letters of the page's own texts (`heroTitle`, `closingText`…),
+  /// where they are not the design's (2026-12-10). A category's are part of
+  /// its look: the category template's, unless it has its own.
+  final WebsiteTextLetters letters;
+
+  /// The sizes of its parts (`websitePartMeasures`) where they are not the
+  /// design's (2026-12-10), part of a category's look as its letters are.
+  final WebsitePartSizes sizes;
 
   /// The category page for [slug] (its last step), or null.
   WebsiteCatalogLanding? landingFor(String slug) {
@@ -415,6 +441,8 @@ class WebsiteCatalogPresentation {
       gridDensity == other.gridDensity &&
       showBreadcrumbs == other.showBreadcrumbs &&
       showSubcategories == other.showSubcategories &&
+      jsonEncode(letters) == jsonEncode(other.letters) &&
+      jsonEncode(sizes) == jsonEncode(other.sizes) &&
       _sameFacets(facets, other.facets);
 
   /// This presentation with [other]'s look.
@@ -427,6 +455,8 @@ class WebsiteCatalogPresentation {
         showBreadcrumbs: other.showBreadcrumbs,
         showSubcategories: other.showSubcategories,
         facets: other.facets,
+        letters: other.letters,
+        sizes: other.sizes,
       );
 
   /// What a category page draws: its own look, or the template's (the
@@ -540,6 +570,8 @@ class WebsiteCatalogPresentation {
             WebsiteCatalogLanding.fromJson(Map<String, dynamic>.from(raw)),
       ],
       landingsLabel: (json['landings_label'] ?? '').toString(),
+      letters: websiteTextLetters(json['letters']),
+      sizes: websitePartSizes(json['sizes']),
     );
     // A category saved before the template keeps the look it had, if it had
     // one of its own; from then on the flag says it.
@@ -576,12 +608,12 @@ class WebsiteCatalogPresentation {
     'show_subcategories': showSubcategories,
     'facets': facets.map((facet) => facet.storageValue).toList(),
     'layout': layout.storageValue,
-    'hero_action': heroAction?.toJson(),
+    'hero_action': _actionToJson(heroAction),
     'hero_show_rating': heroShowRating,
     'plans_category_id': plansCategoryId,
     'closing_title': closingTitle,
     'closing_text': closingText,
-    'closing_action': closingAction?.toJson(),
+    'closing_action': _actionToJson(closingAction),
     'own_look': ownLook,
     // Written only when there is one, so a presentation saved before
     // 2026-10-23 reads back exactly as it was.
@@ -594,6 +626,9 @@ class WebsiteCatalogPresentation {
     // Written only when there is one (2026-11-30), as the rows.
     if (planTabs.isNotEmpty)
       'plan_tabs': [for (final tab in planTabs) tab.toJson()],
+    // And the letters and the sizes (2026-12-10).
+    if (letters.isNotEmpty) 'letters': letters,
+    if (sizes.isNotEmpty) 'sizes': sizes,
   };
 
   WebsiteCatalogPresentation copyWith({
@@ -634,6 +669,8 @@ class WebsiteCatalogPresentation {
     WebsiteCatalogGuide? guide,
     List<WebsiteCatalogLanding>? landings,
     String? landingsLabel,
+    WebsiteTextLetters? letters,
+    WebsitePartSizes? sizes,
   }) {
     return WebsiteCatalogPresentation(
       categoryId: categoryId,
@@ -676,6 +713,8 @@ class WebsiteCatalogPresentation {
       guide: guide ?? this.guide,
       landings: landings ?? this.landings,
       landingsLabel: landingsLabel ?? this.landingsLabel,
+      letters: letters ?? this.letters,
+      sizes: sizes ?? this.sizes,
     );
   }
 
@@ -751,6 +790,7 @@ class WebsiteCatalogPresentation {
       socialImageUrl: socialImageUrl,
       allowIndexing: allowIndexing,
       layout: rootLayout,
+      sizes: sizes,
     );
     if (rootLayout != WebsiteCatalogLayout.priceList) return base;
     // A button half written (a label without a destination) is no button,
@@ -772,6 +812,7 @@ class WebsiteCatalogPresentation {
       closingTitle: closingTitle.trim(),
       closingText: closingText.trim(),
       closingAction: _completeAction(closingAction),
+      letters: letters,
     );
   }
 
@@ -780,11 +821,7 @@ class WebsiteCatalogPresentation {
           action.label.trim().isEmpty ||
           action.href.trim().isEmpty
       ? null
-      : WebsiteActionValue(
-          label: action.label.trim(),
-          href: action.href.trim(),
-          variant: action.variant,
-        );
+      : action.copyWith(label: action.label.trim(), href: action.href.trim());
 }
 
 List<CatalogPlanTab> _cleanPlanTabs(

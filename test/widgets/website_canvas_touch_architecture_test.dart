@@ -1031,8 +1031,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'confirmación vieja no elimina otra selección ni su capa previa',
+    testWidgets('eliminar saca la capa al tiro y «Deshacer» la devuelve',
         (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(390, 844);
@@ -1044,24 +1043,21 @@ void main() {
 
       await tester.pumpWidget(sheetHost(provider));
       await tester.pump();
+      Set<Object?> layers() =>
+          (provider.canvasDocument('canvas-1')!['elements'] as List)
+              .whereType<Map>()
+              .map((layer) => layer['id'])
+              .toSet();
       await tester.tap(find.byKey(WebsiteCanvasLayerActions.deleteKey));
-      await tester.pump();
-      expect(find.text('¿Eliminar esta capa?'), findsOneWidget);
-
-      provider.selectCanvasElement('canvas-1', 'layer-b');
-      await tester.pump();
-      await tester.tap(
-        find.widgetWithText(TextButton, 'Eliminar capa'),
-      );
       await tester.pumpAndSettle();
+      expect(layers(), isNot(contains('layer-a')));
+      expect(layers(), contains('layer-b'));
+      expect(find.text('Capa eliminada'), findsOneWidget);
 
-      final ids = (provider.canvasDocument('canvas-1')!['elements'] as List)
-          .whereType<Map>()
-          .map((layer) => layer['id'])
-          .toSet();
-      expect(ids, containsAll(<String>{'layer-a', 'layer-b'}));
-      expect(provider.selectedCanvasLayerTarget?.layerId, 'layer-b');
-      expect(provider.canUndo, isFalse);
+      provider.undo();
+      await tester.pumpAndSettle();
+      expect(layers(), containsAll(<String>{'layer-a', 'layer-b'}));
+      expect(find.text('Capa eliminada'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

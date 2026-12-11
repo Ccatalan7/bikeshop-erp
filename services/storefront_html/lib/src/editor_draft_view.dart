@@ -1,4 +1,5 @@
 import 'editor_draft_formatting.dart';
+import 'editor_draft_patch.dart';
 
 /// The draft's own look and behaviour, added before `</body>`: the
 /// editor's marks (the only visual difference the editor contract allows),
@@ -11,293 +12,426 @@ import 'editor_draft_formatting.dart';
 /// `position: relative` it needed took the header off its sticky place.
 final draftExtrasHtml =
     '<style>$_draftCss</style>'
-    '<script>$draftFormattingScript$_draftScript</script>';
+    '<script>$draftPatchScript$draftFormattingScript$_draftScript</script>';
 
 const _draftCss = '''
+/* The editor's own controls over the page have one look, whatever the ERP's
+   palette or the site's (owner, 2026-12-10: «has algo a la altura»): dark
+   plates attached to what they act on, one accent, labels in capitals,
+   figures in tabular digits. Lienzo «Lenguaje visual del ERP». The letter
+   travels with the app (`assets/fonts/Manrope-*.ttf`, SIL OFL 1.1). */
+@font-face{font-family:Manrope;src:url(/assets/assets/fonts/Manrope-SemiBold.ttf) format("truetype");font-weight:600;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/assets/fonts/Manrope-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/assets/fonts/Manrope-ExtraBold.ttf) format("truetype");font-weight:800;font-display:swap}
+:root{--vb-k:#0B0D10;--vb-s:#14171C;--vb-r:#1C2027;--vb-line:#262B33;--vb-on:#EEF0F3;--vb-on2:#A9B0BC;--vb-on3:#8A93A1;
+  --vb-acc:#3DDC97;--vb-onacc:#04201C;--vb-sel:#1C2027;--vb-onsel:#EEF0F3;--vb-warn:#F2A54A;--vb-danger:#F47A70;
+  --vb-f:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--vb-wash:rgb(128 134 145 / .14);
+  --vb-halo:0 0 0 1px rgb(11 13 16 / .55);--vb-lift:0 8px 24px rgb(0 0 0 / .28);
+  --vb-hold:0 0 0 1.5px #fff,0 1px 4px rgb(11 13 16 / .4)}
+/* A label of the chrome: a plate with its words in capitals. */
+.vb-mark>span,.vb-bar b,.vb-chip,.vb-ghost,.vb-angle,.vb-snap b,.vb-wghost b,.vb-tag,.vb-ibar b,[data-hidden]::after,.car-when,
+.vb-dropzone b,.vb-flash{font:800 11px/1 var(--vb-f);letter-spacing:.08em;text-transform:uppercase;font-variant-numeric:tabular-nums;
+  -webkit-text-stroke:0;white-space:nowrap}
 .vb-mark{position:fixed;z-index:2147483646;pointer-events:none;display:none;box-sizing:border-box;
-  border:1px dashed rgb(26 115 232 / .75);border-radius:2px}
+  border:1px solid rgb(61 220 151 / .75);box-shadow:var(--vb-halo)}
 .vb-mark.vb-on{display:block}
-.vb-mark.vb-picked{border:2px solid #1a73e8}
-.vb-mark>span{position:absolute;left:-2px;top:-22px;padding:2px 8px;border-radius:4px 4px 4px 0;
-  background:#1a73e8;color:#fff;font:600 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-mark.vb-inside>span{top:0;left:0;border-radius:0 0 4px 0}
+.vb-mark.vb-picked{border:2px solid var(--vb-acc);box-shadow:0 0 0 1px rgb(11 13 16 / .4)}
+.vb-mark>span{position:absolute;left:-1px;top:-23px;height:22px;padding:0 9px;border-radius:6px 6px 0 0;
+  background:var(--vb-k);color:var(--vb-on);line-height:22px}
+.vb-mark>span::before,.vb-bar b::before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;
+  background:var(--vb-acc);vertical-align:1px}
+.vb-mark.vb-inside>span{top:0;left:0;border-radius:0 0 8px 0}
+.vb-mark.vb-below>span{top:100%;left:-1px;border-radius:0 0 6px 0}
 .vb-mark.vb-has-bar>span{display:none}
-.vb-mark.vb-writing>span{display:none}
+.vb-mark.vb-writing>span,.vb-mark.vb-chose>span{display:none}
 .vb-mark.vb-writing .vb-bar{display:none}
-.vb-text-hot{outline:1px dashed rgb(26 115 232 / .7);outline-offset:3px;cursor:text}
-.vb-button-hot{outline:1px dashed rgb(26 115 232 / .7);outline-offset:3px;cursor:pointer}
+/* A part of the page under the pointer: the accent between two dark
+   hairlines, so it reads on a light page and on a dark one. */
+.vb-text-hot,.vb-button-hot{outline:1px solid var(--vb-acc);outline-offset:1px;box-shadow:0 0 0 3px rgb(11 13 16 / .4)}
+.vb-text-hot{cursor:text}
+.vb-button-hot{cursor:pointer}
+/* Going to «Ver como cliente»: the editor leaves the page at once, while
+   the store's own is drawn. */
+.vb-leaving>body>[class^="vb-"]{display:none!important}
 /* The store's chat button is no block: the canvas never drew it, and on a
    phone it covered the text being written (2026-10-08). */
 .chat-fab{display:none!important}
 /* What the store does not show, veiled and named: the block, or at this
    width (its «Visibilidad» for the viewport). */
 [data-hidden]{position:relative}
-[data-hidden]::before{content:"";position:absolute;inset:0;z-index:3;background:rgb(0 0 0 / .35);pointer-events:none}
-[data-hidden]::after{content:"Oculto";position:absolute;top:var(--vb-badge,8px);left:8px;z-index:4;padding:4px 8px;border-radius:4px;
-  background:#424242;color:#fff;font:500 12px/16px system-ui,-apple-system,sans-serif;pointer-events:none}
+[data-hidden]::before{content:"";position:absolute;inset:0;z-index:3;background:rgb(11 13 16 / .45);pointer-events:none}
+[data-hidden]::after{content:"Oculto";position:absolute;top:var(--vb-badge,8px);left:8px;z-index:4;padding:0 9px;border-radius:6px;
+  background:var(--vb-k);color:var(--vb-on);line-height:22px;pointer-events:none}
 [data-hidden="aqui"]::after{content:"Oculto en este tamaño"}
 /* Out of its dates (R-42): the block, or a slide of a carousel, named with
    when it ends or starts; amber, as the editor's panel marks it. */
-[data-hidden="fechas"]::after{content:attr(data-hidden-label);background:#F5B800;color:#1B1300;font-weight:700}
-.car-when{position:absolute;top:var(--vb-badge,12px);left:12px;z-index:6;padding:5px 10px;border-radius:6px;
-  background:#F5B800;color:#1B1300;font:700 12px/16px system-ui,-apple-system,sans-serif;pointer-events:none;
-  box-shadow:0 2px 8px rgb(0 0 0 / .25)}
+[data-hidden="fechas"]::after{content:attr(data-hidden-label);background:var(--vb-warn);color:#1B1300}
+.car-when{position:absolute;top:var(--vb-badge,12px);left:12px;z-index:6;padding:0 9px;border-radius:6px;
+  background:var(--vb-warn);color:#1B1300;line-height:22px;pointer-events:none}
 /* A text or a button whose `{precio}` the catalog cannot give today: the
    store does not show it, the draft keeps its box and says why. */
 .cl.unpriced{display:flex;align-items:center;justify-content:center;overflow:hidden;
-  border:1px dashed rgb(255 255 255 / .8);background:rgb(66 66 66 / .72)}
+  border:1px dashed rgb(255 255 255 / .8);background:rgb(11 13 16 / .72)}
 .cl.unpriced::after{content:"Sin precio: no se muestra";padding:0 6px;color:#fff;
-  font:500 11px/14px system-ui,-apple-system,sans-serif;text-align:center}
-.vb-mark.vb-layer{border:2px solid #1a73e8;border-radius:0}
+  font:700 11px/14px var(--vb-f);text-align:center}
+.vb-mark.vb-layer{border:1.5px solid var(--vb-acc);border-radius:0}
+.vb-mark.vb-layer.vb-typing .vb-rot{display:none}
 .vb-mark.vb-layer>span{display:none}
-.vb-grip{position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;box-sizing:border-box;border-radius:3px;
-  background:#fff;border:2px solid #1a73e8;pointer-events:auto;cursor:nwse-resize}
+.vb-grip{position:absolute;right:-5px;bottom:-5px;width:9px;height:9px;border-radius:3px;
+  background:var(--vb-acc);box-shadow:var(--vb-hold);pointer-events:auto;cursor:nwse-resize}
+.vb-grip::before{content:"";position:absolute;inset:-6px}
+.vb-side{position:absolute;right:-4px;top:50%;width:6px;height:24px;margin-top:-12px;border-radius:3px;
+  background:var(--vb-acc);box-shadow:var(--vb-hold);pointer-events:auto;cursor:ew-resize;display:none}
+.vb-side::before{content:"";position:absolute;inset:-6px -8px}
+.vb-mark.vb-words .vb-side{display:block}
 .vb-rot{position:absolute;left:50%;top:-34px;width:22px;height:22px;margin-left:-11px;box-sizing:border-box;
-  border-radius:50%;background:#fff;border:1.5px solid #1a73e8;box-shadow:0 1px 4px rgb(0 0 0 / .3);
+  border-radius:50%;background:var(--vb-k);border:1px solid var(--vb-line);
   pointer-events:auto;cursor:grab;display:flex;align-items:center;justify-content:center}
-.vb-rot::after{content:"";position:absolute;left:50%;top:21px;width:1px;height:12px;background:#1a73e8}
-.vb-rot svg{width:14px;height:14px;fill:none;stroke:#1a73e8;stroke-width:2.2;stroke-linecap:round}
-.vb-angle{position:absolute;left:50%;top:-62px;transform:translateX(-50%);padding:2px 6px;border-radius:4px;
-  background:#1a73e8;color:#fff;font:600 11px/16px system-ui,-apple-system,sans-serif;display:none;white-space:nowrap}
+.vb-rot::after{content:"";position:absolute;left:50%;top:21px;width:1px;height:12px;background:var(--vb-acc)}
+.vb-rot svg{width:13px;height:13px;fill:none;stroke:var(--vb-on);stroke-width:2.2;stroke-linecap:round}
+.vb-angle{position:absolute;left:50%;top:-62px;transform:translateX(-50%);padding:0 8px;border-radius:6px;
+  background:var(--vb-k);color:var(--vb-on);line-height:22px;display:none}
 .vb-rotating .vb-angle{display:block}
 /* The words being written are drawn as they will be (no case of their
    own: a title in capitals is written in capitals, 2026-12-10). */
-.vb-editing{outline:2px solid #1a73e8;outline-offset:3px;cursor:text;
-  -webkit-user-select:text;user-select:text;caret-color:currentColor}
-.vb-editing:focus{outline:2px solid #1a73e8}
+.vb-editing{outline:none;cursor:text;-webkit-user-select:text;user-select:text;caret-color:currentColor;-webkit-line-clamp:none!important}
+/* Their frame is of the overlay, as every mark: an outline on the words
+   themselves was cut where what follows them is painted over (the logos
+   under the title «Marcas», 2026-12-10). */
+.vb-field{position:absolute;display:none;box-sizing:border-box;border:1.5px solid var(--vb-acc);border-radius:0;
+  box-shadow:0 0 0 1px rgb(11 13 16 / .4);pointer-events:none;z-index:4}
+.vb-mark.vb-writing .vb-field,.vb-mark.vb-chose .vb-field{display:block}
+/* The handles of every text, wherever it is (a block's, a slide's). */
+.vb-field .vb-grip{display:none}
+.vb-field.vb-sizes .vb-grip,.vb-field.vb-boxes .vb-side{display:block}
+.vb-field.vb-at-left .vb-grip{right:auto;left:-5px;cursor:nesw-resize}
+.vb-field.vb-at-left .vb-side{right:auto;left:-4px}
+.vb-mark.vb-picked.vb-writing,.vb-mark.vb-picked.vb-chose{border-width:1px;border-color:rgb(61 220 151 / .6)}
 /* The words read back as written: a title drawn in capitals keeps the
    case it was written in (`wordsOf`). */
 .vb-raw,.vb-raw *{text-transform:none!important}
-.vb-bar{position:absolute;right:8px;top:8px;z-index:4;display:flex;align-items:center;gap:2px;padding:2px 4px 2px 10px;
-  border-radius:10px;box-shadow:0 2px 6px rgb(0 0 0 / .3);pointer-events:auto;
-  font:700 12px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-bar{max-width:calc(100% - 16px);box-sizing:border-box}
-.vb-bar b{margin-right:6px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* The picked block's bar, on its frame: its name at one corner (dragged,
+   it moves the block), what is done with it at the other. */
+.vb-bar{position:absolute;left:0;right:0;top:0;z-index:4;display:flex;align-items:flex-start;pointer-events:none;
+  color:var(--vb-on2);font:700 12px/1 var(--vb-f);white-space:nowrap}
+.vb-bar>*{pointer-events:auto}
+.vb-bar b{flex:0 1 auto;min-width:0;height:24px;margin-right:auto;padding:0 10px;overflow:hidden;text-overflow:ellipsis;
+  border-radius:0 0 8px 0;background:var(--vb-k);color:var(--vb-on);line-height:24px}
 .vb-bar b[data-grip]{cursor:grab;user-select:none}
-.vb-bar b[data-grip]::before{content:"⠿";margin-right:6px;opacity:.6;font-weight:400}
-.vb-drop{position:fixed;z-index:2147483647;height:4px;margin-top:-2px;border-radius:2px;pointer-events:none;display:none}
-.vb-drop::before,.vb-drop::after{content:"";position:absolute;top:-4px;width:12px;height:12px;border-radius:50%;background:inherit}
-.vb-drop::before{left:-6px}.vb-drop::after{right:-6px}
-.vb-ghost{position:fixed;z-index:2147483647;pointer-events:none;padding:6px 10px;border-radius:8px;display:none;
-  box-shadow:0 4px 12px rgb(0 0 0 / .3);font:700 12px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
+.vb-bar.vb-out:not(.vb-docked){top:auto!important;bottom:100%;align-items:flex-end}
+.vb-bar.vb-out:not(.vb-docked) b{border-radius:0 8px 0 0}
+.vb-bar.vb-out:not(.vb-docked) b+button{border-radius:8px 0 0 0}
+.vb-bar.vb-out.vb-below:not(.vb-docked){bottom:auto;top:100%!important;align-items:flex-start}
+.vb-bar.vb-out.vb-below:not(.vb-docked) b{border-radius:0 0 8px 0}
+.vb-bar.vb-out.vb-below:not(.vb-docked) b+button{border-radius:0 0 0 8px}
+.vb-drop{position:fixed;z-index:2147483647;height:2px;margin-top:-1px;background:var(--vb-acc);box-shadow:var(--vb-halo);pointer-events:none;display:none}
+.vb-drop::before,.vb-drop::after{content:"";position:absolute;top:-4px;width:10px;height:10px;box-sizing:border-box;border-radius:50%;
+  background:var(--vb-acc);border:2px solid var(--vb-k)}
+.vb-drop::before{left:-5px}.vb-drop::after{right:-5px}
+.vb-into{position:fixed;z-index:2147483647;box-sizing:border-box;border:2px solid var(--vb-acc);background:rgb(61 220 151 / .08);
+  box-shadow:var(--vb-halo);pointer-events:none;display:none}
+.vb-ghost{position:fixed;z-index:2147483647;pointer-events:none;padding:0 10px;border-radius:8px;display:none;
+  background:var(--vb-k);color:var(--vb-on);line-height:28px;box-shadow:0 0 0 1px var(--vb-line),var(--vb-lift)}
 .vb-moving,.vb-moving *{cursor:grabbing!important;user-select:none!important}
-.vb-guide{position:fixed;z-index:2147483646;pointer-events:none;display:none;opacity:.8}
+.vb-guide{position:fixed;z-index:2147483646;pointer-events:none;display:none;background:var(--vb-acc);opacity:.9}
 .vb-guide-x{width:1px;margin-left:-.5px}.vb-guide-y{height:1px;margin-top:-.5px}
-.vb-bar button{flex:none}
-.vb-bar button{all:unset;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;cursor:pointer}
-.vb-bar button:hover,.vb-bar button:focus-visible{background:rgb(0 0 0 / .1)}
-.vb-bar svg{width:18px;height:18px;fill:currentColor}
+/* `all` takes the pointer back from them, with everything else. */
+.vb-bar button{all:unset;pointer-events:auto;flex:none;display:grid;place-items:center;width:32px;height:32px;background:var(--vb-k);cursor:pointer}
+.vb-bar b+button{border-bottom-left-radius:8px}
+.vb-bar button:hover,.vb-bar button.vb-hov,.vb-bar button:focus-visible{background:var(--vb-r);color:var(--vb-on)}
+.vb-bar button:focus-visible{box-shadow:inset 0 0 0 1.5px var(--vb-acc)}
+.vb-bar button[data-action="delete"]{color:var(--vb-danger)}
+.vb-bar svg{width:16px;height:16px;fill:currentColor}
+.vb-bar>.vb-under{visibility:hidden}
 /* «Fondo» and «Posición»: words in the bar, with the tone they hold. */
-.vb-bar button.vb-txt{display:inline-flex;gap:6px;width:auto;padding:0 6px 0 8px;font:600 12px/1 system-ui,-apple-system,sans-serif}
-.vb-bar button.vb-txt[aria-expanded="true"]{background:rgb(0 0 0 / .12)}
-.vb-bar button.vb-txt i{width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px currentColor}
-.vb-bar button.vb-txt svg{width:14px;height:14px}
+.vb-bar button.vb-txt{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 8px 0 10px;color:var(--vb-on);font:700 12px/1 var(--vb-f)}
+.vb-bar button.vb-txt[aria-expanded="true"]{background:var(--vb-r)}
+.vb-bar button.vb-txt i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1.5px var(--vb-on)}
+.vb-bar button.vb-txt svg{width:14px;height:14px;color:var(--vb-on2)}
 .vb-bar button.vb-txt svg.vb-chev{width:12px;height:12px}
-.vb-menu.vb-bmenu{min-width:0;width:max-content;padding:10px}
-.vb-menu.vb-bmenu .vb-cap{margin:0 2px 8px;padding:0;border:0;font:700 11px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.vb-menu.vb-bmenu{min-width:0;width:max-content;padding:12px}
+.vb-menu.vb-bmenu .vb-cap{margin:0 2px 8px;padding:0;border:0;font:800 11px/1.2 var(--vb-f);letter-spacing:.08em;text-transform:uppercase;color:var(--vb-on3);opacity:1}
 .vb-menu.vb-bmenu .vb-tones{grid-template-columns:repeat(var(--n,3),56px);padding:0 0 4px}
 .vb-menu.vb-bmenu .vb-tones span{border-radius:8px}
-.vb-menu.vb-bmenu>.vb-wide{display:inline-flex;justify-content:center;gap:8px;min-height:38px;margin-top:8px;border:1px solid var(--vb-line);border-radius:8px}
-.vb-menu.vb-bmenu .vb-veil{display:flex;align-items:center;gap:10px;margin-top:10px;font:600 13px/1 system-ui,-apple-system,sans-serif}
+.vb-menu.vb-bmenu>.vb-wide{display:inline-flex;justify-content:center;gap:8px;min-height:36px;margin-top:8px;border:1px solid var(--vb-line);border-radius:10px}
+.vb-menu.vb-bmenu .vb-veil{display:flex;align-items:center;gap:10px;margin-top:10px;font:700 13px/1 var(--vb-f)}
 .vb-menu.vb-bmenu .vb-veil input{flex:1;min-width:120px;accent-color:var(--vb-acc)}
 .vb-menu.vb-bmenu .vb-veil output{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
-.vb-menu.vb-bmenu small{display:block;margin:6px 2px 0;font:500 12px/1.2 system-ui,-apple-system,sans-serif;opacity:.7}
+.vb-menu.vb-bmenu small{display:block;margin:6px 2px 0;font:600 12px/1.2 var(--vb-f);color:var(--vb-on3);opacity:1}
 .vb-menu.vb-bmenu .vb-grid3{display:grid;grid-template-columns:repeat(3,48px);gap:6px}
-.vb-menu.vb-bmenu .vb-grid3>button{all:unset;display:grid;place-items:center;height:40px;border-radius:7px;cursor:pointer;
-  background:color-mix(in srgb,var(--vb-on) 9%,transparent)}
-.vb-menu.vb-bmenu .vb-grid3>button:hover,.vb-menu.vb-bmenu .vb-grid3>button:focus-visible{background:color-mix(in srgb,var(--vb-on) 18%,transparent)}
-.vb-menu.vb-bmenu .vb-grid3>button:focus-visible{outline:2px solid var(--vb-acc);outline-offset:1px}
+.vb-menu.vb-bmenu .vb-grid3>button{all:unset;display:grid;place-items:center;height:40px;border-radius:8px;cursor:pointer;background:var(--vb-r)}
+.vb-menu.vb-bmenu .vb-grid3>button:hover,.vb-menu.vb-bmenu .vb-grid3>button.vb-hov,.vb-menu.vb-bmenu .vb-grid3>button:focus-visible{background:var(--vb-line)}
+.vb-menu.vb-bmenu .vb-grid3>button:focus-visible{outline:1.5px solid var(--vb-acc);outline-offset:1px}
 .vb-menu.vb-bmenu .vb-grid3>button[aria-checked="true"]{background:var(--vb-acc)}
 .vb-menu.vb-bmenu .vb-grid3>button[aria-checked="true"] span{width:10px;height:10px;border-radius:3px;background:var(--vb-onacc)}
-.vb-menu.vb-bmenu p.vb-cur{margin:10px 2px 0;font-weight:600;opacity:1}
+.vb-menu.vb-bmenu p.vb-cur{margin:10px 2px 0;font-weight:700;opacity:1}
 /* «+» on each seam of the picked block: a section added there. */
-.vb-add{all:unset;position:absolute;right:16px;top:0;transform:translateY(-50%);display:grid;place-items:center;
-  width:26px;height:26px;border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:pointer;
-  font:700 17px/1 system-ui,-apple-system,sans-serif;z-index:3}
-.vb-add.vb-after{top:100%}
-.vb-add:hover,.vb-add:focus-visible{filter:brightness(1.08);outline:2px solid rgb(255 255 255 / .7)}
-.vb-mark.vb-writing .vb-add{display:none}
+.vb-add{all:unset;position:absolute;left:50%;top:0;transform:translate(-50%,-50%);display:grid;place-items:center;
+  width:22px;height:22px;border-radius:50%;background:var(--vb-k);color:var(--vb-on);box-shadow:0 0 0 1px var(--vb-line);
+  pointer-events:auto;cursor:pointer;font:700 15px/1 var(--vb-f);z-index:3}
+/* The seam below also holds the height's handle, in the middle: the «+» goes
+   before it and the handle's value grows away from it, whatever it says
+   (owner, 2026-12-10: the «+» lay on the words). A handle held has the
+   seam to itself. */
+.vb-add.vb-after{top:100%;left:calc(50% - 56px)}
+.vb-mark[data-held] .vb-add{display:none}
+.vb-add:hover,.vb-add.vb-hov,.vb-add:focus-visible{background:var(--vb-acc);color:var(--vb-onacc);box-shadow:0 0 0 2px var(--vb-k)}
+.vb-mark:is(.vb-writing,.vb-chose) .vb-add{display:none}
 /* The picked block's handles: its height on its bottom edge, its top and
-   bottom padding striped, the space after it on its seam. */
-.vb-edge{position:absolute;left:0;right:0;bottom:-6px;height:12px;pointer-events:auto;cursor:ns-resize;z-index:2}
-.vb-edge::after{content:"";position:absolute;left:0;right:0;top:5px;height:2px;background:var(--vb-acc);opacity:0;transition:opacity .12s}
-.vb-edge:hover::after,.vb-sizing .vb-edge::after{opacity:1}
-.vb-chip{position:absolute;display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:8px;box-sizing:border-box;
-  box-shadow:0 1px 4px rgb(0 0 0 / .3);pointer-events:auto;cursor:ns-resize;user-select:none;white-space:nowrap;
-  font:700 11px/1 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;z-index:3}
-.vb-chip small{font:600 10px/1 system-ui,-apple-system,sans-serif;opacity:.75}
-.vb-edge .vb-chip{left:50%;top:-6px;transform:translateX(-50%)}
-.vb-pad{position:absolute;left:0;right:0;pointer-events:auto;cursor:ns-resize;z-index:1;
-  background:repeating-linear-gradient(135deg,var(--vb-hatch) 0 2px,transparent 2px 9px)}
-.vb-pad .vb-chip,.vb-gap .vb-chip{left:12px;top:50%;transform:translateY(-50%);display:none}
+   bottom padding and the space after it as bands over them.
+   At rest they draw nothing but the height's grip: a band shows under the
+   pointer or while it is held, with its value. Until 2026-12-10 the bands
+   were always striped, and the owner read them as margins the editor had
+   added («¿qué es esa mierda de esos márgenes rayados que genera?»).
+   `.vb-hov` is the pointer where the page sees none (`hoverChrome`). */
+.vb-edge{position:absolute;left:0;right:0;bottom:-9px;height:18px;pointer-events:auto;cursor:ns-resize;z-index:2}
+.vb-edge::after{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:var(--vb-acc);opacity:0;transition:opacity .12s}
+.vb-edge:hover::after,.vb-edge.vb-hov::after,.vb-sizing .vb-edge::after{opacity:1}
+.vb-chip{position:absolute;display:flex;align-items:center;gap:8px;height:22px;padding:0 8px;border-radius:6px;box-sizing:border-box;
+  background:var(--vb-k);color:var(--vb-on);box-shadow:0 0 0 1px var(--vb-line);pointer-events:auto;cursor:ns-resize;user-select:none;z-index:3}
+.vb-chip small{font:700 11px/1 var(--vb-f);letter-spacing:.04em;text-transform:none;color:var(--vb-on3)}
+.vb-edge .vb-chip{left:calc(50% - 22px);top:-2px}
+/* With a pointer that hovers, the height's handle at rest is a grip; under
+   the pointer or held it says its value. A finger has no hover: it keeps
+   the value. */
+@media (hover:hover){
+.vb-mark:not([data-held="height"]) .vb-edge:not(:hover):not(.vb-hov) .vb-chip{top:6px;width:40px;height:6px;padding:0;gap:0;
+  border-radius:3px;font-size:0;background:var(--vb-acc);box-shadow:var(--vb-hold)}
+.vb-mark:not([data-held="height"]) .vb-edge:not(:hover):not(.vb-hov) .vb-chip small{display:none}
+}
+.vb-pad,.vb-gap{position:absolute;left:0;right:0;box-sizing:border-box;pointer-events:auto;cursor:ns-resize;z-index:1}
+.vb-pad:hover,.vb-pad.vb-hov,.vb-pad.vb-on,.vb-gap:hover,.vb-gap.vb-hov,.vb-gap.vb-on{background:var(--vb-wash)}
+.vb-pad[data-side="top"]:hover,.vb-pad[data-side="top"].vb-hov,.vb-pad[data-side="top"].vb-on{border-bottom:1px dashed var(--vb-acc)}
+.vb-pad[data-side="bottom"]:hover,.vb-pad[data-side="bottom"].vb-hov,.vb-pad[data-side="bottom"].vb-on{border-top:1px dashed var(--vb-acc)}
+.vb-gap:hover,.vb-gap.vb-hov,.vb-gap.vb-on{border-bottom:1px dashed var(--vb-acc)}
+/* A finger does not hover: its bands are a faint wash it can find. */
+@media (hover:none){.vb-pad,.vb-gap{background:rgb(128 134 145 / .08)}}
+/* Its value beside the seam's «+», clear of the name and the bar on the
+   frame's corners. */
+.vb-pad .vb-chip,.vb-gap .vb-chip{left:calc(50% + 22px);top:50%;transform:translateY(-50%);display:none}
 /* A band's value shows under the pointer or while it is held; the handle
    held shows its value alone, and the block's bar steps aside. */
-.vb-pad:hover .vb-chip,.vb-gap:hover .vb-chip,.vb-pad.vb-on .vb-chip,.vb-gap.vb-on .vb-chip{display:flex}
+.vb-pad:hover .vb-chip,.vb-gap:hover .vb-chip,.vb-pad.vb-hov .vb-chip,.vb-gap.vb-hov .vb-chip,
+.vb-pad.vb-on .vb-chip,.vb-gap.vb-on .vb-chip{display:flex}
 .vb-mark[data-held] .vb-pad:not(.vb-on) .vb-chip,.vb-mark[data-held] .vb-gap:not(.vb-on) .vb-chip,
 .vb-mark[data-held]:not([data-held="height"]) .vb-edge .vb-chip{display:none}
 .vb-mark.vb-dragging .vb-bar{visibility:hidden}
-.vb-mark:has(.vb-pad:hover,.vb-gap:hover):not([data-held="height"]) .vb-edge .vb-chip{display:none}
-.vb-gap{position:absolute;left:0;right:0;pointer-events:auto;cursor:ns-resize;z-index:1;
-  background:repeating-linear-gradient(45deg,var(--vb-hatch) 0 2px,transparent 2px 9px)}
-.vb-snap{position:fixed;z-index:2147483647;height:0;border-top:1px dashed;pointer-events:none;display:none}
-.vb-snap b{position:absolute;right:12px;top:-11px;padding:3px 8px;border-radius:6px;
-  font:700 11px/16px system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-mark.vb-writing .vb-edge,.vb-mark.vb-writing .vb-pad,.vb-mark.vb-writing .vb-gap{display:none}
+.vb-mark:has(.vb-pad:hover,.vb-gap:hover,.vb-pad.vb-hov,.vb-gap.vb-hov):not([data-held="height"]) .vb-edge .vb-chip{display:none}
+.vb-snap{position:fixed;z-index:2147483647;height:0;border-top:1px dashed var(--vb-acc);pointer-events:none;display:none}
+.vb-snap b{position:absolute;right:12px;top:-11px;padding:0 8px;border-radius:6px;background:var(--vb-k);color:var(--vb-on);
+  line-height:22px;box-shadow:0 0 0 1px var(--vb-line)}
+/* What is picked has its own handles alone: a part of the block (a text, a
+   photo, a button) puts the block's away. */
+.vb-mark:is(.vb-writing,.vb-chose) :is(.vb-edge,.vb-pad,.vb-gap){display:none}
 /* The Text's width (stage 5): its two sides marked, a pill on each at half
    its height; while dragged, the sides it had, dashed and named. Under 600
    px a text already spans the page: no handles. */
 .vb-wbox,.vb-wghost{position:absolute;box-sizing:border-box;pointer-events:none;z-index:1}
-.vb-wbox{border-left:1.5px dashed var(--vb-acc);border-right:1.5px dashed var(--vb-acc)}
-.vb-wbox.vb-on{border-left-style:solid;border-right-style:solid;background:color-mix(in srgb,var(--vb-acc) 5%,transparent)}
-.vb-wghost{display:none;border-left:1.5px dashed #8a95a3;border-right:1.5px dashed #8a95a3}
+.vb-wbox{border-left:1px dashed var(--vb-acc);border-right:1px dashed var(--vb-acc)}
+.vb-wbox.vb-on{border-left-style:solid;border-right-style:solid;background:rgb(128 134 145 / .08)}
+.vb-wghost{display:none;border-left:1px dashed var(--vb-on3);border-right:1px dashed var(--vb-on3)}
 .vb-wghost.vb-on{display:block}
-.vb-wghost b{position:absolute;left:100%;top:0;margin-left:8px;padding:3px 8px;border-radius:6px;background:#fff;
-  border:1px solid #8a95a3;color:#3f4b59;font:600 11px/1.2 system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-wid{position:absolute;width:12px;height:48px;margin:-24px 0 0 -6px;border-radius:999px;box-sizing:border-box;
-  background:var(--vb-acc);box-shadow:0 0 0 2px #fff,0 2px 8px rgb(0 0 0 / .3);pointer-events:auto;cursor:ew-resize;z-index:3}
+.vb-wghost b{position:absolute;left:100%;top:0;margin-left:8px;padding:0 8px;border-radius:6px;background:var(--vb-k);
+  color:var(--vb-on2);line-height:22px}
+.vb-wid{position:absolute;width:6px;height:40px;margin:-20px 0 0 -3px;border-radius:3px;
+  background:var(--vb-acc);box-shadow:var(--vb-hold);pointer-events:auto;cursor:ew-resize;z-index:3}
 .vb-wid::before{content:"";position:absolute;inset:-4px -8px}
-.vb-wid .vb-chip{left:22px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.vb-wid .vb-chip{left:22px;top:50%;transform:translateY(-50%);cursor:ew-resize;display:none}
 .vb-wid .vb-chip.vb-flip{left:auto;right:22px}
-.vb-wid[data-side="left"] .vb-chip{display:none}
-.vb-mark[data-held]:not([data-held="width"]) .vb-wid .vb-chip{display:none}
-.vb-mark.vb-writing .vb-wid,.vb-mark.vb-writing .vb-wbox,.vb-mark.vb-writing .vb-wghost{display:none}
+.vb-mark:not([data-held]):has(>.vb-wid:is(:hover,.vb-hov))>.vb-wid[data-side="right"] .vb-chip,
+.vb-mark[data-held="width"] .vb-wid[data-side="right"] .vb-chip{display:flex}
+.vb-mark:is(.vb-writing,.vb-chose) :is(.vb-wid,.vb-wbox,.vb-wghost){display:none}
+/* A size of the block's design (`info.measure`), on the edge it moves: a
+   grip, and under the pointer the whole edge and its value. */
+.vb-seam{position:absolute;z-index:3;pointer-events:auto;box-sizing:border-box}
+.vb-seam[data-dir="x"]{width:18px;margin-left:-9px;cursor:ew-resize}
+.vb-seam[data-dir="y"]{height:18px;margin-top:-9px;cursor:ns-resize}
+.vb-seam::before,.vb-seam::after{content:"";position:absolute;background:var(--vb-acc)}
+.vb-seam::before{opacity:0;transition:opacity .12s;box-shadow:var(--vb-halo)}
+.vb-seam::after{border-radius:3px;box-shadow:var(--vb-hold)}
+@media (hover:hover){.vb-seam{opacity:0;transition:opacity .15s}.vb-under>.vb-seam,.vb-seam.vb-on{opacity:1}}
+.vb-seam[data-dir="x"]::before{left:8px;top:0;bottom:0;width:2px}
+.vb-seam[data-dir="x"]::after{left:6.5px;top:50%;width:5px;height:28px;margin-top:-14px}
+.vb-seam[data-dir="y"]::before{top:8px;left:0;right:0;height:2px}
+.vb-seam[data-dir="y"]::after{top:6.5px;left:50%;width:28px;height:5px;margin-left:-14px}
+.vb-seam:hover::before,.vb-seam.vb-hov::before,.vb-seam.vb-on::before{opacity:1}
+.vb-seam .vb-chip{left:24px;top:50%;transform:translateY(-50%);cursor:inherit;display:none}
+.vb-seam .vb-chip.vb-flip{left:auto;right:24px}
+.vb-seam:hover .vb-chip,.vb-seam.vb-hov .vb-chip,.vb-seam.vb-on .vb-chip{display:flex}
+.vb-mark[data-held] .vb-seam:not(.vb-on) .vb-chip,.vb-mark.vb-dragging .vb-seam:not(.vb-on){display:none}
+.vb-mark:is(.vb-writing,.vb-chose) .vb-seam{display:none}
 @media (max-width:599.98px){.vb-wid,.vb-wbox,.vb-wghost{display:none!important}}
 /* A handle dragged with a mouse shows its keys. */
-.vb-keys{position:fixed;right:16px;top:16px;z-index:2147483647;display:none;gap:14px;padding:7px 12px;border-radius:8px;
-  background:rgb(15 27 42 / .86);color:#fff;font:500 12px/1.2 system-ui,-apple-system,sans-serif;pointer-events:none;white-space:nowrap}
+.vb-keys{position:fixed;right:16px;top:16px;z-index:2147483647;display:none;gap:14px;height:32px;padding:0 12px;align-items:center;border-radius:10px;
+  background:var(--vb-s);color:var(--vb-on2);box-shadow:0 0 0 1px var(--vb-line),var(--vb-lift);font:700 12px/1 var(--vb-f);
+  pointer-events:none;white-space:nowrap}
 .vb-keys.vb-on{display:flex}
 .vb-keys span{display:inline-flex;align-items:center;gap:6px}
-.vb-keys kbd{padding:1px 6px;border-radius:4px;border:1px solid #8a95a3;font:600 12px/1.2 system-ui,-apple-system,sans-serif}
+.vb-keys kbd,.vb-path kbd{padding:2px 6px;border-radius:5px;background:var(--vb-r);color:var(--vb-on);font:800 11px/1.2 var(--vb-f)}
 /* The text's toolbar, its menus and the button's card: the editor's own
-   controls over the page, in the editor's colors (`paint`). */
+   controls over the page. */
 .vb-fmt,.vb-card,.vb-menu,.vb-path nav{background:var(--vb-s);color:var(--vb-on);border:1px solid var(--vb-line);
-  box-sizing:border-box;pointer-events:auto;font:600 13px/1.2 system-ui,-apple-system,sans-serif;text-transform:none;
+  box-sizing:border-box;pointer-events:auto;font:700 13px/1.2 var(--vb-f);text-transform:none;
   letter-spacing:0;text-align:left;-webkit-text-stroke:0}
-.vb-fmt{position:absolute;display:none;align-items:center;gap:2px;height:42px;padding:0 5px;border-radius:10px;
-  box-shadow:0 6px 18px rgb(15 27 42 / .18);white-space:nowrap;z-index:5}
-.vb-mark.vb-writing .vb-fmt{display:flex}
-.vb-fmt>button,.vb-card button,.vb-menu button{all:unset;display:inline-flex;align-items:center;justify-content:center;
+.vb-fmt{position:absolute;display:none;align-items:center;gap:2px;height:40px;padding:0 6px;border-radius:12px;
+  box-shadow:var(--vb-lift);white-space:nowrap;z-index:5}
+.vb-mark.vb-writing .vb-fmt,.vb-mark.vb-chose .vb-fmt{display:flex}
+/* Picked and not being written, its own keys do not end it. */
+.vb-mark.vb-chose:not(.vb-writing) [data-end="drop"]{display:none}
+.vb-moving .vb-fmt,.vb-moving .vb-menu{visibility:hidden}
+/* Every button of the chrome starts from nothing: one left with the
+   browser's own border read as a control from another decade (owner,
+   2026-12-10, on «Listo»: «parece de windows 98»). */
+.vb-fmt>button,.vb-ends>button,.vb-card button,.vb-menu button{all:unset;display:inline-flex;align-items:center;justify-content:center;
   gap:4px;box-sizing:border-box;border-radius:8px;cursor:pointer;font:inherit;color:inherit}
-.vb-fmt>button,.vb-ends>button{min-width:32px;height:32px;padding:0 6px}
-.vb-ends{display:flex;align-items:center;gap:2px;margin-left:auto}
+.vb-fmt>button,.vb-ends>button{min-width:30px;height:28px;padding:0 6px;color:var(--vb-on2)}
+.vb-ends{display:flex;align-items:center;gap:4px;margin-left:auto;padding-left:4px}
 .vb-fmt.vb-docked .vb-ends{position:sticky;right:-8px;padding:0 8px 0 6px;margin-right:-8px;align-self:stretch;
-  background:var(--vb-s);box-shadow:-10px 0 10px -8px rgb(15 27 42 / .25)}
-.vb-fmt>button.vb-wide{padding:0 6px 0 9px}
-.vb-fmt>button:hover,.vb-fmt>button:focus-visible,.vb-ends>button:hover,.vb-ends>button:focus-visible,.vb-menu button:hover,.vb-menu button:focus-visible,
-.vb-card button:hover,.vb-card button:focus-visible{background:color-mix(in srgb,var(--vb-on) 9%,transparent)}
+  background:var(--vb-s);box-shadow:-10px 0 10px -8px rgb(0 0 0 / .45)}
+.vb-fmt>button.vb-wide{padding:0 6px 0 10px;color:var(--vb-on)}
+.vb-fmt>button.vb-goes{gap:7px;padding:0 10px 0 8px}
+.vb-fmt>button.vb-goes span{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-fmt>button:hover,.vb-fmt>button.vb-hov,.vb-fmt>button:focus-visible,.vb-ends>button:hover,.vb-ends>button.vb-hov,.vb-ends>button:focus-visible,
+.vb-menu button:hover,.vb-menu button.vb-hov,.vb-menu button:focus-visible,
+.vb-card button:hover,.vb-card button.vb-hov,.vb-card button:focus-visible{background:var(--vb-r);color:var(--vb-on)}
+.vb-fmt>button:focus-visible,.vb-ends>button:focus-visible,.vb-menu button:focus-visible,.vb-card button:focus-visible{box-shadow:inset 0 0 0 1.5px var(--vb-acc)}
 .vb-fmt>button[aria-pressed="true"],.vb-fmt>button[aria-expanded="true"]{background:var(--vb-sel);color:var(--vb-onsel)}
-.vb-fmt .vb-b{font-weight:800;font-size:15px}
-.vb-fmt .vb-i{font:italic 500 16px/1 Georgia,serif}
-.vb-fmt .vb-u{text-decoration:underline;font-size:15px}
-.vb-fmt>i{width:1px;height:22px;margin:0 3px;background:var(--vb-line)}
-.vb-fmt .vb-done,.vb-card .vb-done{height:30px;padding:0 12px;background:var(--vb-acc);color:var(--vb-onacc)}
-.vb-fmt .vb-done:hover,.vb-card .vb-done:hover{background:var(--vb-acc);filter:brightness(1.08)}
-.vb-dot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .2)}
+.vb-fmt .vb-b{font-weight:800;font-size:14px}
+.vb-fmt .vb-i{font:italic 700 14px/1 var(--vb-f)}
+.vb-fmt .vb-u{text-decoration:underline;font-size:14px}
+.vb-fmt>i{width:1px;height:18px;margin:0 4px;background:var(--vb-line)}
+.vb-size{display:flex;align-items:center;height:28px;border-radius:8px;background:var(--vb-r)}
+.vb-size>button{all:unset;display:grid;place-items:center;width:26px;height:28px;border-radius:8px;cursor:pointer;
+  color:var(--vb-on2);font:700 15px/1 var(--vb-f)}
+.vb-size>button:hover,.vb-size>button.vb-hov,.vb-size>button:focus-visible{background:var(--vb-line);color:var(--vb-on)}
+.vb-num{all:unset;width:30px;height:28px;text-align:center;color:var(--vb-on);font:800 13px/28px var(--vb-f);
+  font-variant-numeric:tabular-nums;cursor:text;-webkit-user-select:text;user-select:text}
+.vb-num:focus{box-shadow:inset 0 -2px 0 var(--vb-acc)}
+.vb-round>b{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:42px;color:var(--vb-on);
+  font:800 13px/28px var(--vb-f);font-variant-numeric:tabular-nums}
+/* «Listo» closes what is being written: the one filled button. */
+.vb-fmt .vb-done,.vb-card .vb-done{order:2;height:28px;padding:0 12px;gap:8px;background:var(--vb-acc);color:var(--vb-onacc);font:800 12px/1 var(--vb-f)}
+.vb-fmt .vb-done small,.vb-card .vb-done small{font:700 11px/1 var(--vb-f);opacity:.7}
+.vb-fmt .vb-done:hover,.vb-card .vb-done:hover,.vb-fmt .vb-done.vb-hov,.vb-card .vb-done.vb-hov,
+.vb-fmt .vb-done:focus-visible,.vb-card .vb-done:focus-visible{background:var(--vb-acc);color:var(--vb-onacc);filter:brightness(1.08)}
+.vb-dot{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1.5px var(--vb-on)}
+/* An open menu is over the picked layer's frame too, which is drawn after. */
+.vb-mark:has(>.vb-menu),.vb-mark:has(>.vb-card){z-index:2147483647}
 .vb-menu{position:absolute;z-index:6;display:flex;flex-direction:column;gap:2px;min-width:240px;max-width:calc(100vw - 16px);
-  max-height:min(70vh,520px);overflow:auto;padding:6px;border-radius:12px;box-shadow:0 10px 28px rgb(15 27 42 / .2)}
+  max-height:min(70vh,520px);overflow:auto;padding:6px;border-radius:12px;box-shadow:var(--vb-lift)}
 /* Where the toolbar does not fit (a phone), it lies along the window's
    bottom as the phone's other tools, scrolling sideways, and its menus
    open over it. */
 .vb-fmt.vb-docked{position:fixed;left:0;right:0;bottom:0;top:auto!important;width:auto;height:60px;
   padding:0 8px env(safe-area-inset-bottom,0px);border-width:1px 0 0;border-radius:0;overflow-x:auto;overflow-y:hidden;
-  box-shadow:0 -6px 20px rgb(15 27 42 / .16)}
+  box-shadow:0 -6px 20px rgb(0 0 0 / .3)}
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button{flex:none;min-width:44px;height:44px}
+.vb-fmt.vb-docked .vb-size{flex:none;height:44px}
+.vb-fmt.vb-docked .vb-size>button{width:44px;height:44px}.vb-fmt.vb-docked .vb-num{height:44px;line-height:44px;width:38px}
 .vb-menu.vb-up{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:68px;min-width:0}
 /* The picked block's bar lies there too on a phone: inside the block it
    covered a short block's words, which a finger then could not reach to
    write them (2026-12-10). The page keeps room to scroll above it. */
-.vb-bar.vb-docked{position:fixed;left:0;right:0;bottom:0;top:auto!important;max-width:none;height:60px;gap:2px;
-  padding:0 8px env(safe-area-inset-bottom,0px);border-radius:0;box-shadow:0 -6px 20px rgb(15 27 42 / .16)}
-.vb-bar.vb-docked b{flex:1 0 auto;min-width:72px;max-width:40vw}
-.vb-bar.vb-docked button{width:44px;height:44px}
+.vb-bar.vb-docked{position:fixed;left:0;right:0;bottom:0;top:auto!important;height:60px;align-items:center;gap:2px;
+  padding:0 8px env(safe-area-inset-bottom,0px);background:var(--vb-k);border-top:1px solid var(--vb-line);pointer-events:auto;
+  box-shadow:0 -6px 20px rgb(0 0 0 / .3)}
+.vb-bar.vb-docked b{flex:1 0 auto;min-width:72px;max-width:40vw;height:auto;padding:0 6px;border-radius:0;background:none}
+.vb-bar.vb-docked button{width:44px;height:44px;border-radius:10px}
 /* Its menus' buttons keep their words; a bar wider than the phone scrolls. */
 .vb-bar.vb-docked{overflow-x:auto;overflow-y:hidden}
 .vb-bar.vb-docked button.vb-txt{width:auto;padding:0 10px}
 html.vb-room{padding-bottom:60px}
-.vb-menu>button{justify-content:space-between;gap:16px;min-height:36px;padding:6px 12px}
-.vb-menu button[aria-checked="true"]{background:var(--vb-sel);color:var(--vb-onsel)}
-.vb-menu small{font:500 12px/1 system-ui,-apple-system,sans-serif;opacity:.7}
+.vb-menu>button{justify-content:space-between;gap:16px;min-height:34px;padding:6px 10px;color:var(--vb-on)}
+.vb-menu button[aria-checked="true"]{background:var(--vb-sel);color:var(--vb-onsel);box-shadow:inset 2px 0 0 var(--vb-acc)}
+.vb-menu small{font:600 12px/1 var(--vb-f);color:var(--vb-on3);opacity:1}
 /* The block's context menu, at the pointer, with each action's key. */
 .vb-ctx{position:fixed;z-index:2147483647;min-width:250px}
 /* A card of the picked block's list: its bar on its top edge, a «+» after
    it, and while dragged a line where it lands. */
-.vb-item-hot{outline:1px dashed rgb(26 115 232 / .8);outline-offset:2px}
+.vb-item-hot{outline:1px solid var(--vb-acc);outline-offset:1px;box-shadow:0 0 0 3px rgb(11 13 16 / .4)}
 .vb-item-busy{opacity:.45;transition:opacity .15s}
-.vb-ibar{position:fixed;z-index:2147483645;display:none;align-items:center;gap:2px;height:30px;padding:0 3px 0 8px;
-  border-radius:8px;box-shadow:0 2px 6px rgb(0 0 0 / .3);font:700 11px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-ibar b{max-width:150px;overflow:hidden;text-overflow:ellipsis;margin-right:4px;cursor:grab;user-select:none;touch-action:none}
-.vb-ibar b::before{content:"⠿";margin-right:5px;opacity:.6;font-weight:400}
-.vb-ibar button{all:unset;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;cursor:pointer}
-.vb-ibar button:hover,.vb-ibar button:focus-visible{background:rgb(0 0 0 / .1)}
+.vb-ibar{position:fixed;z-index:2147483645;display:none;align-items:center;gap:0;height:28px;padding:0 2px 0 8px;
+  border-radius:8px;background:var(--vb-k);color:var(--vb-on2);box-shadow:0 0 0 1px var(--vb-line),0 4px 12px rgb(0 0 0 / .28);white-space:nowrap}
+.vb-ibar b{max-width:150px;overflow:hidden;text-overflow:ellipsis;margin-right:4px;color:var(--vb-on);cursor:grab;user-select:none;touch-action:none}
+.vb-ibar button{all:unset;display:grid;place-items:center;width:26px;height:24px;border-radius:6px;cursor:pointer}
+.vb-ibar button:hover,.vb-ibar button.vb-hov,.vb-ibar button:focus-visible{background:var(--vb-r);color:var(--vb-on)}
 .vb-ibar button[disabled]{opacity:.35;cursor:default;background:none}
 .vb-ibar.vb-across [data-item=prev] svg,.vb-ibar.vb-across [data-item=next] svg{transform:rotate(-90deg)}
 .vb-icopy{position:fixed!important;z-index:2147483646;margin:0!important;pointer-events:none;transform-origin:0 0;
-  opacity:.94;box-shadow:0 18px 40px rgb(15 27 42 / .35);border-radius:6px;overflow:hidden}
+  opacity:.94;box-shadow:0 18px 40px rgb(0 0 0 / .4);border-radius:6px;overflow:hidden}
 .vb-item-moving{opacity:.35}
-.vb-ibar svg{width:16px;height:16px;fill:currentColor}
-.vb-iadd{all:unset;position:fixed;z-index:2147483645;display:none;place-items:center;width:24px;height:24px;margin:-12px 0 0 -12px;
-  border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0 / .3);cursor:pointer;font:700 16px/1 system-ui,-apple-system,sans-serif}
-.vb-iline{position:fixed;z-index:2147483647;display:none;border-radius:2px;pointer-events:none}
+.vb-ibar svg{width:15px;height:15px;fill:currentColor}
+.vb-iadd{all:unset;position:fixed;z-index:2147483645;display:none;place-items:center;width:22px;height:22px;margin:-11px 0 0 -11px;
+  border-radius:50%;background:var(--vb-k);color:var(--vb-on);box-shadow:0 0 0 1px var(--vb-line);cursor:pointer;font:700 15px/1 var(--vb-f)}
+.vb-iadd:hover,.vb-iadd.vb-hov,.vb-iadd:focus-visible{background:var(--vb-acc);color:var(--vb-onacc);box-shadow:0 0 0 2px var(--vb-k)}
+.vb-iline{position:fixed;z-index:2147483647;display:none;border-radius:1px;background:var(--vb-acc);box-shadow:var(--vb-halo);pointer-events:none}
 .vb-ctx>i{height:1px;margin:4px 6px;background:var(--vb-line)}
 .vb-ctx>button[disabled]{opacity:.4;cursor:default;background:none}
-.vb-ctx>button.vb-danger{color:var(--vb-danger,#b3261e)}
+.vb-ctx>button.vb-danger{color:var(--vb-danger)}
 .vb-menu .vb-row{display:inline-flex;align-items:center;gap:10px}
-.vb-menu p{margin:6px 6px 2px;padding-top:8px;border-top:1px solid var(--vb-line);font:500 12px/1.3 system-ui,-apple-system,sans-serif;opacity:.75}
+.vb-menu p{margin:6px 6px 2px;padding-top:8px;border-top:1px solid var(--vb-line);font:600 12px/1.3 var(--vb-f);color:var(--vb-on3);opacity:1}
 .vb-menu p.vb-cur{margin:4px 8px 6px;padding:0;border:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vb-swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:6px 2px}
-.vb-swatches>button{flex-direction:column;gap:6px;padding:4px 0;font:500 11px/1.2 system-ui,-apple-system,sans-serif}
-.vb-swatches>button[aria-checked="true"]{background:none;color:inherit}
-.vb-swatches span{width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .18)}
-.vb-swatches>button[aria-checked="true"] span{box-shadow:0 0 0 2px var(--vb-s),0 0 0 4px var(--vb-acc)}
-.vb-card{position:absolute;z-index:5;width:300px;padding:14px;border-radius:12px;box-shadow:0 14px 34px rgb(15 27 42 / .3)}
-.vb-card>p{margin:0 0 6px;font:700 11px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.vb-swatches>button{flex-direction:column;gap:6px;padding:4px 0;font:600 11px/1.2 var(--vb-f);color:var(--vb-on2)}
+.vb-swatches>button[aria-checked="true"]{background:none;color:var(--vb-on);box-shadow:none}
+.vb-swatches span{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .22)}
+.vb-swatches>button[aria-checked="true"] span{box-shadow:0 0 0 2px var(--vb-s),0 0 0 3.5px var(--vb-acc)}
+/* A color of its own, written. */
+.vb-hexrow{display:flex;align-items:center;gap:10px;margin:4px 2px 2px;padding-top:10px;border-top:1px solid var(--vb-line)}
+.vb-hexrow i{flex:none;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .22)}
+.vb-hexrow .vb-input{height:34px;font-variant-numeric:tabular-nums;text-transform:uppercase}
+.vb-card{position:absolute;z-index:5;width:300px;padding:14px;border-radius:12px;box-shadow:var(--vb-lift)}
+.vb-card>p{margin:0 0 6px;font:800 11px/1.2 var(--vb-f);letter-spacing:.08em;text-transform:uppercase;color:var(--vb-on3);opacity:1}
 .vb-card>p~p{margin-top:14px}
 /* The destination is a row the card's width (over its buttons' reset). */
-.vb-card .vb-dest{width:100%;justify-content:flex-start;gap:10px;height:42px;padding:0 12px;
-  border:1px solid var(--vb-line);font-size:14px}
+.vb-card .vb-dest{width:100%;justify-content:flex-start;gap:10px;height:38px;padding:0 12px;
+  border-radius:10px;background:var(--vb-r);font-size:14px}
 .vb-card .vb-dest span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vb-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;border-radius:9px;
-  background:color-mix(in srgb,var(--vb-on) 7%,transparent)}
-.vb-seg button{height:32px;border-radius:7px}
-.vb-seg button[aria-checked="true"]{background:var(--vb-s);box-shadow:0 1px 3px rgb(15 27 42 / .25)}
-.vb-card-end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-.vb-card-end button{height:30px;padding:0 12px}
-.vb-path{position:absolute;right:8px;top:8px;z-index:4;display:none;flex-direction:column;align-items:flex-end;gap:6px;
+.vb-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px;background:var(--vb-r)}
+.vb-seg button{height:28px;border-radius:7px;color:var(--vb-on2)}
+.vb-seg button[aria-checked="true"]{background:var(--vb-s);color:var(--vb-on);box-shadow:0 0 0 1px var(--vb-line)}
+.vb-card-end{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}
+.vb-card-end button{height:28px;padding:0 12px;color:var(--vb-on2)}
+/* What is being written, where the block's name was: the block and the
+   part of it, on the frame's corner. */
+.vb-path{position:absolute;left:0;top:0;z-index:4;display:none;align-items:center;gap:6px;white-space:nowrap;
   pointer-events:none}
-.vb-mark.vb-writing .vb-path{display:flex}
+.vb-mark.vb-writing .vb-path,.vb-mark.vb-chose .vb-path{display:flex}
+/* It is there for a part only picked too (a photo, a shape, a text), in
+   the place of the block's name: whatever is picked reads the same. */
+.vb-mark.vb-chose .vb-bar:not(.vb-docked) b{visibility:hidden}
 /* On a phone the path sits over the bar along the window's bottom: at the
    block's top it covered the words of the block (2026-12-10). */
-@media (max-width:599px){.vb-path{position:fixed;left:8px;right:auto;top:auto!important;bottom:68px;align-items:flex-start}}
-.vb-path nav{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;
-  box-shadow:0 6px 18px rgb(15 27 42 / .22);opacity:1}
-.vb-path nav span{opacity:.72}.vb-path nav .vb-here{opacity:1;font-weight:700}
-.vb-path svg{opacity:.5}
-.vb-path small,.vb-tag{padding:3px 8px;border-radius:6px;background:rgb(15 27 42 / .86);color:#fff;
-  font:500 12px/1.2 system-ui,-apple-system,sans-serif}
-.vb-path kbd{margin-right:6px;padding:0 5px;border-radius:4px;border:1px solid #8a95a3;font:600 11px/1.4 inherit}
-.vb-tag{position:fixed;z-index:2147483646;display:none;padding:2px 7px;border-radius:4px;font-weight:600;
-  font-size:11px;pointer-events:none;white-space:nowrap}
+@media (max-width:599px){.vb-path{position:fixed;left:8px;right:auto;top:auto!important;bottom:68px;align-items:flex-start}
+.vb-path nav{border-radius:8px}}
+.vb-path nav{display:flex;align-items:center;gap:8px;height:24px;padding:0 10px;border:0;border-radius:0 0 8px 0;background:var(--vb-k);
+  font:800 11px/1 var(--vb-f);letter-spacing:.08em;text-transform:uppercase;opacity:1}
+.vb-path nav::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--vb-acc)}
+.vb-path nav span{color:var(--vb-on2);opacity:1}.vb-path nav .vb-here{color:var(--vb-on);opacity:1;font-weight:800}
+.vb-path svg{width:12px;height:12px;color:var(--vb-on3);opacity:1}
+.vb-path small,.vb-tag{padding:0 8px;border-radius:6px;background:var(--vb-k);color:var(--vb-on2);
+  font:700 11px/22px var(--vb-f)}
+.vb-tag{position:fixed;z-index:2147483646;display:none;color:var(--vb-on);line-height:20px;pointer-events:none}
 .vb-sizing,.vb-sizing *{cursor:ns-resize!important;user-select:none!important}
 .vb-sizing.vb-sizing-x,.vb-sizing.vb-sizing-x *{cursor:ew-resize!important}
 /* A photo being worked: outlined; its framing dragged over it, the photo
    following the pointer; a file over it says it replaces it. */
-.vb-photo-on,.vb-photo-on img{outline:2px solid #1a73e8;outline-offset:-2px}
+.vb-photo-on,.vb-photo-on img{outline:1.5px solid var(--vb-acc);outline-offset:-1.5px}
 .vb-pan{position:absolute;z-index:3;pointer-events:auto;cursor:grab;touch-action:none;
-  box-shadow:inset 0 0 0 2px var(--vb-acc,#0b57d0)}
+  box-shadow:inset 0 0 0 1.5px var(--vb-acc),inset 0 0 0 2.5px rgb(11 13 16 / .5)}
 .vb-pan .vb-chip{left:50%;transform:translateX(-50%);cursor:grab}
 .vb-panning,.vb-panning *{cursor:grabbing!important;user-select:none!important}
 .vb-dropzone{position:fixed;z-index:2147483646;display:none;place-items:center;pointer-events:none;box-sizing:border-box;
-  border:2px dashed #1a73e8;background:rgb(26 115 232 / .2)}
-.vb-dropzone b,.vb-flash{padding:8px 14px;border-radius:10px;background:#1a73e8;color:#fff;
-  font:700 13px/1.2 system-ui,-apple-system,sans-serif;white-space:nowrap}
-.vb-flash{position:fixed;z-index:2147483646;transform:translateX(-50%);pointer-events:none;background:#b3261e}
+  border:1.5px dashed var(--vb-acc);background:rgb(11 13 16 / .5)}
+.vb-dropzone b,.vb-flash{padding:0 12px;border-radius:8px;background:var(--vb-acc);color:var(--vb-onacc);line-height:28px}
+.vb-flash{position:fixed;z-index:2147483646;transform:translateX(-50%);pointer-events:none;background:var(--vb-danger);color:#2A0704}
 .vb-uploading img,img.vb-uploading{opacity:.55;transition:opacity .2s}
 .vb-card.vb-alt{width:320px}
-.vb-input{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--vb-line);
-  background:transparent;color:inherit;font:500 14px/1.2 system-ui,-apple-system,sans-serif}
-.vb-input:focus{outline:2px solid var(--vb-acc,#0b57d0);outline-offset:1px}
+.vb-input{box-sizing:border-box;width:100%;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--vb-line);
+  background:var(--vb-r);color:inherit;font:600 14px/1.2 var(--vb-f)}
+.vb-input:focus{outline:1.5px solid var(--vb-acc);outline-offset:0;border-color:transparent}
 .vb-card.vb-up{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:68px;width:auto}
-[data-vb-touch],.vb-grip,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
+[data-vb-touch],.vb-grip,.vb-side,.vb-rot,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-seam,.vb-chip,.vb-bar b[data-grip]{touch-action:none}
 @media (pointer:coarse){
 /* A finger's 48: the toolbar, its menus and the button's card. */
 .vb-fmt.vb-docked>button,.vb-fmt.vb-docked .vb-ends>button,.vb-menu>button,.vb-card button,.vb-seg button{min-height:48px}
@@ -349,16 +483,45 @@ const _draftScript = r'''
   var ICONS = {"up":"M12.984 18.984L12.984 7.828L17.859 12.703C18.281 13.078 18.891 13.078 19.312 12.703C19.688 12.328 19.688 11.672 19.312 11.297L12.703 4.688C12.328 4.312 11.672 4.312 11.297 4.688L4.688 11.297C4.312 11.672 4.312 12.328 4.688 12.703C5.109 13.078 5.719 13.078 6.094 12.703L11.016 7.828L11.016 18.984C11.016 19.547 11.438 20.016 12 20.016C12.562 20.016 12.984 19.547 12.984 18.984z","down":"M11.016 5.016L11.016 16.172L6.141 11.297C5.719 10.922 5.109 10.922 4.688 11.297C4.312 11.672 4.312 12.328 4.688 12.703L11.297 19.312C11.672 19.688 12.328 19.688 12.703 19.312L19.312 12.703C19.688 12.328 19.688 11.672 19.312 11.297C18.891 10.922 18.281 10.922 17.859 11.297L12.984 16.172L12.984 5.016C12.984 4.453 12.562 3.984 12 3.984C11.438 3.984 11.016 4.453 11.016 5.016z","show":"M12 6C15.797 6 19.172 8.109 20.812 11.484C19.172 14.859 15.797 17.016 12 17.016C8.203 17.016 4.828 14.859 3.188 11.484C4.828 8.109 8.203 6 12 6zM12 3.984C6.984 3.984 2.719 7.125 0.984 11.484C2.719 15.891 6.984 18.984 12 18.984C17.016 18.984 21.281 15.891 23.016 11.484C21.281 7.125 17.016 3.984 12 3.984zM12 9C13.359 9 14.484 10.125 14.484 11.484C14.484 12.891 13.359 14.016 12 14.016C10.641 14.016 9.516 12.891 9.516 11.484C9.516 10.125 10.641 9 12 9zM12 6.984C9.516 6.984 7.5 9 7.5 11.484C7.5 13.969 9.516 15.984 12 15.984C14.484 15.984 16.5 13.969 16.5 11.484C16.5 9 14.484 6.984 12 6.984z","hide":"M12 6C15.797 6 19.172 8.109 20.812 11.484C20.25 12.703 19.406 13.781 18.422 14.625L19.828 16.031C21.188 14.812 22.312 13.266 23.016 11.484C21.281 7.125 17.016 3.984 12 3.984C10.734 3.984 9.516 4.219 8.344 4.547L10.031 6.234C10.641 6.094 11.297 6 12 6zM10.922 7.125L12.984 9.188C13.547 9.469 14.016 9.938 14.297 10.5L16.359 12.562C16.453 12.234 16.5 11.859 16.5 11.484C16.5 9 14.484 6.984 12 6.984C11.625 6.984 11.297 7.031 10.922 7.125zM2.016 3.891L4.688 6.562C3.047 7.828 1.781 9.516 0.984 11.484C2.719 15.891 6.984 18.984 12 18.984C13.5 18.984 15 18.703 16.312 18.188L19.734 21.609L21.141 20.203L3.422 2.438L2.016 3.891zM9.516 11.391L12.141 13.969C12.094 13.969 12.047 14.016 12 14.016C10.641 14.016 9.516 12.891 9.516 11.484C9.516 11.438 9.516 11.438 9.516 11.391zM6.094 7.969L7.875 9.703C7.641 10.266 7.5 10.875 7.5 11.484C7.5 13.969 9.516 15.984 12 15.984C12.609 15.984 13.219 15.891 13.781 15.656L14.766 16.641C13.875 16.875 12.938 17.016 12 17.016C8.203 17.016 4.828 14.859 3.188 11.484C3.891 10.078 4.922 8.906 6.094 7.969z","duplicate":"M18 2.016L9 2.016C7.922 2.016 6.984 2.906 6.984 3.984L6.984 15.984C6.984 17.109 7.922 18 9 18L18 18C19.078 18 20.016 17.109 20.016 15.984L20.016 3.984C20.016 2.906 19.078 2.016 18 2.016zM18 15.984L9 15.984L9 3.984L18 3.984L18 15.984zM3 15L3 12.984L5.016 12.984L5.016 15L3 15zM3 9.516L5.016 9.516L5.016 11.484L3 11.484L3 9.516zM9.984 20.016L12 20.016L12 21.984L9.984 21.984L9.984 20.016zM3 18.516L3 16.5L5.016 16.5L5.016 18.516L3 18.516zM5.016 21.984C3.891 21.984 3 21.094 3 20.016L5.016 20.016L5.016 21.984zM8.484 21.984L6.516 21.984L6.516 20.016L8.484 20.016L8.484 21.984zM13.5 21.984L13.5 20.016L15.516 20.016C15.516 21.094 14.578 21.984 13.5 21.984zM5.016 6L5.016 8.016L3 8.016C3 6.891 3.891 6 5.016 6z","copy":"M15 20.016L5.016 20.016L5.016 6.984C5.016 6.469 4.547 6 3.984 6C3.469 6 3 6.469 3 6.984L3 20.016C3 21.094 3.891 21.984 5.016 21.984L15 21.984C15.562 21.984 15.984 21.562 15.984 21C15.984 20.438 15.562 20.016 15 20.016zM20.016 15.984L20.016 3.984C20.016 2.906 19.078 2.016 18 2.016L9 2.016C7.922 2.016 6.984 2.906 6.984 3.984L6.984 15.984C6.984 17.109 7.922 18 9 18L18 18C19.078 18 20.016 17.109 20.016 15.984zM18 15.984L9 15.984L9 3.984L18 3.984L18 15.984z","remove":"M6 18.984C6 20.109 6.891 21 8.016 21L15.984 21C17.109 21 18 20.109 18 18.984L18 9C18 7.922 17.109 6.984 15.984 6.984L8.016 6.984C6.891 6.984 6 7.922 6 9L6 18.984zM9 9L15 9C15.562 9 15.984 9.469 15.984 9.984L15.984 18C15.984 18.562 15.562 18.984 15 18.984L9 18.984C8.438 18.984 8.016 18.562 8.016 18L8.016 9.984C8.016 9.469 8.438 9 9 9zM15.516 3.984L14.812 3.281C14.625 3.094 14.344 3 14.109 3L9.891 3C9.656 3 9.375 3.094 9.188 3.281L8.484 3.984L6 3.984C5.438 3.984 5.016 4.453 5.016 5.016C5.016 5.531 5.438 6 6 6L18 6C18.562 6 18.984 5.531 18.984 5.016C18.984 4.453 18.562 3.984 18 3.984L15.516 3.984z"};
   // The bar of the picked block, as the canvas draws it (`BlockActionBar`):
   // the editor says which buttons apply and in which colours.
+  // What the bar and the handles of the picked block are made of: all the
+  // editor says of it but the numbers it holds, which they read as they
+  // are laid out. Told again with those alone changed (the panel's slider
+  // being dragged, the page drawn again), they stay as they are: made
+  // again each time, one being pointed at or pressed went from under the
+  // pointer.
+  var barOn = null, barIs = null;
+  function barMade() {
+    return JSON.stringify([pickedId, meta], function (k, v) {
+      if (k === 'layer' || k === 'letters' || k === 'value' && typeof v !== 'string') return undefined;
+      if (v && (k === 'padding' || k === 'gap' || k === 'width')) return [v.only, v.min, v.max, v['default']];
+      return v;
+    });
+  }
+  // Their slopes are measured on the block, which may be another size now.
+  var tuning = null;
+  function tuneSoon() {
+    clearTimeout(tuning);
+    tuning = setTimeout(function () {
+      if (sizing || !pick.target || !seams.length) return;
+      [].forEach.call(pick.el.querySelectorAll('.vb-seam'), function (old) { old.remove(); });
+      drawSeams();
+      refresh();
+    }, 400);
+  }
   function drawBar() {
-    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-wbox,.vb-wghost,.vb-bmenu'), function (old) { old.remove(); });
+    barOn = pick.target;
+    barIs = barMade();
+    [].forEach.call(pick.el.querySelectorAll('.vb-bar,.vb-add,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-seam,.vb-wbox,.vb-wghost,.vb-bmenu'), function (old) { old.remove(); });
     pick.el.classList.remove('vb-has-bar');
+    seams = [];
     var b = meta && meta.bar;
-    if (!b || !pick.target) return;
+    if (!pick.target) return;
+    // The header and the footer have their sizes and nothing else of a
+    // block's.
+    if (!b) { drawSeams(); return; }
     var bar = document.createElement('div');
     bar.className = 'vb-bar';
     bar.setAttribute('role', 'toolbar');
-    bar.style.background = meta.fill || '#d3e3fd';
-    bar.style.color = meta.onFill || '#041e49';
     var name = document.createElement('b');
     name.textContent = pick.target.getAttribute('data-block-label') || '';
     // A block of the page moves by dragging its name.
@@ -375,7 +538,6 @@ const _draftScript = r'''
       x.setAttribute('aria-label', title);
       x.setAttribute('data-action', action);
       x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[icon] + '"/></svg>';
-      if (danger) x.style.color = meta.danger || '#b3261e';
       bar.appendChild(x);
     }
     if (!b.first) button('up', 'Subir', 'up');
@@ -414,8 +576,6 @@ const _draftScript = r'''
       add.setAttribute('data-action', 'insert-' + side);
       add.setAttribute('aria-label', label);
       add.title = label;
-      add.style.background = meta.accent || '#0b57d0';
-      add.style.color = meta.onAccent || '#fff';
       add.textContent = '+';
       pick.el.appendChild(add);
     });
@@ -425,15 +585,9 @@ const _draftScript = r'''
   // padding striped, the space after it on its seam below. Each says what
   // it holds and where a drag writes («Común», or only this size).
   function drawHandles() {
-    var accent = meta.accent || 'rgb(11 87 208 / 1)';
-    var rgb = /rgb\((\d+) (\d+) (\d+)/.exec(accent);
-    pick.el.style.setProperty('--vb-acc', accent);
-    pick.el.style.setProperty('--vb-hatch', rgb ? 'rgb(' + rgb[1] + ' ' + rgb[2] + ' ' + rgb[3] + ' / .3)' : 'rgb(11 87 208 / .3)');
     function chip() {
       var c = document.createElement('span');
       c.className = 'vb-chip';
-      c.style.background = meta.fill || '#d3e3fd';
-      c.style.color = meta.onFill || '#041e49';
       return c;
     }
     function handle(cls, label, title, kind, side) {
@@ -455,11 +609,11 @@ const _draftScript = r'''
     var keys = /Mac|iP/.test(navigator.platform) ? '⌥' : 'Alt';
     if (meta.padding) {
       var back = meta.padding.only ? 'como en todos los tamaños' : 'el de por defecto';
-      handle('vb-pad', 'Relleno de arriba',
-        'Arrastra para cambiar el relleno de arriba. ' + keys + ': arriba y abajo juntos; Mayús: de a 1 px; doble clic: ' + back,
+      handle('vb-pad', 'Margen de arriba',
+        'Arrastra para cambiar el margen de arriba. ' + keys + ': arriba y abajo juntos; Mayús: de a 1 px; doble clic: ' + back,
         'padding', 'top');
-      handle('vb-pad', 'Relleno de abajo',
-        'Arrastra para cambiar el relleno de abajo. ' + keys + ': arriba y abajo juntos; Mayús: de a 1 px; doble clic: ' + back,
+      handle('vb-pad', 'Margen de abajo',
+        'Arrastra para cambiar el margen de abajo. ' + keys + ': arriba y abajo juntos; Mayús: de a 1 px; doble clic: ' + back,
         'padding', 'bottom');
     }
     if (meta.gap) {
@@ -467,7 +621,17 @@ const _draftScript = r'''
         'Arrastra para cambiar la separación con el bloque de abajo; Mayús: de a 1 px; doble clic: la del tema',
         'gap', null);
     }
-    if (meta.height) {
+    // What the block's bottom edge does is the server's to say
+    // (`data-vb-size`): it enlarges the content of a block that has a size
+    // of its own (`info.scale`), sets the height of one that fills a height
+    // (`info.height`), and is not there on a block as tall as its content,
+    // whose only spaces are its padding and the gap under it.
+    var size = pick.target.getAttribute('data-vb-size');
+    if (meta.scale && size === 'scale') {
+      handle('vb-edge', 'Tamaño del contenido',
+        'Arrastra para agrandar o achicar el contenido. Esc: como estaba; doble clic: tamaño original',
+        'scale', null);
+    } else if (meta.height && !size) {
       handle('vb-edge', 'Alto del bloque',
         'Arrastra para cambiar el alto. Mayús: sin imanes; Esc: como estaba; doble clic: automático',
         'height', null);
@@ -491,6 +655,163 @@ const _draftScript = r'''
         pill.setAttribute('aria-valuemax', String(meta.width.max || 1200));
       });
     }
+    drawSeams();
+  }
+  // The sizes of the picked block's design (`info.measure`: the block's
+  // fields a person changes), each where the server says it shows
+  // (`data-vb-measures`): on which element, what of it changes, and on
+  // which of its edges the handle goes. One that changes nothing at this
+  // width has no handle.
+  var seams = [];
+  function seamSize(m) {
+    var r = m.node.getBoundingClientRect();
+    if (m.spec.of === 'height') return r.height;
+    if (m.spec.of === 'left') return r.left - m.block.getBoundingClientRect().left;
+    if (m.spec.of === 'gap') {
+      var n = besideOf(m.node);
+      return n ? Math.max(r.left, n.left) - Math.min(r.right, n.right) : NaN;
+    }
+    return r.width;
+  }
+  // The box of the next one, where it is beside it (not under it).
+  function besideOf(node) {
+    var next = node.nextElementSibling;
+    if (!next || !next.getClientRects().length) return null;
+    var r = node.getBoundingClientRect(), n = next.getBoundingClientRect();
+    return n.top < r.bottom - 1 && n.bottom > r.top + 1 ? n : null;
+  }
+  // Where the handle's edge is: a column in the middle of its block moves
+  // half of what it grows, and a photo at the right grows to the left.
+  function seamEdge(m) {
+    if (m.spec.of === 'gap' || m.spec.of === 'left') return seamSize(m);
+    var r = m.node.getBoundingClientRect();
+    return m.edge === 'left' ? r.left : m.edge === 'top' ? r.top : m.edge === 'bottom' ? r.bottom : r.right;
+  }
+  // The edge of a handle that goes on the side towards the middle.
+  function seamSide(node, at) {
+    if (at !== 'inner') return at || 'right';
+    var r = node.getBoundingClientRect(), p = node.parentElement.getBoundingClientRect();
+    return r.left + r.width / 2 > p.left + p.width / 2 ? 'left' : 'right';
+  }
+  // How far its edge goes and how much it grows with one more of it,
+  // measured on the block for an instant; `false` when it moves nothing.
+  function tuneSeam(m) { return still(function () { return measured(m); }); }
+  // What measures the page by changing it for an instant leaves it where it
+  // was: near its end, a block that shrinks takes the page with it.
+  function still(look) {
+    var top = scrollY, seen = look();
+    if (scrollY !== top) window.scrollTo(scrollX, top);
+    return seen;
+  }
+  function measured(m) {
+    var st = m.block.style, name = m.info['var'], unit = m.info.unit || '', was = st.getPropertyValue(name);
+    var low = m.info.min, high = m.info.max, by = Math.min((m.info.step || 1) * 4, (high - low) / 4);
+    var px = unit === 'px' && m.spec.of !== 'gap' ? seamSize(m) : null;
+    // From its block's top: at the page's end a block that shrinks moves
+    // the page with it.
+    var edgeAt = function () { return seamEdge(m) - (m.dir === 'y' ? m.block.getBoundingClientRect().top : 0); };
+    var moves = [m.info.value, m.info.def, px, low + by].some(function (v) {
+      if (v == null || !isFinite(v)) return false;
+      var at = Math.max(low, Math.min(high, v)), to = at - by < low ? at + by : at - by;
+      st.setProperty(name, at + unit);
+      var size = seamSize(m), edge = edgeAt();
+      st.setProperty(name, to + unit);
+      m.grow = (seamSize(m) - size) / (to - at);
+      m.slope = (edgeAt() - edge) / (to - at);
+      m.at = at;
+      m.size = size;
+      return Math.abs(m.slope) > 0.02 && Math.abs(m.grow) > 0.02;
+    });
+    if (was) st.setProperty(name, was); else st.removeProperty(name);
+    return moves;
+  }
+  // The number it holds as it shows: a column wider than the window is as
+  // wide as the window.
+  function seamValue(m) {
+    var v = m.at + (seamSize(m) - m.size) / m.grow;
+    return m.info.value != null && Math.abs(m.info.value - v) < (m.info.step || 1) ? m.info.value : v;
+  }
+  function drawSeams() {
+    seams = [];
+    var info = meta && meta.measure;
+    if (!info || !pick.target) return;
+    (parsed(pick.target.getAttribute('data-vb-measures')) || []).forEach(function (spec) {
+      if (!info[spec.k] || seamOf(spec.k)) return;
+      (spec.on === ':scope' ? [pick.target] : [].slice.call(pick.target.querySelectorAll(spec.on), 0, 8)).some(function (node) {
+        if (!node.getClientRects().length) return false;
+        var m = { spec: spec, info: info[spec.k], node: node, block: pick.target };
+        m.edge = seamSide(node, spec.at);
+        m.dir = m.edge === 'top' || m.edge === 'bottom' ? 'y' : 'x';
+        if (!tuneSeam(m)) return false;
+        // Pulled out, it grows: where that edge goes in as it does (the
+        // first of a centered row), the other one.
+        var back = m.edge === 'right' ? 'left' : m.edge === 'left' ? 'right' : null;
+        if (back && spec.of === 'width' && m.slope > 0 === (m.edge === 'left')) {
+          m.edge = back;
+          if (!tuneSeam(m)) return false;
+        }
+        addSeam(m);
+        return true;
+      });
+    });
+  }
+  function addSeam(m) {
+    var el = document.createElement('div'), key = m.spec.k;
+    el.className = 'vb-seam';
+    el.setAttribute('data-dir', m.dir);
+    el.setAttribute('data-key', key);
+    el.setAttribute('role', 'slider');
+    el.setAttribute('aria-label', m.info.label);
+    el.setAttribute('aria-valuemin', String(m.info.min));
+    el.setAttribute('aria-valuemax', String(m.info.max));
+    el.title = m.info.label + ': se arrastra; doble clic, ' + (m.info.only ? 'como en todos los tamaños' : 'el del diseño');
+    var chip = document.createElement('span');
+    chip.className = 'vb-chip';
+    el.appendChild(chip);
+    el.addEventListener('pointerdown', function (event) { startDrag(event, 'measure', key); });
+    el.addEventListener('dblclick', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      resetDrag('measure', key);
+    });
+    m.el = el;
+    seams.push(m);
+    pick.el.appendChild(el);
+  }
+  function seamOf(key) { return seams.filter(function (m) { return m.spec.k === key; })[0] || null; }
+  // Each handle on its edge now ([s], the one held).
+  function layoutSeams(r, s) {
+    seams.forEach(function (m) {
+      var n = m.node.getBoundingClientRect(), by = m.spec.by || 0, held = s && s.kind === 'measure' && s.side === m.spec.k ? s : null;
+      var next = m.spec.of === 'gap' ? besideOf(m.node) : null;
+      var x = next ? (Math.min(n.right, next.right) + Math.max(n.left, next.left)) / 2 : m.edge === 'left' ? n.left : n.right;
+      var y = m.edge === 'top' ? n.top : n.bottom;
+      var seen = m.node.getClientRects().length > 0 && (m.spec.of !== 'gap' || !!next) &&
+        (m.dir === 'x' ? x >= r.left - 1 && x <= r.right + 1 : y >= r.top - 1 && y <= r.bottom + 1);
+      m.el.style.display = seen ? 'block' : 'none';
+      if (!seen) return;
+      if (by && !next) {
+        x = Math.max(r.left + 4, Math.min(r.right - 4, m.edge === 'left' ? x - by : x + by));
+        y = Math.max(r.top + 4, Math.min(r.bottom - 4, m.edge === 'top' ? y - by : y + by));
+      }
+      if (m.dir === 'x') {
+        var top = Math.max(n.top, r.top), bottom = Math.min(n.bottom, r.bottom);
+        m.el.style.left = (x - r.left) + 'px';
+        m.el.style.top = (top - r.top) + 'px';
+        m.el.style.height = Math.max(24, bottom - top) + 'px';
+      } else {
+        var left = Math.max(n.left, r.left), right = Math.min(n.right, r.right);
+        m.el.style.top = (y - r.top) + 'px';
+        m.el.style.left = (left - r.left) + 'px';
+        m.el.style.width = Math.max(24, right - left) + 'px';
+      }
+      var v = held && held.begun ? held.to : Math.round(seamValue(m)), chip = m.el.firstChild;
+      m.el.classList.toggle('vb-on', !!(held && held.begun));
+      m.el.setAttribute('aria-valuenow', String(v));
+      chipText(chip, m.info.label + ' · ' + v + (m.info.shown ? ' ' + m.info.shown : m.info.unit === 'px' ? ' px' : ''), m.info.only || '');
+      chip.classList.remove('vb-flip');
+      if (x + 24 + chip.offsetWidth > innerWidth - 8) chip.classList.add('vb-flip');
+    });
   }
   // The element whose width is the picked block's «Ancho máximo»
   // (`data-vb-width`), where it shows.
@@ -525,6 +846,12 @@ const _draftScript = r'''
   layerGrip.className = 'vb-grip';
   layerGrip.title = 'Arrastra para cambiar el tamaño';
   layerPick.el.appendChild(layerGrip);
+  // A layer of words has a handle on its side too: its width, where its
+  // words fall into place.
+  var layerSide = document.createElement('i');
+  layerSide.className = 'vb-side';
+  layerSide.title = 'Arrastra para cambiar el ancho';
+  layerPick.el.appendChild(layerSide);
   // Its rotation handle above it, as the canvas's (Shift snaps to 15°).
   var layerTurn = document.createElement('i');
   layerTurn.className = 'vb-rot';
@@ -534,6 +861,26 @@ const _draftScript = r'''
   var layerAngle = document.createElement('b');
   layerAngle.className = 'vb-angle';
   layerPick.el.appendChild(layerAngle);
+  // The letters of a layer of words (a text, a button with a look of its
+  // own): the element that draws them, their size and the space between
+  // them, in the canvas's units where its text goes with it (`scaled`), or
+  // in pixels. `null` for any other layer.
+  function lettersOf(el) {
+    var text = el.classList.contains('cl-text');
+    var node = text ? el.firstElementChild : el.classList.contains('cl-btn') ? el : null;
+    var st = node && node.getAttribute('style');
+    if (!st) return null;
+    var size = /font(?:-size)?:[^;]*?calc\(([\d.]+) \* var\(--s\)\)(?:\/([\d.]+))?/.exec(st), scaled = !!size;
+    if (!size) size = /font(?:-size)?:(?:[^;]*?\s)?([\d.]+)px(?:\/([\d.]+)px)?/.exec(st);
+    if (!size) return null;
+    var gap = /letter-spacing:(?:calc\()?(-?[\d.]+)/.exec(st);
+    return {
+      node: node, text: text, scaled: scaled, size: parseFloat(size[1]),
+      // A line in pixels goes with the size: its share of it.
+      line: !scaled && size[2] ? parseFloat(size[2]) / parseFloat(size[1]) : null,
+      gap: gap ? parseFloat(gap[1]) : 0, gapScaled: /letter-spacing:calc/.test(st), style: st
+    };
+  }
   // A layer's turn in degrees, as its style says (`rotate`).
   function turnOf(el) { return parseFloat(el.style.getPropertyValue('rotate')) || 0; }
   function shownLayer() {
@@ -563,6 +910,7 @@ const _draftScript = r'''
       r.bottom = r.top + r.height;
       var turn = turnOf(t);
       m.el.style.rotate = turn ? turn + 'deg' : '';
+      m.el.classList.toggle('vb-words', !!lettersOf(t));
     }
     if (r.width === 0 && r.height === 0) { m.el.classList.remove('vb-on'); return; }
     var s = m.el.style;
@@ -571,22 +919,27 @@ const _draftScript = r'''
     m.el.firstChild.textContent = t.getAttribute('data-block-label') || '';
     m.el.firstChild.style.display = m.el.firstChild.textContent ? '' : 'none';
     m.el.classList.toggle('vb-inside', r.top < 24);
+    // The header's name would be over its logo: under it.
+    m.el.classList.toggle('vb-below', r.top < 24 && r.height < 160);
     m.el.classList.add('vb-on');
+    if (m === pick) frameWords(r);
     var tools = m.el.querySelector('.vb-fmt:not(.vb-pbar)');
     if (tools && edit && edit.on) {
-      // Above the text being written, or below it when the header (or the
-      // block's top) leaves no room; along the window's bottom where it
-      // does not fit across (a phone).
+      // Above the text being written (over the block's top edge too), or
+      // below it when the header leaves no room; along the window's
+      // bottom where it does not fit across (a phone).
       tools.classList.remove('vb-docked');
       if (tools.scrollWidth > innerWidth - 16) {
         tools.classList.add('vb-docked');
         tools.style.left = '';
         tools.style.top = '';
       } else {
-        var t = edit.el.getBoundingClientRect();
-        var room = Math.max(0, cover() - r.top) + 4;
-        var y = t.top - r.top - tools.offsetHeight - 10;
-        if (y < room) y = t.bottom - r.top + 10;
+        // (A slide's layer has its turn handle over it.)
+        var held = edit.layer ? edit.host : null;
+        var t = held ? held.getBoundingClientRect() : wordsRect(edit.el);
+        var room = cover() + 4 - r.top;
+        var y = t.top - r.top - tools.offsetHeight - (held && !edit.typing ? 46 : 12);
+        if (y < room) y = t.top + t.height - r.top + 14;
         tools.style.top = y + 'px';
         tools.style.left = Math.max(8, Math.min(t.left, innerWidth - tools.offsetWidth - 8)) - r.left + 'px';
       }
@@ -605,22 +958,190 @@ const _draftScript = r'''
     }
     if (m === pick) layoutHandles(r);
     if (m === pick && pic && pic.on) placePhoto(r);
+    var hidden = Math.max(0, cover() - r.top);
+    var path = m.el.querySelector('.vb-path');
+    if (path) path.style.top = Math.min(hidden, Math.max(0, r.height - 24)) + 'px';
     var bar = m.el.querySelector('.vb-bar');
     if (bar) {
-      // In sight while the block is: below the header that stays on top
-      // (sticky, or fixed over the home's first block), inside the block,
-      // and under the «+» of its upper seam; along the window's bottom on
-      // a phone, where inside the block it covers its words.
+      // In sight while the block is: on the frame's top edge, or right
+      // below the header that stays on top (sticky, or fixed over the
+      // home's first block) where that edge is under it; along the
+      // window's bottom on a phone, where inside the block it covers its
+      // words. The «+» of its upper seam stays in the middle of the edge.
       bar.classList.toggle('vb-docked', innerWidth < 600);
-      var hidden = Math.max(0, cover() - r.top);
       var add = m.el.querySelector('.vb-add.vb-before');
-      if (add) add.style.top = (hidden ? hidden + 18 : 0) + 'px';
-      var top = hidden ? hidden + 40 : 22;
-      bar.style.top = Math.min(top, Math.max(8, r.height - 52)) + 'px';
-      var path = m.el.querySelector('.vb-path');
-      if (path) path.style.top = Math.max(8, hidden + 8) + 'px';
+      if (add) add.style.top = (hidden ? hidden + 14 : 0) + 'px';
+      bar.style.top = Math.min(hidden, Math.max(0, r.height - 32)) + 'px';
+      // A block lower than its bar (a line of text, a separator) has it
+      // outside: over it, or under it without room above.
+      var low = r.height < 64 && innerWidth >= 600;
+      bar.classList.toggle('vb-out', low);
+      bar.classList.toggle('vb-below', low && r.top - 34 < cover());
+      // What the text's tools cover of it is not there meanwhile: half a
+      // button that shows under them is nobody's.
+      var over = tools && edit && edit.on && !tools.classList.contains('vb-docked') ? tools.getBoundingClientRect() : null;
+      var covered = function (x) {
+        var q = x.getBoundingClientRect();
+        return !!over && q.left < over.right + 6 && q.right > over.left - 6 && q.top < over.bottom + 6 && q.bottom > over.top - 6;
+      };
+      var whole = [].slice.call(bar.querySelectorAll('button')), some = whole.some(covered);
+      whole.forEach(function (x) { x.classList.toggle('vb-under', some); });
+      bar.firstChild.classList.toggle('vb-under', covered(bar.firstChild));
     }
   }
+  // The frame of the words picked or being written (a text's, a button's),
+  // in the overlay: around them, whatever the page paints over them. It has
+  // the handles a slide's texts have: its corner sizes the letters (the
+  // whole button), its side the box they fall into place in (owner,
+  // 2026-12-10: «¿por qué un recuadro de texto del carrusel se puede
+  // cambiar de tamaño y el de Instagram no?»).
+  function frameWords(r) {
+    var text = edit && edit.on && !edit.layer;
+    var on = text ? edit.el : btn && btn.on ? btn.label : null;
+    var frame = pick.el.querySelector('.vb-field');
+    if (!on) { if (frame) frame.remove(); return; }
+    if (!frame) {
+      frame = document.createElement('div');
+      frame.className = 'vb-field';
+      [['vb-grip', 'Arrastra para cambiar el tamaño de la letra; doble clic: el de antes', false],
+        ['vb-side', 'Arrastra para cambiar el ancho; doble clic: el de antes', true]].forEach(function (h) {
+        var x = document.createElement('i');
+        x.className = h[0];
+        x.title = h[1];
+        x.addEventListener('pointerdown', function (event) { startWording(event, h[2]); });
+        x.addEventListener('dblclick', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          setFormat(h[2] ? { boxWidth: null } : edit && edit.btn ? { scale: null } : { fontSize: null });
+        });
+        frame.appendChild(x);
+      });
+      pick.el.appendChild(frame);
+    }
+    frame.classList.toggle('vb-sizes', !!(text && edit.full));
+    frame.classList.toggle('vb-boxes', !!(text && edit.box));
+    frame.classList.toggle('vb-at-left', !!(text && sideOf() === 'right'));
+    var w = text ? wordsRect(on) : on.getBoundingClientRect(), out = 5;
+    frame.style.left = (w.left - r.left - out) + 'px';
+    frame.style.top = (w.top - r.top - out) + 'px';
+    frame.style.width = (w.width + 2 * out) + 'px';
+    frame.style.height = (w.height + 2 * out) + 'px';
+  }
+  function alignOf(el) {
+    var a = getComputedStyle(el).textAlign;
+    return a === 'center' || a === '-webkit-center' ? 'center' : a === 'right' || a === 'end' ? 'right' : 'left';
+  }
+  // Which way the box picked grows: where its words are read from, or, a
+  // button's, the side of its place that stays put (tried on it once).
+  function sideOf() {
+    if (!edit.btn) return alignOf(edit.el);
+    if (edit.grows) return edit.grows;
+    var st = edit.host.style, was = st.width, a = edit.host.getBoundingClientRect();
+    st.width = (edit.host.offsetWidth + 40) + 'px';
+    var b = edit.host.getBoundingClientRect();
+    st.width = was;
+    var left = a.left - b.left, right = b.right - a.right;
+    edit.grows = left < 1 || right > left * 3 ? 'left' : right < 1 || left > right * 3 ? 'right' : 'center';
+    return edit.grows;
+  }
+  // The box whose width its side changes: the text, or the button whole.
+  function boxEl() { return edit.btn ? edit.host : edit.el; }
+  // How many times its own size what is picked is drawn (the block's
+  // content enlarged, the button itself).
+  function zoomOf(el) {
+    var z = el.currentCSSZoom || (el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1);
+    return z > 0 ? z : 1;
+  }
+  // Where the words are: their box where it has a width of its own, what
+  // they take of it where it is as wide as its block (a title, centered).
+  function wordsRect(el) {
+    var box = el.getBoundingClientRect();
+    var own = { left: box.left, top: box.top, width: box.width, height: box.height };
+    if (edit && edit.btn && edit.el === el) {
+      box = edit.host.getBoundingClientRect();
+      return { left: box.left, top: box.top, width: box.width, height: box.height };
+    }
+    if (edit && edit.el === el && (edit.layer || fmtNow().boxWidth)) return own;
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    var w = range.getBoundingClientRect();
+    if (!(w.width > 0)) return own;
+    own.left = Math.max(box.left, Math.min(w.left, box.right - 24));
+    own.width = Math.max(24, Math.min(box.right, w.right) - own.left);
+    return own;
+  }
+  // A handle of a text's frame held: its corner sizes the letters, along
+  // the words' own diagonal; its side the box, at the pace its edge moves
+  // (a centered box grows on both sides). Escape leaves it as it was; what
+  // it changes is written on release, as any of its toolbar's.
+  var wording = null;
+  function startWording(event, side) {
+    if (event.button !== 0 || !event.isPrimary || !edit || !edit.on || !edit.full || edit.layer) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenus();
+    var w = wordsRect(edit.el);
+    wording = {
+      side: side, x: event.clientX, y: event.clientY, w: w.width, h: w.height, size: sizeNow(),
+      align: sideOf(), begun: false,
+      was: { fontSize: fmtNow().fontSize || null, boxWidth: fmtNow().boxWidth || null, scale: fmtNow().scale || null }
+    };
+  }
+  function beginWording(m) {
+    m.begun = true;
+    document.documentElement.classList.add('vb-sizing', 'vb-sizing-x');
+    if (!m.side) return;
+    // The widest its block lets it be, and how far its edge goes with it.
+    var box = boxEl(), scale = sizeScale() * (edit.btn ? zoomOf(box) / (fmtNow().scale || 1) : zoomOf(box)), edge = function () {
+      var r = box.getBoundingClientRect();
+      return m.align === 'right' ? r.left : r.right;
+    };
+    setFormat({ boxWidth: edit.btn ? BUTTON_MAX : 2400 });
+    m.most = Math.floor(box.getBoundingClientRect().width / scale);
+    // Never narrower than its longest word.
+    setFormat({ boxWidth: edit.btn ? BUTTON_MIN : 60 });
+    m.least = Math.min(m.most, Math.max(edit.btn ? BUTTON_MIN : 60, Math.ceil(box.scrollWidth * zoomOf(box) / scale)));
+    m.from = Math.max(m.least, Math.min(m.most, Math.round(m.w / scale)));
+    setFormat({ boxWidth: m.from });
+    var a = edge(), step = m.from > 120 ? -40 : 40;
+    setFormat({ boxWidth: m.from + step });
+    m.pace = (edge() - a) / step;
+    setFormat({ boxWidth: m.from });
+  }
+  document.addEventListener('pointermove', function (event) {
+    var m = wording;
+    if (!m || !event.isPrimary || !edit) return;
+    var dx = event.clientX - m.x, dy = event.clientY - m.y;
+    if (!m.begun) {
+      if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+      beginWording(m);
+    }
+    event.preventDefault();
+    if (m.side) {
+      if (!m.pace) return;
+      setFormat({ boxWidth: Math.max(m.least, Math.min(m.most, Math.round(m.from + dx / m.pace))) });
+    } else {
+      var across = m.align === 'center' ? dx * 2 : m.align === 'right' ? -dx : dx;
+      var k = 1 + (across * m.w + dy * m.h) / (m.w * m.w + m.h * m.h);
+      setSize(Math.max(SIZE_MIN, m.size * k));
+    }
+    showFormatting();
+    soon();
+  }, true);
+  function endWording(keep) {
+    var m = wording;
+    if (!m) return false;
+    wording = null;
+    document.documentElement.classList.remove('vb-sizing', 'vb-sizing-x');
+    if (!m.begun) return true;
+    dragged = Date.now();
+    if (!keep) setFormat(m.side ? { boxWidth: m.was.boxWidth } : edit && edit.btn ? { scale: m.was.scale } : { fontSize: m.was.fontSize });
+    keepNow();
+    soon();
+    return true;
+  }
+  document.addEventListener('pointerup', function () { endWording(true); }, true);
+  document.addEventListener('pointercancel', function () { endWording(false); }, true);
   // The photo's bar over its top where it is tall (a background), above it
   // where it is not, along the window's bottom where it does not fit
   // across; its framing layer over it; its description card under the bar.
@@ -717,7 +1238,7 @@ const _draftScript = r'''
     place(pick);
     document.documentElement.classList.toggle('vb-room',
       pick.el.classList.contains('vb-on') && !!pick.el.querySelector('.vb-bar.vb-docked,.vb-fmt.vb-docked'));
-    var held = edit ? null : shownLayer();
+    var held = edit && !edit.layer ? null : shownLayer();
     // The picked layer keeps a finger's drag for itself; the rest of the
     // page still scrolls under one.
     if (layerPick.target !== held) {
@@ -749,15 +1270,20 @@ const _draftScript = r'''
     // The picked carousel's arrows and dots move it, as on the store.
     var turn = event.target.closest &&
       event.target.closest('[data-car-prev],[data-car-next],[data-car-go]');
-    if (turn && pick.target && part(turn) === pick.target && !edit) return;
+    if (turn && pick.target && part(turn) === pick.target && !inHand()) return;
     event.preventDefault();
     event.stopPropagation();
-    // Inside the text being written (or the key press a summary turns into
-    // a click): the caret moves, nothing is picked.
-    if (edit && (edit.el.contains(event.target) ||
-        (event.target.tagName === 'SUMMARY' && event.target.contains(edit.el)))) return;
+    // Inside the text picked: pressed again it is written; one being
+    // written (or the key press a summary turns into a click) keeps its
+    // caret.
+    if (edit && onWords(event.target)) {
+      if (edit.on) startTyping();
+      else if (event.detail > 1) edit.wants = true;
+      return;
+    }
     if (btn && btn.on && btn.label.contains(event.target)) return;
     var near = function (selector) { return event.target.closest && event.target.closest(selector); };
+    if (near('.vb-field')) return;
     var cardButton = near('.vb-ibar [data-item],.vb-iadd');
     if (cardButton) {
       if (card && !cardButton.disabled) {
@@ -789,14 +1315,29 @@ const _draftScript = r'''
     var photoAct = near('.vb-pbar [data-photo],.vb-card [data-photo]');
     if (photoAct) { photoAction(photoAct.getAttribute('data-photo')); return; }
     var end = near('.vb-fmt [data-end]');
-    if (end) { done(end.getAttribute('data-end') === 'keep'); return; }
+    if (end) { endWords(end.getAttribute('data-end') === 'keep'); return; }
     var format = near('.vb-fmt [data-fmt]');
     if (format) { toggle(format.getAttribute('data-fmt')); return; }
+    var sizeStep = near('.vb-fmt [data-size]');
+    if (sizeStep) { stepSize(+sizeStep.getAttribute('data-size')); return; }
+    var turnRound = near('.vb-fmt [data-round]');
+    if (turnRound) { stepRound(+turnRound.getAttribute('data-round')); return; }
+    if (near('.vb-fmt [data-fit]')) {
+      if (edit && edit.layer) setOfLayer({ fit: edit.layer.values.fit === 'contain' ? 'cover' : 'contain' });
+      return;
+    }
     var menu = near('.vb-fmt [data-menu]');
     if (menu) { openMenu(menu.getAttribute('data-menu'), menu); return; }
     var set = near('.vb-menu [data-set]');
     if (set) { chosen(set.getAttribute('data-set'), set.getAttribute('data-value')); return; }
-    if (near('.vb-menu [data-ask]')) { askLink(); return; }
+    if (near('.vb-menu [data-ask],.vb-fmt [data-ask]')) { askLink(); return; }
+    var ofLayer = near('.vb-fmt [data-lay]');
+    if (ofLayer) {
+      var asked = ofLayer.getAttribute('data-lay');
+      if (asked !== 'photo') done(true);
+      layerCommand(asked);
+      return;
+    }
     var choice = near('.vb-card [data-btn]');
     if (choice) {
       var what = choice.getAttribute('data-btn');
@@ -813,6 +1354,7 @@ const _draftScript = r'''
         photoOf(event.target, event.clientX, event.clientY) !== pic.el) endPhoto();
     var act = event.target.closest && event.target.closest('.vb-bar [data-action],.vb-add');
     if (act) {
+      keepNow();
       var id = pick.target && pick.target.getAttribute('data-block-id');
       var action = act.getAttribute('data-action');
       if (id) send('vbDraftAction', [id, action], { type: 'vb-draft-action', id: id, action: action });
@@ -820,11 +1362,11 @@ const _draftScript = r'''
     }
     if (event.target.closest && event.target.closest('.vb-mark')) return;
     var pressed = edit || btn ? null : pressable(event.target);
-    if (pressed) { beginButton(pressed); return; }
+    if (pressed) { beginButton(pressed, event.detail > 1); return; }
     var text = editable(event.target);
-    if (text && !edit && !btn) { begin(text); return; }
+    if (text && !edit && !btn) { begin(text, event.detail > 1); return; }
     var layer = edit ? null : layerOf(event.target);
-    if (layer) { askLayer(layer); return; }
+    if (layer) { askLayer(layer, event.detail > 1); return; }
     var photo = edit ? null : photoOf(event.target, event.clientX, event.clientY);
     if (photo) { if (!pic || pic.el !== photo) beginPhoto(photo); return; }
     var found = part(event.target);
@@ -840,26 +1382,97 @@ const _draftScript = r'''
       question.parentElement.open = !question.parentElement.open;
       soon();
     }
+    // What is pressed of a block that is not picked yet is picked with it:
+    // its text, its button, its slide's layer, its photo. Not the photo it
+    // has behind everything: that is the block itself.
+    var inner = found && found !== pick.target && event.target.closest
+      ? event.target.closest('[data-edit-text],[data-edit-button],[data-layer],[data-edit-image]') : null;
+    if (inner && inner.hasAttribute('data-edit-image') && fills(inner, found)) inner = null;
+    wanted = inner && part(inner) === found
+      ? { id: found.getAttribute('data-block-id'), el: inner, type: event.detail > 1, at: Date.now() } : null;
+    // A press on the block itself lets its slide's layer go.
+    if (found && found === pick.target && layerSel && can('layers')) { leaveLayer(); return; }
     tell(found ? found.getAttribute('data-block-id') : null);
   }, true);
+  var wanted = null;
+  function enterWanted() {
+    var w = wanted;
+    if (!w || w.id !== pickedId) return;
+    wanted = null;
+    if (!can('layers') || !pick.target || !w.el.isConnected || part(w.el) !== pick.target || Date.now() - w.at > 4000 || edit || btn || pic) return;
+    if (w.el.hasAttribute('data-layer')) askLayer(w.el, w.type);
+    else if (w.el.hasAttribute('data-edit-button')) beginButton(w.el, w.type);
+    else if (w.el.hasAttribute('data-edit-text')) begin(w.el, w.type);
+    else if (can('photos')) beginPhoto(w.el);
+  }
+  // Whether [el] covers all of [block].
+  function fills(el, block) {
+    var a = el.getBoundingClientRect(), b = block.getBoundingClientRect();
+    return a.width >= b.width * .9 && a.height >= b.height * .9;
+  }
   document.addEventListener('submit', function (event) { event.preventDefault(); }, true);
   document.addEventListener('mouseover', function (event) {
     hover.target = part(event.target);
     heat(event.target, event.clientX, event.clientY);
+    under(event.clientX, event.clientY);
     soon();
   }, true);
-  document.addEventListener('mouseleave', function () { hover.target = null; soon(); });
+  document.addEventListener('mouseleave', function () { hover.target = null; under(-1, -1); soon(); });
+  // The sizes of the picked block show their handles while the pointer is on
+  // it (a finger has no pointer: there they always show).
+  function under(x, y) {
+    var r = pick.target && x >= 0 ? pick.target.getBoundingClientRect() : null;
+    pick.el.classList.toggle('vb-under', !!r && x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8);
+  }
   addEventListener('scroll', soon, { passive: true, capture: true });
   addEventListener('resize', soon);
   addEventListener('load', soon);
   if (window.ResizeObserver) new ResizeObserver(soon).observe(document.body);
+  // The frame of the words being written grows with them, and the box of a
+  // slide's text whose words are each on the line they were written in.
+  document.addEventListener('input', function () {
+    if (edit && edit.typing && edit.whole) widen(edit);
+    soon();
+  });
+  // The editor's own controls under the pointer (`vb-hov`). The desktop
+  // app's native view gets no pointer moves, so `:hover` never matches there:
+  // a handle did not light up, a band did not say its value and a button of
+  // the bar did not answer the pointer (seen in the app, 2026-12-10; the
+  // stand-in page the stages were checked on has a pointer of its own).
+  var HOVERABLE = '.vb-field .vb-grip,.vb-field .vb-side,.vb-layer .vb-grip,.vb-layer .vb-side,.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-seam,.vb-add,.vb-bar button,.vb-bar b[data-grip],.vb-menu button,.vb-fmt button,.vb-card button,.vb-ibar button,.vb-ends>button';
+  var hovered = [];
+  function hoverChrome(node) {
+    var now = [];
+    var el = node && node.closest ? node.closest(HOVERABLE) : null;
+    while (el) {
+      now.push(el);
+      el = el.parentElement && el.parentElement.closest ? el.parentElement.closest(HOVERABLE) : null;
+    }
+    hovered.forEach(function (old) { if (now.indexOf(old) < 0) old.classList.remove('vb-hov'); });
+    now.forEach(function (on) { on.classList.add('vb-hov'); });
+    hovered = now;
+  }
+  // The pointer the page asks for there: the editor shows it, since the
+  // native view cannot (`cursor` of its own CSS; none for the arrow).
+  function cursorAt(node) {
+    if (!node) return '';
+    var c = getComputedStyle(node).cursor || '';
+    if (c === 'auto' || c === 'default') {
+      return node.closest && node.closest('[contenteditable="true"],[contenteditable="plaintext-only"]') ? 'text' : '';
+    }
+    return c;
+  }
   // The desktop editor's native view gets no pointer moves: the editor
-  // tells where its pointer is, as fractions of the window (-1: gone).
+  // tells where its pointer is, as fractions of the window (-1: gone), and
+  // is told the pointer to show.
   window.vbDraftHover = function (fx, fy) {
     var node = fx < 0 ? null : document.elementFromPoint(fx * innerWidth, fy * innerHeight);
     hover.target = part(node);
     heat(node);
+    hoverChrome(node);
+    under(fx < 0 ? -1 : fx * innerWidth, fy * innerHeight);
     soon();
+    return cursorAt(node);
   };
   // Writing a text where it is drawn (`data-edit-text`): a click on a text
   // of the picked block asks the editor (`vbDraftEdit … 'begin'`), which
@@ -911,19 +1524,10 @@ const _draftScript = r'''
   // button written where it is (`buttons`). An editor from before them gets
   // what it knows: bold, italic and underline, and its own button card.
   function can(what) { return !!(meta && meta.can && meta.can[what]); }
-  // The editor's colors for its own controls over the page (`info` of
-  // vbDraftPicked), light or dark as the editor is.
-  function paint(el) {
-    var m = meta || {};
-    var s = el.style;
-    s.setProperty('--vb-s', m.surface || '#fff');
-    s.setProperty('--vb-on', m.onSurface || '#0f1b2a');
-    s.setProperty('--vb-line', m.line || '#d5dce3');
-    s.setProperty('--vb-acc', m.accent || '#0b57d0');
-    s.setProperty('--vb-onacc', m.onAccent || '#fff');
-    s.setProperty('--vb-sel', m.fill || '#d3e3fd');
-    s.setProperty('--vb-onsel', m.onFill || '#041e49');
-  }
+  // The controls over the page have their own colors (the stylesheet's
+  // `--vb-*`), the same in a light editor and in a dark one, on a light
+  // page and on a dark one: nothing is painted from the editor's palette
+  // (until 2026-12-10 they took its roles, and came out light blue).
   function editable(node) {
     var text = node && node.closest ? node.closest('[data-edit-text]') : null;
     return text && pick.target && part(text) === pick.target ? text : null;
@@ -941,14 +1545,24 @@ const _draftScript = r'''
     var l = node && node.closest ? node.closest('[data-layer]') : null;
     return l && pick.target && part(l) === pick.target ? l : null;
   }
-  function askLayer(l) {
+  // [type]: pressed twice, its words are written at once.
+  var typeLayer = null;
+  function askLayer(l, type) {
     var id = pick.target.getAttribute('data-block-id');
     var holder = l.closest('[data-canvas-slide]');
     var raw = holder ? holder.getAttribute('data-canvas-slide') : 'root';
     var slide = raw === 'root' ? -1 : +raw;
     var layer = l.getAttribute('data-layer');
+    typeLayer = type ? layer : null;
     send('vbDraftLayer', [id, slide, layer],
       { type: 'vb-draft-layer', id: id, slide: slide, layer: layer });
+  }
+  // The layer picked let go: its block stays picked.
+  function leaveLayer() {
+    if (!layerSel || !pick.target) return;
+    var id = pick.target.getAttribute('data-block-id');
+    send('vbDraftLayer', [id, layerSel.slide, null],
+      { type: 'vb-draft-layer', id: id, slide: layerSel.slide, layer: null });
   }
   // A photo of the picked block (`data-edit-image`): a click opens the
   // editor's image picker for it (`vbDraftImage(id, spec)`), as the Flutter
@@ -1040,14 +1654,13 @@ const _draftScript = r'''
     bar.className = 'vb-fmt vb-pbar';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Foto');
-    paint(bar);
     var html = '<button type="button" class="vb-wide" data-photo="pick">' + icon('photo') + 'Reemplazar</button>';
     if (pic.info.framed && framing(pic.img)) {
       html += '<button type="button" class="vb-wide" data-photo="frame" aria-pressed="false">' + icon('frame') +
         'Encuadre</button>';
     }
     if (typeof pic.info.alt === 'string') html += '<button type="button" data-photo="alt">Texto alt.</button>';
-    html += '<span class="vb-ends"><button type="button" class="vb-done" data-photo="end">Listo</button></span>';
+    if (TOUCH) html += '<span class="vb-ends"><button type="button" class="vb-done" data-photo="end">Listo</button></span>';
     bar.innerHTML = html;
     pick.el.appendChild(bar);
   }
@@ -1071,8 +1684,6 @@ const _draftScript = r'''
       pan.title = 'Arrastra la foto para encuadrarla';
       var chip = document.createElement('span');
       chip.className = 'vb-chip';
-      chip.style.background = (meta && meta.fill) || '#d3e3fd';
-      chip.style.color = (meta && meta.onFill) || '#041e49';
       pan.appendChild(chip);
       pan.addEventListener('pointerdown', startPan);
       pick.el.appendChild(pan);
@@ -1135,7 +1746,6 @@ const _draftScript = r'''
     card.className = 'vb-card vb-alt';
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', 'Texto alternativo');
-    paint(card);
     card.innerHTML = '<p>Texto alternativo</p><input type="text" class="vb-input" maxlength="300" aria-label="Texto alternativo">' +
       '<div class="vb-card-end"><button type="button" data-photo="alt-drop">Cancelar</button>' +
       '<button type="button" class="vb-done" data-photo="alt-keep">Listo</button></div>';
@@ -1321,7 +1931,6 @@ const _draftScript = r'''
     if (!path || !path.length) return;
     var el = document.createElement('div');
     el.className = 'vb-path';
-    paint(el);
     el.innerHTML = '<nav aria-label="Ruta">' + path.map(function (p, i) {
       return (i ? icon('next', 12) : '') + '<span' + (i === path.length - 1 ? ' class="vb-here"' : '') + '>' +
         escaped(p) + '</span>';
@@ -1337,6 +1946,9 @@ const _draftScript = r'''
   // or for the page before a redraw) is ignored.
   var editSeq = 0;
   function editMessage(e, phase, text, formatting) {
+    // A text that is not a block's may be drawn with words it does not
+    // hold (a category's name): the editor starts from those.
+    if (text === undefined && (phase === 'look' || phase === 'begin')) text = wordsOf(e.el);
     send('vbDraftEdit', [e.id, e.field, phase, text === undefined ? null : text, e.token, formatting || null],
       { type: 'vb-draft-edit', id: e.id, field: e.field, phase: phase, text: text, token: e.token,
         formatting: formatting || null });
@@ -1361,29 +1973,137 @@ const _draftScript = r'''
   }
   function setFormat(values) {
     if (!edit || !edit.on || !edit.full) return;
-    Object.keys(values).forEach(function (k) { edit.changes[k] = values[k]; });
-    var css = vbFmt.style(fmtNow(), edit.preset);
-    if (css) edit.el.setAttribute('style', css); else edit.el.removeAttribute('style');
+    if (edit.layer) {
+      drawLayer(values);
+    } else {
+      Object.keys(values).forEach(function (k) { edit.changes[k] = values[k]; });
+      dress();
+    }
+    edit.changedAt = Date.now();
     showFormatting();
     soon();
+    keepSoon();
+  }
+  // The text in its formatting, as the server will draw it.
+  function dress() {
+    if (edit.btn) { dressButton(); return; }
+    var css = vbFmt.style(fmtNow(), edit.preset);
+    if (css) edit.el.setAttribute('style', css); else edit.el.removeAttribute('style');
+  }
+  // What the toolbar changes of a text that is picked and not being
+  // written is written as it is changed, a moment after the last change.
+  var keepTimer = 0;
+  function keepSoon() {
+    clearTimeout(keepTimer);
+    if (wording || !edit || edit.typing) return;
+    keepTimer = setTimeout(keepNow, 280);
+  }
+  function keepNow() {
+    clearTimeout(keepTimer);
+    var e = edit;
+    if (!e || !e.on || e.typing) return;
+    if (e.layer) { sendLayer(); return; }
+    if (!e.light || !Object.keys(e.changes).length) return;
+    if (e.btn) buttonSay(e, 'set', buttonValue(e, e.raw)); else editMessage(e, 'set', null, e.changes);
+    e.fmt = fmtNow();
+    e.changes = {};
   }
   // A theme style is the text's whole typography: choosing one clears the
   // size, line, spacing, weight and family set for this text alone.
   function setStyle(value) {
+    if (edit && edit.layer) { setLayerStyle(value); return; }
     setFormat({ textStyle: value || null, fontSize: null, lineHeight: null, letterSpacing: null,
       fontWeight: null, fontFamily: null });
   }
-  // A theme color replaces a color of its own, and back.
-  function setColor(value) { setFormat({ colorRole: value || null, textColor: null }); }
-  function toggle(name) {
+  // The size the text has, in pixels: its own, or the one its style draws
+  // at this width.
+  var SIZE_MIN = 8, SIZE_MAX = 200;
+  // What the block multiplies its letters by where they go with its height
+  // (`--ct`, the gallery): the toolbar speaks of the size that is seen.
+  function sizeScale() {
+    var scale = !edit.layer && edit.preset && edit.preset.k ? parseFloat(getComputedStyle(edit.el).getPropertyValue('--ct')) : 1;
+    return scale > 0 ? scale : 1;
+  }
+  function sizeNow() {
+    if (edit.btn) return Math.round(parseFloat(getComputedStyle(edit.el).fontSize) * (fmtNow().scale || 1));
+    var own = fmtNow().fontSize;
+    return Math.round(typeof own === 'number' ? own * sizeScale() : parseFloat(getComputedStyle(edit.el).fontSize));
+  }
+  function setSize(v) {
     if (!edit || !edit.on || !edit.full) return;
+    var seen = Math.max(SIZE_MIN, Math.min(edit.layer ? 600 : SIZE_MAX, Math.round(v)));
+    // A button is sized whole: its letters and the room around them.
+    if (edit.btn) {
+      var k = seen / parseFloat(getComputedStyle(edit.el).fontSize);
+      setFormat({ scale: Math.max(BUTTON_LEAST, Math.min(BUTTON_MOST, Math.round(k * 100) / 100)) });
+      return;
+    }
+    setFormat({ fontSize: Math.round(seen / sizeScale() * 10) / 10 });
+  }
+  // A step of the buttons: finer on small letters.
+  function stepSize(way) {
+    var v = sizeNow(), by = v + way < 20 ? 1 : v + way < 48 ? 2 : 4;
+    setSize(Math.round((v + way * by) / by) * by);
+  }
+  // The keys of the size while it is written: the arrows by 1 (⇧: 10),
+  // Enter back to the words, Escape back with the size it had.
+  function sizeKey(event) {
+    var field = event.target;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      setSize(sizeNow() + (event.key === 'ArrowUp' ? 1 : -1) * (event.shiftKey ? 10 : 1));
+      field.value = String(sizeNow());
+      field.select();
+    } else if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      if (edit.typing) edit.el.focus(); else field.blur();
+    }
+  }
+  // A theme color replaces a color of its own, and back.
+  function setColor(value) {
+    if (edit && edit.layer) { if (value) setHex(hexOf(vbFmt.roles[value])); return; }
+    setFormat({ colorRole: value || null, textColor: null });
+  }
+  function setHex(hex) {
+    if (!edit || !hex) return;
+    if (edit.btn) setFormat({ ink: hex });
+    else if (edit.layer) setFormat({ hex: hex });
+    else setFormat({ textColor: 0xFF000000 + parseInt(hex.slice(1), 16), colorRole: null });
+  }
+  // A color of the page as #RRGGBB.
+  function hexOf(css) {
+    var probe = document.createElement('i');
+    probe.style.cssText = 'position:absolute;visibility:hidden;color:' + css;
+    document.body.appendChild(probe);
+    var m = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(getComputedStyle(probe).color);
+    probe.remove();
+    return m ? '#' + [1, 2, 3].map(function (i) { return ('0' + (+m[i]).toString(16)).slice(-2); }).join('').toUpperCase() : null;
+  }
+  // The weight the design draws a text at, and whether it is drawn bold
+  // now: a title that is bold already is let go of it by the same key.
+  function designWeight() {
+    var style = vbFmt.styles[fmtNow().textStyle];
+    return style ? style.w : edit.preset ? edit.preset.w : 400;
+  }
+  function boldNow() {
+    var f = fmtNow();
+    if (f.bold === true) return true;
+    return (typeof f.fontWeight === 'number' ? (f.fontWeight + 1) * 100 : designWeight()) >= 600;
+  }
+  function toggle(name) {
+    if (!edit || !edit.on || !edit.full || edit.btn) return;
+    if (name === 'bold' && !edit.layer && can('letters')) {
+      var bold = designWeight() >= 600;
+      setFormat(boldNow() ? { bold: null, fontWeight: bold ? 3 : null } : { bold: bold ? null : true, fontWeight: null });
+      return;
+    }
     var on = fmtNow()[name] !== true;
     var change = {};
     change[name] = on ? true : null;
     setFormat(change);
   }
-  var ALIGN = [['', 'Del bloque', 'start'], ['center', 'Centro', 'center'], ['right', 'Derecha', 'right'],
-    ['justify', 'Justificado', 'justify']];
+  var ALIGN = [['', 'Del bloque', ''], ['left', 'Izquierda', 'start'], ['center', 'Centro', 'center'],
+    ['right', 'Derecha', 'right'], ['justify', 'Justificado', 'justify']];
   function drawFormatting() {
     var old = pick.el.querySelector('.vb-fmt');
     if (old) old.remove();
@@ -1392,7 +2112,6 @@ const _draftScript = r'''
     bar.className = 'vb-fmt';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Formato del texto');
-    paint(bar);
     function button(attrs, html, title, into) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -1405,51 +2124,163 @@ const _draftScript = r'''
     }
     function rule() { bar.appendChild(document.createElement('i')); }
     if (edit.full) {
-      if (edit.rich) {
+      if (edit.btn) {
+        if (edit.looks.length > 1) {
+          button({ 'data-menu': 'look', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+            '<span></span>' + icon('chev', 14), 'Estilo del botón');
+          rule();
+        }
+      } else if (edit.rich && !(edit.layer && edit.layer.kind === 'button')) {
         button({ 'data-menu': 'style', 'class': 'vb-wide', 'aria-haspopup': 'true' },
           '<span></span>' + icon('chev', 14), 'Estilo');
         rule();
       }
+      // The size of the letter, in pixels: written, or by its steps
+      // (owner, 2026-12-10: «no me sale algo tan simple como el tamaño de
+      // la letra»). It is the whole text's, as the rest of the toolbar.
+      var sizes = document.createElement('span');
+      sizes.className = 'vb-size';
+      sizes.setAttribute('role', 'group');
+      sizes.setAttribute('aria-label', 'Tamaño de letra');
+      bar.appendChild(sizes);
+      button({ 'data-size': '-1' }, '−', 'Letra más chica', sizes);
+      var number = document.createElement('input');
+      number.type = 'text';
+      number.className = 'vb-num';
+      number.maxLength = 3;
+      number.setAttribute('inputmode', 'numeric');
+      number.setAttribute('aria-label', 'Tamaño de letra');
+      number.title = 'Tamaño de letra';
+      number.addEventListener('focus', function () { number.select(); });
+      number.addEventListener('input', function () {
+        var v = parseInt(number.value, 10);
+        if (v >= SIZE_MIN && v <= (edit.layer ? 600 : SIZE_MAX)) setSize(v);
+      });
+      number.addEventListener('blur', showFormatting);
+      sizes.appendChild(number);
+      button({ 'data-size': '1' }, '+', 'Letra más grande', sizes);
+      rule();
+      if (edit.btn) {
+        button({ 'data-ask': 'link', 'class': 'vb-wide vb-goes' }, icon('link') + '<span></span>', 'Destino');
+        rule();
+        button({ 'data-menu': 'color', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+          '<span class="vb-dot"></span>' + icon('chev', 14), 'Color de la letra');
+        button({ 'data-menu': 'ground', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+          'Fondo<span class="vb-dot vb-ground"></span>' + icon('chev', 14), 'Color del botón');
+        rule();
+      } else {
       button({ 'data-fmt': 'bold', 'class': 'vb-b' }, 'B', 'Negrita (' + MOD + 'B)');
+      if (edit.layer ? edit.layer.kind === 'text' : edit.slants !== false)
       button({ 'data-fmt': 'italic', 'class': 'vb-i' }, 'I', 'Cursiva (' + MOD + 'I)');
       button({ 'data-fmt': 'underline', 'class': 'vb-u' }, 'U', 'Subrayado (' + MOD + 'U)');
       rule();
       if (edit.rich) {
-        button({ 'data-menu': 'link' }, icon('link'), 'Enlace');
+        if (!edit.layer) button({ 'data-menu': 'link' }, icon('link'), 'Enlace');
         button({ 'data-menu': 'color', 'class': 'vb-wide', 'aria-haspopup': 'true' },
-          '<span class="vb-dot"></span>' + icon('chev', 14), 'Color');
+          '<span class="vb-dot"></span>' + icon('chev', 14), edit.layer && edit.layer.kind === 'button' ? 'Color de la letra' : 'Color');
+        if (edit.layer && edit.layer.kind === 'button') {
+          button({ 'data-menu': 'ground', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+            'Fondo<span class="vb-dot vb-ground"></span>' + icon('chev', 14), 'Color del botón');
+        }
         rule();
-        button({ 'data-menu': 'align', 'class': 'vb-wide', 'aria-haspopup': 'true' },
-          '<span></span>' + icon('chev', 14), 'Alineación');
-        rule();
+        if (edit.layer ? edit.layer.kind === 'text' : edit.aligns !== false) {
+          button({ 'data-menu': 'align', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+            '<span></span>' + icon('chev', 14), 'Alineación');
+          rule();
+        }
+      }
       }
     }
-    // «Listo» and ✕ stay in sight at the end, also where the rest scrolls.
-    var ends = document.createElement('span');
-    ends.className = 'vb-ends';
-    bar.appendChild(ends);
-    button({ 'data-end': 'keep', 'class': 'vb-done' }, 'Listo', TOUCH ? 'Listo' : 'Listo (' + DONE + ')', ends);
-    button({ 'data-end': 'drop' }, icon('close', 16), TOUCH ? 'Cancelar' : 'Cancelar (Esc)', ends);
+    // A photo of a slide, and a shape: what each one is.
+    var kind = edit.layer && edit.layer.kind;
+    if (kind === 'image') {
+      if (can('looks')) button({ 'data-lay': 'photo', 'class': 'vb-wide' }, icon('photo') + 'Reemplazar', 'Reemplazar la foto');
+      button({ 'data-fit': '' , 'class': 'vb-wide' }, '<span></span>', 'Recortada a su recuadro o entera');
+      rule();
+    } else if (kind === 'shape') {
+      button({ 'data-menu': 'fill', 'class': 'vb-wide', 'aria-haspopup': 'true' },
+        '<span class="vb-dot"></span>' + icon('chev', 14), 'Color');
+      rule();
+    }
+    if (kind === 'image' || (kind === 'shape' && edit.host.style.borderRadius !== '50%') || (kind === 'button' && edit.full)) {
+      var round = document.createElement('span');
+      round.className = 'vb-size vb-round';
+      round.setAttribute('role', 'group');
+      round.setAttribute('aria-label', 'Esquinas');
+      bar.appendChild(round);
+      button({ 'data-round': '-1' }, '−', 'Esquinas más rectas', round);
+      var corner = document.createElement('b');
+      corner.title = 'Esquinas';
+      corner.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" ' +
+        'stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7a8 8 0 0 1 8-8h7"/></svg><span></span>';
+      round.appendChild(corner);
+      button({ 'data-round': '1' }, '+', 'Esquinas más redondas', round);
+      rule();
+    }
+    if (edit.layer) {
+      button({ 'data-lay': 'duplicate' }, '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="' + ICONS.duplicate + '"/></svg>',
+        'Duplicar (' + MOD + 'D)');
+      button({ 'data-lay': 'remove' }, '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="' + ICONS.remove + '"/></svg>',
+        'Eliminar (Supr)');
+      rule();
+    }
+    // A finger has no Escape and its keyboard covers the page: «Listo» and
+    // ✕ stay in sight at the end, also where the rest scrolls. With a mouse
+    // a click anywhere else is done, as in any editor (owner, 2026-12-10,
+    // on «Listo»: «¿es broma ese botón?»).
+    if (TOUCH) {
+      var ends = document.createElement('span');
+      ends.className = 'vb-ends';
+      bar.appendChild(ends);
+      button({ 'data-end': 'keep', 'class': 'vb-done' }, 'Listo', 'Listo', ends);
+      button({ 'data-end': 'drop' }, icon('close', 16), 'Cancelar', ends);
+    }
+    if (bar.lastChild && bar.lastChild.nodeName === 'I') bar.lastChild.remove();
     pick.el.appendChild(bar);
     showFormatting();
   }
   function showFormatting() {
     var bar = pick.el.querySelector('.vb-fmt');
-    if (!bar || !edit || !edit.full) return;
+    if (!bar || !edit) return;
+    if (edit.layer) {
+      var v = edit.layer.values, round = bar.querySelector('.vb-round b span'), fit = bar.querySelector('[data-fit]');
+      if (round) round.textContent = String(Math.round(roundOf(edit.layer)));
+      if (fit) fit.firstChild.textContent = v.fit === 'contain' ? 'Entera' : 'Recortada';
+      if (edit.layer.kind === 'shape') bar.querySelector('.vb-dot').style.background = getComputedStyle(edit.host).backgroundColor;
+    }
+    if (!edit.full) return;
     var f = fmtNow();
+    var at = function (selector) { return bar.querySelector(selector); };
     ['bold', 'italic', 'underline'].forEach(function (key) {
-      bar.querySelector('[data-fmt="' + key + '"]').setAttribute('aria-pressed', f[key] === true ? 'true' : 'false');
+      var b = at('[data-fmt="' + key + '"]');
+      var on = key === 'bold' && !edit.layer && can('letters') ? boldNow() : f[key] === true;
+      if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    var number = at('.vb-num');
+    if (number && document.activeElement !== number) number.value = String(sizeNow());
+    if (edit.btn) {
+      if (at('[data-menu="look"] span')) at('[data-menu="look"] span').textContent = LOOKS[f.variant] || 'Estilo';
+      at('.vb-goes span').textContent = edit.destination || 'Sin destino';
+      at('.vb-dot').style.background = getComputedStyle(edit.host).color;
+      var fills = at('[data-menu="ground"]');
+      fills.style.display = filled() ? '' : 'none';
+      fills.querySelector('.vb-dot').style.background = getComputedStyle(edit.host).backgroundColor;
+      return;
+    }
     if (!edit.rich) return;
-    var style = vbFmt.styles[f.textStyle] ? f.textStyle : '';
-    bar.querySelector('[data-menu="style"] span').textContent = style ? STYLE_NAMES[style] : 'Estilo';
-    bar.querySelector('.vb-dot').style.background = getComputedStyle(edit.el).color;
-    bar.querySelector('[data-menu="link"]').setAttribute('aria-pressed', f.linkUrl ? 'true' : 'false');
-    bar.querySelector('[data-menu="link"]').title = f.linkUrl ? 'Enlace: ' + f.linkUrl : 'Enlace';
-    var align = getComputedStyle(edit.el).textAlign;
+    var style = vbFmt.styles[f.textStyle] ? f.textStyle : '', look = getComputedStyle(edit.el);
+    if (at('[data-menu="style"] span')) at('[data-menu="style"] span').textContent = style ? STYLE_NAMES[style] : 'Estilo';
+    at('.vb-dot').style.background = look.color;
+    if (at('.vb-ground')) at('.vb-ground').style.background = getComputedStyle(edit.host || edit.el).backgroundColor;
+    var link = at('[data-menu="link"]');
+    if (link) {
+      link.setAttribute('aria-pressed', f.linkUrl ? 'true' : 'false');
+      link.title = f.linkUrl ? 'Enlace: ' + f.linkUrl : 'Enlace';
+    }
+    var align = look.textAlign;
     var shown = align === 'center' ? 'center' : align === 'right' || align === 'end' ? 'right'
       : align === 'justify' ? 'justify' : 'start';
-    bar.querySelector('[data-menu="align"] span').innerHTML = icon(shown);
+    if (at('[data-menu="align"] span')) at('[data-menu="align"] span').innerHTML = icon(shown);
   }
   var STYLE_NAMES = { title1: 'Título 1', title2: 'Título 2', title3: 'Título 3', eyebrow: 'Antetítulo',
     body: 'Párrafo', note: 'Nota' };
@@ -1461,7 +2292,7 @@ const _draftScript = r'''
     var menus = pick.el.querySelectorAll('.vb-menu');
     var focused = document.activeElement;
     if (focused && [].some.call(menus, function (m) { return m.contains(focused); })) {
-      if (edit && edit.on) edit.el.focus();
+      if (edit && edit.typing) edit.el.focus();
       else if (btn && btn.on) btn.label.focus();
     }
     [].forEach.call(menus, function (m) { if (m.parentNode) m.remove(); });
@@ -1486,7 +2317,7 @@ const _draftScript = r'''
     var root = getComputedStyle(document.documentElement);
     if (name === 'style') {
       var now = vbFmt.styles[f.textStyle] ? f.textStyle : '';
-      menu.innerHTML = item({ 'data-set': 'textStyle', 'data-value': '' }, '<span>Del bloque</span>', !now) +
+      menu.innerHTML = (edit.layer ? '' : item({ 'data-set': 'textStyle', 'data-value': '' }, '<span>Del bloque</span>', !now)) +
         Object.keys(STYLE_NAMES).map(function (k) {
           var s = vbFmt.styles[k];
           var look = 'font-family:var(' + (s.head ? '--head' : '--body') + ');font-weight:' + s.w +
@@ -1496,19 +2327,56 @@ const _draftScript = r'''
           return item({ 'data-set': 'textStyle', 'data-value': k },
             '<span style="' + look + ';line-height:1">' + STYLE_NAMES[k] + '</span><small>' + size + '</small>', now === k);
         }).join('');
-    } else if (name === 'color') {
+    } else if (name === 'look') {
+      menu.innerHTML = edit.looks.map(function (k) {
+        return item({ 'data-set': 'variant', 'data-value': k }, '<span>' + LOOKS[k] + '</span>', f.variant === k);
+      }).join('');
+    } else if (name === 'color' || name === 'ground' || name === 'fill') {
+      // The theme's colors, the others of this slide (a layer's), and any
+      // other, written. A layer and a button keep the color itself.
+      var ground = name !== 'color', key = name === 'color' ? 'hex' : name, held = !!(edit.layer || edit.btn);
       var role = vbFmt.roles[f.colorRole] ? f.colorRole : '';
+      var seen = hexOf(ground ? getComputedStyle(edit.host || edit.el).backgroundColor : getComputedStyle(edit.el).color) || '';
       menu.classList.add('vb-colors');
-      menu.innerHTML = item({ 'data-set': 'colorRole', 'data-value': '' }, '<span>Del bloque</span>', !role && !f.textColor) +
-        '<div class="vb-swatches">' + Object.keys(COLOR_NAMES).map(function (k) {
-          return item({ 'data-set': 'colorRole', 'data-value': k, 'aria-label': COLOR_NAMES[k] },
-            '<span style="background:' + vbFmt.roles[k] + '"></span>' + COLOR_NAMES[k], role === k);
-        }).join('') + '</div><p>Otro color: en el panel</p>';
+      var html = edit.layer ? '' : edit.btn
+        ? item({ 'data-set': key, 'data-value': '' }, '<span>Del diseño</span>', !(ground ? f.ground : f.ink))
+        : item({ 'data-set': 'colorRole', 'data-value': '' }, '<span>Del bloque</span>', !role && !f.textColor);
+      html += '<div class="vb-swatches">' + Object.keys(COLOR_NAMES).map(function (k) {
+        var hex = held ? hexOf(vbFmt.roles[k]) : '';
+        return item(held ? { 'data-set': key, 'data-value': hex || '', 'aria-label': COLOR_NAMES[k] }
+          : { 'data-set': 'colorRole', 'data-value': k, 'aria-label': COLOR_NAMES[k] },
+          '<span style="background:' + vbFmt.roles[k] + '"></span>' + COLOR_NAMES[k], held ? hex === seen : role === k);
+      }).join('');
+      if (edit.layer) {
+        html += slideColors().map(function (hex) {
+          return item({ 'data-set': key, 'data-value': hex, 'aria-label': hex },
+            '<span style="background:' + hex + '"></span>', hex === seen);
+        }).join('');
+      }
+      html += '</div>' + (can('colors') || held ? '<div class="vb-hexrow"><i style="background:' + seen + '"></i>' +
+        '<input class="vb-input vb-hex" maxlength="7" spellcheck="false" aria-label="Otro color" data-key="' + key + '" value="' + seen + '"></div>'
+        : '<p>Otro color: en el panel</p>');
+      menu.innerHTML = html;
+      var hexField = menu.querySelector('.vb-hex');
+      if (hexField) {
+        hexField.addEventListener('focus', function () { hexField.select(); });
+        hexField.addEventListener('input', function () {
+          var hex = '#' + hexField.value.replace(/[^0-9a-f]/gi, '').toUpperCase();
+          if (hex.length !== 7) return;
+          hexField.previousSibling.style.background = hex;
+          if (key === 'fill') setOfLayer({ fillColor: hex });
+          else if (ground) setFormat({ ground: hex });
+          else setHex(hex);
+        });
+      }
     } else if (name === 'align') {
-      var align = f.textAlign === 'end' ? 'right' : f.textAlign || '';
-      menu.innerHTML = ALIGN.map(function (a) {
-        return item({ 'data-set': 'textAlign', 'data-value': a[0] }, '<span class="vb-row">' + icon(a[2]) + a[1] + '</span>',
-          align === a[0]);
+      // A layer's words are always at one side, never as its block's.
+      var align = f.textAlign === 'end' ? 'right' : f.textAlign || (edit.layer ? 'left' : '');
+      menu.innerHTML = ALIGN.filter(function (a) {
+        return edit.layer ? a[0] && a[0] !== 'justify' : a[0] !== 'left' || can('letters');
+      }).map(function (a) {
+        return item({ 'data-set': 'textAlign', 'data-value': a[0] }, '<span class="vb-row">' +
+          (a[2] ? icon(a[2]) : '<svg width="18" height="18" aria-hidden="true"></svg>') + a[1] + '</span>', align === a[0]);
       }).join('');
     } else if (name === 'link') {
       var named = edit.link && edit.link.name && edit.link.href === f.linkUrl ? edit.link.name : f.linkUrl;
@@ -1517,12 +2385,28 @@ const _draftScript = r'''
         '<button type="button" data-set="linkUrl" data-value="">Quitar enlace</button>';
     }
     anchor.setAttribute('aria-expanded', 'true');
-    paint(menu);
     menu.setAttribute('data-for', name);
     pick.el.appendChild(menu);
     placeMenu();
     var first = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button');
-    if (first) first.focus();
+    if (first && edit.typing) first.focus();
+  }
+  // The colors of the slide the layer is of, the ones most used first.
+  function slideColors() {
+    var set = edit.host && edit.host.closest('.cnv-set'), count = {};
+    if (!set) return [];
+    [].forEach.call(set.querySelectorAll('[data-layer]'), function (x) {
+      var words = x.classList.contains('cl-text') ? x.firstElementChild : x.classList.contains('cl-btn') ? x : null;
+      var st = getComputedStyle(words || x);
+      [words ? st.color : null, x.classList.contains('cl-text') ? null : st.backgroundColor].forEach(function (c) {
+        if (!c || /rgba\([^)]*,\s*0\)|transparent/.test(c)) return;
+        var hex = hexOf(c);
+        if (hex) count[hex] = (count[hex] || 0) + 1;
+      });
+    });
+    var theme = Object.keys(COLOR_NAMES).map(function (k) { return hexOf(vbFmt.roles[k]); });
+    return Object.keys(count).filter(function (h) { return theme.indexOf(h) < 0; })
+      .sort(function (a, b) { return count[b] - count[a]; }).slice(0, 5);
   }
   // An open menu under the button that opened it (over it when the window
   // has no room below), or over the toolbar where it lies along the bottom.
@@ -1546,7 +2430,12 @@ const _draftScript = r'''
     else if (key === 'colorRole') setColor(value);
     else if (key === 'textAlign') setFormat({ textAlign: value || null });
     else if (key === 'linkUrl') setFormat({ linkUrl: value || null });
-    if (edit && edit.on) edit.el.focus();
+    else if (key === 'hex' && edit && edit.btn) setFormat({ ink: value || null });
+    else if (key === 'hex') setHex(value);
+    else if (key === 'ground') setFormat({ ground: value || null });
+    else if (key === 'fill') setOfLayer({ fillColor: value });
+    else if (key === 'variant') setFormat({ variant: value });
+    if (edit && edit.typing) edit.el.focus();
   }
   // The link's destination is chosen in the editor's own picker (its pages,
   // categories, products, an address): the text keeps being written
@@ -1555,6 +2444,7 @@ const _draftScript = r'''
     if (!edit || !edit.on) return;
     closeMenus();
     edit.asking = true;
+    if (edit.btn) { buttonSay(edit, 'pick', { href: fmtNow().href || '' }); return; }
     editMessage(edit, 'link', null, { linkUrl: fmtNow().linkUrl || '' });
   }
   // The editor names the destination it chose (`name`, as its picker
@@ -1566,25 +2456,54 @@ const _draftScript = r'''
       edit.link = { href: href.trim(), name: typeof name === 'string' ? name : null };
       setFormat({ linkUrl: href.trim() || null });
     }
-    edit.el.focus();
+    if (edit.typing) edit.el.focus();
   };
-  function begin(el) {
+  // A text pressed is picked: its frame with its handles and its toolbar,
+  // as a layer of a slide; pressed again ([type]: pressed twice) it is
+  // written. Picked, it holds nothing of the editor: what its toolbar
+  // changes is written as it changes (`vbDraftEdit … 'look'`, 'set'). An
+  // editor from before gets it written at once, as it knows.
+  function begin(el, type) {
     heat(null);
     written = null;
     edit = {
       el: el, id: pick.target.getAttribute('data-block-id'),
-      field: el.getAttribute('data-edit-text'), html: el.innerHTML, on: false,
+      field: el.getAttribute('data-edit-text'), html: el.innerHTML, style: el.getAttribute('style'), on: false,
+      light: can('layers') && !type, changes: {},
       token: Date.now().toString(36) + '.' + (++editSeq)
     };
-    editMessage(edit, 'begin');
+    editMessage(edit, edit.light ? 'look' : 'begin');
+  }
+  // The picked text written: its caret, where it was pressed again.
+  function startTyping() {
+    var e = edit;
+    if (!e || !e.on || e.typing || e.asked) return;
+    keepNow();
+    if (e.layer) {
+      if (!e.words) return;
+      sendLayer();
+      layerSetMessage(e, 'begin');
+      typeNow();
+      return;
+    }
+    // The editor lends it to be written, and answers with its words.
+    e.asked = true;
+    e.light = false;
+    e.token = Date.now().toString(36) + '.' + (++editSeq);
+    if (e.btn) buttonSay(e, 'begin'); else editMessage(e, 'begin');
   }
   window.vbDraftEditing = function (raw, field, token, formatting, path, linkName) {
-    if (!edit || edit.on || token !== edit.token) return;
-    if (raw === null || raw === undefined || field !== edit.field) { edit = null; return; }
-    var el = edit.el;
+    if (!edit || edit.layer || token !== edit.token || (edit.on && !edit.asked && !edit.looking)) return;
+    if (raw === null || raw === undefined || field !== edit.field) {
+      if (edit.on) closeWords();
+      edit = null;
+      soon();
+      return;
+    }
+    var el = edit.el, first = !edit.on;
     edit.on = true;
+    edit.looking = false;
     edit.raw = raw;
-    edit.style = el.getAttribute('style');
     edit.fmt = formatting || null;
     edit.link = formatting && typeof formatting.linkUrl === 'string' && typeof linkName === 'string'
       ? { href: formatting.linkUrl, name: linkName } : null;
@@ -1592,11 +2511,47 @@ const _draftScript = r'''
     // The toolbar formats only what the server draws the formatting of.
     edit.full = !!(edit.fmt && edit.preset);
     edit.rich = edit.full && can('styles');
-    edit.changes = {};
-    drawFormatting();
-    drawPath(pathFor(el, path));
+    // Words in the middle of a line have no box; the Text block's is its
+    // own «Ancho máximo».
+    edit.box = edit.full && can('box') && !el.hasAttribute('data-vb-width') && getComputedStyle(el).display !== 'inline';
+    // Nothing is offered that would not be seen to change.
+    if (first && edit.full) {
+      var room = roomOf(el, edit.preset, fmtNow());
+      edit.aligns = room.align;
+      edit.slants = room.slant;
+      edit.roomy = room.box;
+    }
+    if (edit.roomy === false) edit.box = false;
+    if (edit.redress && edit.full) { edit.redress = false; edit.changes = {}; dress(); }
+    if (first) {
+      pick.el.classList.add('vb-chose');
+      drawFormatting();
+      drawPath(pathFor(el, path));
+    } else {
+      showFormatting();
+    }
+    if (!edit.light) typeNow();
+    else if (edit.wants) startTyping();
+    refresh();
+  };
+  function typeNow() {
+    var el = edit.el;
+    edit.asked = false;
+    edit.typing = true;
+    if (edit.layer) {
+      edit.top = el.offsetTop / (edit.host.offsetWidth / (unitsOf(edit.host).w || 1));
+      edit.whole = edit.layer.kind === 'text' && !turnOf(edit.host) && widthOfWords(el) <= edit.host.offsetWidth + 1;
+    }
+    edit.html = el.innerHTML;
+    edit.style = el.getAttribute('style');
+    pick.el.classList.add('vb-chose', 'vb-writing');
+    if (edit.layer) {
+      layerPick.el.classList.add('vb-typing');
+      el.style.whiteSpace = 'pre-wrap';
+      if (edit.upper) el.style.textTransform = 'uppercase';
+    }
     el.classList.add('vb-editing');
-    el.textContent = raw;
+    el.textContent = edit.raw;
     el.setAttribute('contenteditable', 'plaintext-only');
     if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
     el.setAttribute('spellcheck', 'true');
@@ -1609,11 +2564,26 @@ const _draftScript = r'''
     var selection = getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    pick.el.classList.add('vb-writing');
     document.documentElement.style.scrollPaddingTop = (cover() + 12) + 'px';
     refresh();
     keepWriting();
-  };
+  }
+  // Whether [node] is of the words picked: a slide's layer is its box too.
+  function onWords(node) {
+    return !!edit && (edit.el.contains(node) || (edit.host ? edit.host.contains(node) : false) ||
+      (node.tagName === 'SUMMARY' && node.contains(edit.el)));
+  }
+  // Its toolbar, its frame and its place over the block go with it.
+  function closeWords() {
+    closeMenus();
+    pick.el.classList.remove('vb-writing', 'vb-chose');
+    layerPick.el.classList.remove('vb-typing');
+    // The toolbar goes with its text: a button written next has its own
+    // card, and the toolbar left behind showed over it (2026-12-10).
+    var tools = pick.el.querySelector('.vb-fmt:not(.vb-pbar)');
+    if (tools) tools.remove();
+    drawPath(null);
+  }
   // The words as written, not as drawn: `innerText` gives a title the
   // page draws in capitals in capitals, and they would be stored so (the
   // case is the page's style since 2026-12-10).
@@ -1626,23 +2596,27 @@ const _draftScript = r'''
   function done(keep) {
     var e = edit;
     if (!e) return;
+    if (e.on && !e.typing) keepNow();
     // First: leaving the element (below) takes its focus, and the focusout
     // that follows must not end the edit a second time.
     edit = null;
-    if (!e.on) { editMessage(e, 'cancel'); return; }
+    wording = null;
+    if (!e.on) { if (e.btn) buttonSay(e, 'cancel'); else if (!e.light) editMessage(e, 'cancel'); return; }
+    if (!e.typing) {
+      if (e.btn) buttonSay(e, 'cancel'); else if (!e.layer) editMessage(e, 'cancel');
+      closeWords();
+      soon();
+      return;
+    }
     var text = wordsOf(e.el);
     if (text.slice(-1) === '\n' && e.raw.slice(-1) !== '\n') text = text.slice(0, -1);
     document.documentElement.style.scrollPaddingTop = '';
     e.el.removeAttribute('contenteditable');
     e.el.removeAttribute('spellcheck');
     e.el.classList.remove('vb-editing');
-    pick.el.classList.remove('vb-writing');
-    closeMenus();
-    // The toolbar goes with its text: a button written next has its own
-    // card, and the toolbar left behind showed over it (2026-12-10).
-    var tools = pick.el.querySelector('.vb-fmt');
-    if (tools) tools.remove();
-    drawPath(null);
+    closeWords();
+    if (e.layer) { writeLayer(e, keep, text); soon(); return; }
+    if (e.btn) { writeButton(e, keep, text); soon(); return; }
     var formatted = Object.keys(e.changes || {}).length > 0;
     if (keep && (text !== e.raw || formatted)) {
       editMessage(e, 'commit', text, formatted ? e.changes : null);
@@ -1658,7 +2632,7 @@ const _draftScript = r'''
   // the page's scroll padding is the header (the browser's own scroll keeps
   // clear of it), and once the window settles it is checked again.
   function keepWriting() {
-    var el = edit && edit.on ? edit.el : btn && btn.on ? btn.label : null;
+    var el = edit && edit.typing ? edit.el : btn && btn.on ? btn.label : null;
     if (!el) return;
     var r = el.getBoundingClientRect(), top = cover() + 12;
     var room = pick.el.querySelector('.vb-fmt.vb-docked') ? 60 : 0;
@@ -1666,11 +2640,14 @@ const _draftScript = r'''
   }
   var settling = null;
   addEventListener('resize', function () {
-    if (!(edit && edit.on) && !(btn && btn.on)) return;
+    if (!(edit && edit.typing) && !(btn && btn.on)) return;
     clearTimeout(settling);
     settling = setTimeout(keepWriting, 250);
   });
   window.vbDraftEdited = function (ok, token) {
+    // Refused what the toolbar changed of a text picked: it is as the
+    // editor has it.
+    if (!ok && edit && edit.light && edit.on && edit.token === token) { look(true); return; }
     if (!written || written.token !== token) return;
     if (!ok) putBack(written);
     written = null;
@@ -1699,8 +2676,106 @@ const _draftScript = r'''
     send('vbDraftButton', [id, spec, where],
       { type: 'vb-draft-button', id: id, button: spec, where: where });
   }
-  function beginButton(el) {
+  // A button pressed is picked as a text is, its words written when it is
+  // pressed again: its frame with the same handles and a toolbar with its
+  // look, its size, where it goes and its colors, each written as it
+  // changes (`vbDraftButton … 'look'`, 'set'). An editor from before gets
+  // its card.
+  var BUTTON_MIN = 40, BUTTON_MAX = 1200, BUTTON_LEAST = 0.5, BUTTON_MOST = 3;
+  function pickButton(el, type) {
+    heat(null);
+    written = null;
+    var label = el.querySelector('[data-vb-label]') || el;
+    edit = {
+      btn: el.getAttribute('data-edit-button'), host: el, el: label, id: pick.target.getAttribute('data-block-id'),
+      html: label.innerHTML, cls: el.getAttribute('class'), style: el.getAttribute('style'), changes: {},
+      drawn: parsed(el.getAttribute('data-vb-look')) || {}, looks: [], on: false, light: !type,
+      token: Date.now().toString(36) + '.' + (++editSeq)
+    };
+    buttonSay(edit, edit.light ? 'look' : 'begin');
+  }
+  function buttonSay(e, phase, value) {
+    buttonMessage({ id: e.id, spec: e.btn, where: null, token: e.token }, phase, value);
+  }
+  // What the editor has of the button picked.
+  function buttonShown(token, value) {
+    var e = edit;
+    if (token !== e.token || (e.on && !e.asked && !e.looking)) return;
+    if (!value) {
+      if (e.on) closeWords();
+      edit = null;
+      soon();
+      return;
+    }
+    var first = !e.on, look = value.look || {};
+    e.on = true;
+    e.looking = false;
+    e.raw = value.label;
+    e.destination = value.destination || '';
+    e.looks = (value.looks || []).filter(function (k) { return k in e.drawn; });
+    e.fmt = { variant: value.variant, size: value.size || null, href: value.href || '', scale: look.scale || null,
+      boxWidth: look.width || null, ground: look.fill || null, ink: look.ink || null };
+    e.full = e.rich = e.box = true;
+    if (e.redress) { e.redress = false; e.changes = {}; dressButton(); }
+    if (first) {
+      pick.el.classList.add('vb-chose');
+      drawFormatting();
+      drawPath(pathFor(e.host, value.path));
+    } else {
+      showFormatting();
+    }
+    if (!e.light) typeNow();
+    else if (e.wants) startTyping();
+    refresh();
+  }
+  // The look it is filled in, of the ones it is drawn apart.
+  function filled() {
+    var k = fmtNow().variant;
+    return edit.looks.length ? k === 'filled' : !/rgba\([^)]*, ?0\)|transparent/.test(getComputedStyle(edit.host).backgroundColor);
+  }
+  // The button as the server will draw it (`WebsiteButtonLook.css`).
+  function dressButton() {
+    var e = edit, f = fmtNow(), st = e.host.style, scale = f.scale || 1;
+    Object.keys(e.drawn).forEach(function (k) { classes(e.host, e.drawn[k], false); });
+    classes(e.host, e.drawn[f.variant] || '', true);
+    st.zoom = scale === 1 ? '' : String(scale);
+    st.width = f.boxWidth ? Math.round(f.boxWidth / scale * 100) / 100 + 'px' : '';
+    st.maxWidth = f.boxWidth ? '100%' : '';
+    st.boxSizing = f.boxWidth ? 'border-box' : '';
+    if (f.ground) st.setProperty('--bk', f.ground); else st.removeProperty('--bk');
+    if (f.ink) st.setProperty('--bt', f.ink); else st.removeProperty('--bt');
+  }
+  // The button whole, for the editor to write.
+  function buttonValue(e, label) {
+    var was = edit;
+    edit = e;
+    var f = fmtNow();
+    edit = was;
+    return { label: label, href: f.href || '', variant: f.variant, size: f.size || null,
+      look: { scale: f.scale || null, width: f.boxWidth || null, fill: f.ground || null, ink: f.ink || null } };
+  }
+  // Its words, written ([keep]) or left as they were. Empty ones leave the
+  // ones it had: a button is taken away in its block.
+  function writeButton(e, keep, text) {
+    var label = text.replace(/\s*\n\s*/g, ' ').trim() || e.raw;
+    e.el.innerHTML = e.html;
+    if (keep && (label !== e.raw || Object.keys(e.changes).length)) {
+      e.el.textContent = label;
+      buttonSay(e, 'commit', buttonValue(e, label));
+      written = e;
+    } else {
+      buttonSay(e, 'cancel');
+      putBackButton(e);
+    }
+  }
+  function putBackButton(e) {
+    e.host.setAttribute('class', e.cls);
+    if (e.style === null) e.host.removeAttribute('style'); else e.host.setAttribute('style', e.style);
+    e.el.innerHTML = e.html;
+  }
+  function beginButton(el, type) {
     if (!can('buttons')) { askButton(el); return; }
+    if (can('looks')) { pickButton(el, type); return; }
     heat(null);
     var r = el.getBoundingClientRect();
     var label = el.querySelector('[data-vb-label]') || el;
@@ -1714,6 +2789,7 @@ const _draftScript = r'''
     buttonMessage(btn, 'begin');
   }
   window.vbDraftButtoning = function (token, value) {
+    if (edit && edit.btn) { buttonShown(token, value); return; }
     if (!btn || btn.on || token !== btn.token) return;
     if (!value) { btn = null; return; }
     btn.on = true;
@@ -1748,7 +2824,6 @@ const _draftScript = r'''
     card.className = 'vb-card';
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', 'Botón');
-    paint(card);
     var html = '<p>Destino</p><button type="button" class="vb-dest" data-btn="pick">' + icon('dest', 16) +
       '<span></span>' + icon('next', 16) + '</button>';
     var looks = (v.looks || []).filter(function (k) { return btn.look && btn.look[k]; });
@@ -1802,6 +2877,16 @@ const _draftScript = r'''
     buttonMessage(btn, 'pick', { href: btn.now.href });
   }
   window.vbDraftButtonPicked = function (token, href, destination) {
+    if (edit && edit.btn) {
+      if (token !== edit.token || !edit.asking) return;
+      edit.asking = false;
+      if (typeof href === 'string') {
+        edit.destination = destination || href;
+        setFormat({ href: href });
+      }
+      if (edit.typing) edit.el.focus();
+      return;
+    }
     if (!btn || !btn.on || token !== btn.token || !btn.asking) return;
     btn.asking = false;
     if (typeof href === 'string') {
@@ -1844,6 +2929,12 @@ const _draftScript = r'''
     soon();
   }
   window.vbDraftButtoned = function (token, ok) {
+    if (edit && edit.btn && edit.token === token) { if (!ok && edit.light && edit.on) look(true); return; }
+    if (written && written.btn && written.token === token) {
+      if (!ok) putBackButton(written);
+      written = null;
+      return;
+    }
     if (!sent || sent.token !== token) return;
     if (!ok) restoreButton(sent);
     sent = null;
@@ -1852,9 +2943,9 @@ const _draftScript = r'''
   // a browser without `plaintext-only` gets them so, and a button's words
   // stay on one line.
   document.addEventListener('paste', function (event) {
-    var into = btn && btn.on ? btn.label : edit && edit.on ? edit.el : null;
+    var into = btn && btn.on ? btn.label : edit && edit.typing ? edit.el : null;
     if (!into || !event.clipboardData || !into.contains(event.target)) return;
-    var oneLine = !!(btn && btn.on);
+    var oneLine = !!(btn && btn.on) || !!(edit && (edit.btn || edit.layer && edit.layer.kind === 'button'));
     if (into.contentEditable === 'plaintext-only' && !oneLine) return;
     event.preventDefault();
     var text = event.clipboardData.getData('text/plain') || '';
@@ -1863,7 +2954,7 @@ const _draftScript = r'''
   // A press on the toolbar, its menus or the card keeps the words being
   // written in focus.
   document.addEventListener('mousedown', function (event) {
-    if (event.target.closest && event.target.closest('.vb-fmt,.vb-card,.vb-menu') &&
+    if (event.target.closest && event.target.closest('.vb-fmt,.vb-card,.vb-menu,.vb-field') &&
         !event.target.closest('input,textarea')) event.preventDefault();
   }, true);
   // The words being written and their toolbar (or card) are one session:
@@ -1871,7 +2962,7 @@ const _draftScript = r'''
   // unless the editor's picker is open for it.
   function inSession(node) {
     if (!node || !node.closest) return false;
-    if (edit && edit.on) return edit.el.contains(node) || !!node.closest('.vb-fmt,.vb-menu');
+    if (edit && edit.on) return (!!edit.typing && edit.el.contains(node)) || !!node.closest('.vb-fmt,.vb-menu');
     if (btn && btn.on) return btn.label.contains(node) || !!node.closest('.vb-card');
     return false;
   }
@@ -1884,12 +2975,15 @@ const _draftScript = r'''
   }, true);
   document.addEventListener('focusout', function (event) {
     if (!inSession(event.target) || inSession(event.relatedTarget)) return;
-    if (edit && edit.on && !edit.asking) done(true);
+    if (edit && edit.on) { if (edit.typing && !edit.asking) done(true); }
     else if (btn && btn.on && !btn.asking) finishButton(true);
   }, true);
   document.addEventListener('keydown', function (event) {
     if (!inSession(event.target)) return;
     event.stopPropagation();
+    if (edit && event.target.classList.contains('vb-num') && event.key !== 'Tab' &&
+        !((event.metaKey || event.ctrlKey) && event.key === 'Enter')) { sizeKey(event); return; }
+    if (edit && event.target.classList.contains('vb-hex') && event.key === 'Enter') { event.preventDefault(); closeMenus(); return; }
     var menu = pick.el.querySelector('.vb-menu');
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -1897,7 +2991,7 @@ const _draftScript = r'''
         var opener = pick.el.querySelector('[data-menu][aria-expanded]');
         closeMenus();
         if (opener) opener.focus();
-      } else if (edit) done(false);
+      } else if (edit) letWordsGo();
       else finishButton(false);
       return;
     }
@@ -1906,21 +3000,22 @@ const _draftScript = r'''
         { b: 'bold', i: 'italic', u: 'underline' }[event.key.toLowerCase()];
       if (shortcut) { event.preventDefault(); toggle(shortcut); return; }
     }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey ||
-        (btn && event.target === btn.label && !event.shiftKey))) {
+    var oneLine = btn ? event.target === btn.label
+      : !!(edit && edit.typing && (edit.btn || edit.layer && edit.layer.kind === 'button') && event.target === edit.el);
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey || (oneLine && !event.shiftKey))) {
       event.preventDefault();
-      if (edit) done(true); else finishButton(true);
+      if (edit) endWords(true); else finishButton(true);
       return;
     }
     // Tab goes from the words to their controls and around them, back to
     // the words.
     if (event.key === 'Tab') {
       var holder = pick.el.querySelector(edit ? '.vb-fmt' : '.vb-card');
-      var buttons = holder ? [].slice.call(holder.querySelectorAll('button')) : [];
+      var buttons = holder ? [].slice.call(holder.querySelectorAll('button,input')) : [];
       var open = edit && pick.el.querySelector('.vb-menu');
       if (open) buttons = buttons.concat([].slice.call(open.querySelectorAll('button')));
       if (!buttons.length) return;
-      var stops = [edit ? edit.el : btn.label].concat(buttons);
+      var stops = (edit ? (edit.typing ? [edit.el] : []) : [btn.label]).concat(buttons);
       var at = stops.indexOf(event.target);
       if (at < 0) at = 0;
       event.preventDefault();
@@ -1976,7 +3071,10 @@ const _draftScript = r'''
   // cambios igual deben verse inline en el momento»): a minimum takes the
   // server's `minh`, and a carousel that keeps its proportions under its
   // design width (`.car-fit`) is dragged in its design's pixels (`--chh`),
-  // the value the panel shows and the editor writes.
+  // the value the panel shows and the editor writes. Its slides' layers go
+  // with it (`.cnv-set.fit`): shorter, the whole composition is smaller; it
+  // stops at the height they are designed in (`--chx`), where a taller one
+  // would only add an empty band.
   //
   // The height snaps to 10 px and to its magnets, within 8 px (Shift: none):
   // the content (a block with a minimum height), the window under the header,
@@ -2002,7 +3100,11 @@ const _draftScript = r'''
   document.body.appendChild(keysStrip);
   function showKeys(s) {
     var list = s.kind === 'height' ? [['⇧', 'sin imanes'], ['Esc', 'como estaba'], ['Doble clic', 'automático']]
+      : s.kind === 'scale' ? [['⇧', 'sin imán'], ['Esc', 'como estaba'],
+        ['Doble clic', meta.scale.only ? 'como en todos los tamaños' : 'tamaño original']]
       : s.kind === 'width' ? [['⇧', 'sin imanes'], ['Esc', 'como estaba'], ['Doble clic', widthBack()]]
+      : s.kind === 'measure' ? [['⇧', 'de a 1'], ['Esc', 'como estaba'],
+        ['Doble clic', s.m.info.only ? 'como en todos los tamaños' : 'el del diseño']]
       : s.kind === 'padding' ? [['⇧', 'de a 1 px'], [MAC ? '⌥' : 'Alt', 'arriba y abajo'], ['Esc', 'como estaba'],
         ['Doble clic', meta.padding.only ? 'como en todos los tamaños' : 'por defecto']]
       : [['⇧', 'de a 1 px'], ['Esc', 'como estaba'], ['Doble clic', 'la del tema']];
@@ -2036,12 +3138,19 @@ const _draftScript = r'''
   function dragMessage(s, phase, value) {
     var v = value === undefined ? null : value;
     if (s.kind === 'height') {
-      send('vbDraftHeight', [s.id, phase, v], { type: 'vb-draft-height', id: s.id, phase: phase, value: v });
+      var words = phase === 'commit' && s.grown ? s.grown : null;
+      send('vbDraftHeight', [s.id, phase, v, words],
+        { type: 'vb-draft-height', id: s.id, phase: phase, value: v, words: words });
+    } else if (s.kind === 'scale') {
+      send('vbDraftScale', [s.id, phase, v], { type: 'vb-draft-scale', id: s.id, phase: phase, value: v });
     } else if (s.kind === 'padding') {
       send('vbDraftPadding', [s.id, phase, s.side, v],
         { type: 'vb-draft-padding', id: s.id, phase: phase, side: s.side, value: v });
     } else if (s.kind === 'width') {
       send('vbDraftWidth', [s.id, phase, v], { type: 'vb-draft-width', id: s.id, phase: phase, value: v });
+    } else if (s.kind === 'measure') {
+      send('vbDraftMeasure', [s.id, s.side, phase, v],
+        { type: 'vb-draft-measure', id: s.id, field: s.side, phase: phase, value: v });
     } else {
       send('vbDraftGap', [s.id, phase, v], { type: 'vb-draft-gap', id: s.id, phase: phase, value: v });
     }
@@ -2084,24 +3193,37 @@ const _draftScript = r'''
       var at = pair.indexOf(':');
       if (at > 0) el.style.setProperty(pair.slice(0, at), pair.slice(at + 1));
     });
-    el.style.setProperty('--chh', '1000');
-    var k = el.getBoundingClientRect().height / 1000;
+    // Measured at a height under any design's: past its slides' design
+    // height the block grows no more (`--chx`).
+    el.style.setProperty('--chh', '100');
+    var k = el.getBoundingClientRect().height / 100;
     if (!(k > 0)) return;
     s.fit = true;
     s.scale = k;
+    s.cap = fitCap(el);
     s.from = Math.round(s.from / k);
+    if (s.cap) s.from = Math.min(s.from, s.cap);
     s.to = s.from;
     el.style.setProperty('--chh', String(s.from));
     s.magnets = heightMagnets(s);
   }
+  // The height the slides of a carousel that goes with its composition are
+  // designed in, where they say it (`--chx`): the tallest it is drawn, since
+  // its layers could not fill a taller one. `null` without one.
+  function fitCap(el) {
+    var cap = parseFloat(getComputedStyle(el).getPropertyValue('--chx'));
+    return cap > 0 && cap < 99999 ? Math.round(cap) : null;
+  }
   // A block with a minimum height, as tall as its content: measured with
   // its minimum taken off for an instant.
   function naturalHeight(el) {
-    var was = el.style.minHeight;
-    el.style.minHeight = '0px';
-    var h = el.getBoundingClientRect().height;
-    el.style.minHeight = was;
-    return h;
+    return still(function () {
+      var was = el.style.minHeight;
+      el.style.minHeight = '0px';
+      var h = el.getBoundingClientRect().height;
+      el.style.minHeight = was;
+      return h;
+    });
   }
   // The height at which the block's photo shows whole: its widest image,
   // when it spans most of the block.
@@ -2123,14 +3245,18 @@ const _draftScript = r'''
     if (screen > 0) list.push({ label: 'Pantalla', at: screen });
     var photo = photoHeight(s.el);
     if (photo) list.push({ label: 'Foto', at: Math.round(photo / k) });
-    if (meta.height.design && s.was) list.push({ label: 'Diseño', at: Math.round(s.was) });
+    if (s.cap) list.push({ label: 'Diseño', at: s.cap });
+    else if (meta.height.design && s.was) list.push({ label: 'Diseño', at: Math.round(s.was) });
     return list;
   }
   function startDrag(event, kind, side) {
+    if (edit && !edit.typing) done(true);
     if (event.button !== 0 || !event.isPrimary || !pick.target || !meta || edit || sizing || moving) return;
     if (!meta[kind]) return;
     var txt = kind === 'width' ? widthOf(pick.target) : null;
     if (kind === 'width' && !txt) return;
+    var seam = kind === 'measure' ? seamOf(side) : null;
+    if (kind === 'measure' && !seam) return;
     event.preventDefault();
     event.stopPropagation();
     // The page takes the keys, as a click in it does: Escape lets the drag
@@ -2143,16 +3269,22 @@ const _draftScript = r'''
       style: el.getAttribute('style'), childStyle: child ? child.getAttribute('style') : null,
       srfStyle: srf ? srf.getAttribute('style') : null, cls: el.getAttribute('class'), hinted: hintsOf(el),
       txt: txt, txtStyle: txt ? txt.getAttribute('style') : null, mouse: event.pointerType === 'mouse',
-      x: event.clientX, y: event.clientY, begun: false, auto: false, hit: null, scale: 1, fit: false
+      x: event.clientX, y: event.clientY, begun: false, auto: false, hit: null, scale: 1, fit: false,
+      at: event, run: 0, grip: event.currentTarget
     };
     if (kind === 'height') {
       s.from = Math.round(el.getBoundingClientRect().height);
       s.exact = !!meta.height.exact;
+      // The words on it grow with it (`data-vb-grows`).
+      if (meta.scale && el.hasAttribute('data-vb-grows')) s.words = meta.scale.value || 1;
       s.was = meta.height.value;
       if (s.exact && el.classList.contains('car-fit')) {
         // Drawn at a share of its design height under its design width.
         var design = parseFloat(getComputedStyle(el).getPropertyValue('--chh'));
         var shown = el.getBoundingClientRect().height;
+        s.cap = fitCap(el);
+        // A saved height over its design's is drawn at the design's.
+        if (s.cap && design > s.cap) design = s.cap;
         if (design > 0 && shown > 0) {
           s.fit = true;
           s.scale = shown / design;
@@ -2161,6 +3293,19 @@ const _draftScript = r'''
       }
       s.natural = s.exact ? null : naturalHeight(el);
       s.magnets = heightMagnets(s);
+    } else if (kind === 'scale') {
+      // The content's size, times its design's (`--cs`, which the block's
+      // stylesheet multiplies its sizes by). How much taller the block gets
+      // per unit is measured on the block itself, so the edge follows the
+      // pointer: its content at a larger size for an instant.
+      s.from = meta.scale.value || 1;
+      s.h0 = el.getBoundingClientRect().height;
+      el.style.setProperty('--cs', String(s.from + 0.25));
+      s.slope = (el.getBoundingClientRect().height - s.h0) / 0.25;
+      if (s.style === null) el.removeAttribute('style'); else el.setAttribute('style', s.style);
+      // A content that does not grow (nothing to enlarge at this width)
+      // has no drag.
+      if (!(s.slope > 4)) return;
     } else if (kind === 'padding') {
       s.from = Math.round(meta.padding[side]);
     } else if (kind === 'width') {
@@ -2171,6 +3316,10 @@ const _draftScript = r'''
       s.left0 = tr.left - el.getBoundingClientRect().left;
       s.width0 = tr.width;
       s.magnets = widthMagnets();
+    } else if (kind === 'measure') {
+      if (!tuneSeam(seam)) return;
+      s.m = seam;
+      s.from = Math.round(seamValue(seam));
     } else {
       s.from = Math.round(meta.gap.value);
     }
@@ -2178,7 +3327,7 @@ const _draftScript = r'''
     sizing = s;
     sized = null;
     document.documentElement.classList.add('vb-sizing');
-    if (kind === 'width') document.documentElement.classList.add('vb-sizing-x');
+    if (kind === 'width' || (seam && seam.dir === 'x')) document.documentElement.classList.add('vb-sizing-x');
     soon();
   }
   // The block as the drag leaves it, in its own style.
@@ -2190,26 +3339,147 @@ const _draftScript = r'''
       } else if (s.exact) {
         s.el.style.height = s.to + 'px';
         if (s.child) s.child.style.height = s.to + 'px';
+        if (s.words) {
+          s.grown = Math.round(Math.max(meta.scale.min || 0.5, Math.min(meta.scale.max || 2, s.words * s.to / s.from)) * 100) / 100;
+          s.el.style.setProperty('--cs', String(s.grown));
+        }
       } else {
         s.el.style.minHeight = s.auto ? '0px' : s.to + 'px';
         // As the server draws a minimum (`minh`): its content laid out in
         // it, not left at its top.
         if (s.auto) s.el.setAttribute('class', s.cls); else s.el.classList.add('minh');
       }
+    } else if (s.kind === 'scale') {
+      s.el.style.setProperty('--cs', String(s.to));
     } else if (s.kind === 'padding') {
-      (s.hinted || []).forEach(function (h) {
+      (s.side === 'both' ? ['top', 'bottom'] : [s.side]).forEach(function (side) { padded(s.el, side, s.to); });
+    } else if (s.kind === 'width') {
+      s.txt.style.width = 'min(calc(' + s.to + 'px / var(--cz,1)),100%)';
+    } else if (s.kind === 'measure') {
+      s.el.style.setProperty(s.m.info['var'], s.to + (s.m.info.unit || ''));
+    } else {
+      s.el.style.setProperty('--gap', s.to + 'px');
+    }
+  }
+  // The numbers of the picked block that the panel changes show at once,
+  // as a drag of their handles does, without waiting for the server to draw
+  // the page with them: what was told of them last stands over a drawing
+  // that was already on its way with one from before.
+  var live = {}, liveFor = null;
+  function showNumbers(was, now) {
+    if (!was || !now || !pick.target) return;
+    if (liveFor !== pickedId) { live = {}; liveFor = pickedId; }
+    var el = pick.target;
+    Object.keys(now.measure || {}).forEach(function (k) {
+      var a = (was.measure || {})[k], b = now.measure[k];
+      if (a && a.value !== b.value) live['measure ' + k] = { name: b['var'], to: b.value == null ? null : b.value + (b.unit || '') };
+    });
+    if (was.padding && now.padding) {
+      ['top', 'right', 'bottom', 'left'].forEach(function (side) {
+        var v = now.padding[side];
+        if (v != null && v !== was.padding[side]) {
+          live['padding ' + side] = { pad: side, to: v === now.padding[side + 'Default'] ? null : v };
+        }
+      });
+    }
+    if (was.gap && now.gap && was.gap.value !== now.gap.value) live.gap = { name: '--gap', to: now.gap.value + 'px' };
+    if (was.scale && now.scale && was.scale.value !== now.scale.value) live.scale = { name: '--cs', to: String(now.scale.value) };
+    if (was.width && now.width && was.width.value !== now.width.value && now.width.value != null) live.width = { width: now.width.value };
+    // The letters of its texts, as «Letra» of the panel changes them.
+    var had = was.letters || {}, has = now.letters || {};
+    Object.keys(had).concat(Object.keys(has)).forEach(function (name) {
+      if (JSON.stringify(had[name]) !== JSON.stringify(has[name])) live['letters ' + name] = { letters: name, as: has[name] || {} };
+    });
+    var h = now.height;
+    // (A carousel's first height is the server's to draw.)
+    if (was.height && h && was.height.value !== h.value && h.value != null &&
+        !(el.hasAttribute('data-vb-fit') && !el.classList.contains('car-fit'))) {
+      live.height = { height: h.value, exact: !!h.exact };
+    }
+    applyLive();
+  }
+  function applyLive() {
+    var el = pick.target;
+    if (!el || sizing || sized || liveFor !== pickedId) return;
+    Object.keys(live).forEach(function (k) {
+      var n = live[k];
+      if (n.name) {
+        if (n.to == null) el.style.removeProperty(n.name); else el.style.setProperty(n.name, n.to);
+      } else if (n.pad) {
+        padded(el, n.pad, n.to);
+      } else if (n.width) {
+        var txt = widthOf(el);
+        if (txt) applySize({ kind: 'width', txt: txt, to: n.width });
+      } else if (n.letters) {
+        lettered(el, n.letters, n.as);
+      } else {
+        var child = el.firstElementChild;
+        applySize({ kind: 'height', el: el, to: n.height, exact: n.exact, auto: false, hinted: hintsOf(el),
+          fit: n.exact && el.classList.contains('car-fit'), child: child && child.style.height ? child : null });
+      }
+    });
+  }
+  // The texts of a block the editor names [name]: `title`, or
+  // `title@slides#0` for an item's.
+  function textsOf(block, name) {
+    var field = name.split('@')[0], at = (name.split('@')[1] || '').split('#');
+    return [].filter.call(block.querySelectorAll('[data-edit-text][data-vb-fmt]'), function (el) {
+      var raw = el.getAttribute('data-edit-text').split('@'), place = (raw[1] || '').split('#');
+      return raw[0].split(',').indexOf(field) >= 0 && place[0].split(',').indexOf(at[0]) >= 0 && place[1] === at[1];
+    });
+  }
+  // A text drawn as the server will with the letters [as].
+  function drawnAs(el, as, preset) {
+    var css = vbFmt.style(as, preset);
+    if (css) el.setAttribute('style', css); else el.removeAttribute('style');
+  }
+  // The letters of a text of a block. (The one picked on the page is its
+  // own toolbar's.)
+  function lettered(block, name, as) {
+    textsOf(block, name).forEach(function (el) {
+      if (!(edit && edit.on && edit.el === el)) drawnAs(el, as, parsed(el.getAttribute('data-vb-fmt')));
+    });
+  }
+  // What can be changed of a text's letters that is seen on it: its side
+  // and its box's width, where its place lets them move; the slant, where
+  // the design has none of its own.
+  function roomOf(el, preset, as) {
+    var was = el.getAttribute('style'), words = document.createRange();
+    words.selectNodeContents(el);
+    function tried(change) {
+      var f = {}, k;
+      for (k in as) if (k !== 'boxWidth' && k !== 'textAlign' && k !== 'italic') f[k] = as[k];
+      for (k in change) f[k] = change[k];
+      drawnAs(el, f, preset);
+    }
+    function start() { var r = words.getClientRects()[0]; return r ? r.left : 0; }
+    function wide() { return el.getBoundingClientRect().width; }
+    tried({ textAlign: 'left' });
+    var left = start(), slanted = getComputedStyle(el).fontStyle === 'italic';
+    tried({ textAlign: 'right' });
+    var right = start();
+    tried({ boxWidth: 60 });
+    var thin = wide();
+    tried({ boxWidth: 2400 });
+    var thick = wide();
+    if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was);
+    return { align: Math.abs(left - right) > 1, box: Math.abs(thin - thick) > 4, slant: !slanted };
+  }
+  // A side of a block's padding, in its own style (`null`: its design's).
+  function padded(el, side, to) {
+    if (to != null) {
+      hintsOf(el).forEach(function (h) {
         var cls = h.el.getAttribute('data-vb-padded');
         if (cls) cls.split(' ').forEach(function (c) { h.el.classList.add(c); });
       });
-      var wrap = s.el.getAttribute('data-pad') === 'wrap';
-      (s.side === 'both' ? ['top', 'bottom'] : [s.side]).forEach(function (side) {
-        if (wrap) (s.srf || s.el).style[side === 'top' ? 'paddingTop' : 'paddingBottom'] = s.to + 'px';
-        else s.el.style.setProperty(side === 'top' ? '--sp-t' : '--sp-b', s.to + 'px');
-      });
-    } else if (s.kind === 'width') {
-      s.txt.style.width = 'min(' + s.to + 'px,100%)';
+    }
+    var value = to == null ? '' : to + 'px';
+    if (el.getAttribute('data-pad') === 'wrap') {
+      (el.querySelector(':scope>.srf') || el).style['padding' + side.charAt(0).toUpperCase() + side.slice(1)] = value;
+    } else if (to == null) {
+      el.style.removeProperty('--sp-' + side.charAt(0));
     } else {
-      s.el.style.setProperty('--gap', s.to + 'px');
+      el.style.setProperty('--sp-' + side.charAt(0), value);
     }
   }
   // The magnet a height drag is on, as a line across the block (a width
@@ -2221,20 +3491,38 @@ const _draftScript = r'''
     snapLine.style.left = r.left + 'px';
     snapLine.style.width = r.width + 'px';
     snapLine.style.top = (r.top + s.hit.at * (s.scale || 1)) + 'px';
-    snapLine.style.borderColor = (meta && meta.accent) || '#0b57d0';
     label.textContent = s.hit.label + ' · ' + Math.round(s.hit.at);
-    label.style.background = (meta && meta.accent) || '#0b57d0';
-    label.style.color = (meta && meta.onAccent) || '#fff';
   }
   document.addEventListener('pointermove', function (event) {
-    var s = sizing;
-    if (!s || !event.isPrimary) return;
+    if (!sizing || !event.isPrimary) return;
     event.preventDefault();
+    sizing.at = event;
+    resize(sizing);
+  }, true);
+  // A drag up or down held at the window's edge takes the page along, so a
+  // block can be pulled past what is in sight (the last one of the page
+  // ends where the window does). Its edge stays under the pointer; where
+  // the value has no more to give, the page stays.
+  function follow(s) {
+    if (sizing !== s) return;
+    requestAnimationFrame(function () { follow(s); });
+    var y = s.at.clientY, grip = s.grip.getBoundingClientRect(), off = y - (grip.top + grip.height / 2);
+    if (s.hold == null) s.hold = off;
+    var down = y - Math.max(innerHeight - 24, s.y + 4), up = Math.min(cover() + 24, s.y - 4) - y;
+    var by = down > 0 ? Math.min(6, down / 4) : up > 0 ? -Math.min(6, up / 4) : 0;
+    if (!by || Math.abs(off - s.hold) > 48) return;
+    s.run += by;
+    resize(s);
+    window.scrollBy(0, by);
+  }
+  // The block at the size the pointer says.
+  function resize(s) {
+    var event = s.at;
     // A side of a Text moves out to the right on the right, to the left on
     // the left.
     var dy = s.kind === 'width'
       ? (event.clientX - s.x) * (s.side === 'left' ? -1 : 1)
-      : event.clientY - s.y;
+      : s.kind === 'measure' && s.m.dir === 'x' ? event.clientX - s.x : event.clientY - s.y + s.run;
     if (!s.begun) {
       if (Math.abs(dy) < 3) return;
       // Which padding moves is decided as the drag starts: ⌥ (Alt), both.
@@ -2245,10 +3533,23 @@ const _draftScript = r'''
       s.begun = true;
       dragMessage(s, 'begin');
       if (s.mouse) showKeys(s);
+      if (s.kind !== 'width' && !(s.m && s.m.dir === 'x') && s.id !== 'header') follow(s);
     }
     // Both sides move: the width changes twice what one does.
     var v = s.kind === 'width' ? s.from + 2 * dy : s.from + dy / (s.scale || 1);
-    if (s.kind === 'height') {
+    if (s.kind === 'scale') {
+      // The edge follows the pointer, by 1 %, pulled to the design's own
+      // size within 3 % (Shift: no pull).
+      var held = function (x) { return Math.max(meta.scale.min || 0.5, Math.min(meta.scale.max || 2.5, x)); };
+      v = held(s.from + dy / s.slope);
+      // What it is drawn with decides: its layout changes with its size, so
+      // the pace it started at is put right on the block itself.
+      s.el.style.setProperty('--cs', String(v));
+      v = held(v + (s.h0 + dy - s.el.getBoundingClientRect().height) / s.slope);
+      v = !event.shiftKey && Math.abs(v - 1) <= 0.03 ? 1 : v;
+      v = Math.round(v * 100) / 100;
+      s.hit = null;
+    } else if (s.kind === 'height') {
       var hit = null, reach = 8 / (s.scale || 1);
       if (!event.shiftKey) {
         s.magnets.forEach(function (m) {
@@ -2264,7 +3565,7 @@ const _draftScript = r'''
       } else {
         s.auto = false;
         var low = s.exact ? meta.height.min : Math.max(meta.height.min, Math.ceil(s.natural));
-        v = Math.max(low, Math.min(meta.height.max, v));
+        v = Math.max(low, Math.min(meta.height.max, s.cap || meta.height.max, v));
         if (hit && hit.at !== v) hit = null;
       }
       s.hit = hit;
@@ -2279,6 +3580,11 @@ const _draftScript = r'''
       v = near ? near.at : Math.round(v / 10) * 10;
       v = Math.max(meta.width.min || 200, Math.min(meta.width.max || 1200, v));
       s.hit = near && near.at === v ? near : null;
+    } else if (s.kind === 'measure') {
+      // By the field's step (Shift: by 1), inside its range.
+      var by = event.shiftKey ? Math.min(1, s.m.info.step || 1) : s.m.info.step || 1;
+      v = Math.round((s.from + dy / s.m.slope) / by) * by;
+      v = Math.max(s.m.info.min, Math.min(s.m.info.max, v));
     } else {
       var step = event.shiftKey ? 1 : s.kind === 'padding' ? 8 : 4;
       var top = s.kind === 'padding' ? meta.padding.max || 240 : meta.gap.max || 200;
@@ -2289,7 +3595,7 @@ const _draftScript = r'''
     applySize(s);
     showSnap(s);
     soon();
-  }, true);
+  }
   function endDrag() {
     var s = sizing;
     if (!s) return;
@@ -2333,6 +3639,7 @@ const _draftScript = r'''
   // where the page knows it (a value common to every size); the editor
   // writes it (`reset`) and the page puts it back if that is refused.
   function resetDrag(kind, side) {
+    if (edit && !edit.typing) done(true);
     if (!pick.target || !meta || !meta[kind] || edit || sizing) return;
     var el = pick.target, child = el.firstElementChild, srf = el.querySelector(':scope>.srf');
     var s = {
@@ -2341,6 +3648,20 @@ const _draftScript = r'''
       style: el.getAttribute('style'), childStyle: child ? child.getAttribute('style') : null,
       srfStyle: srf ? srf.getAttribute('style') : null, cls: el.getAttribute('class'), hinted: hintsOf(el)
     };
+    var seam = kind === 'measure' ? seamOf(side) : null;
+    if (kind === 'measure') {
+      if (!seam) return;
+      s.m = seam;
+      s.was = seam.info.value;
+      if (!seam.info.only) {
+        el.style.removeProperty(seam.info['var']);
+        seam.info.value = null;
+      }
+      sized = s;
+      dragMessage(s, 'reset');
+      soon();
+      return;
+    }
     if (kind === 'width') {
       // Every size's width where this size has its own (none: as wide as
       // its column), the width a new Text takes otherwise.
@@ -2348,24 +3669,22 @@ const _draftScript = r'''
       s.txtStyle = s.txt ? s.txt.getAttribute('style') : null;
       var back = meta.width.only ? meta.width.base : meta.width['default'];
       if (s.txt && back == null) s.txt.style.removeProperty('width');
-      else if (s.txt) s.txt.style.width = 'min(' + Math.round(back) + 'px,100%)';
+      else if (s.txt) s.txt.style.width = 'min(calc(' + Math.round(back) + 'px / var(--cz,1)),100%)';
     } else if (!meta[kind].only) {
-      if (kind === 'height') {
+      if (kind === 'scale') {
+        el.style.removeProperty('--cs');
+      } else if (kind === 'height') {
         el.style.removeProperty('height');
         el.style.removeProperty('min-height');
         if (s.child) s.child.style.removeProperty('height');
         el.classList.remove('minh');
         if (el.classList.contains('car-fit')) {
           el.classList.remove('car-fit');
-          ['--chh', '--chm', '--cht', '--chd'].forEach(function (name) { el.style.removeProperty(name); });
+          ['--chh', '--chm', '--cht', '--chd', '--cxm', '--cxt', '--cxd'].forEach(function (name) { el.style.removeProperty(name); });
         }
         sizeHinted(s, false, 0);
       } else if (kind === 'padding') {
-        var wrap = el.getAttribute('data-pad') === 'wrap';
-        (s.side === 'both' ? ['top', 'bottom'] : [s.side]).forEach(function (one) {
-          if (wrap) (srf || el).style[one === 'top' ? 'paddingTop' : 'paddingBottom'] = '';
-          else el.style.removeProperty(one === 'top' ? '--sp-t' : '--sp-b');
-        });
+        (s.side === 'both' ? ['top', 'bottom'] : [s.side]).forEach(function (one) { padded(el, one, null); });
       } else {
         el.style.setProperty('--gap', Math.round(meta.gap.default) + 'px');
       }
@@ -2379,8 +3698,10 @@ const _draftScript = r'''
   // The values a written drag left until the page is drawn again.
   function keepSize(s) {
     if (!s || !meta) return;
+    if (s.reset && s.kind === 'measure') return;
     if (s.reset) {
       if (s.kind === 'height' && meta.height) meta.height.value = null;
+      if (s.kind === 'scale' && meta.scale && !meta.scale.only) meta.scale.value = 1;
       if (s.kind === 'padding' && meta.padding) {
         if (s.side !== 'bottom') meta.padding.top = meta.padding.topDefault;
         if (s.side !== 'top') meta.padding.bottom = meta.padding.bottomDefault;
@@ -2392,12 +3713,14 @@ const _draftScript = r'''
       return;
     }
     if (s.kind === 'height' && meta.height) meta.height.value = s.auto ? null : s.to;
+    if (s.kind === 'scale' && meta.scale) meta.scale.value = s.to;
     if (s.kind === 'padding' && meta.padding) {
       if (s.side !== 'bottom') meta.padding.top = s.to;
       if (s.side !== 'top') meta.padding.bottom = s.to;
     }
     if (s.kind === 'gap' && meta.gap) meta.gap.value = s.to;
     if (s.kind === 'width' && meta.width) meta.width.value = s.to;
+    if (s.kind === 'measure') s.m.info.value = s.to;
   }
   window.vbDraftSized = function (ok) {
     if (ok) { keepSize(sized); sized = null; soon(); return; }
@@ -2405,7 +3728,8 @@ const _draftScript = r'''
     var s = sizing || sized;
     if (sizing) { sizing = null; unsize(); }
     sized = null;
-    if (s && s.reset && s.was && meta) meta[s.kind] = s.was;
+    if (s && s.kind === 'measure') { if (s.reset) s.m.info.value = s.was; }
+    else if (s && s.reset && s.was && meta) meta[s.kind] = s.was;
     restoreSize(s);
   };
   // What each handle says, where it is, as the block is now or as a drag
@@ -2422,7 +3746,9 @@ const _draftScript = r'''
     var h = r.height, s = sizing || sized;
     var live = function (kind) { return s && s.kind === kind && s.begun ? s : null; };
     // The handle held (pressed, dragged or being written) and its band.
-    if (s) pick.el.setAttribute('data-held', s.kind); else pick.el.removeAttribute('data-held');
+    // The edge is one handle, whichever it writes: a height or a size.
+    if (s) pick.el.setAttribute('data-held', s.kind === 'scale' ? 'height' : s.kind);
+    else pick.el.removeAttribute('data-held');
     pick.el.classList.toggle('vb-dragging', !!(s && s.begun));
     // A block thinner than its bands (a divider, 1 px) has them outside it,
     // above and below, the space after it under them: on it they lay one
@@ -2443,7 +3769,7 @@ const _draftScript = r'''
       band.style.top = (side === 'top' ? (thin ? -size : 0) : (thin ? h : h - size)) + 'px';
       band.classList.toggle('vb-on', moving);
       var def = Math.round(meta.padding[side + 'Default']);
-      chipText(band.firstChild, (side === 'top' ? 'Arriba ' : 'Abajo ') + v,
+      chipText(band.firstChild, (side === 'top' ? 'Margen arriba ' : 'Margen abajo ') + v,
         (v === def ? 'por defecto' : def + ' por defecto') + ' · ' + (meta.padding.only || 'Común'));
     });
     var gap = pick.el.querySelector('.vb-gap');
@@ -2456,13 +3782,20 @@ const _draftScript = r'''
         (gv === Math.round(meta.gap.default) ? 'la del tema · ' : '') + (meta.gap.only || 'Común'));
     }
     var edge = pick.el.querySelector('.vb-edge');
-    if (edge && meta.height) {
+    if (edge && meta.scale && pick.target.getAttribute('data-vb-size') === 'scale') {
+      // The content's size and how tall it leaves the block.
+      var z = live('scale'), zv = z ? z.to : meta.scale.value || 1;
+      chipText(edge.firstChild, 'Tamaño ' + Math.round(zv * 100) + ' %',
+        Math.round(h) + ' px' + (meta.scale.only ? ' · ' + meta.scale.only : ''));
+      edge.setAttribute('aria-valuenow', String(Math.round(zv * 100)));
+    } else if (edge && meta.height) {
       var e = live('height'), only = meta.height.only;
       if (e && e.auto) {
         chipText(edge.firstChild, 'Auto · ' + Math.round(e.natural), 'contenido + relleno' + (only ? ' · ' + only : ''));
       } else if (e) {
         chipText(edge.firstChild, e.to + ' px', (e.exact
-          ? (e.was ? 'exacto · era ' + Math.round(e.was) : 'exacto')
+          ? (e.cap && e.to >= e.cap ? 'máximo del diseño' : e.cap ? Math.round(e.to * 100 / e.cap) + ' % del diseño'
+            : e.was ? 'exacto · era ' + Math.round(e.was) : 'exacto')
           : '+' + Math.round(e.to - e.natural) + ' sobre el contenido') + (only ? ' · ' + only : ''));
       } else if (meta.height.value == null) {
         chipText(edge.firstChild, 'Auto · ' + Math.round(h), only);
@@ -2477,6 +3810,7 @@ const _draftScript = r'''
       }
     }
     layoutWidth(r, live('width'));
+    layoutSeams(r, sizing);
   }
   // The Text's sides where it is drawn now: its box, a pill on each side at
   // half its height and, while dragged ([w]), the sides it had. The value
@@ -2493,7 +3827,8 @@ const _draftScript = r'''
     box.classList.toggle('vb-on', !!w);
     var seen = Math.round(t.width), value = w ? w.to : meta.width.value;
     [].forEach.call(pick.el.querySelectorAll('.vb-wid'), function (pill) {
-      pill.style.left = (pill.getAttribute('data-side') === 'left' ? left : left + t.width) + 'px';
+      // Past the column's edge, clear of its first letter.
+      pill.style.left = (pill.getAttribute('data-side') === 'left' ? left - 6 : left + t.width + 6) + 'px';
       pill.style.top = (top + t.height / 2) + 'px';
       pill.setAttribute('aria-valuenow', String(Math.round(value == null ? seen : value)));
     });
@@ -2610,12 +3945,10 @@ const _draftScript = r'''
   });
   // The lines a landing lined up with, in units of [z]; `null` hides one.
   function showGuides(z, lineX, lineY) {
-    var color = (meta && meta.accent) || '#1a73e8';
     [[guides[0], lineX], [guides[1], lineY]].forEach(function (g, i) {
       var el = g[0], at = g[1];
       el.style.display = at == null ? 'none' : 'block';
       if (at == null) return;
-      el.style.background = color;
       if (i === 0) {
         el.style.left = (z.ox + at * z.s) + 'px';
         el.style.top = z.rect.top + 'px';
@@ -2630,15 +3963,17 @@ const _draftScript = r'''
   function restoreLayer(m) {
     if (!m) return;
     if (m.style === null) m.el.removeAttribute('style'); else m.el.setAttribute('style', m.style);
+    if (m.letters && m.letters.text) m.letters.node.setAttribute('style', m.letters.style);
     soon();
   }
   document.addEventListener('pointerdown', function (event) {
-    if (event.button !== 0 || !event.isPrimary || edit || sizing || shifting || !layerPick.target || !layerSel) return;
-    // A press on the picked block's own handles or bar is theirs.
-    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-add,.vb-bar,.vb-menu')) return;
+    if (event.button !== 0 || !event.isPrimary || inHand() || sizing || shifting || !layerPick.target || !layerSel) return;
+    // A press on the picked block's own handles, bar or tools is theirs.
+    if (event.target.closest && event.target.closest('.vb-edge,.vb-pad,.vb-gap,.vb-wid,.vb-seam,.vb-add,.vb-bar,.vb-menu,.vb-fmt,.vb-card')) return;
     var el = layerPick.target;
     var turn = !!(event.target.closest && event.target.closest('.vb-rot'));
-    var grip = !turn && !!(event.target.closest && event.target.closest('.vb-grip'));
+    var side = !turn && !!(event.target.closest && event.target.closest('.vb-side'));
+    var grip = side || (!turn && !!(event.target.closest && event.target.closest('.vb-grip')));
     var r = el.getBoundingClientRect();
     var inside = event.clientX >= r.left && event.clientX <= r.right &&
       event.clientY >= r.top && event.clientY <= r.bottom;
@@ -2650,6 +3985,15 @@ const _draftScript = r'''
     if (grip || turn) event.stopPropagation();
     var from = z.u;
     from.rotation = turnOf(el);
+    var letters = grip ? lettersOf(el) : null;
+    if (letters) {
+      from.fontSize = letters.size;
+      if (letters.gap) from.letterSpacing = letters.gap;
+      // The words' own height; a box taller than them has them centered,
+      // and from its first step it is theirs.
+      letters.tall = letters.text ? letters.node.offsetHeight / z.s : from.h;
+      letters.top = letters.text ? Math.max(0, (from.h - letters.tall) / 2) : 0;
+    }
     // A turn goes around the layer's center, where its turned frame's is.
     var c = layerPick.el.getBoundingClientRect();
     var cx = c.left + c.width / 2, cy = c.top + c.height / 2;
@@ -2657,6 +4001,7 @@ const _draftScript = r'''
       id: pick.target.getAttribute('data-block-id'), slide: layerSel.slide, layer: layerSel.id,
       mode: turn ? 'rotate' : grip ? 'resize' : 'move', el: el, style: el.getAttribute('style'),
       from: from, to: null, sx: event.clientX, sy: event.clientY, z: z, lock: null, begun: false,
+      letters: letters, side: side,
       cx: cx, cy: cy, a0: Math.atan2(event.clientY - cy, event.clientX - cx)
     };
   }, true);
@@ -2664,9 +4009,63 @@ const _draftScript = r'''
   // size from the corner (Shift keeps its proportions; the canvas's
   // smallest frame, larger for a button) or a turn around its center
   // (Shift snaps to 15°), as the canvas does each.
+  // A layer of words sized as editors do it (owner, 2026-12-10: «cuando uno
+  // agranda o achica el recuadro… la letra se adapta al nuevo tamaño u
+  // orden de su cuadro»): its corner sizes its letters and its box
+  // together; its side changes its width, where a text's words fall into
+  // place. A text's box is always as tall as its words.
+  function wordsTo(m, dx, dy) {
+    var z = m.z, f = m.from, g = m.letters, th = (f.rotation || 0) * Math.PI / 180, lineX = null;
+    var ldx = dx * Math.cos(th) + dy * Math.sin(th), ldy = dy * Math.cos(th) - dx * Math.sin(th);
+    var tall = g.tall, w = m.side ? f.w + ldx : f.w * (1 + (ldx * f.w + ldy * tall) / (f.w * f.w + tall * tall));
+    if (!th) {
+      var hit = pulled(f.x + w, 0, z.xs, z, [0]);
+      if (hit) { w = hit.at - f.x; lineX = hit.line; }
+      else if (m.side) w = gridded(f.x + w, z) - f.x;
+    }
+    w = Math.max(g.text ? 24 : 60, Math.min(w, z.bleed || th ? 20000 : Math.max(24, z.dw - f.x)));
+    var k = m.side ? 1 : w / f.w, size = f.fontSize;
+    if (!m.side) {
+      size = Math.round(Math.max(6, Math.min(600, f.fontSize * k)) * 10) / 10;
+      k = size / f.fontSize;
+      w = f.w * k;
+    }
+    w = Math.round(w);
+    if (lineX != null && Math.abs(f.x + w - lineX) > 1) lineX = null;
+    // The letters, drawn as the server will.
+    m.el.style.setProperty('--w', w);
+    if (!m.side) {
+      g.node.style.fontSize = g.scaled ? 'calc(' + size + ' * var(--s))' : size + 'px';
+      if (g.line) g.node.style.lineHeight = String(g.line);
+      if (g.gap) {
+        var gap = Math.round(g.gap * k * 100) / 100;
+        g.node.style.letterSpacing = g.gapScaled ? 'calc(' + gap + ' * var(--s))' : gap + 'px';
+      }
+    }
+    var h = g.text ? Math.ceil(g.node.offsetHeight / z.s) : Math.round(f.h * k);
+    var to = { x: f.x, y: f.y + g.top, w: w, h: h };
+    if (th) {
+      // Turned, the corner opposite the handle stays where it is.
+      var hx = (w - f.w) / 2, hy = (h - f.h) / 2;
+      var mx = f.x + f.w / 2 + hx * Math.cos(th) - hy * Math.sin(th);
+      var my = f.y + f.h / 2 + hx * Math.sin(th) + hy * Math.cos(th);
+      to.x = mx - w / 2;
+      to.y = my - h / 2;
+    }
+    to.x = Math.round(z.bleed ? to.x : Math.max(0, to.x));
+    to.y = Math.round(z.bleed ? to.y : Math.max(0, to.y));
+    if (!m.side) {
+      to.fontSize = size;
+      if (g.gap) to.letterSpacing = Math.round(g.gap * k * 100) / 100;
+      if (edit && edit.layer) { edit.fmt.fontSize = size; showFormatting(); }
+    }
+    showGuides(z, lineX, null);
+    return to;
+  }
   function shiftedTo(m, event) {
     var z = m.z, f = m.from, dx = (event.clientX - m.sx) / z.s, dy = (event.clientY - m.sy) / z.s;
     var lineX = null, lineY = null, to, hit;
+    if (m.letters) return wordsTo(m, dx, dy);
     if (m.mode === 'rotate') {
       var a = Math.atan2(event.clientY - m.cy, event.clientX - m.cx);
       var deg = f.rotation + (a - m.a0) * 180 / Math.PI;
@@ -2750,6 +4149,8 @@ const _draftScript = r'''
     if (!m.begun) {
       if (Math.abs(event.clientX - m.sx) < 4 && Math.abs(event.clientY - m.sy) < 4) return;
       m.begun = true;
+      closeMenus();
+      sendLayer();
       document.documentElement.classList.add('vb-moving');
       if (m.mode === 'rotate') layerPick.el.classList.add('vb-rotating');
       layerMessage(m, 'begin');
@@ -2759,7 +4160,8 @@ const _draftScript = r'''
     m.to = to;
     Object.keys(to).forEach(function (k) {
       if (k === 'rotation') m.el.style.setProperty('rotate', to[k] + 'deg');
-      else m.el.style.setProperty('--' + k, to[k]);
+      // A letter's size and spacing are drawn where its words are.
+      else if (k !== 'fontSize' && k !== 'letterSpacing') m.el.style.setProperty('--' + k, to[k]);
     });
     soon();
   }, true);
@@ -2804,7 +4206,7 @@ const _draftScript = r'''
   // An arrow nudges the picked layer by one unit (ten with Shift), as on
   // the canvas: each press is a whole move, written as one step.
   function nudge(key, shift) {
-    if (edit || shifting || shifted || !layerPick.target || !layerSel) return false;
+    if (inHand() || shifting || shifted || !layerPick.target || !layerSel) return false;
     var dx = { ArrowLeft: -1, ArrowRight: 1 }[key] || 0;
     var dy = { ArrowUp: -1, ArrowDown: 1 }[key] || 0;
     if (!dx && !dy) return false;
@@ -2828,10 +4230,280 @@ const _draftScript = r'''
     soon();
     return true;
   }
+  // Whether the operator has a text in hand: one of a block picked or
+  // being written, a layer's being written. A layer's that is only picked
+  // leaves the layer its handles and its keys.
+  function inHand() { return !!edit && (!edit.layer || !!edit.typing); }
+  // «Listo»: what was written stays, its layer still picked; a layer that
+  // was only picked is let go.
+  function endWords(keep) {
+    var e = edit, typed = !!e && !!e.typing;
+    done(keep);
+    if (!e || !e.layer) return;
+    if (typed) layerWords(); else leaveLayer();
+  }
+  // The words let go: what is being written as it was (a layer's stay
+  // picked), a picked text let go, its layer too.
+  function letWordsGo() {
+    if (wording) { endWording(false); return; }
+    var e = edit;
+    if (!e) return;
+    if (e.typing) { done(false); if (e.layer) layerWords(); return; }
+    done(true);
+    if (e.layer) leaveLayer();
+  }
+  // The words of the layer picked (a composed slide's, a canvas block's):
+  // the toolbar every text has is over them as soon as it is picked, and
+  // they are written where they are.
+  function layerWords() {
+    var l = layerSel, host = l ? shownLayer() : null;
+    if (!host || !l.kind || !l.values) { if (edit && edit.layer) done(true); return; }
+    var text = l.kind === 'text', words = l.words === true;
+    var node = (text ? host.firstElementChild : l.kind === 'button' ? host.querySelector('span') : null) || host;
+    var same = edit && edit.layer && edit.layer.id === l.id && edit.layer.slide === l.slide && edit.id === pickedId;
+    if (same && edit.typing) return;
+    if (edit && !same) done(true);
+    var letters = (text || l.kind === 'button') && !!lettersOf(host);
+    var fresh = !same;
+    if (fresh) edit = { changes: {}, on: true };
+    edit.layer = l;
+    edit.host = host;
+    edit.el = node;
+    edit.id = pickedId;
+    edit.words = words && (!text || node !== host);
+    edit.full = letters;
+    edit.rich = letters;
+    edit.raw = String((text ? l.values.text : l.values.label) || '');
+    edit.upper = l.values.uppercase === true;
+    // What was just changed and is on its way is not undone meanwhile.
+    if (fresh || !toSet && Date.now() - (edit.changedAt || 0) > 1500) edit.fmt = layerFormat(l);
+    pick.el.classList.add('vb-chose');
+    if (fresh) {
+      drawFormatting();
+      drawPath([pick.target.getAttribute('data-block-label') || 'Bloque', l.name || 'Capa']);
+      if (typeLayer === l.id) { typeLayer = null; startTyping(); }
+    } else {
+      showFormatting();
+    }
+  }
+  var WEIGHTS = { w400: 400, w500: 500, w600: 600, w700: 700 };
+  // What a layer holds, in the toolbar's own terms.
+  function layerFormat(l) {
+    var v = l.values, text = l.kind === 'text', f = {};
+    f.fontSize = typeof v.fontSize === 'number' ? v.fontSize : text ? 24 : 14;
+    if ((WEIGHTS[v.fontWeight] || 600) >= 600) f.bold = true;
+    if (v.fontStyle === 'italic') f.italic = true;
+    if (text ? v.decoration === 'underline' : v.underline === true) f.underline = true;
+    f.textAlign = text ? v.align || 'left' : 'center';
+    return f;
+  }
+  // A change of the picked layer's words, drawn as the server will draw it
+  // and waiting to be written ([toSet]).
+  var toSet = null, setAway = null;
+  function drawLayer(values) {
+    var e = edit, l = e.layer, text = l.kind === 'text', st = e.el.style, host = e.host, g = lettersOf(host);
+    if (!g) return;
+    if (!toSet) toSet = { id: e.id, slide: l.slide, layer: l.id, values: {}, host: host, el: e.el,
+      hostStyle: host.getAttribute('style'), elStyle: e.el.getAttribute('style') };
+    var to = toSet.values, u = unitsOf(host), scale = host.offsetWidth / (u.w || 1), top = e.el.offsetTop / scale;
+    // Words on the lines they were written in stay on them: the box goes
+    // with them. Ones that fall into place in their box keep its width.
+    var wide = text ? widthOfWords(e.el) : 0, whole = wide > 0 && wide <= host.offsetWidth + 1;
+    var heading = text && l.values.fontRole !== 'body' && !l.values.fontFamily;
+    Object.keys(values).forEach(function (k) {
+      var v = values[k];
+      if (k === 'fontSize' && typeof v !== 'number') v = text ? 24 : 14;
+      if (k === 'fontSize') {
+        var was = e.fmt.fontSize || g.size;
+        to.fontSize = v;
+        st.fontSize = g.scaled ? 'calc(' + v + ' * var(--s))' : v + 'px';
+        if (g.line) st.lineHeight = String(g.line);
+        if (g.gap) {
+          e.gap = Math.round((e.gap || g.gap) * v / was * 100) / 100;
+          to.letterSpacing = e.gap;
+          st.letterSpacing = g.gapScaled ? 'calc(' + e.gap + ' * var(--s))' : e.gap + 'px';
+        }
+      } else if (k === 'bold') {
+        to.fontWeight = v ? 'w700' : 'w400';
+        if (heading) st.webkitTextStroke = v ? '.032em currentColor' : '0';
+        else st.fontWeight = v ? '700' : '400';
+      } else if (k === 'italic') {
+        to.fontStyle = v ? 'italic' : 'normal';
+        st.fontStyle = to.fontStyle;
+      } else if (k === 'underline') {
+        if (text) to.decoration = v ? 'underline' : 'none'; else to.underline = !!v;
+        st.textDecoration = v ? 'underline' : 'none';
+      } else if (k === 'textAlign') {
+        to.align = v || 'left';
+        ['left', 'center', 'right'].forEach(function (a) { host.classList.toggle('al-' + a, a === to.align); });
+        st.textAlign = to.align;
+      } else if (k === 'hex') {
+        to[text ? 'color' : 'fgColor'] = v;
+        st.color = v;
+      } else if (k === 'ground') {
+        to.bgColor = v;
+        host.style.background = v;
+      } else if (k === 'uppercase') {
+        to.uppercase = !!v;
+        st.textTransform = v ? 'uppercase' : 'none';
+      } else if (k === 'fontRole') {
+        to.fontRole = v;
+        st.fontFamily = v === 'heading' ? 'var(--head)' : 'var(--body)';
+      } else if (k === 'letterSpacing' || k === 'lineHeight') {
+        to[k] = v;
+        st[k] = k === 'lineHeight' ? String(v) : g.scaled ? 'calc(' + v + ' * var(--s))' : v + 'px';
+      } else return;
+      if (v === null || v === false) delete e.fmt[k]; else e.fmt[k] = v;
+    });
+    if (whole && !turnOf(host)) {
+      u = widen(e, wide > host.offsetWidth * .9);
+      to.x = u.x;
+      to.w = u.w;
+    }
+    if (text) fitLayer(host, e.el, u, scale, top, to);
+    Object.keys(to).forEach(function (k) { l.values[k] = to[k]; });
+  }
+  // The box of a layer as wide as its words ([hugs]), or at least as them,
+  // growing to the side they are read from.
+  function widen(e, hugs) {
+    var host = e.host, u = unitsOf(host), scale = host.offsetWidth / (u.w || 1);
+    var need = Math.ceil(widthOfWords(e.el) / scale), w = hugs ? need : Math.max(u.w, need);
+    if (Math.abs(w - u.w) < 1) return u;
+    var al = e.fmt && e.fmt.textAlign;
+    u.x = Math.round(al === 'center' ? u.x - (w - u.w) / 2 : al === 'right' ? u.x - (w - u.w) : u.x);
+    u.w = w;
+    host.style.setProperty('--x', u.x);
+    host.style.setProperty('--w', w);
+    return u;
+  }
+  // What its words take on the lines they are written in.
+  function widthOfWords(node) {
+    var st = node.style, was = [st.whiteSpace, st.maxWidth, st.width, st.flex];
+    st.whiteSpace = 'nowrap';
+    st.maxWidth = 'none';
+    st.width = 'max-content';
+    st.flex = 'none';
+    var w = node.offsetWidth;
+    st.whiteSpace = was[0];
+    st.maxWidth = was[1];
+    st.width = was[2];
+    st.flex = was[3];
+    return w;
+  }
+  // A text's box is as tall as its words, their first line where it was.
+  function fitLayer(host, node, u, scale, top, to) {
+    if (turnOf(host)) return;
+    var h = Math.ceil(node.offsetHeight / scale);
+    if (!(h > 0) || Math.abs(h - u.h) < 1) return;
+    to.h = h;
+    to.y = Math.round(u.y + top);
+    to.x = u.x;
+    to.w = u.w;
+    host.style.setProperty('--h', h);
+    host.style.setProperty('--y', to.y);
+  }
+  // A style of the theme, as this layer's own typography: a slide's texts
+  // are sized in its composition.
+  function setLayerStyle(name) {
+    var t = vbFmt.styles[name], e = edit;
+    if (!t || !e || e.layer.kind !== 'text') return;
+    var size = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(t.v)) || e.fmt.fontSize;
+    setFormat({ fontRole: t.head ? 'heading' : 'body', fontSize: Math.round(size), bold: t.w >= 600,
+      uppercase: !!t.up, letterSpacing: Math.round((t.ls || 0) * size * 100) / 100, lineHeight: t.lh });
+  }
+  // How round the corners of the picked layer are, in its slide's units.
+  function roundOf(l) {
+    var r = l.values.radius;
+    return typeof r === 'number' ? r : l.kind === 'image' ? 12 : l.kind === 'button' ? 10 : 0;
+  }
+  function stepRound(way) {
+    if (!edit || !edit.layer) return;
+    var now = roundOf(edit.layer), by = now + way < 12 ? 2 : 4;
+    setOfLayer({ radius: Math.max(0, Math.min(400, Math.round((now + way * by) / by) * by)) });
+  }
+  // What a layer is, not its letters: drawn as the server will and waiting
+  // to be written.
+  function setOfLayer(values) {
+    var e = edit, l = e && e.layer, host = e && e.host;
+    if (!l || !e.on) return;
+    if (!toSet) toSet = { id: e.id, slide: l.slide, layer: l.id, values: {}, host: host, el: e.el,
+      hostStyle: host.getAttribute('style'), elStyle: e.el.getAttribute('style') };
+    Object.keys(values).forEach(function (k) {
+      var v = values[k];
+      toSet.values[k] = v;
+      l.values[k] = v;
+      if (k === 'fillColor') host.style.background = v;
+      else if (k === 'fit') host.style.objectFit = v;
+      else if (k === 'radius') host.style.borderRadius = l.kind === 'shape'
+        ? 'min(calc(' + v + ' * var(--s)),999px)' : 'calc(' + v + ' * var(--s))';
+    });
+    e.changedAt = Date.now();
+    showFormatting();
+    soon();
+    keepSoon();
+  }
+  function layerSetMessage(e, phase, values) {
+    var l = e.layer && typeof e.layer === 'object' ? e.layer : { slide: e.slide, id: e.layer };
+    send('vbDraftLayerSet', [e.id, l.slide, l.id, phase, values || null],
+      { type: 'vb-draft-layer-set', id: e.id, slide: l.slide, layer: l.id, phase: phase, values: values || null });
+  }
+  function sendLayer() {
+    clearTimeout(keepTimer);
+    var t = toSet;
+    toSet = null;
+    if (!t || !Object.keys(t.values).length) return;
+    setAway = t;
+    layerSetMessage(t, 'commit', t.values);
+  }
+  // The words of a layer, written ([keep]) or left as they were.
+  function writeLayer(e, keep, text) {
+    if (e.layer.kind === 'button') text = text.replace(/\s*\n\s*/g, ' ').trim();
+    var changed = keep && text !== e.raw && (e.layer.kind === 'text' || text);
+    if (!changed) {
+      e.el.innerHTML = e.html;
+      e.el.style.whiteSpace = '';
+      e.el.style.textTransform = '';
+      if (toSet && keep) { sendLayer(); return; }
+      if (toSet) { putLayerBack(toSet); toSet = null; }
+      layerSetMessage(e, 'cancel');
+      return;
+    }
+    e.layer.values[e.layer.kind === 'text' ? 'text' : 'label'] = text;
+    var t = toSet || { id: e.id, slide: e.layer.slide, layer: e.layer.id, values: {}, host: e.host, el: e.el,
+      hostStyle: e.host.getAttribute('style'), elStyle: e.style, html: e.html };
+    t.values[e.layer.kind === 'text' ? 'text' : 'label'] = text;
+    if (e.layer.kind === 'text') {
+      var u = unitsOf(e.host), scale = e.host.offsetWidth / (u.w || 1);
+      fitLayer(e.host, e.el, u, scale, typeof e.top === 'number' ? e.top : e.el.offsetTop / scale, t.values);
+    }
+    toSet = t;
+    sendLayer();
+  }
+  window.vbDraftLayerSet = function (ok) {
+    var t = setAway;
+    setAway = null;
+    if (!ok && t) putLayerBack(t);
+  };
+  function putLayerBack(t) {
+    if (t.host.isConnected) t.host.setAttribute('style', t.hostStyle || '');
+    if (t.el !== t.host && t.el.isConnected) t.el.setAttribute('style', t.elStyle || '');
+    if (t.html != null && t.el.isConnected) t.el.innerHTML = t.html;
+    soon();
+  }
+  // What the editor has of the text picked, again (the page was drawn
+  // again, a change was refused).
+  function look(redress) {
+    var e = edit;
+    if (!e || e.layer || !e.light || !e.on) return;
+    e.looking = true;
+    e.redress = !!redress;
+    if (e.btn) buttonSay(e, 'look'); else editMessage(e, 'look');
+  }
   // Delete removes the picked layer and ⌘D (Ctrl+D) duplicates it, as on
   // the canvas: the editor does it (`vbDraftLayerCommand`).
   function layerCommand(command) {
-    if (edit || shifting || shifted || !layerPick.target || !layerSel || !pick.target) return false;
+    if (inHand() || shifting || shifted || !layerPick.target || !layerSel || !pick.target) return false;
+    sendLayer();
     var id = pick.target.getAttribute('data-block-id');
     send('vbDraftLayerCommand', [id, layerSel.slide, layerSel.id, command],
       { type: 'vb-draft-layer-command', id: id, slide: layerSel.slide, layer: layerSel.id,
@@ -2848,22 +4520,29 @@ const _draftScript = r'''
     // Keys typed in a field of the page are the field's.
     var t = event.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    var command = event.metaKey || event.ctrlKey, done = false;
-    if (/^Arrow/.test(event.key)) {
-      if (!command && !event.altKey) done = nudge(event.key, event.shiftKey);
+    var command = event.metaKey || event.ctrlKey, did = false;
+    if (edit && edit.on && !edit.typing && (event.key === 'Escape' || event.key === 'Enter') && !command) {
+      // A text that is only picked: Enter writes it, Escape lets it go.
+      if (event.key === 'Enter') startTyping(); else letWordsGo();
+      did = true;
+    } else if (/^Arrow/.test(event.key)) {
+      if (!command && !event.altKey) did = nudge(event.key, event.shiftKey);
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !command) {
-      done = layerCommand('remove');
+      did = layerCommand('remove');
     } else if (command && !event.altKey && (event.key === 'd' || event.key === 'D')) {
-      done = layerCommand('duplicate');
+      did = layerCommand('duplicate');
     }
-    if (done) event.preventDefault();
+    if (did) { event.preventDefault(); event.stopPropagation(); }
   }, true);
   // The same keys when the editor holds the keyboard (macOS, where a press
   // in the page does not give it the keys).
   window.vbDraftKey = function (key, shift) {
+    if (key === 'Enter') { startTyping(); return; }
     if (key !== 'Escape') { nudge(key, !!shift); return; }
     if (closeBlockMenu()) return;
-    if (edit && edit.on) done(false);
+    if (shifting) letGo();
+    else if (edit && edit.on) letWordsGo();
+    else if (layerSel && can('layers')) leaveLayer();
     else if (btn && btn.on) finishButton(false);
     else if (pic) { if (pic.panning) framePhoto(false); else endPhoto(); }
     else if (!letSizeGo()) letGo();
@@ -2888,15 +4567,13 @@ const _draftScript = r'''
     });
   }
   function startMoving(event) {
+    if (edit && !edit.typing) done(true);
     if (event.button !== 0 || !event.isPrimary || !pick.target || edit || sizing) return;
     event.preventDefault();
     event.stopPropagation();
     var line = document.createElement('div'), ghost = document.createElement('div');
     line.className = 'vb-drop';
     ghost.className = 'vb-ghost';
-    line.style.background = (meta && meta.accent) || '#0b57d0';
-    ghost.style.background = (meta && meta.fill) || '#d3e3fd';
-    ghost.style.color = (meta && meta.onFill) || '#041e49';
     ghost.textContent = 'Mover «' + (pick.target.getAttribute('data-block-label') || '') + '»';
     document.body.appendChild(line);
     document.body.appendChild(ghost);
@@ -2906,41 +4583,118 @@ const _draftScript = r'''
     aim();
     requestAnimationFrame(scrollWhileMoving);
   }
-  // The seam under the pointer: before or after the nearest block, unless
-  // that leaves the dragged block where it is.
-  function aim() {
-    var m = moving, blocks = pageBlocks(), seam = null;
-    var index = blocks.indexOf(m.el);
+  // The seam nearest to [y]: before or after a block of the page; `null` on
+  // a page without any.
+  function seamAt(y) {
+    var blocks = pageBlocks(), seam = null;
     blocks.some(function (el, i) {
       var r = el.getBoundingClientRect();
-      if (m.y > r.bottom && i < blocks.length - 1) return false;
-      var before = m.y < r.top + r.height / 2;
-      var next = before ? i : i + 1;
-      if (el !== m.el && next !== index && next !== index + 1) {
-        seam = { anchor: el.getAttribute('data-block-id'), side: before ? 'before' : 'after',
-          y: before ? r.top : r.bottom, left: r.left, width: r.width };
-      }
+      if (y > r.bottom && i < blocks.length - 1) return false;
+      var before = y < r.top + r.height / 2;
+      seam = { el: el, next: before ? i : i + 1,
+        anchor: el.getAttribute('data-block-id'), side: before ? 'before' : 'after',
+        y: before ? r.top : r.bottom, left: r.left, width: r.width };
       return true;
     });
+    return seam;
+  }
+  function drawSeamLine(line, seam) {
+    line.style.display = seam ? 'block' : 'none';
+    if (!seam) return;
+    line.style.top = seam.y + 'px';
+    line.style.left = seam.left + 'px';
+    line.style.width = seam.width + 'px';
+  }
+  // How fast the page scrolls under what is dragged at [y], near its edges.
+  function edgeSpeed(y) {
+    var top = cover() + 48, bottom = innerHeight - 48;
+    return y < top ? -Math.min(24, (top - y) / 2) : y > bottom ? Math.min(24, (y - bottom) / 2) : 0;
+  }
+  // The seam under the pointer, unless it leaves the dragged block where it
+  // is.
+  function aim() {
+    var m = moving, seam = seamAt(m.y), index = pageBlocks().indexOf(m.el);
+    if (seam && (seam.el === m.el || seam.next === index || seam.next === index + 1)) seam = null;
     m.seam = seam;
-    if (seam) {
-      m.line.style.display = 'block';
-      m.line.style.top = seam.y + 'px';
-      m.line.style.left = seam.left + 'px';
-      m.line.style.width = seam.width + 'px';
-    } else {
-      m.line.style.display = 'none';
-    }
+    drawSeamLine(m.line, seam);
     m.ghost.style.display = 'block';
     m.ghost.style.left = (m.x + 14) + 'px';
     m.ghost.style.top = (m.y + 14) + 'px';
-    // The page scrolls under a pointer near its edges once it has left
-    // where it was pressed: a bar along the window's bottom (a phone) is
-    // in that band.
-    var top = cover() + 48, bottom = innerHeight - 48;
+    // Only once it has left where it was pressed: a bar along the window's
+    // bottom (a phone) is in that band.
     if (Math.abs(m.y - m.y0) > 24) m.free = true;
-    m.speed = !m.free ? 0
-      : m.y < top ? -Math.min(24, (top - m.y) / 2) : m.y > bottom ? Math.min(24, (m.y - bottom) / 2) : 0;
+    m.speed = m.free ? edgeSpeed(m.y) : 0;
+  }
+  // Something dragged from the editor's «Agregar» over the page (owner,
+  // 2026-12-10: «lo mismo que hace Wix»; until then it could be dragged and
+  // landed nowhere). The pointer was pressed in the editor and stays its
+  // own, so the editor says where it is, in fractions of the window, and
+  // the page shows where what it brings would land and answers it:
+  // a section's seam, or the point of a composition's design ([layer]).
+  // Gone (a negative fraction), so is what it showed.
+  var coming = null;
+  window.vbDraftDrop = function (fx, fy, layer) {
+    if (fx < 0) {
+      if (coming) {
+        coming.mark.remove();
+        coming = null;
+        document.documentElement.classList.remove('vb-moving');
+      }
+      return '';
+    }
+    if (!coming) {
+      coming = { mark: document.createElement('div') };
+      document.body.appendChild(coming.mark);
+      document.documentElement.classList.add('vb-moving');
+      requestAnimationFrame(scrollWhileComing);
+    }
+    coming.fx = fx;
+    coming.fy = fy;
+    coming.layer = !!layer;
+    coming.mark.className = layer ? 'vb-into' : 'vb-drop';
+    var place = drawComing();
+    return place ? JSON.stringify(place) : '';
+  };
+  function drawComing() {
+    var x = coming.fx * innerWidth, y = coming.fy * innerHeight;
+    if (!coming.layer) {
+      var seam = seamAt(y);
+      drawSeamLine(coming.mark, seam);
+      return seam ? { seam: [seam.anchor, seam.side] } : null;
+    }
+    var set = compositionAt(x, y);
+    coming.mark.style.display = set ? 'block' : 'none';
+    if (!set) return null;
+    var r = set.getBoundingClientRect(), own = set.style;
+    coming.mark.style.left = r.left + 'px';
+    coming.mark.style.top = r.top + 'px';
+    coming.mark.style.width = r.width + 'px';
+    coming.mark.style.height = r.height + 'px';
+    var dw = parseFloat(own.getPropertyValue('--dw')), dh = parseFloat(own.getPropertyValue('--dh'));
+    var unit = Math.min(r.width / dw, 1);
+    if (dh > 0) unit = Math.min(unit, r.height / dh);
+    var slide = set.closest('[data-canvas-slide]').getAttribute('data-canvas-slide');
+    return { layer: [
+      set.closest('.blk[data-block-id]').getAttribute('data-block-id'),
+      slide === 'root' ? null : +slide,
+      Math.round((x - r.left - Math.max(0, (r.width - dw * unit) / 2)) / unit),
+      Math.round((y - r.top) / unit)
+    ] };
+  }
+  // The composition on screen under the point: a free design's, or the one
+  // of the slide being shown.
+  function compositionAt(x, y) {
+    return [].filter.call(document.querySelectorAll('.blk[data-block-id] [data-canvas-slide] > .cnv-set'), function (set) {
+      var slide = set.closest('.car-slide'), r = set.getBoundingClientRect();
+      return (!slide || slide.classList.contains('on')) && r.width > 0 && r.height > 0 &&
+        x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    })[0] || null;
+  }
+  function scrollWhileComing() {
+    if (!coming) return;
+    var speed = edgeSpeed(coming.fy * innerHeight);
+    if (speed) { window.scrollBy(0, speed); drawComing(); }
+    requestAnimationFrame(scrollWhileComing);
   }
   function scrollWhileMoving() {
     if (!moving) return;
@@ -3044,8 +4798,6 @@ const _draftScript = r'''
     m.className = 'vb-menu vb-ctx';
     m.setAttribute('role', 'menu');
     m.setAttribute('data-id', id);
-    paint(m);
-    m.style.setProperty('--vb-danger', (meta && meta.danger) || '#b3261e');
     function row(action, label, key, off, danger) {
       return '<button type="button" role="menuitem" data-ctx="' + action + '"' + (off ? ' disabled' : '') +
         (danger ? ' class="vb-danger"' : '') + '><span>' + label + '</span>' + (key ? '<small>' + key + '</small>' : '') + '</button>';
@@ -3158,8 +4910,6 @@ const _draftScript = r'''
     }
     card.classList.add('vb-item-hot');
     var r = card.getBoundingClientRect(), m = meta || {};
-    ibar.style.background = m.fill || '#d3e3fd';
-    ibar.style.color = m.onFill || '#041e49';
     ibar.lastChild.style.color = m.danger || '#b3261e';
     ibar.firstChild.textContent = card.getAttribute('data-item-name') || 'Tarjeta';
     var sibs = siblingsOf(card), at = sibs.indexOf(card), row = across(card, sibs);
@@ -3182,8 +4932,6 @@ const _draftScript = r'''
     // it when the edge is under the header.
     var above = r.top - Math.round(ibar.offsetHeight / 2);
     ibar.style.top = (above >= cover() + 2 ? above : Math.max(r.top, cover()) + 6) + 'px';
-    iadd.style.background = m.accent || '#0b57d0';
-    iadd.style.color = m.onAccent || '#fff';
     iadd.style.display = room && card.getAttribute('data-item-adds') !== 'no' ? 'grid' : 'none';
     if (row) {
       iadd.style.left = (r.right + 2) + 'px';
@@ -3229,9 +4977,6 @@ const _draftScript = r'''
     document.documentElement.classList.add('vb-moving');
     ibar.style.display = 'none';
     iadd.style.display = 'none';
-    ighost.style.background = (meta && meta.fill) || '#d3e3fd';
-    ighost.style.color = (meta && meta.onFill) || '#041e49';
-    iline.style.background = (meta && meta.accent) || '#0b57d0';
     aimCard();
   }
   function aimCard() {
@@ -3389,7 +5134,7 @@ const _draftScript = r'''
       if (f.photo) html += '<button type="button" class="vb-wide" data-bphoto="' + escaped(f.photo) + '">' + icon('photo') + 'Foto</button>';
       if (f.veil) {
         var now = f.veil.off ? 0 : f.veil.value;
-        html += '<label class="vb-veil"><span>Capa</span><input type="range" min="0" max="1" step="' + f.veil.step +
+        html += '<label class="vb-veil"><span>Oscurecer</span><input type="range" min="0" max="1" step="' + f.veil.step +
           '" value="' + now + '"><output>' + Math.round(now * 100) + ' %</output></label>' +
           (f.veil.only ? '<small>' + escaped(f.veil.only) + '</small>' : '');
       }
@@ -3410,13 +5155,12 @@ const _draftScript = r'''
     }
     menu.innerHTML = html;
     anchor.setAttribute('aria-expanded', 'true');
-    paint(menu);
     pick.el.appendChild(menu);
     var range = menu.querySelector('.vb-veil input');
     if (range) {
       var item = f.veil.item || null, out = menu.querySelector('.vb-veil output');
       var from = +range.value, sent = false;
-      range.setAttribute('aria-label', 'Capa');
+      range.setAttribute('aria-label', 'Oscurecer la foto');
       range.addEventListener('input', function () {
         showVeil(item, +range.value);
         out.textContent = Math.round(range.value * 100) + ' %';
@@ -3460,16 +5204,82 @@ const _draftScript = r'''
     else if (pos) sendValue('position', pos);
     closeBlockMenu();
   }
+  // The page changed under the marks (`vbDraftPatch`): they stay on what
+  // they are on, or on what took its place.
+  addEventListener('vb-patched', function () {
+    // A size of the header or the footer is the page's, not theirs: what a
+    // drag left on them goes once the page is drawn with it.
+    ['header', 'footer'].forEach(function (id) {
+      var el = document.querySelector('[data-block-id="' + id + '"]');
+      if (!el || sizing && sizing.el === el) return;
+      var page = getComputedStyle(document.documentElement);
+      [].slice.call(el.style).forEach(function (name) {
+        if (name.slice(0, 2) === '--' && page.getPropertyValue(name).trim() === el.style.getPropertyValue(name).trim()) {
+          el.style.removeProperty(name);
+        }
+      });
+    });
+    var was = pick.target;
+    if (pickedId) pick.target = shown(pickedId);
+    if (hover.target && !hover.target.isConnected) hover.target = null;
+    if (pick.target !== was || seams.some(function (m) { return !m.node.isConnected; })) drawBar();
+    applyLive();
+    rebindWords();
+    refresh();
+  });
+  // The text picked is still picked on a page drawn again: on its element,
+  // or on what took its place, in what was changed of it and is not drawn
+  // yet.
+  function rebindWords() {
+    var e = edit;
+    if (!e || e.typing) return;
+    if (e.layer) { layerWords(); return; }
+    if (!e.el.isConnected) {
+      var name = e.btn ? 'data-edit-button' : 'data-edit-text';
+      var same = pick.target ? [].filter.call(pick.target.querySelectorAll('[' + name + ']'), function (x) {
+        return x.getAttribute(name) === (e.btn || e.field) && x.getClientRects().length && part(x) === pick.target;
+      }) : [];
+      if (!same.length) { if (e.on) closeWords(); edit = null; return; }
+      e.el = e.btn ? same[0].querySelector('[data-vb-label]') || same[0] : same[0];
+      if (e.btn) e.host = same[0];
+    }
+    if (!e.on || !e.light) return;
+    if (Date.now() - (e.changedAt || 0) < 1500) dress(); else look();
+  }
+  window.vbDraftLeaving = function (on) { document.documentElement.classList.toggle('vb-leaving', on === true); };
   window.vbDraftPicked = function (id, info, show) {
     if (pic && pic.id !== id) endPhoto();
+    if (edit && edit.id !== (id || null)) done(true);
+    var told = pickedId === (id || null) ? meta : null;
     pickedId = id || null;
     meta = info || null;
     layerSel = meta && meta.layer && typeof meta.layer.id === 'string' ? meta.layer : null;
     pick.target = pickedId ? shown(pickedId) : null;
-    drawBar();
+    showNumbers(told, meta);
+    if (pick.target && pick.target === barOn && barMade() === barIs && seams.every(function (m) { return m.node.isConnected; })) {
+      seams.forEach(function (m) { m.info = meta.measure[m.spec.k]; });
+      tuneSoon();
+    } else {
+      drawBar();
+    }
+    layerWords();
     if (show && pick.target) bring(pick.target);
     refresh();
+    enterWanted();
     return !!pick.target;
+  };
+  // How a text of a block is drawn (`title`, or `title@slides#0` for an
+  // item's) and what of its letters can change: the panel's «Letra» shows
+  // the design's where the text has none of its own, as the toolbar here.
+  window.vbDraftLetters = function (id, name, as) {
+    var block = typeof id === 'string' ? shown(id) : null;
+    var el = block && textsOf(block, name).filter(function (x) { return x.getClientRects().length; })[0];
+    if (!el) return null;
+    var preset = parsed(el.getAttribute('data-vb-fmt')), st = getComputedStyle(el), size = parseFloat(st.fontSize);
+    var scale = preset.k ? parseFloat(st.getPropertyValue('--ct')) : 1, room = roomOf(el, preset, as || {});
+    return { size: size, line: parseFloat(st.lineHeight) / size || 0, gap: parseFloat(st.letterSpacing) || 0,
+      scale: scale > 0 ? scale : 1, color: hexOf(st.color), weight: preset.w,
+      align: room.align, slant: room.slant };
   };
   // On the ERP on the web the editor cannot read this frame's place: the
   // page tells it as it scrolls, and the next drawing of the same page
@@ -3493,8 +5303,8 @@ const _draftScript = r'''
   // that holds the frame. What `vbDraftPicked` found goes back the same way.
   if (window.parent && window.parent !== window &&
       !(window.flutter_inappwebview && window.flutter_inappwebview.callHandler)) {
-    var CALLS = ['vbDraftPicked', 'vbDraftEditing', 'vbDraftEdited', 'vbDraftSized', 'vbDraftSlides',
-      'vbDraftLayered', 'vbDraftKey', 'vbDraftLinked', 'vbDraftButtoning', 'vbDraftButtonPicked',
+    var CALLS = ['vbDraftPicked', 'vbDraftLeaving', 'vbDraftEditing', 'vbDraftEdited', 'vbDraftSized', 'vbDraftSlides',
+      'vbDraftLayered', 'vbDraftLayerSet', 'vbDraftKey', 'vbDraftLinked', 'vbDraftButtoning', 'vbDraftButtonPicked',
       'vbDraftButtoned', 'vbDraftImaging', 'vbDraftImagePicked', 'vbDraftImaged', 'vbDraftListed', 'vbDraftValued'];
     addEventListener('message', function (event) {
       var data = event.data;

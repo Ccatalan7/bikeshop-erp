@@ -3,10 +3,13 @@
 #
 #   app_control.sh shot [out.png]        # exact rendered frame (VM service)
 #   app_control.sh window [out.png]      # OS screenshot of the app window
+#   app_control.sh web-eval 'js'|--file F # ask the page of a native web view (the site editor's HTML view)
+#   app_control.sh web-shot [out.png]    # that page as it is drawn, even with the window covered
 #   app_control.sh click X Y [wait]      # tap in FRAME coordinates
 #   app_control.sh scroll X Y [lines]    # scroll wheel at that point
 #   app_control.sh hscroll X Y [px]      # horizontal scroll (+ reveals what is right)
 #   app_control.sh drag X Y X2 Y2        # press, move, release
+#                                        # (APP_CONTROL_DRAG_STEPS=120: as slow as a hand)
 #   app_control.sh hover X Y [X2 Y2]     # synthetic mouse passes over, no press
 #                                        # (APP_CONTROL_HOVER_LEAVE=1 removes it after)
 #   app_control.sh read [--filter text]   # semantics tree, optionally filtered
@@ -83,9 +86,12 @@ end tell
 EOF
 }
 
+# The address may come on the line after: past 80 columns the terminal wraps
+# it, and the sentence itself was read as the address (2026-12-10).
 vm_uri() {
-  grep -a "Dart VM Service on macOS is available at:" "$LOG" 2>/dev/null |
-    tail -1 | sed 's/.*at: //' | tr -d ' \r\n'
+  grep -a -A1 "Dart VM Service on macOS is available at:" "$LOG" 2>/dev/null |
+    tr -d '\r' | grep -ao 'http://[^ ]*' | grep -v devtools | tail -1 |
+    tr -d ' \n'
 }
 
 # Send a gesture through the app's own debug input extensions.
@@ -160,7 +166,10 @@ try:
             sys.exit(1)
         call('ext.vinabike.input.drag', isolateId=isolate,
              x=logical_x, y=logical_y,
-             x2=float(a) / dpr, y2=float(b) / dpr)
+             x2=float(a) / dpr, y2=float(b) / dpr,
+             # Twelve moves of 12 ms unless asked for more: a drag as slow
+             # as a hand's shows what a page does while it lasts.
+             steps=__import__('os').environ.get('APP_CONTROL_DRAG_STEPS', '12'))
     else:
         sys.exit(1)
 except SystemExit:
@@ -302,6 +311,47 @@ PY
     out="${2:-$REPO_ROOT/.tmp/app-shot.png}"
     read -r w h < <(frame_shot "$out") || exit 1
     echo "$out (${w}x${h})"
+    ;;
+
+  web-eval|web-shot)
+    # Inside a native web view (`lib/dev/agent_web_views.dart`): `read`,
+    # `shot` and the synthetic pointers stop at its edge.
+    uri="$(vm_uri)"
+    [ -z "$uri" ] && { echo "sin VM service en el log" >&2; exit 1; }
+    verb="$1"; shift
+    python3 - "$uri" "$verb" "$@" <<'PY'
+import base64, json, struct, sys, urllib.error, urllib.parse, urllib.request
+uri, verb, rest = sys.argv[1].strip().rstrip('/'), sys.argv[2], sys.argv[3:]
+def call(method, **params):
+    query = urllib.parse.urlencode(params)
+    url = f"{uri}/{method}?{query}" if query else f"{uri}/{method}"
+    try:
+        with urllib.request.urlopen(url, timeout=40) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        return json.load(error)
+isolate = call('getVM')['result']['isolates'][0]['id']
+if verb == 'web-eval':
+    if not rest:
+        sys.exit("uso: app_control.sh web-eval 'js' | --file ruta.js")
+    source = open(rest[1], encoding='utf-8').read() if rest[0] == '--file' and len(rest) > 1 else rest[0]
+    answer = call('ext.vinabike.input.webEval', isolateId=isolate, source=source)
+    result = answer.get('result')
+    if not result:
+        sys.exit(json.dumps(answer.get('error', answer), ensure_ascii=False))
+    value = result.get('value')
+    print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+else:
+    out = rest[0] if rest else '.tmp/app-web.png'
+    answer = call('ext.vinabike.input.webShot', isolateId=isolate)
+    result = answer.get('result')
+    if not result:
+        sys.exit(json.dumps(answer.get('error', answer), ensure_ascii=False))
+    raw = base64.b64decode(result['png'])
+    open(out, 'wb').write(raw)
+    width, height = struct.unpack('>II', raw[16:24])
+    print(f"{out} ({width}x{height})")
+PY
     ;;
 
   window)

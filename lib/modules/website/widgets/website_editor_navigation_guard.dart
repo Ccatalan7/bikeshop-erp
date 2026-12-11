@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/website_edit_mode_provider.dart';
+import 'website_editor_command_scope.dart';
+import 'website_editor_dialog.dart';
 
 enum WebsiteEditorNavigationIntent {
   samePage,
@@ -181,15 +183,17 @@ class WebsiteEditorNavigationGuard {
       }
     }
 
-    final hasRelevantDraft = switch (intent) {
-      WebsiteEditorNavigationIntent.switchPage => provider.hasPageDraftChanges,
-      WebsiteEditorNavigationIntent.leaveEditor => provider.hasUnsavedChanges,
-      WebsiteEditorNavigationIntent.samePage ||
-      WebsiteEditorNavigationIntent.newTab =>
-        false,
-    };
+    bool isDrafted() => switch (intent) {
+          WebsiteEditorNavigationIntent.switchPage =>
+            provider.hasPageDraftChanges,
+          WebsiteEditorNavigationIntent.leaveEditor =>
+            provider.hasUnsavedChanges,
+          WebsiteEditorNavigationIntent.samePage ||
+          WebsiteEditorNavigationIntent.newTab =>
+            false,
+        };
     final expectedProviderRevision = provider.navigationStateRevision;
-    if (!provider.isInEditorContext || !hasRelevantDraft) {
+    if (!provider.isInEditorContext || !isDrafted()) {
       return WebsiteEditorNavigationDecision._(
         isAllowed: true,
         provider: provider,
@@ -202,36 +206,33 @@ class WebsiteEditorNavigationGuard {
       return WebsiteEditorNavigationDecision._(isAllowed: false);
     }
 
-    final content = intent == WebsiteEditorNavigationIntent.switchPage
-        ? 'Tienes cambios sin guardar en esta página. Si continúas, la página '
-            'de destino reemplazará ese borrador. Los ajustes generales del '
-            'sitio se conservarán.'
-        : 'Tienes cambios sin guardar en el Website Builder. Si sales, se '
-            'descartarán los borradores de página y del sitio.';
-
-    final shouldContinue = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Cambios sin guardar'),
-            content: Text(content),
-            actions: [
-              TextButton(
-                key: const ValueKey('website-draft-navigation-cancel'),
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                key: const ValueKey('website-draft-navigation-confirm'),
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Continuar sin guardar'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!shouldContinue) {
+    // «Guardar» is the shell's, where there is one above: the same as its
+    // bar's.
+    final commands =
+        context.getInheritedWidgetOfExactType<WebsiteEditorCommandScope>();
+    final leaving = await showWebsiteEditorDialog<_WebsiteEditorLeave>(
+      context,
+      builder: (context) => _WebsiteEditorLeaveDialog(
+        switchesPage: intent == WebsiteEditorNavigationIntent.switchPage,
+        saves: commands != null,
+      ),
+    );
+    if (leaving == null || !context.mounted) {
       return WebsiteEditorNavigationDecision._(isAllowed: false);
+    }
+    if (leaving == _WebsiteEditorLeave.save) {
+      await commands!.onSave();
+      // What could not be saved, or was written meanwhile, stays here.
+      if (!identical(resolveLiveProvider(), provider) || isDrafted()) {
+        return WebsiteEditorNavigationDecision._(isAllowed: false);
+      }
+      return WebsiteEditorNavigationDecision._(
+        isAllowed: true,
+        provider: provider,
+        resolveLiveProvider: resolveLiveProvider,
+        intent: intent,
+        expectedProviderRevision: provider.navigationStateRevision,
+      );
     }
     return WebsiteEditorNavigationDecision._(
       isAllowed: true,
@@ -240,6 +241,63 @@ class WebsiteEditorNavigationGuard {
       intent: intent,
       expectedProviderRevision: expectedProviderRevision,
       discardOnCommit: true,
+    );
+  }
+}
+
+/// What to do with the changes that are not saved, before going.
+enum _WebsiteEditorLeave { save, discard }
+
+/// «Cambios sin guardar»: they are saved, they are let go, or one stays.
+class _WebsiteEditorLeaveDialog extends StatelessWidget {
+  const _WebsiteEditorLeaveDialog({
+    required this.switchesPage,
+    required this.saves,
+  });
+
+  /// To another page of the editor; otherwise, out of it.
+  final bool switchesPage;
+
+  /// Whether they can be saved from here.
+  final bool saves;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final discard = Text(switchesPage ? 'No guardar' : 'Salir sin guardar');
+    return WebsiteEditorDialog(
+      title: 'Cambios sin guardar',
+      width: 420,
+      closeKey: const ValueKey('website-draft-navigation-cancel'),
+      actions: [
+        if (saves) ...[
+          TextButton(
+            key: const ValueKey('website-draft-navigation-confirm'),
+            style: TextButton.styleFrom(foregroundColor: colors.error),
+            onPressed: () =>
+                Navigator.of(context).pop(_WebsiteEditorLeave.discard),
+            child: discard,
+          ),
+          FilledButton(
+            key: const ValueKey('website-draft-navigation-save'),
+            autofocus: true,
+            onPressed: () =>
+                Navigator.of(context).pop(_WebsiteEditorLeave.save),
+            child: Text(switchesPage ? 'Guardar y seguir' : 'Guardar y salir'),
+          ),
+        ] else
+          FilledButton(
+            key: const ValueKey('website-draft-navigation-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
+            onPressed: () =>
+                Navigator.of(context).pop(_WebsiteEditorLeave.discard),
+            child: discard,
+          ),
+      ],
+      child: const SizedBox.shrink(),
     );
   }
 }

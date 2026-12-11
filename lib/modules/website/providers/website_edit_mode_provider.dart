@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:uuid/uuid.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 
+import '../models/website_drawn_letters.dart';
 import '../models/website_page_models.dart';
 import '../models/website_catalog_canvas.dart';
 import '../models/website_product_canvas.dart';
@@ -410,6 +412,39 @@ class WebsiteContinuousFieldEdit {
   bool _hasWrites = false;
 }
 
+/// A setting of the site being changed by a control in hand (a drag, a color
+/// being chosen): all that is written of it until it is let go is one step
+/// of the history, and none when it is left as it was.
+class WebsiteSiteEdit {
+  WebsiteSiteEdit._({
+    required this.bucket,
+    required this.key,
+    required Object? baseline,
+    required String? pending,
+    required WebsiteSitewideAsyncIntent intent,
+    required List<List<Map<String, dynamic>>> history,
+    required int historyIndex,
+  })  : _baseline = baseline,
+        _pending = pending,
+        _intent = intent,
+        _history = history,
+        _historyIndex = historyIndex;
+
+  final WebsiteSitewideDraftBucket bucket;
+  final String key;
+
+  /// What the control held; what the draft held of it; the steps of then.
+  final Object? _baseline;
+  final String? _pending;
+  final List<List<Map<String, dynamic>>> _history;
+  final int _historyIndex;
+
+  WebsiteSitewideAsyncIntent _intent;
+
+  /// Its own step, once it has been written.
+  Object? _step;
+}
+
 Object? _deepCopyContinuousValue(Object? value) {
   if (value is Map) {
     return value.map<Object?, Object?>(
@@ -648,9 +683,6 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   final GlobalKey _screenshotKey = GlobalKey();
   GlobalKey get screenshotKey => _screenshotKey;
 
-  // Key for capturing the preview area for color picking
-  final GlobalKey previewRepaintKey = GlobalKey();
-
   // Transient selection for on-canvas inline editing
   String? _selectedFooterNavId;
   final int _maxHistory = 50;
@@ -849,6 +881,16 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   WebsiteViewport? renderedBlockViewportFor(String blockId) =>
       _renderedBlockViewports[blockId];
 
+  /// How the page on screen draws a text of a block (`title`, or
+  /// `title@slides#0` for an item's) that has the letters `own`, for a
+  /// control that says what the design has; `null` where no page is on
+  /// screen.
+  Future<WebsiteDrawnLetters?> Function(
+    String blockId,
+    String text,
+    Map<String, Object?> own,
+  )? drawnLetters;
+
   /// Arms a callback-only inline control before it knows its block id.
   ///
   /// `BlockSpacerHandle` receives an existing `(blockId, value)` closure from
@@ -990,8 +1032,8 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       baselineValue: baselineValue,
       intent: intent,
       initialBlocks: _deepCopyBlocks(_pageDraft.blocks),
-      initialHistory:
-          _pageDraft.history.map(_deepCopyBlocks).toList(growable: false),
+      // (A step is never changed once it is one: they are held, not copied.)
+      initialHistory: List.of(_pageDraft.history, growable: false),
       initialHistoryIndex: _pageDraft.historyIndex,
     );
     _activeContinuousFieldEdit = edit;
@@ -1106,7 +1148,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
         _pageDraft.blocks = _deepCopyBlocks(expectedEdit._initialBlocks);
         _pageDraft.history
           ..clear()
-          ..addAll(expectedEdit._initialHistory.map(_deepCopyBlocks));
+          ..addAll(expectedEdit._initialHistory);
         _pageDraft.historyIndex = expectedEdit.initialHistoryIndex;
         expectedEdit._hasWrites = false;
         _markPageDocumentMutation();
@@ -1150,13 +1192,14 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   void finalizeActiveContinuousFieldEdit() {
     final active = _activeContinuousFieldEdit;
     if (active != null) finishContinuousFieldEdit(active, active.scopeKey);
+    _siteEdit = null;
   }
 
   void _coalesceContinuousHistory(WebsiteContinuousFieldEdit edit) {
     if (_deepEquals(_pageDraft.blocks, edit._initialBlocks)) {
       _pageDraft.history
         ..clear()
-        ..addAll(edit._initialHistory.map(_deepCopyBlocks));
+        ..addAll(edit._initialHistory);
       _pageDraft.historyIndex = edit.initialHistoryIndex;
       edit._hasWrites = false;
       _refreshPageDirtyState();
@@ -1169,10 +1212,11 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       edit._initialHistory.length,
     );
     for (var index = 0; index < prefixEnd; index++) {
-      prefix.add(_deepCopyBlocks(edit._initialHistory[index]));
+      prefix.add(edit._initialHistory[index]);
     }
     if (prefix.isEmpty) prefix.add(_deepCopyBlocks(edit._initialBlocks));
     prefix.add(_deepCopyBlocks(_pageDraft.blocks));
+    _keepInStep(prefix.last);
     if (prefix.length > _maxHistory) prefix.removeAt(1);
     _pageDraft.history
       ..clear()
@@ -1248,6 +1292,116 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       return WebsiteInlineMutationResult.rejected;
     }
     return operation();
+  }
+
+  WebsiteSiteEdit? _siteEdit;
+
+  /// Takes in hand the setting [key] of the site, to write it as it goes.
+  /// [baseline] is what its control holds.
+  WebsiteSiteEdit? beginSiteEdit({
+    required WebsiteSitewideDraftBucket bucket,
+    required String key,
+    required Object? baseline,
+  }) {
+    finalizeActiveContinuousFieldEdit();
+    final intent = captureSitewideAsyncIntent(
+      bucket: bucket,
+      sourceKeys: <String>{key},
+    );
+    if (intent == null) return null;
+    _lastSiteStep = null;
+    return _siteEdit = WebsiteSiteEdit._(
+      bucket: bucket,
+      key: key,
+      baseline: baseline,
+      pending: _pendingSite(bucket)[key],
+      intent: intent,
+      history: List.of(_pageDraft.history),
+      historyIndex: _pageDraft.historyIndex,
+    );
+  }
+
+  /// Writes what the control in hand holds now ([value]).
+  WebsiteInlineMutationResult writeSiteEdit(
+    WebsiteSiteEdit edit,
+    Object? value,
+    WebsiteInlineMutationResult Function() operation,
+  ) {
+    if (!identical(edit, _siteEdit)) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    if (_deepEquals(value, edit._baseline)) return _takeBackSiteEdit(edit);
+    final result = commitSitewideAsyncIntent(edit._intent, operation);
+    final next = result.accepted
+        ? captureSitewideAsyncIntent(
+            bucket: edit.bucket,
+            sourceKeys: <String>{edit.key},
+          )
+        : null;
+    if (next == null) {
+      _siteEdit = null;
+    } else {
+      edit
+        .._intent = next
+        .._step = _lastSiteStep?.step;
+    }
+    return result;
+  }
+
+  /// Lets the control go: the setting stays as it is.
+  WebsiteInlineMutationResult finishSiteEdit(WebsiteSiteEdit edit) {
+    if (!identical(edit, _siteEdit)) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    _siteEdit = null;
+    _lastSiteStep = null;
+    return WebsiteInlineMutationResult.unchanged;
+  }
+
+  /// Leaves the setting as it was, as if it had not been taken.
+  WebsiteInlineMutationResult cancelSiteEdit(WebsiteSiteEdit edit) {
+    if (!identical(edit, _siteEdit)) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    final result = _takeBackSiteEdit(edit);
+    _siteEdit = null;
+    return result;
+  }
+
+  WebsiteInlineMutationResult _takeBackSiteEdit(WebsiteSiteEdit edit) {
+    final step = edit._step;
+    if (step == null) return WebsiteInlineMutationResult.unchanged;
+    final history = _pageDraft.history;
+    if (history.isEmpty ||
+        !identical(history.last, step) ||
+        _pageDraft.historyIndex != history.length - 1) {
+      return WebsiteInlineMutationResult.rejected;
+    }
+    history
+      ..clear()
+      ..addAll(edit._history);
+    _pageDraft.historyIndex = edit._historyIndex;
+    _lastSiteStep = null;
+    edit._step = null;
+    final pending = _pendingSite(edit.bucket);
+    if (edit._pending case final before?) {
+      pending[edit.key] = before;
+    } else {
+      pending.remove(edit.key);
+    }
+    _markSitewideBucketMutation(edit.bucket);
+    _refreshSiteDirtyState(edit.bucket);
+    final next = captureSitewideAsyncIntent(
+      bucket: edit.bucket,
+      sourceKeys: <String>{edit.key},
+    );
+    if (next == null) {
+      _siteEdit = null;
+    } else {
+      edit._intent = next;
+    }
+    notifyListeners();
+    return WebsiteInlineMutationResult.committed;
   }
 
   bool _validateSitewideAsyncIntent(
@@ -1779,6 +1933,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       return number >= 0;
     }
     if (propertyKey == WebsiteBlockMetaFields.blockHeight.key ||
+        propertyKey == WebsiteBlockMetaFields.contentScale.key ||
         propertyKey.toLowerCase().contains('width')) {
       return number > 0;
     }
@@ -2281,6 +2436,14 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   String? canvasElementSelection(String blockId, {int? slideIndex}) =>
       _canvasElementSelections[_canvasSelectionKey(blockId, slideIndex)];
 
+  /// A block chosen anew is itself what was chosen: the layer it had in hand
+  /// the time before would come back instead of what is touched now.
+  void _forgetCanvasElement(String? blockId) {
+    if (blockId == null) return;
+    _canvasElementSelections
+        .removeWhere((key, _) => key.startsWith('$blockId:'));
+  }
+
   /// Select a nested Canvas layer while restoring its owning block/slide.
   /// Repeated selection is intentional and increments [selectionVersion] so
   /// the inspector can recover after another surface cleared its context.
@@ -2531,8 +2694,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update pending header settings (will be saved with main save button)
   void updateHeaderSettings(Map<String, String> settings) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.header);
-    _sitewideDraft.pendingHeaderSettings = Map<String, String>.from(settings);
+    _changeSite(WebsiteSitewideDraftBucket.header, settings);
     _sitewideDraft.hasHeaderChanges = true;
     debugPrint(
         '📝 [EditProvider] Header settings updated: ${settings.keys.join(', ')}');
@@ -2556,8 +2718,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update a single footer setting for live preview
   void updateFooterSetting(String key, String value) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.footer);
-    _sitewideDraft.pendingFooterSettings[key] = value;
+    _changeSite(WebsiteSitewideDraftBucket.footer, {key: value});
     _sitewideDraft.hasFooterChanges = true;
     debugPrint('🦶 [EditProvider] Footer setting updated: $key = $value');
     notifyListeners();
@@ -2565,8 +2726,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update multiple footer settings at once
   void updateFooterSettings(Map<String, String> settings) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.footer);
-    _sitewideDraft.pendingFooterSettings.addAll(settings);
+    _changeSite(WebsiteSitewideDraftBucket.footer, settings);
     _sitewideDraft.hasFooterChanges = true;
     debugPrint(
         '🦶 [EditProvider] Footer settings updated: ${settings.keys.join(', ')}');
@@ -3074,8 +3234,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update a single theme setting for live preview
   void updateThemeSetting(String key, String value) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.theme);
-    _sitewideDraft.pendingThemeSettings[key] = value;
+    _changeSite(WebsiteSitewideDraftBucket.theme, {key: value});
     _sitewideDraft.hasThemeChanges = true;
     debugPrint('🎨 [EditProvider] Theme setting updated: $key = $value');
     notifyListeners();
@@ -3083,8 +3242,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update multiple theme settings at once
   void updateThemeSettings(Map<String, String> settings) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.theme);
-    _sitewideDraft.pendingThemeSettings.addAll(settings);
+    _changeSite(WebsiteSitewideDraftBucket.theme, settings);
     _sitewideDraft.hasThemeChanges = true;
     debugPrint(
         '🎨 [EditProvider] Theme settings updated: ${settings.keys.join(', ')}');
@@ -3128,8 +3286,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update a single site-wide setting for live preview (saved with Guardar)
   void updateSiteSetting(String key, String value) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.siteSettings);
-    _sitewideDraft.pendingSiteSettings[key] = value;
+    _changeSite(WebsiteSitewideDraftBucket.siteSettings, {key: value});
     _sitewideDraft.hasSiteSettingsChanges = true;
     debugPrint('🏁 [EditProvider] Site setting updated: $key = $value');
     notifyListeners();
@@ -3137,8 +3294,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Update multiple site-wide settings at once (saved with Guardar)
   void updateSiteSettings(Map<String, String> settings) {
-    _markSitewideBucketMutation(WebsiteSitewideDraftBucket.siteSettings);
-    _sitewideDraft.pendingSiteSettings.addAll(settings);
+    _changeSite(WebsiteSitewideDraftBucket.siteSettings, settings);
     _sitewideDraft.hasSiteSettingsChanges = true;
     debugPrint(
         '🏁 [EditProvider] Site settings updated: ${settings.keys.join(', ')}');
@@ -3365,6 +3521,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   }) {
     final ownerId = next.ownerId.trim();
     if (ownerId.isEmpty || ownerId != saved.ownerId) return;
+    final before = effectiveCatalogPresentation(saved);
     final draft = _catalogDrafts[ownerId];
     if (draft == null) {
       _catalogDrafts[ownerId] = _CatalogPresentationDraft(next, saved);
@@ -3373,9 +3530,26 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       if (!draft.changed) draft.baseline = saved;
       draft.value = next;
     }
+    if (!_sameCatalogPresentation(before, next)) {
+      // A page of the catalog may be the first one opened: its history
+      // begins here.
+      if (_pageDraft.history.isEmpty) {
+        _pageDraft.history.add(_deepCopyBlocks(_pageDraft.blocks));
+        _pageDraft.historyIndex = 0;
+      }
+      _catalogBefore.putIfAbsent(ownerId, () => before);
+      _catalogNow[ownerId] = next;
+      _recordSiteStep({'catalog:$ownerId'});
+    }
     _dropUnavailableCatalogSelection();
     notifyListeners();
   }
+
+  static bool _sameCatalogPresentation(
+    WebsiteCatalogPresentation a,
+    WebsiteCatalogPresentation b,
+  ) =>
+      a.normalizedForOwner().hasSamePersistedValue(b.normalizedForOwner());
 
   /// Records what a save wrote for each owner: a draft equal to it is done; a
   /// draft changed meanwhile, even back to the value before, stays pending.
@@ -3388,6 +3562,9 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       if (draft == null) continue;
       draft.baseline = entry.value;
       if (!draft.changed) _catalogDrafts.remove(entry.key);
+      if (_catalogBefore.containsKey(entry.key)) {
+        _catalogSaved[entry.key] = entry.value;
+      }
       changed = true;
     }
     if (changed) notifyListeners();
@@ -3454,6 +3631,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     for (final bucket in WebsiteSitewideDraftBucket.values) {
       _markSitewideBucketMutation(bucket);
     }
+    _forgetSiteSteps();
     _sitewideDraft.hasHeaderChanges = false;
     _sitewideDraft.hasSiteSettingsChanges = false;
     _seoDraft.hasChanges = false;
@@ -3496,6 +3674,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       ..clear()
       ..add(_deepCopyBlocks(_pageDraft.blocks));
     _pageDraft.historyIndex = 0;
+    _forgetSiteSteps();
   }
 
   void _reconcileTransientCanvasSelections() {
@@ -3902,8 +4081,12 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   /// Whether the «Vista HTML» is mounted over the page canvas: on, in the
   /// editor of a page. It draws only where the store's HTML server draws
   /// (`websiteHtmlDraftPath`); elsewhere it is empty and the canvas shows.
+  ///
+  /// «Ver como cliente» always is: the store a customer visits is that page.
   bool get mountsHtmlCanvas =>
-      isInEditorContext && isPageEditorWorkspace && showsHtmlCanvas;
+      isInEditorContext &&
+      isPageEditorWorkspace &&
+      (showsHtmlCanvas || isPreviewMode);
 
   void setShowsHtmlCanvas(bool value) {
     final shown = showsHtmlCanvas;
@@ -4081,6 +4264,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _pageDraft.history
       ..clear()
       ..add(_deepCopyBlocks(baseline));
+    _forgetSiteSteps();
     if (contentChanged) {
       _pageDraft.history.add(_deepCopyBlocks(recovered));
       _pageDraft.historyIndex = 1;
@@ -4164,6 +4348,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _pageDraft.blocks = [];
     _pageDraft.history.clear();
     _pageDraft.historyIndex = -1;
+    _forgetSiteSteps();
     _settings = {};
     _pageDraft.pageId = null;
     _pageDraft.pageSlug = null;
@@ -4203,6 +4388,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
   /// Select a block for editing
   void selectBlock(String? blockId) {
+    if (blockId != _selectedBlockId) _forgetCanvasElement(blockId);
     _selectedBlockId = blockId;
     _resetCanvasTouchMode();
     _selectionVersion++;
@@ -4216,6 +4402,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   /// asked to bring it into view.
   void selectBlockFromOutline(String blockId) {
     if (getBlock(blockId) == null) return;
+    _forgetCanvasElement(blockId);
     _selectedBlockId = blockId;
     _resetCanvasTouchMode();
     _selectionVersion++;
@@ -5798,10 +5985,13 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   /// slide it is editing passes it instead of letting the command re-derive the
   /// selection, so an inspector mounted on slide 2 can never insert into
   /// whatever slide the shared selection happens to point at.
+  ///
+  /// [center] places it there, in the design's units: where it was dropped.
   bool addCanvasElementToCanvasBlock(
     String canvasBlockId,
     String elementType, {
     int? slideIndex,
+    Offset? center,
   }) {
     final blockIndex =
         _pageDraft.blocks.indexWhere((b) => b['id'] == canvasBlockId);
@@ -5838,9 +6028,19 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     final elements = document[WebsiteCanvasResponsivePolicy.elementsKey];
     final index = elements is List ? elements.length : 0;
 
+    final element = createCanvasElement(id: id, type: elementType);
+    if (center != null) {
+      double from(double middle, Object? size) {
+        final start = middle - ((size as num?)?.toDouble() ?? 0) / 2;
+        return start < 0 ? 0 : start.roundToDouble();
+      }
+
+      element['x'] = from(center.dx, element['w']);
+      element['y'] = from(center.dy, element['h']);
+    }
     final inserted = insertCanvasLayer(
       canvasBlockId,
-      createCanvasElement(id: id, type: elementType),
+      element,
       slideIndex: targetSlide,
       index: index,
     );
@@ -6574,6 +6774,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
 
     // Deep copy blocks
     final snapshot = _deepCopyBlocks(_pageDraft.blocks);
+    _keepInStep(snapshot);
     _pageDraft.history.add(snapshot);
     _pageDraft.historyIndex = _pageDraft.history.length - 1;
 
@@ -6600,6 +6801,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _pageDraft.historyIndex--;
     _pageDraft.blocks =
         _deepCopyBlocks(_pageDraft.history[_pageDraft.historyIndex]);
+    _restoreSite();
     _markPageDocumentMutation();
     _reconcileTransientCanvasSelections();
     _refreshPageDirtyState();
@@ -6622,6 +6824,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
     _pageDraft.historyIndex++;
     _pageDraft.blocks =
         _deepCopyBlocks(_pageDraft.history[_pageDraft.historyIndex]);
+    _restoreSite();
     _markPageDocumentMutation();
     _reconcileTransientCanvasSelections();
     _refreshPageDirtyState();
@@ -6630,6 +6833,179 @@ class WebsiteEditModeProvider extends ChangeNotifier {
       '⏩ [EditProvider] Redo: index=${_pageDraft.historyIndex}',
     );
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------
+  // The site's own settings in the history (2026-12-10): a change of the
+  // header, the footer, the theme or a page of the catalog is undone as any
+  // change of the page is. Each step of the history holds, besides the
+  // page's blocks, what those were; until then undoing after one of them
+  // took back the page's change before it and left the setting as it was.
+  // ---------------------------------------------------------------------
+
+  /// What each step holds of the settings changed since the history began.
+  final Expando<Map<(WebsiteSitewideDraftBucket, String), String?>> _stepSite =
+      Expando('site settings of a step');
+
+  /// Those settings, and what each was before its first change.
+  final Map<(WebsiteSitewideDraftBucket, String), String?> _siteBefore = {};
+
+  /// The same of the pages of the catalog, by their owner: what each step
+  /// holds of them, what each was before its first change, what it is now
+  /// and, once saved meanwhile, what it was saved as.
+  final Expando<Map<String, WebsiteCatalogPresentation>> _stepCatalog =
+      Expando('catalog pages of a step');
+  final Map<String, WebsiteCatalogPresentation> _catalogBefore = {};
+  final Map<String, WebsiteCatalogPresentation> _catalogNow = {};
+  final Map<String, WebsiteCatalogPresentation> _catalogSaved = {};
+
+  /// The last step that was only of settings: one more change of the same
+  /// ones right after it (a drag, a word being typed) is the same step.
+  ({Object step, Set<String> keys, DateTime at})? _lastSiteStep;
+
+  Map<String, String> _pendingSite(WebsiteSitewideDraftBucket bucket) =>
+      switch (bucket) {
+        WebsiteSitewideDraftBucket.header =>
+          _sitewideDraft.pendingHeaderSettings,
+        WebsiteSitewideDraftBucket.siteSettings =>
+          _sitewideDraft.pendingSiteSettings,
+        WebsiteSitewideDraftBucket.theme => _sitewideDraft.pendingThemeSettings,
+        WebsiteSitewideDraftBucket.footer =>
+          _sitewideDraft.pendingFooterSettings,
+      };
+
+  String? _siteValue(WebsiteSitewideDraftBucket bucket, String key) =>
+      _pendingSite(bucket)[key] ?? _settings[key]?.toString();
+
+  Map<(WebsiteSitewideDraftBucket, String), String?> _siteNow() => {
+        for (final (bucket, key) in _siteBefore.keys)
+          (bucket, key): _siteValue(bucket, key),
+      };
+
+  void _forgetSiteSteps() {
+    _siteBefore.clear();
+    _catalogBefore.clear();
+    _catalogNow.clear();
+    _catalogSaved.clear();
+    _lastSiteStep = null;
+  }
+
+  /// Keeps in a step of the history what is not in the page's blocks.
+  void _keepInStep(Object step) {
+    _stepSite[step] = _siteNow();
+    _stepCatalog[step] = Map.of(_catalogNow);
+  }
+
+  /// Changes settings of the site ([values]) in the draft, as a step of the
+  /// history.
+  void _changeSite(
+    WebsiteSitewideDraftBucket bucket,
+    Map<String, String> values,
+  ) {
+    final changed = {
+      for (final MapEntry(:key, :value) in values.entries)
+        if (_siteValue(bucket, key) != value) key,
+    };
+    for (final key in changed) {
+      _siteBefore.putIfAbsent((bucket, key), () => _siteValue(bucket, key));
+    }
+    _markSitewideBucketMutation(bucket);
+    _pendingSite(bucket).addAll(values);
+    if (changed.isNotEmpty) _recordSiteStep(changed);
+  }
+
+  void _recordSiteStep(Set<String> keys) {
+    final history = _pageDraft.history;
+    // A text being written is a step of its own when it ends.
+    if (history.isEmpty || _activeContinuousFieldEdit != null) return;
+    final now = DateTime.now();
+    final last = _lastSiteStep;
+    final same = last != null &&
+        _pageDraft.historyIndex == history.length - 1 &&
+        identical(last.step, history.last) &&
+        setEquals(last.keys, keys) &&
+        (_siteEdit != null ||
+            now.difference(last.at) < const Duration(seconds: 1));
+    if (!same) {
+      if (_pageDraft.historyIndex < history.length - 1) {
+        history.removeRange(_pageDraft.historyIndex + 1, history.length);
+      }
+      history.add(_deepCopyBlocks(_pageDraft.blocks));
+      // Index 0 stays: it is the saved/loaded discard baseline.
+      if (history.length > _maxHistory) history.removeAt(1);
+      _pageDraft.historyIndex = history.length - 1;
+    }
+    _keepInStep(history.last);
+    _lastSiteStep = (step: history.last, keys: keys, at: now);
+  }
+
+  /// The site's settings and the pages of the catalog as the step the
+  /// history is at holds them.
+  void _restoreSite() {
+    _lastSiteStep = null;
+    _restoreCatalogPages();
+    if (_siteBefore.isEmpty) return;
+    final index = _pageDraft.historyIndex;
+    final step = _stepSite[_pageDraft.history[index]];
+    // A step from before they were kept says nothing of them.
+    if (step == null && index > 0) return;
+    final buckets = <WebsiteSitewideDraftBucket>{};
+    for (final MapEntry(key: (bucket, key), value: before)
+        in _siteBefore.entries) {
+      final want = step != null && step.containsKey((bucket, key))
+          ? step[(bucket, key)]
+          : before;
+      if (_siteValue(bucket, key) == want) continue;
+      if (want == null || want == _settings[key]?.toString()) {
+        _pendingSite(bucket).remove(key);
+      } else {
+        _pendingSite(bucket)[key] = want;
+      }
+      buckets.add(bucket);
+    }
+    for (final bucket in buckets) {
+      _markSitewideBucketMutation(bucket);
+      _refreshSiteDirtyState(bucket);
+    }
+  }
+
+  void _restoreCatalogPages() {
+    if (_catalogBefore.isEmpty) return;
+    final index = _pageDraft.historyIndex;
+    final step = _stepCatalog[_pageDraft.history[index]];
+    if (step == null && index > 0) return;
+    for (final MapEntry(key: owner, value: before) in _catalogBefore.entries) {
+      final want = step?[owner] ?? before;
+      _catalogNow[owner] = want;
+      final draft = _catalogDrafts[owner];
+      if (draft != null) {
+        draft.value = want;
+      } else {
+        // It was saved meanwhile.
+        _catalogDrafts[owner] = _CatalogPresentationDraft(
+          want,
+          _catalogSaved[owner] ?? before,
+        );
+      }
+    }
+    _dropUnavailableCatalogSelection();
+  }
+
+  /// Whether the draft holds anything of [bucket] to save.
+  void _refreshSiteDirtyState(WebsiteSitewideDraftBucket bucket) {
+    switch (bucket) {
+      case WebsiteSitewideDraftBucket.header:
+        _sitewideDraft.hasHeaderChanges =
+            _sitewideDraft.pendingHeaderSettings.isNotEmpty;
+      case WebsiteSitewideDraftBucket.siteSettings:
+        _sitewideDraft.hasSiteSettingsChanges =
+            _sitewideDraft.pendingSiteSettings.isNotEmpty;
+      case WebsiteSitewideDraftBucket.theme:
+        _sitewideDraft.hasThemeChanges =
+            _sitewideDraft.pendingThemeSettings.isNotEmpty;
+      case WebsiteSitewideDraftBucket.footer:
+        _recomputeFooterChanges();
+    }
   }
 
   void _refreshPageDirtyState() {

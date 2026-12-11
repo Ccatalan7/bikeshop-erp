@@ -6,6 +6,8 @@ import 'package:vinabike_public_core/modules/website/models/website_section_cont
 import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 
 import 'block_composition.dart';
+import 'block_surface.dart';
+import 'photo_sources.dart';
 import 'website_blocks_view.dart';
 
 /// `WebsiteGalleryBlockContent` as a collage (`layout: collage`,
@@ -59,9 +61,19 @@ class CollageSectionView extends StatelessComponent {
         _tile(index, photo, instagram: instagram, now: now),
     ];
 
+    // The operator's background: what shows between the photos and the
+    // piece with the words, in an ink that reads on it.
+    final ground = websiteBlockGround(data, context.theme);
     return section(
-      classes: 'clg',
-      attributes: {if (title.isNotEmpty) 'aria-labelledby': titleId},
+      classes: [
+        'clg',
+        if (ground != null) ground.isDark ? 'clg-own clg-dk' : 'clg-own',
+      ].join(' '),
+      attributes: {
+        if (title.isNotEmpty) 'aria-labelledby': titleId,
+        if (ground != null)
+          'style': '--clg-mist:${ground.css}',
+      },
       [
         div(classes: 'clg-in', [
           if (tiles.isNotEmpty)
@@ -79,8 +91,19 @@ class CollageSectionView extends StatelessComponent {
             if (eyebrow.isNotEmpty)
               p(
                 classes: 'clg-eye',
-                attributes: context.editText(const ['eyebrow']),
-                [if (instagram) RawText(collageInstagramGlyph), .text(eyebrow)],
+                attributes: writtenText(
+                  context,
+                  const ['eyebrow'],
+                  data['eyebrowFormatting'],
+                  weight: 600,
+                  fontSize: WebsiteCollageComposition.desktop.eyebrowSize,
+                  lineHeight: 1,
+                  responsiveSize: true,
+                ),
+                [
+                  if (instagram) RawText(collageInstagramGlyph),
+                  formattedWords(context, eyebrow, data['eyebrowFormatting']),
+                ],
               ),
             if (title.isNotEmpty)
               h2(
@@ -104,8 +127,16 @@ class CollageSectionView extends StatelessComponent {
             if (lede.isNotEmpty)
               p(
                 classes: 'clg-lede',
-                attributes: context.editText(const ['subtitle']),
-                [.text(lede)],
+                attributes: writtenText(
+                  context,
+                  const ['subtitle'],
+                  data['subtitleFormatting'],
+                  weight: 400,
+                  fontSize: WebsiteCollageComposition.desktop.ledeSize,
+                  lineHeight: 1.5,
+                  responsiveSize: true,
+                ),
+                [formattedWords(context, lede, data['subtitleFormatting'])],
               ),
             if (buttonText.isNotEmpty && buttonHref != null)
               div(classes: 'clg-act', [
@@ -113,7 +144,14 @@ class CollageSectionView extends StatelessComponent {
                   classes: 'clg-btn',
                   href: buttonHref,
                   attributes: {
-                    ...context.editText(const ['buttonText']),
+                    ...writtenText(
+                      context,
+                      const ['buttonText'],
+                      data['buttonTextFormatting'],
+                      weight: 700,
+                      fontSize: 16,
+                      lineHeight: 1.1,
+                    ),
                     if (buttonHref.startsWith('https://')) ...{
                       'target': '_blank',
                       'rel': 'noopener',
@@ -125,8 +163,16 @@ class CollageSectionView extends StatelessComponent {
             if (note.isNotEmpty)
               p(
                 classes: 'clg-note',
-                attributes: context.editText(const ['note']),
-                [.text(note)],
+                attributes: writtenText(
+                  context,
+                  const ['note'],
+                  data['noteFormatting'],
+                  weight: 500,
+                  fontSize: WebsiteCollageComposition.desktop.noteSize,
+                  lineHeight: 1.4,
+                  responsiveSize: true,
+                ),
+                [formattedWords(context, note, data['noteFormatting'])],
               ),
           ]),
           if (logo.isNotEmpty)
@@ -153,10 +199,26 @@ class CollageSectionView extends StatelessComponent {
     required DateTime now,
   }) {
     final places = <String>[];
+    // As wide and as tall as it is drawn, in shares of the window: the
+    // composition grows with it.
+    final drawn = <PhotoPlace>[];
     for (final composition in WebsiteCollageComposition.all) {
       if (index >= composition.slots.length) continue;
       final slot = composition.slots[index];
       final band = _bandPrefix(composition.band);
+      drawn.add(
+        PhotoPlace.window(
+          slot.rect.width / composition.designWidth,
+          tall: slot.rect.height / composition.designWidth,
+          upTo: switch (composition.band) {
+            WebsiteCollageBand.phone =>
+              WebsiteCollageComposition.tabletFrom - 1,
+            WebsiteCollageBand.tablet =>
+              WebsiteCollageComposition.desktopFrom - 1,
+            WebsiteCollageBand.desktop => null,
+          },
+        ),
+      );
       places
         ..add('--clg-${band}l:${_pct(slot.rect.left, composition.designWidth)}')
         ..add('--clg-${band}t:${_pct(slot.rect.top, composition.designHeight)}')
@@ -188,6 +250,7 @@ class CollageSectionView extends StatelessComponent {
           src: photo.imageUrl,
           alt: photo.altText,
           attributes: {
+            ...context.photo(photo.imageUrl, drawn),
             'loading': 'lazy',
             'decoding': 'async',
             if (focal != '50% 50%') 'style': 'object-position:$focal',
@@ -321,7 +384,9 @@ String collageCss() =>
 /* Collage: photos edge to edge, the text piece and the badge on them. Its
    own stacking context: the pieces' z-index (up to 21) never climbs over
    the sticky header (.top, z-index 10). */
-.clg{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;--clg-ground:color-mix(in srgb,var(--primary) 58%,#000);--clg-tile:color-mix(in srgb,var(--primary) 72%,#000);--clg-mist:color-mix(in srgb,var(--primary) 9%,#fff);--clg-ink:color-mix(in srgb,var(--primary) 58%,#000);--clg-kick:color-mix(in srgb,var(--primary) 78%,#fff);--clg-lede:color-mix(in srgb,var(--clg-ink) 80%,var(--clg-mist));--clg-meta:color-mix(in srgb,var(--clg-ink) 64%,var(--clg-mist));background:var(--clg-ground)}
+.clg{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;--clg-ground:color-mix(in srgb,var(--primary) 58%,#000);--clg-tile:color-mix(in srgb,var(--primary) 72%,#000);--clg-mist:color-mix(in srgb,var(--primary) 9%,#fff);--clg-ink:color-mix(in srgb,var(--primary) 58%,#000);--clg-kick:color-mix(in srgb,var(--primary) 78%,#fff);--clg-lede:color-mix(in srgb,var(--clg-ink) 80%,var(--clg-mist));--clg-meta:color-mix(in srgb,var(--clg-ink) 64%,var(--clg-mist));--clg-on:#fff;background:var(--clg-ground)}
+.clg.clg-dk{--clg-ink:#fff;--clg-on:var(--clg-mist)}
+.clg.clg-own{--clg-kick:color-mix(in srgb,var(--clg-ink) 78%,transparent);background:transparent}
 .clg-in{position:relative}
 .clg-ph{list-style:none;margin:0;padding:0}
 .clg-t{position:absolute;overflow:hidden;background:var(--clg-tile)}
@@ -341,8 +406,8 @@ String collageCss() =>
 .clg-title{font-family:var(--head);font-weight:600;line-height:1.02;letter-spacing:.005em;text-transform:uppercase;color:var(--clg-ink);text-wrap:balance}
 .clg-lede{font-family:var(--body);font-weight:400;line-height:1.5;color:var(--clg-lede)}
 .clg-act{margin-top:.25em}
-.clg-btn{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;border-radius:10px;background:var(--clg-ink);color:#fff;font-family:var(--body);font-weight:700;line-height:1.1;text-decoration:none}
-.clg-btn:hover{background:var(--primary);color:#fff}
+.clg-btn{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;border-radius:10px;background:var(--clg-ink);color:var(--clg-on);font-family:var(--body);font-weight:700;line-height:1.1;text-decoration:none}
+.clg-btn:hover{background:var(--primary);color:#fff}.clg.clg-dk .clg-btn:hover{background:color-mix(in srgb,var(--primary) 10%,var(--clg-ink));color:var(--clg-on)}
 .clg-btn svg{width:18px;height:18px;flex:none}
 .clg-note{font-family:var(--body);font-weight:500;line-height:1.4;color:var(--clg-meta)}
 .clg-av{position:absolute;z-index:21;place-items:center;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--clg-mist),0 0 0 6px var(--accent),0 10px 28px rgba(15,34,54,.3)}

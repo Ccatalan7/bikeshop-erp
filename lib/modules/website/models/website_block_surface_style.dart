@@ -21,16 +21,13 @@ import 'website_responsive_authoring.dart';
 /// .paddingTop`). This lets an older client edit the base and round-trip the
 /// unknown override without creating a second shared authority.
 ///
-/// Authoring choices are closed sets. Values outside these closed choices remain readable and render unchanged;
-/// opening the inspector never normalizes a historical document.
+/// Every size is free (owner, 2026-12-10: «¿por qué hay tantas cosas
+/// fijas?»): a margin, a border and a corner take any number in their range.
+/// A value outside it stays readable and renders unchanged; opening the
+/// inspector never normalizes a historical document.
 abstract final class WebsiteBlockSurfaceFields {
   static const String legacyMapKey = 'style';
   static const String scalarSafeMapKey = 'surfaceStyle';
-
-  static const List<double> verticalPaddingChoices = <double>[0, 32, 48, 64];
-  static const List<double> horizontalPaddingChoices = <double>[0, 16, 24, 32];
-  static const List<double> borderWidthChoices = <double>[0, 1];
-  static const List<double> borderRadiusChoices = <double>[0, 4, 10, 14];
 
   static const Map<String, Map<String, Object?>> depthChoices =
       <String, Map<String, Object?>>{
@@ -63,7 +60,7 @@ abstract final class WebsiteBlockSurfaceFields {
 
   static const WebsiteBlockFieldSchema paddingTop = WebsiteBlockFieldSchema(
     key: 'surfacePaddingTop',
-    label: 'Relleno superior',
+    label: 'Margen superior',
     type: WebsiteBlockFieldType.number,
     min: 0,
     max: 240,
@@ -77,10 +74,10 @@ abstract final class WebsiteBlockSurfaceFields {
 
   static const WebsiteBlockFieldSchema paddingRight = WebsiteBlockFieldSchema(
     key: 'surfacePaddingRight',
-    label: 'Relleno derecho',
+    label: 'Margen derecho',
     type: WebsiteBlockFieldType.number,
     min: 0,
-    max: 32,
+    max: 240,
     responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
     propertyFamily: WebsiteResponsivePropertyFamily.spacing,
     authoringSurfaces: {
@@ -91,7 +88,7 @@ abstract final class WebsiteBlockSurfaceFields {
 
   static const WebsiteBlockFieldSchema paddingBottom = WebsiteBlockFieldSchema(
     key: 'surfacePaddingBottom',
-    label: 'Relleno inferior',
+    label: 'Margen inferior',
     type: WebsiteBlockFieldType.number,
     min: 0,
     max: 240,
@@ -105,10 +102,10 @@ abstract final class WebsiteBlockSurfaceFields {
 
   static const WebsiteBlockFieldSchema paddingLeft = WebsiteBlockFieldSchema(
     key: 'surfacePaddingLeft',
-    label: 'Relleno izquierdo',
+    label: 'Margen izquierdo',
     type: WebsiteBlockFieldType.number,
     min: 0,
-    max: 32,
+    max: 240,
     responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
     propertyFamily: WebsiteResponsivePropertyFamily.spacing,
     authoringSurfaces: {

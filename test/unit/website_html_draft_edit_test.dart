@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart' show FontWeight;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/website_canvas_manipulation.dart';
 import 'package:vinabike_erp/modules/website/models/website_action.dart';
@@ -12,6 +13,7 @@ import 'package:vinabike_erp/modules/website/models/website_editor_capability.da
 import 'package:vinabike_erp/modules/website/models/website_responsive_projection.dart';
 import 'package:vinabike_erp/modules/website/providers/website_edit_mode_provider.dart';
 import 'package:vinabike_erp/modules/website/services/website_html_draft_picks.dart';
+import 'package:vinabike_erp/modules/website/widgets/text_formatting_toolbar.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_block_content_presenters.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_html_draft_view.dart';
 import 'package:vinabike_erp/modules/website/widgets/website_inline_field_binding.dart';
@@ -332,8 +334,8 @@ void main() {
 
     test(
         'a toolbar may change bold, italic, underline, the size, the '
-        'theme\'s style and color, the alignment and a link; and only clear '
-        'what a theme style or color replaces', () {
+        'theme\'s style and color, a color of its own, the alignment, a link '
+        'and the box\'s width; and only clear what a theme style replaces', () {
       for (final changes in <Map<String, Object?>>[
         {'bold': true, 'underline': null, 'fontSize': 18},
         {
@@ -345,9 +347,15 @@ void main() {
           'fontFamily': null,
         },
         {'colorRole': 'brand', 'textColor': null},
+        {'colorRole': null, 'textColor': 0xFF1234AB},
+        {'boxWidth': 320},
+        {'boxWidth': null},
         {'textStyle': null, 'colorRole': null},
         {'textAlign': 'center'},
+        {'textAlign': 'left'},
         {'textAlign': null},
+        // A title the design draws bold, let go of it.
+        {'bold': null, 'fontWeight': 3},
         {'linkUrl': '/productos'},
         {'linkUrl': 'https://vinabike.cl/pagina/frenos'},
         {'linkUrl': null},
@@ -359,7 +367,13 @@ void main() {
         );
       }
       for (final changes in <Map<String, Object?>>[
-        {'textColor': 0xFF000000},
+        // A color the paper shows through, or that is not one.
+        {'textColor': 0x80000000},
+        {'textColor': 0xFF000000 + .5},
+        {'textColor': '#ff0000'},
+        {'boxWidth': 10},
+        {'boxWidth': 9000},
+        {'boxWidth': 'wide'},
         {'bold': 'yes'},
         {'fontSize': 2},
         {'fontSize': double.infinity},
@@ -368,7 +382,9 @@ void main() {
         {'linkUrl': ''},
         {'textStyle': 'title9'},
         {'colorRole': '#ff0000'},
-        {'textAlign': 'left'},
+        {'textAlign': 'up'},
+        {'fontWeight': 12},
+        {'fontWeight': 3.5},
         {'lineHeight': 1.4},
         {'fontFamily': 'Comic Sans'},
       ]) {
@@ -378,6 +394,23 @@ void main() {
           reason: '$changes',
         );
       }
+    });
+
+    test('a weight is read back as a whole number', () {
+      final provider = _provider('faq', {
+        'title': 'Preguntas',
+        'titleFormatting': {'bold': true},
+        'items': <Object?>[],
+      });
+      addTearDown(provider.dispose);
+      final write = _fields(provider, 'faq').beginText(null, ['title'])!;
+      final next = write.formattingWith({'bold': null, 'fontWeight': 3})!;
+      expect(next, {'fontWeight': 3});
+      expect(next['fontWeight'], isA<int>());
+      expect(
+        TextFormatting.fromJson(Map<String, dynamic>.from(next)).fontWeight,
+        FontWeight.w400,
+      );
     });
 
     test('only a text field the block declares', () {
@@ -470,6 +503,48 @@ void main() {
       expect(_data(provider)['blockHeight'], 520);
     });
 
+    test('the words of a hero and of a video grow with its height, one step',
+        () {
+      for (final type in ['hero', 'videoBanner']) {
+        final provider = _provider(type, {'title': 'Portada'});
+        addTearDown(provider.dispose);
+        final fields = _fields(provider, type);
+        expect(
+          fields.commitHeight(fields.beginHeight()!, 520, words: 1.304),
+          isTrue,
+        );
+        expect(_data(provider)['blockHeight'], 520);
+        expect(_data(provider)['contentScale'], 1.3);
+        provider.undo();
+        expect(_data(provider)['blockHeight'], isNull);
+        expect(_data(provider)['contentScale'], isNull);
+        provider.redo();
+        // Its own height back: its words, their size.
+        expect(fields.commitHeight(fields.beginHeight()!, null), isTrue);
+        expect(_data(provider)['blockHeight'], isNull);
+        expect(_data(provider)['contentScale'], isNull);
+      }
+      // A page drawn before the words grew sends only the height.
+      final older = _provider('hero', {'title': 'Portada', 'contentScale': .8});
+      addTearDown(older.dispose);
+      final fields = _fields(older, 'hero');
+      expect(fields.commitHeight(fields.beginHeight()!, 520), isTrue);
+      expect(_data(older)['contentScale'], .8);
+      // And a slide show is composed at its height: nothing else is written.
+      final car = _provider('carousel', {
+        'slides': [
+          {'title': 'Una'},
+        ],
+      });
+      addTearDown(car.dispose);
+      final slides = _fields(car, 'carousel');
+      expect(
+        slides.commitHeight(slides.beginHeight()!, 520, words: 1.3),
+        isTrue,
+      );
+      expect(_data(car)['contentScale'], isNull);
+    });
+
     test('a block whose content owns its height has no handle', () {
       final provider = _provider('text', {'text': 'Un párrafo'});
       addTearDown(provider.dispose);
@@ -493,6 +568,25 @@ void main() {
       )! as WebsiteHtmlDraftHeight;
       expect(commit.step, WebsiteHtmlDraftHeightStep.commit);
       expect(commit.value, 520);
+      expect(commit.words, isNull);
+      expect(
+        (WebsiteHtmlDraftMessage.fromHandler(
+          'vbDraftHeight',
+          ['b1', 'commit', 520, 1.3],
+        )! as WebsiteHtmlDraftHeight)
+            .words,
+        1.3,
+      );
+      for (final words in [0, -1, 40, double.nan, '1.3']) {
+        expect(
+          (WebsiteHtmlDraftMessage.fromHandler(
+            'vbDraftHeight',
+            ['b1', 'commit', 520, words],
+          )! as WebsiteHtmlDraftHeight)
+              .words,
+          isNull,
+        );
+      }
       expect(
         (WebsiteHtmlDraftMessage.fromHandler(
           'vbDraftHeight',
@@ -2056,6 +2150,16 @@ void main() {
       })! as WebsiteHtmlDraftLayerCommand;
       expect(duplicate.slide, isNull);
       expect(duplicate.command, WebsiteHtmlDraftLayerCommandKind.duplicate);
+      // Another photo, which the editor asks for: nothing to write yet.
+      final photo = WebsiteHtmlDraftMessage.fromHandler(
+        'vbDraftLayerCommand',
+        ['b1', 1, 'l1', 'photo'],
+      )! as WebsiteHtmlDraftLayerCommand;
+      expect(photo.command, WebsiteHtmlDraftLayerCommandKind.photo);
+      final provider = campaign();
+      addTearDown(provider.dispose);
+      expect(websiteHtmlDraftLayerCommand(provider, photo), isFalse);
+      expect(provider.canUndo, isFalse);
       for (final args in [
         ['b1', 1, 'l1', 'delete'],
         ['b1', 1, 'l1', null],
@@ -2248,5 +2352,49 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  // Dragging from «Agregar» over the page landed nowhere since the page
+  // became the editor's (2026-12-10): the page answers where it would land.
+  group('what is dragged from «Agregar» lands where the page says', () {
+    test('a section, on a seam', () {
+      final after = WebsiteHtmlDraftLanding.parse('{"seam":["b2","after"]}')
+          as WebsiteHtmlDraftSeam;
+      expect((after.anchor, after.after), ('b2', true));
+      expect(after.indexIn(['b1', 'b2', 'b3']), 2);
+      const before = WebsiteHtmlDraftSeam('b2', after: false);
+      expect(before.indexIn(['b1', 'b2', 'b3']), 1);
+      // The section it was shown beside is gone: at the end.
+      expect(before.indexIn(['b1']), 1);
+    });
+
+    test('a layer, on a point of a composition', () {
+      final slide = WebsiteHtmlDraftLanding.parse('{"layer":["b1",2,577,-4]}')
+          as WebsiteHtmlDraftPoint;
+      expect((slide.id, slide.slide, slide.x, slide.y), ('b1', 2, 577.0, -4.0));
+      final own = WebsiteHtmlDraftLanding.parse('{"layer":["b1",null,10,20]}')
+          as WebsiteHtmlDraftPoint;
+      expect(own.slide, isNull);
+    });
+
+    test('anything else lands nowhere', () {
+      for (final answer in [
+        null,
+        '',
+        12,
+        'b1',
+        '[]',
+        '{}',
+        '{"seam":["b2"]}',
+        '{"seam":["","after"]}',
+        '{"seam":["b2","inside"]}',
+        '{"layer":["b1",-1,0,0]}',
+        '{"layer":["b1",1.5,0,0]}',
+        '{"layer":["b1",0,"x",0]}',
+      ]) {
+        expect(WebsiteHtmlDraftLanding.parse(answer), isNull,
+            reason: '$answer');
+      }
+    });
   });
 }
