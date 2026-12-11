@@ -1033,6 +1033,14 @@ Después de cambiar los campos o el constructor de un objeto que vive toda la
 sesión, `native_session.sh restart` (vuelve a Inicio: se avisa y se navega de
 nuevo), y antes de culpar al servidor se lee `.tmp/native-session/run.log`.
 
+Lo mismo le pasa al `State` de una página abierta (2026-12-11): un campo con
+inicializador (el mapa de columnas de Facturas de compra) no gana la clave
+nueva, y la columna agregada no aparece aunque el reload diga «Reloaded».
+No hace falta `restart`: salir de la página y volver a entrar crea otro
+`State`. Si además cambió lo que se lee (un campo nuevo en el modelo de
+lista), la caché del servicio sigue con las filas viejas hasta que se fuerza
+la lectura (el botón «Actualizar» de la página).
+
 ### `tap --label` no encuentra una opción de `VbSegmented` (2026-11-13)
 
 `read` lista «Días · [botón]», pero `find --label "Días"` sólo devuelve el
