@@ -1351,6 +1351,13 @@ el guardado.
 
 ### Cerrado
 
+- 2026-12-11 · R-65, una garantía cubierta en $0 quedaba «pagada» sin pago y
+  no se podía entregar (PG-00749). `recalculate_sales_invoice_settlement`
+  daba por pagada una factura cuyo crédito alcanza el total, y 0 alcanza a 0.
+  → El respaldo de una garantía cubierta nunca queda pagado
+  (`20261211055500`, con `mechanic_job_covered_warranty_delivery.sql`). Queda:
+  la guardia de garantías lee el estado «pagado» como un pago; debería mirar
+  la plata.
 - 2026-12-10 · R-40, la tienda preguntaba «¿cambió el armazón?» armándolo
   entero: 42,5 ms y ~1.440 bloques en cada una de ~2.090 preguntas al día, el
   4,7 % del tiempo de la base. → La huella sale de las escrituras de sus
