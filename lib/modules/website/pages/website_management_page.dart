@@ -142,7 +142,6 @@ class _WebsiteManagementPageState extends State<WebsiteManagementPage> {
       embedded: widget.embedded,
       showBack: false,
       title: 'Sitio web',
-      description: '',
       actions: [
         IconButton(
           key: const ValueKey('website-hub-manual'),

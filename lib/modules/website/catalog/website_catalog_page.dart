@@ -21,8 +21,6 @@ class WebsiteCatalogPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => WebsiteAdminShell(
         title: 'Catálogo de la tienda',
-        description: 'Qué se vende en vinabike.cl, por qué lo demás no, y '
-            'cómo se ve en la página real.',
         child: WebsiteCatalogWorkspace(initialTab: initialTab),
       );
 }

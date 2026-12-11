@@ -182,40 +182,6 @@ void main() {
     expect(quickCreate, contains('writeGuard: writeGuard'));
   });
 
-  test('custom-domain dialog claims the exact tenant owner before its write',
-      () {
-    final source = File(
-      'lib/public_store/widgets/public_store_layout.dart',
-    ).readAsStringSync();
-    final start = source.indexOf('Future<void> _showDomainAndUrlDialog(');
-    final end = source.indexOf(
-      'Widget _buildUnpublishedSiteScaffold(',
-      start,
-    );
-    final domain = source.substring(start, end);
-
-    expect(domain, contains('captureSitewideAsyncIntent('));
-    expect(domain, contains("sourceKeys: const <String>['custom_domain']"));
-    expect(domain, contains('showDialog<_DomainDialogResult>('));
-    expect(domain, contains('final writeGuard = authority.claimForWrite()'));
-    expect(domain, contains("supabase.from('tenants').update"));
-    expect(domain, contains(".eq('id', authority.tenantId)"));
-    expect(domain, contains("isFilter('custom_domain', null)"));
-    expect(
-      domain.indexOf('captureSitewideAsyncIntent('),
-      lessThan(domain.indexOf(".select('subdomain, custom_domain')")),
-    );
-    expect(
-      domain.indexOf('showDialog<_DomainDialogResult>('),
-      lessThan(domain.indexOf('final writeGuard = authority.claimForWrite()')),
-    );
-    expect(
-      domain.indexOf('final writeGuard = authority.claimForWrite()'),
-      lessThan(domain.indexOf("supabase.from('tenants').update")),
-    );
-    expect(domain, isNot(contains('_resolveTenantIdForSave')));
-  });
-
   test('valid publication is one atomic tenant-A mutable statement', () async {
     final mutableBodies = <String>[];
     final service = _service(MockClient((request) async {

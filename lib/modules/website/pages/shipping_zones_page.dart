@@ -362,7 +362,6 @@ class _ShippingZonesPageState extends State<ShippingZonesPage> {
     return WebsiteAdminShell(
       embedded: widget.embedded,
       title: 'Envíos',
-      description: 'Lo que cuesta el despacho según la región de destino.',
       actions: [
         OutlinedButton.icon(
           key: const ValueKey('shipping-zones-suggest'),

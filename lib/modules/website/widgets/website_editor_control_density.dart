@@ -114,8 +114,11 @@ class WebsiteEditorControlTarget extends StatelessWidget {
             minWidth: minimumWidth ? minimumTarget : 0,
             minHeight: minimumTarget,
           ),
+          // As wide as what it holds, also in a row that could give it all
+          // of itself (a [Wrap]).
           child: Align(
-            alignment: Alignment.center,
+            widthFactor: 1,
+            heightFactor: 1,
             child: child,
           ),
         ),

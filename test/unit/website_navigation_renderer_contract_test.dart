@@ -5,9 +5,8 @@ import '../support/library_source.dart';
 
 void main() {
   test('navigation width control selects the saved desktop renderer', () {
-    final editor = File(
-      'lib/modules/website/pages/navigation_management_page.dart',
-    ).readAsStringSync();
+    final editor = readLibrarySource(
+        'lib/modules/website/pages/navigation_management_page.dart');
     final layout =
         readLibrarySource('lib/public_store/widgets/public_store_layout.dart');
     final inspector = readLibrarySource(
@@ -131,8 +130,11 @@ void main() {
   });
 
   test('category scope survives editor save and renderer projection', () {
-    final editor = File(
-      'lib/modules/website/pages/navigation_management_page.dart',
+    final editor = readLibrarySource(
+        'lib/modules/website/pages/navigation_management_page.dart');
+    // The menus choose a link in the editor's one window of links.
+    final picker = File(
+      'lib/modules/website/widgets/website_link_picker.dart',
     ).readAsStringSync();
     final menu = File(
       'lib/public_store/widgets/mega_menu.dart',
@@ -140,22 +142,17 @@ void main() {
 
     expect(
       editor,
-      contains('WebsiteCatalogQuery.tryParse(uri)'),
-    );
-    expect(
-      editor,
       contains(
         'query?.categoryScope ?? WebsiteCatalogCategoryScope.subtree',
       ),
     );
+    expect(editor, contains('value: _href,'));
     expect(
-      editor,
-      contains('categoryScope: _selectedCategoryScope'),
+      picker,
+      contains('_currentQuery?.categoryScope ?? '
+          'WebsiteCatalogCategoryScope.subtree'),
     );
-    expect(
-      editor,
-      contains('_selectedCategoryScope = WebsiteCatalogCategoryScope.direct'),
-    );
+    expect(picker, contains('WebsiteCatalogQuery(categoryScope: _scope)'));
     expect(
       menu,
       contains(

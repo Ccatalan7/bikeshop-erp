@@ -1368,8 +1368,40 @@ trae `VinabikeThemeRoles`. Dura un cuadro y se recupera solo. Arreglo: que la
 carga use `AppTheme.resolve`, como lo que viene después
 (`vinabike_theme_resolver_test.dart` fija hoy lo contrario). Liviano; no urge.
 
+**R-67 · Lo que se edita en «Datos y contacto» y «Pagos» del sitio lo pisa la
+ficha de la empresa.** Visto el 2026-12-10 leyendo el código:
+`CompanyProfileService._buildWebsiteSettings` vuelve a escribir en
+`website_settings` el nombre, el contacto, el WhatsApp y los datos de la
+transferencia cada vez que se guarda «Empresa», así que una corrección hecha
+en el sitio se devuelve sola. Raíz: dos dueños del mismo dato. Arreglo: uno
+solo (la empresa) y que el sitio lo edite allí, o que el sitio sea el dueño y
+la empresa lo lea; primero, medir cuáles de esos valores difieren hoy.
+
+**R-68 · «SEO y visibilidad» mira la tienda que ya no existe.** Visto el
+2026-12-10 en la app: «Sin build válido · release.json no prueba una
+publicación», «Automatización desactivada · rev. 778 pendiente», «Sin
+conexión con Google», con la tienda publicada esa misma tarde y Google
+conectado. La tienda es HTML en Cloud Run; esa página sigue esperando la
+evidencia del build de Flutter. Salió de «Ajustes del sitio»; queda en
+`/website/seo`. Arreglo: que lea lo que la tienda de hoy dice de sí misma, o
+retirarla.
+
 ### Cerrado
 
+- 2026-12-10 · R-65, los menús del sitio no se podían ordenar, y después de
+  moverlos se veían como antes. Raíz: el orden se guardaba con un `upsert` sin
+  los campos obligatorios, que siempre fallaba, y entonces fila por fila; y al
+  releer, `loadNavigation` devolvía lo que ya tenía. → Un comando de la base
+  (`move_website_navigation`: una transacción, nunca dentro de sí misma) y la
+  lectura se fuerza. El arrastre se probó de ida y vuelta en la app.
+- 2026-12-10 · R-66, «Enlaces» acusaba 48 enlaces buenos. Raíz: contaba los
+  productos leyéndolos, y la base responde a lo más 1.000 filas de 1.863; las
+  marcas y las secciones no las conocía. → Los cuenta el servidor
+  (`catalog_category_counts_v1`) y la misma lista la usa el buscador de
+  enlaces. **Trampa:** rehecha, acusó 113 hasta verla en la app: la fila del
+  servidor dice `category_id` y el código leía `id`, y la prueba sólo miraba
+  el conteo. Ahora la prueba va de la respuesta del servidor al aviso
+  (`website_destination_audit_load_test.dart`).
 - 2026-12-10 · R-59, el editor del sitio bajaba el catálogo entero cada vez
   que se tocaba algo que elige productos: 1.863 filas (unos 600 kB) al
   seleccionar un bloque de productos, un precio, una foto de producto o un

@@ -36,6 +36,10 @@ class WebsiteLinkValueEditor extends StatelessWidget {
   /// section needs its page.
   final bool sitewide;
 
+  /// What an address leads to, said by whoever knows the names of what it
+  /// names by its id; null for one it does not know.
+  final String? Function(String href)? describe;
+
   @visibleForTesting
   final WebsiteLinkCategoryLoader? categoryLoader;
 
@@ -48,6 +52,7 @@ class WebsiteLinkValueEditor extends StatelessWidget {
     this.kinds,
     this.removable = false,
     this.sitewide = false,
+    this.describe,
     this.categoryLoader,
     this.asyncBinding,
   });
@@ -131,7 +136,7 @@ class WebsiteLinkValueEditor extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  summarize(value),
+                  describe?.call(value) ?? summarize(value),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: colors.onSurface),

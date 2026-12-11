@@ -89,15 +89,24 @@ void main() {
       'lib/modules/website/pages/seo_settings_page.dart',
     ).readAsStringSync();
 
-    expect(settingsSource, contains("context.push('/website/seo')"));
-    expect(settingsSource, contains("'seo_meta_title':"));
-    expect(settingsSource, contains("'seo_meta_description':"));
-    expect(settingsSource, contains("'seo_meta_keywords':"));
-    expect(settingsSource, contains("'seo_og_image':"));
+    for (final key in const [
+      'seo_meta_title',
+      'seo_meta_description',
+      'seo_product_title_template',
+      'seo_product_description_template',
+    ]) {
+      expect(settingsSource, contains("    '$key',\n"), reason: key);
+    }
+    expect(
+      settingsSource,
+      contains("const String _shareImageKey = 'seo_og_image';"),
+    );
     expect(settingsSource, contains('WebsiteImagePickerField('));
-    expect(settingsSource, isNot(contains("'meta_title':")));
-    expect(settingsSource, isNot(contains("'meta_description':")));
-    expect(settingsSource, isNot(contains("'meta_keywords':")));
+    // The old names are read while the new ones are empty, never written;
+    // and Google has not read keywords in years.
+    expect(settingsSource, isNot(contains("_Setting('meta_")));
+    expect(settingsSource, isNot(contains("    'meta_")));
+    expect(settingsSource, isNot(contains('keywords')));
     expect(
       centerSource,
       contains("route: '/website/settings?section=seo'"),

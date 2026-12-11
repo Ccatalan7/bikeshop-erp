@@ -15,8 +15,11 @@ import 'package:vinabike_erp/modules/website/models/website_page_models.dart';
 import 'package:vinabike_erp/modules/website/pages/navigation_management_page.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
 import 'package:vinabike_erp/modules/website/widgets/navigation_brand_picker.dart';
+import 'package:vinabike_erp/modules/website/widgets/website_editor_look.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+
+import '../support/site_admin_host.dart';
 
 const _tenantId = '7e300917-0000-4000-8000-0000000000f2';
 const _shimano = '7e300917-0000-4000-8000-0000000000b1';
@@ -157,13 +160,8 @@ void main() {
           ChangeNotifierProvider<TenantService>.value(value: tenantService),
           ChangeNotifierProvider<CategoryService>.value(value: categories),
         ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: NavigationManagementPage(
-              embedded: true,
-              brandSource: _Brands(),
-            ),
-          ),
+        child: siteAdminHost(
+          NavigationManagementPage(embedded: true, brandSource: _Brands()),
         ),
       ),
     );
@@ -177,17 +175,19 @@ void main() {
     (tester) async {
       final service = await openPage(tester);
       // Under «Marcas», which already holds Kenda.
-      await tester.tap(find.byTooltip('Más acciones de Marcas'));
+      await tester.tap(find.byTooltip('Más de Marcas'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Agregar subenlace'));
+      await tester.tap(find.text('Agregar dentro'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Marca'));
+      await tester.tap(find.text('Marca'));
       await tester.pumpAndSettle();
 
       // Active brands only, the ones on sale first.
       final rows = [
-        for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
-          if (tile.key case ValueKey<String>(:final value)
+        for (final row in tester.widgetList<WebsiteEditorRow>(
+          find.byType(WebsiteEditorRow),
+        ))
+          if (row.key case ValueKey<String>(:final value)
               when value.startsWith('navigation-brand-'))
             value,
       ];
@@ -196,16 +196,17 @@ void main() {
         NavigationBrandPicker.rowKey(_maxxis).value,
         NavigationBrandPicker.rowKey(_kenda).value,
       ]);
-      expect(find.text('120 en la tienda'), findsOneWidget);
+      expect(find.text('120 productos'), findsOneWidget);
       expect(find.text('Sin productos en la tienda'), findsOneWidget);
 
       await tester.tap(find.byKey(NavigationBrandPicker.rowKey(_maxxis)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(NavigationBrandPicker.rowKey(_shimano)));
       await tester.pumpAndSettle();
+      // Each one goes by its own name.
       expect(
-        find.text('Se agregan 2 enlaces, uno por marca, con su nombre.'),
-        findsOneWidget,
+        find.byKey(const ValueKey<String>('navigation-label-field')),
+        findsNothing,
       );
 
       // The search narrows the list.
@@ -220,7 +221,9 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Crear'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('navigation-save')),
+      );
       await tester.pumpAndSettle();
 
       expect(
@@ -244,12 +247,12 @@ void main() {
       final service = await openPage(tester);
       await tester.tap(find.byTooltip('Expandir Marcas'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Más acciones de Kenda'));
+      await tester.tap(find.byTooltip('Más de Kenda'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Editar'));
       await tester.pumpAndSettle();
 
-      final kenda = tester.widget<ListTile>(
+      final kenda = tester.widget<WebsiteEditorRow>(
         find.byKey(NavigationBrandPicker.rowKey(_kenda)),
       );
       expect(kenda.selected, isTrue);
@@ -258,14 +261,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextFormField>(
+            .widget<TextField>(
               find.byKey(const ValueKey<String>('navigation-label-field')),
             )
             .controller
             ?.text,
         'Maxxis',
       );
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('navigation-save')),
+      );
       await tester.pumpAndSettle();
 
       expect(

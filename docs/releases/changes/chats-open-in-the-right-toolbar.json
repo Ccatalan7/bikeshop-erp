@@ -80,7 +80,7 @@
     },
     {
       "path": "lib/modules/website/pages/online_orders_page.dart",
-      "sha256": "d8493178dc49d6fae95d56e4ac2d27add30971cc3611a7ec59bf4021a1768866"
+      "sha256": "df887778320fbd2723d88df10df42a57e80e1610663e44b2bc12e93a417eb788"
     },
     {
       "path": "lib/shared/services/right_toolbar_service.dart",

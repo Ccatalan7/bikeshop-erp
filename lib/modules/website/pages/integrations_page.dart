@@ -2,15 +2,21 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../shared/widgets/branded_loading.dart';
+
+import '../../../shared/config/supabase_config.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../providers/website_edit_mode_provider.dart';
 import '../services/google_business_service.dart';
 import '../services/website_service.dart';
 import '../widgets/website_admin_ui.dart';
+import '../widgets/website_editor_dialog.dart';
+import '../widgets/website_editor_look.dart';
 
-/// Integrations configuration page for Google Merchant, Analytics, etc.
+/// «Integraciones»: what the site is connected to, and how each one is.
 class IntegrationsPage extends StatefulWidget {
   final bool embedded;
 
@@ -21,11 +27,6 @@ class IntegrationsPage extends StatefulWidget {
 }
 
 class _IntegrationsPageState extends State<IntegrationsPage> {
-  final bool _isLoading = false;
-  final String _subdomain = 'vinabike';
-  final String _gaTrackingId = 'G-FR5Q37BW43';
-  final int _gmcProductCount = 0;
-
   bool _attemptedProviderTokenEnsure = false;
 
   // Google Business Profile
@@ -47,14 +48,19 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     super.dispose();
   }
 
-  String get _feedUrl {
-    const supabaseUrl = 'https://xzdvtzdqjeyqxnkqprtf.supabase.co/functions/v1';
-    return '$supabaseUrl/google-merchant-feed?tenant=$_subdomain';
+  String _setting(String key) => _websiteService.getSetting(key, '').trim();
+
+  /// Where Merchant reads the products of this store.
+  String? get _feedUrl {
+    final host = Uri.tryParse(_setting('store_url'))?.host ?? '';
+    return host.isEmpty
+        ? null
+        : '${SupabaseConfig.url}/functions/v1/google-merchant-feed'
+            '?domain=$host';
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final googleBusinessService = context.watch<GoogleBusinessService>();
 
     // After returning from OAuth, some browsers will have the new session
@@ -73,284 +79,226 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     return WebsiteAdminShell(
       embedded: widget.embedded,
       title: 'Integraciones',
-      description: 'Conecta publicación, medición y presencia local.',
-      child: _isLoading
-          ? const Center(child: BrandedLoading())
-          : WebsiteAdminBody(
-              maxWidth: 1120,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildGoogleBusinessProfileSection(theme),
-                  const SizedBox(height: 16),
-                  _buildGoogleMerchantSection(theme),
-                  const SizedBox(height: 16),
-                  _buildGoogleAnalyticsSection(theme),
-                  const SizedBox(height: 16),
-                  _buildComingSoonSection(theme),
-                ],
-              ),
-            ),
-    );
-  }
-
-  // ==========================================================================
-  // GOOGLE BUSINESS PROFILE SECTION
-  // ==========================================================================
-  Widget _buildGoogleBusinessProfileSection(ThemeData theme) {
-    final svc = context.watch<GoogleBusinessService>();
-    final hasToken = svc.hasProviderToken;
-    final isLinked = svc.isLinked;
-    final hasSavedGoogleBusinessData =
-        _hasSavedGoogleBusinessData(_websiteService);
-    final isConnected = hasToken || hasSavedGoogleBusinessData;
-    final error = svc.error;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
+      column: WebsiteAdminBody.column,
+      child: WebsiteAdminBody(
+        maxWidth: WebsiteAdminBody.column,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header
-            Row(
-              children: [
-                _buildIntegrationIcon(
-                  Icons.business_outlined,
-                  const Color(0xFF4285F4),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Google Business Profile',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold)),
-                      Text(
-                          'Sincroniza dirección, horario y reseñas de tu negocio',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                // Status badge
-                if (isConnected)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check_circle, color: Colors.green, size: 16),
-                        SizedBox(width: 4),
-                        Text('Conectado',
-                            style: TextStyle(
-                                color: Colors.green,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  )
-                else if (isLinked)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.warning_amber,
-                            color: Colors.orange, size: 16),
-                        SizedBox(width: 4),
-                        Text('Autorizar',
-                            style: TextStyle(
-                                color: Colors.orange,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
-              ],
+            WebsiteAdminSection(
+              title: 'Ficha de Google',
+              first: true,
+              child: _business(googleBusinessService),
             ),
-            const Divider(height: 32),
-
-            // Error display
-            if (error != null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.error_outline,
-                        color: Colors.red, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(error,
-                          style:
-                              const TextStyle(color: Colors.red, fontSize: 13)),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => svc.clearError(),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Connection status and actions
-            if (isConnected) ...[
-              // Connected - show sync actions
-              Text('Acciones disponibles',
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: svc.isLoading ? null : _syncBusinessData,
-                    icon: const Icon(Icons.sync, size: 18),
-                    label: const Text('Sincronizar Datos'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: svc.isLoading ? null : _syncReviews,
-                    icon: const Icon(Icons.reviews, size: 18),
-                    label: const Text('Sincronizar Reseñas'),
-                  ),
-                  TextButton.icon(
-                    onPressed: svc.isLoading
-                        ? null
-                        : () => svc.connect(
-                              editorCapability: context
-                                  .read<WebsiteEditModeProvider>()
-                                  .editorEntryLease,
-                            ),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: Text(hasToken ? 'Reconectar' : 'Renovar acceso'),
-                  ),
-                ],
-              ),
-              if (!hasToken) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Los datos del negocio siguen guardados. Para volver a consultar Google en vivo, renueva el permiso.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ] else ...[
-              // Not connected - show connect button
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Conecta tu cuenta de Google para sincronizar:',
-                      style: TextStyle(fontWeight: FontWeight.w500),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildBulletPoint('Dirección y datos de contacto'),
-                    _buildBulletPoint('Horarios de atención'),
-                    _buildBulletPoint('Reseñas de clientes'),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: svc.isLoading
-                            ? null
-                            : () => svc.connect(
-                                  editorCapability: context
-                                      .read<WebsiteEditModeProvider>()
-                                      .editorEntryLease,
-                                ),
-                        icon: svc.isLoading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.login),
-                        label: Text(svc.isLoading
-                            ? 'Conectando...'
-                            : isLinked
-                                ? 'Autorizar Acceso'
-                                : 'Conectar con Google'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4285F4),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Help text
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.withValues(alpha: 0.2)),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, color: Colors.blue, size: 18),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Si ves "Acceso bloqueado (403)", necesitas agregar tu correo como "Test user" en Google Cloud Console → OAuth consent screen.',
-                        style: TextStyle(fontSize: 12, color: Colors.blue),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            WebsiteAdminSection(title: 'Google Merchant', child: _merchant()),
+            WebsiteAdminSection(title: 'Visitas', child: _audience()),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBulletPoint(String text) {
+  Widget _business(GoogleBusinessService service) {
+    final colors = Theme.of(context).colorScheme;
+    final saved = _hasSavedGoogleBusinessData(_websiteService);
+    final live = service.hasProviderToken;
+    final connected = live || saved;
+    final rating = _setting('google_reviews_rating').replaceAll('.', ',');
+    final total = _setting('google_reviews_total');
+    final synced = DateTime.tryParse(_setting('google_reviews_last_synced_at'));
+    final wrong = _setting('google_reviews_auto_sync_status') == 'error';
+    void connect() => service.connect(
+          editorCapability:
+              context.read<WebsiteEditModeProvider>().editorEntryLease,
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fact('Estado', connected ? 'Conectada' : 'Sin conectar',
+            good: connected),
+        if (rating.isNotEmpty && total.isNotEmpty)
+          _fact('Reseñas', '$rating de 5 · $total'),
+        if (synced != null)
+          _fact(
+            'Reseñas al día',
+            DateFormat('d MMM, HH:mm', 'es').format(shopTime(synced)),
+            good: wrong ? false : null,
+          ),
+        if (service.error case final error?) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  error,
+                  style: WebsiteEditorLook.value(context)
+                      .copyWith(color: colors.error),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 17),
+                tooltip: 'Cerrar',
+                onPressed: service.clearError,
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (!connected)
+              FilledButton(
+                onPressed: service.isLoading ? null : connect,
+                child: Text(service.isLoading ? 'Conectando' : 'Conectar'),
+              )
+            else ...[
+              OutlinedButton(
+                onPressed: service.isLoading ? null : _syncBusinessData,
+                child: const Text('Actualizar datos'),
+              ),
+              OutlinedButton(
+                onPressed: service.isLoading ? null : _syncReviews,
+                child: const Text('Actualizar reseñas'),
+              ),
+              TextButton(
+                onPressed: service.isLoading ? null : connect,
+                child: Text(live ? 'Volver a conectar' : 'Renovar acceso'),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _merchant() {
+    final feed = _feedUrl;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Lista de productos', style: WebsiteEditorLook.label(context)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.only(left: 12),
+          constraints: const BoxConstraints(minHeight: 42),
+          decoration: BoxDecoration(
+            color: WebsiteEditorLook.field(context),
+            borderRadius: BorderRadius.circular(WebsiteEditorLook.radius),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: SelectableText(
+                  feed ?? 'Falta la dirección de la tienda',
+                  maxLines: 1,
+                  style: WebsiteEditorLook.value(context),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 17),
+                tooltip: 'Copiar la dirección',
+                onPressed: feed == null
+                    ? null
+                    : () async {
+                        await Clipboard.setData(ClipboardData(text: feed));
+                        _say('Dirección copiada');
+                      },
+              ),
+              IconButton(
+                icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                tooltip: 'Abrir la lista',
+                onPressed:
+                    feed == null ? null : () => launchUrl(Uri.parse(feed)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => launchUrl(
+            Uri.parse('https://merchants.google.com'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: const Text('Abrir Merchant'),
+        ),
+      ],
+    );
+  }
+
+  Widget _audience() {
+    final analytics = _setting('seo_ga_id');
+    final pixel = _setting('seo_fb_pixel_id');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fact(
+          'Google Analytics',
+          analytics.isEmpty ? 'Sin definir' : analytics,
+          good: analytics.isNotEmpty,
+        ),
+        _fact('Meta Pixel', pixel.isEmpty ? 'Sin definir' : pixel),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => launchUrl(
+            Uri.parse('https://analytics.google.com'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: const Text('Abrir Google Analytics'),
+        ),
+      ],
+    );
+  }
+
+  /// One thing that is known of it; [good] says how it is, when it matters.
+  Widget _fact(String name, String value, {bool? good}) {
+    final colors = Theme.of(context).colorScheme;
+    final roles = VinabikeThemeRoles.maybeOf(context);
     return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 4),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check, size: 16, color: Colors.green),
-          const SizedBox(width: 8),
-          Text(text, style: const TextStyle(fontSize: 13)),
+          SizedBox(
+            width: 140,
+            child: Text(
+              name,
+              style: WebsiteEditorLook.label(context).copyWith(height: 1.5),
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (good != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 8),
+              child: Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: good
+                      ? roles?.success.accent ?? colors.primary
+                      : roles?.warning.accent ?? colors.tertiary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ],
+          Expanded(
+            child: Text(
+              value,
+              style: WebsiteEditorLook.value(context)
+                  .copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  void _say(String words) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(words)));
   }
 
   Future<void> _syncBusinessData() async {
@@ -363,34 +311,30 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
       if (!mounted) return;
 
       if (locations.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se encontraron ubicaciones')),
-        );
+        _say('Google no tiene un local con esta cuenta');
         return;
       }
 
-      // Show location selection dialog
-      final selected = await showDialog<GoogleLocation>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Seleccionar Ubicación'),
-          content: SizedBox(
-            width: 400,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: locations.length,
-              itemBuilder: (context, index) {
-                final loc = locations[index];
-                return ListTile(
-                  title: Text(loc.title),
-                  subtitle: Text(loc.addressLine ?? ''),
-                  onTap: () => Navigator.pop(ctx, loc),
-                );
-              },
-            ),
-          ),
-        ),
-      );
+      final selected = locations.length == 1
+          ? locations.single
+          : await showWebsiteEditorDialog<GoogleLocation>(
+              context,
+              builder: (context) => WebsiteEditorDialog(
+                title: 'Local',
+                width: 420,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final local in locations)
+                      WebsiteEditorRow(
+                        title: local.title,
+                        detail: local.addressLine,
+                        onTap: () => Navigator.pop(context, local),
+                      ),
+                  ],
+                ),
+              ),
+            );
 
       if (selected != null && mounted) {
         final settings = <String, String>{
@@ -437,21 +381,11 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
 
         await _websiteService.saveSettings(settings);
         if (mounted) setState(() {});
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Datos sincronizados correctamente!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
+        _say('Datos al día');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
+      debugPrint('No se trajeron los datos de Google: $e');
+      _say('No se pudieron traer los datos de Google');
     }
   }
 
@@ -465,11 +399,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
       final locationName =
           _websiteService.getSetting('business_google_location_id');
       if (locationName.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text(
-                  'Primero sincroniza los datos del negocio para obtener la ubicación.')),
-        );
+        _say('Falta traer los datos del local');
         return;
       }
 
@@ -479,27 +409,14 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
       if (reviews.isNotEmpty) {
         await _websiteService.saveSetting(
             'google_reviews_data', jsonEncode(reviews));
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                  'Se descargaron ${reviews.length} reseñas correctamente!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
+        if (mounted) setState(() {});
+        _say('${reviews.length} reseñas al día');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('No se encontraron reseñas para esta ubicación.')),
-        );
+        _say('Google no tiene reseñas de este local');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
+      debugPrint('No se trajeron las reseñas de Google: $e');
+      _say('No se pudieron traer las reseñas de Google');
     }
   }
 
@@ -532,327 +449,10 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     }
 
     if (!mounted) return false;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Los datos guardados siguen conectados. Para refrescarlos desde Google, renueva el permiso.',
-        ),
-      ),
-    );
     await googleService.connect(
       editorCapability:
           context.read<WebsiteEditModeProvider>().editorEntryLease,
     );
     return false;
-  }
-
-  // ==========================================================================
-  // GOOGLE MERCHANT CENTER SECTION
-  // ==========================================================================
-  Widget _buildGoogleMerchantSection(ThemeData theme) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _buildIntegrationIcon(
-                  Icons.shopping_bag_outlined,
-                  const Color(0xFF19A974),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Google Merchant Center',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold)),
-                      Text('Feed de productos para Google Shopping',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 32),
-            Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle, color: Colors.green, size: 16),
-                      SizedBox(width: 6),
-                      Text('Feed Activo',
-                          style: TextStyle(
-                              color: Colors.green,
-                              fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Text('$_gmcProductCount productos en el feed',
-                    style: theme.textTheme.bodySmall),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('URL del Feed:', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      _feedUrl,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(fontFamily: 'monospace'),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.copy, size: 20),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: _feedUrl));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('URL copiada al portapapeles')),
-                      );
-                    },
-                    tooltip: 'Copiar URL',
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.open_in_new, size: 20),
-                    onPressed: () => launchUrl(Uri.parse(_feedUrl)),
-                    tooltip: 'Abrir feed',
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ExpansionTile(
-              title: const Text('Instrucciones de configuración'),
-              tilePadding: EdgeInsets.zero,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildStep('1', 'Accede a Google Merchant Center'),
-                      _buildStep('2', 'Ve a Productos → Feeds'),
-                      _buildStep('3', 'Haz clic en "Agregar feed"'),
-                      _buildStep('4', 'Selecciona "Fetch programado" o "URL"'),
-                      _buildStep('5', 'Pega la URL del feed de arriba'),
-                      _buildStep(
-                          '6', 'Configura la frecuencia de actualización'),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => launchUrl(
-                            Uri.parse('https://merchants.google.com')),
-                        icon: const Icon(Icons.open_in_new),
-                        label: const Text('Ir a Google Merchant Center'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Para controlar qué productos aparecen en Google Shopping, activa el toggle "Google Merchant" en cada producto.',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGoogleAnalyticsSection(ThemeData theme) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _buildIntegrationIcon(
-                  Icons.analytics_outlined,
-                  const Color(0xFF7C4DFF),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Google Analytics',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold)),
-                      Text('Tracking de visitas y conversiones',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 32),
-            Text(
-              'El código de seguimiento GA4 ya está instalado en tu tienda.',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.green.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle, color: Colors.green),
-                  const SizedBox(width: 12),
-                  Text(
-                    'Measurement ID: $_gaTrackingId',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontFamily: 'monospace'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  launchUrl(Uri.parse('https://analytics.google.com')),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('Ver Google Analytics'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildComingSoonSection(ThemeData theme) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _buildIntegrationIcon(
-                  Icons.rocket_launch_outlined,
-                  const Color(0xFFF28C28),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Próximamente',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold)),
-                      Text('Más integraciones en desarrollo',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 32),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _buildComingSoonItem('Facebook Pixel'),
-                _buildComingSoonItem('Meta Catalog'),
-                _buildComingSoonItem('Google Ads'),
-                _buildComingSoonItem('Mailchimp'),
-                _buildComingSoonItem('WhatsApp Business'),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStep(String number, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(number,
-                  style: const TextStyle(
-                      color: Colors.blue,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12)),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIntegrationIcon(IconData icon, Color color) {
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.11),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Icon(icon, size: 20, color: color),
-    );
-  }
-
-  Widget _buildComingSoonItem(String label) {
-    return SizedBox(
-      width: 160,
-      child: Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF28C28),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label)),
-        ],
-      ),
-    );
   }
 }

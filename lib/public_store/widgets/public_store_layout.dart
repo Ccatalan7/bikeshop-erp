@@ -65,6 +65,7 @@ import '../../modules/website/widgets/website_editor_host_theme.dart';
 import '../../modules/website/widgets/website_editor_look.dart';
 import '../../modules/website/widgets/website_editor_search_list.dart';
 import '../../modules/website/widgets/website_editor_selectable_surface.dart';
+import '../../modules/website/widgets/website_page_dialog.dart';
 import 'website_header_overlay_boundary.dart';
 import '../../modules/website/widgets/deferred_website_editor_panel.dart'
     show showDeferredWebsiteVersionsDialog;
@@ -83,17 +84,16 @@ import '../../modules/website/models/website_destination.dart';
 import '../../modules/website/models/website_catalog_presentation.dart';
 import '../../shared/routes/erp_routes_barrel.dart' deferred as erp
     show
-        AnalyticsDashboardPage,
         CatalogWorkspaceTab,
         IntegrationsPage,
         NavigationManagementPage,
         OnlineOrdersPage,
         PageManagementPage,
-        PaymentMethodsSettingsPage,
-        SeoSettingsPage,
         WebsiteCatalogWorkspace,
         WebsiteDestinationManagementPage,
-        WebsiteManagementPage,
+        WebsiteDomainPage,
+        WebsitePresencePage,
+        WebsiteSettingsGroups,
         WebsiteSettingsPage;
 import '../../shared/services/tenant_detection_service.dart';
 import '../../shared/utils/file_download_web.dart'
@@ -106,7 +106,6 @@ import 'customer_chat_widget.dart';
 import 'search_overlay.dart';
 import 'storefront_navigation_guard_scope.dart';
 import '../../shared/widgets/safe_layout_builder.dart';
-import '../../shared/widgets/vb_segmented.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/crawler_semantics.dart';
 import 'mega_menu.dart';
@@ -117,7 +116,6 @@ part 'store_layout/runtime_href.dart';
 part 'store_layout/header_geometry.dart';
 part 'store_layout/editor_workspace_tabs.dart';
 part 'store_layout/layout_helpers.dart';
-part 'store_layout/new_page_dialog.dart';
 part 'store_layout/page_navigator.dart';
 part 'store_layout/scroll_and_chrome.dart';
 part 'store_layout/compact_editor_chrome.dart';
@@ -594,12 +592,6 @@ enum WebsiteEditorOAuthRestoreOutcome {
   alreadyInEdit,
 }
 
-class _DomainDialogResult {
-  const _DomainDialogResult(this.customDomain);
-
-  final String customDomain;
-}
-
 class _PublicStoreLayoutState extends State<PublicStoreLayout> {
   /// The desktop menu's width and the rest of the bar's, as last laid out
   /// (`_HeaderMenuProbe`), for the menu they were measured with: the bar
@@ -679,7 +671,7 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
 
   /// The editor's three places (approved proposal, 2026-10-06): the pages,
   /// edited on this canvas; the catalog; and what belongs to the whole site,
-  /// whose own index lists the rest (the phone's actions sheet lists it too).
+  /// whose own index lists the rest.
   static const List<_PreviewNavAction> _editorPlacesMenu = [
     _PreviewNavAction(
       id: _actionPageEditorWorkspace,
@@ -698,39 +690,20 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     ),
   ];
   static const String _actionEcomCatalog = 'ecom_catalog';
-  static const String _actionSitePages = 'site_pages';
-  static const String _actionSiteNavigation = 'site_navigation';
-  static const String _actionSiteDestinations = 'site_destinations';
-  static const String _actionSiteSettings = 'site_settings';
   static const String _actionSiteSettingsHome = 'site_settings_home';
-  static const String _actionSiteOpenWebsiteHub = 'site_hub';
-
-  static const String _actionEcomOrders = 'ecom_orders';
-  static const String _actionEcomGoogle = 'ecom_google';
-
-  static const String _actionReportsAnalytics = 'reports_analytics';
-  static const String _actionReportsOrders = 'reports_orders';
-
-  static const String _actionGoogleOpenMerchantFeed = 'google_open_feed';
-  static const String _actionGoogleCopyMerchantFeed = 'google_copy_feed';
-
-  static const String _actionConfigDomain = 'config_domain';
-  static const String _actionConfigPaymentMethods = 'config_payment_methods';
-  static const String _actionConfigIntegrations = 'config_integrations';
-  static const String _actionConfigWebsiteSettings = 'config_website_settings';
 
   static const String _actionStoreCopyUrl = 'store_copy_url';
   static const String _actionStoreOpenPublic = 'store_open_public';
-  static const String _actionStoreOpenWebsite = 'store_open_website';
 
   static const String _actionPageCopyLink = 'page_copy_link';
   static const String _actionPageOpenNewTab = 'page_open_new_tab';
 
   bool _isConfigHubOpen = false;
-  _EditorConfigHubTab _configHubTab = _EditorConfigHubTab.siteHub;
+  _EditorConfigHubTab _configHubTab = _EditorConfigHubTab.siteSettings;
 
   /// Where «Ajustes del sitio» opens: the last page of its index.
   _EditorConfigHubTab _lastSiteSettingsTab = _EditorConfigHubTab.siteSettings;
+
   _EditorCatalogTab _catalogTab = _EditorCatalogTab.products;
 
   Future<void>? _erpLibraryFuture;
@@ -2641,6 +2614,14 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     );
   }
 
+  /// The place of the editor that is open over the page; null on it.
+  String? _placeNameOf(WebsiteEditModeProvider editProvider) =>
+      switch (editProvider.workspaceMode) {
+        WebsiteWorkspaceMode.pageEditor => null,
+        WebsiteWorkspaceMode.catalog => 'Catálogo',
+        _ => 'Ajustes del sitio',
+      };
+
   /// Where one is: the way out, the three places of the editor, and the page
   /// being edited — each one click from any other.
   Widget _buildEditorBarPlace(
@@ -2649,11 +2630,7 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     WebsiteService websiteService,
     ThemeData theme,
   ) {
-    final place = switch (editProvider.workspaceMode) {
-      WebsiteWorkspaceMode.pageEditor => null,
-      WebsiteWorkspaceMode.catalog => 'Catálogo',
-      _ => 'Ajustes del sitio',
-    };
+    final place = _placeNameOf(editProvider);
     final activePlace = switch (editProvider.workspaceMode) {
       WebsiteWorkspaceMode.pageEditor => _actionPageEditorWorkspace,
       WebsiteWorkspaceMode.catalog => _actionEcomCatalog,
@@ -2674,12 +2651,24 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _EditorBarButton(
-          buttonKey: const ValueKey('editor-dense-close'),
-          icon: Icons.arrow_back_rounded,
-          tooltip: 'Volver a Gestión de Sitio Web',
-          onPressed: () => _closeEditorFromTopBar(context, editProvider),
-        ),
+        // One step back: from the settings and the catalog to the page, and
+        // from the page out of the editor.
+        if (place != null)
+          _EditorBarButton(
+            buttonKey: const ValueKey('editor-dense-edit'),
+            icon: Icons.arrow_back_rounded,
+            label: 'Volver a editar',
+            tooltip: 'Volver a editar la página',
+            strong: true,
+            onPressed: _closeConfigHub,
+          )
+        else
+          _EditorBarButton(
+            buttonKey: const ValueKey('editor-dense-close'),
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'Volver a Gestión de Sitio Web',
+            onPressed: () => _closeEditorFromTopBar(context, editProvider),
+          ),
         const SizedBox(width: 4),
         MenuAnchor(
           alignmentOffset: const Offset(0, 6),
@@ -3235,15 +3224,25 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     required bool isSaving,
     required bool hasUnsavedChanges,
   }) {
+    final place = _placeNameOf(editProvider);
     return Row(
       children: [
-        _CompactBarIconButton(
-          buttonKey: const ValueKey('editor-compact-close'),
-          icon: Icons.close,
-          label: 'Volver a Gestión de Sitio Web',
-          color: onBarMuted,
-          onPressed: () => _closeEditorFromTopBar(context, editProvider),
-        ),
+        if (place == null)
+          _CompactBarIconButton(
+            buttonKey: const ValueKey('editor-compact-close'),
+            icon: Icons.close,
+            label: 'Volver a Gestión de Sitio Web',
+            color: onBarMuted,
+            onPressed: () => _closeEditorFromTopBar(context, editProvider),
+          )
+        else
+          _CompactBarIconButton(
+            buttonKey: const ValueKey('editor-compact-back'),
+            icon: Icons.arrow_back_rounded,
+            label: 'Volver a editar la página',
+            color: onBarMuted,
+            onPressed: _closeConfigHub,
+          ),
         // Identity: one line, the page being edited. `Expanded` is what makes
         // the row incapable of overflowing — the flexible child is the text,
         // never a control. The viewport stays in the semantic label so a
@@ -3252,10 +3251,11 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
           child: Semantics(
             key: const ValueKey('editor-compact-bar-identity'),
             container: true,
-            label: 'Editando ${_currentPageTitle(context, editProvider)}, '
-                'vista $viewportWord',
+            label: place ??
+                'Editando ${_currentPageTitle(context, editProvider)}, '
+                    'vista $viewportWord',
             child: Text(
-              _currentPageTitle(context, editProvider),
+              place ?? _currentPageTitle(context, editProvider),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -3266,15 +3266,16 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
             ),
           ),
         ),
-        _CompactBarIconButton(
-          buttonKey: const ValueKey('editor-compact-undo'),
-          icon: Icons.undo,
-          label: 'Deshacer',
-          disabledReason: 'No hay cambios que deshacer.',
-          color: onBarMuted,
-          onPressed: editProvider.canUndo ? editProvider.undo : null,
-        ),
-        if (commands != null)
+        if (place == null)
+          _CompactBarIconButton(
+            buttonKey: const ValueKey('editor-compact-undo'),
+            icon: Icons.undo,
+            label: 'Deshacer',
+            disabledReason: 'No hay cambios que deshacer.',
+            color: onBarMuted,
+            onPressed: editProvider.canUndo ? editProvider.undo : null,
+          ),
+        if (commands != null && (place == null || hasUnsavedChanges))
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: FilledButton(
@@ -3504,61 +3505,12 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
                                   WebsiteWorkspaceMode.catalog,
                               onTap: () => run(_actionEcomCatalog),
                             ),
-                            const _CompactSheetGroup(
+                            _CompactSheetRow(
                               label: 'Ajustes del sitio',
-                            ),
-                            _CompactSheetRow(
-                              label: 'Marca, tema y contacto',
-                              onTap: () => run(_actionSiteSettings),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Menús',
-                              onTap: () => run(_actionSiteNavigation),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Destinos y enlaces',
-                              onTap: () => run(_actionSiteDestinations),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Lista de páginas',
-                              onTap: () => run(_actionSitePages),
-                            ),
-                            _CompactSheetRow(
-                              label: 'SEO',
-                              onTap: () => run(_actionConfigWebsiteSettings),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Integraciones',
-                              onTap: () => run(_actionConfigIntegrations),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Dominio y URL',
-                              onTap: () => run(_actionConfigDomain),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Métodos de pago',
-                              onTap: () => run(_actionConfigPaymentMethods),
-                            ),
-                            const _CompactSheetGroup(label: 'Más'),
-                            _CompactSheetRow(
-                              label: 'Pedidos online',
-                              onTap: () => run(_actionEcomOrders),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Analytics',
-                              onTap: () => run(_actionReportsAnalytics),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Centro del Sitio Web',
-                              onTap: () => run(_actionSiteOpenWebsiteHub),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Abrir feed de productos',
-                              onTap: () => run(_actionGoogleOpenMerchantFeed),
-                            ),
-                            _CompactSheetRow(
-                              label: 'Copiar feed de productos',
-                              onTap: () => run(_actionGoogleCopyMerchantFeed),
+                              selected: editProvider.isManagementWorkspace &&
+                                  editProvider.workspaceMode !=
+                                      WebsiteWorkspaceMode.catalog,
+                              onTap: () => run(_actionSiteSettingsHome),
                             ),
                             _CompactSheetGroup(
                                 label: storeName.isNotEmpty
@@ -3844,6 +3796,12 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
       return;
     }
 
+    await _takeCanvasTo(navContext, href);
+  }
+
+  /// Takes the canvas to the page at [href], once what is not saved of the
+  /// one there is answered for; whether it is there now.
+  Future<bool> _takeCanvasTo(BuildContext navContext, String href) async {
     // Project the CURRENT editor mode onto the destination. The page
     // selector keeps the appropriate edit/preview context; it never escalates
     // Preview to Edit on its own (that is an explicit toggle command).
@@ -3856,7 +3814,7 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
             navContext.read<WebsiteEditModeProvider>().mode,
           ).toString();
     final targetUri = Uri.tryParse(target);
-    if (targetUri?.toString() == currentUri.toString()) return;
+    if (targetUri?.toString() == currentUri.toString()) return true;
     final keepsCurrentDocument =
         targetUri != null && targetUri.path == currentUri.path;
 
@@ -3867,12 +3825,13 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
           ? WebsiteEditorNavigationIntent.samePage
           : WebsiteEditorNavigationIntent.switchPage,
     );
-    if (!editorDecision.isAllowed) return;
-    if (!navContext.mounted) return;
-    if (!await PublicStoreLayout.authorizeCheckoutExit(navContext)) return;
-    if (!navContext.mounted) return;
-    if (!editorDecision.commit()) return;
+    if (!editorDecision.isAllowed || !navContext.mounted) return false;
+    if (!await PublicStoreLayout.authorizeCheckoutExit(navContext)) {
+      return false;
+    }
+    if (!navContext.mounted || !editorDecision.commit()) return false;
     navContext.go(target);
+    return true;
   }
 
   List<_PageNavTarget> _buildPageNavigatorTargets(List<WebsitePage> pages) {
@@ -4154,144 +4113,12 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
         return;
 
       // Site
-      case _actionSitePages:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.sitePages);
-          return;
-        }
-        await goAdmin('/website/pages');
-        return;
-      case _actionSiteNavigation:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.siteNavigation);
-          return;
-        }
-        await goAdmin('/website/navigation');
-        return;
-      case _actionSiteDestinations:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.siteDestinations);
-          return;
-        }
-        await goAdmin('/website/destinations');
-        return;
-      case _actionSiteSettings:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.siteSettings);
-          return;
-        }
-        await goAdmin('/website/settings');
-        return;
       case _actionSiteSettingsHome:
         if (editProvider.isInEditorContext) {
           _openConfigHub(_lastSiteSettingsTab);
           return;
         }
         await goAdmin('/website/settings');
-        return;
-      case _actionSiteOpenWebsiteHub:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.siteHub);
-          return;
-        }
-        await goAdmin('/website');
-        return;
-
-      // E-commerce
-      case _actionEcomOrders:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.ecomOrders);
-          return;
-        }
-        await goAdmin('/website/orders');
-        return;
-      case _actionEcomGoogle:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.integrations);
-          return;
-        }
-        await goAdmin('/website/integrations');
-        return;
-
-      // Reports
-      case _actionReportsAnalytics:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.reportsAnalytics);
-          return;
-        }
-        await goAdmin('/tools/analytics');
-        return;
-      case _actionReportsOrders:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.ecomOrders);
-          return;
-        }
-        await goAdmin('/website/orders');
-        return;
-
-      // Google quick actions
-      case _actionGoogleOpenMerchantFeed:
-        final url = _resolveGoogleMerchantFeedUrl(websiteService);
-        if (url == null) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('No se pudo determinar la URL del feed'),
-              ),
-            );
-          }
-          return;
-        }
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-        return;
-      case _actionGoogleCopyMerchantFeed:
-        final url = _resolveGoogleMerchantFeedUrl(websiteService);
-        if (url == null) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('No se pudo determinar la URL del feed'),
-              ),
-            );
-          }
-          return;
-        }
-        await _copyToClipboard(url);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Feed copiado al portapapeles')),
-          );
-        }
-        return;
-
-      // Config
-      case _actionConfigWebsiteSettings:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.seo);
-          return;
-        }
-        await goAdmin('/website/seo');
-        return;
-      case _actionConfigIntegrations:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.integrations);
-          return;
-        }
-        await goAdmin('/website/integrations');
-        return;
-      case _actionConfigPaymentMethods:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.paymentMethods);
-          return;
-        }
-        await goAdmin('/settings/payment-methods');
-        return;
-      case _actionConfigDomain:
-        if (editProvider.isInEditorContext) {
-          _openConfigHub(_EditorConfigHubTab.domain);
-          return;
-        }
-        await _showDomainAndUrlDialog(context);
         return;
 
       // Page actions
@@ -4303,9 +4130,6 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
         return;
 
       // Store actions
-      case _actionStoreOpenWebsite:
-        await goAdmin('/website');
-        return;
       case _actionStoreCopyUrl:
         await _copyPublicStoreUrl(context, websiteService);
         return;
@@ -4434,10 +4258,6 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     }
   }
 
-  Future<void> _copyToClipboard(String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
-  }
-
   String? _resolvePublicStoreUrl(WebsiteService websiteService) {
     final explicit = websiteService.getSetting('store_url', '').trim();
     if (explicit.isNotEmpty) return explicit;
@@ -4483,215 +4303,6 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
           href,
           internalOrigins: _storefrontInternalOrigins,
         );
-  }
-
-  String? _resolveGoogleMerchantFeedUrl(WebsiteService websiteService) {
-    const supabaseFunctionsBaseUrl =
-        'https://xzdvtzdqjeyqxnkqprtf.supabase.co/functions/v1';
-
-    final tenantProvider = context.read<PublicStoreTenantProvider>();
-    final subdomain = (tenantProvider.subdomain ?? '').trim();
-
-    // Prefer custom domain if we can resolve it (works for vinabike.cl).
-    final publicUrl = _resolvePublicStoreUrl(websiteService);
-    final host = publicUrl == null ? '' : (Uri.tryParse(publicUrl)?.host ?? '');
-
-    if (host.isNotEmpty) {
-      return '$supabaseFunctionsBaseUrl/google-merchant-feed?domain=$host';
-    }
-    if (subdomain.isNotEmpty) {
-      return '$supabaseFunctionsBaseUrl/google-merchant-feed?tenant=$subdomain';
-    }
-    return null;
-  }
-
-  Future<void> _showDomainAndUrlDialog(BuildContext context) async {
-    WebsiteEditModeProvider provider;
-    WebsiteService websiteService;
-    try {
-      provider = this.context.read<WebsiteEditModeProvider>();
-      websiteService = this.context.read<WebsiteService>();
-    } catch (_) {
-      return;
-    }
-    final intent = provider.captureSitewideAsyncIntent(
-      bucket: WebsiteSitewideDraftBucket.siteSettings,
-      sourceKeys: const <String>['custom_domain'],
-    );
-    final tenantId = provider.sessionOwnerTenantId?.trim() ?? '';
-    final fingerprint = provider.sessionOwnerLeaseFingerprint;
-    if (intent == null || tenantId.isEmpty || fingerprint == null) return;
-
-    final hostRevision = _remoteWriteHostRevision;
-    final entryLeaseGeneration = provider.editorEntryLeaseGeneration;
-    final entryLeaseIdentityRevision =
-        provider.editorEntryLeaseIdentityRevision;
-    final serviceIdentityEpoch = websiteService.identityEpoch;
-    bool isCurrent() {
-      if (!mounted || _remoteWriteHostRevision != hostRevision) return false;
-      try {
-        final liveProvider = this.context.read<WebsiteEditModeProvider>();
-        final liveService = this.context.read<WebsiteService>();
-        return identical(liveProvider, provider) &&
-            identical(liveService, websiteService) &&
-            liveService.identityEpoch == serviceIdentityEpoch &&
-            liveProvider.editorEntryLeaseGeneration == entryLeaseGeneration &&
-            liveProvider.editorEntryLeaseIdentityRevision ==
-                entryLeaseIdentityRevision &&
-            liveProvider.sessionOwnerTenantId == tenantId &&
-            liveProvider.sessionOwnerLeaseFingerprint == fingerprint;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    final authority = WebsiteEditorRemoteWriteAuthority(
-      tenantId: tenantId,
-      operation: 'actualizar el dominio público',
-      isCurrent: isCurrent,
-      claimOwner: () =>
-          provider.commitSitewideAsyncIntent(
-            intent,
-            () => WebsiteInlineMutationResult.unchanged,
-          ) !=
-          WebsiteInlineMutationResult.rejected,
-    );
-    final supabase = Supabase.instance.client;
-    Map<String, dynamic>? tenant;
-    try {
-      authority.ensureCurrent();
-      tenant = await supabase
-          .from('tenants')
-          .select('subdomain, custom_domain')
-          .eq('id', authority.tenantId)
-          .maybeSingle();
-      authority.ensureCurrent();
-    } on WebsiteEditorWriteSupersededException {
-      return;
-    }
-    if (!context.mounted) return;
-
-    final subdomain = (tenant?['subdomain'] as String?)?.trim() ?? '';
-    final rawCurrentDomain =
-        (tenant?['custom_domain'] as String?)?.trim() ?? '';
-    final currentCustomDomain =
-        rawCurrentDomain.isEmpty ? null : rawCurrentDomain;
-
-    final controller = TextEditingController(text: currentCustomDomain ?? '');
-    final result = await showDialog<_DomainDialogResult>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Dominio y URL'),
-        content: SizedBox(
-          width: 520,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Subdominio actual: ${subdomain.isEmpty ? "—" : "$subdomain.bikeshop-erp.app"}',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                decoration: const InputDecoration(
-                  labelText: 'Dominio personalizado (opcional)',
-                  hintText: 'www.tutienda.cl',
-                  prefixIcon: Icon(Icons.link_outlined),
-                  helperText:
-                      'Si lo dejas vacío, tu tienda seguirá usando el subdominio.',
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'DNS (resumen):\n- CNAME: www -> tu-subdominio.bikeshop-erp.app\n- O A/ALIAS según tu proveedor',
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              _DomainDialogResult(controller.text.trim()),
-            ),
-            icon: const Icon(Icons.language_outlined),
-            label: const Text('Aplicar dominio'),
-          ),
-        ],
-      ),
-    );
-
-    controller.dispose();
-
-    if (result == null) {
-      provider.commitSitewideAsyncIntent(
-        intent,
-        () => WebsiteInlineMutationResult.unchanged,
-      );
-      return;
-    }
-
-    try {
-      authority.ensureCurrent();
-      final writeGuard = authority.claimForWrite();
-      final liveTenant = await supabase
-          .from('tenants')
-          .select('subdomain, custom_domain')
-          .eq('id', authority.tenantId)
-          .maybeSingle();
-      writeGuard();
-      final liveSubdomain = (liveTenant?['subdomain'] as String?)?.trim() ?? '';
-      final rawLiveDomain =
-          (liveTenant?['custom_domain'] as String?)?.trim() ?? '';
-      final liveCustomDomain = rawLiveDomain.isEmpty ? null : rawLiveDomain;
-      if (liveSubdomain != subdomain ||
-          liveCustomDomain != currentCustomDomain) {
-        throw const WebsiteEditorWriteSupersededException(
-          'El dominio cambió mientras el diálogo estaba abierto.',
-        );
-      }
-
-      writeGuard();
-      final update = supabase.from('tenants').update(<String, dynamic>{
-        'custom_domain':
-            result.customDomain.isEmpty ? null : result.customDomain,
-      }).eq('id', authority.tenantId);
-      final guardedUpdate = currentCustomDomain == null
-          ? update.isFilter('custom_domain', null)
-          : update.eq('custom_domain', currentCustomDomain);
-      final updated = await guardedUpdate.select('id');
-      writeGuard();
-      authority.ensureCurrent();
-      if ((updated as List).isEmpty) {
-        throw const WebsiteEditorWriteSupersededException(
-          'El dominio cambió antes de aplicar la actualización.',
-        );
-      }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Dominio actualizado')),
-        );
-      }
-    } on WebsiteEditorWriteSupersededException {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'La sesión o el dominio cambió. No se aplicó la actualización.',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error actualizando dominio: $error')),
-      );
-    }
   }
 
   Widget _buildUnpublishedSiteScaffold(BuildContext context, String storeName) {
@@ -4881,26 +4492,13 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
 
     final created = await showWebsiteEditorDialog<WebsitePage>(
       context,
-      builder: (context) => _NewPageDialog(
-        create: ({
-          required String title,
-          required String slug,
-          required PageTemplate template,
-        }) async {
+      builder: (context) => WebsitePageDialog(
+        save: (page) async {
           try {
             final authority = createAuthority();
             final writeGuard = authority.claimForWrite();
             return await websiteService.createPage(
-              WebsitePage(
-                id: '',
-                tenantId: authority.tenantId,
-                slug: slug,
-                title: title,
-                template: template,
-                isPublished: true,
-                createdAt: DateTime.now(),
-                updatedAt: DateTime.now(),
-              ),
+              page.copyWith(tenantId: authority.tenantId),
               tenantId: authority.tenantId,
               writeGuard: writeGuard,
             );
@@ -7870,220 +7468,157 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     }
   }
 
-  WebsiteWorkspaceMode _workspaceModeForConfigTab(_EditorConfigHubTab tab) {
-    switch (tab) {
-      case _EditorConfigHubTab.ecomCatalog:
-        return WebsiteWorkspaceMode.catalog;
-      case _EditorConfigHubTab.sitePages:
-      case _EditorConfigHubTab.siteNavigation:
-      case _EditorConfigHubTab.siteDestinations:
-        return WebsiteWorkspaceMode.structure;
-      case _EditorConfigHubTab.siteSettings:
-      case _EditorConfigHubTab.seo:
-      case _EditorConfigHubTab.integrations:
-      case _EditorConfigHubTab.paymentMethods:
-      case _EditorConfigHubTab.domain:
-        return WebsiteWorkspaceMode.settings;
-      case _EditorConfigHubTab.siteHub:
-      case _EditorConfigHubTab.ecomOrders:
-      case _EditorConfigHubTab.reportsAnalytics:
-        return WebsiteWorkspaceMode.operations;
-    }
-  }
+  WebsiteWorkspaceMode _workspaceModeForConfigTab(_EditorConfigHubTab tab) =>
+      switch (tab) {
+        _EditorConfigHubTab.ecomCatalog => WebsiteWorkspaceMode.catalog,
+        _EditorConfigHubTab.sitePages ||
+        _EditorConfigHubTab.siteNavigation ||
+        _EditorConfigHubTab.siteDestinations =>
+          WebsiteWorkspaceMode.structure,
+        _EditorConfigHubTab.siteSettings ||
+        _EditorConfigHubTab.payments ||
+        _EditorConfigHubTab.domain ||
+        _EditorConfigHubTab.seo ||
+        _EditorConfigHubTab.integrations =>
+          WebsiteWorkspaceMode.settings,
+        _EditorConfigHubTab.ecomOrders ||
+        _EditorConfigHubTab.reports =>
+          WebsiteWorkspaceMode.operations,
+      };
 
   /// What the site keeps outside its pages, over the canvas. It is the
   /// editor's, not the store's: it wears the editor's look whole, and nothing
-  /// of the customer's brand reaches it.
+  /// of the customer's brand reaches it. The way back is the editor's bar.
   Widget _buildConfigHubOverlay() {
     final theme = WebsiteEditorInspectorTheme.resolveFrom(context);
-
-    Widget buildBody() {
-      if (_configHubTab == _EditorConfigHubTab.domain) {
-        return _buildDomainAndUrlPanel();
-      }
-
-      return FutureBuilder(
-        future: _ensureErpLibraryLoaded(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return DeferredLoadNotice(
-              failure: DeferredLoadFailure.of(snapshot.error) ??
-                  DeferredLoadFailure.unavailable,
-            );
-          }
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: CircularProgressIndicator(),
-              ),
-            );
-          }
-
-          switch (_configHubTab) {
-            // Site
-            case _EditorConfigHubTab.siteHub:
-              return erp.WebsiteManagementPage(embedded: true);
-            case _EditorConfigHubTab.sitePages:
-              return erp.PageManagementPage(embedded: true);
-            case _EditorConfigHubTab.siteNavigation:
-              return erp.NavigationManagementPage(embedded: true);
-            case _EditorConfigHubTab.siteDestinations:
-              return erp.WebsiteDestinationManagementPage(
-                embedded: true,
-                onOpenPages: () =>
-                    _openConfigHub(_EditorConfigHubTab.sitePages),
-                onOpenNavigation: () =>
-                    _openConfigHub(_EditorConfigHubTab.siteNavigation),
-                onOpenCatalogProducts: () {
-                  setState(() => _catalogTab = _EditorCatalogTab.products);
-                  _openConfigHub(_EditorConfigHubTab.ecomCatalog);
-                },
-                onOpenCatalogCategories: () {
-                  setState(
-                    () => _catalogTab = _EditorCatalogTab.categories,
-                  );
-                  _openConfigHub(_EditorConfigHubTab.ecomCatalog);
-                },
-              );
-            case _EditorConfigHubTab.siteSettings:
-              return erp.WebsiteSettingsPage(embedded: true);
-
-            // E-commerce
-            case _EditorConfigHubTab.ecomCatalog:
-              return _buildCatalogWorkspace(theme);
-            case _EditorConfigHubTab.ecomOrders:
-              return erp.OnlineOrdersPage(embedded: true);
-
-            // Reports
-            case _EditorConfigHubTab.reportsAnalytics:
-              return erp.AnalyticsDashboardPage(
-                dashboardUrl: 'https://analytics.google.com',
-                embedded: true,
-              );
-
-            // Config
-            case _EditorConfigHubTab.seo:
-              return erp.SeoSettingsPage(embedded: true);
-            case _EditorConfigHubTab.integrations:
-              return erp.IntegrationsPage(embedded: true);
-            case _EditorConfigHubTab.paymentMethods:
-              return erp.PaymentMethodsSettingsPage(embedded: true);
-            case _EditorConfigHubTab.domain:
-              // Handled above.
-              return const SizedBox.shrink();
-          }
-        },
-      );
-    }
+    final body = FutureBuilder(
+      future: _ensureErpLibraryLoaded(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return DeferredLoadNotice(
+            failure: DeferredLoadFailure.of(snapshot.error) ??
+                DeferredLoadFailure.unavailable,
+          );
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        return _buildConfigHubPage(theme);
+      },
+    );
 
     return Theme(
       data: theme,
       child: Material(
         color: theme.colorScheme.surface,
-        child: Column(
-          children: [
-            Container(
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: theme.dividerColor),
-                ),
+        child: !_isSiteSettingsTab(_configHubTab)
+            ? body
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final vertical = constraints.maxWidth >= 900;
+                  return Flex(
+                    direction: vertical ? Axis.horizontal : Axis.vertical,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SiteSettingsIndexView(
+                        selected: _configHubTab,
+                        vertical: vertical,
+                        brandOnCanvas: _editorPaneInset(context) > 0,
+                        onSelect: _selectSiteSettingsEntry,
+                      ),
+                      Expanded(child: body),
+                    ],
+                  );
+                },
               ),
-              child: Row(
-                children: [
-                  TextButton.icon(
-                    icon: const Icon(Icons.arrow_back, size: 18),
-                    label: const Text('Volver al editor'),
-                    onPressed: _closeConfigHub,
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    height: 24,
-                    child: VerticalDivider(color: theme.dividerColor),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _configHubTab.title,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Builder(
-                    builder: (context) {
-                      final editProvider =
-                          context.watch<WebsiteEditModeProvider>();
-                      if (!editProvider.hasUnsavedChanges) {
-                        return const SizedBox.shrink();
-                      }
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'Borrador de página preservado',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onTertiaryContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: !_isSiteSettingsTab(_configHubTab)
-                  ? buildBody()
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final vertical = constraints.maxWidth >= 900;
-                        final index = _SiteSettingsIndexView(
-                          selected: _configHubTab,
-                          vertical: vertical,
-                          brandOnCanvas: _editorPaneInset(context) > 0,
-                          onSelect: _selectSiteSettingsEntry,
-                        );
-                        return vertical
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  index,
-                                  VerticalDivider(
-                                    width: 1,
-                                    color: theme.colorScheme.outlineVariant,
-                                  ),
-                                  Expanded(child: buildBody()),
-                                ],
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  index,
-                                  Divider(
-                                    height: 1,
-                                    color: theme.colorScheme.outlineVariant,
-                                  ),
-                                  Expanded(child: buildBody()),
-                                ],
-                              );
-                      },
-                    ),
-            ),
-          ],
-        ),
       ),
     );
+  }
+
+  Widget _buildConfigHubPage(ThemeData theme) {
+    switch (_configHubTab) {
+      case _EditorConfigHubTab.siteSettings:
+        return erp.WebsiteSettingsPage(
+          key: const ValueKey('site-settings-data'),
+          embedded: true,
+          title: _configHubTab.title,
+          groups: erp.WebsiteSettingsGroups.store,
+        );
+      case _EditorConfigHubTab.payments:
+        return erp.WebsiteSettingsPage(
+          key: const ValueKey('site-settings-payments'),
+          embedded: true,
+          title: _configHubTab.title,
+          groups: erp.WebsiteSettingsGroups.payments,
+        );
+      case _EditorConfigHubTab.domain:
+        return erp.WebsiteDomainPage(
+          onPublished: (published) => _setSitePublished(
+            context,
+            context.read<WebsiteService>(),
+            published,
+          ),
+        );
+      case _EditorConfigHubTab.sitePages:
+        return erp.PageManagementPage(
+          embedded: true,
+          onNewPage: () => _showQuickCreatePageDialog(context),
+          onOpenPage: _openPageOnCanvas,
+        );
+      case _EditorConfigHubTab.siteNavigation:
+        return erp.NavigationManagementPage(embedded: true);
+      case _EditorConfigHubTab.siteDestinations:
+        return erp.WebsiteDestinationManagementPage(
+          embedded: true,
+          onOpenPages: () => _openConfigHub(_EditorConfigHubTab.sitePages),
+          onOpenNavigation: () =>
+              _openConfigHub(_EditorConfigHubTab.siteNavigation),
+          onOpenCatalogProducts: () {
+            setState(() => _catalogTab = _EditorCatalogTab.products);
+            _openConfigHub(_EditorConfigHubTab.ecomCatalog);
+          },
+          onOpenCatalogCategories: () {
+            setState(() => _catalogTab = _EditorCatalogTab.categories);
+            _openConfigHub(_EditorConfigHubTab.ecomCatalog);
+          },
+        );
+      case _EditorConfigHubTab.seo:
+        return erp.WebsiteSettingsPage(
+          key: const ValueKey('site-settings-search'),
+          embedded: true,
+          title: _configHubTab.title,
+          groups: erp.WebsiteSettingsGroups.search,
+        );
+      case _EditorConfigHubTab.integrations:
+        return erp.IntegrationsPage(embedded: true);
+      case _EditorConfigHubTab.reports:
+        return erp.WebsitePresencePage(embedded: true);
+      case _EditorConfigHubTab.ecomCatalog:
+        return _buildCatalogWorkspace(theme);
+      case _EditorConfigHubTab.ecomOrders:
+        return erp.OnlineOrdersPage(embedded: true);
+    }
+  }
+
+  /// Leaves the settings for [page] on the canvas, one hidden from the
+  /// customers included.
+  Future<void> _openPageOnCanvas(WebsitePage page) async {
+    final slug = page.slug.trim();
+    final id =
+        page.isHome || slug == 'inicio' || slug == 'home' ? 'home' : slug;
+    for (final target in _buildPageNavigatorTargets([page])) {
+      if (target.id != id) continue;
+      if (await _takeCanvasTo(context, target.href) && mounted) {
+        _closeConfigHub();
+      }
+      return;
+    }
   }
 
   Widget _buildCatalogWorkspace(ThemeData theme) {
@@ -8124,83 +7659,5 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     );
     _closeConfigHub();
     unawaited(_navigateToHref(context, path));
-  }
-
-  Widget _buildDomainAndUrlPanel() {
-    // Reuse the same data shown in the dialog, but as an inline panel.
-    final websiteService = context.read<WebsiteService>();
-    final url = _resolvePublicStoreUrl(websiteService);
-
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Dominio y URL',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Administra tu URL pública. (La configuración de dominio se gestiona en Firebase Hosting / DNS).',
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SelectableText(
-                          url ?? 'No se pudo determinar la URL pública',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      OutlinedButton.icon(
-                        onPressed: url == null
-                            ? null
-                            : () async {
-                                await launchUrl(
-                                  Uri.parse(url),
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              },
-                        icon: const Icon(Icons.open_in_new),
-                        label: const Text('Abrir'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: url == null
-                        ? null
-                        : () async {
-                            await _copyToClipboard(url);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('URL copiada'),
-                                ),
-                              );
-                            }
-                          },
-                    icon: const Icon(Icons.copy),
-                    label: const Text('Copiar URL'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

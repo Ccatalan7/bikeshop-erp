@@ -1,31 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/safe_layout_builder.dart';
+import 'website_editor_control_density.dart';
+import 'website_editor_look.dart';
 
 /// Shared visual structure for the website administration area.
 ///
-/// It intentionally keeps hierarchy in typography, spacing, and dividers
-/// instead of giving every control its own card or accent color.
+/// It keeps hierarchy in typography, spacing, and dividers instead of giving
+/// every control its own card or accent colour.
 class WebsiteAdminShell extends StatelessWidget {
   const WebsiteAdminShell({
     super.key,
     required this.title,
-    required this.description,
     required this.child,
     this.actions = const [],
     this.embedded = false,
-    this.showHeaderWhenEmbedded = true,
+    this.column,
     this.showBack = true,
     this.onBack,
   });
 
   final String title;
-  final String description;
   final Widget child;
   final List<Widget> actions;
   final bool embedded;
-  final bool showHeaderWhenEmbedded;
+
+  /// How wide it is read, centred: what is a form or a list. Its heading
+  /// stands over it. Null for what is as wide as the window (a table).
+  final double? column;
   final bool showBack;
   final VoidCallback? onBack;
 
@@ -72,10 +77,15 @@ class WebsiteAdminShell extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+          // Only one thing of a page is its colour's: what it is for.
+          foregroundColor: scheme.onSurface,
           side: BorderSide(color: scheme.outline),
           shape: RoundedRectangleBorder(borderRadius: radius),
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: scheme.onSurface),
       ),
       inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
         filled: true,
@@ -91,22 +101,28 @@ class WebsiteAdminShell extends StatelessWidget {
       ),
     );
 
+    final column = this.column;
     final content = Theme(
       data: websiteTheme,
-      child: ColoredBox(
-        color: scheme.surfaceContainerLowest,
-        child: Column(
-          children: [
-            if (!embedded || showHeaderWhenEmbedded)
+      // Its lists are made of the editor's own controls, also where there is
+      // no editor around (an ERP page of its own).
+      child: WebsiteEditorControlDensityScope.resolved(
+        context: context,
+        child: ColoredBox(
+          color:
+              column == null ? scheme.surfaceContainerLowest : scheme.surface,
+          child: Column(
+            children: [
               _WebsiteAdminHeader(
                 title: title,
-                description: description,
                 actions: actions,
+                column: column,
                 showBack: showBack && !embedded,
                 onBack: onBack ?? () => context.go('/website'),
               ),
-            Expanded(child: child),
-          ],
+              Expanded(child: child),
+            ],
+          ),
         ),
       ),
     );
@@ -119,27 +135,91 @@ class WebsiteAdminShell extends StatelessWidget {
 class _WebsiteAdminHeader extends StatelessWidget {
   const _WebsiteAdminHeader({
     required this.title,
-    required this.description,
     required this.actions,
+    required this.column,
     required this.showBack,
     required this.onBack,
   });
 
   final String title;
-  final String description;
   final List<Widget> actions;
+  final double? column;
   final bool showBack;
   final VoidCallback onBack;
-
-  Widget _withDescriptionTooltip({required bool show, required Widget child}) =>
-      show && description.isNotEmpty
-          ? Tooltip(message: description, child: child)
-          : child;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < 600;
+    final column = this.column;
+    // One line at every width: back, title and the actions. What the page is
+    // for is the list under it (dueño, 2026-10-13: «sigues haciendo los
+    // headers muy grandes… lo más importante siempre es la lista misma»).
+    final line = LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          if (showBack)
+            IconButton(
+              onPressed: onBack,
+              tooltip: 'Volver al sitio web',
+              icon: const Icon(Icons.arrow_back_rounded),
+            )
+          else if (column == null)
+            const SizedBox(width: 8),
+          if (showBack || column == null) const SizedBox(width: 4),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: column == null ? null : 22,
+                  fontWeight:
+                      column == null ? FontWeight.w700 : FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+          ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * (phone ? 0.64 : 0.6),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: phone ? 6 : 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (column != null) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          WebsiteAdminBody.gutterOf(context),
+          phone ? 10 : 22,
+          WebsiteAdminBody.gutterOf(context),
+          phone ? 6 : 10,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: column),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: line,
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       width: double.infinity,
       padding: phone
@@ -151,116 +231,318 @@ class _WebsiteAdminHeader extends StatelessWidget {
           bottom: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // One line at every width: back, title and the actions. A title
-          // with its description below and a separate action row took
-          // 115 px on the desktop before the page's own controls; what the
-          // page is for is the list under it (dueño, 2026-10-13: «sigues
-          // haciendo los headers muy grandes… lo más importante siempre es
-          // la lista misma»). The description stays on the same line while
-          // there is room for it, and in the title's tooltip when there is not.
-          // A start page names itself and nothing more: an empty description
-          // is no line and no tooltip.
-          final showDescription =
-              description.isNotEmpty && constraints.maxWidth >= 900;
-          // Titles are a few words; next to the description the title keeps
-          // its own width and the description takes and trims the rest.
-          final titleText = Semantics(
-            header: true,
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-              ),
-            ),
-          );
-          return Row(
-            children: [
-              if (showBack)
-                IconButton(
-                  onPressed: onBack,
-                  tooltip: 'Volver al sitio web',
-                  icon: const Icon(Icons.arrow_back_rounded),
-                )
-              else
-                const SizedBox(width: 8),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _withDescriptionTooltip(
-                  show: !showDescription,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      if (showDescription)
-                        titleText
-                      else
-                        Expanded(child: titleText),
-                      if (showDescription) ...[
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text(
-                            description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * (phone ? 0.6 : 0.55),
-                  ),
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: phone ? 6 : 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: actions,
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
+      child: line,
+    );
+  }
+}
+
+/// What a page holds, scrolling on its own, as wide as it is read.
+class WebsiteAdminBody extends StatelessWidget {
+  const WebsiteAdminBody({
+    super.key,
+    required this.child,
+    this.padding,
+    this.maxWidth = 1480,
+    this.controller,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final double maxWidth;
+  final ScrollController? controller;
+
+  /// How wide a form or a list is read: one for every page of the site's,
+  /// so nothing moves sideways from one to the next.
+  static const double column = 960;
+
+  /// The space between a page and the window's edges.
+  static double gutterOf(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600 ? 16 : 32;
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = gutterOf(context);
+    return SingleChildScrollView(
+      controller: controller,
+      padding: padding ?? EdgeInsets.fromLTRB(gutter, 8, gutter, 40),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
       ),
     );
   }
 }
 
-class WebsiteAdminBody extends StatelessWidget {
-  const WebsiteAdminBody({
+/// A part of a page of settings: its name at the side of what it holds, or
+/// over it where the page is narrow.
+class WebsiteAdminSection extends StatelessWidget {
+  const WebsiteAdminSection({
     super.key,
+    required this.title,
     required this.child,
-    this.padding = const EdgeInsets.all(24),
-    this.maxWidth = 1480,
+    this.first = false,
   });
 
+  final String title;
   final Widget child;
-  final EdgeInsetsGeometry padding;
-  final double maxWidth;
+
+  /// The first one has no line over it.
+  final bool first;
+
+  static const double _name = 200;
+  static const double _wide = 680;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SingleChildScrollView(
-        padding: padding,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: SizedBox(width: double.infinity, child: child),
+    final colors = Theme.of(context).colorScheme;
+    final name = Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: TextStyle(
+          color: colors.onSurface,
+          fontSize: 14,
+          height: 1.35,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+    return Container(
+      padding: EdgeInsets.only(top: first ? 14 : 26, bottom: 28),
+      decoration: first
+          ? null
+          : BoxDecoration(
+              border: Border(top: BorderSide(color: colors.outlineVariant)),
+            ),
+      child: ConstraintLayoutBuilder(
+        builder: (context, constraints) => constraints.maxWidth >= _wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: _name, child: name),
+                  const SizedBox(width: 40),
+                  Expanded(child: child),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [name, const SizedBox(height: 16), child],
+              ),
+      ),
+    );
+  }
+}
+
+/// Fields two to a row where they fit; one that needs the whole row says so.
+class WebsiteAdminFields extends StatelessWidget {
+  const WebsiteAdminFields({super.key, required this.fields});
+
+  final List<({Widget field, bool wide})> fields;
+
+  static const double _gap = 14;
+  static const double _narrow = 460;
+
+  @override
+  Widget build(BuildContext context) => ConstraintLayoutBuilder(
+        builder: (context, constraints) {
+          final all = constraints.maxWidth;
+          final half = all < _narrow ? all : ((all - _gap) / 2).floorToDouble();
+          return Wrap(
+            spacing: _gap,
+            runSpacing: 16,
+            children: [
+              for (final (:field, :wide) in fields)
+                SizedBox(width: wide ? all : half, child: field),
+            ],
+          );
+        },
+      );
+}
+
+/// A field with its name over it.
+class WebsiteAdminField extends StatelessWidget {
+  const WebsiteAdminField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.fieldKey,
+    this.hint,
+    this.lines = 1,
+    this.limit,
+    this.keyboard,
+    this.check,
+    this.onChanged,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final Key? fieldKey;
+  final String? hint;
+  final int lines;
+
+  /// How long it can be: the count shows beside its name as it nears it.
+  final int? limit;
+  final TextInputType? keyboard;
+
+  /// What is wrong with what it holds; null when nothing is.
+  final String? Function(String value)? check;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: ExcludeSemantics(
+                child: Text(label, style: WebsiteEditorLook.label(context)),
+              ),
+            ),
+            if (limit case final limit?)
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  final length = value.text.characters.length;
+                  return Text(
+                    '$length / $limit',
+                    style: WebsiteEditorLook.label(context).copyWith(
+                      color: length > limit ? colors.error : null,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Semantics(
+          label: label,
+          child: TextFormField(
+            key: fieldKey,
+            controller: controller,
+            style: WebsiteEditorLook.value(context),
+            minLines: lines,
+            maxLines: lines == 1 ? 1 : lines + 2,
+            keyboardType:
+                keyboard ?? (lines > 1 ? TextInputType.multiline : null),
+            decoration: WebsiteEditorLook.input(context, hint: hint),
+            onChanged: onChanged,
+            validator: (value) => check?.call(value?.trim() ?? ''),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// «Sin guardar»: what was changed on a page of settings, and what to do
+/// with it. It is there only while there is something to save.
+class WebsiteAdminSaveBar extends StatelessWidget {
+  const WebsiteAdminSaveBar({
+    super.key,
+    required this.visible,
+    required this.saving,
+    required this.onSave,
+    required this.onDiscard,
+    this.error,
+  });
+
+  final bool visible;
+  final bool saving;
+  final VoidCallback onSave;
+  final VoidCallback onDiscard;
+
+  /// Why it could not be saved, the last time it was tried.
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final error = this.error;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final dot = error == null
+        ? VinabikeThemeRoles.maybeOf(context)?.warning.accent ?? colors.tertiary
+        : colors.error;
+    return IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeSemantics(
+        excluding: !visible,
+        child: ExcludeFocus(
+          excluding: !visible,
+          child: AnimatedSlide(
+            offset: Offset(0, visible ? 0 : 1.6),
+            duration: still ? Duration.zero : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              child: Center(
+                heightFactor: 1,
+                child: Container(
+                  key: const ValueKey<String>('website-admin-save-bar'),
+                  constraints: const BoxConstraints(minHeight: 46),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: colors.outlineVariant),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x47000000),
+                        blurRadius: 28,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: dot,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Flexible(
+                        child: Text(
+                          error ?? 'Sin guardar',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: WebsiteEditorLook.value(context)
+                              .copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      TextButton(
+                        onPressed: saving ? null : onDiscard,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.onSurfaceVariant,
+                        ),
+                        child: const Text('Descartar'),
+                      ),
+                      const SizedBox(width: 4),
+                      FilledButton(
+                        key: const ValueKey<String>('website-admin-save'),
+                        onPressed: saving ? null : onSave,
+                        child: Text(saving ? 'Guardando' : 'Guardar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -330,139 +612,6 @@ class WebsiteAdminSurface extends StatelessWidget {
         onTap: onTap,
         borderRadius: borderRadius,
         child: content,
-      ),
-    );
-  }
-}
-
-class WebsiteAdminMetric {
-  const WebsiteAdminMetric({
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.detail,
-    this.accent,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final String? detail;
-  final Color? accent;
-}
-
-class WebsiteAdminMetricStrip extends StatelessWidget {
-  const WebsiteAdminMetricStrip({super.key, required this.metrics});
-
-  final List<WebsiteAdminMetric> metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 920
-            ? metrics.length
-            : constraints.maxWidth >= 520
-                ? 2
-                : 1;
-        const gap = 12.0;
-        final itemWidth =
-            (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final metric in metrics)
-              SizedBox(
-                width: itemWidth,
-                child: _WebsiteMetricItem(metric: metric),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _WebsiteMetricItem extends StatelessWidget {
-  const _WebsiteMetricItem({required this.metric});
-
-  final WebsiteAdminMetric metric;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = metric.accent ?? theme.colorScheme.primary;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0B17324D),
-            blurRadius: 14,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.11),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(metric.icon, size: 20, color: accent),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  metric.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      metric.value,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    if (metric.detail != null) ...[
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          metric.detail!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

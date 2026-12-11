@@ -85,7 +85,6 @@ class _WebsitePresencePageState extends State<WebsitePresencePage> {
         return WebsiteAdminShell(
           embedded: widget.embedded,
           title: 'Reportes',
-          description: 'Google, visitas y Merchant de vinabike.cl',
           // One header line at every width: the period opens the page, in
           // view, with when the figures are from (the five tabs and the
           // button did not fit the header's share at 985 px and wrapped it

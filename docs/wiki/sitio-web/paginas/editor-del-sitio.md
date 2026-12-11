@@ -26,7 +26,7 @@ vista previa y la tienda publicada `[Repo: website-editor-contract.md]`.
 Una campaña puede necesitar los dos: el banner se arma en el lienzo, pero la
 categoría a la que lleva se configura en `Catálogo web > Categorías`. Para un
 botón a una categoría **no** se crea una página CMS duplicada; el destino se elige
-con `WebsiteLinkValueEditor` y se audita en `Estructura > Destinos y enlaces`
+con `WebsiteLinkValueEditor` y se audita en `Ajustes del sitio › Enlaces`
 `[Repo]`.
 
 ## Espacios de administración (dueño de cada dato)
@@ -34,13 +34,16 @@ con `WebsiteLinkValueEditor` y se audita en `Estructura > Destinos y enlaces`
 | Espacio | Dueño de |
 |---|---|
 | `Catálogo` (Productos, Servicios, Categorías, Destacados) | qué productos, servicios y categorías salen en la web, en tablas — cada fila que no sale dice por qué («Sin stock», «Sin foto», «Categoría oculta»…) —, y la colección destacada. **No** el diseño: la portada, filtros, dirección y Google de cada categoría, de `/productos` y de `/servicios` se editan sobre su página en el lienzo; «Su página» la abre desde la lista de categorías (2026-10-06, [catálogo](catalogo-y-fichas.md)) |
-| `Estructura > Páginas` | registros de `website_pages`; la plantilla «Guía» (el valor `blog`, que el diálogo ya guardaba como «Blog») hace de la página una guía en `/guias/<slug>`, con fecha y minutos de lectura (2026-10-09, [rutas](rutas-y-navegacion.md)) |
-| `Estructura > Navegación y menús` | `website_navigation` (encabezado y pie) |
-| `Estructura > Destinos y enlaces` | auditoría de a dónde lleva cada botón y menú |
+| `Ajustes del sitio › Páginas` | registros de `website_pages`; la plantilla «Guía» (el valor `blog`, que el diálogo ya guardaba como «Blog») hace de la página una guía en `/guias/<slug>`, con fecha y minutos de lectura (2026-10-09, [rutas](rutas-y-navegacion.md)) |
+| `Ajustes del sitio › Menús` | `website_navigation` (encabezado y pie): cada entrada se arrastra a su lugar, también dentro de otra, y elige a dónde lleva en la misma ventana de «Enlace» de todo el editor |
+| `Ajustes del sitio › Enlaces` | auditoría de a dónde lleva cada botón y menú: lo que está mal primero |
 | `Tema` | tipografías, colores, fondo y botones globales |
-| `SEO y visibilidad` | **sólo lectura**: diagnostica y manda al dueño de cada dato; no guarda nada |
-| `Configuración` | `store_url` (origen HTTPS limpio, el canonical), título y descripción del sitio, plantillas de título de producto, GA |
-| `Integraciones` | Google (Places, reseñas, Merchant), WhatsApp, Mercado Pago |
+| `Ajustes del sitio › Datos y contacto` | nombre, dirección web (`store_url`, origen HTTPS limpio, el canonical), contacto y redes |
+| `Ajustes del sitio › Pagos` | la transferencia |
+| `Ajustes del sitio › Dominio` | la dirección, desde cuándo está como está, y abrir o cerrar la tienda |
+| `Ajustes del sitio › Buscadores` | cómo se lee el sitio y sus productos en Google, foto al compartir, GA y Meta Pixel |
+| `Ajustes del sitio › Integraciones` | Google (ficha, reseñas, Merchant) y las visitas |
+| `SEO y visibilidad` (sólo en el ERP, `/website/seo`) | **sólo lectura**: diagnostica y manda al dueño de cada dato; no guarda nada |
 
 `[Repo: website-editor-contract.md «Management workspaces»]`
 
@@ -57,6 +60,7 @@ abre las mismas páginas de administración con rutas propias:
 | `/website/orders` | `online_orders_page.dart` |
 | `/website/shipping` (2026-10-14: zonas de despacho por región, con sus tramos) | `shipping_zones_page.dart` |
 | `/website/settings` | `website_settings_page.dart` |
+| (sin ruta: `Ajustes del sitio › Dominio` del editor) | `website_domain_page.dart` |
 | `/website/integrations` | `integrations_page.dart` |
 | `/website/seo` | `seo_settings_page.dart` |
 | `/website/reportes` (Sitio Web › Reportes, 2026-12-05; antes «Presencia en internet» en `/website/presence`, que ahora lleva ahí: Google, Analytics y Merchant día a día con la revisión cada dos días, sólo lectura; [medicion](medicion.md)) | `presence/website_presence_page.dart` (fuera de `pages/`: módulo propio con controlador y servicio) |
@@ -122,9 +126,15 @@ página, tarjetas, filtros y Google al costado; detalle en
   «Dirección» (la dirección, las anteriores que siguen llevando ahí y un aviso
   si otra categoría ya la usa), «En el menú» (la foto del menú desplegable),
   «Imagen al compartir» y «Restablecer».
-- **Ajustes del sitio en una página** con su índice al costado: Marca (colores,
-  letras y botones vuelven al lienzo en «Tema»; tienda y contacto), Navegación,
-  Dominio y Google, Ventas e Historial. «Más ▾» desapareció.
+- **Ajustes del sitio en una página** con su índice al costado: Tienda (Datos y
+  contacto, Pagos, Dominio), Estructura (Páginas, Menús, Enlaces), Google
+  (Buscadores, Integraciones, Reportes), Ventas (Pedidos) y Diseño (Colores y
+  letras, que vuelve al lienzo en «Tema», y Versiones guardadas). Rehecha el
+  2026-12-10: una sola barra arriba («Volver a editar»), todas sus páginas con
+  el mismo ancho y las mismas piezas (`WebsiteAdminShell(column:)`,
+  `WebsiteAdminSection`, `WebsiteAdminField`, `WebsiteEditorRow`), sin cifras
+  de relleno ni frases. `WebsiteSettingsPage` guarda **sólo lo que se cambió**
+  y lo escrito sin guardar espera si se abre otra página de los ajustes.
 - **Versiones guardadas automáticas:** cada «Guardar» deja una («Al guardar ·
   /servicios», con lo que cambió); quedan las últimas 30, las guardadas con
   nombre no se borran; «Volver a esta» guarda antes cómo estaba.
@@ -1664,9 +1674,12 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
     `get_public_showcase_products_v1` `[Repo]`.
 - Tablas: `website_pages`, `website_blocks`, `website_navigation`,
   `website_settings`, `featured_products`.
-- Diálogo de una página (`/website/pages`, `page_management_page.dart`):
-  título, URL, plantilla, textos de Google y, desde el 2026-11-17, «Foto de la
-  página» (`website_pages.og_image_url`) con `WebsitePageImageField`
+- Ventana de una página, la misma al crearla y al cambiarla
+  (`WebsitePageDialog`, desde `page_management_page.dart` y desde el editor):
+  nombre, dirección (fija en las que la tienda misma enlaza, como
+  `/contacto`), Página o Guía, textos de Google, si se ve y, desde el
+  2026-11-17, su foto (`website_pages.og_image_url`) con
+  `WebsitePageImageField`
   (`lib/modules/website/widgets/website_page_image_field.dart`) y
   `showWebsiteMediaPicker`. En la tienda HTML, `GuideCard.image` la lleva a las
   filas de `/guias` y de «Sigue leyendo» (`guide_page.dart`) `[Repo]`.

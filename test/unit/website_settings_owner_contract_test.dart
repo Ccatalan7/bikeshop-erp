@@ -24,13 +24,15 @@ void main() {
 
   group('the whole form saves in one operation', () {
     test('the page uses saveSettings and never a per-key loop', () {
-      expect(settingsPage, contains('await service.saveSettings(settings)'));
       expect(
         settingsPage,
-        isNot(contains('await service.saveSetting(entry.key, entry.value)')),
+        contains('context.read<WebsiteService>().saveSettings(changes)'),
+      );
+      expect(
+        RegExp(r'\.saveSetting\(').hasMatch(settingsPage),
+        isFalse,
         reason: 'a per-key loop leaves the site half configured on failure',
       );
-      expect(settingsPage, isNot(contains('for (final entry in settings')));
     });
 
     test('the service persists the normalized map in one atomic upsert', () {
@@ -107,8 +109,7 @@ void main() {
 
   group('seo_ga_id has exactly one owner', () {
     test('the settings page writes it', () {
-      expect(settingsPage, contains("'seo_ga_id':"));
-      expect(settingsPage, contains("service.getSetting('seo_ga_id', '')"));
+      expect(settingsPage, contains("    'seo_ga_id',\n"));
     });
 
     test('it is validated with the same shape the publish script enforces', () {

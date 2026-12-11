@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_public_core/modules/website/models/website_section_anchor.dart';
 
 import '../../../shared/services/tenant_detection_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/website_catalog_presentation.dart';
 import '../models/website_catalog_query.dart';
 import '../models/website_destination.dart';
+import 'website_editor_catalog.dart';
 
 enum WebsiteDestinationHealth { ready, warning, broken }
 
@@ -64,86 +66,48 @@ class WebsiteDestinationAudit {
       .length;
 }
 
-/// Direct and descendant-aware product counts for active catalog categories.
+/// How many products of each category a customer can buy now: its own, and
+/// with those of the categories inside it.
 ///
-/// The public category tree includes every active descendant when resolving a
-/// collection, even when a descendant is hidden from navigation. Keeping this
-/// projection shared prevents the link editor and destination audit from
-/// describing a different result set than the storefront.
+/// The server counts them (`catalog_category_counts_v1`, what «Catálogo»
+/// says too). They were counted here from the products, read whole: with
+/// 1.863 of them only the first 1.000 came, so a category full of products
+/// read as empty (2026-12-10).
 class WebsiteCategoryProductCounts {
-  WebsiteCategoryProductCounts._({
-    required Map<String, int> directByCategoryId,
-    required Map<String, int> subtreeByCategoryId,
-  })  : directByCategoryId = Map.unmodifiable(directByCategoryId),
-        subtreeByCategoryId = Map.unmodifiable(subtreeByCategoryId);
+  WebsiteCategoryProductCounts._(this.rows);
 
-  factory WebsiteCategoryProductCounts.fromRows({
-    required Iterable<Map<String, dynamic>> categories,
-    required Iterable<Map<String, dynamic>> markedProducts,
-  }) {
-    final activeCategoryIds = <String>{};
-    final parentByCategoryId = <String, String?>{};
-    for (final category in categories) {
-      if (category['is_active'] != true) continue;
-      final id = _rowText(category['id']);
-      if (id.isEmpty) continue;
-      final parentId = _rowText(category['parent_id']);
-      activeCategoryIds.add(id);
-      parentByCategoryId[id] = parentId.isEmpty ? null : parentId;
-    }
+  factory WebsiteCategoryProductCounts.fromRows(
+    Iterable<Map<String, dynamic>> rows,
+  ) =>
+      WebsiteCategoryProductCounts._({
+        for (final row in rows)
+          if (_rowText(row['category_id']) case final id when id.isNotEmpty)
+            id: row,
+      });
 
-    final directByCategoryId = <String, int>{};
-    for (final product in markedProducts) {
-      final categoryId = _rowText(product['category_id']);
-      if (!activeCategoryIds.contains(categoryId)) continue;
-      directByCategoryId[categoryId] =
-          (directByCategoryId[categoryId] ?? 0) + 1;
-    }
-
-    final childrenByParentId = <String, List<String>>{};
-    for (final entry in parentByCategoryId.entries) {
-      final parentId = entry.value;
-      if (parentId == null || !activeCategoryIds.contains(parentId)) continue;
-      childrenByParentId.putIfAbsent(parentId, () => []).add(entry.key);
-    }
-
-    final subtreeByCategoryId = <String, int>{};
-    final visiting = <String>{};
-
-    int countSubtree(String categoryId) {
-      final cached = subtreeByCategoryId[categoryId];
-      if (cached != null) return cached;
-      if (!visiting.add(categoryId)) return 0;
-
-      var count = directByCategoryId[categoryId] ?? 0;
-      for (final childId
-          in childrenByParentId[categoryId] ?? const <String>[]) {
-        count += countSubtree(childId);
-      }
-      visiting.remove(categoryId);
-      subtreeByCategoryId[categoryId] = count;
-      return count;
-    }
-
-    for (final categoryId in activeCategoryIds) {
-      countSubtree(categoryId);
-    }
-
-    return WebsiteCategoryProductCounts._(
-      directByCategoryId: directByCategoryId,
-      subtreeByCategoryId: subtreeByCategoryId,
+  static Future<WebsiteCategoryProductCounts> read(
+    SupabaseClient client,
+    String tenantId,
+  ) async {
+    final rows = await client.rpc<dynamic>(
+      'catalog_category_counts_v1',
+      params: {'p_tenant_id': tenantId},
     );
+    return WebsiteCategoryProductCounts.fromRows([
+      for (final row in rows as List) Map<String, dynamic>.from(row as Map),
+    ]);
   }
 
-  final Map<String, int> directByCategoryId;
-  final Map<String, int> subtreeByCategoryId;
+  /// The categories as the server answered them, by their id.
+  final Map<String, Map<String, dynamic>> rows;
 
   int countFor(String categoryId, WebsiteCatalogCategoryScope scope) {
-    return switch (scope) {
-      WebsiteCatalogCategoryScope.direct => directByCategoryId[categoryId] ?? 0,
-      WebsiteCatalogCategoryScope.subtree =>
-        subtreeByCategoryId[categoryId] ?? 0,
+    final row = rows[categoryId];
+    final count = switch (scope) {
+      WebsiteCatalogCategoryScope.direct => row?['selling_direct'],
+      WebsiteCatalogCategoryScope.subtree => row?['selling'],
     };
+    return count is num ? count.toInt() : 0;
   }
 
   static String _rowText(dynamic value) => value?.toString().trim() ?? '';
@@ -194,15 +158,6 @@ class WebsiteDestinationAuditService {
               'id,label,menu_location,link_type,link_value,is_visible,parent_id')
           .eq('tenant_id', tenantId),
       _client
-          .from('product_categories')
-          .select('id,name,full_path,parent_id,is_active,show_on_website')
-          .eq('tenant_id', tenantId),
-      _client
-          .from('products')
-          .select(
-              'id,name,sku,category_id,is_active,is_published,show_on_website')
-          .eq('tenant_id', tenantId),
-      _client
           .from('website_settings')
           .select('key,value')
           .eq('tenant_id', tenantId)
@@ -216,15 +171,16 @@ class WebsiteDestinationAuditService {
           .select('subdomain,custom_domain')
           .eq('id', tenantId)
           .limit(1),
+      WebsiteCategoryProductCounts.read(_client, tenantId),
     ]);
 
     final pages = _maps(responses[0]);
     final blocks = _maps(responses[1]);
     final navigation = _maps(responses[2]);
-    final categories = _maps(responses[3]);
-    final products = _maps(responses[4]);
-    final websiteSettings = _maps(responses[5]);
-    final tenantRows = _maps(responses[6]);
+    final websiteSettings = _maps(responses[3]);
+    final tenantRows = _maps(responses[4]);
+    final counts = responses[5] as WebsiteCategoryProductCounts;
+    final categories = counts.rows.values.toList(growable: false);
     final tenant = tenantRows.firstOrNull ?? const <String, dynamic>{};
     final settingsByKey = <String, Map<String, dynamic>>{
       for (final row in websiteSettings)
@@ -255,14 +211,10 @@ class WebsiteDestinationAuditService {
       for (final page in pages)
         if (_text(page['slug']).isNotEmpty) _text(page['slug']): page,
     };
-    final categoryById = <String, Map<String, dynamic>>{
-      for (final category in categories)
-        if (_text(category['id']).isNotEmpty) _text(category['id']): category,
-    };
+    final categoryById = counts.rows;
     final categoryIdsBySlug = <String, Set<String>>{};
     for (final category in categories) {
-      final categoryId = _text(category['id']);
-      if (categoryId.isEmpty) continue;
+      final categoryId = _text(category['category_id']);
       for (final slug in <String>{
         websiteCategorySlug(_text(category['name'])),
         websiteCategorySlug(_text(category['full_path'])),
@@ -271,17 +223,12 @@ class WebsiteDestinationAuditService {
         categoryIdsBySlug.putIfAbsent(slug, () => <String>{}).add(categoryId);
       }
     }
-    final productByToken = <String, Map<String, dynamic>>{};
-    for (final product in products) {
-      final id = _text(product['id']);
-      final sku = _text(product['sku']);
-      if (id.isNotEmpty) productByToken[id] = product;
-      if (sku.isNotEmpty) productByToken[sku] = product;
-    }
-    final categoryProductCounts = WebsiteCategoryProductCounts.fromRows(
-      categories: categories,
-      markedProducts: products.where(_isMarkedForWebsite),
-    );
+    // What a link to a section of a page names.
+    final sections = <String>{
+      WebsiteSectionAnchor.top,
+      for (final block in blocks)
+        if (WebsiteSectionAnchor.of(block['id']) case final anchor?) anchor,
+    };
 
     final usages = <String, _UsageBuilder>{};
     void addUsage({
@@ -289,6 +236,7 @@ class WebsiteDestinationAuditService {
       required String source,
       String? pageName,
       String? navigationLocation,
+      String? name,
     }) {
       final href = WebsiteDestination.normalizeHref(
         rawHref,
@@ -304,6 +252,7 @@ class WebsiteDestinationAuditService {
       if (navigationLocation != null && navigationLocation.isNotEmpty) {
         builder.navigationLocations.add(navigationLocation);
       }
+      if (name != null && name.isNotEmpty) builder.name ??= name;
     }
 
     for (final block in blocks) {
@@ -334,25 +283,45 @@ class WebsiteDestinationAuditService {
         rawHref: href,
         source: 'Menú · ${_text(nav['label'])}',
         navigationLocation: _menuLocationLabel(_text(nav['menu_location'])),
+        name: _text(nav['label']),
       );
     }
 
-    final items = usages.values.map((usage) {
-      final destination = WebsiteDestination.parse(
-        usage.href,
-        internalOrigins: storefrontOrigins,
-      );
-      return _resolveItem(
-        destination: destination,
-        usage: usage,
-        pageBySlug: pageBySlug,
-        categoryById: categoryById,
-        categoryIdsBySlug: categoryIdsBySlug,
-        presentationRegistry: presentationRegistry,
-        productByToken: productByToken,
-        categoryProductCounts: categoryProductCounts,
-      );
-    }).toList();
+    final destinations = <_UsageBuilder, WebsiteDestination>{
+      for (final usage in usages.values)
+        usage: WebsiteDestination.parse(
+          usage.href,
+          internalOrigins: storefrontOrigins,
+        ),
+    };
+    // Only the products a link names: never the catalog.
+    final catalog = WebsiteEditorCatalog(tenantId: tenantId, client: _client);
+    final productByToken = <String, Map<String, dynamic>>{};
+    await Future.wait([
+      for (final token in {
+        for (final destination in destinations.values)
+          if (destination.kind == WebsiteDestinationKind.product)
+            if (destination.reference case final token?) token,
+      })
+        catalog.byReference(token).then((product) {
+          if (product != null) productByToken[token] = product;
+        }),
+    ]);
+    final items = [
+      for (final MapEntry(key: usage, value: destination)
+          in destinations.entries)
+        _resolveItem(
+          destination: destination,
+          usage: usage,
+          pageBySlug: pageBySlug,
+          categoryById: categoryById,
+          categoryIdsBySlug: categoryIdsBySlug,
+          presentationRegistry: presentationRegistry,
+          productByToken: productByToken,
+          categoryProductCounts: counts,
+          sections: sections,
+        ),
+    ];
 
     items.sort((a, b) {
       final health = b.health.index.compareTo(a.health.index);
@@ -400,29 +369,29 @@ class WebsiteDestinationAuditService {
     required WebsiteCatalogPresentationRegistry presentationRegistry,
     required Map<String, Map<String, dynamic>> productByToken,
     required WebsiteCategoryProductCounts categoryProductCounts,
+    required Set<String> sections,
   }) {
     var title = destination.href;
     var health = WebsiteDestinationHealth.ready;
-    var message = 'Destino listo.';
+    var message = '';
     var owner = WebsiteDestinationOwner.none;
 
     switch (destination.kind) {
       case WebsiteDestinationKind.none:
         health = WebsiteDestinationHealth.broken;
-        message = 'El enlace está vacío.';
+        message = 'Sin destino';
         owner = WebsiteDestinationOwner.advanced;
         break;
       case WebsiteDestinationKind.system:
         title = WebsiteDestination.systemRoutes[destination.reference] ??
             destination.href;
-        message = 'Ruta del sistema disponible.';
         break;
       case WebsiteDestinationKind.page:
         owner = WebsiteDestinationOwner.pages;
         final page = pageBySlug[destination.reference];
         if (page == null) {
           health = WebsiteDestinationHealth.broken;
-          message = 'No existe una página CMS con esta ruta.';
+          message = 'La página ya no existe';
           title = destination.reference ?? destination.href;
         } else {
           title = _text(page['title']).isEmpty
@@ -430,9 +399,7 @@ class WebsiteDestinationAuditService {
               : _text(page['title']);
           if (page['is_published'] != true) {
             health = WebsiteDestinationHealth.warning;
-            message = 'La página existe, pero todavía está en borrador.';
-          } else {
-            message = 'Página CMS publicada.';
+            message = 'Página oculta';
           }
         }
         break;
@@ -453,14 +420,13 @@ class WebsiteDestinationAuditService {
         }
         if (category == null) {
           health = WebsiteDestinationHealth.broken;
-          message =
-              'La categoría enlazada ya no existe o usa una ruta antigua.';
-          title = 'Categoría no encontrada';
+          message = 'La categoría ya no existe';
+          title = usage.name ?? destination.href;
         } else {
           title = _text(category['full_path']).isEmpty
               ? _text(category['name'])
               : _text(category['full_path']);
-          final categoryId = _text(category['id']);
+          final categoryId = _text(category['category_id']);
           final uri = Uri.tryParse(destination.href);
           final catalogQuery =
               uri == null ? null : WebsiteCatalogQuery.tryParse(uri);
@@ -470,20 +436,13 @@ class WebsiteDestinationAuditService {
               : categoryProductCounts.countFor(categoryId, scope);
           if (catalogQuery == null) {
             health = WebsiteDestinationHealth.broken;
-            message = 'El destino contiene filtros de catálogo inválidos.';
-          } else if (category['is_active'] != true ||
-              category['show_on_website'] != true) {
+            message = 'Filtros que no existen';
+          } else if (category['show_on_website'] != true) {
             health = WebsiteDestinationHealth.warning;
-            message = 'La categoría está oculta del catálogo público.';
-          } else if (count == 0) {
+            message = 'Categoría oculta';
+          } else if (count == 0 && uri?.path.startsWith('/servicios') != true) {
             health = WebsiteDestinationHealth.warning;
-            message = scope == WebsiteCatalogCategoryScope.direct
-                ? 'Solo esta categoría: no tiene productos web asignados directamente.'
-                : 'Categoría y subcategorías: no tienen productos web.';
-          } else {
-            message = scope == WebsiteCatalogCategoryScope.direct
-                ? 'Solo esta categoría: $count productos web asignados directamente.'
-                : 'Categoría y subcategorías: $count productos web.';
+            message = 'Sin productos';
           }
         }
         break;
@@ -492,35 +451,39 @@ class WebsiteDestinationAuditService {
         final product = productByToken[destination.reference];
         if (product == null) {
           health = WebsiteDestinationHealth.broken;
-          message = 'El producto enlazado ya no existe.';
-          title = 'Producto no encontrado';
+          message = 'El producto ya no existe';
+          title = usage.name ?? destination.href;
         } else {
           title = _text(product['name']).isEmpty
               ? _text(product['sku'])
               : _text(product['name']);
           if (!_isMarkedForWebsite(product)) {
             health = WebsiteDestinationHealth.warning;
-            message = 'El producto existe, pero no está publicado en la web.';
-          } else {
-            message = 'Producto publicado en el catálogo web.';
+            message = 'Producto sin publicar';
           }
         }
         break;
       case WebsiteDestinationKind.anchor:
         owner = WebsiteDestinationOwner.advanced;
-        title = '#${destination.reference ?? ''}';
-        health = WebsiteDestinationHealth.warning;
-        message = 'Verifica el ancla en la vista previa de la misma página.';
+        title = usage.name ?? '#${destination.reference ?? ''}';
+        if (!sections.contains(destination.reference)) {
+          health = WebsiteDestinationHealth.broken;
+          message = 'La sección ya no existe';
+        }
         break;
       case WebsiteDestinationKind.external:
-        title = destination.reference ?? destination.href;
-        message = 'URL externa; se valida al abrir la vista previa.';
+        title = (destination.reference ?? destination.href)
+            .replaceFirst(RegExp(r'^https?://(www\.)?'), '');
         break;
       case WebsiteDestinationKind.custom:
-        owner = WebsiteDestinationOwner.advanced;
-        health = WebsiteDestinationHealth.warning;
-        message =
-            'Ruta interna avanzada: no está respaldada por una página o entidad reconocida.';
+        title = usage.name ?? destination.href;
+        final path = Uri.tryParse(destination.href)?.path;
+        // The catalog with something chosen in it: a brand, some words.
+        if (path != '/productos' && path != '/servicios') {
+          owner = WebsiteDestinationOwner.advanced;
+          health = WebsiteDestinationHealth.warning;
+          message = 'Dirección desconocida';
+        }
         break;
     }
 
@@ -560,6 +523,7 @@ class WebsiteDestinationAuditService {
     if (type == 'category' && !value.startsWith('/')) {
       return '/productos?category=$value';
     }
+    if (type == 'brand') return '/productos?brand=$value';
     if (type == 'anchor') {
       return value.startsWith('#') ? value : '#$value';
     }
@@ -590,9 +554,8 @@ class WebsiteDestinationAuditService {
 
   static String _menuLocationLabel(String raw) {
     return switch (raw) {
-      'footer' => 'Footer',
-      'sidebar' => 'Menú lateral',
-      _ => 'Header',
+      'footer' => 'Pie de página',
+      _ => 'Menú',
     };
   }
 }
@@ -608,6 +571,9 @@ class _UsageBuilder {
   _UsageBuilder(this.href);
 
   final String href;
+
+  /// What the menu calls it.
+  String? name;
   int usageCount = 0;
   final Set<String> pageNames = {};
   final Set<String> sourceLabels = {};

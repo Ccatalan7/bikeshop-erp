@@ -50,7 +50,6 @@ void main() {
       files,
       {
         'lib/modules/settings/services/company_profile_service.dart',
-        'lib/public_store/widgets/public_store_layout.dart',
         // Destination audit reads its own tenant's subdomain/custom_domain
         // with .eq('id', tenantId) — an authenticated own-tenant surface.
         'lib/modules/website/services/website_destination_audit_service.dart',

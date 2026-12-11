@@ -588,9 +588,6 @@ class _SeoSettingsPageState extends State<SeoSettingsPage> {
     return WebsiteAdminShell(
       embedded: widget.embedded,
       title: 'SEO y visibilidad',
-      description:
-          'Qué puede indexar Google, qué llegó al último build y qué informó '
-          'Google. Esta pantalla solo lee.',
       actions: [
         OutlinedButton.icon(
           onPressed: evidenceBusy ? null : _reloadEverything,
@@ -601,7 +598,7 @@ class _SeoSettingsPageState extends State<SeoSettingsPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(evidenceBusy ? 'Consultando…' : 'Actualizar evidencia'),
+          label: Text(evidenceBusy ? 'Consultando' : 'Actualizar'),
         ),
       ],
       child: _buildBody(),

@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../inventory/models/brand_directory.dart';
 import '../../inventory/services/brand_directory_service.dart';
+import 'website_editor_host_theme.dart';
+import 'website_editor_look.dart';
 
-/// The brands a menu item can lead to (2026-11-21, «Navegación» › «Marca»):
-/// every active brand of the shop and of the shared catalog, with its logo
-/// and how many products it has in the store, the ones on sale first. A
-/// search narrows the list. With [multiple] a tap adds or removes a brand
-/// (a new item adds every brand checked, in the order they were checked);
-/// without it a tap chooses the one brand.
+/// The brands a menu item can lead to (2026-11-21, «Menús» › «Marca»): every
+/// active brand of the shop and of the shared catalog, with its logo and how
+/// many products it has in the store, the ones on sale first. A search
+/// narrows the list. With [multiple] a tap adds or removes a brand (a new
+/// item adds every brand checked, in the order they were checked); without
+/// it a tap chooses the one brand.
 ///
 /// The logo is the one «Inventario › Marcas» keeps: a brand without one
 /// shows its initials here and in the store's menu.
@@ -38,26 +42,38 @@ class NavigationBrandPicker extends StatefulWidget {
 }
 
 class _NavigationBrandPickerState extends State<NavigationBrandPicker> {
+  static const double _height = 288;
+
   final _search = TextEditingController();
-  late Future<List<BrandDirectoryEntry>> _brands;
+  List<BrandDirectoryEntry>? _brands;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _brands = _load();
+    unawaited(_load());
   }
 
-  Future<List<BrandDirectoryEntry>> _load() async {
-    final all = await (widget.source ?? BrandDirectoryService()).directory();
-    return [
-      for (final brand in all)
-        if (brand.isActive) brand,
-    ]..sort((a, b) {
-        final byWeb = b.onWeb.compareTo(a.onWeb);
-        return byWeb != 0
-            ? byWeb
-            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  Future<void> _load() async {
+    try {
+      final all = await (widget.source ?? BrandDirectoryService()).directory();
+      if (!mounted) return;
+      setState(() {
+        _failed = false;
+        _brands = [
+          for (final brand in all)
+            if (brand.isActive) brand,
+        ]..sort((a, b) {
+            final byWeb = b.onWeb.compareTo(a.onWeb);
+            return byWeb != 0
+                ? byWeb
+                : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          });
       });
+    } catch (error) {
+      debugPrint('No se leyeron las marcas: $error');
+      if (mounted) setState(() => _failed = true);
+    }
   }
 
   @override
@@ -67,117 +83,109 @@ class _NavigationBrandPickerState extends State<NavigationBrandPicker> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          key: NavigationBrandPicker.searchKey,
-          controller: _search,
-          decoration: const InputDecoration(
-            labelText: 'Buscar marca',
-            prefixIcon: Icon(Icons.search),
-            border: OutlineInputBorder(),
-            isDense: true,
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: NavigationBrandPicker.searchKey,
+            controller: _search,
+            style: WebsiteEditorLook.value(context),
+            decoration: WebsiteEditorLook.search(context, hint: 'Buscar marca'),
+            onChanged: (_) => setState(() {}),
           ),
-          onChanged: (_) => setState(() {}),
+          const SizedBox(height: 6),
+          SizedBox(height: _height, child: _list()),
+        ],
+      );
+
+  Widget _list() {
+    if (_failed) {
+      return Center(
+        child: OutlinedButton(
+          onPressed: () {
+            setState(() => _failed = false);
+            unawaited(_load());
+          },
+          child: const Text('Reintentar'),
         ),
-        const SizedBox(height: 8),
-        Text(
-          widget.multiple
-              ? 'Toca las marcas que quieres en el menú, en el orden en '
-                  'que van. Cada una lleva a sus productos.'
-              : 'La marca a cuyos productos lleva este enlace.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 300),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: FutureBuilder<List<BrandDirectoryEntry>>(
-              future: _brands,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      'No se pudieron leer las marcas. Cierra y vuelve a '
-                      'abrir el enlace.',
-                      style: TextStyle(color: scheme.error),
-                    ),
-                  );
-                }
-                final brands = snapshot.data;
-                if (brands == null) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final query = _search.text.trim().toLowerCase();
-                final shown = [
-                  for (final brand in brands)
-                    if (query.isEmpty ||
-                        brand.name.toLowerCase().contains(query))
-                      brand,
-                ];
-                if (shown.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Ninguna marca se llama así.'),
-                  );
-                }
-                return ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: shown.length,
-                  itemBuilder: (context, index) => _row(shown[index]),
-                );
-              },
-            ),
-          ),
-        ),
-      ],
+      );
+    }
+    final brands = _brands;
+    if (brands == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final query = _search.text.trim().toLowerCase();
+    final shown = [
+      for (final brand in brands)
+        if (query.isEmpty || brand.name.toLowerCase().contains(query)) brand,
+    ];
+    if (shown.isEmpty) {
+      return Center(
+        child: Text('Sin resultados', style: WebsiteEditorLook.label(context)),
+      );
+    }
+    return ListView.builder(
+      itemCount: shown.length,
+      itemBuilder: (context, index) => _row(shown[index]),
     );
   }
 
   Widget _row(BrandDirectoryEntry brand) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final position = widget.selected.indexOf(brand.id);
+    final position = widget.selected.indexOf(brand.id.trim().toLowerCase());
     final chosen = position >= 0;
-    final detail = brand.onWeb > 0
-        ? '${brand.onWeb} en la tienda'
-        : 'Sin productos en la tienda';
-    return ListTile(
+    return WebsiteEditorRow(
       key: NavigationBrandPicker.rowKey(brand.id),
-      dense: true,
+      title: brand.name,
+      detail: switch (brand.onWeb) {
+        0 => 'Sin productos en la tienda',
+        1 => '1 producto',
+        final count => '$count productos',
+      },
       selected: chosen,
-      leading: _BrandLogo(brand: brand),
-      title: Text(brand.name),
-      subtitle: Text(detail),
-      trailing: !chosen
+      leading: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: _BrandLogo(brand: brand),
+      ),
+      mark: !chosen
           ? null
           : widget.multiple
-              ? CircleAvatar(
-                  radius: 12,
-                  backgroundColor: scheme.primary,
-                  child: Text(
-                    '${position + 1}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onPrimary,
-                    ),
-                  ),
-                )
-              : Icon(Icons.check_circle, color: scheme.primary),
+              ? _Turn(position + 1)
+              : Icon(
+                  Icons.check_rounded,
+                  size: 18,
+                  color: websiteEditorAccent(context),
+                ),
       onTap: () => widget.onToggle(brand),
+    );
+  }
+}
+
+/// Its turn among the chosen ones.
+class _Turn extends StatelessWidget {
+  const _Turn(this.number);
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colors.onSurface,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        '$number',
+        style: TextStyle(
+          color: colors.surface,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
@@ -197,13 +205,13 @@ class _BrandLogo extends StatelessWidget {
         ? '?'
         : brand.name.trim().substring(0, 1).toUpperCase();
     return Container(
-      width: 48,
-      height: 36,
-      padding: const EdgeInsets.all(4),
+      width: 44,
+      height: 30,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         // The logos are drawn for a light ground, in both themes.
         color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(5),
         border: Border.all(color: scheme.outlineVariant),
       ),
       alignment: Alignment.center,

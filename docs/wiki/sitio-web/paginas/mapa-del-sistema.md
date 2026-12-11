@@ -64,7 +64,7 @@ checkout y portal siguen en Flutter. Plan y fases en
 | `website_settings` | clave/valor por empresa: marca y tema (`theme_*`, `header_*`, logo), SEO del sitio (`seo_*`, `meta_*`, `store_url`), contacto y negocio, pagos (`payment_*`, `mercadopago_*`), integraciones Google y WhatsApp, política de catálogo (`product_visibility_*`); 231 claves (2026-10-03) | `Configuración`, `Tema`, `SEO`, `Integraciones` del editor; `website_setting_is_sensitive` decide qué no se publica |
 | `website_pages` | páginas CMS: `inicio`, `productos`, `servicios`, `contacto`, `nosotros`, `terminos`, `privacidad`, `devoluciones`, `envios` (9, todas publicadas, 2026-10-03), y desde el 2026-10-09 la página `guias` (el índice) y cinco guías (`template = 'blog'`, servidas en `/guias/<slug>`: `public_guide.dart`, `guide_page.dart`, `guides_index_model.dart`) | `Estructura > Páginas` |
 | `website_blocks` | bloques de cada página (carruseles, Canvas, grillas…), 36 filas aprox. | lienzo e inspector del editor; reemplazo atómico con `replace_page_blocks` |
-| `website_navigation` | menús de encabezado y pie | `Estructura > Navegación y menús` |
+| `website_navigation` | menús de encabezado y pie | `Ajustes del sitio › Menús`; se ordena con `move_website_navigation` (2026-12-10: mueve una o varias entradas a un lugar, en una sola transacción, y nunca dentro de sí mismas) |
 | `website_content`, `website_banners` | contenido y banners heredados | editor (historia) |
 | `featured_products` | colección destacada (la portada la lee con la fuente «Destacados») | `Catálogo › Destacados` (`catalog_replace_featured_v1`, 2026-10-10) |
 | `website_backups` | respaldos del sitio | `WebsiteBackupService` |

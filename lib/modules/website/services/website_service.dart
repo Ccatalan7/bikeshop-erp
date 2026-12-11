@@ -4747,6 +4747,27 @@ class WebsiteService extends ChangeNotifier {
     }
   }
 
+  /// Puts [ids], in their order, under [parentId] (null: the top level) from
+  /// [index] of what it holds without them. One write, or none.
+  Future<void> moveNavigation(
+    List<String> ids, {
+    required String? parentId,
+    required int index,
+  }) async {
+    final tenantId = await _requireTenantId();
+    await _supabase.rpc(
+      'move_website_navigation',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_navigation_ids': ids,
+        'p_parent_id': parentId,
+        'p_index': index,
+      },
+    );
+    // Read again: what was loaded has the places of before.
+    await loadNavigationForTenant(tenantId, notify: true, forceRefresh: true);
+  }
+
   /// Reorder navigation items
   Future<void> reorderNavigation(
       MenuLocation location, List<String> orderedIds) async {

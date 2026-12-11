@@ -14,8 +14,11 @@ import 'package:vinabike_erp/modules/inventory/services/category_service.dart';
 import 'package:vinabike_erp/modules/website/models/website_page_models.dart';
 import 'package:vinabike_erp/modules/website/pages/navigation_management_page.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
+import 'package:vinabike_erp/modules/website/widgets/website_link_value_editor.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+
+import '../support/site_admin_host.dart';
 
 const _tenantId = '7e300917-0000-4000-8000-0000000000f2';
 const _toolsId = '7e300917-0000-4000-8000-0000000000c0';
@@ -126,8 +129,8 @@ void main() {
     );
   });
 
-  /// Opens «Agregar enlace» and points it at Herramientas, whose two
-  /// subcategories the dialog checks on its own.
+  /// Opens «Agregar» and points it at Herramientas, whose two subcategories
+  /// the window checks on its own.
   Future<_NavWebsiteService> openToolsLink(
     WidgetTester tester, {
     required String name,
@@ -147,16 +150,12 @@ void main() {
           ChangeNotifierProvider<TenantService>.value(value: tenantService),
           ChangeNotifierProvider<CategoryService>.value(value: categories),
         ],
-        child: const MaterialApp(
-          home: Scaffold(body: NavigationManagementPage(embedded: true)),
-        ),
+        child: siteAdminHost(const NavigationManagementPage(embedded: true)),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Agregar enlace').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Categoría'));
+    await tester.tap(find.byKey(const ValueKey<String>('navigation-add')));
     await tester.pumpAndSettle();
     if (name.isNotEmpty) {
       await tester.enterText(
@@ -164,11 +163,13 @@ void main() {
         name,
       );
     }
-    await tester.tap(find.text('Categoría *'));
+    // What its window of links answers with.
+    tester
+        .widget<WebsiteLinkValueEditor>(
+          find.byKey(const ValueKey<String>('navigation-link-field')),
+        )
+        .onChanged('/productos?category=$_toolsId');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Herramientas').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Incluir Subcategorías:'), findsOneWidget);
     return service;
   }
 
@@ -176,10 +177,9 @@ void main() {
     'a named category link is created, with its subcategories under it',
     (tester) async {
       final service = await openToolsLink(tester, name: 'Herramientas');
-      expect(find.text('Las marcadas van debajo de «Herramientas».'),
-          findsOneWidget);
+      expect(find.text('Agregar dentro de «Herramientas»'), findsOneWidget);
 
-      await tester.tap(find.text('Crear'));
+      await tester.tap(find.byKey(const ValueKey<String>('navigation-save')));
       await tester.pumpAndSettle();
 
       expect(
@@ -199,13 +199,7 @@ void main() {
     'without a name only the checked subcategories are added, side by side',
     (tester) async {
       final service = await openToolsLink(tester, name: '');
-      expect(
-        find.text('Sin texto del enlace, se agregan sólo las marcadas, '
-            'cada una como enlace propio.'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Crear'));
+      await tester.tap(find.byKey(const ValueKey<String>('navigation-save')));
       await tester.pumpAndSettle();
 
       expect(

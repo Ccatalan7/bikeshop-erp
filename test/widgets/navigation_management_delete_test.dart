@@ -13,6 +13,8 @@ import 'package:vinabike_erp/modules/website/pages/navigation_management_page.da
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 
+import '../support/site_admin_host.dart';
+
 const _tenantId = '7e300917-0000-4000-8000-0000000000f1';
 
 class _UserBox {
@@ -128,11 +130,7 @@ void main() {
           ChangeNotifierProvider<WebsiteService>.value(value: service),
           ChangeNotifierProvider<TenantService>.value(value: tenantService),
         ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: NavigationManagementPage(embedded: true),
-          ),
-        ),
+        child: siteAdminHost(const NavigationManagementPage(embedded: true)),
       ),
     );
     await tester.pumpAndSettle();
@@ -141,11 +139,11 @@ void main() {
   }
 
   Future<void> openDeleteDialog(WidgetTester tester) async {
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.tap(find.byTooltip('Más de Mi enlace'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eliminar').last);
     await tester.pumpAndSettle();
-    expect(find.text('Eliminar Enlace'), findsOneWidget);
+    expect(find.text('¿Eliminar «Mi enlace»?'), findsOneWidget);
   }
 
   testWidgets(
@@ -162,9 +160,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(harness.service.deleteCalls, 1);
-      expect(find.textContaining('Error al eliminar'), findsOneWidget);
-      expect(find.text('Enlace eliminado'), findsNothing,
-          reason: 'A server rejection can NEVER read as success.');
+      expect(
+        find.text('No se pudo eliminar «Mi enlace»'),
+        findsOneWidget,
+        reason: 'A server rejection can NEVER read as success.',
+      );
       expect(find.text('Mi enlace'), findsOneWidget,
           reason: 'The link stays on screen: it is still published.');
     },
@@ -191,7 +191,6 @@ void main() {
         find.text('La sesión cambió; el enlace no se modificó.'),
         findsOneWidget,
       );
-      expect(find.text('Enlace eliminado'), findsNothing);
       expect(find.text('Mi enlace'), findsOneWidget);
     },
   );
@@ -215,7 +214,6 @@ void main() {
         find.text('La sesión cambió; el enlace no se modificó.'),
         findsOneWidget,
       );
-      expect(find.text('Enlace eliminado'), findsNothing);
       expect(find.text('Mi enlace'), findsOneWidget);
     },
   );

@@ -222,35 +222,21 @@ void main() {
   });
 
   test(
-      'a page has its photo in its own dialog, picked like any image of the '
+      'a page has its photo in its own window, picked like any image of the '
       'editor (2026-11-17: the guides show it in /guias)', () {
-    final source = File(
+    final list = File(
       'lib/modules/website/pages/page_management_page.dart',
     ).readAsStringSync();
+    final window = File(
+      'lib/modules/website/widgets/website_page_dialog.dart',
+    ).readAsStringSync();
 
-    expect(source, contains('WebsitePageImageField('));
-    expect(source, contains('showWebsiteMediaPicker('));
-    // Saved from what the dialog shows, so «Quitar» clears it and an
+    expect(list, contains('WebsitePageImageField('));
+    expect(list, contains('showWebsiteMediaPicker('));
+    // Saved from what the window shows, so «Quitar» clears it and an
     // unrelated change keeps it; never the value it opened with, fixed.
-    expect(source, contains('_imageUrl = page?.ogImageUrl?.trim()'));
-    expect(
-        source, contains('ogImageUrl: _imageUrl.isEmpty ? null : _imageUrl'));
-    expect(source, isNot(contains('ogImageUrl: widget.page?.ogImageUrl')));
-  });
-
-  test(
-      'the closed «Plantilla» field shows only the template name: name and '
-      'explanation are two lines and overflowed it by 16 px (2026-11-17)', () {
-    final source = File(
-      'lib/modules/website/pages/page_management_page.dart',
-    ).readAsStringSync();
-    final field = source.substring(
-      source.indexOf('DropdownButtonFormField<PageTemplate>('),
-      source.indexOf("labelText: 'Meta Título'"),
-    );
-
-    expect(field, contains('isExpanded: true'));
-    expect(field, contains('selectedItemBuilder:'));
-    expect(field, contains('for (final option in _templateOptions)'));
+    expect(window, contains('_photo = _page?.ogImageUrl?.trim()'));
+    expect(window, contains('ogImageUrl: _photo.isEmpty ? null : _photo'));
+    expect(window, isNot(contains('ogImageUrl: widget.page?.ogImageUrl')));
   });
 }

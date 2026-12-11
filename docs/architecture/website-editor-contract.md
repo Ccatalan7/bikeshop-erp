@@ -231,17 +231,27 @@ proposal drew it, not as a row of entry points:
   canvas authorities are not mounted and the width allows it, the inline strip
   shows the same three as buttons. The actions sheet (`…`, phone) still lists
   every settings page flat under `Lugares`, `Ajustes del sitio` and `Más`.
-- **`Ajustes del sitio` is one page with its index at the side** (stage 3b,
-  2026-10-06; `store_layout/site_settings_index.dart`): `Marca` (colores,
-  letras y botones → back to the canvas on «Tema» through
-  `WebsiteEditModeProvider.requestInspectorTab`; tienda y contacto),
-  `Navegación` (menús, páginas, enlaces), `Dominio y Google` (dominio,
-  buscadores, integraciones, visitas), `Ventas` (pagos, pedidos) and
-  `Historial` (versiones guardadas, resumen). Under 900 px the index is a
-  strip of chips on top. Without the inspector pane (compact hosts) the brand
-  entry is left out: there is no «Tema» to open. The button opens the last page used
-  (`_lastSiteSettingsTab`). The old `Más ▾` menu is gone: its pages are in the
-  index and the feed lives in Integraciones.
+- **`Ajustes del sitio` is one page with its index at the side**
+  (`store_layout/site_settings_index.dart`, redone 2026-12-10): `Tienda`
+  (datos y contacto, pagos, dominio), `Estructura` (páginas, menús, enlaces),
+  `Google` (buscadores, integraciones, reportes), `Ventas` (pedidos) and
+  `Diseño` (colores y letras → back to the canvas on «Tema» through
+  `WebsiteEditModeProvider.requestInspectorTab`; versiones guardadas). Under
+  900 px the index is a strip of chips on top. Without the inspector pane
+  (compact hosts) `Colores y letras` is left out: there is no «Tema» to open.
+  The button opens the last page used (`_lastSiteSettingsTab`).
+  - It has no second bar: in it (and in `Catálogo`) the top bar starts with
+    `Volver a editar` (`editor-dense-edit`, `editor-compact-back`), and a page's
+    own actions stand at the side of its name.
+  - Its pages are the ERP's own (`/website/...`) embedded, all of one width and
+    of the same pieces: `WebsiteAdminShell(column: WebsiteAdminBody.column)`,
+    `WebsiteAdminSection`, `WebsiteAdminField`, `WebsiteAdminSaveBar` and
+    `WebsiteEditorRow`. `WebsiteAdminShell` mounts the editor's control density,
+    so the editor's rows and chips work in a routed ERP page too.
+  - `WebsiteSettingsPage(groups:)` saves **only the keys that were changed**
+    (another place may have written the rest), never one that could not be
+    read, and keeps what is written and not saved while another page is seen.
+  - A link anywhere in it is chosen in the editor's one window of links.
 - **Three zones over the three columns under it** (2026-12-10,
   `store_layout/editor_top_bar.dart`): where one is (`Sitio web ▾ / Inicio ▾`;
   the page's name, `editor-dense-page-picker`, opens the page navigator), the

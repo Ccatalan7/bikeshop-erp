@@ -17,17 +17,15 @@ void main() {
         WebsitePageImageField(
           url: '',
           isGuide: true,
-          enabled: true,
           onPick: () => picks++,
           onClear: () => fail('nothing to remove'),
         ),
       ),
     );
 
-    expect(find.text('Foto de la página'), findsOneWidget);
+    // A guide's photo also shows in /guias.
+    expect(find.text('Foto · Guías y enlaces'), findsOneWidget);
     expect(find.text('Quitar'), findsNothing);
-    // A guide says where its photo shows: its rows in /guias.
-    expect(find.textContaining('/guias'), findsOneWidget);
     await tester.tap(find.text('Elegir foto'));
     expect(picks, 1);
   });
@@ -40,7 +38,6 @@ void main() {
         WebsitePageImageField(
           url: 'https://cdn.example/caliper.png',
           isGuide: false,
-          enabled: true,
           onPick: () => picks++,
           onClear: () => clears++,
         ),
@@ -48,11 +45,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(
-      find.text('Se ve al compartir el enlace de la página.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Cambiar foto'));
+    expect(find.text('Foto · Enlaces compartidos'), findsOneWidget);
+    await tester.tap(find.text('Cambiar'));
     await tester.tap(find.text('Quitar'));
     expect((picks, clears), (1, 1));
   });
@@ -61,18 +55,28 @@ void main() {
       (tester) async {
     await tester.pumpWidget(
       _host(
-        WebsitePageImageField(
+        const WebsitePageImageField(
           url: 'https://cdn.example/caliper.png',
           isGuide: true,
-          enabled: false,
-          onPick: () => fail('saving'),
-          onClear: () => fail('saving'),
+          onPick: null,
+          onClear: null,
         ),
       ),
     );
     await tester.pump();
 
-    await tester.tap(find.text('Cambiar foto'), warnIfMissed: false);
-    await tester.tap(find.text('Quitar'), warnIfMissed: false);
+    for (final name in ['Cambiar', 'Quitar']) {
+      expect(
+        tester
+            .widget<TextButton>(
+              find.ancestor(
+                of: find.text(name),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .enabled,
+        isFalse,
+      );
+    }
   });
 }

@@ -416,22 +416,7 @@ class _WebsiteLinkPickerDialogState extends State<WebsiteLinkPickerDialog> {
   Future<List<WebsiteLinkCategoryOptionData>> _loadCategories() async {
     final tenantId = await _tenant();
     final client = Supabase.instance.client;
-    final rows = List<Map<String, dynamic>>.from(
-      await client
-          .from('product_categories')
-          .select('id,name,full_path,parent_id,is_active,show_on_website')
-          .eq('tenant_id', tenantId)
-          .order('name', ascending: true),
-    );
-    final products = List<Map<String, dynamic>>.from(
-      await client
-          .from('products')
-          .select('category_id')
-          .eq('tenant_id', tenantId)
-          .eq('is_active', true)
-          .eq('is_published', true)
-          .eq('show_on_website', true),
-    );
+    final counts = await WebsiteCategoryProductCounts.read(client, tenantId);
     final presentationRow = await client
         .from('website_settings')
         .select('value')
@@ -441,28 +426,21 @@ class _WebsiteLinkPickerDialogState extends State<WebsiteLinkPickerDialog> {
     final presentations = WebsiteCatalogPresentationRegistry.decode(
       presentationRow?['value']?.toString(),
     );
-    final counts = WebsiteCategoryProductCounts.fromRows(
-      categories: rows,
-      markedProducts: products,
-    );
     return <WebsiteLinkCategoryOptionData>[
-      for (final row in rows)
-        if (row['is_active'] == true)
-          if ((
-            row['id']?.toString() ?? '',
-            row['name']?.toString() ?? '',
-          )
-              case (final id, final name) when id.isNotEmpty && name.isNotEmpty)
-            WebsiteLinkCategoryOptionData(
-              id: id,
-              name: name,
-              fullPath: row['full_path']?.toString() ?? name,
-              showOnWebsite: row['show_on_website'] == true,
-              markedWebProductCount: counts.directByCategoryId[id] ?? 0,
-              subtreeMarkedWebProductCount: counts.subtreeByCategoryId[id] ?? 0,
-              publicSlug: presentations.forCategory(id)?.slug,
-            ),
-    ];
+      for (final MapEntry(key: id, value: row) in counts.rows.entries)
+        if (row['name']?.toString() ?? '' case final name when name.isNotEmpty)
+          WebsiteLinkCategoryOptionData(
+            id: id,
+            name: name,
+            fullPath: row['full_path']?.toString() ?? name,
+            showOnWebsite: row['show_on_website'] == true,
+            markedWebProductCount:
+                counts.countFor(id, WebsiteCatalogCategoryScope.direct),
+            subtreeMarkedWebProductCount:
+                counts.countFor(id, WebsiteCatalogCategoryScope.subtree),
+            publicSlug: presentations.forCategory(id)?.slug,
+          ),
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
   static bool _isCategory(

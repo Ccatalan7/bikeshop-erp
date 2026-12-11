@@ -1143,7 +1143,7 @@ void main() {
       });
 
       testWidgets(
-          '"Actualizar evidencia" refreshes projection, publication '
+          '«Actualizar» refreshes projection, publication '
           'and Google connection together', (tester) async {
         final log = <(String, Map<String, dynamic>)>[];
         await pumpWithPublication(
@@ -1157,7 +1157,7 @@ void main() {
             .length;
         final projectionBefore = _projectionLoadProbe!();
 
-        await tapVisible(tester, find.text('Actualizar evidencia'));
+        await tapVisible(tester, find.text('Actualizar'));
         await tester.pumpAndSettle();
 
         expect(_projectionLoadProbe!(), projectionBefore + 1);
@@ -1196,14 +1196,14 @@ void main() {
           publicationHandler: (rpc, _) => statusJson(),
         );
 
-        await tester.ensureVisible(find.text('Actualizar evidencia'));
+        await tester.ensureVisible(find.text('Actualizar'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Actualizar evidencia'));
+        await tester.tap(find.text('Actualizar'));
         await tester.pump();
 
         final refresh = tester.widget<OutlinedButton>(
           find.ancestor(
-            of: find.text('Consultando…'),
+            of: find.text('Consultando'),
             matching: find.byType(OutlinedButton),
           ),
         );
@@ -1222,7 +1222,7 @@ void main() {
         ));
         await tester.pumpAndSettle();
 
-        expect(find.text('Actualizar evidencia'), findsOneWidget);
+        expect(find.text('Actualizar'), findsOneWidget);
         expect(connectionReads, 2);
         expect(tester.takeException(), isNull);
       });
@@ -1347,7 +1347,7 @@ void main() {
 
         final globalRefresh = tester.widget<OutlinedButton>(
           find.ancestor(
-            of: find.text('Consultando…'),
+            of: find.text('Consultando'),
             matching: find.byType(OutlinedButton),
           ),
         );

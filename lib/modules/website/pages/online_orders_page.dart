@@ -559,7 +559,6 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     return WebsiteAdminShell(
       embedded: widget.embedded,
       title: 'Pedidos online',
-      description: 'Revisa el avance operativo y el estado real de cada pago.',
       actions: [
         if (phone)
           IconButton.outlined(

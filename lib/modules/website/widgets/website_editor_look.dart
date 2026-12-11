@@ -103,11 +103,14 @@ class WebsiteEditorRow extends StatefulWidget {
     this.detail,
     this.detailStyle,
     this.detailKey,
+    this.aside,
     this.mark,
     this.selected = false,
     this.faded = false,
     this.receiving = false,
+    this.tall = false,
     this.actions = const <Widget>[],
+    this.actionsAlways = false,
     this.onTap,
   });
 
@@ -119,6 +122,10 @@ class WebsiteEditorRow extends StatefulWidget {
   final TextStyle? detailStyle;
   final Key? detailKey;
 
+  /// What goes with its name (an address, what it leads to): in a column of
+  /// its own where there is room, and under the name where there is not.
+  final String? aside;
+
   /// Always at its end.
   final Widget? mark;
   final bool selected;
@@ -126,8 +133,21 @@ class WebsiteEditorRow extends StatefulWidget {
 
   /// Something dragged would be dropped on it.
   final bool receiving;
+
+  /// A row of a page's own list, not of a panel's.
+  final bool tall;
   final List<Widget> actions;
+
+  /// Whether what can be done with it is there for the keyboard and for a
+  /// screen reader while the pointer is elsewhere, and stays in sight under
+  /// a finger.
+  final bool actionsAlways;
   final VoidCallback? onTap;
+
+  /// Where [aside] has a column of its own, and how much of the row goes
+  /// before it: the same in every row, whatever each one has besides.
+  static const double _asideFrom = 560;
+  static const double _asideAt = .42;
 
   @override
   State<WebsiteEditorRow> createState() => _WebsiteEditorRowState();
@@ -135,13 +155,35 @@ class WebsiteEditorRow extends StatefulWidget {
 
 class _WebsiteEditorRowState extends State<WebsiteEditorRow> {
   bool _over = false;
+  bool _focused = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => widget.aside == null
+      ? _row(context)
+      : ConstraintLayoutBuilder(
+          builder: (context, constraints) => _row(
+            context,
+            nameWidth: constraints.maxWidth >= WebsiteEditorRow._asideFrom
+                ? constraints.maxWidth * WebsiteEditorRow._asideAt
+                : null,
+          ),
+        );
+
+  /// With a [nameWidth], what goes with its name has the column after it.
+  Widget _row(BuildContext context, {double? nameWidth}) {
+    final wide = nameWidth != null;
     final colors = Theme.of(context).colorScheme;
     final touch = VbDensity.resolve(context).isTouch;
-    final acting =
-        widget.actions.isNotEmpty && (widget.selected || (!touch && _over));
+    final always = widget.actionsAlways;
+    final revealed = widget.selected || _over || _focused;
+    final acting = widget.actions.isNotEmpty &&
+        (always || widget.selected || (!touch && _over));
+    final small = TextStyle(
+      color: colors.onSurfaceVariant,
+      fontSize: 11,
+      height: 1.3,
+    );
+    final detail = widget.detail ?? (wide ? null : widget.aside);
     final name = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Opacity(
@@ -160,76 +202,150 @@ class _WebsiteEditorRowState extends State<WebsiteEditorRow> {
                     : colors.onSurface.withValues(alpha: .86),
                 fontSize: 13,
                 height: 1.25,
-                fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
+                fontWeight: widget.selected || widget.tall
+                    ? FontWeight.w600
+                    : FontWeight.w500,
               ),
             ),
-            if (widget.detail case final detail?)
+            if (detail != null)
               Text(
                 detail,
                 key: widget.detailKey,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: colors.onSurfaceVariant,
-                  fontSize: 11,
-                  height: 1.3,
-                ).merge(widget.detailStyle),
+                style: small.merge(widget.detailStyle),
               ),
           ],
         ),
       ),
     );
-    return MouseRegion(
-      onEnter: (_) => setState(() => _over = true),
-      onExit: (_) => setState(() => _over = false),
-      child: Semantics(
-        selected: widget.selected,
-        child: Material(
-          color: widget.selected
-              ? colors.onSurface.withValues(alpha: .08)
-              : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(WebsiteEditorLook.radius),
-            side: widget.receiving
-                ? BorderSide(color: websiteEditorAccent(context))
-                : BorderSide.none,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              InkWell(
-                onTap: widget.onTap,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: touch ? 48 : 36),
-                  child: Row(
-                    children: [
-                      widget.leading ?? const SizedBox(width: 10),
-                      Expanded(child: name),
-                      if (widget.mark case final mark?) ...[
-                        const SizedBox(width: 6),
-                        mark,
-                      ],
-                      if (acting && !touch) ...[
-                        const SizedBox(width: 4),
-                        ...widget.actions,
-                      ],
-                      SizedBox(width: acting && !touch ? 4 : 10),
-                    ],
-                  ),
-                ),
-              ),
-              // Under a finger they need their own line.
-              if (acting && touch)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+    final actions = !acting
+        ? null
+        : always && !touch
+            ? Opacity(
+                opacity: revealed ? 1 : 0,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: widget.actions,
                 ),
-            ],
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: widget.actions,
+              );
+    // Under a finger they need their own line, but for a page's own list:
+    // there they are one, at its end.
+    final below = acting && touch && !always;
+    return _WebsiteEditorRowRevealed(
+      revealed: revealed,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _over = true),
+        onExit: (_) => setState(() => _over = false),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: Semantics(
+            selected: widget.selected,
+            child: Material(
+              color: widget.selected
+                  ? colors.onSurface.withValues(alpha: .08)
+                  : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(WebsiteEditorLook.radius),
+                side: widget.receiving
+                    ? BorderSide(color: websiteEditorAccent(context))
+                    : BorderSide.none,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    onTap: widget.onTap,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: touch ? 48 : (widget.tall ? 44 : 36),
+                      ),
+                      child: Row(
+                        children: [
+                          if (!wide) ...[
+                            widget.leading ?? const SizedBox(width: 10),
+                            Expanded(child: name),
+                          ] else ...[
+                            SizedBox(
+                              width: nameWidth,
+                              child: Row(
+                                children: [
+                                  widget.leading ?? const SizedBox(width: 10),
+                                  Expanded(child: name),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                widget.aside!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: WebsiteEditorLook.label(context),
+                              ),
+                            ),
+                          ],
+                          if (widget.mark case final mark?) ...[
+                            const SizedBox(width: 6),
+                            mark,
+                          ],
+                          if (actions != null && !below) ...[
+                            const SizedBox(width: 4),
+                            actions,
+                          ],
+                          SizedBox(width: actions != null && !below ? 4 : 10),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (actions != null && below)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: actions,
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Whether the pointer or the keyboard is on a row now.
+class _WebsiteEditorRowRevealed extends InheritedWidget {
+  const _WebsiteEditorRowRevealed({
+    required this.revealed,
+    required super.child,
+  });
+
+  final bool revealed;
+
+  @override
+  bool updateShouldNotify(_WebsiteEditorRowRevealed oldWidget) =>
+      revealed != oldWidget.revealed;
+}
+
+/// Something of a [WebsiteEditorRow] seen only with the pointer or the
+/// keyboard on it (the handle it is dragged by).
+class WebsiteEditorRowReveal extends StatelessWidget {
+  const WebsiteEditorRowReveal({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final row =
+        context.dependOnInheritedWidgetOfExactType<_WebsiteEditorRowRevealed>();
+    return Opacity(opacity: row == null || row.revealed ? 1 : 0, child: child);
   }
 }
 

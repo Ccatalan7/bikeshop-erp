@@ -81,7 +81,7 @@ void main() {
     expect(source, contains("label: 'Páginas'"));
     expect(source, contains("label: 'Catálogo'"));
     expect(source, contains("label: 'Ajustes del sitio'"));
-    expect(source, contains("label: 'Destinos y enlaces'"));
+    expect(source, contains("siteDestinations('Enlaces')"));
     expect(source, contains('_editorPlacesMenu'));
     expect(source, isNot(contains("label: 'Productos (publicar en web)'")));
     expect(source, isNot(contains("label: 'Visibilidad de productos'")));
@@ -162,7 +162,6 @@ void main() {
     );
 
     expect(layout, contains('!_isConfigHubOpen'));
-    expect(layout, contains("'Borrador de página preservado'"));
   });
 
   // Edit cargaba su propio catálogo —también lo no publicado y lo agotado—

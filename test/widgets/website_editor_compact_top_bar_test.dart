@@ -489,17 +489,7 @@ void main() {
         'Capturar página',
         'Páginas',
         'Catálogo',
-        'Marca, tema y contacto',
-        'Menús',
-        'Destinos y enlaces',
-        'Lista de páginas',
-        'SEO',
-        'Integraciones',
-        'Dominio y URL',
-        'Métodos de pago',
-        'Pedidos online',
-        'Analytics',
-        'Centro del Sitio Web',
+        'Ajustes del sitio',
         'Abrir tienda pública',
         'Copiar URL',
         'Publicado',
@@ -650,7 +640,8 @@ void main() {
       );
     });
 
-    testWidgets('el aparato va sobre el medio de la página, y nada se separa '
+    testWidgets(
+        'el aparato va sobre el medio de la página, y nada se separa '
         'de su borde', (tester) async {
       await pumpEditor(tester, width: 1440, height: 900);
 
@@ -845,14 +836,16 @@ void main() {
       expect(saveCalls, 1);
     });
 
-    testWidgets('«Ver como cliente» deja sólo la vuelta, el aparato y el '
+    testWidgets(
+        '«Ver como cliente» deja sólo la vuelta, el aparato y el '
         'navegador', (tester) async {
       final provider = await pumpEditor(tester, width: 1440, height: 900);
       provider.setMode(WebsiteEditorMode.preview);
       await tester.pumpAndSettle();
 
       expect(find.text('Volver a editar'), findsOneWidget);
-      expect(find.byKey(const ValueKey('editor-dense-browser')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('editor-dense-browser')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('editor-viewport-selector')),
         findsOneWidget,
@@ -867,7 +860,8 @@ void main() {
       }
     });
 
-    testWidgets('a quién llega el cambio se elige en Tablet y en Móvil, '
+    testWidgets(
+        'a quién llega el cambio se elige en Tablet y en Móvil, '
         'no en Escritorio', (tester) async {
       final provider = await pumpEditor(tester, width: 1375, height: 900);
       final selector = find.byKey(

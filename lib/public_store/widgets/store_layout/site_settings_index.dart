@@ -3,19 +3,24 @@ part of '../public_store_layout.dart';
 /// One line of the «Ajustes del sitio» index: a page of the hub, or an action
 /// (the brand lives in the canvas's «Tema»; the versions are a dialog).
 class _SiteSettingsEntry {
-  const _SiteSettingsEntry({
-    required this.label,
-    required this.detail,
-    required this.icon,
-    this.tab,
-    this.action,
-  });
+  const _SiteSettingsEntry.page(_EditorConfigHubTab this.tab, this.icon)
+      : action = null,
+        _label = null;
 
-  final String label;
-  final String detail;
+  const _SiteSettingsEntry.action(
+    _SiteSettingsAction this.action,
+    String label,
+    this.icon,
+  )   : tab = null,
+        _label = label;
+
+  final String? _label;
   final IconData icon;
   final _EditorConfigHubTab? tab;
   final _SiteSettingsAction? action;
+
+  /// A page has here the name it has on it.
+  String get label => _label ?? tab!.title;
 }
 
 enum _SiteSettingsAction { brand, versions }
@@ -27,96 +32,63 @@ class _SiteSettingsGroup {
   final List<_SiteSettingsEntry> entries;
 }
 
-/// What is the whole site's, grouped the way the owner looks for it (approved
-/// proposal, 2026-10-06: «Marca, Menús, Dominio y Google, Pagos y envíos,
-/// Integraciones, Versiones guardadas»).
+/// What is the whole site's, grouped by what it is of.
 const List<_SiteSettingsGroup> _siteSettingsIndex = [
-  _SiteSettingsGroup('Marca', [
-    _SiteSettingsEntry(
-      label: 'Colores, letras y botones',
-      detail: 'En «Tema», sobre la página',
-      icon: Icons.palette_outlined,
-      action: _SiteSettingsAction.brand,
+  _SiteSettingsGroup('Tienda', [
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.siteSettings,
+      Icons.storefront_outlined,
     ),
-    _SiteSettingsEntry(
-      label: 'Tienda y contacto',
-      detail: 'Nombre, teléfono, redes, transferencia',
-      icon: Icons.storefront_outlined,
-      tab: _EditorConfigHubTab.siteSettings,
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.payments,
+      Icons.payments_outlined,
     ),
-  ]),
-  _SiteSettingsGroup('Navegación', [
-    _SiteSettingsEntry(
-      label: 'Menús',
-      detail: 'Encabezado y pie de página',
-      icon: Icons.menu_rounded,
-      tab: _EditorConfigHubTab.siteNavigation,
-    ),
-    _SiteSettingsEntry(
-      label: 'Páginas',
-      detail: 'Crear, publicar y ordenar',
-      icon: Icons.description_outlined,
-      tab: _EditorConfigHubTab.sitePages,
-    ),
-    _SiteSettingsEntry(
-      label: 'Enlaces',
-      detail: 'A dónde lleva cada botón',
-      icon: Icons.account_tree_outlined,
-      tab: _EditorConfigHubTab.siteDestinations,
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.domain,
+      Icons.language_rounded,
     ),
   ]),
-  _SiteSettingsGroup('Dominio y Google', [
-    _SiteSettingsEntry(
-      label: 'Dominio',
-      detail: 'La dirección de la tienda',
-      icon: Icons.link_rounded,
-      tab: _EditorConfigHubTab.domain,
+  _SiteSettingsGroup('Estructura', [
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.sitePages,
+      Icons.article_outlined,
     ),
-    _SiteSettingsEntry(
-      label: 'Buscadores',
-      detail: 'Cómo sale en Google',
-      icon: Icons.manage_search_rounded,
-      tab: _EditorConfigHubTab.seo,
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.siteNavigation,
+      Icons.menu_rounded,
     ),
-    _SiteSettingsEntry(
-      label: 'Integraciones',
-      detail: 'Google, Merchant y feed',
-      icon: Icons.extension_outlined,
-      tab: _EditorConfigHubTab.integrations,
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.siteDestinations,
+      Icons.link_rounded,
     ),
-    _SiteSettingsEntry(
-      label: 'Visitas',
-      detail: 'Google Analytics',
-      icon: Icons.insights_rounded,
-      tab: _EditorConfigHubTab.reportsAnalytics,
+  ]),
+  _SiteSettingsGroup('Google', [
+    _SiteSettingsEntry.page(_EditorConfigHubTab.seo, Icons.search_rounded),
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.integrations,
+      Icons.extension_outlined,
+    ),
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.reports,
+      Icons.insights_rounded,
     ),
   ]),
   _SiteSettingsGroup('Ventas', [
-    _SiteSettingsEntry(
-      label: 'Pagos',
-      detail: 'Cómo paga el cliente',
-      icon: Icons.payments_outlined,
-      tab: _EditorConfigHubTab.paymentMethods,
-    ),
-    _SiteSettingsEntry(
-      label: 'Pedidos',
-      detail: 'Los pedidos de la tienda',
-      icon: Icons.shopping_bag_outlined,
-      tab: _EditorConfigHubTab.ecomOrders,
+    _SiteSettingsEntry.page(
+      _EditorConfigHubTab.ecomOrders,
+      Icons.shopping_bag_outlined,
     ),
   ]),
-  _SiteSettingsGroup('Historial', [
-    _SiteSettingsEntry(
-      label: 'Versiones guardadas',
-      detail: 'Volver a como estaba',
-      icon: Icons.history_rounded,
-      action: _SiteSettingsAction.versions,
+  _SiteSettingsGroup('Diseño', [
+    _SiteSettingsEntry.action(
+      _SiteSettingsAction.brand,
+      'Colores y letras',
+      Icons.palette_outlined,
     ),
-    _SiteSettingsEntry(
-      label: 'Resumen del sitio',
-      detail: 'Estado y accesos',
-      icon: Icons.dashboard_outlined,
-      tab: _EditorConfigHubTab.siteHub,
+    _SiteSettingsEntry.action(
+      _SiteSettingsAction.versions,
+      'Versiones guardadas',
+      Icons.history_rounded,
     ),
   ]),
 ];
@@ -141,6 +113,8 @@ class _SiteSettingsIndexView extends StatelessWidget {
   /// host has none, so the entry would lead nowhere and is left out.
   final bool brandOnCanvas;
 
+  static const double _width = 232;
+
   Iterable<_SiteSettingsEntry> _entries(_SiteSettingsGroup group) =>
       group.entries.where(
         (entry) => brandOnCanvas || entry.action != _SiteSettingsAction.brand,
@@ -148,27 +122,29 @@ class _SiteSettingsIndexView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     if (!vertical) {
-      return SizedBox(
-        height: 52,
+      return Container(
+        height: 56,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
         child: ListView(
           key: const ValueKey('site-settings-index'),
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           children: [
             for (final group in _siteSettingsIndex)
               for (final entry in _entries(group))
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    key: ValueKey('site-settings-${entry.label}'),
-                    avatar: Icon(entry.icon, size: 16),
-                    label: Text(entry.label),
-                    selected: entry.tab == selected,
-                    showCheckmark: false,
-                    onSelected: (_) => onSelect(entry),
+                  child: Center(
+                    child: WebsiteEditorChip(
+                      key: ValueKey('site-settings-${entry.label}'),
+                      label: entry.label,
+                      selected: entry.tab == selected,
+                      onTap: () => onSelect(entry),
+                    ),
                   ),
                 ),
           ],
@@ -176,109 +152,51 @@ class _SiteSettingsIndexView extends StatelessWidget {
       );
     }
     return Container(
-      width: 264,
-      color: scheme.surfaceContainerLow,
+      width: _width,
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: colors.outlineVariant)),
+      ),
       child: ListView(
         key: const ValueKey('site-settings-index'),
-        padding: const EdgeInsets.fromLTRB(10, 14, 10, 20),
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
         children: [
           for (final group in _siteSettingsIndex) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
+              padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
               child: Text(
-                group.label.toUpperCase(),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                group.label,
+                style: WebsiteEditorLook.label(context).copyWith(
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
                 ),
               ),
             ),
             for (final entry in _entries(group))
-              _SiteSettingsIndexRow(
-                entry: entry,
+              WebsiteEditorRow(
+                key: ValueKey('site-settings-${entry.label}'),
+                title: entry.label,
                 selected: entry.tab == selected,
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(
+                    entry.icon,
+                    size: 17,
+                    color: entry.tab == selected
+                        ? colors.onSurface
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+                mark: entry.tab == null
+                    ? Icon(
+                        Icons.north_east_rounded,
+                        size: 13,
+                        color: colors.onSurfaceVariant,
+                      )
+                    : null,
                 onTap: () => onSelect(entry),
               ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _SiteSettingsIndexRow extends StatelessWidget {
-  const _SiteSettingsIndexRow({
-    required this.entry,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final _SiteSettingsEntry entry;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final foreground =
-        selected ? scheme.onSecondaryContainer : scheme.onSurface;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Material(
-        color: selected ? scheme.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          key: ValueKey('site-settings-${entry.label}'),
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(
-                children: [
-                  Icon(entry.icon, size: 19, color: foreground),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          entry.label,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: foreground,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          entry.detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: selected
-                                ? scheme.onSecondaryContainer
-                                    .withValues(alpha: 0.8)
-                                : scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (entry.tab == null)
-                    Icon(
-                      Icons.north_east_rounded,
-                      size: 14,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
