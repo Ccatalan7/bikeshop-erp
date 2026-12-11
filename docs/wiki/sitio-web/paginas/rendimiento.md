@@ -4,7 +4,7 @@ resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra con
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/photo_sources.dart, services/storefront_html/lib/src/photos_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-12-09
+revisado: 2026-12-11
 ---
 
 # Rendimiento y carga
@@ -504,8 +504,12 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   | Portada, teléfono | 2,06 MB | 1,24 MB | 10 de 18 → 19 de 19 |
   | Una ficha de producto | 0,65 MB | 0,22 MB | 2 de 11 (teléfono) → 11 de 11 |
 
-  Al publicar, la primera pasada rehace unas 1.480 fotos (unos 10 minutos);
-  las copias JPEG de antes quedan sueltas en el almacenamiento (~130 MB).
+  **En vivo desde la 1.0.95** `[Prod 2026-12-11]`: la portada en el teléfono
+  pasó de 2,33 a 1,24 MB y en el computador de 2,50 a 1,61; una ficha pesa
+  0,21 MB; y todas las fotos de la ventana están listas antes de bajar (19 de
+  19, 29 de 29, 11 de 11). La primera pasada hizo 1.614 fotos en 18 minutos,
+  ninguna fallida; al primer intento cayó por un permiso (R-71). Las copias
+  JPEG de antes quedan sueltas en el almacenamiento (~130 MB).
 - **De dónde venía: fotos de tarjeta (2026-10-05).** Las copias de 400 y
   800 px nacieron para las tarjetas: en 40 fotos al azar, 120 KB la original,
   19,6 KB la de 400 px, 64 KB la de 800 px `[Prod 2026-10-05]`.

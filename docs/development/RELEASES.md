@@ -66,6 +66,16 @@ la señal, imprime «STILL RUNNING: <prueba>» con su archivo y línea
 (`test/unit/flutter_test_gate_cancellation_test.dart`). Si vuelve a pasar,
 esa prueba es lo que se arregla.
 
+**Una versión está entera cuando terminan todas las tareas de su commit
+(2026-12-11, 1.0.95).** `card_thumbnails`, la que hace las copias livianas de
+las fotos, cayó al minuto de partir mientras Mac, Android y la tienda salían
+en verde. El sitio se veía igual, sólo que pesado, y nada lo avisaba: se vio
+por mirar el flujo de la tienda a mano. Antes de darla por lista, `gh run
+list` del commit con todo en `success`, y lo que esa versión prometía,
+medido en vivo. Una página guardada en la memoria del servidor puede tardar
+hasta 30 minutos en mostrar lo que su estampa no vigila
+(`PageCopies.keptFor`), como esas copias.
+
 **Storefront correction, 2026-10-01:** when a storefront push fails its gate,
 a subsequent fix confined to tests/docs does not trigger its `paths` filter.
 Read the live version before reporting delivery; the daily rebuild is pending
