@@ -68,7 +68,7 @@ checkout y portal siguen en Flutter. Plan y fases en
 | `website_content`, `website_banners` | contenido y banners heredados | editor (historia) |
 | `featured_products` | colección destacada (la portada la lee con la fuente «Destacados») | `Catálogo › Destacados` (`catalog_replace_featured_v1`, 2026-10-10) |
 | `website_backups` | respaldos del sitio | `WebsiteBackupService` |
-| `products`, `product_categories` | catálogo; `show_on_website`, textos y SEO por producto, presentación de categoría | ficha del producto en el ERP y `Catálogo web` |
+| `products`, `product_categories` | catálogo; `show_on_website`, textos y SEO por producto, presentación de categoría; desde el 2026-12-11 `products.web_hidden_at` y `web_hidden_reason` (cuándo dejó de venderse en la web y por qué: `stock_wrong` o `not_for_web`) | ficha del producto en el ERP y `Catálogo web`; la fecha la escribe el disparador `zzz_products_web_hidden_track`, el motivo quien oculta |
 | `online_shipping_rate_tiers` | tramos de despacho por total del pedido (4 activos, $6.990 a $14.990, 3–12 días hábiles; 2026-10-04): lo que cobra `quote_online_shipping_internal` | sólo personal y sin control en el editor (pendiente); lectura pública con `get_public_online_shipping_tiers`, que todavía nadie usa (la usará `/envios`) |
 | `public_image_thumbnails` | copias WebP (400 a 2.000 px) de cada foto pública: las de los productos y las que el editor puso en el sitio (en `vinabike-assets/public/thumbs/<tenant>/`), con la firma de la foto para rehacerlas si cambia. Desde la 1.0.95 (2026-12-11); antes eran JPEG de 400 y 800 px y sólo de las tarjetas de producto | sólo `scripts/generate_public_image_thumbnails.dart` (job `card_thumbnails` del flujo de la tienda); el público la lee con `get_public_image_thumbnails_v1` |
 | `online_orders`, `online_order_items` y `online_order_*` | pedidos web, pagos, reservas de stock, documentos, correcciones, tokens de acceso; `online_order_payment_settlements` (2026-12-01): cada revisión contra Mercado Pago de un pedido que nadie pagó, antes de que se cierre solo | checkout público + `Sitio Web > Pedidos online`; la revisión, sólo `mercadopago-expire-preferences` |
@@ -94,6 +94,10 @@ publicada, `20261009010000`, para escribir el enlace de una guía; desde el 2026
 por SKU o por id, y v1 la llama),
 `get_public_image_thumbnails_v1` (2026-10-05, `SECURITY DEFINER`: las copias de
 400 y 800 px de las fotos de tarjeta pedidas, a lo más 200),
+`get_public_retired_product_v1` (2026-12-11, `SECURITY DEFINER`: de un código
+que la tienda no muestra, si se ocultó a propósito, la categoría más cercana
+con algo a la venta y hasta 12 parecidos que se compran hoy; nada del
+producto oculto),
 `create_public_online_order_with_access`,
 `get_public_online_order_by_access_token`,
 `issue_public_online_order_return_access_v1` (2026-11-15, `SECURITY DEFINER`:
@@ -129,7 +133,9 @@ productos siguen por compatibilidad. Detalle en [seguridad](seguridad.md).
 4. `sync_seo_index.sh --check`: si alguien guardó en el editor durante el build,
    se aborta en vez de publicar mezclado.
 5. `scripts/generate_product_seo_snapshots.dart`: HTML por ficha, categoría y
-   página, `sitemap.xml`, `robots.txt` y redirecciones de URL viejas
+   página, `sitemap.xml`, `sitemap-retirados.xml` (2026-12-11: las fichas
+   ocultas que Google todavía muestra, de `get_retired_product_urls_v1` con la
+   llave secreta), `robots.txt` y redirecciones de URL viejas
    ([seo-tecnico](seo-tecnico.md)); completa el nodo `BikeStore` (logo, horario,
    devoluciones) y declara la ficha técnica de cada producto ([datos-estructurados](datos-estructurados.md)).
 6. Verifica los activos generados, sella la revisión, escribe `release.json`

@@ -48,6 +48,7 @@ import 'policy_page_view.dart';
 import 'product_page_model.dart';
 import 'product_page_view.dart';
 import 'public_reads.dart';
+import 'retired_product_view.dart';
 import 'search_suggestions.dart';
 import 'shared_files.dart';
 import 'site_layout.dart';
@@ -751,17 +752,28 @@ class _Route {
   }
 
   /// `/productos/<slug>/<sku>`. Another slug for the same SKU, or an old path
-  /// kept in `product_url_aliases`, answers with a permanent redirect.
+  /// kept in `product_url_aliases`, answers with a permanent redirect; a
+  /// product the store no longer shows, with its retired page.
   Future<Response> product(String slug, String sku) async =>
-      _productPage(await reads.productPage(sku: sku));
+      _productPage(await reads.productPage(sku: sku), sku: sku);
 
-  Future<Response> _productPage(ProductPageReads data) async {
+  Future<Response> _productPage(ProductPageReads data, {String? sku}) async {
     final context = _context((shell: data.shell, payments: data.payments));
     if (_closed(context)) return _unpublished(context);
     final read = data.page;
     if (read == null || read['product'] is! Map) {
       final target = await _aliasTarget(path);
       if (target != null) return _redirect(target, query: _uri.query);
+      // Hidden on purpose, 410 with like products for sale; failing another
+      // step of the rule, 404 with them (20261211201500).
+      final retired = sku == null ? null : await reads.retiredProduct(sku);
+      if (retired != null) {
+        final model = RetiredProductPageModel.build(
+          page: context,
+          read: retired,
+        );
+        return _render(retiredProductDocument(model), status: model.status);
+      }
       return _productNotFound(context);
     }
     final model = ProductPageModel.build(page: context, read: read);

@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-11 — ingesta — [catálogo](paginas/catalogo-y-fichas.md#ocultos-a-propósito-410-parecidos-y-su-mapa-2026-12-11),
+  [SEO técnico](paginas/seo-tecnico.md#sitemap), [rutas](paginas/rutas-y-navegacion.md) y [mapa](paginas/mapa-del-sistema.md):
+  un producto oculto a propósito responde 410 con parecidos que se compran hoy (primero con stock, después a pedido: las 31
+  horquillas web se compran a pedido) y el botón a la categoría más cercana con algo a la venta; el build escribe
+  `sitemap-retirados.xml` (111 fichas) para que Google pase y las saque. Base aplicada; la tienda espera su publicación.
 - 2026-12-11 — publicación — [estado](paginas/estado-y-pendientes.md#hecho): la 1.0.95 con «Publica bro»: tienda (Cloud Run
   `storefront-html-00152-4hr`), Mac 690, Android 2170 y web desde `dea730fe6`. Todo lo del 2026-12-10 y 11 que este registro
   dice «sin publicar» salió ahí.

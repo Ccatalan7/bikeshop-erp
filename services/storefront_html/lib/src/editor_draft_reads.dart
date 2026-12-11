@@ -233,6 +233,10 @@ class EditorDraftReads implements PublicReads {
       _saved.productIdForAlias(path);
 
   @override
+  Future<RetiredProductReads?> retiredProduct(String sku) =>
+      _saved.retiredProduct(sku);
+
+  @override
   Future<HomePageReads> draftPage(
     Map<String, dynamic> page,
     PagePicker picks,

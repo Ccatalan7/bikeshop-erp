@@ -223,7 +223,12 @@ class _FakeReads implements PublicReads {
     this.chats,
     this.chatAnswers = const {},
     this.fits = const {},
+    this.retired = const {},
   }) : shellJson = shell;
+
+  /// What `get_public_retired_product_v1` answers for each code, completed
+  /// as the reads complete it ([RetiredProductReads]).
+  final Map<String, RetiredProductReads> retired;
 
   /// What `get_public_product_fits_v1` answers for each product: the tubes
   /// that fit it, in that order.
@@ -752,6 +757,13 @@ class _FakeReads implements PublicReads {
 
   @override
   Future<String?> productIdForAlias(String path) async => aliases[path];
+
+  @override
+  Future<RetiredProductReads?> retiredProduct(String sku) async {
+    requested.add('retired:$sku');
+    if (fail) throw PublicReadException('down');
+    return retired[sku];
+  }
 }
 
 /// A catalog that answers each page of its rows, as the listing read does.
@@ -2335,6 +2347,156 @@ void main() {
         method: 'POST',
       )).statusCode,
       405,
+    );
+  });
+
+  group('a product the store no longer shows (20261211201500)', () {
+    /// A like product as `get_public_retired_product_v1` hands it, completed
+    /// as the reads complete it: [onOrder] merges its sold-out offer.
+    Map<String, dynamic> like(
+      int n, {
+      int stock = 2,
+      bool photo = true,
+      bool onOrder = false,
+    }) => {
+      ..._product(name: 'Horquilla parecida $n', sku: 'P$n'),
+      'id': '7a000000-0000-4000-8000-00000000000$n',
+      'stock_quantity': stock,
+      'inventory_qty': stock,
+      'image_urls': photo ? ['https://example.invalid/p$n.jpg'] : <String>[],
+      if (onOrder) ...{
+        'sold_out_offer': 'on_order',
+        'on_order': {'leadDaysMin': 3, 'leadDaysMax': 5, 'maxQuantity': 2},
+      },
+    };
+
+    RetiredProductReads retired({
+      bool hidden = true,
+      String? categoryId = _child,
+      List<Object?>? related,
+    }) => (
+      hidden: hidden,
+      categoryId: categoryId,
+      related:
+          related ??
+          [
+            like(1),
+            like(2, stock: 0, onOrder: true),
+            like(3, stock: 0),
+            like(4, photo: false),
+          ],
+      brandRows: const [
+        {'id': 'b1', 'name': 'Suntour', 'tenant_id': null, 'is_active': true},
+      ],
+      thumbnails: const [],
+    );
+
+    String pathOf(Map<String, dynamic> row) =>
+        publicProductPath(Product.fromJson(row));
+
+    test('hidden on purpose, it answers 410 with like products for sale and '
+        'the way to its category', () async {
+      final reads = _FakeReads(retired: {'H616': retired()});
+      final response = await _get(reads, '/productos/horquilla-xct30/H616');
+      expect(response.statusCode, 410);
+      expect(response.headers['x-robots-tag'], 'noindex');
+      final html = await response.readAsString();
+      expect(html, contains('Este producto ya no está a la venta en la web'));
+      expect(html, contains('<meta name="robots" content="noindex'));
+      expect(
+        html,
+        contains(
+          '<a class="primary-link" href="/productos/categoria/horquillas">'
+          'Ver Horquillas</a>',
+        ),
+      );
+      expect(html, contains('data-list-id="ficha-retirada"'));
+      // In stock, and sold out but bought with its dispatch time.
+      expect(html, contains('href="${pathOf(like(1))}"'));
+      expect(html, contains('href="${pathOf(like(2, onOrder: true))}"'));
+      // Its card never says «a pedido» nor «Agotado»: its page says the
+      // dispatch time (20261120210000).
+      expect(html, isNot(contains('>Agotado<')));
+      // Sold out without an offer, or without a photo for its card: not
+      // offered.
+      expect(html, isNot(contains('href="${pathOf(like(3))}"')));
+      expect(html, isNot(contains('href="${pathOf(like(4))}"')));
+      // The page read first, then the old paths, then the retired read.
+      expect(reads.requested, ['H616', 'retired:H616']);
+    });
+
+    test('a product on the web that fails another step answers 404 with '
+        'the like products', () async {
+      final response = await _get(
+        _FakeReads(retired: {'H616': retired(hidden: false)}),
+        '/productos/horquilla-xct30/H616',
+      );
+      expect(response.statusCode, 404);
+      expect(response.headers['x-robots-tag'], 'noindex');
+      final html = await response.readAsString();
+      expect(html, contains('Producto no encontrado'));
+      expect(html, contains('href="${pathOf(like(1))}"'));
+    });
+
+    test(
+      'an unknown code is the 404 of always, without like products',
+      () async {
+        final reads = _FakeReads();
+        final response = await _get(reads, '/productos/x/NOPE');
+        expect(response.statusCode, 404);
+        final html = await response.readAsString();
+        expect(html, contains('Producto no encontrado'));
+        expect(html, isNot(contains('related-cards')));
+        expect(reads.requested, ['NOPE', 'retired:NOPE']);
+      },
+    );
+
+    test('an old path kept as an alias still goes to its product', () async {
+      final product = _product();
+      final reads = _FakeReads(
+        aliases: {'/productos/nombre-viejo/H616': product['id'] as String},
+        byId: {product['id'] as String: product},
+        retired: {'H616': retired()},
+      );
+      final response = await _get(reads, '/productos/nombre-viejo/H616');
+      expect(response.statusCode, 301);
+      expect(response.headers['location'], _canonical());
+      expect(reads.requested, isNot(contains('retired:H616')));
+    });
+
+    test(
+      'without a category with something for sale it links to the store',
+      () async {
+        for (final category in [null, _hidden]) {
+          final html = await (await _get(
+            _FakeReads(
+              retired: {
+                'H616': retired(categoryId: category, related: const []),
+              },
+            ),
+            '/productos/x/H616',
+          )).readAsString();
+          expect(
+            html,
+            contains(
+              '<a class="primary-link" href="/productos">'
+              'Ver todos los productos</a>',
+            ),
+            reason: '$category',
+          );
+          expect(html, isNot(contains('related-cards')), reason: '$category');
+        }
+      },
+    );
+
+    test(
+      'a SKU with a space is asked decoded, as the page read asks it',
+      () async {
+        final reads = _FakeReads(retired: {'RDM37 SD': retired()});
+        final response = await _get(reads, '/productos/cambio/RDM37%20SD');
+        expect(response.statusCode, 410);
+        expect(reads.requested, ['RDM37 SD', 'retired:RDM37 SD']);
+      },
     );
   });
 
