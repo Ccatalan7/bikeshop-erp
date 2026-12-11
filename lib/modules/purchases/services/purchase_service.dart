@@ -288,6 +288,8 @@ class PurchaseService extends ChangeNotifier {
       creditedAmount: invoice.creditedAmount,
       supplierCreditBalance: invoice.supplierCreditBalance,
       receiptFulfillment: invoice.receiptFulfillment,
+      transportCarriers: invoice.transportCarriers,
+      freightInInvoice: invoice.freightInInvoice,
       balance: invoice.balance,
     );
   }
@@ -323,6 +325,10 @@ class PurchaseService extends ChangeNotifier {
               existingListInvoice?.sourceDocumentKindLabel,
           sourceDocumentWorkflowKind: invoice.sourceDocumentWorkflowKind ??
               existingListInvoice?.sourceDocumentWorkflowKind,
+          transportCarriers: invoice.transportCarriers ??
+              existingListInvoice?.transportCarriers,
+          freightInInvoice:
+              invoice.freightInInvoice ?? existingListInvoice?.freightInInvoice,
         ),
       );
       if (listIndex >= 0) {
@@ -1844,6 +1850,8 @@ class PurchaseService extends ChangeNotifier {
           'purchase_receipts',
           'purchase_receipt_resolution_allocations',
           'purchase_credit_notes',
+          // Asignar o quitar el transporte cambia la columna «Transporte».
+          'expense_links',
         ])
           await TenantTableChanges.instance.listen(
             client: _supabase,

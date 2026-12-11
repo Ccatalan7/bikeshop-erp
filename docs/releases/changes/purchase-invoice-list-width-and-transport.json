@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "purchase-invoice-list-width-and-transport",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "purchases",
+  "title": "Facturas de compra: todo el ancho y Transporte",
+  "summary": "La tabla de Facturas de compra usa todo el ancho de la ventana y suma la columna Transporte, que dice qué transporte tiene asignado cada factura.",
+  "items": [
+    "La columna Transporte, al lado del proveedor, muestra el transportista del gasto de despacho vinculado, o «Sin asignar».",
+    "El filtro «Sin transporte» lleva el número de facturas recibidas o pagadas sin transporte y muestra sólo ésas.",
+    "El total y el saldo quedan alineados a la derecha; en una ventana angosta la tabla se desplaza de lado."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "9f358246edee5746c9d1b9040652df7eb26a9fd54293ce1733064ec32a230683"
+    },
+    {
+      "path": "lib/modules/purchases/models/purchase_invoice.dart",
+      "sha256": "562e0dbf2d1f371d35a3d9efb917544fd5fdef5f9f636e5ce4c0a15fe14bb877"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_service.dart",
+      "sha256": "c7fbf95583f91f3cb683b2989cf0fb3906d855316e7d89ddc336fd1d6625776b"
+    }
+  ]
+}

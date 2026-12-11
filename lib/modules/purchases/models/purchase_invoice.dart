@@ -86,7 +86,8 @@ class PurchaseInvoice {
       'receipt_nonphysical_resolution_quantity,'
       'receipt_unresolved_difference_quantity,'
       'receipt_physical_remaining_quantity,receipt_remaining_quantity,'
-      'receipt_count,receipt_latest_received_at,receipt_legacy_received';
+      'receipt_count,receipt_latest_received_at,receipt_legacy_received,'
+      'transport_carriers,freight_in_invoice';
 
   final String? id;
   final String tenantId;
@@ -133,6 +134,13 @@ class PurchaseInvoice {
   final double supplierCreditBalance;
   final PurchaseReceiptFulfillment? receiptFulfillment;
 
+  /// Transportistas de los gastos de despacho o flete vinculados a la factura
+  /// (`expense_links`). `null` cuando la fila no vino del modelo de lista.
+  final List<String>? transportCarriers;
+
+  /// La factura trae una línea de flete propia (`line_nature = 'freight'`).
+  final bool? freightInInvoice;
+
   PurchaseInvoice({
     this.id,
     required this.tenantId,
@@ -173,6 +181,8 @@ class PurchaseInvoice {
     this.creditedAmount = 0,
     this.supplierCreditBalance = 0,
     this.receiptFulfillment,
+    this.transportCarriers,
+    this.freightInInvoice,
     double? balance,
   })  : createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now(),
@@ -218,6 +228,8 @@ class PurchaseInvoice {
     double? creditedAmount,
     double? supplierCreditBalance,
     PurchaseReceiptFulfillment? receiptFulfillment,
+    List<String>? transportCarriers,
+    bool? freightInInvoice,
     double? balance,
   }) {
     return PurchaseInvoice(
@@ -265,6 +277,8 @@ class PurchaseInvoice {
       supplierCreditBalance:
           supplierCreditBalance ?? this.supplierCreditBalance,
       receiptFulfillment: receiptFulfillment ?? this.receiptFulfillment,
+      transportCarriers: transportCarriers ?? this.transportCarriers,
+      freightInInvoice: freightInInvoice ?? this.freightInInvoice,
       balance: balance ?? this.balance,
     );
   }
@@ -332,6 +346,15 @@ class PurchaseInvoice {
       receiptFulfillment: json.containsKey('receipt_state')
           ? PurchaseReceiptFulfillment.fromListReadModel(json)
           : null,
+      transportCarriers: json.containsKey('transport_carriers')
+          ? [
+              for (final carrier
+                  in (json['transport_carriers'] as List?) ?? const [])
+                if (carrier != null && carrier.toString().trim().isNotEmpty)
+                  carrier.toString().trim(),
+            ]
+          : null,
+      freightInInvoice: json['freight_in_invoice'] as bool?,
       balance: (json['balance'] as num?)?.toDouble(),
     );
   }

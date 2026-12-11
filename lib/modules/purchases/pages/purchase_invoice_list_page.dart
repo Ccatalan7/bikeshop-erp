@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
@@ -100,6 +101,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     'date': 110.0,
     'invoice_number': 130.0,
     'supplier': 180.0,
+    'transport': 150.0,
     'status': 120.0,
     'total': 120.0,
     'balance': 120.0,
@@ -109,13 +111,45 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     'date': true,
     'invoice_number': true,
     'supplier': true,
+    'transport': true,
     'status': true,
     'total': true,
     'balance': true,
   };
 
+  static const Map<String, String> _columnLabels = {
+    'date': 'Fecha',
+    'invoice_number': 'N° interno',
+    'supplier': 'Proveedor',
+    'transport': 'Transporte',
+    'status': 'Estado',
+    'total': 'Total',
+    'balance': 'Saldo',
+  };
+
   String _sortColumn = 'date';
   bool _sortAscending = false;
+
+  /// Documento que ya debería tener su transporte: ni borrador ni anulado, sin
+  /// gasto de despacho vinculado y sin flete dentro de la factura. Una fila que
+  /// no vino del modelo de lista (`transportCarriers == null`) no se cuenta.
+  static bool _lacksTransport(PurchaseInvoice invoice) {
+    if (invoice.status == PurchaseInvoiceStatus.draft ||
+        invoice.status == PurchaseInvoiceStatus.cancelled) {
+      return false;
+    }
+    final carriers = invoice.transportCarriers;
+    return carriers != null &&
+        carriers.isEmpty &&
+        invoice.freightInInvoice != true;
+  }
+
+  static String _transportLabel(PurchaseInvoice invoice) {
+    final carriers = invoice.transportCarriers ?? const <String>[];
+    if (carriers.isNotEmpty) return carriers.join(' · ');
+    if (invoice.freightInInvoice == true) return 'En la factura';
+    return '';
+  }
 
   @override
   void initState() {
@@ -277,6 +311,8 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
             return invoice.dueDate != null &&
                 invoice.dueDate!.isBefore(now) &&
                 invoice.paidAmount < invoice.total;
+          case 'no_transport':
+            return _lacksTransport(invoice);
           default:
             return true;
         }
@@ -289,7 +325,10 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       filtered = filtered.where((invoice) {
         return invoice.invoiceNumber.toLowerCase().contains(term) ||
             (invoice.supplierName?.toLowerCase().contains(term) ?? false) ||
-            (invoice.supplierRut?.toLowerCase().contains(term) ?? false);
+            (invoice.supplierRut?.toLowerCase().contains(term) ?? false) ||
+            (invoice.transportCarriers
+                    ?.any((carrier) => carrier.toLowerCase().contains(term)) ??
+                false);
       }).toList();
     }
 
@@ -305,6 +344,9 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           break;
         case 'supplier':
           comparison = (a.supplierName ?? '').compareTo(b.supplierName ?? '');
+          break;
+        case 'transport':
+          comparison = _transportLabel(a).compareTo(_transportLabel(b));
           break;
         case 'status':
           comparison = a.status.name.compareTo(b.status.name);
@@ -400,7 +442,8 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     return Column(
       children: [
         _buildMobileHeader(invoices),
-        _buildMobileFilterTabs(invoices),
+        // Los números de cada pestaña cuentan la lista entera, no lo filtrado.
+        _buildMobileFilterTabs(context.read<PurchaseService>().listInvoices),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refreshInvoiceList,
@@ -811,6 +854,12 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       ('pending', 'Pendiente', pendingCount, Colors.orange),
       ('paid', 'Pagadas', paidCount, Colors.green),
       ('overdue', 'Vencidas', overdueCount, Colors.red),
+      (
+        'no_transport',
+        'Sin transporte',
+        allInvoices.where(_lacksTransport).length,
+        VinabikeThemeRoles.of(context).warning.accent,
+      ),
     ];
 
     return Container(
@@ -887,11 +936,10 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           children: [
             _buildSummaryCards(purchaseService.listInvoices),
             const SizedBox(height: 16),
-            _buildSearchBar(false),
+            _buildSearchBar(purchaseService.listInvoices),
             const SizedBox(height: 8),
             Expanded(
-              child: _buildInvoiceTable(invoices, purchaseService,
-                  isFullWidth: true),
+              child: _buildInvoiceTable(invoices, purchaseService),
             ),
           ],
         );
@@ -916,7 +964,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           child: Column(
             children: [
               // Search bar
-              _buildSearchBar(),
+              _buildSearchBar(purchaseService.listInvoices),
               // Invoice cards list
               Expanded(
                 child: _buildInvoiceCardsList(invoices),
@@ -1261,7 +1309,9 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     );
   }
 
-  Widget _buildSearchBar([bool isMobile = false]) {
+  Widget _buildSearchBar(List<PurchaseInvoice> allInvoices,
+      [bool isMobile = false]) {
+    final missingTransport = allInvoices.where(_lacksTransport).length;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -1270,7 +1320,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Buscar por número, proveedor o RUT...',
+                hintText: 'Buscar por número, proveedor, RUT o transporte',
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _searchTerm.isNotEmpty
                     ? IconButton(
@@ -1294,6 +1344,10 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
             ),
           ),
           if (!isMobile) ...[
+            if (missingTransport > 0 || _selectedStatus == 'no_transport') ...[
+              const SizedBox(width: 8),
+              _buildMissingTransportFilter(missingTransport),
+            ],
             const SizedBox(width: 8),
             PopupMenuButton<String>(
               icon: const Icon(Icons.view_column_outlined),
@@ -1303,19 +1357,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
                   return CheckedPopupMenuItem<String>(
                     value: column,
                     checked: _visibleColumns[column] ?? false,
-                    child: Text(column == 'date'
-                        ? 'Fecha'
-                        : column == 'invoice_number'
-                            ? 'N° interno'
-                            : column == 'supplier'
-                                ? 'Proveedor'
-                                : column == 'status'
-                                    ? 'Estado'
-                                    : column == 'total'
-                                        ? 'Total'
-                                        : column == 'balance'
-                                            ? 'Saldo'
-                                            : column),
+                    child: Text(_columnLabels[column] ?? column),
                   );
                 }).toList();
               },
@@ -1342,8 +1384,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
   }
 
   Widget _buildInvoiceTable(
-      List<PurchaseInvoice> invoices, PurchaseService purchaseService,
-      {required bool isFullWidth}) {
+      List<PurchaseInvoice> invoices, PurchaseService purchaseService) {
     final theme = Theme.of(context);
     if (invoices.isEmpty) {
       return Center(
@@ -1364,9 +1405,6 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       );
     }
 
-    final tableWidth =
-        MediaQuery.of(context).size.width - (isFullWidth ? 0 : 400);
-
     return Container(
       decoration: BoxDecoration(
         color: theme.cardColor,
@@ -1375,39 +1413,78 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           bottom: BorderSide(color: theme.dividerColor),
         ),
       ),
-      child: Column(
-        children: [
-          SingleChildScrollView(
-            controller: _headerScrollController,
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: tableWidth,
-              child: _buildTableHeader(isFullWidth),
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _bodyScrollController,
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: tableWidth,
-                child: ListView.builder(
-                  itemCount: invoices.length,
-                  itemBuilder: (context, index) {
-                    final invoice = invoices[index];
-                    final isSelected = _selectedInvoice?.id == invoice.id;
-                    return _buildInvoiceRow(invoice, isSelected, isFullWidth);
-                  },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fitted = _fittedColumnWidths(constraints.maxWidth);
+          final columnsWidth =
+              fitted.widths.values.fold<double>(0, (sum, width) => sum + width);
+          final tableWidth =
+              (_rowChromeWidth + columnsWidth) > constraints.maxWidth
+                  ? _rowChromeWidth + columnsWidth
+                  : constraints.maxWidth;
+          return Column(
+            children: [
+              SingleChildScrollView(
+                controller: _headerScrollController,
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: tableWidth,
+                  child: _buildTableHeader(fitted.widths, fitted.scale),
                 ),
               ),
-            ),
-          ),
-        ],
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _bodyScrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: ListView.builder(
+                      itemCount: invoices.length,
+                      itemBuilder: (context, index) {
+                        final invoice = invoices[index];
+                        final isSelected = _selectedInvoice?.id == invoice.id;
+                        return _buildInvoiceRow(
+                            invoice, isSelected, fitted.widths);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildTableHeader(bool isFullWidth) {
+  /// The checkbox and the actions menu of each row.
+  static const double _rowChromeWidth = 96.0;
+
+  /// Each visible column's width to fill [available] (2026-12-11). The
+  /// saved widths are the minimum and the proportion: past them the columns
+  /// grow together, so the table takes the page's whole width instead of
+  /// stopping halfway with an empty band on the right. Narrower than the
+  /// saved widths, the table keeps them and scrolls sideways.
+  ({Map<String, double> widths, double scale}) _fittedColumnWidths(
+      double available) {
+    final visible = [
+      for (final entry in _columnWidths.entries)
+        if (_visibleColumns[entry.key] ?? true) entry,
+    ];
+    final saved = visible.fold<double>(0, (sum, entry) => sum + entry.value);
+    final room = available - _rowChromeWidth;
+    final scale =
+        saved > 0 && room.isFinite && room > saved ? room / saved : 1.0;
+    return (
+      widths: {for (final entry in visible) entry.key: entry.value * scale},
+      scale: scale,
+    );
+  }
+
+  /// Money reads right-aligned, so its digits line up down the column.
+  static const Set<String> _amountColumns = {'total', 'balance'};
+
+  Widget _buildTableHeader(Map<String, double> widths, double scale) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
@@ -1427,28 +1504,18 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
-          for (final entry in _columnWidths.entries.toList())
-            if (_visibleColumns[entry.key] ?? true)
-              _buildColumnHeaderCell(
-                entry.key,
-                isFullWidth ? entry.value * 1.5 : entry.value,
-              ),
+          for (final entry in widths.entries)
+            _buildColumnHeaderCell(entry.key, entry.value, scale),
         ],
       ),
     );
   }
 
-  Widget _buildColumnHeaderCell(String columnName, double width) {
-    final labels = {
-      'date': 'Fecha',
-      'invoice_number': 'N° interno',
-      'supplier': 'Proveedor',
-      'status': 'Estado',
-      'total': 'Total',
-      'balance': 'Saldo',
-    };
+  Widget _buildColumnHeaderCell(String columnName, double width, double scale) {
+    const labels = _columnLabels;
 
     final isSorted = _sortColumn == columnName;
+    final isAmount = _amountColumns.contains(columnName);
 
     return SizedBox(
       width: width,
@@ -1468,6 +1535,8 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
                       Expanded(
                         child: Text(
                           (labels[columnName] ?? columnName).toUpperCase(),
+                          textAlign:
+                              isAmount ? TextAlign.right : TextAlign.left,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
@@ -1499,11 +1568,13 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
               child: MouseRegion(
                 cursor: SystemMouseCursors.resizeColumn,
                 child: GestureDetector(
+                  // The saved width is the column's share of the table: the
+                  // drag moves it at the scale the table is drawn.
                   onHorizontalDragUpdate: (details) {
                     setState(() {
-                      _columnWidths[columnName] =
-                          (_columnWidths[columnName]! + details.delta.dx)
-                              .clamp(_minColumnWidth, _maxColumnWidth);
+                      _columnWidths[columnName] = (_columnWidths[columnName]! +
+                              details.delta.dx / scale)
+                          .clamp(_minColumnWidth, _maxColumnWidth);
                     });
                   },
                   onHorizontalDragEnd: (_) =>
@@ -1528,7 +1599,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
   }
 
   Widget _buildInvoiceRow(
-      PurchaseInvoice invoice, bool isSelected, bool isFullWidth) {
+      PurchaseInvoice invoice, bool isSelected, Map<String, double> widths) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return InkWell(
@@ -1559,7 +1630,8 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-            ..._buildRowCells(invoice, isFullWidth),
+            for (final entry in widths.entries)
+              _buildCell(entry.key, invoice, entry.value),
             // 3-dot menu for actions
             SizedBox(
               width: 48,
@@ -1772,19 +1844,74 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     }
   }
 
-  List<Widget> _buildRowCells(PurchaseInvoice invoice, bool isFullWidth) {
-    final cells = <Widget>[];
+  Widget _buildMissingTransportFilter(int count) {
+    final warning = VinabikeThemeRoles.of(context).warning;
+    final selected = _selectedStatus == 'no_transport';
+    return FilterChip(
+      avatar: Icon(
+        Icons.local_shipping_outlined,
+        size: 16,
+        color: selected ? warning.onContainer : warning.accent,
+      ),
+      label: Text('Sin transporte  $count'),
+      labelStyle: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: selected ? warning.onContainer : null,
+      ),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: warning.container,
+      side: BorderSide(color: selected ? warning.border : warning.accent),
+      tooltip: 'Documentos recibidos o pagados sin gasto de transporte '
+          'vinculado',
+      onSelected: (_) => setState(
+        () => _selectedStatus = selected ? 'all' : 'no_transport',
+      ),
+    );
+  }
 
-    for (var entry in _visibleColumns.entries) {
-      if (!entry.value) continue;
-
-      final width = isFullWidth
-          ? _columnWidths[entry.key]! * 1.5
-          : _columnWidths[entry.key]!;
-      cells.add(_buildCell(entry.key, invoice, width));
+  Widget _buildTransportCell(PurchaseInvoice invoice) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = _transportLabel(invoice);
+    if (label.isNotEmpty) {
+      return Tooltip(
+        message: label,
+        waitDuration: const Duration(milliseconds: 500),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 13, color: scheme.onSurface),
+        ),
+      );
     }
-
-    return cells;
+    if (invoice.transportCarriers == null) return const SizedBox.shrink();
+    final missing = _lacksTransport(invoice);
+    final color = missing
+        ? VinabikeThemeRoles.of(context).warning.accent
+        : scheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (missing) ...[
+          Icon(Icons.error_outline, size: 14, color: color),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: Text(
+            'Sin asignar',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              color: color,
+              fontWeight: missing ? FontWeight.w500 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildCell(String column, PurchaseInvoice invoice, double width) {
@@ -1844,6 +1971,9 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           ],
         );
         break;
+      case 'transport':
+        content = _buildTransportCell(invoice);
+        break;
       case 'status':
         content = _buildStatusChip(invoice);
         break;
@@ -1875,7 +2005,9 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       width: width,
       height: 38,
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: _amountColumns.contains(column)
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: content,

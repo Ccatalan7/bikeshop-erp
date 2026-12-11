@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "problem-reports-cloud-tooling",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/cloud/flutter.sh",
+      "sha256": "3877daba85822d0c3f6787facc6ba6790407de867310b7eb7b7711ce1c570726"
+    },
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "249086558192b2e981bd3b3d6b1c906565267589f01c92760e8c53badfe07b5b"
+    },
+    {
+      "path": "scripts/db/lib.sh",
+      "sha256": "f1f499a53eb4437a2adb2fdb6857c93579a352f3e69e5b290bd17f0a7d1f5196"
+    },
+    {
+      "path": "scripts/db/management_api_render.mjs",
+      "sha256": "45e30c51f990a3d7d6884fa1e87a67d01a71096d974ba5403583f57b8f24e8cc"
+    },
+    {
+      "path": "scripts/db/query.sh",
+      "sha256": "93946820423c585d1857a66fe6c44bc096bce3aa0162b93b73d1ab35d64746e9"
+    },
+    {
+      "path": "scripts/reports/lib.mjs",
+      "sha256": "1c5a0564e6f4436de4029c9a22e3a0ec67d70b55d6e405c3c8ce405af2cd1a7c"
+    },
+    {
+      "path": "scripts/reports/report.mjs",
+      "sha256": "7b49402ea04c558efc15fbf6f15d36c4b337a64b879f151da04a17e1dc8e6fab"
+    }
+  ]
+}

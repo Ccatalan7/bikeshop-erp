@@ -135,6 +135,8 @@ void main() {
       'purchase_receipts',
       'purchase_receipt_resolution_allocations',
       'purchase_credit_notes',
+      // La columna «Transporte» de la lista (20261211203000).
+      'expense_links',
     ]) {
       expect(purchases, contains("'$table',"));
       listened.putIfAbsent(table, () => {});
