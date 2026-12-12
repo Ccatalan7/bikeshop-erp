@@ -47,7 +47,7 @@ insert into public.payment_methods (
    'transfer', 'Transferencia', 'e6000000-0000-4000-8000-000000000010', 'no_tax');
 insert into public.suppliers (id, tenant_id, name) values
   ('e6000000-0000-4000-8000-000000000030', 'e6000000-0000-4000-8000-000000000001',
-   'Pedro Madrid'),
+   'Ulises Toledo'),
   ('e6000000-0000-4000-8000-000000000031', 'e6000000-0000-4000-8000-000000000001',
    'Municipalidad de Viña del Mar'),
   ('e6000000-0000-4000-8000-000000000930', 'e6000000-0000-4000-8000-000000000901',
@@ -130,7 +130,7 @@ select public.save_bank_statement_import_v1(
   '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
   jsonb_build_array(
     pg_temp.statement_row('mother', 1, '2026-08-17', 'debit', 214685, 800000,
-      'App-traspaso A: Maria Angelica Sandoval'),
+      'App-traspaso A: Maria Ines Contreras'),
     pg_temp.statement_row('deposit', 2, '2026-08-18', 'credit', 30000, 830000,
       'Traspaso De: Cliente')
   )
@@ -215,7 +215,7 @@ select results_eq(
      where e.tenant_id = 'e6000000-0000-4000-8000-000000000001'
      order by e.total_amount$$,
   $$values
-      ('e6000000-0000-4000-8000-000000000030'::text, 'Pedro Madrid'::text, 50000, 'paid'::text, '6103'::text),
+      ('e6000000-0000-4000-8000-000000000030'::text, 'Ulises Toledo'::text, 50000, 'paid'::text, '6103'::text),
       ('e6000000-0000-4000-8000-000000000031', 'Municipalidad de Viña del Mar', 74536, 'paid', '6502')$$,
   'each expense part is a paid expense with its supplier and account'
 );

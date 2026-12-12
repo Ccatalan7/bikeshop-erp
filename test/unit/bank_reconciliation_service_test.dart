@@ -202,7 +202,7 @@ void main() {
       voucherNumber: 'NOM-00037',
       periodLabel: 'Semana 35',
       lineId: 'bbbbbbbb-0000-4000-8000-000000000001',
-      employeeName: 'Braulio Muñoz',
+      employeeName: 'Hernan Ibáñez',
       expectedAmountClp: 101400,
       amountClp: 71400,
       paymentMethodId: 'cccccccc-0000-4000-8000-000000000001',
@@ -226,8 +226,8 @@ void main() {
             sourceRowId: id,
             ordinal: 1,
             bookingDate: const BankCivilDate(2026, 8, 31),
-            description: 'App-traspaso A: Braulio Munoz Internet',
-            normalizedDescription: 'app traspaso a braulio munoz internet',
+            description: 'App-traspaso A: Hernan Ibanez Internet',
+            normalizedDescription: 'app traspaso a hernan ibanez internet',
             direction: BankMovementDirection.debit,
             amountClp: 71400,
             sourcePage: 1,
@@ -455,8 +455,8 @@ void main() {
           sourceRowId: id,
           ordinal: line,
           bookingDate: const BankCivilDate(2026, 8, 11),
-          description: 'Traspaso De: Claudio Angel Catalan',
-          normalizedDescription: 'traspaso de claudio angel catalan',
+          description: 'Traspaso De: Sergio Angel Valdes',
+          normalizedDescription: 'traspaso de sergio angel valdes',
           direction: BankMovementDirection.credit,
           amountClp: 700000,
           sourcePage: 2,
@@ -822,8 +822,8 @@ void main() {
       sourceRowId: 'mother',
       ordinal: 1,
       bookingDate: const BankCivilDate(2026, 7, 7),
-      description: 'App-traspaso A: Maria Angelica Sandoval',
-      normalizedDescription: 'app traspaso a maria angelica sandoval',
+      description: 'App-traspaso A: Maria Ines Contreras',
+      normalizedDescription: 'app traspaso a maria ines contreras',
       direction: BankMovementDirection.debit,
       amountClp: 133000,
       sourcePage: 1,
@@ -887,12 +887,11 @@ void main() {
       },
     );
     final movement = BankStatementMovement(
-      sourceRowId: 'carlos',
+      sourceRowId: 'hugo',
       ordinal: 1,
       bookingDate: const BankCivilDate(2026, 7, 7),
-      description: 'Traspaso De: Carlos Aurelio Sanchez Internet Sanchez',
-      normalizedDescription:
-          'traspaso de carlos aurelio sanchez internet sanchez',
+      description: 'Traspaso De: Hugo Aurelio Tobar Internet Tobar',
+      normalizedDescription: 'traspaso de hugo aurelio tobar internet tobar',
       direction: BankMovementDirection.credit,
       amountClp: 18000,
       sourcePage: 1,
@@ -909,7 +908,7 @@ void main() {
       paymentMethodCode: 'transfer',
     );
     final proposal = BankReconciliationProposal.manual(
-      sourceRowId: 'carlos',
+      sourceRowId: 'hugo',
       movementAmountClp: 18000,
       candidates: <BankReconciliationCandidate>[sale],
     )!;
@@ -936,7 +935,7 @@ void main() {
       importId: '33333333-3333-4333-8333-333333333333',
       revision: 1,
       rowIdsBySourceRowId: const <String, String>{
-        'carlos': '44444444-4444-4444-8444-444444444444',
+        'hugo': '44444444-4444-4444-8444-444444444444',
       },
       replayed: false,
     );
@@ -957,7 +956,7 @@ void main() {
     final booked = draftWith(const BankReconciliationResolutionDraft(
       action: BankReconciliationActionKind.associateExisting,
       accountId: 'sales-income',
-      description: 'Venta no registrada · Carlos Sanchez',
+      description: 'Venta no registrada · Hugo Tobar',
     ));
     expect(booked.rows.single.isResolved, isTrue);
     await service.apply(
@@ -969,7 +968,7 @@ void main() {
     expect(allocation['target_amount'], 7000);
     expect(action['remainder'], <String, dynamic>{
       'account_id': 'sales-income',
-      'description': 'Venta no registrada · Carlos Sanchez',
+      'description': 'Venta no registrada · Hugo Tobar',
     });
   });
 
@@ -994,8 +993,8 @@ void main() {
           sourceRowId: id,
           ordinal: 1,
           bookingDate: const BankCivilDate(2026, 8, 17),
-          description: 'App-traspaso A: Maria Angelica Sandoval',
-          normalizedDescription: 'app traspaso a maria angelica sandoval',
+          description: 'App-traspaso A: Maria Ines Contreras',
+          normalizedDescription: 'app traspaso a maria ines contreras',
           direction: BankMovementDirection.debit,
           amountClp: amount,
           sourcePage: 1,
@@ -1081,8 +1080,8 @@ void main() {
       sourceRowId: 'mother',
       ordinal: 1,
       bookingDate: const BankCivilDate(2026, 8, 17),
-      description: 'App-traspaso A: Maria Angelica Sandoval',
-      normalizedDescription: 'app traspaso a maria angelica sandoval',
+      description: 'App-traspaso A: Maria Ines Contreras',
+      normalizedDescription: 'app traspaso a maria ines contreras',
       direction: BankMovementDirection.debit,
       amountClp: 214685,
       sourcePage: 1,

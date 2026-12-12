@@ -350,7 +350,7 @@ void main() {
         BankReconciliationLedgerAccountOption(
           accountId: 'withdrawals',
           code: '3103',
-          name: 'Retiros de socio · Claudio Catalán',
+          name: 'Retiros de socio · Sergio Valdés',
           type: 'equity',
         ),
         BankReconciliationLedgerAccountOption(

@@ -28,7 +28,7 @@ insert into public.accounts (id, tenant_id, code, name, type, category) values
   ('e7000000-0000-4000-8000-000000000012', 'e7000000-0000-4000-8000-000000000001',
    '1130', 'Cuentas por Cobrar Comerciales', 'asset', 'currentAsset');
 
--- Carlos Sánchez's $7.000 workshop sale, collected «by transfer» on 7 July
+-- Hugo Tobar's $7.000 workshop sale, collected «by transfer» on 7 July
 -- and entered as a journal against the bank. A second copy was posted by a
 -- sales payment: that one is the payment's money and never a target of its
 -- own.
@@ -94,15 +94,15 @@ select public.save_bank_statement_import_v1(
   'e7000000-0000-4000-8000-000000000010',
   '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
   jsonb_build_array(jsonb_build_object(
-    'source_row_id', 'carlos', 'ordinal', 1,
+    'source_row_id', 'hugo', 'ordinal', 1,
     'booking_date', '2026-07-07', 'operation_date', null,
     'direction', 'credit', 'amount', 18000,
-    'description', 'Traspaso De: Carlos Aurelio Sanchez Internet Sanchez',
-    'normalized_description', 'traspaso de carlos aurelio sanchez internet sanchez',
+    'description', 'Traspaso De: Hugo Aurelio Tobar Internet Tobar',
+    'normalized_description', 'traspaso de hugo aurelio tobar internet tobar',
     'counterparty_observed', null, 'document_number', null,
     'balance', 500000, 'warning_codes', '[]'::jsonb, 'source_page', 1,
     'source_line_start', 1, 'source_line_end', 1,
-    'fingerprint', encode(extensions.digest('carlos', 'sha256'), 'hex')
+    'fingerprint', encode(extensions.digest('hugo', 'sha256'), 'hex')
   ))
 ) as receipt;
 
@@ -111,7 +111,7 @@ select
   (select (receipt->>'import_id')::uuid from statement) as import_id,
   (select id from public.bank_statement_rows
     where tenant_id = 'e7000000-0000-4000-8000-000000000001'
-      and source_row_id = 'carlos') as carlos;
+      and source_row_id = 'hugo') as hugo;
 
 -- The sale linked for what it is, and optionally what it leaves of the
 -- movement booked to an account.
@@ -123,10 +123,10 @@ create function pg_temp.link(
 )
 returns jsonb language sql as $$
   select jsonb_build_object(
-    'row_id', (select carlos from ids), 'action', 'associate_existing',
+    'row_id', (select hugo from ids), 'action', 'associate_existing',
     'allocations', jsonb_build_array(
       jsonb_build_object(
-        'row_id', (select carlos from ids),
+        'row_id', (select hugo from ids),
         'target_kind', 'journal_entry',
         'target_id', p_target,
         'bank_amount', p_bank_amount, 'target_amount', 7000,
@@ -219,9 +219,9 @@ select throws_like(
 );
 
 select lives_ok(
-  pg_temp.apply('remainder:carlos', pg_temp.link(7000, pg_temp.rest(
+  pg_temp.apply('remainder:hugo', pg_temp.link(7000, pg_temp.rest(
     'e7000000-0000-4000-8000-000000000011',
-    'Venta no registrada · Carlos Sanchez'))),
+    'Venta no registrada · Hugo Tobar'))),
   'the sale is linked and the rest is booked in one apply'
 );
 
@@ -239,7 +239,7 @@ select results_eq(
 select results_eq(
   $$select target_kind, bank_amount::integer, target_amount::integer
       from public.bank_reconciliation_allocations
-     where row_id = (select carlos from ids)
+     where row_id = (select hugo from ids)
      order by bank_amount$$,
   $$values ('journal_entry'::text, 7000, 7000), ('journal_entry', 11000, 11000)$$,
   'the sale keeps its own amount and the journal takes the rest'
@@ -251,9 +251,9 @@ select ok(
           and generated_target_kind = 'journal_entry'
           and (action_snapshot->'remainder'->>'amount')::numeric = 11000
           and action_snapshot->'remainder'->>'description'
-                = 'Venta no registrada · Carlos Sanchez'
+                = 'Venta no registrada · Hugo Tobar'
      from public.bank_reconciliation_row_decisions
-    where row_id = (select carlos from ids)),
+    where row_id = (select hugo from ids)),
   'the decision records the link and the journal it made'
 );
 

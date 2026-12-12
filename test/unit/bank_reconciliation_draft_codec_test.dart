@@ -41,8 +41,8 @@ BankPayrollPaymentDraft _payroll(int owed) => BankPayrollPaymentDraft(
       voucherId: 'week-35',
       voucherNumber: 'NOM-00037',
       periodLabel: 'Semana 35',
-      lineId: 'line-braulio',
-      employeeName: 'Braulio Muñoz',
+      lineId: 'line-hernan',
+      employeeName: 'Hernan Ibáñez',
       expectedAmountClp: owed,
       amountClp: 71400,
       paymentMethodId: 'transfer',
@@ -98,15 +98,15 @@ BankReconciliationPreparedDraft _fresh({
             : const [],
       ),
       BankReconciliationRowDraft(
-        movement: _movement('braulio', const BankCivilDate(2026, 8, 31),
-            BankMovementDirection.debit, 71400, 'App-traspaso A: Braulio'),
+        movement: _movement('hernan', const BankCivilDate(2026, 8, 31),
+            BankMovementDirection.debit, 71400, 'App-traspaso A: Hernan'),
         proposals: const [],
         suggestion: salaryOwed == null
             ? null
             : BankReconciliationSuggestion(
                 kind: BankSuggestionKind.payroll,
                 confidence: BankReconciliationConfidence.medium,
-                title: 'Sueldo de Braulio Muñoz',
+                title: 'Sueldo de Hernan Ibáñez',
                 resolution: BankReconciliationResolutionDraft(
                   action: BankReconciliationActionKind.payPayroll,
                   payroll: _payroll(salaryOwed),
@@ -167,8 +167,8 @@ BankReconciliationPreparedDraft _decided() {
         ),
       ),
     ),
-    rows['braulio']!.copyWith(
-      resolution: rows['braulio']!.suggestion!.resolution,
+    rows['hernan']!.copyWith(
+      resolution: rows['hernan']!.suggestion!.resolution,
     ),
   ]);
 }
@@ -179,7 +179,7 @@ Map<String, dynamic> _saved(Map<String, dynamic> encoded) =>
 
 void main() {
   const codec = BankReconciliationDraftCodec();
-  const touched = <String>{'mother', 'repay', 'owner', 'braulio'};
+  const touched = <String>{'mother', 'repay', 'owner', 'hernan'};
 
   test('what the operator decided comes back in the next sitting', () {
     final saved = _saved(codec.encode(_decided(), touched));
@@ -204,8 +204,7 @@ void main() {
     expect(rows['owner']!.aiAnalysis!.answer, 'Es un aporte mío');
     expect(rows['owner']!.aiAnalysis!.resolution!.accountId, 'partner');
     expect(rows['owner']!.isResolved, isFalse);
-    expect(
-        rows['braulio']!.effectiveResolution.payroll!.lineId, 'line-braulio');
+    expect(rows['hernan']!.effectiveResolution.payroll!.lineId, 'line-hernan');
     // A movement nobody touched is reviewed again, not frozen as pending.
     expect(rows['google']!.effectiveResolution.action,
         BankReconciliationActionKind.pending);
@@ -222,7 +221,7 @@ void main() {
     );
     expect(gone.droppedCount, 2);
     expect(gone.draft.rowsBySourceId['mother']!.isResolved, isFalse);
-    expect(gone.draft.rowsBySourceId['braulio']!.isResolved, isFalse);
+    expect(gone.draft.rowsBySourceId['hernan']!.isResolved, isFalse);
     expect(gone.draft.rowsBySourceId['repay']!.isResolved, isTrue);
 
     // Today's review gives Vicente's payment to a movement nobody touched.
@@ -243,7 +242,7 @@ void main() {
 
     expect(restore.droppedCount, 0);
     expect(
-      restore.draft.rowsBySourceId['braulio']!.effectiveResolution.payroll!
+      restore.draft.rowsBySourceId['hernan']!.effectiveResolution.payroll!
           .expectedAmountClp,
       70000,
     );

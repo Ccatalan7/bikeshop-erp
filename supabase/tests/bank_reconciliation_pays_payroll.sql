@@ -60,10 +60,10 @@ insert into public.accounts (id, tenant_id, code, name, type, category) values
    '1110', 'Banco ajeno', 'asset', 'currentAsset');
 insert into public.accounts (id, tenant_id, code, name, type, category, parent_id) values
   ('e4000000-0000-4000-8000-000000000014', 'e4000000-0000-4000-8000-000000000001',
-   '610101', 'Sueldo Braulio', 'expense', 'operatingExpense',
+   '610101', 'Sueldo Hernan', 'expense', 'operatingExpense',
    'e4000000-0000-4000-8000-000000000013'),
   ('e4000000-0000-4000-8000-000000000015', 'e4000000-0000-4000-8000-000000000001',
-   '610102', 'Sueldo Vicente', 'expense', 'operatingExpense',
+   '610102', 'Sueldo Tomas', 'expense', 'operatingExpense',
    'e4000000-0000-4000-8000-000000000013');
 
 insert into public.payment_methods (
@@ -94,7 +94,7 @@ insert into public.employees (
   id, tenant_id, employee_number, first_name, last_name, job_title
 ) values (
   'e4000000-0000-4000-8000-000000000950', 'e4000000-0000-4000-8000-000000000901',
-  'E-1', 'Braulio', 'Muñoz', 'Mecánico'
+  'E-1', 'Hernan', 'Ibáñez', 'Mecánico'
 );
 insert into public.payroll_vouchers (
   id, tenant_id, voucher_number, period_start, period_end, period_label, status
@@ -108,7 +108,7 @@ insert into public.payroll_voucher_lines (
 ) values (
   'e4000000-0000-4000-8000-000000000952', 'e4000000-0000-4000-8000-000000000901',
   'e4000000-0000-4000-8000-000000000951', 'e4000000-0000-4000-8000-000000000950',
-  'Braulio Muñoz', 71400, true
+  'Hernan Ibáñez', 71400, true
 );
 set local session_replication_role = origin;
 
@@ -126,10 +126,10 @@ insert into public.employees (
   salary_account_id, preferred_payment_method_id
 ) values
   ('e4000000-0000-4000-8000-000000000030', 'e4000000-0000-4000-8000-000000000001',
-   'E-1', 'Braulio', 'Muñoz', 'Mecánico',
+   'E-1', 'Hernan', 'Ibáñez', 'Mecánico',
    'e4000000-0000-4000-8000-000000000014', 'e4000000-0000-4000-8000-000000000020'),
   ('e4000000-0000-4000-8000-000000000031', 'e4000000-0000-4000-8000-000000000001',
-   'E-2', 'Vicente', 'Díaz', 'Mecánico',
+   'E-2', 'Tomas', 'Núñez', 'Mecánico',
    'e4000000-0000-4000-8000-000000000015', 'e4000000-0000-4000-8000-000000000020');
 
 insert into public.payroll_vouchers (
@@ -146,12 +146,12 @@ insert into public.payroll_voucher_lines (
 ) values
   ('e4000000-0000-4000-8000-000000000041', 'e4000000-0000-4000-8000-000000000001',
    'e4000000-0000-4000-8000-000000000040', 'e4000000-0000-4000-8000-000000000030',
-   'Braulio Muñoz', 17, 4200, 71400, 71400,
+   'Hernan Ibáñez', 17, 4200, 71400, 71400,
    'e4000000-0000-4000-8000-000000000020', 'e4000000-0000-4000-8000-000000000010',
    'e4000000-0000-4000-8000-000000000014'),
   ('e4000000-0000-4000-8000-000000000042', 'e4000000-0000-4000-8000-000000000001',
    'e4000000-0000-4000-8000-000000000040', 'e4000000-0000-4000-8000-000000000031',
-   'Vicente Díaz', 23, 4778.26, 109900, 109900,
+   'Tomas Núñez', 23, 4778.26, 109900, 109900,
    'e4000000-0000-4000-8000-000000000020', 'e4000000-0000-4000-8000-000000000010',
    'e4000000-0000-4000-8000-000000000015');
 
@@ -188,21 +188,21 @@ select public.save_bank_statement_import_v1(
   '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
   jsonb_build_array(
     jsonb_build_object(
-      'source_row_id', 'braulio', 'ordinal', 1, 'booking_date', '2026-08-31',
+      'source_row_id', 'hernan', 'ordinal', 1, 'booking_date', '2026-08-31',
       'operation_date', null, 'direction', 'debit', 'amount', 71400,
-      'description', 'App-traspaso A: Braulio Munoz Internet',
-      'normalized_description', 'app traspaso a braulio munoz internet',
-      'counterparty_observed', 'Braulio Munoz Internet', 'document_number', null,
+      'description', 'App-traspaso A: Hernan Ibanez Internet',
+      'normalized_description', 'app traspaso a hernan ibanez internet',
+      'counterparty_observed', 'Hernan Ibanez Internet', 'document_number', null,
       'balance', null, 'warning_codes', '[]'::jsonb, 'source_page', 1,
       'source_line_start', 10, 'source_line_end', 10,
       'fingerprint', repeat('c', 64)
     ),
     jsonb_build_object(
-      'source_row_id', 'vicente', 'ordinal', 2, 'booking_date', '2026-09-03',
+      'source_row_id', 'tomas', 'ordinal', 2, 'booking_date', '2026-09-03',
       'operation_date', null, 'direction', 'debit', 'amount', 109900,
-      'description', 'App-traspaso A: Vicente Diaz Internet',
-      'normalized_description', 'app traspaso a vicente diaz internet',
-      'counterparty_observed', 'Vicente Diaz Internet', 'document_number', null,
+      'description', 'App-traspaso A: Tomas Nunez Internet',
+      'normalized_description', 'app traspaso a tomas nunez internet',
+      'counterparty_observed', 'Tomas Nunez Internet', 'document_number', null,
       'balance', null, 'warning_codes', '[]'::jsonb, 'source_page', 1,
       'source_line_start', 11, 'source_line_end', 11,
       'fingerprint', repeat('d', 64)
@@ -226,10 +226,10 @@ select
   (select (receipt->>'revision')::bigint from pays_payroll_import) as revision,
   (select id from public.bank_statement_rows
     where tenant_id = 'e4000000-0000-4000-8000-000000000001'
-      and source_row_id = 'braulio') as braulio_row,
+      and source_row_id = 'hernan') as hernan_row,
   (select id from public.bank_statement_rows
     where tenant_id = 'e4000000-0000-4000-8000-000000000001'
-      and source_row_id = 'vicente') as vicente_row,
+      and source_row_id = 'tomas') as tomas_row,
   (select id from public.bank_statement_rows
     where tenant_id = 'e4000000-0000-4000-8000-000000000001'
       and source_row_id = 'fee') as fee_row;
@@ -239,7 +239,7 @@ create temp table pays_payroll_actions on commit drop as
 select
   jsonb_build_array(
     jsonb_build_object(
-      'row_id', ids.braulio_row, 'action', 'pay_payroll',
+      'row_id', ids.hernan_row, 'action', 'pay_payroll',
       'payroll', jsonb_build_object(
         'voucher_id', 'e4000000-0000-4000-8000-000000000040',
         'voucher_line_id', 'e4000000-0000-4000-8000-000000000041',
@@ -249,7 +249,7 @@ select
       )
     ),
     jsonb_build_object(
-      'row_id', ids.vicente_row, 'action', 'pay_payroll',
+      'row_id', ids.tomas_row, 'action', 'pay_payroll',
       'payroll', jsonb_build_object(
         'voucher_id', 'e4000000-0000-4000-8000-000000000040',
         'voucher_line_id', 'e4000000-0000-4000-8000-000000000042',
@@ -399,8 +399,8 @@ select is(
       on decision.row_id = allocation.row_id
     where allocation.import_id = (select import_id from pays_payroll_ids)
   ),
-  '[{"row": "braulio", "kind": "expense_payment", "same_payment": true, "decision": "associate_existing"},
-    {"row": "vicente", "kind": "expense_payment", "same_payment": true, "decision": "associate_existing"}]'::jsonb,
+  '[{"row": "hernan", "kind": "expense_payment", "same_payment": true, "decision": "associate_existing"},
+    {"row": "tomas", "kind": "expense_payment", "same_payment": true, "decision": "associate_existing"}]'::jsonb,
   'each bank row is associated with the payment Nómina created for it'
 );
 
@@ -460,8 +460,8 @@ select is(
 );
 
 -- The same week split across two statements: August confirms it and pays
--- Braulio; September, reviewed while the week was still a draft, pays
--- Vicente without confirming it again.
+-- Hernan; September, reviewed while the week was still a draft, pays
+-- Tomas without confirming it again.
 insert into public.payroll_vouchers (
   id, tenant_id, voucher_number, period_start, period_end, period_label,
   total_hours, total_amount, employee_count, status
@@ -476,12 +476,12 @@ insert into public.payroll_voucher_lines (
 ) values
   ('e4000000-0000-4000-8000-000000000061', 'e4000000-0000-4000-8000-000000000001',
    'e4000000-0000-4000-8000-000000000060', 'e4000000-0000-4000-8000-000000000030',
-   'Braulio Muñoz', 17, 4261.76, 72450, 72450,
+   'Hernan Ibáñez', 17, 4261.76, 72450, 72450,
    'e4000000-0000-4000-8000-000000000020', 'e4000000-0000-4000-8000-000000000010',
    'e4000000-0000-4000-8000-000000000014'),
   ('e4000000-0000-4000-8000-000000000062', 'e4000000-0000-4000-8000-000000000001',
    'e4000000-0000-4000-8000-000000000060', 'e4000000-0000-4000-8000-000000000031',
-   'Vicente Díaz', 23, 5234.78, 120050, 120050,
+   'Tomas Núñez', 23, 5234.78, 120050, 120050,
    'e4000000-0000-4000-8000-000000000020', 'e4000000-0000-4000-8000-000000000010',
    'e4000000-0000-4000-8000-000000000015');
 
@@ -492,11 +492,11 @@ select
     'e4000000-0000-4000-8000-000000000010',
     '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
     jsonb_build_array(jsonb_build_object(
-      'source_row_id', 'braulio-36', 'ordinal', 1, 'booking_date', '2026-09-08',
+      'source_row_id', 'hernan-36', 'ordinal', 1, 'booking_date', '2026-09-08',
       'operation_date', null, 'direction', 'debit', 'amount', 72450,
-      'description', 'App-traspaso A: Braulio Munoz Internet',
-      'normalized_description', 'app traspaso a braulio munoz internet',
-      'counterparty_observed', 'Braulio Munoz Internet', 'document_number', null,
+      'description', 'App-traspaso A: Hernan Ibanez Internet',
+      'normalized_description', 'app traspaso a hernan ibanez internet',
+      'counterparty_observed', 'Hernan Ibanez Internet', 'document_number', null,
       'balance', null, 'warning_codes', '[]'::jsonb, 'source_page', 1,
       'source_line_start', 10, 'source_line_end', 10,
       'fingerprint', repeat('f', 64)
@@ -507,11 +507,11 @@ select
     'e4000000-0000-4000-8000-000000000010',
     '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
     jsonb_build_array(jsonb_build_object(
-      'source_row_id', 'vicente-36', 'ordinal', 1, 'booking_date', '2026-09-09',
+      'source_row_id', 'tomas-36', 'ordinal', 1, 'booking_date', '2026-09-09',
       'operation_date', null, 'direction', 'debit', 'amount', 120050,
-      'description', 'App-traspaso A: Vicente Diaz Internet',
-      'normalized_description', 'app traspaso a vicente diaz internet',
-      'counterparty_observed', 'Vicente Diaz Internet', 'document_number', null,
+      'description', 'App-traspaso A: Tomas Nunez Internet',
+      'normalized_description', 'app traspaso a tomas nunez internet',
+      'counterparty_observed', 'Tomas Nunez Internet', 'document_number', null,
       'balance', null, 'warning_codes', '[]'::jsonb, 'source_page', 1,
       'source_line_start', 10, 'source_line_end', 10,
       'fingerprint', repeat('0', 64)
@@ -600,13 +600,13 @@ insert into public.payroll_voucher_lines (
 ) values
   ('e4000000-0000-4000-8000-000000000071', 'e4000000-0000-4000-8000-000000000001',
    'e4000000-0000-4000-8000-000000000070', 'e4000000-0000-4000-8000-000000000030',
-   'Braulio Muñoz', 11.6, 3500, 40600, 40600,
+   'Hernan Ibáñez', 11.6, 3500, 40600, 40600,
    'e4000000-0000-4000-8000-000000000020', 'e4000000-0000-4000-8000-000000000010',
    'e4000000-0000-4000-8000-000000000014');
 
 create temp table pays_payroll_advance on commit drop as
 select public.register_employee_advance_v3(
-  'pays-payroll:advance-braulio', 'e4000000-0000-4000-8000-000000000030', 30000,
+  'pays-payroll:advance-hernan', 'e4000000-0000-4000-8000-000000000030', 30000,
   'e4000000-0000-4000-8000-000000000021', 'e4000000-0000-4000-8000-000000000016',
   '2026-08-12 15:00:00+00', null, null, 'requested_advance',
   'Pidió efectivo durante la semana', null, null, null
@@ -636,11 +636,11 @@ select public.save_bank_statement_import_v1(
   'e4000000-0000-4000-8000-000000000010',
   '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
   jsonb_build_array(jsonb_build_object(
-    'source_row_id', 'braulio-33', 'ordinal', 1, 'booking_date', '2026-08-18',
+    'source_row_id', 'hernan-33', 'ordinal', 1, 'booking_date', '2026-08-18',
     'operation_date', null, 'direction', 'debit', 'amount', 10600,
-    'description', 'App-traspaso A: Braulio Munoz Internet',
-    'normalized_description', 'app traspaso a braulio munoz internet',
-    'counterparty_observed', 'Braulio Munoz Internet', 'document_number', null,
+    'description', 'App-traspaso A: Hernan Ibanez Internet',
+    'normalized_description', 'app traspaso a hernan ibanez internet',
+    'counterparty_observed', 'Hernan Ibanez Internet', 'document_number', null,
     'balance', null, 'warning_codes', '[]'::jsonb, 'source_page', 1,
     'source_line_start', 10, 'source_line_end', 10,
     'fingerprint', repeat('9', 64)

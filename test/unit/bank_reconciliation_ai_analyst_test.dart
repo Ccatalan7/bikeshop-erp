@@ -53,7 +53,7 @@ final _options = BankReconciliationWorkspaceOptions(
     BankReconciliationLedgerAccountOption(
       accountId: 'partner',
       code: '3102',
-      name: 'Aportes de socio · Claudio Catalán',
+      name: 'Aportes de socio · Sergio Valdés',
       type: 'equity',
     ),
   ],
@@ -66,7 +66,8 @@ final _options = BankReconciliationWorkspaceOptions(
     ),
   ],
   suppliers: const [
-    BankReconciliationSupplierOption(supplierId: 'pedro', name: 'Pedro Madrid'),
+    BankReconciliationSupplierOption(
+        supplierId: 'ulises', name: 'Ulises Toledo'),
   ],
 );
 
@@ -83,7 +84,7 @@ BankReconciliationPreparedDraft _draft() => BankReconciliationPreparedDraft(
               const BankCivilDate(2026, 7, 7),
               BankMovementDirection.debit,
               133000,
-              'App-traspaso A: Maria Angelica Sandoval'),
+              'App-traspaso A: Maria Ines Contreras'),
           proposals: const [],
         ),
         BankReconciliationRowDraft(
@@ -92,7 +93,7 @@ BankReconciliationPreparedDraft _draft() => BankReconciliationPreparedDraft(
               const BankCivilDate(2026, 8, 17),
               BankMovementDirection.debit,
               214685,
-              'App-traspaso A: Maria Angelica Sandoval'),
+              'App-traspaso A: Maria Ines Contreras'),
           proposals: const [],
         ),
         BankReconciliationRowDraft(
@@ -101,14 +102,14 @@ BankReconciliationPreparedDraft _draft() => BankReconciliationPreparedDraft(
               const BankCivilDate(2026, 8, 11),
               BankMovementDirection.credit,
               700000,
-              'Traspaso De: Claudio Angel Catalan'),
+              'Traspaso De: Sergio Angel Valdes'),
           proposals: const [],
         ),
       ],
       candidateCatalog: [
-        _salary('vicente', 94500, 'Vicente Díaz'),
-        _salary('lucas', 38500, 'Lucas Pacheco'),
-        _salary('fernando', 72000, 'Fernando Tapia'),
+        _salary('tomas', 94500, 'Tomas Núñez'),
+        _salary('mateo', 38500, 'Mateo Rivas'),
+        _salary('rafael', 72000, 'Rafael Mena'),
       ],
     );
 
@@ -121,21 +122,19 @@ Map<String, String> _ids(String prompt) {
     if (match == null) continue;
     final fields = match.group(2)!;
     for (final key in [
-      'Maria Angelica',
-      'Claudio Angel',
-      'Gasto vicente',
-      'Gasto lucas',
-      'Gasto fernando',
+      'Maria Ines',
+      'Sergio Angel',
+      'Gasto tomas',
+      'Gasto mateo',
+      'Gasto rafael',
       'Honorarios',
       'IVA Débito',
       'Aportes de socio',
-      'Pedro Madrid',
+      'Ulises Toledo',
     ]) {
       if (fields.contains(key)) {
         ids.putIfAbsent(
-            key == 'Maria Angelica' && fields.contains('214685')
-                ? 'repay'
-                : key,
+            key == 'Maria Ines' && fields.contains('214685') ? 'repay' : key,
             () => match.group(1)!);
       }
     }
@@ -154,14 +153,14 @@ void main() {
         return jsonEncode({
           'rows': [
             {
-              'row': ids['Maria Angelica'],
+              'row': ids['Maria Ines'],
               'explanation':
-                  'Tu mamá pagó los sueldos de Vicente y Lucas de la semana 29.',
+                  'Tu mamá pagó los sueldos de Tomas y Mateo de la semana 29.',
               'missing': null,
               'question': '¿Tu mamá les pagó esa semana?',
               'proposal': {
                 'type': 'link',
-                'ops': [ids['Gasto vicente'], ids['Gasto lucas']],
+                'ops': [ids['Gasto tomas'], ids['Gasto mateo']],
               },
             },
             {
@@ -174,7 +173,7 @@ void main() {
                     'account': ids['Honorarios'],
                     'amount': 50000,
                     'description': 'Honorarios contador',
-                    'supplier': ids['Pedro Madrid'],
+                    'supplier': ids['Ulises Toledo'],
                   },
                   {
                     'account': ids['IVA Débito'],
@@ -185,7 +184,7 @@ void main() {
               },
             },
             {
-              'row': ids['Claudio Angel'],
+              'row': ids['Sergio Angel'],
               'explanation': 'Un aporte tuyo a la empresa.',
               // An operation that does not exist is never proposed.
               'proposal': {
@@ -201,21 +200,21 @@ void main() {
     final result = await analyst.analyze(draft: _draft(), options: _options);
 
     expect(seenPrompt, contains('\$133000'));
-    expect(seenPrompt, contains('Vicente Díaz'));
+    expect(seenPrompt, contains('Tomas Núñez'));
     // Every ERP operation here is dated inside the statement and explained
     // by nothing, so it is marked as missing from the bank.
     expect(seenPrompt, contains('*'));
 
     final mother = result['mother']!;
     expect(mother.proposal!.allocations.map((a) => a.candidate.targetId),
-        ['vicente', 'lucas']);
+        ['tomas', 'mateo']);
     expect(mother.question, '¿Tu mamá les pagó esa semana?');
 
     final repay = result['repay']!.resolution!;
     expect(repay.action, BankReconciliationActionKind.split);
     expect(repay.paymentMethodId, 'transfer-id');
     expect(repay.splitParts.first.isExpense, isTrue);
-    expect(repay.splitParts.first.supplierId, 'pedro');
+    expect(repay.splitParts.first.supplierId, 'ulises');
     expect(repay.splitParts.last.isExpense, isFalse);
 
     final owner = result['owner']!;
@@ -231,12 +230,12 @@ void main() {
         return jsonEncode({
           'rows': [
             {
-              'row': ids['Maria Angelica'],
-              'explanation': 'Podría ser el sueldo de Fernando.',
-              'question': '¿Le pagaste a Fernando?',
+              'row': ids['Maria Ines'],
+              'explanation': 'Podría ser el sueldo de Rafael.',
+              'question': '¿Le pagaste a Rafael?',
               'proposal': {
                 'type': 'link',
-                'ops': [ids['Gasto fernando']],
+                'ops': [ids['Gasto rafael']],
               },
             },
             {
@@ -259,7 +258,7 @@ void main() {
               },
             },
             {
-              'row': ids['Claudio Angel'],
+              'row': ids['Sergio Angel'],
               'explanation': 'Un gasto.',
               // Money coming in is never an expense.
               'proposal': {
@@ -276,7 +275,7 @@ void main() {
     final result = await analyst.analyze(draft: _draft(), options: _options);
 
     expect(result['mother']!.hasProposal, isFalse);
-    expect(result['mother']!.question, '¿Le pagaste a Fernando?');
+    expect(result['mother']!.question, '¿Le pagaste a Rafael?');
     expect(result['repay']!.hasProposal, isFalse);
     expect(result['owner']!.hasProposal, isFalse);
   });
@@ -288,7 +287,7 @@ void main() {
         return jsonEncode({
           'rows': [
             {
-              'row': ids['Claudio Angel'],
+              'row': ids['Sergio Angel'],
               'explanation': 'Un aporte y la devolución de un honorario.',
               'proposal': {
                 'type': 'split',
@@ -328,12 +327,12 @@ void main() {
         return jsonEncode({
           'rows': [
             {
-              'row': ids['Claudio Angel'],
+              'row': ids['Sergio Angel'],
               'explanation': 'Aporte de capital del socio.',
               'proposal': {
                 'type': 'journal',
                 'account': ids['Aportes de socio'],
-                'description': 'Aporte de capital de Claudio Catalán',
+                'description': 'Aporte de capital de Sergio Valdés',
               },
             },
           ],
@@ -365,9 +364,9 @@ void main() {
           'rows': [
             {
               'row': ids['repay'],
-              'explanation': 'Parecido a ${ids['Maria Angelica']}; quizás '
-                  'incluye ${ids['Honorarios']} de ${ids['Pedro Madrid']}.',
-              'question': '¿Incluye ${ids['Gasto lucas']}?',
+              'explanation': 'Parecido a ${ids['Maria Ines']}; quizás '
+                  'incluye ${ids['Honorarios']} de ${ids['Ulises Toledo']}.',
+              'question': '¿Incluye ${ids['Gasto mateo']}?',
             },
           ],
         });
@@ -380,9 +379,9 @@ void main() {
     expect(
       repay.explanation,
       'Parecido a el cargo de \$133.000 del 07-07; quizás incluye '
-      '6103 · Honorarios Profesionales de Pedro Madrid.',
+      '6103 · Honorarios Profesionales de Ulises Toledo.',
     );
-    expect(repay.question, '¿Incluye Gasto lucas (\$38.500)?');
+    expect(repay.question, '¿Incluye Gasto mateo (\$38.500)?');
   });
 
   BankReconciliationPreparedDraft transfers(int count) =>
@@ -404,7 +403,7 @@ void main() {
               proposals: const [],
             ),
         ],
-        candidateCatalog: [_salary('vicente', 94500, 'Vicente Díaz')],
+        candidateCatalog: [_salary('tomas', 94500, 'Tomas Núñez')],
       );
 
   test('batches arrive one by one and never claim one operation twice',
@@ -417,16 +416,16 @@ void main() {
       generate: ({required system, required prompt}) async {
         prompts.add(prompt);
         final ids = _ids(prompt);
-        // Every batch sees Vicente's salary and links its first movement
+        // Every batch sees Tomas's salary and links its first movement
         // to it.
         return jsonEncode({
           'rows': [
             {
               'row': 'M1',
-              'explanation': 'El sueldo de Vicente.',
+              'explanation': 'El sueldo de Tomas.',
               'proposal': {
                 'type': 'link',
-                'ops': [ids['Gasto vicente']],
+                'ops': [ids['Gasto tomas']],
               },
             },
             {'row': 'M2', 'explanation': 'Otra transferencia.'},

@@ -126,7 +126,7 @@ select public.save_bank_statement_import_v1(
   '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
   jsonb_build_array(
     pg_temp.statement_row('a1', 1, '2026-09-01', 5000, 100000, 'Pago: Google Play'),
-    pg_temp.statement_row('a2', 2, '2026-09-02', 7000, 93000, 'App-traspaso A: Vicente Diaz'),
+    pg_temp.statement_row('a2', 2, '2026-09-02', 7000, 93000, 'App-traspaso A: Tomas Nunez'),
     pg_temp.statement_row('a3', 3, '2026-09-03', 3000, 90000, 'Comision mantencion')
   )
 ) as receipt;
@@ -198,7 +198,7 @@ select lives_ok(
     (select import_a from ids), pg_temp.revision((select import_a from ids)),
     'resume:apply-a-2',
     jsonb_build_array(
-      pg_temp.expense((select a2 from ids), 'Reembolso repuesto a Vicente'),
+      pg_temp.expense((select a2 from ids), 'Reembolso repuesto a Tomas'),
       jsonb_build_object(
         'row_id', (select a3 from ids), 'action', 'dismiss',
         'reason', 'Cargo del banco revisado aparte'
@@ -272,7 +272,7 @@ select public.save_bank_statement_import_v1(
   'e5000000-0000-4000-8000-000000000010',
   '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
   jsonb_build_array(
-    pg_temp.statement_row('b1', 1, '2026-09-02', 7000, 93000, 'App-traspaso A: Vicente Diaz Internet'),
+    pg_temp.statement_row('b1', 1, '2026-09-02', 7000, 93000, 'App-traspaso A: Tomas Nunez Internet'),
     pg_temp.statement_row('b2', 2, '2026-09-04', 2000, 88000, 'Pago: Correos de Chile')
   )
 ) as receipt;

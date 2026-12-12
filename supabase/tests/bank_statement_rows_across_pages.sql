@@ -92,7 +92,7 @@ $$;
 create temp table august on commit drop as
 select pg_temp.save('page-break:august', repeat('e', 64), jsonb_build_array(
   pg_temp.statement_row('p2-l38', 1, '2026-08-11', 499467, 1000000, 'App-traspaso A: Darinka'),
-  pg_temp.statement_row('p2-l39-r38', 2, '2026-08-11', 700000, 1700000, 'Traspaso De: Claudio Angel')
+  pg_temp.statement_row('p2-l39-r38', 2, '2026-08-11', 700000, 1700000, 'Traspaso De: Sergio Angel')
     || jsonb_build_object('source_page', 2, 'source_page_end', 3,
                           'source_line_start', 39, 'source_line_end', 1)
 )) as receipt;

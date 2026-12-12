@@ -82,7 +82,7 @@ select public.save_bank_statement_import_v1(
     pg_temp.statement_row('fee', 1, 'debit', 459, 99541,
       'Comision Compras En El Extranjero Oficina Central'),
     pg_temp.statement_row('owner', 2, 'credit', 300000, 399541,
-      'Traspaso De: Claudio Catalan'),
+      'Traspaso De: Sergio Valdes'),
     pg_temp.statement_row('paid-more', 3, 'debit', 5000, 394541,
       'App-traspaso A: Taller Uno')
   )

@@ -102,7 +102,7 @@ select
     'e6000000-0000-4000-8000-000000000010',
     '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
     jsonb_build_array(
-      pg_temp.statement_row('j1', 1, '2026-06-01', 98000, 500000, 'App-traspaso A: Maria Angelica'),
+      pg_temp.statement_row('j1', 1, '2026-06-01', 98000, 500000, 'App-traspaso A: Maria Ines'),
       pg_temp.statement_row('j2', 2, '2026-06-09', 1328, 498672, 'Pago: Google Cloud')
     )
   )->>'import_id')::uuid as june,
@@ -111,7 +111,7 @@ select
     'e6000000-0000-4000-8000-000000000010',
     '{"source_type":"pdf_text","parser_name":"banco_chile_statement","filename_extension":"pdf"}'::jsonb,
     jsonb_build_array(
-      pg_temp.statement_row('k1', 1, '2026-07-07', 133000, 365672, 'App-traspaso A: Maria Angelica')
+      pg_temp.statement_row('k1', 1, '2026-07-07', 133000, 365672, 'App-traspaso A: Maria Ines')
     )
   )->>'import_id')::uuid as july;
 

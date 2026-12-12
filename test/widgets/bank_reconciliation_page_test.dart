@@ -337,7 +337,7 @@ void main() {
     await tester.pumpWidget(harness.app(initialDraft: _salaryDraft()));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.byKey(const ValueKey('bank-reconciliation-resolve-braulio')),
+      find.byKey(const ValueKey('bank-reconciliation-resolve-hernan')),
     );
     await tester.pumpAndSettle();
 
@@ -463,7 +463,7 @@ void main() {
     expect(find.text('Lo que queda: \$5.000'), findsOneWidget);
     await pick('bank-reconciliation-split-account-other-0',
         '6201 · Servicios digitales');
-    await pick('bank-reconciliation-split-supplier-other-0', 'Pedro Madrid');
+    await pick('bank-reconciliation-split-supplier-other-0', 'Ulises Toledo');
     await type('bank-reconciliation-split-description-other-0-2',
         'Honorarios contador');
     await type('bank-reconciliation-split-amount-other-0-2', '3000');
@@ -498,7 +498,7 @@ void main() {
     await tester.pumpWidget(harness.app(initialDraft: _paidMoreDraft()));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.byKey(const ValueKey('bank-reconciliation-resolve-carlos')),
+      find.byKey(const ValueKey('bank-reconciliation-resolve-hugo')),
     );
     await tester.pumpAndSettle();
 
@@ -510,7 +510,7 @@ void main() {
     );
 
     final account = find.byKey(
-      const ValueKey('bank-reconciliation-remainder-account-carlos'),
+      const ValueKey('bank-reconciliation-remainder-account-hugo'),
     );
     await tester.ensureVisible(account);
     await tester.pumpAndSettle();
@@ -519,11 +519,11 @@ void main() {
     await tester.tap(find.text('4100 · Otros ingresos').last);
     await tester.pumpAndSettle();
     final description = find.byKey(
-      const ValueKey('bank-reconciliation-remainder-description-carlos'),
+      const ValueKey('bank-reconciliation-remainder-description-hugo'),
     );
     await tester.ensureVisible(description);
     await tester.pumpAndSettle();
-    await tester.enterText(description, 'Venta no registrada · Carlos Sanchez');
+    await tester.enterText(description, 'Venta no registrada · Hugo Tobar');
     await tester.pumpAndSettle();
 
     expect(
@@ -598,11 +598,11 @@ void main() {
       amountClp: 34000,
       occurredOn: const BankCivilDate(2026, 7, 13),
       label: 'Venta FV-00832',
-      counterparty: 'Rosita Bustamante',
+      counterparty: 'Anita Valenzuela',
       paymentMethodCode: 'transfer',
     );
     final proposal = BankReconciliationProposal(
-      sourceRowId: 'osvaldo',
+      sourceRowId: 'mauro',
       matchKind: BankReconciliationMatchKind.thirdParty,
       confidence: BankReconciliationConfidence.high,
       allocations: <BankReconciliationAllocationDraft>[
@@ -620,12 +620,12 @@ void main() {
       rows: <BankReconciliationRowDraft>[
         BankReconciliationRowDraft(
           movement: BankStatementMovement(
-            sourceRowId: 'osvaldo',
+            sourceRowId: 'mauro',
             ordinal: 1,
             bookingDate: const BankCivilDate(2026, 7, 13),
-            description: 'Traspaso De: Quezada Silva Osvaldo Internet Andres',
+            description: 'Traspaso De: Orellana Garay Mauro Internet Ricardo',
             normalizedDescription:
-                'traspaso de quezada silva osvaldo internet andres',
+                'traspaso de orellana garay mauro internet ricardo',
             direction: BankMovementDirection.credit,
             amountClp: 34000,
             sourcePage: 1,
@@ -1107,7 +1107,7 @@ BankReconciliationPreparedDraft _repaidDraft() {
           'mother',
           2,
           133000,
-          'App-traspaso A: Maria Angelica Sandoval',
+          'App-traspaso A: Maria Ines Contreras',
           367000,
         ),
         proposals: const <BankReconciliationProposal>[],
@@ -1127,12 +1127,12 @@ BankReconciliationPreparedDraft _repaidDraft() {
 
 BankReconciliationPreparedDraft _salaryDraft() {
   final movement = BankStatementMovement(
-    sourceRowId: 'braulio',
+    sourceRowId: 'hernan',
     ordinal: 1,
     bookingDate: const BankCivilDate(2026, 8, 31),
-    description: 'App-traspaso A: Braulio Munoz Internet',
-    normalizedDescription: 'app traspaso a braulio munoz internet',
-    counterpartyObserved: 'Braulio Munoz Internet',
+    description: 'App-traspaso A: Hernan Ibanez Internet',
+    normalizedDescription: 'app traspaso a hernan ibanez internet',
+    counterpartyObserved: 'Hernan Ibanez Internet',
     direction: BankMovementDirection.debit,
     amountClp: 71400,
     sourcePage: 1,
@@ -1143,8 +1143,8 @@ BankReconciliationPreparedDraft _salaryDraft() {
     voucherId: 'voucher-37',
     voucherNumber: 'NOM-00037',
     periodLabel: 'Semana 35',
-    lineId: 'line-braulio',
-    employeeName: 'Braulio Muñoz',
+    lineId: 'line-hernan',
+    employeeName: 'Hernan Ibáñez',
     expectedAmountClp: 71400,
     amountClp: 71400,
     paymentMethodId: 'bank-method',
@@ -1164,7 +1164,7 @@ BankReconciliationPreparedDraft _salaryDraft() {
         suggestion: BankReconciliationSuggestion(
           kind: BankSuggestionKind.payroll,
           confidence: BankReconciliationConfidence.high,
-          title: 'Sueldo de Braulio Muñoz · Semana 35',
+          title: 'Sueldo de Hernan Ibáñez · Semana 35',
           reasons: const <String>[
             'Nómina NOM-00037 le debe \$71.400 y aún no registra el pago',
           ],
@@ -1220,7 +1220,7 @@ BankReconciliationPreparedDraft _suggestedDraft() {
   );
 }
 
-/// Carlos Sánchez's $18.000 transfer with his $7.000 sale chosen by hand.
+/// Hugo Tobar's $18.000 transfer with his $7.000 sale chosen by hand.
 BankReconciliationPreparedDraft _paidMoreDraft() {
   final sale = BankReconciliationCandidate(
     targetKind: BankReconciliationTargetKind.salesPayment,
@@ -1232,7 +1232,7 @@ BankReconciliationPreparedDraft _paidMoreDraft() {
     paymentMethodCode: 'transfer',
   );
   final proposal = BankReconciliationProposal.manual(
-    sourceRowId: 'carlos',
+    sourceRowId: 'hugo',
     movementAmountClp: 18000,
     candidates: <BankReconciliationCandidate>[sale],
   )!;
@@ -1246,12 +1246,12 @@ BankReconciliationPreparedDraft _paidMoreDraft() {
     rows: <BankReconciliationRowDraft>[
       BankReconciliationRowDraft(
         movement: BankStatementMovement(
-          sourceRowId: 'carlos',
+          sourceRowId: 'hugo',
           ordinal: 1,
           bookingDate: const BankCivilDate(2026, 7, 7),
-          description: 'Traspaso De: Carlos Aurelio Sanchez Internet Sanchez',
+          description: 'Traspaso De: Hugo Aurelio Tobar Internet Tobar',
           normalizedDescription:
-              'traspaso de carlos aurelio sanchez internet sanchez',
+              'traspaso de hugo aurelio tobar internet tobar',
           direction: BankMovementDirection.credit,
           amountClp: 18000,
           sourcePage: 1,
@@ -1401,8 +1401,8 @@ class _Harness {
               ],
               suppliers: const <BankReconciliationSupplierOption>[
                 BankReconciliationSupplierOption(
-                  supplierId: 'pedro',
-                  name: 'Pedro Madrid',
+                  supplierId: 'ulises',
+                  name: 'Ulises Toledo',
                 ),
               ],
               paymentMethods: const <BankReconciliationPaymentMethodOption>[

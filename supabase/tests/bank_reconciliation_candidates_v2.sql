@@ -54,7 +54,7 @@ insert into public.accounts (id, tenant_id, code, name, type, category, is_activ
   ('e3000000-0000-4000-8000-000000000011', 'e3000000-0000-4000-8000-000000000001',
    '6201', 'Arriendo de Locales', 'expense', 'operatingExpense', true),
   ('e3000000-0000-4000-8000-000000000012', 'e3000000-0000-4000-8000-000000000001',
-   '6101-03', 'Salario - Vicente Díaz', 'expense', 'operatingExpense', true),
+   '6101-03', 'Salario - Tomas Núñez', 'expense', 'operatingExpense', true),
   ('e3000000-0000-4000-8000-000000000013', 'e3000000-0000-4000-8000-000000000001',
    '1130', 'Cuentas por Cobrar', 'asset', 'currentAsset', true);
 
@@ -64,17 +64,17 @@ insert into public.payment_methods (id, tenant_id, code, name, account_id, is_ac
 
 insert into public.customers (id, tenant_id, name) values
   ('e3000000-0000-4000-8000-000000000030', 'e3000000-0000-4000-8000-000000000001',
-   'Carolina Bravo');
+   'Daniela Reyes');
 
 insert into public.sales_invoices (
   id, tenant_id, invoice_number, customer_id, customer_name, status, source,
   subtotal, net_amount, iva_amount, total, paid_amount, balance, tax_treatment, date
 ) values
   ('e3000000-0000-4000-8000-000000000031', 'e3000000-0000-4000-8000-000000000001',
-   'FV-788', 'e3000000-0000-4000-8000-000000000030', 'Carolina Bravo', 'paid', 'pos',
+   'FV-788', 'e3000000-0000-4000-8000-000000000030', 'Daniela Reyes', 'paid', 'pos',
    32000, 32000, 0, 32000, 32000, 0, 'no_tax', '2026-06-27 15:00:00+00'),
   ('e3000000-0000-4000-8000-000000000032', 'e3000000-0000-4000-8000-000000000001',
-   'FV-790', null, 'Marcela Landaeta', 'sent', 'pos',
+   'FV-790', null, 'Paulina Arancibia', 'sent', 'pos',
    34000, 34000, 0, 34000, 0, 34000, 'no_tax', '2026-07-06 15:00:00+00');
 
 insert into public.sales_payments (
@@ -132,7 +132,7 @@ insert into public.employees (
   salary_account_id
 ) values (
   'e3000000-0000-4000-8000-000000000050', 'e3000000-0000-4000-8000-000000000001',
-  'E-1', 'Vicente', 'Díaz', 'Mecánico', 'active',
+  'E-1', 'Tomas', 'Núñez', 'Mecánico', 'active',
   'e3000000-0000-4000-8000-000000000012'
 );
 
@@ -140,7 +140,7 @@ insert into public.payroll_beneficiary_aliases (
   tenant_id, employee_id, alias, normalized_alias, created_by
 ) values (
   'e3000000-0000-4000-8000-000000000001', 'e3000000-0000-4000-8000-000000000050',
-  'Vicente Diaz Frias', 'vicente diaz frias',
+  'Tomas Nunez Lagos', 'tomas nunez lagos',
   'e3000000-0000-4000-8000-000000000002'
 );
 
@@ -157,7 +157,7 @@ insert into public.expenses (
 ) values (
   'e3000000-0000-4000-8000-000000000053', 'e3000000-0000-4000-8000-000000000001',
   'GTO-00157', '2026-07-12 12:00:00+00', 129500, 'NOM-00030',
-  'Pago de salario: Vicente Díaz'
+  'Pago de salario: Tomas Núñez'
 );
 
 insert into public.payroll_voucher_lines (
@@ -166,10 +166,10 @@ insert into public.payroll_voucher_lines (
 ) values
   ('e3000000-0000-4000-8000-000000000054', 'e3000000-0000-4000-8000-000000000001',
    'e3000000-0000-4000-8000-000000000051', 'e3000000-0000-4000-8000-000000000050',
-   'Vicente Díaz', 129500, true, 'e3000000-0000-4000-8000-000000000053'),
+   'Tomas Núñez', 129500, true, 'e3000000-0000-4000-8000-000000000053'),
   ('e3000000-0000-4000-8000-000000000055', 'e3000000-0000-4000-8000-000000000001',
    'e3000000-0000-4000-8000-000000000052', 'e3000000-0000-4000-8000-000000000050',
-   'Vicente Díaz', 109900, true, null);
+   'Tomas Núñez', 109900, true, null);
 
 insert into public.expense_payments (
   id, tenant_id, expense_id, payment_method_id, amount, payment_date
@@ -195,7 +195,7 @@ insert into public.payroll_statement_rows (
 ) values (
   'e3000000-0000-4000-8000-000000000058', 'e3000000-0000-4000-8000-000000000001',
   'e3000000-0000-4000-8000-000000000057', 1, '2026-07-14', 'debit', 135000,
-  'Vicente Diaz Internet', repeat('d', 64), repeat('e', 64)
+  'Tomas Nunez Internet', repeat('d', 64), repeat('e', 64)
 );
 insert into public.payroll_payment_statement_allocations (
   tenant_id, workspace_id, workspace_leg_id, import_id, statement_row_id,
@@ -214,7 +214,7 @@ insert into public.expenses (
   notes, payment_method_id
 ) values (
   'e3000000-0000-4000-8000-000000000060', 'e3000000-0000-4000-8000-000000000001',
-  'GTO-00139', '2026-07-22 12:00:00+00', 499467, 'Darinka Lagomarsino',
+  'GTO-00139', '2026-07-22 12:00:00+00', 499467, 'Javiera Montecinos',
   'Gasto Arriendo', 'e3000000-0000-4000-8000-000000000020'
 );
 insert into public.expense_lines (
@@ -292,8 +292,8 @@ select is(
   ),
   jsonb_build_object(
     'kind', 'employee',
-    'names', '["Vicente Diaz Frias", "Vicente Díaz"]'::jsonb,
-    'evidence', '[{"date": "2026-07-14", "amount": 135000.00, "beneficiary": "Vicente Diaz Internet"}]'::jsonb
+    'names', '["Tomas Nunez Lagos", "Tomas Núñez"]'::jsonb,
+    'evidence', '[{"date": "2026-07-14", "amount": 135000.00, "beneficiary": "Tomas Nunez Internet"}]'::jsonb
   ),
   'a salary payment names the employee and keeps the bank row Nómina tied to it'
 );
@@ -310,7 +310,7 @@ select is(
   jsonb_build_object(
     'voucher', 'NOM-00037',
     'amount', 109900,
-    'names', '["Vicente Diaz Frias", "Vicente Díaz"]'::jsonb
+    'names', '["Tomas Nunez Lagos", "Tomas Núñez"]'::jsonb
   ),
   'only the unpaid payroll line is offered as an expected payment'
 );
@@ -329,7 +329,7 @@ select is(
     select party->'usual'->0->>'account_id'
       from catalog_v2, jsonb_array_elements(payload->'parties') party
      where party->>'kind' = 'payee'
-       and party->>'display_name' = 'Darinka Lagomarsino'
+       and party->>'display_name' = 'Javiera Montecinos'
   ),
   'e3000000-0000-4000-8000-000000000011',
   'a recurring payee keeps the expense account it was booked to'
