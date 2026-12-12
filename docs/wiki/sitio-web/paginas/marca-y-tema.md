@@ -2,9 +2,9 @@
 titulo: Marca, tema y aspecto
 resumen: de dónde salen los colores, fuentes y logo del sitio, quién decide el aspecto y qué le gusta y qué no al dueño
 fuentes: [repositorio, referentes, instagram-y-meta]
-archivos: [lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, CLAUDE.md]
+archivos: [scripts/dev/gpt_cut_out.mjs, scripts/dev/cut_out_product.swift, lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, CLAUDE.md]
 tablas: [website_settings, tenants]
-revisado: 2026-11-29
+revisado: 2026-12-11
 ---
 
 # Marca, tema y aspecto
@@ -471,6 +471,9 @@ regla: un «me gusta» aprueba esa pieza, no una plantilla.
     blanco entre los rayos y en el cassette, manchas blancas en los calados:
     esas dos siguen enteras con `multiply` dentro de un paño claro. Una foto
     en `multiply` sobre fondo oscuro mancha con su sombra de estudio.
+    **Corregido el 2026-12-11:** sobre un fondo oscuro el recorte lo hace
+    GPT, también el de un producto (ver «La serie de historias «En stock»»,
+    abajo). Lo de Vision queda para un fondo claro o una prueba rápida.
   - **Fotos de fondo como capas, generadas o de internet (2026-11-27).**
     Corrige «sólo fotos reales» de arriba, que queda para el producto. El
     dueño, sobre la versión con lenguaje de MTB: «no está tan mal. Intenta
@@ -722,7 +725,13 @@ Lo que costó tiempo:
   `output_format=png` devolvió la torre, la cruz, las banderas y los árboles
   limpios y sin los cables, en 32 s y por unos US$0,06. Devuelve la foto
   redibujada, no sus pixeles: sirve para un fondo oscuro, no para mostrar un
-  producto.
+  producto. **Corregido el 2026-12-11:** con la foto limpia del catálogo y un
+  pedido que nombra cada letra impresa, el sillín y el manubrio salieron con
+  sus letras y logos intactos, y el dueño pide así todo recorte sobre fondo
+  oscuro. Igual se compara con la foto del catálogo al 100 %. **Y desde la
+  tarde del mismo día** el producto ya no queda redibujado: la herramienta le
+  devuelve los píxeles de la foto y de GPT deja sólo el borde (ver «GPT
+  redibuja; la herramienta le devuelve la foto», en la serie «En stock»).
 - **Pedirle un tamaño a medida colgó el pedido:** 1440×1920 no respondió en
   9 minutos, y no se sabe si se cobró. La foto se recortó a 2:3 y se pidió
   1024×1536, uno de los tamaños normales.
@@ -916,6 +925,108 @@ el editor sin publicar:
 
 Sirve para una historia sin enlace. Con enlace, va por el teléfono.
 
+### La serie de historias «En stock» (2026-12-11)
+
+El dueño pidió historias «que sigan una línea parecida» a las de Sherpa Life:
+«solo toma las ideas generales, obviamente no hagas lo mismo»
+`[Dueño 2026-12-11]`. Busca una serie que se reconozca de una historia a la
+siguiente, no piezas sueltas. Qué hace Sherpa y qué se tomó está en
+[referentes](../fuentes/referentes.md#historias-de-producto-en-serie-2026-12-11).
+El tablero «Instagram: serie En stock» del
+[lienzo](https://claude.ai/artifact/Pw8w5mWFtp3wLbgJzR3KKa) (versión 110) arma
+tres historias de 1080 × 1920 con una misma plantilla. Sin veredicto sobre
+la serie al cierre del día; sí sobre los recortes (abajo).
+
+- **Lo fijo.** Arriba, el nombre de la serie, «EN STOCK», en Oswald inclinado
+  8°, con el logo a la derecha. Al centro, el producto real grande. Abajo, la
+  marca en mayúsculas espaciadas, el nombre en dos líneas y la placa del
+  precio. Las medidas y lugares no cambian de una a otra.
+- **La placa del precio es el único bloque de color fuerte, y es el botón.**
+  En el teléfono va como sticker de foto encima del sticker de enlace a la
+  ficha, como en «El enlace de una historia no va suelto», arriba.
+- **Las capas, con el lenguaje del carrusel aprobado:**
+  - el fondo, con el oscuro o el claro de la pieza;
+  - la marca en letra gigante detrás del producto (la idea de Fox);
+  - un corte en diagonal con franja de carrera bajo el producto;
+  - curvas de nivel propias, un campo por pieza;
+  - grano.
+- **Lo que cambia es la foto y el color, sacado de cada producto:**
+  - el cassette Shimano, en niebla con el azul de Shimano, como el rojo
+    SRAM del XS-1270;
+  - el sillín Revival, en musgo con el lima de su propio estampado;
+  - el manubrio de carbono Toseek, en petróleo con hueso.
+- **Los productos:** visibles en la tienda, con stock propio y foto de
+  1000 px o más. Se listan con `get_public_products(<tenant>, null, null,
+  null, null, 'product', true, null, 2000, 0)`, que deja fuera lo a pedido.
+  `catalog_web_items_v1` responde `catalog_tenant_forbidden` desde
+  `scripts/db/query.sh`, porque pide un lector con sesión.
+- **La foto es el límite** `[Prod 2026-12-11]`. De 264 productos con stock,
+  55 tienen foto de 1000 px o más por el lado largo, y de esos unos 15 sirven
+  para una historia. El resto de las fotos son capturas de 200 a 600 px, que
+  en grande se ven borrosas. Para que la serie dure hacen falta fotos mejores
+  de lo que se vende.
+- **Sobre fondo oscuro, el producto lo recorta GPT** `[Dueño 2026-12-11]`.
+  La primera versión llevaba el sillín y el manubrio recortados con Vision
+  (`scripts/dev/cut_out_product.swift`). El dueño: «tu eres una mierda
+  recortando imágenes, te dije que para eso usaras el API de GPT, por lo menos
+  cuando uses fondos más oscuros; si son fondos más claros, está bien que lo
+  hagas tú». La causa (lectura mía): el borde de Vision guarda un filo claro
+  del fondo blanco de estudio, que no se ve sobre un claro y sí sobre un
+  oscuro. Rehechos con `images/edits` (`background=transparent`), nombrando
+  en el pedido cada letra impresa: salieron con sus letras, logos y marcas de
+  los rieles intactos, sin filo, y el fondo se ve por el canal del sillín.
+  Unos 30 s y US$0,065 cada uno. Respuesta: «muchísimo mejor». Desde ese día
+  lo hace `scripts/dev/gpt_cut_out.mjs` (lee la llave del llavero, sube el alfa
+  de 252–253 a 255 y recorta el margen); el cassette, sobre claro, sigue entero
+  con `multiply`.
+- **Segunda vuelta, con lo que eligió el dueño** `[Dueño 2026-12-11]`: «de
+  los productos que nosotros tenemos en stock… utilices el Shimano MT200, y
+  ese nomás por el momento… que utilices las T-Wake» (las tee Wake: «tee» es
+  la potencia), y «el resto van a ser productos traídos por la API» de MKR,
+  «muy buscados en general por riders»; para Navidad, las bicicletas para
+  niños. Quedaron tres tableros (versión 114): «En stock» con el MT200 y la
+  tee Wake morada (con sus colores en stock), «Lo más buscado» con la
+  rodillera Leatt 3DF 5.0 y el medidor Topeak SmartGauge D2, y «Navidad» con
+  las tres Royal Baby que MKR tiene (Freestyle 7, Stargirl y Crown MTB JR),
+  con la edad gigante detrás como en el slide de niños.
+  - Lo que se vende a pedido no se llama «En stock»: la serie es otra («Lo más
+    buscado») y bajo el nombre va «Despacho en 3 a 5 días hábiles», la frase
+    de la tienda, nunca «a pedido».
+  - «Muy buscados» salió de lo que más vende Tienda Ride ese día, no de
+    Trends ([referentes](../fuentes/referentes.md#lo-más-vendido-en-tienda-ride-2026-12-11)).
+  - El logo bajó junto a la placa del precio: arriba Instagram ya muestra la
+    cuenta, y «LO MÁS BUSCADO» chocaba con el logo.
+  - Las fotos de MKR vienen mejores en su lista (`supplier_catalog_feed_items.photo_urls`)
+    que en la ficha: 1.500 px contra 368 del medidor Topeak. Su servidor
+    rechaza la descarga sin un `User-Agent` de navegador.
+- **Un producto que se ve raro va con la foto oficial de la marca**
+  `[Dueño 2026-12-11]`: «el freno shimano se ve rarísimo weon, busca alguna
+  foto en internet de ese freno, alguna oficial y recortalo con gpt api». La
+  foto del catálogo mostraba el freno armado, con la manguera enrollada, los
+  tornillos sueltos y el caliper chico a un lado. Se usaron las fotos de
+  estudio de las páginas de producto de Shimano (palanca BL-MT200 de 3360 px y
+  caliper BR-MT200 de 2694 px), cortadas a las proporciones de la API (3:2 y
+  1:1) y recortadas con GPT, unos US$0,06 cada una. En la historia van las
+  dos piezas: el caliper arriba, con su manguera saliendo por el borde, y la
+  palanca grande abajo, pisando la franja (versión 116).
+- **GPT redibuja; la herramienta le devuelve la foto** (2026-12-11). La
+  palanca volvió con el «SHIMANO» en relieve del capuchón convertido en
+  «SHIMANG» y el cuerpo mate moteado; el contorno, en cambio, venía limpio.
+  Desde entonces `gpt_cut_out.mjs` busca el corrimiento y la escala con que
+  la foto calza sobre lo redibujado (±6 px, ±1,5 %) y, a más de 2 px del
+  borde del recorte y del producto de la foto, pone los píxeles de la foto,
+  con 3 px de transición: de GPT queda sólo el borde, sin filo. En las dos
+  piezas calzó sin corrimiento (la diferencia varía 11 y 14 de 255), y un
+  par equivocado se rechaza solo (101). La foto se manda rellena de blanco
+  a las proporciones de la API, para que los dos marcos coincidan, y
+  `--restore` lo aplica a un recorte hecho antes sin pagar otro.
+- **Cómo se arma:** con el mismo marcado, un guion arma el tablero y cada
+  historia suelta en tres formas: completa, sin la placa (la que se sube) y
+  la placa sola, transparente (el sticker de foto). Las curvas de nivel salen
+  de otro guion sin numpy: colinas gaussianas, marching squares,
+  Douglas-Peucker y Chaikin, a unos 20–27 KB por pieza. Los dos viven en
+  `build/instagram-historias-2026-12/herramientas/`, que git ignora.
+
 ## Trampas
 
 - Un color o una fuente escrita en el código del sitio: rompe el multi-empresa y
@@ -972,6 +1083,11 @@ Sirve para una historia sin enlace. Con enlace, va por el teléfono.
   `website_font_registry.dart`.
 - Claves: `theme_*`, `header_*`, `logo_url` en `website_settings`;
   `tenants.logo_url`.
+- Recortes de producto para una pieza de Instagram o del carrusel: sobre un
+  fondo oscuro, `scripts/dev/gpt_cut_out.mjs` (API de imágenes de OpenAI:
+  el borde es de GPT y adentro van los píxeles de la foto);
+  sobre uno claro, la foto entera con `multiply` o
+  `scripts/dev/cut_out_product.swift` (Vision).
 - Íconos: `web/favicon.png` (16 px) y `web/icons/Icon-192.png` (el «VB» con la
   llave), que Hosting sirve en la raíz. `web/index.html` los declara para la
   tienda Flutter y, desde el 2026-10-24, `sitePage` (`site_layout.dart`,

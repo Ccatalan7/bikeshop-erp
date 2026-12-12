@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "gpt-cut-out-tool",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/gpt_cut_out.mjs",
+      "sha256": "4e274240653a60590d83cca13d65565b1ec89def2bc30b262ce11d5066464bb2"
+    },
+    {
+      "path": "scripts/dev/gpt_cut_out.test.mjs",
+      "sha256": "619dd194ba22b5deb29147979ba337fda6e9a123b7914f7b6d3441769ba36f70"
+    },
+    {
+      "path": "scripts/dev/cut_out_product.swift",
+      "sha256": "f35f6eb6f4b942347773ee9fdc135484e7c21be842c8bda2e4b69952b93c1271"
+    }
+  ]
+}

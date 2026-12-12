@@ -7,6 +7,11 @@
 // Clean catalog photos cut well; an infographic keeps its arrows and labels,
 // and a product inside a plastic bag keeps the bag. Look at every result before
 // using it. The first run compiles for ~10 s; pass all photos in one call.
+//
+// Not for a DARK ground: the edge keeps a pale rim of the white studio
+// background, and the owner rejected two such cut-outs on 2026-12-11 («si son
+// fondos más oscuros, hazlo con gpt»). There, use scripts/dev/gpt_cut_out.mjs.
+// On a light ground the photo usually goes whole with mix-blend-mode: multiply.
 import CoreImage
 import Foundation
 import Vision
