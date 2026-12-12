@@ -260,7 +260,10 @@ Lo que funcionó, sin tocar la sesión ni el repo:
   cuadrados.
 
 No es la app real y se dice así. La captura en la sesión queda pendiente
-hasta que el checkout compartido esté limpio.
+hasta que el checkout compartido esté limpio. Esa misma noche, cuando la sesión
+que guiaba commiteó lo suyo, la rama se juntó al `main` local con `git merge
+--no-ff <rama>` (sin empujar) y un `restart` de 6 s mostró la pestaña con los
+datos vivos: sin copiar archivos ni devolverlos después.
 
 ### Tras un `restart`, el primer `shot` puede ser el frame de antes (2026-10-02)
 
