@@ -16,7 +16,7 @@
   "evidence": [
     {
       "path": "scripts/cloud/check_capabilities.sh",
-      "sha256": "cec1b496d8ae98a0bd2bbe0f795f54d7432f6ef221c49aa6de0a89405817a748"
+      "sha256": "52127be5b8adb50195633ddb63cef6b73d00ff950f76b5e2cdc9d3734cb2ce5e"
     },
     {
       "path": "scripts/dev/capture_widget.sh",

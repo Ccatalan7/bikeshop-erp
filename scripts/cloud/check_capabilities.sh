@@ -106,12 +106,25 @@ if [[ "$(git -C "$root" branch --show-current)" != main ]]; then
     worktree=""
   fi
 fi
-if out="$(cd "$prep_dir" && ${limit:+$limit 120} node scripts/releases/release_version.mjs --prepare --macos 2>&1)" &&
+# Un `gh` intermediario anota qué subcomando pide GraphQL, que GitHub no deja
+# usar desde la nube: así un fallo dice cuál reemplazar por `gh api`.
+shim="$(mktemp -d "${TMPDIR:-/tmp}/capabilities-gh.XXXXXX")"
+real_gh="$(command -v gh || true)"
+if [[ -n "$real_gh" ]]; then
+  cat >"$shim/gh" <<SHIM
+#!/usr/bin/env bash
+GH_DEBUG=api "$real_gh" "\$@" 2> >(grep -q 'Request to https://api.github.com/graphql' && echo "gh \$(echo "\$*" | cut -c1-60)" >>"$shim/graphql.log"; cat >/dev/null)
+SHIM
+  chmod +x "$shim/gh"
+fi
+if out="$(cd "$prep_dir" && PATH="$shim:$PATH" ${limit:+$limit 120} node scripts/releases/release_version.mjs --prepare --macos 2>&1)" &&
   grep -q 'notes_base' <<<"$out"; then
   line "Versión: preparar (lectura)" OK "$(grep -o '"notes_base":"[0-9a-f]\{8\}' <<<"$out" | head -1) en main"
 else
   line "Versión: preparar (lectura)" NO "$(tail -1 <<<"$out" | cut -c1-120)"
+  [[ -s "$shim/graphql.log" ]] && line "  pide GraphQL" NO "$(sort -u "$shim/graphql.log" | tr '\n' ';')"
 fi
+rm -rf "$shim"
 [[ -z "$worktree" ]] || git -C "$root" worktree remove --force "$worktree" >/dev/null 2>&1 || true
 
 # El CLI de Supabase en la nube: se baja de GitHub y habla con la API por
