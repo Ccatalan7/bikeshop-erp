@@ -1084,6 +1084,34 @@ class BikeshopService extends ChangeNotifier {
     _refreshJobOnNotice(jobId);
   }
 
+  /// Registrar o deshacer una aprobación abre o cierra en la base la puerta
+  /// de facturar el presupuesto (`mechanic_job_approval_open_gate_internal`):
+  /// el estado del trabajo cambia sin pasar por este servicio. Se relee por
+  /// la misma lectura que pide el aviso de la base y se devuelve como quedó,
+  /// para que la pantalla que registró el sí lo muestre al tiro.
+  ///
+  /// **Por qué (2026-12-12).** Tras «Aprobado · En persona» en PG-00752 la
+  /// etiqueta «Presupuesto» siguió como pendiente, y «Facturar presupuesto»
+  /// no aparecía: el aviso de la base llegó dentro de los 3 s en que la tabla
+  /// ignora avisos por su propia operación, y la carga que siguió leyó la
+  /// copia de hasta 5 minutos.
+  Future<MechanicJob?> rereadJobAfterApproval(String jobId) async {
+    final id = jobId.trim();
+    if (id.isEmpty) return null;
+    if (_cachedJobs != null) {
+      try {
+        await _jobRefreshes.request(id);
+        final cached = _cachedJobById(id);
+        if (cached != null) return cached;
+      } catch (_) {
+        // La lectura directa de abajo dice cómo quedó.
+      }
+    } else {
+      _jobsChangedDuringLoad.note(id);
+    }
+    return getJobById(id);
+  }
+
   Future<void> _rereadJobBikesAfterWrite(
     String jobId,
     AuthorityCacheLease lease,

@@ -239,9 +239,73 @@ void main() {
     final reread = body(
       service,
       'void _rereadJobAfterCommand(String? jobId) {',
-      'Future<void> _rereadJobBikesAfterWrite(',
+      'Future<MechanicJob?> rereadJobAfterApproval(',
     );
     expect(reread, contains('_jobsChangedDuringLoad.note(jobId);'));
     expect(reread, contains('_refreshJobOnNotice(jobId);'));
+  });
+
+  test('registrar o deshacer un sí relee su trabajo y lo muestra al tiro', () {
+    // 2026-12-12, PG-00752: tras «Aprobado · En persona» la etiqueta
+    // «Presupuesto» siguió pendiente y «Facturar presupuesto» no apareció. El
+    // aviso de la base llegó en los 3 s en que la tabla ignora avisos por su
+    // propia operación, y la carga que siguió leyó la copia de 5 minutos.
+    final form = File(
+      'lib/modules/bikeshop/pages/mechanic_job_form_page.dart',
+    ).readAsStringSync();
+
+    final reread = body(
+      service,
+      'Future<MechanicJob?> rereadJobAfterApproval(',
+      'Future<void> _rereadJobBikesAfterWrite(',
+    );
+    expect(reread, contains('await _jobRefreshes.request(id);'));
+    expect(reread, contains('_jobsChangedDuringLoad.note(id);'));
+    expect(reread, contains('return getJobById(id);'));
+    expect(reread, isNot(contains('invalidateJobsCache();')));
+
+    final register = body(
+      page,
+      'Future<void> _registerApproval(',
+      'Future<MechanicJob?> _rereadJobAfterApproval(',
+    );
+    final undo = body(
+      page,
+      'Future<void> _undoApproval(',
+      '/// «Enviar presupuesto»',
+    );
+    for (final method in [register, undo]) {
+      expect(method, contains('await _rereadJobAfterApproval('));
+      expect(method, contains('_putRereadJob(jobId, reread)'));
+    }
+    final put = body(
+      page,
+      'void _putRereadJob(String jobId, MechanicJob? reread) {',
+      'Future<void> _undoApproval(',
+    );
+    expect(put, contains('_jobs[index] = reread;'));
+    expect(put, contains('_selectedJob = reread;'));
+
+    final formRegister = body(
+      form,
+      'Future<void> _registerJobApproval(',
+      'Future<void> _rereadAfterJobApproval(',
+    );
+    final formUndo = body(
+      form,
+      'Future<void> _undoJobApproval(',
+      'Future<void> _sendJobQuoteFromForm(',
+    );
+    for (final method in [formRegister, formUndo]) {
+      expect(method, contains('_inlineDraftHasUnsavedChanges'));
+      expect(method, contains('await _rereadAfterJobApproval('));
+    }
+    final formReread = body(
+      form,
+      'Future<void> _rereadAfterJobApproval(',
+      'Future<void> _undoJobApproval(',
+    );
+    expect(formReread, contains('bikeshopService.rereadJobAfterApproval('));
+    expect(formReread, contains('_reloadAfterChatReview()'));
   });
 }

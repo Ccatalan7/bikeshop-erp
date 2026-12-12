@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "job-approval-refreshes-the-row",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Presupuestos: aprobar y facturar al tiro",
+  "summary": "Registrar o deshacer una aprobación actualiza el presupuesto en la lista y en el trabajo de inmediato, y un presupuesto que cambió después del sí ya se factura.",
+  "items": [
+    "Al registrar una aprobación (en persona, por teléfono, WhatsApp o autorización del taller), la etiqueta «Presupuesto» queda aprobada y «Facturar presupuesto» aparece de inmediato, sin esperar a que la lista se recargue.",
+    "Lo mismo al deshacer una aprobación: el presupuesto vuelve a pendiente en la lista y en el trabajo cuando ya no queda ningún sí vigente.",
+    "Un presupuesto aprobado que cambió después del sí, por ejemplo con un adicional aprobado aparte, se factura con «Facturar presupuesto»; antes había que deshacer y volver a aprobar.",
+    "Deshacer una aprobación desde el trabajo pide guardar o descartar antes lo que no se ha guardado, igual que al registrarla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "a32581caf738acf366aa04ed953077eb46af55dcebc458d30856b39f1a27dbb9"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "3a7336eab2f4c5670ecf24b106d55f5b1065c9daac137fe163ebd80737e1b207"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "f851e34cbeb5d500e9b9dead80d08597218dbbc83ca51dba5a8dcd76717d48de"
+    }
+  ]
+}

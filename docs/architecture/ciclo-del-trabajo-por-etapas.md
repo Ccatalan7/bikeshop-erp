@@ -114,7 +114,9 @@ Pasa si la vista cuenta lo mismo que el registro, cambio por cambio.
   El evento `approved` del historial lo escribe sólo el comando.
 - **B1.3 Aprobar deja de congelar.** Los guardias de líneas y bicis dejan de
   mirar `quotation_status = approved`. Queda el candado de la factura
-  confirmada. Sin «Reabrir y agregar».
+  confirmada. Sin «Reabrir y agregar». «Facturar presupuesto» de un servicio
+  quedó fuera hasta el 2026-12-12 (`20261212183000`): rechazaba lo cambiado
+  después del sí.
 - **B1.4 En la app:**
   - la tarjeta «Aprobación» del formulario;
   - el bloque «Sin aprobación · Registrar aprobación ▾» del menú de estado,

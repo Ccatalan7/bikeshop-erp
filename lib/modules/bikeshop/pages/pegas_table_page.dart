@@ -12112,9 +12112,13 @@ class _PegasTablePageState extends State<PegasTablePage>
         channel: channel,
         operationKey: const Uuid().v4(),
       );
+      // El sí deja el presupuesto aprobado en la base: la fila se relee de
+      // ahí, sin esperar el aviso que esta tabla ignora en su propia operación.
+      final reread = await _rereadJobAfterApproval(jobId);
       if (!mounted) return;
       setState(() {
         _approvalsByJob = {..._approvalsByJob, jobId: approval};
+        _putRereadJob(jobId, reread);
       });
       _showReplacingQuotationSnackBar(
         SnackBar(
@@ -12136,6 +12140,26 @@ class _PegasTablePageState extends State<PegasTablePage>
     }
   }
 
+  /// El trabajo como quedó en la base después de registrar o deshacer un sí
+  /// (`BikeshopService.rereadJobAfterApproval`). Nulo si no se pudo leer: la
+  /// carga de siempre lo trae después.
+  Future<MechanicJob?> _rereadJobAfterApproval(String jobId) async {
+    try {
+      return await _bikeshopService.rereadJobAfterApproval(jobId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pone en la tabla la fila releída. Se llama dentro de `setState`.
+  void _putRereadJob(String jobId, MechanicJob? reread) {
+    if (reread == null) return;
+    final index = _jobs.indexWhere((candidate) => candidate.id == jobId);
+    if (index != -1) _jobs[index] = reread;
+    if (_selectedJob?.id == jobId) _selectedJob = reread;
+    _applyFiltersAndSort();
+  }
+
   Future<void> _undoApproval(MechanicJob job, JobApproval approval) async {
     final reason = await showJobApprovalUndoDialog(
       context,
@@ -12150,7 +12174,14 @@ class _PegasTablePageState extends State<PegasTablePage>
         reason: reason.isEmpty ? null : reason,
       );
       await _refreshJobApprovals();
+      // Deshacer el último sí vigente devuelve el presupuesto a pendiente.
+      final jobId = job.id;
+      final reread =
+          jobId == null ? null : await _rereadJobAfterApproval(jobId);
       if (!mounted) return;
+      if (jobId != null && reread != null) {
+        setState(() => _putRereadJob(jobId, reread));
+      }
       _showReplacingQuotationSnackBar(
         SnackBar(
           content: Text('${job.jobNumber ?? 'Trabajo'} · Aprobación deshecha'),

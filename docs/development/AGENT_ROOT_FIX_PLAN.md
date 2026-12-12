@@ -1491,7 +1491,53 @@ comprobación posterior a publicar (`publish_android_workflow.mjs`) también
 baja el archivo, y por eso el entorno de la nube necesita los dominios de
 artifacts de GitHub. Sin apuro; en una ronda propia.
 
+**R-76 · Una ficha que ya tenía unidades no se vuelve juego, y sus unidades
+quedan varadas (2026-12-12).** El interruptor «Es un Juego/Set» se apaga en
+una ficha existente y dice «Crea un juego nuevo»; `save_product_set_aggregate`
+rechaza una ficha con stock. Nadie mueve ese stock a las piezas. El coworker
+lo hizo como decía la pantalla con el TX50: creó el juego 23325 con sus dos
+piezas a las 13:09 y, para liberar el código, dejó la ficha vieja inactiva,
+con código «0» y sus 4 unidades ($35.960 a costo, factura 53976). Medido ese
+día: el juego vende 0. Raíz: convertir en juego es un traspaso de
+existencias que no tiene comando, el mismo hueco que tenía «Unir» antes de
+`product_merge_transfer`. Arreglo propuesto en el lienzo «Convertir un
+producto en juego»: dos caminos desde la sección del juego de la ficha,
+«Armar el juego en esta ficha» (la ficha pasa a ser el juego, las piezas
+reciben las unidades a costo, sin asiento) y «Unir a un juego que ya existe»
+(traspaso a las piezas y la ficha se une al juego, como «Unir»). Su primer
+uso deja sano el TX50. Espera la palabra del dueño sobre el lienzo.
+
+**R-77 · La ficha que queda de una unión no muestra sus otros proveedores
+(2026-12-12).** «Unir» guarda los SKU y códigos de las fichas unidas en
+`products.alternate_codes`, un arreglo de texto sin proveedor: sirve para
+buscar y escanear, pero la ficha no lo muestra ni dice de quién es cada
+código. Medido: las 7 fichas Shimano que quedaron de una unión tienen entre 1
+y 3 códigos así (el cassette CS-HG200-7: Andes Industrial S61433 principal;
+23309 de Comercial Ciclo y NNV33 de Betta Bikes sólo como texto). El dueño
+esperaba ver en la ficha todos sus proveedores con el código de cada uno.
+Arreglo: guardar el código con su proveedor (una fila por proveedor y código,
+sembrada desde las fichas unidas y las compras) y mostrarlo en la ficha. Es
+visible: va primero a un lienzo.
+
 ### Cerrado
+
+- 2026-12-12 · «Facturar presupuesto» rechazaba un presupuesto de servicio
+  que cambió después del sí. B1.3 (`20261207100000`) soltó facturar como
+  venta, pero el disparador `enrich_mechanic_job_mode_event_snapshot` seguía
+  comparando el contenido con la foto del último sí. PG-00745 ($67.000
+  aprobado por WhatsApp más $6.000 aprobados aparte) fue rechazado cuatro
+  veces entre las 13:21 y las 13:42, y para facturarlo el coworker deshizo
+  las tres aprobaciones, la del cliente incluida. → `20261212183000`: pasa y
+  el evento anota `changed_after_approval`. Prueba
+  `mechanic_job_conversion_after_approval_change.sql` (falla con el mensaje
+  de ese día sin la migración, 9/9 con ella).
+- 2026-12-12 · Registrar o deshacer un sí no refrescaba la fila. La tabla
+  ignora avisos de la base 3 s después de su propia operación, el aviso del
+  presupuesto aprobado caía ahí, y la carga que seguía leía la copia de 5
+  minutos. PG-00752 quedó con «Presupuesto» pendiente y sin «Facturar
+  presupuesto». → `BikeshopService.rereadJobAfterApproval`, que la tabla y
+  el formulario esperan después del comando. Prueba en
+  `workshop_board_reads_contract_test.dart`.
 
 - 2026-12-11 · R-71, la 1.0.95 salió sin las copias livianas de las fotos: la
   tarea `card_thumbnails` caía al partir con 403. Raíz: lee

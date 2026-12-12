@@ -5015,7 +5015,11 @@ devuelve a `pending`.
   aprobación guarda su foto y `mechanic_job_approval_states_v1` muestra la
   diferencia. Facturar como venta ya no rechaza un presupuesto que cambió
   después de aprobarse: pasa, y el evento lo anota
-  (`changed_after_approval`). `mechanic_job_approval_open_gate_internal` y
+  (`changed_after_approval`). Facturarlo como servicio («Facturar
+  presupuesto», evento `converted_to_billable`) seguía rechazándolo en el
+  disparador `enrich_mechanic_job_mode_event_snapshot` hasta
+  20261212183000: desde ahí pasa igual, con la foto del último sí, su hash y
+  `changed_after_approval` en el evento. `mechanic_job_approval_open_gate_internal` y
   `mechanic_job_approval_close_gate_internal` llevan `quotation_status` con el
   hecho; un presupuesto sin líneas no se aprueba, pero el sí queda anotado.
   Un adicional aceptado por escrito (`lines_added`) es un cambio sólo si ya
@@ -5024,6 +5028,10 @@ devuelve a `pending`.
   vigentes del taller en una sola consulta y registra y deshace por los
   comandos `_v1`; `JobApprovalBlock` las muestra arriba del menú de estado y en
   la sección «Presupuesto» del formulario, y la tabla las pone bajo el estado.
+  Registrar o deshacer un sí cambia `quotation_status` en la base, así que la
+  tabla y el formulario releen ese trabajo después del comando
+  (`BikeshopService.rereadJobAfterApproval`, 2026-12-12): el aviso de la base
+  caía en la ventana en que la tabla ignora los suyos.
   `MechanicJob.hasFinalProposalDecision` dejó de contar lo aprobado: sólo un
   presupuesto rechazado o vencido es de sólo lectura.
 - **Autor del historial.** `mechanic_job_timeline.created_by` apuntaba a

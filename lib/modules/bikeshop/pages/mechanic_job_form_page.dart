@@ -19517,6 +19517,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       );
       return;
     }
+    final bikeshopService = context.read<BikeshopService>();
     setState(() => _jobApprovalBusy = true);
     try {
       final approval = await _jobApprovalService.register(
@@ -19527,6 +19528,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       if (!mounted) return;
       setState(() => _jobApproval = approval);
       unawaited(_loadJobLineApprovals(jobId));
+      // El sí deja el presupuesto aprobado en la base: la lista y este
+      // formulario lo leen de ahí («Facturar presupuesto» depende de eso).
+      await _rereadAfterJobApproval(bikeshopService, jobId);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${job.jobNumber ?? 'Trabajo'} · ${approval.headline}'),
@@ -19546,15 +19551,43 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
   }
 
+  /// Relee el trabajo después de registrar o deshacer un sí y vuelve a leer el
+  /// formulario, que no tiene nada sin guardar: los dos caminos lo exigen.
+  Future<void> _rereadAfterJobApproval(
+    BikeshopService bikeshopService,
+    String jobId,
+  ) async {
+    try {
+      await bikeshopService.rereadJobAfterApproval(jobId);
+    } catch (_) {
+      // El formulario se vuelve a leer igual.
+    }
+    if (!mounted) return;
+    unawaited(_reloadAfterChatReview());
+  }
+
   Future<void> _undoJobApproval(JobApproval approval) async {
     final job = _existingJob;
     if (job == null || _jobApprovalBusy) return;
+    // Como al registrar: deshacer cambia el estado del presupuesto y el
+    // formulario se vuelve a leer, así que no puede tener nada sin guardar.
+    if (_inlineDraftHasUnsavedChanges) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Guarda o descarta primero lo que cambiaste en este trabajo.',
+          ),
+        ),
+      );
+      return;
+    }
     final reason = await showJobApprovalUndoDialog(
       context,
       jobNumber: job.jobNumber ?? 'Trabajo',
       approval: approval,
     );
     if (reason == null || !mounted) return;
+    final bikeshopService = context.read<BikeshopService>();
     setState(() => _jobApprovalBusy = true);
     try {
       await _jobApprovalService.undo(
@@ -19564,6 +19597,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       if (!mounted) return;
       await _loadJobApproval(job.id);
       if (!mounted) return;
+      final jobId = job.id;
+      if (jobId != null) {
+        await _rereadAfterJobApproval(bikeshopService, jobId);
+        if (!mounted) return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${job.jobNumber ?? 'Trabajo'} · Aprobación deshecha'),
