@@ -28,7 +28,7 @@ void main() {
       id: 'inv-1',
       tenantId: 't',
       invoiceNumber: 'FV-00843',
-      customerName: 'Gabriel Sanabria',
+      customerName: 'Lautaro Cabezas',
       date: DateTime(2026, 7, 9),
       status: InvoiceStatus.paid,
       subtotal: 31092,
@@ -63,7 +63,7 @@ void main() {
     expect(find.textContaining('7'), findsWidgets);
     expect(find.text('Factura FV-00843'), findsOneWidget);
     expect(find.text('Pagada'), findsOneWidget);
-    expect(find.text('Gabriel Sanabria'), findsOneWidget);
+    expect(find.text('Lautaro Cabezas'), findsOneWidget);
     expect(find.textContaining('8.000'), findsWidgets);
     expect(find.text('Abrir factura'), findsOneWidget);
   });

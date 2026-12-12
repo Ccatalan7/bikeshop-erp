@@ -61,16 +61,16 @@ void main() {
   final newInvoice = action('Nueva factura', 'Ventas', '/sales/invoices/new');
   final newCustomer = action('Nuevo cliente', 'Clientes', '/clientes/nuevo');
 
-  final felipe = GlobalSearchEntry(
+  final gonzalo = GlobalSearchEntry(
     kind: GlobalSearchKind.customer,
     id: 'customer:c-1',
-    title: 'Felipe Lizama',
+    title: 'Gonzalo Villagra',
     subtitle: '+56 9 3391 5497',
     identifier: '17.845.221-3',
     route: '/clientes/c-1',
     updatedAt: DateTime.utc(2026, 9, 10),
     fields: const [
-      BikeFinderSearchField('Felipe Lizama', weight: 130),
+      BikeFinderSearchField('Gonzalo Villagra', weight: 130),
       BikeFinderSearchField('17845221 3', weight: 128),
       BikeFinderSearchField('933915497', weight: 128),
     ],
@@ -80,13 +80,13 @@ void main() {
     kind: GlobalSearchKind.salesInvoice,
     id: 'sales_invoice:i-1',
     title: 'FV-01035',
-    subtitle: 'Felipe Lizama · 12 sep 2026',
+    subtitle: 'Gonzalo Villagra · 12 sep 2026',
     identifier: 'FV-01035',
     route: '/sales/invoices/i-1',
     updatedAt: DateTime.utc(2026, 9, 12),
     fields: const [
       BikeFinderSearchField('FV-01035', weight: 140),
-      BikeFinderSearchField('Felipe Lizama', weight: 110),
+      BikeFinderSearchField('Gonzalo Villagra', weight: 110),
     ],
   );
 
@@ -94,7 +94,7 @@ void main() {
     kind: GlobalSearchKind.job,
     id: 'mechanic_job:j-1',
     title: 'PG-01035',
-    subtitle: 'Oxford South · Felipe Lizama',
+    subtitle: 'Oxford South · Gonzalo Villagra',
     identifier: 'PG-01035',
     route: '/taller/pegas/j-1',
     updatedAt: DateTime.utc(2026, 9, 14),
@@ -160,7 +160,7 @@ void main() {
     customersList,
     newInvoice,
     newCustomer,
-    felipe,
+    gonzalo,
     invoice,
     job,
     chain,
@@ -212,16 +212,16 @@ void main() {
     });
 
     test('el RUT completo lleva al cliente', () {
-      expect(firstId('17.845.221-3'), felipe.id);
-      expect(firstId('178452213'), felipe.id);
+      expect(firstId('17.845.221-3'), gonzalo.id);
+      expect(firstId('178452213'), gonzalo.id);
     });
 
     test('el teléfono lleva al cliente', () {
-      expect(firstId('933915497'), felipe.id);
+      expect(firstId('933915497'), gonzalo.id);
     });
 
     test('un nombre gana al menú que lo contiene', () {
-      expect(firstId('felipe'), felipe.id);
+      expect(firstId('gonzalo'), gonzalo.id);
     });
 
     test('una palabra entera gana a ser el principio de otra más larga', () {
@@ -394,19 +394,20 @@ void main() {
 
   group('orden y agrupación', () {
     test('el grupo se ordena por su mejor fila', () {
-      final outcome = search('felipe');
+      final outcome = search('gonzalo');
       expect(outcome.groups.first.kind, GlobalSearchKind.customer);
     });
 
     test('dos consultas iguales dan exactamente el mismo orden', () {
-      final first = search('felipe').flattened.map((r) => r.entry.id).toList();
-      final second = search('felipe').flattened.map((r) => r.entry.id).toList();
+      final first = search('gonzalo').flattened.map((r) => r.entry.id).toList();
+      final second =
+          search('gonzalo').flattened.map((r) => r.entry.id).toList();
       expect(first, second);
     });
 
     test('el grupo declara cuántas dejó fuera', () {
       final outcome = rankGlobalSearch(
-        query: GlobalSearchQuery.parse('felipe'),
+        query: GlobalSearchQuery.parse('gonzalo'),
         entries: entries,
         now: now,
         groupLimit: 1,

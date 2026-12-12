@@ -435,7 +435,7 @@ void main() {
       for (final invented in const <String>[
         'randomuser',
         'Carlos Rivera',
-        'Maria José Soto',
+        'Maria José Vidal',
         'Felipe Andrés',
         'Return Mocks',
       ]) {

@@ -8,7 +8,7 @@ void main() {
     id: 'invoice-id',
     tenantId: 'tenant-id',
     invoiceNumber: 'FV-00902',
-    customerName: 'Pablo Vaturana',
+    customerName: 'Pablo Altamirano',
     date: DateTime(2026, 7, 26),
     total: 100000,
     paidAmount: 62000,
@@ -85,7 +85,7 @@ void main() {
       );
 
       expect(find.text('Registrar abono'), findsOneWidget);
-      expect(find.text('Factura FV-00902 · Pablo Vaturana'), findsOneWidget);
+      expect(find.text('Factura FV-00902 · Pablo Altamirano'), findsOneWidget);
       expect(
           find.byKey(const ValueKey('canonical-payment-form')), findsOneWidget);
 

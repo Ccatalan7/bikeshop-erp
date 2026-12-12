@@ -135,8 +135,8 @@ insert into public.customers (
   id, tenant_id, name, email, rut, phone, is_active, updated_at
 ) values
   ('a1710000-0000-4000-8000-000000000101',
-   'a1710000-0000-4000-8000-000000000001', 'Claudia Arcos',
-   'claudia-tools@example.invalid', '11.111.111-1', '+56911111111', true, now()),
+   'a1710000-0000-4000-8000-000000000001', 'Pamela Leiva',
+   'pamela-tools@example.invalid', '11.111.111-1', '+56911111111', true, now()),
   ('a1710000-0000-4000-8000-000000000102',
    'a1710000-0000-4000-8000-000000000002', 'Cliente Secreto Vecino',
    'neighbor-tools@example.invalid', '22.222.222-2', '+56922222222', true, now());
@@ -392,7 +392,7 @@ insert into public.sales_invoices (
   id, tenant_id, invoice_number, customer_name, date, status, total, balance
 ) values
   ('a1710000-0000-4000-8000-000000000401',
-   'a1710000-0000-4000-8000-000000000001', 'FV-AI-001', 'Claudia Arcos',
+   'a1710000-0000-4000-8000-000000000001', 'FV-AI-001', 'Pamela Leiva',
    now(), 'sent', 29990, 29990),
   ('a1710000-0000-4000-8000-000000000402',
    'a1710000-0000-4000-8000-000000000002', 'FV-SECRET-999', 'Cliente Vecino',
@@ -434,7 +434,7 @@ insert into public.smart_tasks (
   id, tenant_id, title, description, status, priority, due_date, assigned_to
 ) values
   ('a1710000-0000-4000-8000-000000000701',
-   'a1710000-0000-4000-8000-000000000001', 'Llamar a Claudia',
+   'a1710000-0000-4000-8000-000000000001', 'Llamar a Pamela',
    'Confirmar retiro', 'pending', 'high', now(),
    'a1710000-0000-4000-8000-000000000011');
 
@@ -445,11 +445,11 @@ select set_config('request.jwt.claim.sub',
   'a1710000-0000-4000-8000-000000000011', true);
 set local role authenticated;
 
-select is(public.assistant_search_customers_v1('Claudia', 10) ->> 'status',
+select is(public.assistant_search_customers_v1('Pamela', 10) ->> 'status',
   'success', 'an authorized operational read succeeds');
 select is(public.assistant_search_customers_v1('No Existe', 10) ->> 'status',
   'verifiedEmpty', 'a successful empty read is explicitly verifiedEmpty');
-select is(public.assistant_search_customers_v1('Claudia', 10) ->> 'authorityTenantId',
+select is(public.assistant_search_customers_v1('Pamela', 10) ->> 'authorityTenantId',
   'a1710000-0000-4000-8000-000000000001',
   'every envelope carries the server-derived tenant');
 select is(public.assistant_search_customers_v1('Vecino Secreto', 10) ->> 'resultCount',
@@ -681,10 +681,10 @@ select is(public.assistant_search_workshop_jobs_v1('PG-AI-001', 10)
 select is(public.assistant_search_workshop_jobs_v1('PG-AI-001', 10)
   #>> '{items,0,entityId}', 'a1710000-0000-4000-8000-000000000601',
   'workshop result returns its tenant-validated entity reference');
-select is(public.assistant_search_tasks_v1('Llamar Claudia', 10)
+select is(public.assistant_search_tasks_v1('Llamar Pamela', 10)
   #>> '{items,0,assigneeName}', 'Tú',
   'task projection identifies only the caller without exposing staff names');
-select is(public.assistant_search_tasks_v1('Llamar Claudia', 10)
+select is(public.assistant_search_tasks_v1('Llamar Pamela', 10)
   #>> '{items,0,entityId}', 'a1710000-0000-4000-8000-000000000701',
   'task result returns its tenant-validated entity reference');
 select is(public.assistant_list_attention_items_v1('today') ->> 'resultCount',
@@ -708,7 +708,7 @@ select throws_ok(
 );
 select throws_ok($$select public.assistant_list_attention_items_v1(null)$$,
   '22023','Invalid AI tool arguments','null attention horizon is rejected');
-select throws_ok($$select public.assistant_search_customers_v1('Claudia',null)$$,
+select throws_ok($$select public.assistant_search_customers_v1('Pamela',null)$$,
   '22023','Invalid AI tool arguments','null result limit is rejected');
 select throws_ok(format(
   'select public.assistant_search_customers_v1(%L,10)', repeat('😀',61)
@@ -725,11 +725,11 @@ select throws_ok(
 );
 
 select ok(
-  not ((public.assistant_search_customers_v1('Claudia', 10) -> 'items' -> 0)
+  not ((public.assistant_search_customers_v1('Pamela', 10) -> 'items' -> 0)
     ?| array['id','tenantId','rut','email','phone']),
   'customer result exposes only the reviewed entity reference, never a generic id, tenant key or contact PII'
 );
-select is(public.assistant_search_customers_v1('Claudia', 10)
+select is(public.assistant_search_customers_v1('Pamela', 10)
   #>> '{items,0,entityId}', 'a1710000-0000-4000-8000-000000000101',
   'customer result returns its tenant-validated entity reference');
 -- totalMatches joined the envelope so the assistant can say how many there
@@ -738,7 +738,7 @@ select ok(
   (select array_agg(key order by key) = array[
     'asOf','authorityTenantId','hasMore','items','resultCount','status','totalMatches'
   ]::text[] from jsonb_object_keys(
-    public.assistant_search_customers_v1('Claudia', 10)
+    public.assistant_search_customers_v1('Pamela', 10)
   ) key),
   'tool envelope has the exact closed top-level keys'
 );

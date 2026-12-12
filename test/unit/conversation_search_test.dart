@@ -4,8 +4,8 @@ import 'package:vinabike_erp/modules/messaging/utils/conversation_search.dart';
 void main() {
   test('normalizes accents, punctuation and repeated whitespace', () {
     expect(
-      ConversationSearch.normalize('  Joaquín  Núñez — PG-00472 '),
-      'joaquin nunez pg 00472',
+      ConversationSearch.normalize('  Damián  Íñiguez — PG-00472 '),
+      'damian iniguez pg 00472',
     );
   });
 
@@ -22,7 +22,7 @@ void main() {
     );
     expect(
       ConversationSearch.matches(query, [
-        'Luciano Prado',
+        'Renato Fuenzalida',
         'Oxford Merak 1',
       ]),
       isFalse,

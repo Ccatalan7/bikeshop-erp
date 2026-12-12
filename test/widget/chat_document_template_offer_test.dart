@@ -23,7 +23,7 @@ final _cliente = Conversation(
   channel: 'whatsapp',
   counterpartyType: 'customer',
   status: 'active',
-  title: 'Marcelo Silva',
+  title: 'Gustavo Garay',
   updatedAt: DateTime(2026, 9, 20),
   lastMessageAt: DateTime(2026, 9, 20),
   participantIds: const [],
@@ -119,9 +119,9 @@ void main() {
   });
 
   test('la plantilla sigue al PDF en un reintento y no tras un rechazo', () {
-    final marked = _pdf('presupuesto.pdf').withDocumentTemplate('Marcelo');
-    expect(marked.withCaption('x').documentTemplateGreetingName, 'Marcelo');
-    expect(marked.withReply(null).documentTemplateGreetingName, 'Marcelo');
+    final marked = _pdf('presupuesto.pdf').withDocumentTemplate('Gustavo');
+    expect(marked.withCaption('x').documentTemplateGreetingName, 'Gustavo');
+    expect(marked.withReply(null).documentTemplateGreetingName, 'Gustavo');
     expect(
       marked
           .markOutcomeUnknown(AttachmentDispatchResult.outcomeUnknown(
@@ -139,7 +139,7 @@ void main() {
             canRetrySafely: false,
           ))
           .documentTemplateGreetingName,
-      'Marcelo',
+      'Gustavo',
       reason: 'Un reintento tiene que mandar exactamente el mismo pedido.',
     );
     expect(marked.resetForNewAttempt().documentTemplateGreetingName, isNull,
@@ -206,7 +206,7 @@ void main() {
     final chats = await pumpChat(
       tester,
       offer: const WhatsAppDocumentTemplateOffer(
-        greetingName: 'Marcelo',
+        greetingName: 'Gustavo',
         status: WhatsAppTemplateReviewStatus(status: 'APPROVED'),
       ),
       files: [_pdf('presupuesto.pdf')],
@@ -216,10 +216,11 @@ void main() {
     expect(find.byKey(const ValueKey('chat-document-template-offer')),
         findsOneWidget);
     expect(
-      find.text(WhatsAppService.documentTemplatePreview('Marcelo', greetingIsChosen: true)),
+      find.text(WhatsAppService.documentTemplatePreview('Gustavo',
+          greetingIsChosen: true)),
       findsOneWidget,
     );
-    expect(find.textContaining('Hola Marcelo, te enviamos'), findsOneWidget,
+    expect(find.textContaining('Hola Gustavo, te enviamos'), findsOneWidget,
         reason: 'Saluda con el saludo de la ficha, como lo manda el envío.');
     expect(find.text('Aprobada por Meta.'), findsOneWidget);
     expect(sendButton(tester).onPressed, isNotNull);
@@ -238,7 +239,7 @@ void main() {
     final chats = await pumpChat(
       tester,
       offer: const WhatsAppDocumentTemplateOffer(
-        greetingName: 'Marcelo',
+        greetingName: 'Gustavo',
         status: WhatsAppTemplateReviewStatus(status: 'PENDING'),
       ),
       files: [_pdf('presupuesto.pdf')],
@@ -265,7 +266,7 @@ void main() {
     var created = 0;
     final chats = await pumpChat(
       tester,
-      offer: const WhatsAppDocumentTemplateOffer(greetingName: 'Marcelo'),
+      offer: const WhatsAppDocumentTemplateOffer(greetingName: 'Gustavo'),
       files: [_pdf('presupuesto.pdf')],
       creator: () async {
         created += 1;
@@ -317,7 +318,7 @@ void main() {
     final chats = await pumpChat(
       tester,
       offer: const WhatsAppDocumentTemplateOffer(
-        greetingName: 'Marcelo',
+        greetingName: 'Gustavo',
         status: WhatsAppTemplateReviewStatus(status: 'APPROVED'),
       ),
       files: [_pdf('presupuesto.pdf'), _pdf('boleta.pdf')],
@@ -335,7 +336,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    final preview = WhatsAppService.documentTemplatePreview('Marcelo', greetingIsChosen: true);
+    final preview = WhatsAppService.documentTemplatePreview('Gustavo',
+        greetingIsChosen: true);
     expect(
       chats.added.map((message) => message.content),
       [preview, preview],
@@ -354,7 +356,7 @@ void main() {
     final chats = await pumpChat(
       tester,
       offer: const WhatsAppDocumentTemplateOffer(
-        greetingName: 'Marcelo',
+        greetingName: 'Gustavo',
         status: WhatsAppTemplateReviewStatus(status: 'APPROVED'),
       ),
       files: [
@@ -384,7 +386,7 @@ void main() {
         size: const Size(360, 780),
         brightness: brightness,
         offer: const WhatsAppDocumentTemplateOffer(
-          greetingName: 'Marcelo',
+          greetingName: 'Gustavo',
           status: WhatsAppTemplateReviewStatus(status: 'APPROVED'),
         ),
         files: [_pdf('presupuesto_cambio_de_cassette_y_cadena.pdf')],

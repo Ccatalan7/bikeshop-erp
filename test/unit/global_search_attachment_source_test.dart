@@ -22,8 +22,8 @@ void main() {
       'channel': 'whatsapp',
       'whatsapp_conversation_bindings': <Map<String, dynamic>>[
         <String, dynamic>{
-          'contact_name': 'Diego',
-          'supplier_contacts': <String, dynamic>{'name': 'Diego Muñoz'},
+          'contact_name': 'Martin',
+          'supplier_contacts': <String, dynamic>{'name': 'Martin Ibáñez'},
         },
       ],
     },
@@ -41,28 +41,28 @@ void main() {
 
   test('el resultado nombra la conversación entera, no sólo la empresa', () {
     // «TeknoBike» dice de qué proveedor vino; a quien uno le pidió el catálogo
-    // es a Diego, y así se lee el encabezado del chat.
+    // es a Martin, y así se lee el encabezado del chat.
     final entry = globalSearchAttachmentEntry(row())!;
     expect(entry.kind, GlobalSearchKind.attachment);
     expect(entry.title, 'PEDALES GINEYEA JUN 26.pdf');
-    expect(entry.subtitle, startsWith('TeknoBike · Diego Muñoz · WhatsApp'));
-    expect(entry.attachment!.origin, 'TeknoBike · Diego Muñoz · WhatsApp');
+    expect(entry.subtitle, startsWith('TeknoBike · Martin Ibáñez · WhatsApp'));
+    expect(entry.attachment!.origin, 'TeknoBike · Martin Ibáñez · WhatsApp');
   });
 
-  test('«diego» trae lo que Diego mandó', () {
+  test('«martin» trae lo que Martin mandó', () {
     final outcome = rankGlobalSearch(
-      query: GlobalSearchQuery.parse('diego'),
+      query: GlobalSearchQuery.parse('martin'),
       entries: <GlobalSearchEntry>[globalSearchAttachmentEntry(row())!],
     );
     expect(outcome.flattened.single.entry.id, 'attachment:a1');
   });
 
-  test('pero el archivo no se LLAMA Diego: viene de Diego', () {
+  test('pero el archivo no se LLAMA Martin: viene de Martin', () {
     // La distinción decide el orden: un catálogo no compite de igual a igual
     // con las personas que sí se llaman así.
     final entry = globalSearchAttachmentEntry(row())!;
-    expect(entry.titleWords, isNot(contains('diego')));
-    expect(entry.haystack, contains('diego'));
+    expect(entry.titleWords, isNot(contains('martin')));
+    expect(entry.haystack, contains('martin'));
   });
 
   test('el adjunto trae lo justo para abrir el visor sin el módulo de chat',

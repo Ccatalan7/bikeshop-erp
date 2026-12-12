@@ -22,20 +22,20 @@ void main() {
     test('el apellido del operador no viaja al cliente', () {
       expect(
         primerContacto.renderPreview(
-          contactName: 'Marcelo Silva',
+          contactName: 'Gustavo Garay',
           businessName: 'Viñabike',
-          agentName: 'Claudio Catalán',
+          agentName: 'Sergio Valdés',
         ),
-        contains('hablas con Claudio de'),
+        contains('hablas con Sergio de'),
       );
     });
 
     test('un nombre compuesto del operador se conserva entero', () {
       expect(
         primerContacto.bodyParameters(
-          contactName: 'Marcelo Silva',
+          contactName: 'Gustavo Garay',
           businessName: 'Viñabike',
-          agentName: 'José Luis Campodónico',
+          agentName: 'José Luis Montalbán',
         )[1],
         'José Luis',
       );
@@ -44,7 +44,7 @@ void main() {
     test('sin nombre resuelto, firma de forma neutra y no en blanco', () {
       expect(
         primerContacto.renderPreview(
-          contactName: 'Marcelo Silva',
+          contactName: 'Gustavo Garay',
           businessName: 'Viñabike',
         ),
         contains('parte del equipo'),
@@ -90,9 +90,9 @@ void main() {
         // en «seguimiento_servicio_bicicleta» el segundo parámetro es quien
         // escribe, no el negocio.
         final parametros = option.bodyParameters(
-          contactName: 'Marcelo Silva',
+          contactName: 'Gustavo Garay',
           businessName: 'Viñabike',
-          agentName: 'Claudio',
+          agentName: 'Sergio',
         );
         var esperado = aprobado;
         for (var i = 0; i < parametros.length; i++) {
@@ -100,9 +100,9 @@ void main() {
         }
         expect(
           option.renderPreview(
-            contactName: 'Marcelo Silva',
+            contactName: 'Gustavo Garay',
             businessName: 'Viñabike',
-            agentName: 'Claudio',
+            agentName: 'Sergio',
           ),
           esperado,
         );
@@ -117,8 +117,8 @@ void main() {
       expect(aprobado, isNotNull,
           reason: 'El nombre del ERP tiene que existir en el catálogo.');
       expect(
-        WhatsAppService.documentTemplatePreview('Marcelo Silva'),
-        aprobado!.replaceAll('{{1}}', 'Marcelo'),
+        WhatsAppService.documentTemplatePreview('Gustavo Garay'),
+        aprobado!.replaceAll('{{1}}', 'Gustavo'),
       );
     });
 
@@ -127,7 +127,7 @@ void main() {
         phoneNumber: '56911113333',
         attachmentId: 'reserva-1',
         filename: 'presupuesto.pdf',
-        greetingName: 'José Luis Campodónico',
+        greetingName: 'José Luis Montalbán',
         conversationId: 'chat-1',
         clientMessageId: 'temp-1',
         metadata: const {
@@ -141,7 +141,7 @@ void main() {
       expect(request['attachmentId'], 'reserva-1');
       expect(request['documentFilename'], 'presupuesto.pdf');
       expect(request['caption'],
-          WhatsAppService.documentTemplatePreview('José Luis Campodónico'));
+          WhatsAppService.documentTemplatePreview('José Luis Montalbán'));
       // Sin saludo elegido, el primer nombre (20261121200000): ya no se
       // adivinan nombres compuestos.
       expect(request['templateComponents'], [
@@ -196,15 +196,15 @@ void main() {
   group('customer WhatsApp template greeting', () {
     test('keeps compound given names while removing surnames', () {
       expect(
-        resolveWhatsAppTemplateGreetingName('José Luis Campodónico'),
+        resolveWhatsAppTemplateGreetingName('José Luis Montalbán'),
         'José Luis',
       );
       expect(
-        resolveWhatsAppTemplateGreetingName('Jose Luis Campodónico'),
+        resolveWhatsAppTemplateGreetingName('Jose Luis Montalbán'),
         'Jose Luis',
       );
       expect(
-        resolveWhatsAppTemplateGreetingName('Juan Pablo González Pérez'),
+        resolveWhatsAppTemplateGreetingName('Juan Pablo Sáez Pérez'),
         'Juan Pablo',
       );
       expect(
@@ -216,7 +216,7 @@ void main() {
         'Paul',
       );
       expect(
-        resolveWhatsAppTemplateGreetingName('Pedro González Pérez'),
+        resolveWhatsAppTemplateGreetingName('Pedro Sáez Pérez'),
         'Pedro',
       );
     });
@@ -242,8 +242,7 @@ void main() {
         );
       }
       expect(
-        WhatsAppService.templateGreeting('José Luis Campodónico',
-            chosen: false),
+        WhatsAppService.templateGreeting('José Luis Montalbán', chosen: false),
         'José',
         reason: 'sin saludo elegido, el primer nombre',
       );
@@ -254,8 +253,8 @@ void main() {
       );
       expect(
         WhatsAppService.customerTemplateOptions[2].renderPreview(
-          contactName:
-              WhatsAppService.templateGreeting('MARÍA JOSÉ LARA', chosen: false),
+          contactName: WhatsAppService.templateGreeting('MARÍA JOSÉ LARA',
+              chosen: false),
           businessName: 'Viñabike',
         ),
         startsWith('Hola María,'),

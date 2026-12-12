@@ -66,25 +66,25 @@ Invoice _invoice(
 
 List<CustomerDirectoryEntry> _directory() => buildCustomerDirectory(
       customers: [
-        _customer('ivan', 'Ivan Ostoic'),
-        _customer('raul', 'Raul Hein', phone: '+56 9 8121 0019'),
+        _customer('boris', 'Boris Petrovic'),
+        _customer('german', 'German Brandt', phone: '+56 9 8121 0019'),
         _customer('zoho', 'Abel Importado'),
         _customer('test', 'Test Taller'),
       ],
       bikes: [
-        _bike('b-ivan', 'ivan', model: 'Tyax'),
-        _bike('b-raul', 'raul'),
+        _bike('b-boris', 'boris', model: 'Tyax'),
+        _bike('b-german', 'german'),
         _bike('b-test', 'test'),
       ],
       jobs: [
-        _job('505', 'ivan', bikeId: 'b-ivan', arrival: DateTime(2026, 8, 12)),
-        _job('461', 'ivan',
-            bikeId: 'b-ivan',
+        _job('505', 'boris', bikeId: 'b-boris', arrival: DateTime(2026, 8, 12)),
+        _job('461', 'boris',
+            bikeId: 'b-boris',
             arrival: DateTime(2026, 7, 10),
             status: JobStatus.entregado,
             delivered: DateTime(2026, 7, 13)),
-        _job('599', 'raul',
-            bikeId: 'b-raul',
+        _job('599', 'german',
+            bikeId: 'b-german',
             arrival: DateTime(2026, 10, 2),
             status: JobStatus.entregado,
             delivered: DateTime(2026, 10, 2)),
@@ -93,13 +93,13 @@ List<CustomerDirectoryEntry> _directory() => buildCustomerDirectory(
       ],
       jobBikesByJobId: const {},
       invoices: [
-        _invoice('FV-00948', 'ivan',
+        _invoice('FV-00948', 'boris',
             status: InvoiceStatus.confirmed, total: 90000, paid: 45000),
-        _invoice('FV-00847', 'ivan',
+        _invoice('FV-00847', 'boris',
             status: InvoiceStatus.paid, total: 62000, paid: 62000),
-        _invoice('FV-00999', 'raul',
+        _invoice('FV-00999', 'german',
             status: InvoiceStatus.cancelled, total: 30000),
-        _invoice('FV-01000', 'raul',
+        _invoice('FV-01000', 'german',
             status: InvoiceStatus.draft,
             total: 8000,
             date: DateTime(2026, 10, 3)),
@@ -132,20 +132,20 @@ void main() {
   });
 
   test('a customer row knows its bike, open job, debt and payments', () {
-    final ivan = _row('ivan');
-    expect(ivan.hasActivity, isTrue);
-    expect(ivan.mainBike?.model, 'Tyax');
-    expect(ivan.workshopJob?.jobNumber, 'PG-505');
-    expect(ivan.paid, 107000);
-    expect(ivan.owed, 45000);
-    expect(ivan.owedInvoices.single.invoiceNumber, 'FV-00948');
-    expect(ivan.lastVisitAt, DateTime(2026, 8, 12));
+    final boris = _row('boris');
+    expect(boris.hasActivity, isTrue);
+    expect(boris.mainBike?.model, 'Tyax');
+    expect(boris.workshopJob?.jobNumber, 'PG-505');
+    expect(boris.paid, 107000);
+    expect(boris.owed, 45000);
+    expect(boris.owedInvoices.single.invoiceNumber, 'FV-00948');
+    expect(boris.lastVisitAt, DateTime(2026, 8, 12));
 
-    final raul = _row('raul');
-    expect(raul.inWorkshop, isFalse);
+    final german = _row('german');
+    expect(german.inWorkshop, isFalse);
     // Lo anulado no es pago y un borrador no es una visita.
-    expect(raul.paid, 0);
-    expect(raul.lastVisitAt, DateTime(2026, 10, 2));
+    expect(german.paid, 0);
+    expect(german.lastVisitAt, DateTime(2026, 10, 2));
   });
 
   test('test jobs do not put a customer in the workshop', () {
@@ -192,16 +192,17 @@ void main() {
           for (final row in customerDirectoryView(rows, view)) row.customer.id,
         ];
     // Los que vinieron hace menos primero; los sin visitas al final.
-    expect(ids(CustomerListView.active), ['raul', 'ivan', 'test']);
-    expect(ids(CustomerListView.workshop), ['ivan']);
-    expect(ids(CustomerListView.owed), ['ivan']);
-    expect(ids(CustomerListView.all), ['zoho', 'ivan', 'raul', 'test']);
+    expect(ids(CustomerListView.active), ['german', 'boris', 'test']);
+    expect(ids(CustomerListView.workshop), ['boris']);
+    expect(ids(CustomerListView.owed), ['boris']);
+    expect(ids(CustomerListView.all), ['zoho', 'boris', 'german', 'test']);
   });
 
   test('the search finds a customer by phone digits or bike', () {
-    final raul = _row('raul');
-    expect(customerDirectorySearchScore(raul, '981210019'), greaterThan(0));
-    expect(customerDirectorySearchScore(raul, 'marlin hein'), greaterThan(0));
-    expect(customerDirectorySearchScore(raul, 'tyax'), 0);
+    final german = _row('german');
+    expect(customerDirectorySearchScore(german, '981210019'), greaterThan(0));
+    expect(
+        customerDirectorySearchScore(german, 'marlin brandt'), greaterThan(0));
+    expect(customerDirectorySearchScore(german, 'tyax'), 0);
   });
 }

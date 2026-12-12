@@ -8,10 +8,10 @@ import 'package:vinabike_erp/modules/crm/widgets/client_data_sheet.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
-ClientRecord _ivan() => ClientRecord.fromRow(const {
+ClientRecord _boris() => ClientRecord.fromRow(const {
       'id': 'customer-1',
       'tenant_id': 'tenant-1',
-      'name': 'Ivan Ostoic',
+      'name': 'Boris Petrovic',
       'notes': 'Zoho ID: 5555000001234567',
       'is_active': true,
       'created_at': '2025-11-13T15:20:31+00:00',
@@ -79,7 +79,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final host = GlobalKey<_SheetHostState>();
-    await tester.pumpWidget(_app(_SheetHost(key: host, record: _ivan())));
+    await tester.pumpWidget(_app(_SheetHost(key: host, record: _boris())));
 
     expect(find.text('Datos del cliente'), findsOneWidget);
     expect(find.text('1 de 8 datos · faltan el contacto y los de facturación'),
@@ -124,7 +124,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _app(_SheetHost(record: _ivan()), brightness: Brightness.dark),
+      _app(_SheetHost(record: _boris()), brightness: Brightness.dark),
     );
     expect(find.text('Datos del cliente'), findsNothing);
     expect(find.text('Contacto'), findsOneWidget);
@@ -140,7 +140,7 @@ void main() {
 
     var deleted = 0;
     Widget sheet({VoidCallback? onDelete}) => _app(ClientDataSheet(
-          record: _ivan(),
+          record: _boris(),
           draft: null,
           controllers: const {},
           focusNodes: const {},

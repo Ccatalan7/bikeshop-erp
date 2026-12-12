@@ -3,7 +3,7 @@ import 'package:vinabike_erp/modules/crm/services/client_data_draft.dart';
 import 'package:vinabike_erp/shared/utils/contact_greeting.dart';
 
 ClientRecord _record({
-  String name = 'Ivan Ostoic',
+  String name = 'Boris Petrovic',
   String? phone,
   String? email,
   String? rut,
@@ -101,7 +101,7 @@ void main() {
 
   group('ClientDataDraft', () {
     test('writes only what changed', () {
-      final draft = ClientDataDraft(_record(email: 'ivan@correo.cl'));
+      final draft = ClientDataDraft(_record(email: 'boris@correo.cl'));
       expect(draft.changeCount, 0);
       expect(draft.changes, isEmpty);
 
@@ -119,7 +119,7 @@ void main() {
     });
 
     test('stores the RUT formatted and clears empty data as null', () {
-      final draft = ClientDataDraft(_record(email: 'ivan@correo.cl'));
+      final draft = ClientDataDraft(_record(email: 'boris@correo.cl'));
       draft.set(ClientDataField.rut, '123456785');
       draft.set(ClientDataField.email, '   ');
       expect(draft.changes, {'email': null, 'rut': '12.345.678-5'});
@@ -148,7 +148,7 @@ void main() {
     test('names what cannot be saved', () {
       final draft = ClientDataDraft(_record())
         ..set(ClientDataField.name, ' ')
-        ..set(ClientDataField.email, 'ivan@correo')
+        ..set(ClientDataField.email, 'boris@correo')
         ..set(ClientDataField.rut, '12.345.678-9');
       expect(draft.problems.keys, [
         ClientDataField.name,
@@ -156,20 +156,20 @@ void main() {
         ClientDataField.rut,
       ]);
       draft
-        ..set(ClientDataField.name, 'Ivan Ostoic')
-        ..set(ClientDataField.email, 'ivan@correo.cl')
+        ..set(ClientDataField.name, 'Boris Petrovic')
+        ..set(ClientDataField.email, 'boris@correo.cl')
         ..set(ClientDataField.rut, '12.345.678-5');
       expect(draft.problems, isEmpty);
     });
 
     test('an invalid value already stored does not block another change', () {
       // Hay un correo así en producción (2026-10-03).
-      final draft = ClientDataDraft(_record(email: 'ivan@correo'))
+      final draft = ClientDataDraft(_record(email: 'boris@correo'))
         ..set(ClientDataField.phone, '981210019');
       expect(draft.problems, isEmpty);
       expect(draft.changes, {'phone': '+56 9 8121 0019'});
 
-      draft.set(ClientDataField.email, 'ivan@correo.c');
+      draft.set(ClientDataField.email, 'boris@correo.c');
       expect(draft.problems.keys, [ClientDataField.email]);
     });
 

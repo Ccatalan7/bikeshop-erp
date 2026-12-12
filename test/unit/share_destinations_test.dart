@@ -33,7 +33,7 @@ void main() {
       );
 
   final conversations = [
-    chat('antiguo', title: 'Ana Muñoz', last: DateTime(2026, 9, 20)),
+    chat('antiguo', title: 'Ana Ibáñez', last: DateTime(2026, 9, 20)),
     chat(
       'reciente',
       title: 'José Pérez',
@@ -76,15 +76,15 @@ void main() {
     ),
     ShareDirectoryContact(
       isSupplier: false,
-      id: 'c-constanza',
-      name: 'Constanza Harbin',
+      id: 'c-amparo',
+      name: 'Amparo Lyon',
       phone: '+56 9 8729 7798',
       searchTerms: ['12.345.678-5'],
     ),
     ShareDirectoryContact(
       isSupplier: false,
       id: 'c-camila',
-      name: 'Camila Constanzo',
+      name: 'Camila Amparano',
       phone: '+56 9 1000 2000',
     ),
     ShareDirectoryContact(
@@ -98,7 +98,7 @@ void main() {
       id: 's-tekno',
       name: 'TeknoBike',
       phone: '+56 9 8206 5716',
-      detail: 'Diego Muñoz',
+      detail: 'Martin Ibáñez',
     ),
   ];
 
@@ -134,7 +134,7 @@ void main() {
   });
 
   test('busca sin tildes y por dígitos del teléfono', () {
-    expect(ids(build('munoz').chats), ['chat-antiguo']);
+    expect(ids(build('ibanez').chats), ['chat-antiguo']);
     expect(ids(build('jose').chats), ['chat-reciente']);
     expect(ids(build('41884520').chats), ['chat-reciente']);
   });
@@ -150,13 +150,12 @@ void main() {
   test(
       'al buscar aparecen los clientes sin chat; los que tienen, no se repiten',
       () {
-    final sections = build('constanz');
+    final sections = build('ampar');
     // Empieza con lo buscado primero.
-    expect(
-        ids(sections.customers), ['customer-c-constanza', 'customer-c-camila']);
+    expect(ids(sections.customers), ['customer-c-amparo', 'customer-c-camila']);
     expect(ids(build('jose').customers), isEmpty,
         reason: 'José ya tiene chat: por su id y por su teléfono.');
-    expect(ids(build('12.345.678').customers), ['customer-c-constanza'],
+    expect(ids(build('12.345.678').customers), ['customer-c-amparo'],
         reason: 'Se busca por RUT aunque no se muestre.');
   });
 
@@ -165,7 +164,7 @@ void main() {
     expect(ids(sections.chats), ['chat-derman']);
     expect(ids(sections.suppliers), ['supplier-s-tekno']);
     expect(sections.customers, isEmpty);
-    expect(ids(build('diego').suppliers), ['supplier-s-tekno'],
+    expect(ids(build('martin').suppliers), ['supplier-s-tekno'],
         reason: 'Se busca por el vendedor.');
   });
 
@@ -178,7 +177,7 @@ void main() {
 
   test('un número desconocido se ofrece; uno conocido no', () {
     expect(build('+56 9 5555 6666').phone?.phone, '+56 9 5555 6666');
-    expect(build('87297798').phone, isNull, reason: 'Es de Constanza.');
+    expect(build('87297798').phone, isNull, reason: 'Es de Amparo.');
     expect(build('41884520').phone, isNull, reason: 'Es del chat de José.');
     expect(build('1234').phone, isNull, reason: 'No es un teléfono todavía.');
   });

@@ -38,7 +38,7 @@ void main() {
       await _pumpBriefing(tester, rows: [_jobRow()]);
 
       expect(
-        find.text('PG-00492 · Claudia Arcos · Oxford Orion 4 · Negro'),
+        find.text('PG-00492 · Pamela Leiva · Oxford Orion 4 · Negro'),
         findsOneWidget,
       );
     });
@@ -116,7 +116,7 @@ void main() {
         ],
       );
 
-      expect(find.text('PG-00492 · Claudia Arcos'), findsOneWidget);
+      expect(find.text('PG-00492 · Pamela Leiva'), findsOneWidget);
     });
 
     testWidgets(
@@ -339,7 +339,7 @@ void main() {
       expect(find.text('REGISTRÓ'), findsOneWidget);
       expect(find.text('Guille'), findsOneWidget);
       expect(find.text('ANULÓ'), findsOneWidget);
-      expect(find.text('Vicente Díaz'), findsOneWidget);
+      expect(find.text('Tomas Núñez'), findsOneWidget);
       expect(find.text('Abrir factura'), findsOneWidget);
       expect(find.text('Abrir pago'), findsNothing);
 
@@ -363,7 +363,7 @@ void main() {
             data: const {
               'payment_id': 'payment-partial',
               'payment_method': 'Efectivo',
-              'customer_name': 'Lorena Guzmán',
+              'customer_name': 'Rocio Méndez',
             },
           ),
         ],
@@ -373,7 +373,7 @@ void main() {
       await _settle(tester);
 
       expect(find.text('CLIENTE'), findsOneWidget);
-      expect(find.text('Lorena Guzmán'), findsOneWidget);
+      expect(find.text('Rocio Méndez'), findsOneWidget);
       expect(find.text('REGISTRÓ'), findsNothing);
       expect(find.text('REFERENCIA'), findsNothing);
       expect(find.text('FECHA DEL PAGO'), findsNothing);
@@ -674,7 +674,7 @@ void main() {
         conversations: [
           _notice('c1', 'Ana Pérez', 'workshop_ready', 1),
           _notice('c2', 'Beto Rojas', 'google_review_request', 2),
-          _notice('c3', 'Carla Díaz', 'workshop_ready', 3),
+          _notice('c3', 'Carla Núñez', 'workshop_ready', 3),
         ],
       );
 
@@ -685,11 +685,11 @@ void main() {
       );
       expect(find.text('A Ana Pérez, Beto Rojas y 1 más'), findsOneWidget);
       // Cerrado no muestra una fila por persona.
-      expect(find.text('Carla Díaz'), findsNothing);
+      expect(find.text('Carla Núñez'), findsNothing);
 
       await tester.tap(find.text('3 avisos enviados por WhatsApp'));
       await _settle(tester);
-      expect(find.text('Carla Díaz'), findsOneWidget);
+      expect(find.text('Carla Núñez'), findsOneWidget);
       expect(find.text('Listo para retirar'), findsNWidgets(2));
       expect(find.text('Pedido de reseña'), findsOneWidget);
     });
@@ -743,13 +743,13 @@ void main() {
             brightness: brightness,
             conversations: [
               _notice(
-                  'c1', 'Mariano Saavedra Inventado', 'workshop_delivered', 1),
-              _notice('c2', 'Victor Figueroa Inventado', 'workshop_ready', 2),
-              _notice('c3', 'Javiera Vergara Inventada',
+                  'c1', 'Baltazar Cornejo Inventado', 'workshop_delivered', 1),
+              _notice('c2', 'Elias Navarrete Inventado', 'workshop_ready', 2),
+              _notice('c3', 'Florencia Olave Inventada',
                   'google_review_request', 3),
               _notice('c4', 'Kadeem Lazcano Inventado', 'workshop_received', 4),
-              _notice(
-                  'c5', 'Santiago Trugeda Inventado', 'document_attached', 5),
+              _notice('c5', 'Santiago Echeverria Inventado',
+                  'document_attached', 5),
             ],
           );
           expect(tester.takeException(), isNull);
@@ -757,8 +757,8 @@ void main() {
           await tester.tap(find.text('5 avisos enviados por WhatsApp'));
           await _settle(tester);
           expect(tester.takeException(), isNull);
-          await _revealRow(tester, 'Victor Figueroa Inventado');
-          expect(find.text('Victor Figueroa Inventado'), findsOneWidget);
+          await _revealRow(tester, 'Elias Navarrete Inventado');
+          expect(find.text('Elias Navarrete Inventado'), findsOneWidget);
           expect(
             _activityRowHeight(tester, '5 avisos enviados por WhatsApp'),
             greaterThanOrEqualTo(48),
@@ -1194,7 +1194,7 @@ Map<String, dynamic> _row({
 
 Map<String, dynamic> _jobRow({
   String id = 'job-1',
-  String body = 'PG-00492 · Claudia Arcos',
+  String body = 'PG-00492 · Pamela Leiva',
   Map<String, dynamic>? data,
 }) {
   return _row(
@@ -1207,7 +1207,7 @@ Map<String, dynamic> _jobRow({
         {
           'job_id': id,
           'job_number': 'PG-00492',
-          'customer_name': 'Claudia Arcos',
+          'customer_name': 'Pamela Leiva',
           'bike_label': 'Oxford Orion 4 · Negro',
           'client_request': 'Revisión de frenos y cambio de cadena',
           'recorded_by_name': 'Guille',
@@ -1233,7 +1233,7 @@ Map<String, dynamic> _paymentRow({
           'payment_id': id,
           'invoice_reference': 'FV-00917',
           'payment_method': 'Transferencia',
-          'customer_name': 'Claudia Arcos',
+          'customer_name': 'Pamela Leiva',
           'recorded_by_name': 'Guille',
         },
   );
@@ -1251,9 +1251,9 @@ Map<String, dynamic> _voidedPaymentRow({String id = 'payment-voided-1'}) {
       'invoice_id': 'invoice-1',
       'invoice_reference': 'FV-00917',
       'payment_method': 'Transferencia',
-      'customer_name': 'Claudia Arcos',
+      'customer_name': 'Pamela Leiva',
       'recorded_by_name': 'Guille',
-      'voided_by_name': 'Vicente Díaz',
+      'voided_by_name': 'Tomas Núñez',
       'is_voided': true,
     },
   );

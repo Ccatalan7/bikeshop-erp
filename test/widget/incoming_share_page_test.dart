@@ -114,7 +114,7 @@ const _directory = [
   ShareDirectoryContact(
     isSupplier: false,
     id: 'c-ana',
-    name: 'Ana Muñoz',
+    name: 'Ana Ibáñez',
     phone: '+56 9 1111 2222',
     searchTerms: ['12.345.678-5'],
   ),
@@ -123,7 +123,7 @@ const _directory = [
     id: 's-tekno',
     name: 'TeknoBike',
     phone: '+56 9 3333 4444',
-    detail: 'Diego Muñoz',
+    detail: 'Martin Ibáñez',
   ),
 ];
 
@@ -334,12 +334,12 @@ void main() {
     final batch = await writeBatch(tester);
     final (:chats, :toolbar) = await open(tester, batch);
     // Sin buscar, los cientos de clientes sin chat no llenan la lista.
-    expect(find.text('Ana Muñoz'), findsNothing);
+    expect(find.text('Ana Ibáñez'), findsNothing);
     expect(find.text('Busca a tu cliente'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('incoming-share-search')),
-      'munoz',
+      'ibanez',
     );
     await tester.pump();
     expect(find.text('Clientes sin chat'), findsOneWidget);
@@ -352,7 +352,7 @@ void main() {
 
     expect(chats.opened.single, {
       'phone': '+56 9 1111 2222',
-      'name': 'Ana Muñoz',
+      'name': 'Ana Ibáñez',
       'customerId': 'c-ana',
       'contextType': null,
       'contextId': null,
@@ -379,7 +379,7 @@ void main() {
     expect(find.text('José Pérez'), findsNothing);
     expect(find.text('Derman'), findsOneWidget);
     expect(find.text('Proveedores sin chat'), findsOneWidget);
-    expect(find.text('Diego Muñoz · +56 9 3333 4444'), findsOneWidget);
+    expect(find.text('Martin Ibáñez · +56 9 3333 4444'), findsOneWidget);
 
     await tester.runAsync(() async {
       await tester.tap(find.text('TeknoBike'));
@@ -410,7 +410,7 @@ void main() {
     );
     await tester.pump();
     expect(find.byKey(const ValueKey('incoming-share-phone')), findsNothing);
-    expect(find.text('Ana Muñoz'), findsOneWidget);
+    expect(find.text('Ana Ibáñez'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('incoming-share-search')),
@@ -442,12 +442,12 @@ void main() {
     );
     await tester.pump();
     await tester.runAsync(() async {
-      await tester.tap(find.text('Ana Muñoz'));
+      await tester.tap(find.text('Ana Ibáñez'));
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('No se pudo abrir el chat con Ana Muñoz'),
+      find.textContaining('No se pudo abrir el chat con Ana Ibáñez'),
       findsOneWidget,
     );
     expect(toolbar.activeTool, isNull);

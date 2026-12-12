@@ -26,7 +26,7 @@ values
   ('9f032a00-0000-4000-8000-000000000111', '9f032a00-0000-4000-8000-000000000001',
    'Camila Torres Soto', 'one-way-customer@example.invalid', '+56 9 0000 0003'),
   ('9f032a00-0000-4000-8000-000000000112', '9f032a00-0000-4000-8000-000000000001',
-   'Matías Rojas Vera', 'one-way-other@example.invalid', null),
+   'Benjamín Orrego Vera', 'one-way-other@example.invalid', null),
   ('9f032a00-0000-4000-8000-000000000113', '9f032a00-0000-4000-8000-000000000002',
    'Otra Tienda Cliente', 'one-way-foreign@example.invalid', '+56 9 0000 0009');
 select set_config('request.jwt.claims', '{}', true);
@@ -136,7 +136,7 @@ values
    '9f032a00-0000-4000-8000-000000000111', '56900000003', '56900000003', 'Camila Torres Soto'),
   ('9f032a00-0000-4000-8000-000000000622', '9f032a00-0000-4000-8000-000000000001',
    '9f032a00-0000-4000-8000-000000000312', '9f032a00-0000-4000-8000-000000000611',
-   '9f032a00-0000-4000-8000-000000000112', '56900000004', '56900000004', 'Matías Rojas Vera');
+   '9f032a00-0000-4000-8000-000000000112', '56900000004', '56900000004', 'Benjamín Orrego Vera');
 
 insert into public.company_settings(tenant_id, key, value) values
   ('9f032a00-0000-4000-8000-000000000001', 'workshop_quote_review_step', 'on'),

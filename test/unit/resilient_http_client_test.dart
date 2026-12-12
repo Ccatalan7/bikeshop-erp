@@ -190,11 +190,11 @@ void main() {
       final insert = classifyRequest(
         'POST',
         Uri.parse('$_base/rest/v1/customers'),
-        body: utf8.encode(jsonEncode({'name': 'Juan Pérez'})),
+        body: utf8.encode(jsonEncode({'name': 'Juan Peña'})),
       );
       expect(insert.effect, RequestEffect.insert);
       expect(insert.label, 'Cliente');
-      expect(insert.detail, 'Juan Pérez');
+      expect(insert.detail, 'Juan Peña');
     });
 
     test('un alta con merge-duplicates es repetible', () {

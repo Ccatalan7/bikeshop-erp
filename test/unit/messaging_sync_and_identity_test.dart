@@ -56,7 +56,7 @@ void main() {
         isMe: isMe,
       );
 
-  bool staff(String id) => id == 'staff-diego' || id == 'staff-claudio';
+  bool staff(String id) => id == 'staff-martin' || id == 'staff-claudio';
 
   group('Viñabike es un solo lado del chat', () {
     test('lo mío y lo de un compañero van del lado de Viñabike', () {
@@ -69,7 +69,7 @@ void main() {
       );
       expect(
         isWrittenByBusiness(
-          message(senderId: 'staff-diego', direction: 'outbound'),
+          message(senderId: 'staff-martin', direction: 'outbound'),
           supplierChat,
           isStaffUser: staff,
         ),
@@ -89,7 +89,7 @@ void main() {
     test('en el portal decide si quien escribe es del equipo', () {
       expect(
         isWrittenByBusiness(
-          message(senderId: 'staff-diego', conversationId: 'conv-portal'),
+          message(senderId: 'staff-martin', conversationId: 'conv-portal'),
           portalChat,
           isStaffUser: staff,
         ),
@@ -108,7 +108,7 @@ void main() {
     test('un chat interno sigue siendo de personas', () {
       expect(
         isWrittenByBusiness(
-          message(senderId: 'staff-diego', conversationId: 'conv-team'),
+          message(senderId: 'staff-martin', conversationId: 'conv-team'),
           teamChat,
           isStaffUser: staff,
         ),
@@ -127,7 +127,7 @@ void main() {
     });
 
     test('la firma usa el nombre de pila', () {
-      expect(businessAuthorLabel('Diego Muñoz Pérez'), 'Viñabike · Diego');
+      expect(businessAuthorLabel('Martin Ibáñez Pérez'), 'Viñabike · Martin');
       expect(businessAuthorLabel(null), 'Viñabike');
       expect(businessAuthorLabel('  '), 'Viñabike');
     });
@@ -427,7 +427,7 @@ void main() {
 
     test('nunca se repite con otra persona ni otro taller', () async {
       final store = WhatsAppPendingSendStore.instance;
-      await store.remember(send('temp-wa-2', userId: 'staff-diego'));
+      await store.remember(send('temp-wa-2', userId: 'staff-martin'));
       await store.remember(send('temp-wa-3', tenantId: 'tenant-b'));
       expect(
         await store.pendingFor(

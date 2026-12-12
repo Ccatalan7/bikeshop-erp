@@ -13,7 +13,7 @@ select set_config('request.jwt.claim.sub', '', true);
 
 insert into public.customers (id, tenant_id, name, phone) values
   ('d3c70000-0000-4000-8000-0000000000b1', 'd3c70000-0000-4000-8000-0000000000a1',
-   'Karla Concha Gonzalez', '+56 9 5400 2018');
+   'Fabiola Mardones Galvez', '+56 9 5400 2018');
 
 select has_trigger('public', 'customers', 'trg_guard_customer_recent_duplicate',
   'customers has the recent duplicate guard');
@@ -25,7 +25,7 @@ select ok(
 select throws_ok(
   $$insert into public.customers (id, tenant_id, name, phone) values
       ('d3c70000-0000-4000-8000-0000000000b2', 'd3c70000-0000-4000-8000-0000000000a1',
-       '  karla  CONCHA gonzalez ', '954002018')$$,
+       '  fabiola  MARDONES galvez ', '954002018')$$,
   '23505', 'Este cliente ya se creó hace un momento: búscalo en la lista.',
   'the same name and phone, typed otherwise, is refused');
 
@@ -37,7 +37,7 @@ declare
 begin
   insert into public.customers (id, tenant_id, name, phone) values
     ('d3c70000-0000-4000-8000-0000000000b3', 'd3c70000-0000-4000-8000-0000000000a1',
-     'Karla Concha Gonzalez', '+56954002018');
+     'Fabiola Mardones Galvez', '+56954002018');
 exception when unique_violation then
   get stacked diagnostics v_detail = pg_exception_detail, v_hint = pg_exception_hint;
   insert into refusal values (v_detail, v_hint);
@@ -51,24 +51,24 @@ select is((select hint from refusal), 'd3c70000-0000-4000-8000-0000000000b1',
 select throws_ok(
   $$insert into public.customers (id, tenant_id, name, phone) values
       ('d3c70000-0000-4000-8000-0000000000b1', 'd3c70000-0000-4000-8000-0000000000a1',
-       'Karla Concha Gonzalez', '+56954002018')$$,
+       'Fabiola Mardones Galvez', '+56954002018')$$,
   '23505', 'duplicate key value violates unique constraint "customers_pkey"',
   'a retry with the same identity meets its own primary key, not the guard');
 
 select lives_ok(
   $$insert into public.customers (id, tenant_id, name, phone) values
       ('d3c70000-0000-4000-8000-0000000000b4', 'd3c70000-0000-4000-8000-0000000000a1',
-       'Tomás Concha', '+56 9 5400 2018')$$,
+       'Tomás Mardones', '+56 9 5400 2018')$$,
   'another person sharing the phone is created');
 select lives_ok(
   $$insert into public.customers (id, tenant_id, name, phone) values
       ('d3c70000-0000-4000-8000-0000000000b5', 'd3c70000-0000-4000-8000-0000000000a1',
-       'Karla Concha Gonzalez', '+56 9 5400 2019')$$,
+       'Fabiola Mardones Galvez', '+56 9 5400 2019')$$,
   'the same name with another phone is created');
 select lives_ok(
   $$insert into public.customers (id, tenant_id, name, phone) values
       ('d3c70000-0000-4000-8000-0000000000b6', 'd3c70000-0000-4000-8000-0000000000a2',
-       'Karla Concha Gonzalez', '+56 9 5400 2018')$$,
+       'Fabiola Mardones Galvez', '+56 9 5400 2018')$$,
   'the same customer in another shop is created');
 
 insert into public.customers (id, tenant_id, name, phone, created_at) values
@@ -91,10 +91,10 @@ select lives_ok(
 select is(
   (select count(*)::int from public.customers
     where tenant_id = 'd3c70000-0000-4000-8000-0000000000a1'
-      and lower(name) like 'karla concha gonzalez'
+      and lower(name) like 'fabiola mardones galvez'
       and right(regexp_replace(phone, '\D', '', 'g'), 9) = '954002018'),
   1,
-  'Karla stays once');
+  'Fabiola stays once');
 
 select * from finish();
 rollback;

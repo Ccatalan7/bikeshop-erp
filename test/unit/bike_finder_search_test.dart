@@ -4,7 +4,7 @@ import 'package:vinabike_erp/shared/utils/bike_finder_search.dart';
 void main() {
   const oxfordFelipe = [
     BikeFinderSearchField('Oxford South Mountain Soul', weight: 125),
-    BikeFinderSearchField('Felipe Lizama', weight: 120),
+    BikeFinderSearchField('Gonzalo Villagra', weight: 120),
     BikeFinderSearchField('+56 9 3391 5497', weight: 128),
     BikeFinderSearchField('OX-SOUTH-2024', weight: 135),
   ];
@@ -12,14 +12,14 @@ void main() {
   test('combines bicycle, customer, and telephone tokens', () {
     expect(
       bikeFinderRelationalSearchScore(
-        query: 'oxford felipe',
+        query: 'oxford gonzalo',
         fields: oxfordFelipe,
       ),
       greaterThan(0),
     );
     expect(
       bikeFinderRelationalSearchScore(
-        query: 'oxford felipe 5497',
+        query: 'oxford gonzalo 5497',
         fields: oxfordFelipe,
       ),
       greaterThan(0),
@@ -36,7 +36,7 @@ void main() {
   test('tolerates one small spelling mistake without broadening numbers', () {
     const voltta = [
       BikeFinderSearchField('Voltta Prato', weight: 125),
-      BikeFinderSearchField('Axel Peters', weight: 120),
+      BikeFinderSearchField('Bastian Kramer', weight: 120),
       BikeFinderSearchField('+569 94845974', weight: 128),
     ];
 
@@ -45,7 +45,7 @@ void main() {
       greaterThan(0),
     );
     expect(
-      bikeFinderRelationalSearchScore(query: 'axle volta', fields: voltta),
+      bikeFinderRelationalSearchScore(query: 'bastain volta', fields: voltta),
       greaterThan(0),
     );
     expect(
@@ -56,14 +56,14 @@ void main() {
 
   test('normalizes accents, punctuation, serials, and formatted phones', () {
     const fields = [
-      BikeFinderSearchField('Joaquín Saldías'),
+      BikeFinderSearchField('Damián Escárate'),
       BikeFinderSearchField('+56 9 2015 8558'),
       BikeFinderSearchField('DBG-DRIVETRAIN-NO-PROFILE-1777'),
     ];
 
     expect(
       bikeFinderRelationalSearchScore(
-        query: 'joaquin 2015 8558',
+        query: 'damian 2015 8558',
         fields: fields,
       ),
       greaterThan(0),

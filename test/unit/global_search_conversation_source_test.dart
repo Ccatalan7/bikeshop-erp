@@ -8,14 +8,14 @@ import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 /// Un hilo se pide por la empresa **y** por la persona.
 ///
 /// Las filas replican producción (2026-09-17): el chat de WhatsApp se titula
-/// «TeknoBike» y el vendedor con el que se habla es Diego Muñoz, que sólo
+/// «TeknoBike» y el vendedor con el que se habla es Martin Ibáñez, que sólo
 /// aparece en el vínculo y en la ficha del contacto.
 void main() {
   Map<String, dynamic> row({
     String? title = 'TeknoBike',
     String? channel = 'whatsapp',
-    String? bindingName = 'Diego',
-    String? contactName = 'Diego Muñoz',
+    String? bindingName = 'Martin',
+    String? contactName = 'Martin Ibáñez',
     String? phone = '56977014463',
     String counterparty = 'supplier',
   }) =>
@@ -38,9 +38,9 @@ void main() {
         ],
       };
 
-  test('«diego» encuentra el chat que se titula TeknoBike', () {
+  test('«martin» encuentra el chat que se titula TeknoBike', () {
     final outcome = rankGlobalSearch(
-      query: GlobalSearchQuery.parse('diego'),
+      query: GlobalSearchQuery.parse('martin'),
       entries: <GlobalSearchEntry>[globalSearchConversationEntry(row())!],
     );
     expect(outcome.flattened.single.entry.id, 'conversation:c1');
@@ -48,22 +48,22 @@ void main() {
   });
 
   test('la persona es un nombre del hilo, no sólo texto que contiene', () {
-    // Si fuera texto suelto no ganaría el bono de nombrar; acá «diego» nombra
+    // Si fuera texto suelto no ganaría el bono de nombrar; acá «martin» nombra
     // este hilo tanto como lo nombra «teknobike».
     final entry = globalSearchConversationEntry(row())!;
-    expect(entry.titleWords, containsAll(<String>['teknobike', 'diego']));
+    expect(entry.titleWords, containsAll(<String>['teknobike', 'martin']));
   });
 
   test('el nombre de la ficha manda sobre el perfil de WhatsApp', () {
     final entry = globalSearchConversationEntry(row())!;
-    expect(entry.subtitle, startsWith('Diego Muñoz · WhatsApp'));
+    expect(entry.subtitle, startsWith('Martin Ibáñez · WhatsApp'));
     // Y el perfil sigue encontrándose, porque comparten la primera palabra.
-    expect(entry.titleWords, contains('diego'));
+    expect(entry.titleWords, contains('martin'));
   });
 
   test('sin ficha del proveedor queda el nombre del perfil', () {
     final entry = globalSearchConversationEntry(row(contactName: null))!;
-    expect(entry.subtitle, startsWith('Diego · WhatsApp'));
+    expect(entry.subtitle, startsWith('Martin · WhatsApp'));
   });
 
   test('«teknobike» sigue encontrando su propio hilo', () {
@@ -100,17 +100,24 @@ void main() {
 
   test('un hilo sin persona no repite el título en la segunda línea', () {
     final entry = globalSearchConversationEntry(
-      row(title: 'Victor Calfual', bindingName: 'Victor Calfual',
+      row(
+          title: 'Elias Manqui',
+          bindingName: 'Elias Manqui',
           contactName: null),
     )!;
-    expect(entry.title, 'Victor Calfual');
+    expect(entry.title, 'Elias Manqui');
     expect(entry.subtitle, startsWith('WhatsApp'));
   });
 
   test('un hilo interno se nombra por su canal cuando no tiene título', () {
     final entry = globalSearchConversationEntry(
-      row(title: null, channel: 'internal', bindingName: null,
-          contactName: null, phone: null, counterparty: 'internal'),
+      row(
+          title: null,
+          channel: 'internal',
+          bindingName: null,
+          contactName: null,
+          phone: null,
+          counterparty: 'internal'),
     )!;
     expect(entry.title, 'Conversación · Interno');
   });

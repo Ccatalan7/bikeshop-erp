@@ -1101,7 +1101,7 @@ void main() {
         expect(find.byType(ListView), findsNothing);
         for (final invented in const <String>[
           'Carlos Rivera',
-          'Maria José Soto',
+          'Maria José Vidal',
           'Felipe Andrés',
           'Andrea Pvez',
         ]) {

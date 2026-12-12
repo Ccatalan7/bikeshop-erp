@@ -107,14 +107,14 @@ void main() {
       expect(
         resolveSupplierMessagingContactName({
           'sales_rep_name': 'Felipe Soto',
-          'contact_person': 'María Pérez',
+          'contact_person': 'María Peña',
         }),
         'Felipe',
       );
       expect(
         resolveSupplierMessagingContactName({
           'sales_rep_name': ' ',
-          'contact_person': 'María Pérez',
+          'contact_person': 'María Peña',
         }),
         'María',
       );

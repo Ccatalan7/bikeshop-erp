@@ -40,7 +40,7 @@ select is(public.record_whatsapp_template_reviews_v1('e2e30000-0000-4000-8000-00
 insert into public.suppliers (id, tenant_id, name, rut, legal_name, sales_rep_name, sales_rep_phone, payment_terms) values
   ('e2e30000-0000-4000-8000-000000000031', 'e2e30000-0000-4000-8000-000000000001',
    'Distribuidor de la mañana', '76.555.666-7', 'Distribuidora La Mañana Ltda.',
-   'Álvaro Curín Soto', '+56 9 1234 5678', 'net30'),
+   'Gastón Durán Soto', '+56 9 1234 5678', 'net30'),
   ('e2e30000-0000-4000-8000-000000000032', 'e2e30000-0000-4000-8000-000000000001',
    'Distribuidor sin celular', null, null, null, null, 'prepaid');
 
@@ -48,7 +48,7 @@ insert into public.suppliers (id, tenant_id, name, rut, legal_name, sales_rep_na
 -- `trg_supplier_contacts_project_primary`): su celular es el del proveedor.
 insert into public.supplier_contacts (tenant_id, supplier_id, name, phone, is_primary, is_active, greeting_style, greeting_custom_name)
 values ('e2e30000-0000-4000-8000-000000000001', 'e2e30000-0000-4000-8000-000000000031',
-        'Álvaro Curín Soto', '+56 9 1234 5678', true, true, 'custom', 'Álvaro');
+        'Gastón Durán Soto', '+56 9 1234 5678', true, true, 'custom', 'Gastón');
 
 insert into public.supplier_catalog_feeds (
   id, tenant_id, supplier_id, format, endpoint_template, last_ok_at, last_status
@@ -261,13 +261,13 @@ select is(
 select is(
   (select request ->> 'templateName' || ':' || (request #>> '{templateComponents,0,parameters,0,text}')
      || ':' || (request ->> 'contextType') || ':' || (request #>> '{metadata,source}') from om_sent),
-  'documento_adjunto_v1:Álvaro:purchase_order:supplier_order_dispatch',
+  'documento_adjunto_v1:Gastón:purchase_order:supplier_order_dispatch',
   'the document template, greeting as the contact sheet says');
 select matches((select request ->> 'templateDocumentToken' from om_sent), '^[A-Za-z0-9_-]{43}$',
   'with a one-time code for the PDF');
 select is(
   (select request ->> 'caption' from om_sent),
-  'Hola Álvaro, te enviamos el documento adjunto desde Viñabike. Si tienes dudas, responde este mensaje.',
+  'Hola Gastón, te enviamos el documento adjunto desde Viñabike. Si tienes dudas, responde este mensaje.',
   'the text is the approved template''s');
 select is(
   (select actor_id from om_sent), 'e2e30000-0000-4000-8000-000000000091'::uuid,
@@ -297,7 +297,7 @@ select is(
 select is(
   (select (document #>> '{supplier,name}') || ' · ' || (document #>> '{supplier,legal_name}') || ' · '
      || (document #>> '{supplier,payment_terms}') || ' · ' || (document #>> '{supplier,contact}') from om_doc),
-  'Distribuidor de la mañana · Distribuidora La Mañana Ltda. · net30 · Álvaro Curín Soto · +56 9 1234 5678',
+  'Distribuidor de la mañana · Distribuidora La Mañana Ltda. · net30 · Gastón Durán Soto · +56 9 1234 5678',
   'and who it is for');
 select is(
   (select public.workshop_notice_document_v1(

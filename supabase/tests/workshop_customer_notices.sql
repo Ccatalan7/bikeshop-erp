@@ -72,7 +72,7 @@ select is((select rejected_reason from public.whatsapp_template_reviews
 
 insert into public.customers (id, tenant_id, name, phone, email, auth_user_id, is_active) values
   ('a5e00000-0000-4000-8000-000000000011', 'a5e00000-0000-4000-8000-000000000001',
-   'María José Rojas Pérez', '+56 9 1111 2222', 'Maria.Rojas@Example.invalid', null, true),
+   'María José Rojas Peña', '+56 9 1111 2222', 'Maria.Rojas@Example.invalid', null, true),
   ('a5e00000-0000-4000-8000-000000000012', 'a5e00000-0000-4000-8000-000000000001',
    'Pedro Sin Correo', '+56 9 3333 4444', null, null, true),
   ('a5e00000-0000-4000-8000-000000000013', 'a5e00000-0000-4000-8000-000000000001',
@@ -331,7 +331,7 @@ create temporary table claimed_notices on commit drop as
 select is((select count(*)::integer from claimed_notices), 4, 'an expired lease is claimed again');
 select is((select payload #>> '{job,customerName}' || '|' || (payload #>> '{job,item}') || '|' || (payload->>'linkKind')
      from claimed_notices where payload->>'kind' = 'received' and payload #>> '{job,number}' = 'PG-N1'),
-  'María José Rojas Pérez|Trek Marlin 7|claim',
+  'María José Rojas Peña|Trek Marlin 7|claim',
   'the received e-mail knows the customer, the bike and links to create the account');
 select matches((select payload->>'link' from claimed_notices where payload #>> '{job,number}' = 'PG-N1'),
   '^https://tienda-a\.example\.invalid/cuenta/vincular#c=[A-Za-z0-9_-]{43}$',

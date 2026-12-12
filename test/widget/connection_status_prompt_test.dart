@@ -123,7 +123,7 @@ void main() {
   testWidgets('lo que no llegó queda a la vista hasta que se resuelve',
       (tester) async {
     await pump(tester);
-    await recordFailure('Juan Pérez');
+    await recordFailure('Juan Peña');
     await tester.pumpAndSettle();
     expect(find.textContaining('1 cambio sin guardar', findRichText: true),
         findsOneWidget);
@@ -131,7 +131,7 @@ void main() {
     await tester
         .tap(find.textContaining('1 cambio sin guardar', findRichText: true));
     await tester.pumpAndSettle();
-    expect(find.text('Cliente · Juan Pérez'), findsOneWidget);
+    expect(find.text('Cliente · Juan Peña'), findsOneWidget);
     expect(find.textContaining('Puede que haya llegado'), findsOneWidget);
     expect(
         find.textContaining('revisa que no esté ya guardado'), findsOneWidget);

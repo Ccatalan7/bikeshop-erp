@@ -17,7 +17,7 @@ Map<String, Object?> _projection({List<Map<String, Object?>>? lines}) => {
         'name': 'MKR Imports',
         'legal_name': 'MKR Importaciones Limitada',
         'rut': '76.000.000-0',
-        'contact': 'Álvaro Curín · +56 9 0000 0000',
+        'contact': 'Gastón Durán · +56 9 0000 0000',
         'payment_terms': 'net30',
       },
       'lines': lines ??
@@ -59,7 +59,7 @@ void main() {
     expect(order.buyerCity, 'Viña del Mar');
     expect(order.supplierName, 'MKR Imports');
     expect(order.supplierLegalName, 'MKR Importaciones Limitada');
-    expect(order.supplierContact, 'Álvaro Curín · +56 9 0000 0000');
+    expect(order.supplierContact, 'Gastón Durán · +56 9 0000 0000');
     expect([
       for (final line in order.lines) line.reference
     ], [

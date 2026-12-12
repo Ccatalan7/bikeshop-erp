@@ -246,8 +246,8 @@ void main() {
       );
       final cerrada = PurchaseOrderMessage.forDocument(
         document,
-        recipientName: 'Álvaro Curín',
-        greetingName: 'Álvaro',
+        recipientName: 'Gastón Durán',
+        greetingName: 'Gastón',
         recipientPhone: '+56900000000',
         attachmentName: 'x.pdf',
         windowIsOpen: false,
@@ -255,8 +255,8 @@ void main() {
       );
       final abierta = PurchaseOrderMessage.forDocument(
         document,
-        recipientName: 'Álvaro Curín',
-        greetingName: 'Álvaro',
+        recipientName: 'Gastón Durán',
+        greetingName: 'Gastón',
         recipientPhone: '+56900000000',
         attachmentName: 'x.pdf',
         windowIsOpen: true,
@@ -265,10 +265,10 @@ void main() {
 
       expect(
         cerrada.templateText,
-        WhatsAppService.documentTemplatePreview('Álvaro',
+        WhatsAppService.documentTemplatePreview('Gastón',
             greetingIsChosen: true),
       );
-      expect(cerrada.templateText, startsWith('Hola Álvaro,'));
+      expect(cerrada.templateText, startsWith('Hola Gastón,'));
       expect(cerrada.deliveryCaveat, contains('PDF'));
       expect(cerrada.copyWith(body: 'otro').templateText, cerrada.templateText);
       // Dentro de la ventana sale el texto y, después, el PDF.
