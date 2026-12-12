@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "tests-real-names-check",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/check_real_names_in_tests.sh",
+      "sha256": "aa88e3fc2f7352c96b5c537ee30504169ffb64d8f799f9669d5dd6cd09330888"
+    }
+  ]
+}
