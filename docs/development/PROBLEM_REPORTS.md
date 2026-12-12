@@ -85,6 +85,14 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
    producción: sólo navegar). Busca la causa de raíz
    (`docs/development/AGENT_ROOT_FIX_PLAN.md`), no el síntoma.
 
+   **Lo que la base le rechazó a esa hora** está en los registros, no en una
+   tabla: `bash scripts/db/hosted_logs.sh --from … --to …` con
+   `postgres_logs` de severidad `ERROR` y `edge_logs` con estado 4xx en
+   `/rpc/`. `workshop_command_attempts` anota los guardados y cambios de
+   estado del taller, pero no todo: facturar un presupuesto no. El
+   2026-12-12 sólo así apareció que «no me deja facturar» eran cuatro
+   rechazos del servidor, con su mensaje exacto.
+
    **Antes de cambiar nada, decide si es a propósito** (dueño, 2026-12-12:
    que no se ponga «a trabajar forzadamente en algo que no es un problema
    realmente»). Busca la regla: el texto que la pantalla le mostró, el
