@@ -289,7 +289,11 @@ Y `1 / count(*)` con dos filas o más imprime `0` sin fallar, que se lee como
 falla. El conteo va dentro del `case`: `select 1 / (case when count(*) = 5
 then 1 else 0 end)`. Pasó en `verify_hidden_products_leave_google.sql`: el
 despliegue selló con dos afirmaciones que no podían fallar; se corrigió el
-archivo y se volvió a correr contra producción.
+archivo y se volvió a correr contra producción. **Desde el 2026-12-12 lo
+rechaza `deploy_migration.sh` antes de aplicar** (`contains_silent_assertion`
+en `scripts/db/lib.sh`): escrito dos veces, igual volvió a aparecer en el
+read-back de `20261212200000` y se vio sólo en el ensayo. Un `having` dentro
+de una subconsulta sigue permitido, porque la cuenta de afuera sí falla.
 
 Un probe con lógica plpgsql sí es válido, pero es de `local` y se corre con
 `query.sh local --file` (ver `scripts/db/probes/`).

@@ -276,6 +276,31 @@ assert_contains "$do_block_output" "nothing was applied"
 ! grep -Fq 'WRITE 20260817010303_do_block_readback.sql' "$FAKE_LOG" ||
   fail "A migration whose read-back the remote path refuses was applied."
 
+# A read-back that cannot fail is refused before anything is applied: a
+# having on the assertion drops its only row, and 1 / count(*) prints 0 with
+# two rows (2026-12-09, 12-11 and 12-12).
+printf 'begin; select 4; commit;\n' \
+  >"$FAKE_REPO/supabase/migrations/20260817010606_silent_readback.sql"
+for silent in \
+  "select 1 / count(*)::integer as two_functions from pg_proc where proname in ('a', 'b') having count(*) = 2;" \
+  "select 1 / count(*) as one_function from pg_proc where proname = 'a';"; do
+  printf '%s\n' "$silent" >"$TEST_TMP/silent-verification.sql"
+  if silent_output="$(
+    cd "$FAKE_REPO"
+    VINABIKE_DB_WRITE_CONFIRM=production \
+      FAKE_LOG="$FAKE_LOG" \
+      FAKE_STAMP_DIR="$FAKE_STAMP_DIR" \
+      scripts/db/deploy_migration.sh \
+        --migration supabase/migrations/20260817010606_silent_readback.sql \
+        --verify "$TEST_TMP/silent-verification.sql" 2>&1
+  )"; then
+    fail "A read-back that cannot fail was accepted: $silent"
+  fi
+  assert_contains "$silent_output" "cannot fail"
+done
+! grep -Fq 'WRITE 20260817010606_silent_readback.sql' "$FAKE_LOG" ||
+  fail "A migration with a read-back that cannot fail was applied."
+
 # A cloud session (no Postgres port) stamps the exact version with an insert
 # through query.sh, never through the CLI's repair, and reads it back.
 printf 'begin; select 5; commit;\n' \

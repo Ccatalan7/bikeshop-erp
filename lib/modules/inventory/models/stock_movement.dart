@@ -429,6 +429,8 @@ class StockMovement {
       'purchase_supplier_return' => 'devolución a proveedor',
       'mechanic_job' => 'trabajo de taller',
       'online_order' => 'pedido online',
+      'product_set_conversion' => 'conversión a juego',
+      'product_merge' => 'unión de fichas',
       _ => 'documento fuente',
     };
   }
@@ -483,6 +485,10 @@ class StockMovement {
       case 'transfer':
       case 'transfer_in':
       case 'transfer_out':
+      // Traspasos a costo entre fichas: la unión (20261212001000) y la
+      // conversión a juego (20261212200000).
+      case 'product_merge_transfer':
+      case 'product_set_conversion':
         return StockMovementCategory.transfer;
       case 'adjustment':
       case 'manual':

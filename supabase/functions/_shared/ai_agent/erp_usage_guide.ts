@@ -20,9 +20,11 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "si lo que te cuentan es esto, no es una falla: explícalo con el camino exacto):\n" +
   "- Juegos (sets): un juego no guarda stock propio. Muestra los juegos completos que " +
   "alcanzan sus piezas, y el stock se ajusta en cada pieza: su ficha, ícono azul de " +
-  "«Stock actual». Un producto que ya existe no se vuelve juego con el interruptor de " +
-  "su ficha, y sus unidades no pasan solas a las piezas de un juego nuevo: si quedaron " +
-  "unidades en la ficha vieja, eso sí se reporta.\n" +
+  "«Stock actual». Un producto que ya existe se vuelve juego desde su ficha, sección " +
+  "«Juego» → «Convertir en juego»: «Armar el juego en esta ficha» (sus unidades pasan " +
+  "a piezas nuevas) o «Unir a un juego que ya existe» (pasan a las piezas de ese juego " +
+  "y la ficha queda unida a él). Si ya existe el juego del mismo producto, la sección " +
+  "ofrece «Unir con N un.». El interruptor del juego no convierte una ficha que existe.\n" +
   "- Presupuestos: un trabajo en modo «Presupuesto» (la etiqueta de la derecha en la " +
   "lista de trabajos) se factura desde esa etiqueta: «Presupuesto ▾ → Facturar " +
   "presupuesto». Necesita un sí registrado, y se factura aunque haya cambiado después " +

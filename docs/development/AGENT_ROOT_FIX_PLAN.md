@@ -1491,22 +1491,6 @@ comprobación posterior a publicar (`publish_android_workflow.mjs`) también
 baja el archivo, y por eso el entorno de la nube necesita los dominios de
 artifacts de GitHub. Sin apuro; en una ronda propia.
 
-**R-76 · Una ficha que ya tenía unidades no se vuelve juego, y sus unidades
-quedan varadas (2026-12-12).** El interruptor «Es un Juego/Set» se apaga en
-una ficha existente y dice «Crea un juego nuevo»; `save_product_set_aggregate`
-rechaza una ficha con stock. Nadie mueve ese stock a las piezas. El coworker
-lo hizo como decía la pantalla con el TX50: creó el juego 23325 con sus dos
-piezas a las 13:09 y, para liberar el código, dejó la ficha vieja inactiva,
-con código «0» y sus 4 unidades ($35.960 a costo, factura 53976). Medido ese
-día: el juego vende 0. Raíz: convertir en juego es un traspaso de
-existencias que no tiene comando, el mismo hueco que tenía «Unir» antes de
-`product_merge_transfer`. Arreglo propuesto en el lienzo «Convertir un
-producto en juego»: dos caminos desde la sección del juego de la ficha,
-«Armar el juego en esta ficha» (la ficha pasa a ser el juego, las piezas
-reciben las unidades a costo, sin asiento) y «Unir a un juego que ya existe»
-(traspaso a las piezas y la ficha se une al juego, como «Unir»). Su primer
-uso deja sano el TX50. Espera la palabra del dueño sobre el lienzo.
-
 **R-77 · La ficha que queda de una unión no muestra sus otros proveedores
 (2026-12-12).** «Unir» guarda los SKU y códigos de las fichas unidas en
 `products.alternate_codes`, un arreglo de texto sin proveedor: sirve para
@@ -1519,7 +1503,54 @@ Arreglo: guardar el código con su proveedor (una fila por proveedor y código,
 sembrada desde las fichas unidas y las compras) y mostrarlo en la ficha. Es
 visible: va primero a un lienzo.
 
+**R-78 · La lista de productos baja el catálogo entero y lo guarda 5 minutos
+(2026-12-12).** `InventoryService.getProductsForList` pide las 1.714 fichas
+(`fetchAll`, en páginas de 1.000) y la lista pinta esa copia mientras no
+venza; sólo la vence lo que escribe por el mismo servicio. Después de unir la
+ficha vieja del TX50 a su juego, la lista siguió mostrando la ficha con 4
+unidades y el juego en 0. «Unir» y «Convertir en juego» ya la vencen al
+terminar, y la lista abierta se relee
+(`product_list_copy_after_catalog_command_test.dart`). Queda la raíz, la
+misma de R-03: que la lista busque y pagine en el servidor y se entere de un
+cambio por el aviso de la base, no por reloj ni por quién escribió.
+
+**R-79 · Las piezas de un juego comprado entran a su costo promedio, no al
+precio de la compra (2026-12-12).** La tarjeta de costo busca la línea de la
+factura con el mismo producto que el movimiento; cuando la línea es del juego
+y el stock entra a sus piezas, no la encuentra y usa el promedio (o el costo
+de apertura). Medido: 2 líneas de juego (junio de 2026) y sus 2 entradas de
+piezas quedaron `average`. Arreglo: si no hay línea de la pieza, leer la del
+juego y repartirla con `private.product_set_cost_split_v1`, la misma regla de
+«Convertir en juego». Cambia la valorización de esas entradas: se ensaya
+contra producción.
+
+**R-80 · Anular una recepción de compra exige el stock en la ficha original
+(2026-12-12).** `void_purchase_goods_receipt` frena con «Insufficient current
+stock to void receipt line» si la ficha recibida ya no tiene las unidades.
+Después de «Unir» o de «Convertir en juego» la ficha queda en 0 y la
+recepción no se puede anular: 3 líneas de recepción son hoy de fichas unidas
+o de juegos (23 recepciones desde el flujo nuevo). Es una regla rígida: la
+anulación debe seguir a la ficha que quedó o a las piezas, como ya hacen
+`restore_purchase_invoice_inventory` y `restore_sales_invoice_inventory`
+desde `20261212200000`.
+
 ### Cerrado
+
+- 2026-12-12 · R-76, una ficha que ya tenía unidades no se volvía juego y sus
+  unidades quedaban varadas: con el TX50 el coworker armó el juego 23325 al
+  lado y la ficha vieja quedó inactiva con sus 4 unidades ($35.960), y el
+  juego vendía 0. Raíz: convertir en juego es un traspaso de existencias que
+  no tenía comando. → `convert_product_to_set_v1` (`20261212200000`, con
+  `20261212210000` para el parecido de los juegos) y la pantalla «Convertir
+  en juego» desde la sección «Juego» de la ficha: «Armar el juego en esta
+  ficha» o «Unir a un juego que ya existe». Traspaso a costo promedio, sin
+  asiento, con el reparto guardado en `product_set_conversion_lines`; la
+  anulación de una venta o compra de antes reparte entre las piezas, y lo
+  que llega tarde a la ficha unida pasa a las piezas al confirmar. Prueba
+  `convert_product_to_set.sql` (33/33). Primer uso, el mismo día desde la
+  app: el TX50 quedó con 4 juegos completos (piezas 4 + 4 a $4.495), la
+  ficha vieja unida al juego, y la bodega valorizada ($5.289.777,93), la
+  cuenta 1105 y los 3.306 asientos iguales antes y después.
 
 - 2026-12-12 · «Facturar presupuesto» rechazaba un presupuesto de servicio
   que cambió después del sí. B1.3 (`20261207100000`) soltó facturar como

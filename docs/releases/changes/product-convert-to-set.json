@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "product-convert-to-set",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Inventario: convertir un producto en juego",
+  "summary": "Un producto que ya tiene unidades se convierte en juego desde la sección «Juego» de su ficha, y sus unidades pasan a las piezas a costo.",
+  "items": [
+    "«Armar el juego en esta ficha» crea las piezas con sus unidades; el código, las fotos y la página web del producto siguen iguales.",
+    "«Unir a un juego que ya existe» pasa las unidades a las piezas de ese juego y deja el producto unido a él, con su dirección web y sus códigos.",
+    "La lista de productos se actualiza al tiro después de unir fichas o de convertir un producto en juego."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_set_conversion_page.dart",
+      "sha256": "2c66f76448f5ea3ba769c56c527dd34fc616c11dbec1b1a981a3863b3097bb10"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_set_conversion_panel.dart",
+      "sha256": "efaa1f2c22f04031e89fae3ab5152945ad737e3ad4acc8d9ca22e179b7854fec"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "146d04141afec22489707c1c55692d696ebdecdc71cf5d9b076fb4b78e7e6cde"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "d7788ba7fd9ffea35e6baf45140e425261edbd332ed828c86e1d451a9eef7799"
+    },
+    {
+      "path": "lib/modules/inventory/services/inventory_service.dart",
+      "sha256": "a4783e0152120e7a9d2fb2b59223040f87fa0ab94ec583a6f5a2ce37389886de"
+    },
+    {
+      "path": "supabase/migrations/20261212200000_convert_product_to_set.sql",
+      "sha256": "c0a10ff47a15cf88008184c5c141cb1fbd788b774694883e85feba51c15ef62c"
+    }
+  ]
+}

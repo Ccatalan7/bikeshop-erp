@@ -8,6 +8,8 @@ import '../models/inventory_models.dart';
 import '../models/product_removal.dart';
 import '../models/product_spec_member_profile.dart';
 import '../models/stock_adjustment.dart';
+import 'product_merge_service.dart';
+import 'product_set_conversion_service.dart';
 
 enum InventoryExternalStockFilter {
   any(0),
@@ -104,6 +106,8 @@ class InventoryService extends ChangeNotifier {
 
   @override
   void dispose() {
+    ProductMergeService.changes.removeListener(invalidateProductsCache);
+    ProductSetConversionService.changes.removeListener(invalidateProductsCache);
     _externalSearchController.close();
     super.dispose();
   }
@@ -225,7 +229,14 @@ class InventoryService extends ChangeNotifier {
     }
   }
 
-  InventoryService(this._db, this._tenantService);
+  InventoryService(this._db, this._tenantService) {
+    // «Unir» y «Convertir en juego» cambian el stock, el costo y el estado
+    // de varias fichas en un comando que no pasa por este servicio: la
+    // copia de la lista deja de servir en ese momento (2026-12-12: el TX50
+    // seguía con 4 unidades y su juego en 0 después de unirlos).
+    ProductMergeService.changes.addListener(invalidateProductsCache);
+    ProductSetConversionService.changes.addListener(invalidateProductsCache);
+  }
 
   // Product operations
   Future<List<Product>> getProducts({

@@ -171,7 +171,7 @@ class _SetConfigurationWidgetState extends State<SetConfigurationWidget> {
           ),
           subtitle: Text(
             !widget.canChangeSetStatus && !widget.isSet
-                ? 'Un producto existente no se convierte en juego desde esta ficha. Crea un juego nuevo para definir su composición de forma atómica.'
+                ? 'Una ficha que ya existe se convierte con «Convertir en juego».'
                 : 'El juego no guarda stock propio: su disponibilidad se calcula desde sus componentes.',
           ),
           value: widget.isSet,

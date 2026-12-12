@@ -116,6 +116,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         ProblemReportsPage,
         ProductListPage,
         ProductMergePage,
+        ProductSetConversionPage,
         ServiceListPage,
         PurchaseInvoiceExitGuard,
         PurchaseInvoiceFormPage,
@@ -2012,6 +2013,22 @@ class AppRouter {
                   () => erp.ProductFormPage(
                     productId: id,
                     lockProductType: true,
+                  ),
+                );
+              },
+            ),
+            // Convertir una ficha en juego (R-76, 2026-12-12). ?set= abre
+            // «Unir a un juego que ya existe» con ese juego elegido.
+            GoRoute(
+              path: ':id/convert-to-set',
+              pageBuilder: (context, state) {
+                final id = state.pathParameters['id']!;
+                return _buildDeferredPageWithNoTransition(
+                  context,
+                  state,
+                  () => erp.ProductSetConversionPage(
+                    productId: id,
+                    initialSetId: state.uri.queryParameters['set'],
                   ),
                 );
               },

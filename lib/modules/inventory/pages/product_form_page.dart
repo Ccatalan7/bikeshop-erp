@@ -44,6 +44,9 @@ import '../services/inventory_service.dart' as inventory_services;
 import '../services/product_image_fingerprint_service.dart';
 import '../services/product_on_order_terms_service.dart';
 import '../widgets/set_configuration_widget.dart';
+import '../widgets/product_set_conversion_panel.dart';
+import '../models/product_set_conversion.dart';
+import 'product_set_conversion_page.dart';
 import '../widgets/product_sku_field_row.dart';
 import '../widgets/product_on_order_terms_editor.dart';
 import '../models/product_model_draft.dart';
@@ -6387,7 +6390,7 @@ class _ProductFormPageState extends State<ProductFormPage>
           _buildSectionCard(
             theme,
             icon: Icons.inventory_2_outlined,
-            title: 'Configuración de Juego/Set',
+            title: 'Juego',
             children: _buildSetConfigurationFields(theme),
           ),
         ],
@@ -12453,6 +12456,18 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
   }
 
   List<Widget> _buildSetConfigurationFields(ThemeData theme) {
+    // Una ficha que ya existe y no es juego se convierte con «Convertir en
+    // juego» (R-76): la base traspasa sus unidades a las piezas a costo.
+    final existing = _existingProduct;
+    if (existing?.id != null && !existing!.isSet) {
+      if (existing.isMerged) return [_buildMergedIntoRow(theme, existing)];
+      return [
+        ProductSetConversionPanel(
+          productId: existing.id!,
+          onConvert: ({String? setId}) => _openSetConversion(setId: setId),
+        ),
+      ];
+    }
     final price =
         double.tryParse(_priceController.text.replaceAll(',', '.')) ?? 0;
     final cost =
@@ -12473,6 +12488,77 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
         parentCost: cost,
       ),
     ];
+  }
+
+  /// Abre «Convertir en juego». Dentro del editor en diálogo se abre encima,
+  /// también en diálogo, para no perder lo que la ficha tiene abierto. Si la
+  /// conversión pasa, la ficha se vuelve a leer: ahora es el juego o quedó
+  /// unida a uno.
+  Future<void> _openSetConversion({String? setId}) async {
+    final productId = _existingProduct?.id;
+    if (productId == null) return;
+    Object? result;
+    if (widget.showInDialog) {
+      result = await showGeneralDialog<Object?>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: false,
+        barrierLabel: 'Cerrar convertir en juego',
+        barrierColor: Colors.black.withValues(alpha: 0.5),
+        pageBuilder: (dialogContext, _, __) => SafeArea(
+          minimum: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1440, maxHeight: 940),
+              child: Material(
+                clipBehavior: Clip.antiAlias,
+                borderRadius: BorderRadius.circular(14),
+                child: ProductSetConversionPage(
+                  productId: productId,
+                  initialSetId: setId,
+                  includeWorkspaceShell: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      final route = productSetConversionRoute(productId, setId: setId);
+      WorkspaceManager? workspace;
+      try {
+        workspace = context.read<WorkspaceManager>();
+      } on ProviderNotFoundException {
+        workspace = null;
+      }
+      result = workspace != null
+          ? await workspace.pushActiveWorkspace<Object?>(route)
+          : await context.push<Object?>(route);
+    }
+    if (!mounted || result is! ProductSetConversionResult) return;
+    await _loadProduct();
+  }
+
+  /// Una ficha unida a otra (por «Unir» o al unirse a un juego): su stock y
+  /// su historia están en la que quedó.
+  Widget _buildMergedIntoRow(ThemeData theme, Product product) {
+    final targetId = product.mergedIntoProductId!;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Unida a otra ficha',
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        OutlinedButton(
+          onPressed: () => context.push('/inventory/products/$targetId/edit'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+          child: const Text('Abrir la que quedó'),
+        ),
+      ],
+    );
   }
 
   void _handleSetStatusChanged(bool value) {

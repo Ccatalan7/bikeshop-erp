@@ -32,6 +32,32 @@ contains_transaction_control() {
       '(^|;)[[:space:]]*(begin([[:space:]]+(work|transaction))?|commit([[:space:]]+(work|transaction))?|rollback([[:space:]]+(work|transaction))?|end([[:space:]]+(work|transaction))?|set[[:space:]]+transaction)([[:space:];]|$)'
 }
 
+# True when SQL read on stdin has a read-back assertion that cannot fail:
+# «select 1 / count(*)» prints 0 with two rows or more, and a «having» on the
+# assertion itself drops its only row when the promise is broken. Both pass
+# in silence. Written down on 2026-12-09 and 2026-12-11, it still reached a
+# deploy again on 2026-12-12; deploy_migration.sh refuses it before applying.
+# A «having» inside a subquery (depth > 0) is fine: the outer count fails.
+contains_silent_assertion() {
+  sed -e 's/--.*$//' | tr '\r\n\t' '   ' | awk '
+    BEGIN { RS = ";"; found = 0 }
+    {
+      s = tolower($0)
+      sub(/^ +/, "", s)
+      if (s !~ /^select +1 *\//) next
+      if (s ~ /1 *\/ *count *\(/) { found = 1; exit }
+      depth = 0
+      n = length(s)
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (c == "(") depth++
+        else if (c == ")") depth--
+        else if (depth == 0 && substr(s, i, 7) == " having") { found = 1; exit }
+      }
+    }
+    END { exit found ? 0 : 1 }'
+}
+
 sha256_file() {
   if command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | awk '{print $1}'

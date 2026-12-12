@@ -249,6 +249,8 @@ class ProductCostRow {
       case 'product_set_parent_stock_transfer_in':
       case 'product_set_parent_stock_transfer_out':
         return 'Traspaso de juego';
+      case 'product_set_conversion':
+        return 'Juego convertido';
       default:
         return 'Movimiento';
     }

@@ -70,6 +70,6 @@ void main() {
 
     final toggle = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
     expect(toggle.onChanged, isNull);
-    expect(find.textContaining('no se convierte en juego'), findsOneWidget);
+    expect(find.textContaining('Convertir en juego'), findsOneWidget);
   });
 }

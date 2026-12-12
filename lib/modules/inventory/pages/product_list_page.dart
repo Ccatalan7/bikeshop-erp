@@ -28,6 +28,8 @@ import '../models/product_removal.dart';
 import '../services/brand_service.dart';
 import '../services/category_service.dart';
 import '../services/inventory_service.dart' as inventory_services;
+import '../services/product_merge_service.dart';
+import '../services/product_set_conversion_service.dart';
 import '../utils/category_subtree.dart';
 import '../utils/product_margin.dart';
 import '../utils/product_store_page.dart';
@@ -316,6 +318,8 @@ class _ProductListPageState extends State<ProductListPage> {
     _inventoryService = Provider.of<inventory_services.InventoryService>(
         context,
         listen: false);
+    ProductMergeService.changes.addListener(_reloadAfterCatalogCommand);
+    ProductSetConversionService.changes.addListener(_reloadAfterCatalogCommand);
     _categoryService = Provider.of<CategoryService>(context, listen: false);
     _brandService = Provider.of<BrandService>(context, listen: false);
     _purchaseService = Provider.of<PurchaseService>(context, listen: false);
@@ -575,8 +579,19 @@ class _ProductListPageState extends State<ProductListPage> {
     }
   }
 
+  /// «Unir» y «Convertir en juego» mueven unidades entre fichas con su propio
+  /// comando: la lista abierta se relee del servidor, sin perder la búsqueda
+  /// ni la posición.
+  void _reloadAfterCatalogCommand() {
+    if (!mounted) return;
+    unawaited(_loadProducts(forceRefresh: true, preserveState: true));
+  }
+
   @override
   void dispose() {
+    ProductMergeService.changes.removeListener(_reloadAfterCatalogCommand);
+    ProductSetConversionService.changes
+        .removeListener(_reloadAfterCatalogCommand);
     _searchController.dispose();
     _tableScrollController.dispose();
     _scanSubscription?.cancel();
