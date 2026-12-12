@@ -100,7 +100,10 @@ if [[ "$(git -C "$root" branch --show-current)" != main ]]; then
   git -C "$root" show-ref --verify --quiet refs/heads/main ||
     git -C "$root" branch -q main origin/main 2>/dev/null || true
   worktree="$(mktemp -d "${TMPDIR:-/tmp}/capabilities-main.XXXXXX")/main"
-  if git -C "$root" worktree add -q "$worktree" main 2>/dev/null; then
+  # The cloud restores a saved clone whose local main can be days old: the
+  # worktree is moved forward to what GitHub has.
+  if git -C "$root" worktree add -q "$worktree" main 2>/dev/null &&
+    git -C "$worktree" merge -q --ff-only origin/main 2>/dev/null; then
     prep_dir="$worktree"
   else
     worktree=""

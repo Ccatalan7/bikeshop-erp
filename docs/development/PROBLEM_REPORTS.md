@@ -199,9 +199,11 @@ que lo anota en `.tmp/reports/cloud-session.json` para `show`, `progress` y
   repositorio trabaja directo en main; el proxy de GitHub empuja con la
   cuenta del dueño. La web del ERP y el servidor HTML de la tienda se
   publican solos con el push. Para Mac y Android: `git fetch origin main`,
-  `git switch main` (sin `-C`: el hook lo niega) y después lo de
-  `RELEASES.md` (la suite entera, `prepare_erp_update.sh`, la calificación y
-  los dos publicadores). La preparación ya se leyó bien desde la nube; una
+  `git switch main` (sin `-C`: el hook lo niega) y `git merge --ff-only
+  origin/main`, porque la máquina se restaura con un clon guardado cuyo `main`
+  local puede tener días (el diagnóstico corrió así código viejo el
+  2026-12-12); después lo de `RELEASES.md` (la suite entera,
+  `prepare_erp_update.sh`, la calificación y los dos publicadores). La preparación ya se leyó bien desde la nube; una
   versión entera todavía no se publicó desde allá: si un paso falla por la
   máquina, el arreglo queda en main y el reporte se cierra `needs_owner`
   diciendo qué falta publicar.
