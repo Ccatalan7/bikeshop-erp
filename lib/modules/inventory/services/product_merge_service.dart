@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/product_cost_card.dart';
@@ -12,6 +13,14 @@ class ProductMergeService {
   final SupabaseClient? _client;
 
   SupabaseClient get _db => _client ?? Supabase.instance.client;
+
+  /// Sube cada vez que se une, se separa o se descarta un grupo. La franja de
+  /// la lista y «Fichas repetidas» se recargan con esto, no con la vuelta de
+  /// la navegación (que según el espacio de trabajo no siempre se espera).
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
+  @protected
+  static void notifyChanged() => changes.value++;
 
   Future<ProductCostCard> loadCostCard(String productId) async {
     final result = await _db.rpc(
@@ -56,7 +65,9 @@ class ProductMergeService {
         'p_operation_key': operationKey,
       },
     );
-    return ProductMergeResult.fromJson(_map(result));
+    final merged = ProductMergeResult.fromJson(_map(result));
+    notifyChanged();
+    return merged;
   }
 
   /// Separa [memberIds] de la unión [mergeId] (null = todas). [dismiss]: no
@@ -80,7 +91,9 @@ class ProductMergeService {
         'p_operation_key': operationKey,
       },
     );
-    return ProductUnmergeResult.fromJson(_map(result));
+    final separated = ProductUnmergeResult.fromJson(_map(result));
+    notifyChanged();
+    return separated;
   }
 
   Future<void> dismissGroup(String groupId, {String? note}) async {
@@ -88,6 +101,7 @@ class ProductMergeService {
       'product_duplicate_group_dismiss_v1',
       params: {'p_group_id': groupId, 'p_note': note},
     );
+    notifyChanged();
   }
 
   static Map<String, dynamic> _map(dynamic value) {

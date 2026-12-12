@@ -16,6 +16,9 @@ class _FakeMergeService extends ProductMergeService {
 
   ProductDuplicateGroups data;
   final List<List<String>> previews = [];
+
+  /// Lo que hace otra pantalla al unir, separar o descartar.
+  void announceChange() => ProductMergeService.notifyChanged();
   final List<Map<String, Object?>> unmerges = [];
   int loads = 0;
 
@@ -58,6 +61,7 @@ class _FakeMergeService extends ProductMergeService {
       'missing': missing,
       'key': operationKey,
     });
+    ProductMergeService.notifyChanged();
     return ProductUnmergeResult.fromJson({
       'member_ids': memberIds ?? const ['x'],
       'stock_moved': const [],
@@ -262,5 +266,25 @@ void main() {
     expect(service.unmerges.single['member_ids'], ['c2']);
     expect(service.unmerges.single['dismiss'], isFalse);
     expect(service.unmerges.single['missing'], 'Rango de 23309');
+  });
+
+  testWidgets('la franja de la lista se recarga cuando se une o se separa',
+      (tester) async {
+    await wide(tester);
+    final service = _FakeMergeService(_groups());
+    await tester.pumpWidget(_host(Column(
+      children: [ProductDuplicatesStrip(service: service)],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('1 segura · 1 por revisar'), findsOneWidget);
+
+    // Otra pantalla separa una unión: la franja no depende de la navegación.
+    service.data = ProductDuplicateGroups.fromJson({
+      'counts': {'sure': 0, 'review': 3, 'merged': 1, 'dismissed': 1},
+      'groups': const [],
+    });
+    service.announceChange();
+    await tester.pumpAndSettle();
+    expect(find.text('3 por revisar'), findsOneWidget);
   });
 }

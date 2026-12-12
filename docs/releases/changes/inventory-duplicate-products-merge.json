@@ -20,7 +20,7 @@
   "evidence": [
     {
       "path": "lib/modules/inventory/pages/product_duplicates_page.dart",
-      "sha256": "b0b21e3695854a577c81e8c86392dd770abce67afad457797aed590095183ae0"
+      "sha256": "7c3adb3e1b39c8689be59933203cf9b335a179b381652147063af0856b06f4b0"
     },
     {
       "path": "lib/modules/inventory/models/product_duplicate_group.dart",
@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/modules/inventory/services/product_merge_service.dart",
-      "sha256": "2a848ee425e127fe4f595632aae91fc5884aad05c905648c24c48de2df9b4874"
+      "sha256": "820fe780e65eb31a847fe0eb62a740e7ca8611a3134a10fc02ddb0da5c464af9"
     },
     {
       "path": "lib/modules/inventory/pages/product_list_page.dart",

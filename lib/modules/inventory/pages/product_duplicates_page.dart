@@ -66,10 +66,18 @@ class _ProductDuplicatesPageState extends State<ProductDuplicatesPage> {
   @override
   void initState() {
     super.initState();
+    ProductMergeService.changes.addListener(_load);
     _load();
   }
 
+  @override
+  void dispose() {
+    ProductMergeService.changes.removeListener(_load);
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    if (!mounted) return;
     final generation = ++_generation;
     setState(() {
       _loading = true;
@@ -136,7 +144,7 @@ class _ProductDuplicatesPageState extends State<ProductDuplicatesPage> {
         SnackBar(content: Text(_ProductMergePageState._readableError(error))),
       );
     }
-    if (mounted) await _load();
+    // La lista se recarga sola: separar avisa en ProductMergeService.changes.
   }
 
   List<ProductDuplicateGroup> _groupsFor(_DuplicatesTab tab) {
@@ -1862,7 +1870,14 @@ class _ProductDuplicatesStripState extends State<ProductDuplicatesStrip> {
   @override
   void initState() {
     super.initState();
+    ProductMergeService.changes.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    ProductMergeService.changes.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
