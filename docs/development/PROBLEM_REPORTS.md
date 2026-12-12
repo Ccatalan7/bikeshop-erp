@@ -181,15 +181,41 @@ que lo anota en `.tmp/reports/cloud-session.json` para `show`, `progress` y
 - **Si la sesión se corta sin `finish`** no hay vigilante que suelte el
   reporte: lo retoma la llamada siguiente, cuando vence el plazo.
 
-**Lo que hizo el dueño una vez (2026-12-11):** generó la llave del disparador
-en la tarea (Edit → Trigger **+** → API → Generate token) y la guardó en Vault
-con ese nombre; creó la llave «Claude nube» en supabase.com/dashboard/account/tokens
-y la puso como secreto de red del entorno. Rotar cualquiera de las dos es
-repetir su paso; la base no cambia.
+**Lo que hizo el dueño una vez (2026-12-12):**
+- Generó la llave del disparador en la tarea (Edit → **Add another trigger**
+  → **API** → **Generate token**) y la guardó en Vault (Integrations → Vault
+  → Secrets) como `claude_reports_fire_token`.
+- Creó la llave «Claude nube» en supabase.com/dashboard/account/tokens: tipo
+  **Project** (Vinabike-Project), permiso **Database** en escritura y todo lo
+  demás en «No access». El endpoint SQL sólo pide eso.
+- La puso como secreto de red del entorno nuevo «Viñabike reportes»
+  (**Add cloud environment** → **Network secrets** → Host `api.supabase.com`;
+  Header y Prefix quedan en `Authorization` / `Bearer`). Un secreto de red
+  también abre su host en la red «Limited»: no hace falta listarlo en los
+  dominios permitidos.
 
-**Mientras el vigilante del Mac esté instalado, gana él:** el aviso le llega
-en menos de un segundo y la nube no alcanza a partir. Por eso se saca cuando
-la nube queda probada.
+Rotar cualquiera de las dos llaves es repetir su paso; la base no cambia. La
+llave se pega en el formulario, nunca en el chat: Claude no escribe llaves en
+formularios.
+
+**Medido el 2026-12-12.** Sin el secreto de red, la sesión choca al primer
+`report.mjs claim` con «api.supabase.com — connect_rejected, HTTP 403». Con
+él, el reporte de prueba n.º 5, a nombre del dueño, recorrió:
+- 06:45:22: queda acordado;
+- 06:45:42: vence su espera de 20 s;
+- 06:46:00: lo dispara la pasada del minuto (HTTP 200);
+- 06:46:01: parte la sesión;
+- 06:46:51: queda `answered`.
+
+Fue minuto y medio en total, con el Mac fuera. Al guardar la tarea, la pantalla
+le agregó `outcomes` con una rama `claude/…`; todavía no se probó si el proxy
+deja empujar `main` desde la nube. Si no deja, la sesión cierra
+`needs_owner` diciendo qué falta publicar.
+
+**El vigilante del Mac se sacó el 2026-12-12** (`install_watcher.sh
+--remove`), apenas la nube quedó probada: mientras estaba instalado ganaba él,
+porque el aviso le llega en menos de un segundo. Si la nube falla de verdad,
+volver a instalarlo es el plan B (sección siguiente).
 
 ## El vigilante
 
