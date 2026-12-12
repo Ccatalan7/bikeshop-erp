@@ -461,7 +461,15 @@ class AIAgentGatewayApprovalResponse {
       final isCommittedWorkshopAction = card.kind == 'job' &&
           card.destination == AIAssistantDestination.workshopJobs &&
           card.entityRef?.kind == AIAssistantEntityKind.workshopJob;
-      if (!isCommittedTask && !isCommittedWorkshopAction) {
+      // «Sí, ese es el problema» (20261205003000) devuelve el reporte creado.
+      // Faltaba aquí: el reporte se creaba y la app decía «No pude confirmar
+      // este cambio» (2026-12-12, reportes 6 y 7).
+      final isCommittedProblemReport = card.kind == 'problem_report' &&
+          card.destination == AIAssistantDestination.problemReports &&
+          card.entityRef?.kind == AIAssistantEntityKind.problemReport;
+      if (!isCommittedTask &&
+          !isCommittedWorkshopAction &&
+          !isCommittedProblemReport) {
         throw const AIAgentGatewayContractException();
       }
     } else if (cards.isNotEmpty) {

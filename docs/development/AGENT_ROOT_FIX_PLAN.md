@@ -1536,6 +1536,18 @@ desde `20261212200000`.
 
 ### Cerrado
 
+- 2026-12-12 · Confirmar un reporte decía «No pude confirmar este cambio»
+  aunque el reporte se creaba. Lo destapó la prueba de punta a punta pedida
+  por el dueño (los cuatro avisos del coworker, escritos en «Reportar un
+  problema»): los reportes 6 y 7 quedaron creados, y la nube los contestó
+  bien en 73 y 84 segundos, pero la app mostró error en las dos tarjetas.
+  Raíz: `AIAgentGatewayApprovalResponse.fromJson` sólo aceptaba como
+  resultado una tarea o una línea del taller, y el reporte de
+  `20261205003000` nunca entró ahí. Además, el motor guardaba el id de una
+  sola confirmación incierta, y la segunda tarjeta borraba el de la primera:
+  su reintento recibía 409. → El lector acepta el reporte creado y el motor
+  guarda un id por aprobación; pruebas en `ai_agent_gateway_runtime_test.dart`
+  (las dos fallan sin el arreglo).
 - 2026-12-12 · R-76, una ficha que ya tenía unidades no se volvía juego y sus
   unidades quedaban varadas: con el TX50 el coworker armó el juego 23325 al
   lado y la ficha vieja quedó inactiva con sus 4 unidades ($35.960), y el

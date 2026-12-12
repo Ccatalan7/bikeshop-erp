@@ -271,6 +271,32 @@ class _AmbiguousApprovalOnceTransport implements AIAgentGatewayTransport {
   }
 }
 
+/// La primera confirmación de cada aprobación queda incierta; la siguiente
+/// de esa misma aprobación responde.
+class _AmbiguousFirstPerApprovalTransport implements AIAgentGatewayTransport {
+  final List<Map<String, Object?>> bodies = <Map<String, Object?>>[];
+  final Set<String> _seen = <String>{};
+
+  @override
+  Future<Object?> send(
+    Map<String, Object?> body, {
+    required Future<void> abortTrigger,
+  }) async {
+    bodies.add(body);
+    final approvalId = body['approvalId']! as String;
+    if (_seen.add(approvalId)) {
+      throw const AIAgentGatewayException(
+        code: 'approval_unavailable',
+        outcomeUnknown: true,
+      );
+    }
+    return _approvalResponse(
+      approvalId: approvalId,
+      clientActionId: body['clientActionId']! as String,
+    );
+  }
+}
+
 class _MarkerEngine implements AIAssistantTurnEngine {
   var resetCount = 0;
 
@@ -1260,6 +1286,66 @@ void main() {
     );
   });
 
+  // 2026-12-12: dos tarjetas «Sí, ese es el problema» quedaron inciertas;
+  // la segunda borraba el id de la primera y el reintento de la primera iba
+  // con otro id: el servidor contestaba 409.
+  test('each uncertain approval keeps its own retry action id', () async {
+    const approvalB = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    final secondApproval = AIAssistantApprovalRef(
+      id: approvalB,
+      action: AIAssistantApprovalAction.createTask,
+      expiresAt: DateTime.parse(_approvalExpiryWire),
+      state: AIAssistantApprovalState.pending,
+    );
+    final transport = _AmbiguousFirstPerApprovalTransport();
+    final ids = <String>[_actionA, _actionB].iterator;
+    final engine = GatewayAIAssistantTurnEngine(
+      client: AIAgentGatewayClient(transport: transport),
+      idFactory: () {
+        ids.moveNext();
+        return ids.current;
+      },
+    );
+    final uncertain = throwsA(
+      isA<AIAgentGatewayException>()
+          .having((error) => error.outcomeUnknown, 'ambiguous', isTrue),
+    );
+
+    await expectLater(
+      engine.resolveApproval(
+        _pendingTaskApproval,
+        AIAssistantApprovalDecision.approve,
+        authority: _authority,
+      ),
+      uncertain,
+    );
+    await expectLater(
+      engine.resolveApproval(
+        secondApproval,
+        AIAssistantApprovalDecision.approve,
+        authority: _authority,
+      ),
+      uncertain,
+    );
+    final first = await engine.resolveApproval(
+      _pendingTaskApproval,
+      AIAssistantApprovalDecision.approve,
+      authority: _authority,
+    );
+    final second = await engine.resolveApproval(
+      secondApproval,
+      AIAssistantApprovalDecision.approve,
+      authority: _authority,
+    );
+
+    expect(first.state, AIAssistantApprovalState.approved);
+    expect(second.state, AIAssistantApprovalState.approved);
+    expect(
+      transport.bodies.map((body) => body['clientActionId']),
+      <String>[_actionA, _actionB, _actionA, _actionB],
+    );
+  });
+
   test('reset aborts a direct approval and clears its replay generation',
       () async {
     final engine = GatewayAIAssistantTurnEngine(
@@ -1385,6 +1471,53 @@ void main() {
       expect(card.entityRef?.kind, AIAssistantEntityKind.problemReport);
       expect(card.entityRef?.detailWorkspaceRoute, '/reportes/$_jobA');
       expect(card.ctaLabel, 'Ver reporte');
+    });
+
+    // 2026-12-12: «Sí, ese es el problema» creaba el reporte y la app decía
+    // «No pude confirmar este cambio»: la respuesta de la confirmación sólo
+    // aceptaba una tarea o una línea del taller.
+    test('confirming a report resolves with the created report card', () {
+      final createdReport = <String, Object?>{
+        'kind': 'problem_report',
+        'eyebrow': 'Reporte 6',
+        'title': 'Al registrar el sí del presupuesto, la etiqueta no se '
+            'actualiza',
+        'subtitle': 'Claude lo revisa y te responde aquí.',
+        'destination': 'problem_reports',
+        'chips': <String>[],
+        'entityRef': <String, Object?>{
+          'kind': 'problemReport',
+          'id': _jobA,
+        },
+      };
+      final resolution = AIAgentGatewayApprovalResponse.fromJson(
+        _approvalResponse(cards: <Object?>[createdReport]),
+      ).toResolution();
+
+      expect(resolution.state, AIAssistantApprovalState.approved);
+      expect(resolution.cards.single.kind, 'problem_report');
+      expect(
+        resolution.cards.single.entityRef?.kind,
+        AIAssistantEntityKind.problemReport,
+      );
+      expect(resolution.cards.single.approvalRef, isNull);
+
+      for (final invalid in <Map<String, Object?>>[
+        <String, Object?>{...createdReport, 'destination': 'tasks'},
+        <String, Object?>{
+          ...createdReport,
+          'entityRef': <String, Object?>{'kind': 'workshopJob', 'id': _jobA},
+        },
+        <String, Object?>{...createdReport}..remove('entityRef'),
+      ]) {
+        expect(
+          () => AIAgentGatewayApprovalResponse.fromJson(
+            _approvalResponse(cards: <Object?>[invalid]),
+          ),
+          throwsA(isA<AIAgentGatewayContractException>()),
+          reason: '$invalid',
+        );
+      }
     });
 
     test('a report context is always one the gateway accepts', () {

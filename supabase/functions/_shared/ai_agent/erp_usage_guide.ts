@@ -28,7 +28,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Presupuestos: un trabajo en modo «Presupuesto» (la etiqueta de la derecha en la " +
   "lista de trabajos) se factura desde esa etiqueta: «Presupuesto ▾ → Facturar " +
   "presupuesto». Necesita un sí registrado, y se factura aunque haya cambiado después " +
-  "del sí: el cambio queda anotado.\n" +
+  "del sí: el cambio queda anotado. Al registrar el sí, la etiqueta queda aprobada y " +
+  "ofrece «Facturar presupuesto» al tiro, sin recargar, desde la versión 1.0.98: con " +
+  "una app más vieja eso fallaba, y se arregla actualizándola.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +
   "aprobado después. «Deshacer» quita uno, el más nuevo, y el presupuesto vuelve a " +
   "pendiente cuando no queda ninguno. Para facturar no hace falta deshacer nada.\n" +

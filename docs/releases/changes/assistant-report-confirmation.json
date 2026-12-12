@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "assistant-report-confirmation",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Asistente: confirmar un reporte ya no da error",
+  "summary": "Al tocar «Sí, ese es el problema», el asistente muestra el reporte creado y su número, en vez de «No pude confirmar este cambio».",
+  "items": [
+    "Confirmar un reporte muestra al tiro su número y «Ver reporte». Antes el reporte se creaba igual, pero la app decía que no se había podido.",
+    "Si quedan dos confirmaciones seguidas sin respuesta clara, reintentar la primera ya no falla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "226e96bd1263a14a38d4ad4e520751df969a9c378249c65665667fcf4f1881e5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "0a6cb539815d232754bef8c9b084f0d7d8f2035c7dcb1e8658ef79caf18d2480"
+    }
+  ]
+}

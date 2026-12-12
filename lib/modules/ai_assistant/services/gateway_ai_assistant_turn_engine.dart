@@ -37,8 +37,14 @@ class GatewayAIAssistantTurnEngine
   Completer<void>? _inFlightAbort;
   String? _replayRequestId;
   String? _replaySignature;
-  String? _approvalReplayActionId;
-  String? _approvalReplaySignature;
+
+  /// Una confirmación con resultado incierto se reintenta con su mismo
+  /// `clientActionId`, para leer lo que ya pasó. Va por aprobación: con un
+  /// solo lugar, confirmar la segunda tarjeta borraba el de la primera, y su
+  /// reintento iba con otro id y el servidor contestaba 409 (2026-12-12,
+  /// reportes 6 y 7).
+  final Map<String, ({String signature, String actionId})> _approvalReplays =
+      <String, ({String signature, String actionId})>{};
   int _generation = 0;
 
   /// Lo que cuenta el turno en curso (2026-12-05). Un evento de un turno ya
@@ -197,13 +203,12 @@ class GatewayAIAssistantTurnEngine
       'approvalAction': approval.action.name,
       'decision': decision.name,
     });
+    final replay = _approvalReplays[approval.id];
     final String clientActionId;
-    if (_approvalReplaySignature == replaySignature &&
-        _approvalReplayActionId != null) {
-      clientActionId = _approvalReplayActionId!;
+    if (replay != null && replay.signature == replaySignature) {
+      clientActionId = replay.actionId;
     } else {
-      _approvalReplayActionId = null;
-      _approvalReplaySignature = null;
+      _approvalReplays.remove(approval.id);
       clientActionId = _idFactory();
     }
     final request = AIAgentGatewayApprovalRequest(
@@ -223,22 +228,22 @@ class GatewayAIAssistantTurnEngine
           response.clientActionId != clientActionId) {
         throw const AIAgentGatewayContractException();
       }
-      _clearApprovalReplayCandidate(clientActionId);
+      _clearApprovalReplayCandidate(approval.id, clientActionId);
       return response.toResolution();
     } on AIAgentGatewayException catch (error) {
       if (generation == _generation && error.outcomeUnknown) {
-        _approvalReplayActionId = clientActionId;
-        _approvalReplaySignature = replaySignature;
+        _approvalReplays[approval.id] =
+            (signature: replaySignature, actionId: clientActionId);
       } else {
-        _clearApprovalReplayCandidate(clientActionId);
+        _clearApprovalReplayCandidate(approval.id, clientActionId);
       }
       rethrow;
     } on AIAgentGatewayContractException {
       if (generation == _generation) {
         // A malformed success may follow a committed task creation. Preserve
         // the action id so the exact retry can only read back that outcome.
-        _approvalReplayActionId = clientActionId;
-        _approvalReplaySignature = replaySignature;
+        _approvalReplays[approval.id] =
+            (signature: replaySignature, actionId: clientActionId);
       }
       rethrow;
     } finally {
@@ -252,10 +257,9 @@ class GatewayAIAssistantTurnEngine
     _replaySignature = null;
   }
 
-  void _clearApprovalReplayCandidate(String actionId) {
-    if (_approvalReplayActionId != actionId) return;
-    _approvalReplayActionId = null;
-    _approvalReplaySignature = null;
+  void _clearApprovalReplayCandidate(String approvalId, String actionId) {
+    if (_approvalReplays[approvalId]?.actionId != actionId) return;
+    _approvalReplays.remove(approvalId);
   }
 
   AIAgentGatewayViewContext _projectViewContext({
@@ -307,7 +311,6 @@ class GatewayAIAssistantTurnEngine
     _authorityScope = null;
     _replayRequestId = null;
     _replaySignature = null;
-    _approvalReplayActionId = null;
-    _approvalReplaySignature = null;
+    _approvalReplays.clear();
   }
 }

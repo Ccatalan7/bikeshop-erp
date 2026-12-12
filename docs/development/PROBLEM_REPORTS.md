@@ -93,6 +93,14 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
    2026-12-12 sólo así apareció que «no me deja facturar» eran cuatro
    rechazos del servidor, con su mensaje exacto.
 
+   **Reprodúcela antes de llamarla falla** (dueño, 2026-12-12: que pruebe
+   primero antes de definir si algo realmente es un error). Una falla queda
+   probada cuando se ve con los datos reales: el rechazo en los registros con
+   su mensaje, la lectura que no cuadra, la pantalla en la app de prueba, o
+   una prueba que falla con el código de hoy. Sin eso no se cambia código: se
+   dice qué se revisó y qué se vio, y se cierra `answered` o se pide el dato
+   que falta. El arreglo lleva esa prueba: falla sin él y pasa con él.
+
    **Antes de cambiar nada, decide si es a propósito** (dueño, 2026-12-12:
    que no se ponga «a trabajar forzadamente en algo que no es un problema
    realmente»). Busca la regla: el texto que la pantalla le mostró, el
