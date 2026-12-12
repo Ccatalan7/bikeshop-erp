@@ -10,7 +10,7 @@
     "web"
   ],
   "module": "purchases",
-  "title": "Facturas de compra: todo el ancho y Transporte",
+  "title": "Facturas de compra con Transporte",
   "summary": "La tabla de Facturas de compra usa todo el ancho de la ventana y suma la columna Transporte, que dice qué transporte tiene asignado cada factura.",
   "items": [
     "La columna Transporte, al lado del proveedor, muestra el transportista del gasto de despacho vinculado, o «Sin asignar».",
