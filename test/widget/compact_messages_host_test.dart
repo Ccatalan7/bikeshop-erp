@@ -93,6 +93,24 @@ class _Chats extends ChatProvider {
           },
           createdAt: DateTime(2026, 10, 8, 10, 30),
         ),
+        // Claude respondió con el taller cerrado: sale con la cuenta de quien
+        // lo prendió (20261211234457).
+        Message(
+          id: 'claude-1',
+          conversationId: id,
+          senderId: 'staff-claudio',
+          content: 'Hola, mañana abrimos a las 10:30. Saludos.',
+          type: 'text',
+          isMe: true,
+          metadata: const {
+            'message_direction': 'outbound',
+            'external_provider': 'whatsapp',
+            'external_status': 'delivered',
+            'source': 'claude_after_hours',
+            'client_message_id': 'after-hours:reply-1',
+          },
+          createdAt: DateTime(2026, 10, 8, 23, 2),
+        ),
       ];
 
   @override
@@ -331,6 +349,28 @@ void main() {
       matching: find.text('confírmame si es eso entonces'),
     );
     expect(tester.getRect(inbound).left, lessThan(width * 0.4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que respondió Claude con el taller cerrado va firmado suyo',
+      (tester) async {
+    final chats = _Chats(initial: [_supplierChat()]);
+    final toolbar = await pumpPhone(tester, chats);
+
+    toolbar.openConversation(
+      tool: ToolbarTool.supplierMessages,
+      conversationId: 'conv-supplier',
+    );
+    CompactMessagesHost.ensureOpen(homeContext(tester));
+    await tester.pumpAndSettle();
+
+    final author = find.byKey(const ValueKey('chat-business-author-claude-1'));
+    expect(author, findsOneWidget,
+        reason: 'aunque salió con la cuenta de quien lo prendió');
+    expect(tester.widget<Text>(author).data, 'Claude · fuera de horario');
+    expect(
+        find.byKey(const ValueKey('chat-business-author-mine-1')), findsNothing,
+        reason: 'lo que escribo yo sigue sin firma');
     expect(tester.takeException(), isNull);
   });
 }

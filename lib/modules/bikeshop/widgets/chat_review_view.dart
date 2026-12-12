@@ -14,7 +14,19 @@ import '../../../shared/widgets/vb_segmented.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
 import '../services/chat_review_controller.dart';
 import '../services/chat_review_service.dart';
+import 'chat_after_hours_lane.dart';
 import 'chat_review_note.dart' show chatReviewIcon, chatReviewIconColor;
+
+/// Las dos partes de «Claude en los chats»: lo que registró o propone desde
+/// los chats, y lo que responde con el taller cerrado.
+enum ChatReviewSection {
+  agreements('Acuerdos'),
+  afterHours('Fuera de horario');
+
+  const ChatReviewSection(this.label);
+
+  final String label;
+}
 
 /// Qué parte de la lista se mira.
 enum ChatReviewFilter {
@@ -40,8 +52,10 @@ enum ChatReviewFilter {
 /// Dónde estaba la persona en la lista. Quien desmonta la vista y la vuelve a
 /// montar (la barra derecha, al abrir un chat y volver) le pasa el mismo.
 class ChatReviewPlace {
+  ChatReviewSection section = ChatReviewSection.agreements;
   ChatReviewFilter filter = ChatReviewFilter.all;
   double offset = 0;
+  final ChatAfterHoursPlace afterHours = ChatAfterHoursPlace();
 }
 
 /// Claude en los chats (20261203010000): lo que Claude registró o propone
@@ -50,6 +64,9 @@ class ChatReviewPlace {
 /// cosa con el mensaje que la prueba y sus acciones; el modo en que trabaja
 /// (actúa solo, sólo propone, apagado); lo gastado en el mes; y, si dejó de
 /// revisar, por qué.
+///
+/// La pestaña «Fuera de horario» es [ChatAfterHoursLane]: lo que responde
+/// Claude con el taller cerrado (20261211234457).
 ///
 /// Es una sola vista para la pestaña del Asistente IA de la barra derecha y
 /// para la página `/taller/claude`: se acomoda al ancho que le den.
@@ -147,6 +164,43 @@ class _ChatReviewViewState extends State<ChatReviewView> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 720;
+        final gutter = wide ? 24.0 : 16.0;
+        final section = _place.section;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionBar(
+              section: section,
+              wide: wide,
+              gutter: gutter,
+              onSection: (next) => setState(() => _place.section = next),
+            ),
+            Expanded(
+              child: switch (section) {
+                ChatReviewSection.agreements =>
+                  _agreements(context, wide: wide, gutter: gutter),
+                ChatReviewSection.afterHours => ChatAfterHoursLane(
+                    place: _place.afterHours,
+                    wide: wide,
+                    gutter: gutter,
+                    now: widget.now,
+                  ),
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _agreements(
+    BuildContext context, {
+    required bool wide,
+    required double gutter,
+  }) {
     final reviews = context.watch<ChatReviewController>();
     final overview = reviews.overview;
     if (overview == null) {
@@ -162,10 +216,8 @@ class _ChatReviewViewState extends State<ChatReviewView> {
       ..sort((a, b) => b.noticedAt.compareTo(a.noticedAt));
     final hairline = VinabikeThemeRoles.of(context).hairline;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 720;
-        final gutter = wide ? 24.0 : 16.0;
+    return Builder(
+      builder: (context) {
         final rows = <Widget>[];
         DateTime? day;
         for (final item in items) {
@@ -195,6 +247,7 @@ class _ChatReviewViewState extends State<ChatReviewView> {
         return RefreshIndicator(
           onRefresh: reviews.refresh,
           child: ListView(
+            key: const PageStorageKey('chat-review-agreements'),
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 24),
@@ -216,6 +269,75 @@ class _ChatReviewViewState extends State<ChatReviewView> {
           ),
         );
       },
+    );
+  }
+}
+
+/// El título, en la página ancha, y las dos pestañas. Quedan fijos: cada
+/// pestaña tiene su propia lista.
+class _SectionBar extends StatelessWidget {
+  const _SectionBar({
+    required this.section,
+    required this.wide,
+    required this.gutter,
+    required this.onSection,
+  });
+
+  final ChatReviewSection section;
+  final bool wide;
+  final double gutter;
+  final ValueChanged<ChatReviewSection> onSection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pending = context.select<ChatReviewController, int>(
+      (reviews) => reviews.pendingCount,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: VinabikeThemeRoles.of(context).hairline),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(top: wide ? 22 : 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide)
+              Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 6),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Claude en los chats',
+                    style: theme.textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            // Dos pestañas caben en el teléfono más angosto: sin desplazar.
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: VbViewTabs<ChatReviewSection>(
+                value: section,
+                onChanged: onSection,
+                tabs: [
+                  for (final option in ChatReviewSection.values)
+                    VbViewTab(
+                      value: option,
+                      label: option.label,
+                      count: option == ChatReviewSection.agreements
+                          ? pending
+                          : null,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -281,7 +403,6 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final modes = VbSegmented<ChatReviewMode>(
       groupLabel: 'Modo de Claude',
       value: mode,
@@ -292,8 +413,11 @@ class _Header extends StatelessWidget {
           VbSegmentedOption(value: option, label: option.label),
       ],
     );
+    final status = overview.failure != null && mode != ChatReviewMode.off
+        ? _FailureNotice(failure: overview.failure!, now: now, wide: wide)
+        : _StatusLine(overview: overview, mode: mode, now: now);
     return Padding(
-      padding: EdgeInsets.only(top: wide ? 20 : 14, bottom: 8),
+      padding: EdgeInsets.only(top: wide ? 18 : 14, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -304,30 +428,17 @@ class _Header extends StatelessWidget {
               children: [
                 if (wide)
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Claude en los chats',
-                          style: theme.textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                      ),
+                      Expanded(child: status),
                       const SizedBox(width: 24),
                       SizedBox(width: 380, child: modes),
                     ],
                   )
-                else
+                else ...[
                   modes,
-                const SizedBox(height: 12),
-                if (overview.failure != null && mode != ChatReviewMode.off)
-                  _FailureNotice(
-                    failure: overview.failure!,
-                    now: now,
-                    wide: wide,
-                  )
-                else
-                  _StatusLine(overview: overview, mode: mode, now: now),
+                  const SizedBox(height: 12),
+                  status,
+                ],
               ],
             ),
           ),

@@ -240,6 +240,28 @@ Tres cosas de ese recorrido:
 - El panel de «Apariencia» no se cierra con `tap --label "Cerrar"` («nada que
   controlar»): se cierra con `key 53` (Escape).
 
+**Con el checkout compartido ocupado, la captura sale de una prueba con el
+JSON vivo (2026-12-12).** «Fuera de horario» no se pudo mostrar en la sesión:
+el checkout compartido tenía 28 cambios sin commitear de otra sesión (paso 1).
+Lo que funcionó, sin tocar la sesión ni el repo:
+
+- La lectura de producción, armada con la consulta de la función y guardada
+  como JSON en el scratchpad. Va sin `*`: el guardia de `query.sh` pide
+  columnas con nombre sobre `messages`.
+- Una prueba fuera del repo que monta la vista real con un servicio falso
+  que devuelve ese JSON, y `matchesGoldenFile` con `--update-goldens`. Cinco
+  capturas en una corrida pasan si nada inicializa Supabase.
+- `TZ=America/Santiago flutter test …`: la prueba toma la zona del Mac (PST)
+  y `toLocal()` corría las horas.
+- La letra del tema se carga con su nombre (`FontLoader('Manrope')`, no como
+  `Roboto`). Los íconos de marca de `font_awesome_flutter` se cargan como
+  `packages/font_awesome_flutter/FontAwesomeBrands` desde
+  `packages/font_awesome_flutter/lib/fonts/fa-brands-400.ttf`; sin eso salen
+  cuadrados.
+
+No es la app real y se dice así. La captura en la sesión queda pendiente
+hasta que el checkout compartido esté limpio.
+
 ### Tras un `restart`, el primer `shot` puede ser el frame de antes (2026-10-02)
 
 Un `shot` tomado 6 s después de `restart` devolvió la ficha de la bici que

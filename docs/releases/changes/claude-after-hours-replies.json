@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "claude-after-hours-replies",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Respuestas de Claude fuera de horario",
+  "summary": "Con el taller cerrado, Claude prepara la respuesta a los chats de WhatsApp e Instagram con el horario, la dirección y el catálogo del ERP. Se revisa en «Claude en los chats», pestaña «Fuera de horario».",
+  "items": [
+    "La pestaña «Fuera de horario» muestra cada chat que llegó con el taller cerrado: el mensaje, lo que respondió o habría respondido Claude, el porqué y su costo.",
+    "El modo se elige ahí mismo: «Apagado», «En sombra» o «Responde». En sombra guarda la respuesta sin mandarla.",
+    "En el chat, lo que responda Claude con el taller cerrado va firmado «Claude · fuera de horario»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "806ebaee4936e2db172f3cbd105299aad4041f2ca01b4b4ce259f3801e1436ce"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_after_hours_controller.dart",
+      "sha256": "a1a99150decbcbc0bda5c344161d9a81b1a67871e5d73884dc3b039762bf78fc"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_after_hours_service.dart",
+      "sha256": "07b3fe32c04055549b94e384ce753f7ec28669811d3d84c2f3becfcb8c7815f5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_after_hours_lane.dart",
+      "sha256": "ca08f9a10654f980ce10243942e8e0eb1bff239153602ad515feada31cc5cdb2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "cb4ae4c4d4625357bd969dba2c4f3234e491ce955742e9f49b00bf1ff6ee55a7"
+    },
+    {
+      "path": "lib/modules/messaging/utils/message_side.dart",
+      "sha256": "98bd43f7b9afde5ce7e84ec5ab8c7252a832786a585b365b32115e93ba703160"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "9d0d025fafda37a474f6265ecd50b97494ca44a0d5386f76f347acae6d94f135"
+    }
+  ]
+}

@@ -567,6 +567,13 @@ verify_jwt = false
 # redeem RPC before the conversation is read or Claude is asked.
 verify_jwt = false
 
+[functions.chat-after-hours]
+# Started by the database (the chat_after_hours worker of the one-minute
+# pass), which cannot attach a Supabase JWT. Its DB-generated, hashed,
+# single-use ticket is verified by the service-only redeem RPC before the
+# conversation is read or Claude is asked.
+verify_jwt = false
+
 [functions.supplier-feed-sync]
 # Started by the database schedule, which cannot attach a Supabase JWT. Its
 # DB-generated, hashed, single-use ticket is verified by the service-only

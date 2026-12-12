@@ -5310,6 +5310,64 @@ El aviso de la campana abre el trabajo cuando todo lo que trae es de uno solo
   líneas ni cierra presupuestos. Un adicional acordado sobre un trabajo ya
   entregado queda para una persona.
 
+## Claude responde fuera de horario (2026-12-11, en sombra)
+
+El dueño: «cuando se reciban mensajes fuera del horario del taller, que claude
+responda… recién llegó un mensaje de una persona preguntando si mañana
+abrimos, o muchas veces nos preguntan por instagram». Migraciones
+`20261211234457` (la base), `20261211234846` (lo que enseñó el ensayo),
+`20261211235327` (nombres de la ficha) y `20261212001106` (productos con
+precio y stock); función `chat-after-hours`.
+
+- **Cuándo.** Un mensaje entrante de WhatsApp o Instagram despierta la
+  pasada de cada minuto (`work_wake_after_hours`, trabajador
+  `chat_after_hours`, sin agenda nueva). Responde si el taller está cerrado
+  según su calendario real —horario de la semana, «Días cerrados» y feriados
+  (R-48, `workshop_open_periods_internal`)— y el cliente lleva 2 minutos sin
+  escribir (`chat_after_hours_runtime.quiet_minutes`). Una vez por
+  conversación y por cierre (`closed_from`); un toque de botón no cuenta (lo
+  contesta el ERP), ni lo que mandó el propio ERP.
+- **Con qué.** Boleto de un solo uso (`redeem_chat_after_hours`): los mensajes
+  del cierre, el horario con cuándo abre y las horas permitidas, la
+  dirección, la bici del cliente si tiene un trabajo, y una sola consulta,
+  `buscar_catalogo` (productos, no servicios; hasta 6). Claude devuelve
+  `{tipo, responder, respuesta, por_que}`; sin plan B si se niega: no
+  responde.
+- **Controles de la base antes de que salga** (`chat_after_hours_check_internal`):
+  ningún nombre de proveedor (`supplier_words_v1`), sólo enlaces del taller,
+  cada `$precio` visto en el catálogo de esa respuesta y cada hora (`10:30`,
+  `10.30 hrs`) dentro de las del horario. Lo que no pasa queda «Detenida» con
+  su texto, para verlo.
+- **Modo** (`company_settings.chat_after_hours_mode`, lo cambia
+  `chat_after_hours_set_mode_v1`): `off`, `shadow` (guarda lo que habría
+  respondido; así parte cada taller con WhatsApp o Instagram) u `on`.
+  `chat_after_hours_runtime.enabled` es el interruptor general. **Prenderlo
+  es decisión del dueño**: quien elige «Responde» queda como la cuenta con
+  que sale (`chat_after_hours_actor`).
+- **Al mandar, se vuelve a mirar todo:** sigue cerrado y es el mismo cierre,
+  nadie del equipo contestó después del cierre, y la ventana de 24 h de Meta
+  sigue abierta. WhatsApp sale por la bandeja (`enqueue_whatsapp_message_v1`,
+  `source = claude_after_hours`); Instagram por
+  `begin_meta_outbound_send`, con el envío compartido de `meta-send`
+  (`_shared/meta_send_delivery.ts`). La clave `after-hours:<id>` lo hace
+  idempotente y el chat lo firma «Claude · fuera de horario»
+  (`isClaudeAfterHoursReply`).
+- **Dónde se ve:** «Claude en los chats» tiene dos pestañas, «Acuerdos» y
+  «Fuera de horario» (`ChatAfterHoursLane`): el modo, si el taller está
+  abierto y cuándo abre, lo gastado en el mes, y cada caso con los mensajes
+  del cliente, la respuesta, el porqué y su costo.
+- **Medido (2026-12-11, 25 casos reales de 60 días):** US$0,022 a US$0,032
+  por respuesta y 5 a 8 s; al ritmo de hoy (menos de un chat por noche) no
+  llega a US$1 al mes. Seis casos no necesitaban respuesta y Claude no
+  respondió.
+- **Bordes que enseñó el ensayo:** «1.75-2.40» de una cámara se leía como la
+  hora 2:40 (las horas se buscan con dos puntos o «hrs»); nombraba números
+  de trabajo; decía «no podemos escuchar audios»; saludaba con el nombre de
+  usuario de Instagram (en Instagram no usa el nombre); contestaba el botón
+  «Aprobar presupuesto» (ya lo contesta el ERP); y su porqué venía en primera
+  persona con nombres de campos. Todo eso quedó en la instrucción o en la
+  base.
+
 ## Claude revisa los chats del taller, en sombra (2026-12-02)
 
 El dueño: «los trabajadores… a veces no están ni ahí con ponerlo en la tabla,
