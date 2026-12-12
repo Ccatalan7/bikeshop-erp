@@ -1426,9 +1426,27 @@ movimientos `initial`) nunca entró a la cuenta. Además el costo de cada
 producto es el último que alguien anotó, no un método que acepte el SII
 (FIFO o promedio ponderado, art. 30 LIR). Arreglo: adoptar costo promedio
 ponderado con su tarjeta de existencias y, al adoptarlo, un asiento de
-regularización que deje 1105 igual a la bodega valorizada. La contrapartida
-(patrimonio o resultado) cambia el impuesto: se decide con el contador antes
-de registrarlo.
+regularización que deje 1105 igual a la bodega valorizada.
+**Cerrado el 2026-12-12** (`20261212100000_inventory_account_matches_stock`).
+El dueño: «no tenemos contador… tú decides qué es lo mejor». Una operación de
+inventario hizo tres cosas:
+- 114 movimientos `ledger_reconciliation` llevan cada tarjeta de costo al
+  stock de su ficha, sin tocar la ficha: la ficha había cambiado sin su
+  movimiento, o un movimiento viejo tenía el signo cambiado.
+- AC-04057 (`opening_balance`): las 623 cargas de stock inicial, $13,36 M a
+  su costo de partida, entran a 1105 contra Utilidades Retenidas (3201). Es
+  mercadería anterior a los libros, no ganancia del año; $7,98 M eran de
+  productos que después pasaron a consumible del taller, y por eso el paso a
+  consumible había dejado la cuenta en negativo.
+- AC-04058: lo que sobraba, $0,70 M, va a Diferencias de Inventario (6198).
+  Son diferencias de costo (las salidas usaban el último costo anotado) y de
+  conteo.
+
+Read-back: 1105 = bodega a costo promedio = $5.293.836, y `just db-accounting`
+con los mismos tres descuadres de antes. La trampa del ensayo: un grupo de
+fichas unidas se arma con la ficha que quedó aunque no tenga movimientos
+propios. Su stock llegó por el traspaso de la unión, que la tarjeta no cuenta,
+y sin ella el ensayo «cuadraba» una ficha que estaba bien (S59425).
 
 **R-74 · Dos sistemas de «tareas del trabajo», uno muerto (2026-12-12).** La
 pestaña de tareas por línea (`TasksTabView`, montada en la tabla de trabajos,
