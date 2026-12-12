@@ -502,3 +502,84 @@ Propuestas:
    los últimos 90 días, 6 trabajos de servicio y 3 presupuestos entraron así
    y sólo 2 se anotaron como garantía; cuántos de los otros eran reclamos no
    se sabe.
+
+### 2026-12-12 · Taller · tareas y bandeja (tarea nocturna)
+
+Medido entre las 02:40 y las 03:00 de Chile, con 87 tareas (20 pendientes,
+66 completadas, una cancelada; todas de equipo, ninguna privada), 354
+tareas viejas de línea (`mechanic_job_tasks`), 6 servicios encargados
+(`smart_task_job_items`) y 13 tareas propuestas por la revisión de chats.
+
+Lo que calza:
+- «Tarea abierta» se decide igual en la app (`TaskModel.isDone`), el
+  asistente y la base (`smart_task_active_overlaps`,
+  `transfer_open_employee_tasks_v1`): lo que no está completado ni cancelado.
+  Con la restricción de estados, «no completada ni cancelada» y «pendiente,
+  en curso o bloqueada» son lo mismo.
+- «Vencida» es la misma idea en la app y el asistente: su día ya pasó; el día
+  del plazo todavía no. Hoy dan la misma cifra: 14 vencidas.
+
+Encontrado:
+- **El asistente mostraba tareas privadas ajenas.** Una tarea privada la ven
+  sólo quien la creó y su asignado (la política de `smart_tasks` y
+  `smart_task_can_view_v1`). Las cuatro lecturas de tareas del asistente son
+  `security definer` y se saltaban esa regla: el resumen, la lista de
+  atención, la consulta filtrada y la búsqueda las contaban y devolvían por
+  título. Hoy no hay ninguna privada, así que no se filtró nada. **Arreglado
+  esa noche** (abajo).
+- **Las tareas no se cierran cuando su trabajo termina.** De las 10 tareas
+  abiertas con trabajo, 5 son de trabajos ya entregados y 3 de terminados.
+  De las 10 tareas que dejó la revisión de chats desde el 3 de diciembre, 8
+  siguen pendientes, y en 7 de esas el taller ya contestó el chat (de 2 min a
+  21 h después de crearse). Nada las marca: la bandeja «Equipo» las junta.
+- **Las tareas casi no se usan desde agosto.** Desde el 27 de agosto las
+  personas crearon 6 tareas; la revisión de chats, 10. 17 de las 20
+  pendientes no tienen a nadie asignado, y 9 son de junio a agosto, con el
+  plazo vencido y sin un solo movimiento.
+- **El plazo se guarda de tres maneras:** 69 a las 00:00 UTC (la app de antes
+  de agosto), 5 a las 21:00 UTC (la revisión de chats, «18:00 de Chile») y
+  una a las 14:00. El asistente lee las de 00:00 como del día anterior; la
+  app, por sus campos, como del día correcto. Hoy no cambia ninguna cifra:
+  las 8 abiertas así vencieron hace meses. La app de hoy manda la medianoche
+  local en UTC y lee bien; el comentario de `TaskModel.dueDay` que dice «se
+  guarda como las 00:00 UTC» quedó viejo.
+- **Vivo sin uso:**
+  - la lista de tareas por línea del trabajo (`mechanic_job_tasks`, la
+    pestaña `TasksTabView` montada en la tabla, el detalle y el calendario, y
+    su servicio `SmartTaskService` de `bikeshop`): 354 filas, todas
+    automáticas de antes del 29 de septiembre, ninguna marcada hecha nunca y
+    ninguna creada por una persona; R-74;
+  - `assistant_search_tasks_v1`: nadie la llama (el asistente usa
+    `assistant_query_tasks_v2`), pero sigue abierta a los usuarios;
+  - `mechanic_job_task_preferences`: 0 filas.
+- **Dos copias de la bandeja:** `quick_task_panel.dart` y
+  `pegas_tasks_widget.dart` deciden cada una «Mi bandeja», «Equipo»,
+  «Personales» y «Vencidas» con su propio código. Hoy dan lo mismo.
+- **La regla de tarea privada vive en tres textos:** la política de la tabla,
+  `smart_task_can_view_v1` y, desde esta noche, la función interna del
+  asistente. Juntarlas toca la política de una tabla viva.
+- La consulta filtrada del asistente no sabe pedir tareas bloqueadas (su
+  lista de estados no trae `blocked`). Hoy hay 0.
+- 63 de las 66 completadas no tienen fecha de término: son de antes del
+  núcleo de agosto, sin eventos. Quedan como historia.
+
+Arreglado esa noche:
+- Base, `20261212054612_assistant_respects_private_tasks`: la regla de
+  visibilidad queda en `smart_task_visible_to_internal_v1` y la usan las
+  cuatro lecturas. Ensayado en `begin … rollback` contra producción: las 87
+  tareas siguen visibles para todos y ninguna cifra cambia. Aplicada a las
+  02:47 de Chile con su `--verify`. La prueba
+  `ai_assistant_filtered_operational_reads.sql` suma una nota privada ajena y
+  una propia: falla 3 de 31 sin el arreglo y pasa entera con él, junto con
+  las suites de lecturas y del resumen del asistente (147 en la forma de
+  producción).
+
+Propuestas:
+1. **Marcar en la bandeja la tarea cuyo trabajo ya se entregó o cuyo chat ya
+   se contestó**, con «Hecha» a un toque, sin cerrarla sola. Nace de las 8
+   tareas abiertas de trabajos entregados o terminados y de los 7 chats ya
+   contestados.
+2. **Sacar la pestaña de tareas por línea** (`TasksTabView` y su tabla
+   heredada), que nadie ha usado nunca. Las tareas de un trabajo ya son las
+   de la bandeja con el trabajo enlazado. Es un cambio visible: va con lienzo
+   y con la palabra del dueño.

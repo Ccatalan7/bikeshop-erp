@@ -246,5 +246,43 @@ select is(public.assistant_query_tasks_v2(
   'second role receives only its own tenant task entity');
 reset role;
 
+-- Una tarea privada la ven sólo quien la creó y su asignado (2026-12-12): el
+-- asistente es security definer y no puede saltarse esa regla.
+insert into public.smart_tasks (
+  id, tenant_id, title, description, status, priority, due_date,
+  assigned_to, created_by, visibility
+) values
+  ('a1730000-0000-4000-8000-000000000305',
+   'a1730000-0000-4000-8000-000000000001', 'Nota privada ajena',
+   null, 'pending', 'urgent', now() - interval '1 day', null,
+   'a1730000-0000-4000-8000-000000000013', 'private'),
+  ('a1730000-0000-4000-8000-000000000306',
+   'a1730000-0000-4000-8000-000000000001', 'Nota privada propia',
+   null, 'pending', 'normal', null, null,
+   'a1730000-0000-4000-8000-000000000011', 'private');
+
+select set_config('request.jwt.claims', jsonb_build_object(
+  'sub', 'a1730000-0000-4000-8000-000000000011',
+  'role', 'authenticated'
+)::text, true);
+select set_config('request.jwt.claim.sub',
+  'a1730000-0000-4000-8000-000000000011', true);
+set local role authenticated;
+select is(public.assistant_query_tasks_v2(
+  null, 'any', 'any', 'any', 'any', 10
+)->>'resultCount', '4',
+  'task query counts my private task and never another member''s');
+select is(public.assistant_search_tasks_v1('Nota privada ajena', 10)->>'resultCount',
+  '0', 'task search never returns another member''s private task');
+select is(public.assistant_search_tasks_v1('Nota privada propia', 10)->>'resultCount',
+  '1', 'task search returns my own private task');
+select ok(not exists (
+  select 1
+  from jsonb_array_elements(
+    public.assistant_list_attention_items_v1('today')->'items') item
+  where item->>'title' = 'Nota privada ajena'
+), 'attention list never shows another member''s private task');
+reset role;
+
 select * from finish();
 rollback;
