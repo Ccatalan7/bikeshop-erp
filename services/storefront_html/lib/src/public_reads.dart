@@ -31,6 +31,21 @@ typedef ProductPageReads = ({
   Map<String, dynamic>? page,
 });
 
+/// A product the page does not show, by its code
+/// (`get_public_retired_product_v1`, 20261211201500): whether it was hidden
+/// on purpose (the page answers 410; otherwise it fails another step of the
+/// rule and answers 404), the category the page links to (the nearest with
+/// something for sale; null for the whole catalog) and the like products that
+/// can be bought today, completed as the product page's related ones: their
+/// sold-out offers, their brands' rows and the copies of their photos.
+typedef RetiredProductReads = ({
+  bool hidden,
+  String? categoryId,
+  List<Object?> related,
+  List<Object?> brandRows,
+  List<Object?> thumbnails,
+});
+
 /// One catalog listing, already scoped to its categories.
 class CatalogRequest {
   const CatalogRequest({
@@ -261,6 +276,10 @@ abstract interface class PublicReads {
 
   /// The product an old URL path points to (`product_url_aliases`), if any.
   Future<String?> productIdForAlias(String path);
+
+  /// What the page of a product it does not show offers instead
+  /// ([RetiredProductReads]); null when no product of the store has [sku].
+  Future<RetiredProductReads?> retiredProduct(String sku);
 
   Future<PolicyPagesReads> policyPages();
 
@@ -1338,6 +1357,42 @@ class SupabasePublicReads implements PublicReads {
     });
     final text = id?.toString().trim() ?? '';
     return text.isEmpty ? null : text;
+  }
+
+  @override
+  Future<RetiredProductReads?> retiredProduct(String sku) async {
+    final read = await _rpc('get_public_retired_product_v1', {
+      'p_tenant_id': config.tenantId,
+      'p_sku': sku,
+    });
+    if (read is! Map) return null;
+    final related = read['related'] is List
+        ? read['related'] as List<Object?>
+        : const <Object?>[];
+    // Sold out, a like product is bought with its dispatch time or not at
+    // all, as on the product page (20261120210000); the read never fails.
+    final offersRead = _soldOutOffers(related);
+    final copies = _copiesOf({
+      for (final row in related)
+        if (row is Map)
+          ...PublicCommerceProductProjection.fromJson(
+            Map<String, dynamic>.from(row),
+          ).imageUrls.take(1),
+    });
+    final offers = await offersRead;
+    final category = (read['categoryId'] ?? '').toString();
+    return (
+      hidden: read['hidden'] == true,
+      categoryId: category.isEmpty ? null : category,
+      related: [
+        for (final row in related)
+          if (row is Map) _withSoldOutOffer(row, offers),
+      ],
+      brandRows: read['brand_rows'] is List
+          ? read['brand_rows'] as List<Object?>
+          : const <Object?>[],
+      thumbnails: await copies,
+    );
   }
 
   /// A listing's rows with their public identity columns, the brand rows

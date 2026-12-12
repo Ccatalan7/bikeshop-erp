@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
+import 'catalog_hidden_view.dart';
+import 'catalog_hide_batch.dart';
 import 'catalog_item_detail.dart';
 import 'catalog_ui_parts.dart';
 import 'catalog_web_controller.dart';
@@ -106,6 +108,26 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
 
   Future<void> _bulk(bool on) async {
     final ids = _selected.toList();
+    if (!on) {
+      // With stock on the shelf, turning it off asks why first: «Stock mal
+      // contado» is a count, not hiding (approved 2026-12-11).
+      final items = [
+        for (final id in ids)
+          if (widget.controller.itemById(id) case final item?) item,
+      ];
+      if (items.any(
+          (item) => item.webOn && item.kind.sellsGoods && item.stock > 0)) {
+        final message = await showCatalogHideBatch(
+          context,
+          controller: widget.controller,
+          items: items,
+        );
+        if (!mounted || message == null) return;
+        setState(_selected.clear);
+        if (message.isNotEmpty) showCatalogMessage(context, message);
+        return;
+      }
+    }
     try {
       final result = await widget.controller.setWebSale(ids, on: on);
       if (!mounted) return;
@@ -172,6 +194,7 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
             footer:
                 '${rows.length} ${rows.length == 1 ? 'producto' : 'productos'} · ${_order()}',
           );
+          final hidden = _state == CatalogItemState.hidden;
           final body = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -180,6 +203,7 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
                 state: _state,
                 search: _search,
                 compact: compact,
+                showMeaning: !hidden,
                 onPick: _pickState,
                 onOpenResolve: widget.onOpenResolve,
               ),
@@ -187,12 +211,26 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
                 _SelectionBar(
                   count: _selected.length,
                   workshop: _state == CatalogItemState.workshop,
+                  canHide: !hidden,
                   busy: widget.controller.busy,
                   onOn: () => _bulk(true),
                   onOff: () => _bulk(false),
                   onClear: () => setState(_selected.clear),
                 ),
-              Expanded(child: list),
+              Expanded(
+                child: hidden
+                    ? CatalogHiddenView(
+                        controller: widget.controller,
+                        rows: rows,
+                        selected: _selected,
+                        openId: wide ? _openId : null,
+                        onToggle: (id) => setState(() {
+                          if (!_selected.remove(id)) _selected.add(id);
+                        }),
+                        onOpen: (item) => _open(item, wide: wide),
+                      )
+                    : list,
+              ),
             ],
           );
           if (!wide || open == null) return body;
@@ -229,6 +267,7 @@ class _Header extends StatelessWidget {
     required this.state,
     required this.search,
     required this.compact,
+    required this.showMeaning,
     required this.onPick,
     required this.onOpenResolve,
   });
@@ -237,6 +276,9 @@ class _Header extends StatelessWidget {
   final CatalogItemState state;
   final TextEditingController search;
   final bool compact;
+
+  /// «Ocultos» draws its own heading with figures instead.
+  final bool showMeaning;
   final ValueChanged<CatalogItemState> onPick;
   final VoidCallback? onOpenResolve;
 
@@ -336,14 +378,17 @@ class _Header extends StatelessWidget {
             ),
           ),
         ],
-        Padding(
-          padding: pad.copyWith(top: 10, bottom: 8),
-          child: Text(
-            state.meaning,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ),
+        if (showMeaning)
+          Padding(
+            padding: pad.copyWith(top: 10, bottom: 8),
+            child: Text(
+              state.meaning,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          )
+        else
+          const SizedBox(height: 10),
       ],
     );
   }
@@ -370,6 +415,7 @@ class _StateTab extends StatelessWidget {
       button: true,
       selected: selected,
       label: '${state.pluralLabel}: $count',
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: selected ? scheme.surface : Colors.transparent,
@@ -424,6 +470,7 @@ class _SelectionBar extends StatelessWidget {
   const _SelectionBar({
     required this.count,
     required this.workshop,
+    required this.canHide,
     required this.busy,
     required this.onOn,
     required this.onOff,
@@ -432,6 +479,9 @@ class _SelectionBar extends StatelessWidget {
 
   final int count;
   final bool workshop;
+
+  /// «Dejar de vender»: not in «Ocultos», where everything is already off.
+  final bool canHide;
   final bool busy;
   final VoidCallback onOn;
   final VoidCallback onOff;
@@ -469,15 +519,16 @@ class _SelectionBar extends StatelessWidget {
               onPressed: busy ? null : onOn,
               child: const Text('Vender en la web'),
             ),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.onInverseSurface,
-                side: BorderSide(
-                    color: scheme.onInverseSurface.withValues(alpha: 0.5)),
+            if (canHide)
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: scheme.onInverseSurface,
+                  side: BorderSide(
+                      color: scheme.onInverseSurface.withValues(alpha: 0.5)),
+                ),
+                onPressed: busy ? null : onOff,
+                child: const Text('Dejar de vender'),
               ),
-              onPressed: busy ? null : onOff,
-              child: const Text('Dejar de vender'),
-            ),
           ],
           TextButton(
             style:

@@ -4,7 +4,7 @@ resumen: cómo lee Google una tienda hecha en Flutter, qué hace Viñabike para 
 fuentes: [google-search-central, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/site_layout.dart, services/storefront_html/lib/src/catalog_page_model.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, lib/public_store/services/crawler_semantics.dart, lib/public_store/widgets/public_link_semantics.dart, lib/modules/website/services/website_seo_center_service.dart, lib/modules/website/pages/seo_settings_page.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart]
 tablas: [website_settings, website_pages, products, product_categories]
-revisado: 2026-11-29
+revisado: 2026-12-11
 ---
 
 # SEO técnico
@@ -69,6 +69,24 @@ variante (`get_public_product_models_v1`). Las dos entran a la huella del
 build como el stock, no a la de lo que escribió el dueño. Las páginas por
 medida o marca se cuentan con la misma lectura del listado, también por
 modelo `[Repo 2026-11-28]`.
+
+**Un segundo mapa para lo que se retiró (2026-12-11).** `robots.txt` declara
+también `sitemap-retirados.xml`: las fichas de productos ocultos a propósito
+que Google mostró en los últimos 21 días (Search Console, por
+`web_presence_search_terms`), con la dirección tal como Google la tiene (slug
+viejo incluido) y como `lastmod` el día en que se ocultó
+(`products.web_hidden_at`; para lo ocultado antes de esa fecha, su último
+cambio). Esas fichas responden 410 ([catálogo](catalogo-y-fichas.md#ocultos-a-propósito-410-parecidos-y-su-mapa-2026-12-11)),
+pero Google sólo se entera cuando vuelve: la horquilla XCT30 (H616) se leyó el
+9-nov, se ocultó el 21-nov y el 11-dic seguía en Google, con tres visitas que
+cayeron en «Producto no encontrado» `[Prod 2026-12-11]`. Con el mapa vuelve
+pronto, y cada ficha sale sola de la lista cuando Google deja de mostrarla. El
+build lo lee con la llave secreta (`get_retired_product_urls_v1`, sólo
+`service_role`), lo escribe siempre (vacío si la lectura falla, sin frenar la
+publicación) y lo valida: sólo fichas `/productos/<slug>/<sku>` del mismo
+dominio, ninguna que esté en `sitemap.xml`, y `robots.txt` lo nombra
+exactamente cuando el archivo existe `[Repo]`. El 2026-12-11 tenía 111
+direcciones, ocultas entre el 10-oct y el 5-dic `[Prod 2026-12-11]`.
 
 ## Títulos y descripciones
 

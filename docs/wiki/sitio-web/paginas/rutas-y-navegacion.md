@@ -2,7 +2,7 @@
 titulo: Rutas, redirecciones y navegación
 resumen: cada URL pública de vinabike.cl, cuáles indexa Google, las redirecciones de URL viejas, el 404 y los menús
 fuentes: [repositorio, google-search-central]
-archivos: [services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart]
+archivos: [services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [website_navigation, website_pages, product_categories, product_url_aliases, product_brands]
 revisado: 2026-12-04
 ---
@@ -50,7 +50,8 @@ plantilla no deja a nadie en un bucle) `[Repo]`.
 | `/productos` | catálogo raíz | sí |
 | `/productos/categoria/:category` | categoría de productos (slug limpio); su página 2 en adelante (`?page=N` sola) es su propia canonical desde el 2026-10-23 | sí, si está publicada y tiene productos elegibles |
 | `/productos/categoria/:category/:landing` | página de la categoría para una medida o marca («Cámaras aro 26», 2026-10-23), del servidor HTML; la categoría filtrada justo por su valor va por 301 a ella y una que ya no existe, por 301 a su categoría ([catálogo](catalogo-y-fichas.md)) | sí, con al menos 3 productos; con menos, `noindex` y canonical a la categoría |
-| `/productos/:slug/:sku` | **ficha canónica** de un producto | sí |
+| `/productos/:slug/:sku` | **ficha canónica** de un producto. Uno oculto a propósito responde **410** «Este producto ya no está a la venta en la web», con hasta 8 parecidos que se compran hoy y el enlace a la categoría más cercana con algo a la venta; uno que existe pero falla otro escalón de la regla (foto, precio), 404 con los parecidos; un código que no existe, el 404 de siempre (2026-12-11, [catálogo](catalogo-y-fichas.md#ocultos-a-propósito-410-parecidos-y-su-mapa-2026-12-11)) | sí; la retirada, no (410 y `noindex`) |
+| `/sitemap-retirados.xml` | archivo estático del build, declarado en `robots.txt` junto a `sitemap.xml`: las fichas ocultas a propósito que Google mostró en 21 días, para que vuelva pronto y las saque (2026-12-11, [SEO técnico](seo-tecnico.md#sitemap)) | no es una página |
 | `/productos/:id`, `/producto/:id` | ficha por UUID (histórica): 301 a la ficha canónica (Hosting o el servidor HTML) | no |
 | `/servicios` | servicios del taller (59 publicados, 2026-10-05): el mismo catálogo que `/productos` con `p_product_type = service`, dibujado por el servidor HTML; cada servicio en el JSON-LD con su precio | sí |
 | `/servicios/categoria/:category` | categoría de servicios (servidor HTML) | sí, con las mismas reglas |
@@ -381,7 +382,12 @@ Flutter sólo podía imitar en el navegador:
   carga la configuración del sitio ella misma: el ERP no la carga hasta abrir
   su módulo (2026-11-02).
 - Cabeceras y redirecciones: `firebase.json` (target `store`); robots:
-  `web/robots.txt` (el build lo reescribe).
+  `web/robots.txt` (el build lo reescribe y le agrega
+  `sitemap-retirados.xml`, que sólo existe en el build).
+- Ficha retirada (2026-12-11): `retired_product_view.dart`, que
+  `storefront_handler.dart` dibuja cuando la ficha no se lee, no hay alias y
+  `get_public_retired_product_v1` reconoce el código (`retiredProduct` de
+  `public_reads.dart`).
 - Menús: `website_navigation`; páginas: `website_pages`; categorías:
   `product_categories`. Un ítem de marca apunta a `product_brands` y su logo
   llega en `brands` de la lectura común de la tienda

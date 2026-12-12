@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "catalog-hide-with-stock-asks-why",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Ocultar un producto con stock pregunta por qué",
+  "summary": "Al apagar «Vender en la web» en un producto con stock, la misma fila pregunta el motivo. Si el stock está mal contado, ofrece el conteo con su ajuste y el producto sigue a la venta y en Google; la pestaña «Ocultos» muestra lo oculto con stock para contarlo.",
+  "items": [
+    "Apagar «Vender en la web» con stock pregunta el motivo, en el catálogo y la ficha; «Ocultar igual» y «No se vende en la web» lo sacan de la tienda y de Google.",
+    "«Stock mal contado» cuenta y ajusta el stock: el producto sigue en la tienda y en Google, agotado si da 0. En lote trae un conteo por producto, que parte en 0.",
+    "La pestaña «Ocultos» lista los ocultos con stock, con sus vistas en Google y su última venta, y se cuentan y vuelven a la venta en la misma fila."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/catalog/catalog_hide_band.dart",
+      "sha256": "2874d37b54f250ce039c07321ce43f1a6bf6f40fc4206753b996b4e49f1c0fc0"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_hide_batch.dart",
+      "sha256": "0b3280850a591a21c53b7979f06e08047c042d6cb972aa734b4950e3548538c6"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_hidden_view.dart",
+      "sha256": "829d7e6a9cf6240e8f44fc5394a007b9ae94c0e80a6ae771125f3f80971282a8"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_item_detail.dart",
+      "sha256": "46c2ace2ad3243fa4ad11ed0d25a52e9ef68be929c6ab7fa149caec7057860bb"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_products_view.dart",
+      "sha256": "82a047dadee866b6ff208648a3337570630b6e22a5f50483a76b4de86bbdc7af"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_controller.dart",
+      "sha256": "ed44739eb18bf2fb6cf36a8693edfa19498c302e0c0a2fd8f13aa50b75af1b86"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_models.dart",
+      "sha256": "0953a65c8cadfa7b2aaf5a88c33ad4b6277399a7b0b0f5ce531bf2dc5eafbfa0"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_service.dart",
+      "sha256": "e3621ead32cc3d12ced0012a90290830495995020c5bb8f31df73f8d0e99644e"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "5f0861a6c98c7eec024c2d29fafa9af1e1d8ca03b5f88498129108d740741b37"
+    },
+    {
+      "path": "supabase/migrations/20261211233000_catalog_hide_with_reason_and_count.sql",
+      "sha256": "98f5a8c2116f9d826dbc44eea07e970d72002d48c1bb08b3fdf48cb1c985de54"
+    },
+    {
+      "path": "supabase/migrations/20261211234500_catalog_note_hidden_reason.sql",
+      "sha256": "fb1b943dc40f418ac6a01cdde641dbc59ed68305b40e74b1e02ad3f892105753"
+    }
+  ]
+}

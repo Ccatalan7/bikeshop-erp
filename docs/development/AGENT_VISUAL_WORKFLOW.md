@@ -338,6 +338,22 @@ qué hito va cada duración, y el estado se llama «Terminado», no
   Chrome sin ventana con la imagen en `data:` y `screenshot({clip})`; con
   `file://` dentro de `setContent` sale en blanco.
 
+### Una foto del lienzo se sube: con dirección externa sale rota (2026-12-11)
+
+`design_board_shot.cjs` carga un `<img>` con dirección `https://`, y las fotos
+de Supabase Storage salen bien en el PNG. El lienzo de Claude Design, en
+cambio, las muestra rotas: sólo carga lo que está subido al artefacto. Pasó
+con las siete mesas de «Ocultar de la web sin perder Google»; se vio al abrir
+el lienzo en el visor y costó una publicación más.
+
+- Las fotos se bajan al scratchpad, se achican (`sips -s format jpeg -Z 320`:
+  de 10–300 KB a 10–40 KB) y se suben con `upload_asset`. Cada una queda en
+  `/_blob/<id>`, y eso es lo que va en el HTML.
+- En local se dibuja con `--blob <id>=<archivo>`. En zsh, una lista de
+  `--blob` guardada en una variable llega como un solo argumento, igual que
+  `click $C` más abajo, y las fotos salen rotas sin aviso: la llamada se arma
+  desde Python o con `${=ARGS}`.
+
 ### La confirmación de algo destructivo no se toca en la sesión (2026-10-31)
 
 La sesión escribe en producción, y el clasificador del agente niega el toque

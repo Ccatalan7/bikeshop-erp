@@ -620,3 +620,134 @@ class CatalogRules {
         includeUncategorized: includeUncategorized,
       );
 }
+
+/// Why «Vender en la web» was turned off on a product with stock
+/// (`products.web_hidden_reason`, 20261211233000). The store answers 410
+/// for both; «Ocultos con stock» groups by it.
+enum CatalogHiddenReason {
+  /// The shelf does not match the system: the fix is a count, not hiding.
+  stockWrong,
+
+  /// It is not sold online.
+  notForWeb;
+
+  String get code => switch (this) {
+        stockWrong => 'stock_wrong',
+        notForWeb => 'not_for_web',
+      };
+
+  String get label => switch (this) {
+        stockWrong => 'Stock mal contado',
+        notForWeb => 'No se vende en la web',
+      };
+
+  static CatalogHiddenReason? fromCode(String? code) => switch (code) {
+        'stock_wrong' => stockWrong,
+        'not_for_web' => notForWeb,
+        _ => null,
+      };
+}
+
+/// One row of `catalog_hidden_details_v1`: what «Ocultos con stock» shows
+/// next to the catalog row.
+@immutable
+class CatalogHiddenDetail {
+  const CatalogHiddenDetail({
+    required this.id,
+    required this.hiddenSinceExact,
+    required this.googleImpressions21d,
+    required this.googleClicks21d,
+    this.hiddenSince,
+    this.reason,
+    this.lastSaleAt,
+  });
+
+  factory CatalogHiddenDetail.fromRow(Map<String, dynamic> row) {
+    int count(Object? value) => int.tryParse('${value ?? ''}') ?? 0;
+    DateTime? moment(Object? value) =>
+        value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
+    return CatalogHiddenDetail(
+      id: row['id'].toString(),
+      hiddenSince: moment(row['hidden_since']),
+      hiddenSinceExact: row['hidden_since_exact'] == true,
+      reason: CatalogHiddenReason.fromCode(row['reason']?.toString()),
+      googleImpressions21d: count(row['google_impressions_21d']),
+      googleClicks21d: count(row['google_clicks_21d']),
+      lastSaleAt: moment(row['last_sale_at']),
+    );
+  }
+
+  final String id;
+
+  /// Since when it is off the web: the exact moment from 2026-12-11 on;
+  /// before that, its last change ([hiddenSinceExact] false).
+  final DateTime? hiddenSince;
+  final bool hiddenSinceExact;
+  final CatalogHiddenReason? reason;
+  final int googleImpressions21d;
+  final int googleClicks21d;
+  final DateTime? lastSaleAt;
+}
+
+/// One count typed in the catalog: the stock the person saw and what is on
+/// the shelf. The base applies it only while the stock is still [seen].
+@immutable
+class CatalogStockCount {
+  const CatalogStockCount({
+    required this.productId,
+    required this.seen,
+    required this.count,
+  });
+
+  final String productId;
+  final int seen;
+  final int count;
+
+  int get delta => count - seen;
+
+  Map<String, Object> toJson() => {
+        'product_id': productId,
+        'seen': seen,
+        'count': count,
+      };
+}
+
+/// A product the retired page would offer instead (`related` of
+/// `get_public_retired_product_v1`), as the band of «No se vende en la web»
+/// shows it.
+@immutable
+class CatalogSimilarItem {
+  const CatalogSimilarItem({
+    required this.name,
+    required this.price,
+    required this.inStock,
+    this.imageUrl,
+  });
+
+  final String name;
+  final double price;
+  final bool inStock;
+  final String? imageUrl;
+}
+
+const _shortMonths = <String>[
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/// «21 nov», or «26 nov 2025» outside the current year.
+String catalogShortDate(DateTime date, {DateTime? today}) {
+  final now = today ?? DateTime.now();
+  final base = '${date.day} ${_shortMonths[date.month - 1]}';
+  return date.year == now.year ? base : '$base ${date.year}';
+}

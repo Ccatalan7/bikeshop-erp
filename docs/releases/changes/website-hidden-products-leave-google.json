@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "website-hidden-products-leave-google",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "web"
+  ],
+  "module": "website",
+  "title": "Un producto oculto sale de Google en días",
+  "summary": "La página de un producto que se oculta de la tienda le dice a Google que ya no está, muestra parecidos que se pueden comprar y un botón a su categoría, y va en un mapa aparte para que Google pase pronto a sacarla.",
+  "items": [
+    "Quien llega desde Google a un producto oculto ve parecidos que se compran hoy y un botón a su categoría, en vez de «Producto no encontrado».",
+    "Google recibe aparte las páginas ocultas que todavía muestra, para volver a ellas y sacarlas."
+  ],
+  "evidence": [
+    {
+      "path": "services/storefront_html/lib/src/retired_product_view.dart",
+      "sha256": "a6e347fa6f0b235e40f50bae94a897958414c847fe6b4ab5763c286ae93fff41"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "d2fa178f7d261ea37cb1ffeb1a8471a39f8955aa23f5b727749c2f8fcf81eeff"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "8cc347050b4c3481af78addb68629327cce4864681d00bdafc5512f26d0f254b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_reads.dart",
+      "sha256": "46f3c2d8b0254e551603838528968f8306a020572cf90df3786190b68cb660ec"
+    },
+    {
+      "path": "scripts/generate_product_seo_snapshots.dart",
+      "sha256": "be5e5cf126cad180c02514df314b76c9e44dc417bdda093aea5d1c7257614c23"
+    },
+    {
+      "path": "firebase.json",
+      "sha256": "c8fc1a91db52e5dab36eda45ac4d4eacd2a03a986cfa37fcf79a4932a1b88bc3"
+    },
+    {
+      "path": "supabase/migrations/20261211201500_hidden_products_leave_google.sql",
+      "sha256": "6dfd174d4e88cb26371a54a206cbd3937a53f70f490ef87a0e365265841b61e0"
+    },
+    {
+      "path": "supabase/migrations/20261211214500_retired_product_buyable_like_products.sql",
+      "sha256": "7ef0ab21b1d57df4906bbb7f8f75abf93079ca1754607fdefdca1f9937f7beb9"
+    },
+    {
+      "path": "supabase/migrations/20261211223000_retired_product_category_with_something_for_sale.sql",
+      "sha256": "204993b4afc38556f41a82eec5efb9104901f582b6d48c9723657004a5bb5424"
+    }
+  ]
+}

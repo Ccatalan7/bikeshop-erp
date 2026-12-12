@@ -29,6 +29,23 @@ wrapper lo rechaza salvo que `VINABIKE_SUPABASE_DESTRUCTIVE_CONFIRM` sea el
 project ref revisado (verificado 2026-09-03 al borrar una función de prueba
 propia). Un deploy no lo necesita.
 
+**Ensayar en producción una migración que altera una tabla caliente
+(2026-12-11).** Un `alter table` toma la tabla entera (`ACCESS EXCLUSIVE`)
+hasta el `rollback`, y desde el Mac cada sentencia cuesta ~200 ms: con treinta
+afirmaciones sueltas, `products` quedaba ~8 s sin tienda ni caja. Así se hizo
+`supabase/tests/hidden_products_leave_google.sql`:
+- la migración crea primero sus funciones y deja el `alter table` y el
+  disparador al final;
+- la prueba prepara antes del marcador `-- @migration` todo lo que no es esa
+  tabla y crea sus afirmaciones como una función de la sesión
+  (`pg_temp`), que se llama una sola vez;
+- las filas de la tabla alterada se insertan **después** de la migración: un
+  `insert` antes deja eventos de disparador pendientes (los diferidos de
+  `products`) y el `alter table` responde «cannot ALTER TABLE "products"
+  because it has pending trigger events».
+El ensayo es la prueba con la migración pegada en el marcador, sin su
+`begin`/`commit`; `products` quedó tomada ~1 s.
+
 **Medir una función en producción sin dejar rastro (2026-09-03):** un archivo
 `begin; set local track_functions = 'all'; …; select * from
 pg_stat_xact_user_functions order by total_time desc; rollback;` corrido con
@@ -264,6 +281,15 @@ Precede la afirmación con un `select` de diagnóstico que imprima el estado
 real: el error dirá sólo «division by zero», y esa fila es lo que le explica al
 operador qué faltó. Ejemplo completo en
 `supabase/manual_checks/verify_whatsapp_message_reactions.sql`.
+
+**Una afirmación con `having` pasa callada (2026-12-11).** `select 1 /
+count(*) … having count(*) = 5` no divide nada cuando el invariante falta:
+el `having` quita la única fila y la consulta no devuelve filas, sin error.
+Y `1 / count(*)` con dos filas o más imprime `0` sin fallar, que se lee como
+falla. El conteo va dentro del `case`: `select 1 / (case when count(*) = 5
+then 1 else 0 end)`. Pasó en `verify_hidden_products_leave_google.sql`: el
+despliegue selló con dos afirmaciones que no podían fallar; se corrigió el
+archivo y se volvió a correr contra producción.
 
 Un probe con lógica plpgsql sí es válido, pero es de `local` y se corre con
 `query.sh local --file` (ver `scripts/db/probes/`).

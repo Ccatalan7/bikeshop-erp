@@ -36,6 +36,9 @@ class CatalogWebController extends ChangeNotifier {
   List<int> _featuredBlockLimits = const [];
   Map<String, String> _serviceTexts = const {};
   Map<String, String> _categoryTexts = const {};
+  Map<String, CatalogHiddenDetail>? _hiddenDetails;
+  String? _hiddenDetailsError;
+  bool _hiddenDetailsWanted = false;
   bool _loading = false;
   bool _busy = false;
   String? _error;
@@ -60,6 +63,11 @@ class CatalogWebController extends ChangeNotifier {
   /// A service's «qué incluye» and a category's description, for previews.
   String serviceText(String id) => _serviceTexts[id] ?? '';
   String categoryText(String id) => _categoryTexts[id] ?? '';
+
+  /// «Ocultos con stock» details by product id; null until first read.
+  Map<String, CatalogHiddenDetail>? get hiddenDetails => _hiddenDetails;
+  String? get hiddenDetailsError => _hiddenDetailsError;
+  CatalogHiddenDetail? hiddenDetail(String id) => _hiddenDetails?[id];
   bool get loading => _loading;
   bool get busy => _busy;
   String? get error => _error;
@@ -182,7 +190,10 @@ class CatalogWebController extends ChangeNotifier {
     try {
       final result = await write(tenantId);
       if (afterWrite != null) unawaited(afterWrite!(tenantId));
-      await load(quiet: true);
+      await Future.wait([
+        load(quiet: true),
+        if (_hiddenDetailsWanted) loadHiddenDetails(),
+      ]);
       return result;
     } finally {
       _busy = false;
@@ -193,12 +204,50 @@ class CatalogWebController extends ChangeNotifier {
   Future<CatalogWebSaleResult> setWebSale(
     Iterable<String> productIds, {
     required bool on,
+    CatalogHiddenReason? reason,
   }) =>
       _write((tenantId) => _service.setWebSale(
             tenantId: tenantId,
             productIds: productIds,
             on: on,
+            reason: reason,
           ));
+
+  /// Counts typed in the catalog («Stock mal contado»); [show] also puts
+  /// the counted products back on sale.
+  Future<CatalogStockCorrectionResult> correctStock(
+    List<CatalogStockCount> counts, {
+    bool show = false,
+  }) =>
+      _write((tenantId) => _service.correctStock(
+            tenantId: tenantId,
+            counts: counts,
+            show: show,
+          ));
+
+  /// Reads «Ocultos con stock» the first time it opens; every write after
+  /// that reads it again with the catalog.
+  Future<void> loadHiddenDetails() async {
+    final tenantId = _tenantId ?? await _tenantService.getTenantId();
+    if (tenantId == null || tenantId.isEmpty) return;
+    _hiddenDetailsWanted = true;
+    try {
+      _hiddenDetails = await _service.loadHiddenDetails(tenantId);
+      _hiddenDetailsError = null;
+    } catch (error) {
+      _hiddenDetailsError = '$error';
+    }
+    notifyListeners();
+  }
+
+  /// What the retired page of [item] would offer instead.
+  Future<List<CatalogSimilarItem>> similarForSale(CatalogWebItem item) async {
+    final tenantId = _tenantId ?? await _tenantService.getTenantId();
+    if (tenantId == null || tenantId.isEmpty || item.sku.isEmpty) {
+      return const [];
+    }
+    return _service.loadSimilarForSale(tenantId: tenantId, sku: item.sku);
+  }
 
   Future<List<String>> copySkuToGtin([Iterable<String>? productIds]) =>
       _write((tenantId) => _service.copySkuToGtin(

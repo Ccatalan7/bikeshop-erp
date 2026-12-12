@@ -90,6 +90,10 @@ void main() {
           issues: ['brand_in_name']),
       'brand_id': null,
     },
+    // Off the web with stock (2026-12-11): what «Ocultos con stock» lists.
+    row('p8', 'Horquilla Suntour XCT30 aro 29',
+        state: 'oculto', webOn: false, stock: 1, price: 89990),
+    row('p9', 'Luz trasera Giyo', state: 'oculto', webOn: false, stock: 0),
     row('s1', 'Purgado de frenos hidráulicos',
         kind: 'service', price: 18000, cost: 0, category: 'c-srv'),
     row('s2', 'Restauración',
@@ -359,6 +363,155 @@ void main() {
     expect(find.text('Cámaras'), findsWidgets);
     expect(find.text('Accesorios'), findsNothing);
   });
+
+  // 2026-12-11: 150 products were hidden with stock, one by one, while
+  // someone looked for them on the shelf. Turning «Vender en la web» off on
+  // a product with stock opens the row that asks why; «Stock mal contado»
+  // is a count that keeps the page in Google (canvas approved that day).
+  Future<void> openBand(WidgetTester tester) async {
+    await pump(tester, size: const Size(1600, 1000));
+    await tester.tap(find.text('Bolso triangular para cuadro').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Apagando · 3 u en stock'), findsOneWidget);
+  }
+
+  testWidgets('turning the web off with stock asks why; the count keeps it',
+      (tester) async {
+    await openBand(tester);
+    expect(find.text('Stock mal contado'), findsOneWidget);
+    expect(
+        find.textContaining(
+            '−3 u · Regularización por conteo · Queda Agotado · sigue en Google'),
+        findsOneWidget);
+    expect(service.webSaleCalls, isEmpty, reason: 'nothing is hidden yet');
+
+    await tester.tap(find.text('Corregir stock'));
+    await tester.pumpAndSettle();
+
+    expect(service.countCalls, hasLength(1));
+    final count = service.countCalls.single.counts.single;
+    expect((count.productId, count.seen, count.count), ('p1', 3, 0));
+    expect(service.countCalls.single.show, isFalse);
+    expect(service.webSaleCalls, isEmpty, reason: 'it stays on sale');
+    expect(find.text('Apagando · 3 u en stock'), findsNothing);
+  });
+
+  testWidgets('«Ocultar igual» hides it with «Stock mal contado»',
+      (tester) async {
+    await openBand(tester);
+    await tester.tap(find.text('Ocultar igual'));
+    await tester.pumpAndSettle();
+
+    expect(service.webSaleCalls.single.ids, ['p1']);
+    expect(service.webSaleCalls.single.on, isFalse);
+    expect(service.webSaleCalls.single.reason, CatalogHiddenReason.stockWrong);
+    expect(service.countCalls, isEmpty);
+  });
+
+  testWidgets('«No se vende en la web» shows the parecidos and hides with it',
+      (tester) async {
+    await openBand(tester);
+    await tester.tap(find.text('No se vende en la web'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Horquilla RockShox Judy Silver TK 29″'), findsOneWidget);
+    expect(find.textContaining('Ficha 410 · sale de Google en días'),
+        findsOneWidget);
+    await tester.tap(find.text('Ocultar'));
+    await tester.pumpAndSettle();
+
+    expect(service.webSaleCalls.single.reason, CatalogHiddenReason.notForWeb);
+  });
+
+  testWidgets('«Cancelar» leaves it on sale', (tester) async {
+    await openBand(tester);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    expect(service.webSaleCalls, isEmpty);
+    expect(service.countCalls, isEmpty);
+    expect(find.text('Apagando · 3 u en stock'), findsNothing);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets(
+        '«Ocultos» is «Ocultos con stock», counted in the row '
+        '(${dark ? 'dark' : 'light'})', (tester) async {
+      await pump(
+        tester,
+        size: const Size(1600, 1000),
+        brightness: dark ? Brightness.dark : Brightness.light,
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp(r'^Ocultos: 2')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ocultos con stock'), findsOneWidget);
+      expect(find.text('58 vistas'), findsOneWidget);
+      expect(find.text('21 nov'), findsOneWidget);
+      expect(find.text('Sin ventas'), findsOneWidget);
+      expect(find.text('Luz trasera Giyo'), findsNothing,
+          reason: 'without stock it waits in «Sin stock»');
+
+      await tester.enterText(find.byType(TextField).last, '0');
+      await tester.pumpAndSettle();
+      expect(find.text('−1 · Regularización por conteo · Queda Agotado'),
+          findsOneWidget);
+      await tester.tap(find.text('Corregir y mostrar'));
+      await tester.pumpAndSettle();
+
+      final call = service.countCalls.single;
+      expect(
+          (call.counts.single.productId, call.counts.single.count), ('p8', 0));
+      expect(call.show, isTrue);
+    });
+  }
+
+  testWidgets('on the phone a hidden row opens its count', (tester) async {
+    await pump(tester, size: const Size(390, 844));
+    final tab = find.bySemanticsLabel(RegExp(r'^Ocultos: 2'));
+    await tester.ensureVisible(tab);
+    await tester.pumpAndSettle();
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ocultos con stock'), findsOneWidget);
+    await tester.tap(find.text('Horquilla Suntour XCT30 aro 29'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Corregir y mostrar'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(service.countCalls.single.counts.single.count, 0);
+    expect(service.countCalls.single.show, isTrue);
+  });
+
+  testWidgets('«Dejar de vender» on a selection with stock counts each one',
+      (tester) async {
+    await pump(tester, size: const Size(1600, 1000));
+    await tester.tap(find.bySemanticsLabel(
+        RegExp(r'^Seleccionar Bolso triangular para cuadro')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dejar de vender'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+        find.descendant(
+            of: find.byType(Dialog), matching: find.text('1 seleccionado')),
+        findsOneWidget);
+    await tester.tap(find.text('Corregir 1'));
+    await tester.pumpAndSettle();
+
+    final count = service.countCalls.single.counts.single;
+    expect((count.productId, count.seen, count.count), ('p1', 3, 0),
+        reason: 'a count in a batch starts at 0');
+    expect(service.webSaleCalls, isEmpty);
+  });
 }
 
 class _FakeCatalogService extends CatalogWebService {
@@ -366,7 +519,9 @@ class _FakeCatalogService extends CatalogWebService {
       : super(SupabaseClient('http://localhost:54321', 'test-anon-key'));
 
   final List<Map<String, dynamic>> rows;
-  final webSaleCalls = <({List<String> ids, bool on})>[];
+  final webSaleCalls =
+      <({List<String> ids, bool on, CatalogHiddenReason? reason})>[];
+  final countCalls = <({List<CatalogStockCount> counts, bool show})>[];
   final brandCalls = <List<String>>[];
   final addCalls = <({String concept, List<String> words, String? miss})>[];
   final removeCalls = <({String concept, String word})>[];
@@ -615,12 +770,70 @@ class _FakeCatalogService extends CatalogWebService {
       ];
 
   @override
+  Future<CatalogStockCorrectionResult> correctStock({
+    required String tenantId,
+    required List<CatalogStockCount> counts,
+    bool show = false,
+  }) async {
+    countCalls.add((counts: counts, show: show));
+    return CatalogStockCorrectionResult.fromJson({
+      'adjusted': counts.where((count) => count.delta != 0).length,
+      'unchanged': counts.where((count) => count.delta == 0).length,
+      'units_out': counts.fold<int>(
+          0, (sum, count) => count.delta < 0 ? sum - count.delta : sum),
+      'units_in': counts.fold<int>(
+          0, (sum, count) => count.delta > 0 ? sum + count.delta : sum),
+      'moved': const [],
+      'not_counted': const [],
+      'shown': show ? counts.length : 0,
+    });
+  }
+
+  @override
+  Future<Map<String, CatalogHiddenDetail>> loadHiddenDetails(
+          String tenantId) async =>
+      {
+        'p8': CatalogHiddenDetail.fromRow(const {
+          'id': 'p8',
+          'hidden_since': '2026-11-21T14:46:19Z',
+          'hidden_since_exact': false,
+          'reason': null,
+          'google_impressions_21d': 58,
+          'google_clicks_21d': 3,
+          'last_sale_at': null,
+        }),
+        'p9': CatalogHiddenDetail.fromRow(const {
+          'id': 'p9',
+          'hidden_since': '2026-12-05T16:06:21Z',
+          'hidden_since_exact': true,
+          'reason': 'not_for_web',
+          'google_impressions_21d': 0,
+          'google_clicks_21d': 0,
+          'last_sale_at': '2026-05-11T17:58:19Z',
+        }),
+      };
+
+  @override
+  Future<List<CatalogSimilarItem>> loadSimilarForSale({
+    required String tenantId,
+    required String sku,
+  }) async =>
+      const [
+        CatalogSimilarItem(
+          name: 'Horquilla RockShox Judy Silver TK 29″',
+          price: 436990,
+          inStock: false,
+        ),
+      ];
+
+  @override
   Future<CatalogWebSaleResult> setWebSale({
     required String tenantId,
     required Iterable<String> productIds,
     required bool on,
+    CatalogHiddenReason? reason,
   }) async {
-    webSaleCalls.add((ids: productIds.toList(), on: on));
+    webSaleCalls.add((ids: productIds.toList(), on: on, reason: reason));
     return CatalogWebSaleResult(
       changed: productIds.length,
       skippedConsumables: 0,

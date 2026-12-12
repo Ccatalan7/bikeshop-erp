@@ -2,9 +2,9 @@
 titulo: Catálogo, categorías y fichas de producto
 resumen: qué producto sale en la tienda y por qué, cómo se arman categorías, facetas, búsqueda y la ficha pública, y qué pasa con los agotados
 fuentes: [repositorio, google-search-central]
-archivos: [lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart]
+archivos: [lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [products, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-11-30
+revisado: 2026-12-11
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -374,6 +374,85 @@ antes de publicar.
   recibe `soldOnOrder`, que es verdadero cuando la fila trae su `on_order`
   comprable (`pageRowSoldOnOrder` en `home_page_model.dart`), y lo deja pasar
   `[Repo 2026-11-30]`.
+
+### Ocultos a propósito: 410, parecidos y su mapa (2026-12-11)
+
+Un agotado se queda en Google con «Agotado». Uno **oculto a propósito**
+(inactivo, o «Vender en la web» apagado) es otra cosa: el taller decidió que
+no se vende en la web. Hasta el 2026-12-11 su ficha respondía 404 con
+`noindex` y salía del sitemap, pero Google sólo se enteraba al volver a
+pasar. El 2026-12-11 había 150 productos con stock ocultos (332 unidades,
+$5,3 millones a precio de venta), escondidos por los coworkers en tres tandas
+en horario de taller (63 el 21-nov, 27 el 26-nov y 38 el 5-dic); el dueño
+cree que por stock mal contado. 28 de las 35 fichas en 404 que Google mostró
+en 28 días eran de esos productos, y la horquilla XCT30 (H616), oculta el
+21-nov, seguía en Google el 11-dic `[Prod 2026-12-11]` `[Dueño 2026-12-11]`.
+
+Lo que se hizo, con el «perfecto, hazlo» del dueño `[Repo]` `[Prod 2026-12-11]`:
+
+- **Cuándo y por qué** (`20261211201500`). `products.web_hidden_at` lo
+  escribe el disparador `zzz_products_web_hidden_track` cuando el producto
+  deja de estar activo, publicado y en la web; `web_hidden_reason`
+  (`stock_wrong` o `not_for_web`) lo pone quien oculta en la misma escritura.
+  Al volver a mostrarse se borran los dos. El disparador va último por nombre
+  para ver la fila después de `zz_guard_consumable_off_web`, que apaga la web
+  de lo que pasa a consumible. Los ya ocultos no se reescribieron: tocar sus
+  filas despierta la sincronización de WhatsApp, la publicación de la tienda y
+  los avisos del ERP; para ellos la fecha es su último cambio.
+- **La ficha responde 410** («Este producto ya no está a la venta en la
+  web», `retired_product_view.dart`): «ya no existe» saca la dirección en
+  días, donde un 404 se reintenta por semanas. Debajo van hasta 8 parecidos
+  que se compran hoy, las mismas tarjetas de «Relacionados», y un botón a la
+  categoría. Si el producto existe pero falla otro escalón de la regla (foto,
+  precio, IVA), responde 404 con los parecidos, porque puede volver; un código
+  que no existe sigue con el 404 de siempre. La lectura es
+  `get_public_retired_product_v1`, que no devuelve nada del producto oculto:
+  ni nombre, ni precio, ni stock.
+- **Parecidos: primero con stock, después a pedido** (`20261211214500`). La
+  primera versión ofrecía sólo lo con stock, y dejaba vacía justo la ficha
+  de H616: de las 31 horquillas a la venta en la web **ninguna** tenía stock,
+  todas se compran a pedido con su plazo, y el listado de Horquillas mostraba
+  13 `[Prod 2026-12-11]`. Ahora se toman los de `get_public_related_v2` sin
+  «complementos», que es lo mismo que ofrece «Relacionados» de una ficha
+  visible: primero los con stock y después los que el carrito vende con plazo
+  (`purchasable`). Uno agotado que sólo se cotiza no va. H616 ($89.990)
+  ofrece 6 horquillas RockShox de $436.990 a $685.990. El orden ya castiga
+  el precio: un parecido a más de 4 veces resta puntos. Pero las 8
+  horquillas web bajo $200.000, entre ellas las Suntour XCT DS 27.5
+  ($99.990) y XCM 29 ($110.000–$120.000), que serían su reemplazo, están
+  agotadas y sin plazo: sólo se cotizan `[Prod 2026-12-11]`. Con plazo o
+  con stock aparecen solas. En una muestra de 60 fichas retiradas, 28 no tienen
+  ningún parecido comprable: un cassette de 12v no reemplaza a uno de 9v, y
+  Caramayolas o Reflectantes no tienen nada a la venta. Ahí queda el botón.
+- **El botón no lleva a una categoría vacía** (`20261211223000`). La lectura
+  sube desde la categoría del producto hasta la primera publicada cuyo
+  listado muestra algo hoy, con lo que se vende a pedido (la misma
+  `get_public_products_faceted_v2` de `/productos/categoria/<slug>`). Sin
+  ninguna, lleva a `/productos`. La botella AE0305 (Caramayolas, vacía)
+  lleva a Accesorios `[Prod 2026-12-11]`.
+- **Un mapa aparte para que Google pase pronto**: `sitemap-retirados.xml`
+  ([SEO técnico](seo-tecnico.md#sitemap)), 111 fichas el 2026-12-11.
+- **En el ERP, ocultar con stock pregunta por qué** (`20261211233000`,
+  `20261211234500`; lienzo «Ocultar de la web sin perder Google», aprobado
+  por el dueño el 2026-12-11). Los 150 se ocultaron de a uno, segundos o
+  minutos aparte (62 el 21-nov entre 11:46 y 15:08, 38 el 5-dic en 20
+  minutos): el compañero buscaba cada uno en el local y, al no encontrarlo,
+  lo ocultaba `[Prod 2026-12-11]`. Ahora, al apagar «Vender en la web» con
+  stock, la misma fila se abre con el motivo:
+  - «Stock mal contado» (el de partida) trae el conteo: «Corregir stock» es
+    el ajuste por conteo de Inventario, con su asiento, y el producto sigue
+    a la venta (agotado, a pedido o con su stock real) y en Google. Un
+    conteo se aplica sólo si el stock sigue siendo el que la persona vio:
+    el mismo envío dos veces no cuenta dos veces. Al quedar en 0, el
+    producto entra solo a la lista de compras, como cualquiera que se agota.
+  - «Ocultar igual» y «No se vende en la web» lo ocultan con su motivo
+    (`products.web_hidden_reason`): ficha 410 y fuera de Google. La segunda
+    muestra los parecidos que verá el cliente.
+  - En lote, cada producto con stock trae su conteo, que parte en 0
+    (decisión del dueño). La pestaña «Ocultos» del catálogo es «Ocultos con
+    stock»: filtra por tanda y motivo, y muestra Google de 21 días y la
+    última venta, con el conteo en la misma fila («Corregir y mostrar»). La
+    ficha del producto pregunta lo mismo en «Publicado en la tienda online».
 
 ## Categorías
 
@@ -1668,6 +1747,19 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
 
 - Política: `packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart`
   (compartida por tienda y editor) y las claves `product_visibility_*`.
+- Ocultos a propósito (2026-12-11): `products.web_hidden_at` y
+  `web_hidden_reason`, el disparador `zzz_products_web_hidden_track`
+  (`private.product_web_hidden_track`), la lectura pública
+  `get_public_retired_product_v1` y la del build
+  `get_retired_product_urls_v1` (`20261211201500`, `20261211214500`,
+  `20261211223000`; pgTAP `supabase/tests/hidden_products_leave_google.sql`);
+  la página, `services/storefront_html/lib/src/retired_product_view.dart`.
+  En el ERP: `catalog_set_web_sale_v2` (ocultar con motivo),
+  `catalog_correct_stock_v1` (el conteo, origen `catalog_web`),
+  `catalog_hidden_details_v1` («Ocultos con stock») y
+  `catalog_note_hidden_reason_v1` (el motivo de la ficha del producto);
+  `lib/modules/website/catalog/catalog_hide_band.dart`,
+  `catalog_hide_batch.dart` y `catalog_hidden_view.dart`.
 - Funciones: `get_public_products` (y sus dueñas internas, en «Cuándo sale un
   producto»), `get_public_products_faceted_v2`,
   `get_public_product_facets_v2`, `get_public_product_category_counts`,

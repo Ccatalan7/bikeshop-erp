@@ -242,6 +242,36 @@ comandos que pide la app quedan en el script: se comprueba qué mandó.
   no la app Android.
 - Los datos son inventados: nada de clientes en el script ni en las capturas.
 
+Cinco trampas más, del 2026-12-11 (catálogo, «Ocultos con stock»); cada una
+costó una ronda de capturas:
+
+- **Lo que no se aborta:** el bundle baja CanvasKit y Firebase de
+  `www.gstatic.com`, y las letras de `fonts.gstatic.com` y
+  `fonts.googleapis.com`. Si «lo demás, abort» los corta, la app no dibuja
+  nada y parece que el script no contestó. Las fotos de productos vienen del
+  almacenamiento público de Supabase: se dejan pasar si la pantalla las
+  muestra.
+- **El primer clic después de cargar se pierde.** Antes del primero que
+  importa van dos neutros: el título de la página y una pestaña inofensiva.
+  Sin eso, el paso siguiente falla en otra parte y se culpa al selector.
+- **Un botón semántico sin acción no se puede apretar.** Un control con
+  `Semantics(button: true, excludeSemantics: true)` y sin `onTap` sale en el
+  DOM como botón, pero el clic cae en su nodo semántico, que manda una acción
+  que nadie atiende: no pasa nada. Es un defecto real, porque un lector de
+  pantalla tampoco lo puede apretar, y `tester.tap` no lo ve porque toca por
+  hit test. Se arregla dándole al `Semantics` el mismo `onTap`, no tocando por
+  coordenadas.
+- **Claro u oscuro no lo decide `colorScheme`:** la app usa su propia
+  elección, guardada en
+  `localStorage['flutter.vinabike_appearance_v2:<tenant>:<user>']`. El valor
+  es texto JSON dentro de otro
+  (`JSON.stringify(JSON.stringify({version: 2, tenant_id, user_id,
+  theme_mode: 'dark', …}))`) y se pone con `addInitScript` antes de cargar.
+- **Una fila que se desplaza de lado en el teléfono** (las pestañas del
+  catálogo) no responde a la rueda: se arrastra con un gesto táctil por CDP
+  (`Input.dispatchTouchEvent`: `touchStart`, varios `touchMove` y
+  `touchEnd`).
+
 ### The site editor in the debug app, against this checkout's store (2026-12-10)
 
 The «Vista HTML» asks the published store for its drawing. To see a change of

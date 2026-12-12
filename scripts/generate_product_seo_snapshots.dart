@@ -849,12 +849,20 @@ void main(List<String> args) async {
     publishableKey: SupabaseConfig.anonKey,
     categories: categories,
   );
+  // Hidden products Google still shows answer 410 since 20261211201500:
+  // listed apart, Google comes back to them soon and drops them.
+  final retiredProductUrls = await fetchSeoRetiredProductUrls(
+    supabaseUrl: supabaseUrl,
+    tenantId: tenantId,
+    serviceRoleKey: serviceRoleKey,
+  );
   await _writeCrawlerFiles(
     buildDir: buildDir,
     storeUrl: storeUrl,
     products: products,
     categories: categories,
     landingPages: landingPages,
+    retiredProductUrls: retiredProductUrls,
     websitePages: pages,
     websitePageBlocks: pageBlocks,
     dynamicCmsPages: dynamicCmsPages,
@@ -867,7 +875,10 @@ void main(List<String> args) async {
     brandRows: seoOwnerSource.brandRows,
     activeCategoryRows: activeCategoryRows,
   );
-  stdout.writeln('✅ robots.txt and sitemap.xml generated');
+  stdout.writeln(
+    '✅ robots.txt, sitemap.xml and $seoRetiredSitemapFileName generated '
+    '(${retiredProductUrls.length} hidden product pages Google still shows)',
+  );
   await validateGeneratedSeoArtifacts(
     buildDir: buildDir,
     storeUrl: storeUrl,
@@ -5496,6 +5507,115 @@ class SeoCategoryLandingPage {
   final int listedCount;
 }
 
+/// The sitemap of hidden product pages Google still shows
+/// (20261211201500), declared in robots.txt beside `sitemap.xml`.
+const seoRetiredSitemapFileName = 'sitemap-retirados.xml';
+
+/// A product page Google showed in the last 21 days whose product the store
+/// hides on purpose (`get_retired_product_urls_v1`): the address as Google
+/// has it, an old slug included, and the day it was hidden (the last change
+/// of one hidden before 20261211201500).
+class SeoRetiredProductUrl {
+  const SeoRetiredProductUrl({required this.url, this.lastmod});
+
+  final String url;
+  final DateTime? lastmod;
+}
+
+typedef SeoRetiredProductUrlsLoader = Future<List<Map<String, dynamic>>>
+    Function();
+
+/// [SeoRetiredProductUrl]s, read with the secret key. Those pages answer 410
+/// since the day they were hidden, but Google only learns it when it comes
+/// back: the XCT30 fork, last read on 2026-11-09 and hidden on 2026-11-21,
+/// was still in its results on 2026-12-11, and three people arrived to «no
+/// encontrado». Listed with the day they were hidden, Google comes back soon
+/// and drops them; each leaves the list by itself once Google stops showing
+/// it. A read that fails writes an empty list: an aid to Google never stops
+/// the store's publication.
+Future<List<SeoRetiredProductUrl>> fetchSeoRetiredProductUrls({
+  required String supabaseUrl,
+  required String tenantId,
+  required String serviceRoleKey,
+  SeoRetiredProductUrlsLoader? loader,
+}) async {
+  final load = loader ??
+      () async {
+        final response = await seoSnapshotHttpPostRead(
+          Uri.parse('$supabaseUrl/rest/v1/rpc/get_retired_product_urls_v1'),
+          headers: {'apikey': serviceRoleKey},
+          body: {'p_tenant_id': tenantId},
+        );
+        final decoded = jsonDecode(response);
+        return [
+          if (decoded is List)
+            for (final row in decoded)
+              if (row is Map) Map<String, dynamic>.from(row),
+        ];
+      };
+  try {
+    return [
+      for (final row in await load())
+        if ((row['url'] ?? '').toString().trim().isNotEmpty)
+          SeoRetiredProductUrl(
+            url: row['url'].toString().trim(),
+            lastmod: _parseSeoCalendarDate(row['lastmod']),
+          ),
+    ];
+  } catch (error) {
+    stderr.writeln('⚠️ Hidden product pages for Google unavailable: $error');
+    return const [];
+  }
+}
+
+/// A `YYYY-MM-DD` as that day in UTC, the way the sitemap writes it back:
+/// read as local midnight, a machine east of Greenwich would write the day
+/// before.
+DateTime? _parseSeoCalendarDate(Object? value) {
+  final raw = (value ?? '').toString().trim();
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw)) {
+    return DateTime.tryParse('${raw}T00:00:00Z');
+  }
+  return _parseDateTime(raw);
+}
+
+/// A product page of [storeOrigin]: `/productos/<slug>/<sku>` without a
+/// query or a fragment. A category's page (`/productos/categoria/<slug>`) is
+/// not one.
+bool isSeoRetiredProductUrl(String url, {required String storeOrigin}) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme || uri.hasQuery || uri.hasFragment) {
+    return false;
+  }
+  if (_urlOrigin(url) != storeOrigin) return false;
+  final path = url.substring(storeOrigin.length);
+  return RegExp(r'^/productos/[^/?#]+/[^/?#]+$').hasMatch(path) &&
+      !path.startsWith('/productos/categoria/');
+}
+
+/// What [seoRetiredSitemapFileName] lists of [retired]: product pages of the
+/// store's own origin, once each, by address, and none that `sitemap.xml`
+/// offers ([listedLocs]): a page is either for sale or retired.
+List<SeoSitemapUrl> buildSeoRetiredSitemapUrls({
+  required String storeUrl,
+  required Iterable<SeoRetiredProductUrl> retired,
+  required Set<String> listedLocs,
+}) {
+  final origin = _urlOrigin(storeUrl.replaceAll(RegExp(r'/+$'), ''));
+  final byLoc = <String, SeoSitemapUrl>{};
+  for (final page in retired) {
+    if (!isSeoRetiredProductUrl(page.url, storeOrigin: origin) ||
+        listedLocs.contains(page.url)) {
+      continue;
+    }
+    byLoc.putIfAbsent(
+      page.url,
+      () => SeoSitemapUrl(loc: page.url, lastmod: page.lastmod),
+    );
+  }
+  return byLoc.values.toList()..sort((a, b) => a.loc.compareTo(b.loc));
+}
+
 /// The pages for a measure or a brand of each indexable category whose
 /// listing, read as the HTML catalog reads it (`get_public_products_faceted_v2`
 /// with the page's filters and the publishable key), has at least
@@ -5577,6 +5697,7 @@ Future<void> _writeCrawlerFiles({
   required List<Map<String, dynamic>> products,
   required List<SeoCategoryProjection> categories,
   List<SeoCategoryLandingPage> landingPages = const [],
+  List<SeoRetiredProductUrl> retiredProductUrls = const [],
   required List<Map<String, dynamic>> websitePages,
   required Map<String, List<Map<String, dynamic>>> websitePageBlocks,
   required List<PublishedDynamicCmsSeoProjection> dynamicCmsPages,
@@ -5780,6 +5901,17 @@ Future<void> _writeCrawlerFiles({
   await File(pathJoin(buildDir.path, 'sitemap.xml'))
       .writeAsString(buildSeoSitemapXml(sorted));
 
+  // Always written, empty or not, so robots.txt never names a missing file.
+  await File(pathJoin(buildDir.path, seoRetiredSitemapFileName)).writeAsString(
+    buildSeoSitemapXml(
+      buildSeoRetiredSitemapUrls(
+        storeUrl: normalizedStoreUrl,
+        retired: retiredProductUrls,
+        listedLocs: {for (final url in sorted) url.loc},
+      ),
+    ),
+  );
+
   final robots = '''
 User-agent: *
 Allow: /
@@ -5788,6 +5920,7 @@ Disallow: /cuenta/
 Disallow: /pedido/
 
 Sitemap: $normalizedStoreUrl/sitemap.xml
+Sitemap: $normalizedStoreUrl/$seoRetiredSitemapFileName
 ''';
 
   await File(pathJoin(buildDir.path, 'robots.txt')).writeAsString(robots);
@@ -5948,6 +6081,49 @@ Future<void> validateGeneratedSeoArtifacts({
       }
       addFile(file);
       sitemapEntries.add((value, path, file));
+    }
+  }
+
+  // The hidden product pages Google still shows (20261211201500): robots.txt
+  // names the file exactly when it exists, and it lists only this store's
+  // product pages, none of which sitemap.xml offers.
+  final robotsFile = File(pathJoin(buildDir.path, 'robots.txt'));
+  final robotsText =
+      robotsFile.existsSync() ? await robotsFile.readAsString() : '';
+  final retiredFile = File(pathJoin(buildDir.path, seoRetiredSitemapFileName));
+  final declaresRetired = robotsText.contains(
+    'Sitemap: $normalizedStoreUrl/$seoRetiredSitemapFileName',
+  );
+  if (retiredFile.existsSync() != declaresRetired) {
+    failures.add(
+      declaresRetired
+          ? 'robots.txt declara /$seoRetiredSitemapFileName y no existe.'
+          : '/$seoRetiredSitemapFileName existe y robots.txt no lo declara.',
+    );
+  }
+  if (retiredFile.existsSync()) {
+    final retired = await retiredFile.readAsString();
+    if (!retired.contains('<urlset ') || !retired.contains('</urlset>')) {
+      failures
+          .add('/$seoRetiredSitemapFileName no contiene un urlset completo.');
+    }
+    final listed = {
+      if (sitemap != null)
+        for (final match in RegExp(r'<loc>(.*?)</loc>').allMatches(sitemap))
+          _unescapeXml(match.group(1)!.trim()),
+    };
+    for (final match in RegExp(r'<loc>(.*?)</loc>').allMatches(retired)) {
+      final value = _unescapeXml(match.group(1)!.trim());
+      if (!isSeoRetiredProductUrl(value, storeOrigin: normalizedStoreOrigin)) {
+        failures.add(
+          '$seoRetiredSitemapFileName contiene una URL que no es una ficha de '
+          'la tienda: $value.',
+        );
+      } else if (listed.contains(value)) {
+        failures.add(
+          '$value está a la vez en sitemap.xml y en $seoRetiredSitemapFileName.',
+        );
+      }
     }
   }
 
