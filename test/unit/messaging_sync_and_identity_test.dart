@@ -131,6 +131,34 @@ void main() {
       expect(businessAuthorLabel(null), 'Viñabike');
       expect(businessAuthorLabel('  '), 'Viñabike');
     });
+
+    test('lo que mandó Claude con el taller cerrado se reconoce', () {
+      Message sent(Map<String, dynamic> metadata) => Message(
+            id: 'm-claude',
+            conversationId: 'conv-supplier',
+            senderId: 'staff-claudio',
+            content: 'Hola, mañana abrimos a las 10:30.',
+            type: 'text',
+            metadata: {'message_direction': 'outbound', ...metadata},
+            createdAt: DateTime(2026, 12, 11, 23, 2),
+          );
+      // WhatsApp lo marca con su origen; Instagram, con la clave del envío.
+      expect(
+        isClaudeAfterHoursReply(sent({'source': 'claude_after_hours'})),
+        isTrue,
+      );
+      expect(
+        isClaudeAfterHoursReply(
+          sent({'client_message_id': 'after-hours:reply-1'}),
+        ),
+        isTrue,
+      );
+      expect(
+        isClaudeAfterHoursReply(sent({'source': 'workshop_notice'})),
+        isFalse,
+      );
+      expect(isClaudeAfterHoursReply(sent(const {})), isFalse);
+    });
   });
 
   group('Realtime', () {

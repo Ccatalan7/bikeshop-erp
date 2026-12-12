@@ -29,6 +29,18 @@ bool isWrittenByBusiness(
   return isStaffUser?.call(senderId) ?? false;
 }
 
+/// Lo mandó Claude solo, con el taller cerrado (20261211234457): sale con la
+/// cuenta de quien lo prendió, pero en el chat no lo firma esa persona.
+bool isClaudeAfterHoursReply(Message message) {
+  final metadata = message.metadata;
+  if (metadata['source']?.toString() == 'claude_after_hours') return true;
+  final clientId = metadata['client_message_id']?.toString() ?? '';
+  return clientId.startsWith('after-hours:');
+}
+
+/// La firma de esa respuesta dentro del chat.
+const String claudeAfterHoursAuthorLabel = 'Claude · fuera de horario';
+
 /// How a teammate's message is signed inside the chat: «Viñabike · Diego».
 String businessAuthorLabel(String? displayName) {
   final name = displayName?.trim() ?? '';

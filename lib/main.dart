@@ -66,6 +66,7 @@ import 'modules/purchases/services/smart_purchase_list_service.dart';
 import 'modules/sales/services/sales_service.dart';
 import 'modules/settings/services/appearance_service.dart';
 import 'modules/bikeshop/services/bikeshop_service.dart';
+import 'modules/bikeshop/services/chat_after_hours_controller.dart';
 import 'modules/bikeshop/services/chat_review_controller.dart';
 import 'modules/bikeshop/services/wheel_building_service.dart';
 import 'modules/bikeshop/services/workshop_outbox_resumer.dart';
@@ -519,6 +520,16 @@ class VinabikeApp extends StatelessWidget {
         // abre una de las dos.
         ChangeNotifierProvider(
           create: (_) => ChatReviewController(
+            scope: () => ErpAuthorityScopeKey.from(
+              userId: TenantService().currentAuthUserId,
+              tenantId: TenantService().currentTenantId,
+            ),
+          ),
+        ),
+        // Lo que Claude responde con el taller cerrado: la pestaña «Fuera de
+        // horario» de esa misma vista.
+        ChangeNotifierProvider(
+          create: (_) => ChatAfterHoursController(
             scope: () => ErpAuthorityScopeKey.from(
               userId: TenantService().currentAuthUserId,
               tenantId: TenantService().currentTenantId,

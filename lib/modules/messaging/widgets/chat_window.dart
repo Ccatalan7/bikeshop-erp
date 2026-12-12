@@ -13008,6 +13008,9 @@ class _ChatWindowState extends State<ChatWindow> {
         // A la derecha va todo lo que escribió Viñabike, no sólo lo mío.
         final isMe = _isBusinessSide(msg);
         final isTeammate = isMe && !msg.isMe;
+        // Lo que respondió Claude con el taller cerrado va firmado como suyo,
+        // aunque salga con la cuenta de quien lo prendió.
+        final byClaude = isMe && isClaudeAfterHoursReply(msg);
         final isThreadReply =
             widget.conversation.isInternal && msg.isThreadReply;
         final contentIsMe = isThreadReply ? false : isMe;
@@ -13025,11 +13028,13 @@ class _ChatWindowState extends State<ChatWindow> {
               senderId != null ? _getSenderInfo(senderId) : Future.value(null),
           builder: (context, snapshot) {
             final senderInfo = snapshot.data;
-            final senderName = msg.isMe
-                ? 'Tú'
-                : isTeammate
-                    ? businessAuthorLabel(senderInfo?['name']?.toString())
-                    : _resolveIncomingSenderName(msg, senderInfo);
+            final senderName = byClaude
+                ? claudeAfterHoursAuthorLabel
+                : msg.isMe
+                    ? 'Tú'
+                    : isTeammate
+                        ? businessAuthorLabel(senderInfo?['name']?.toString())
+                        : _resolveIncomingSenderName(msg, senderInfo);
             final senderAvatar = senderInfo?['avatar_url']?.toString();
             // Message Content Widget
             Widget contentWidget;
@@ -13371,19 +13376,37 @@ class _ChatWindowState extends State<ChatWindow> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     // Un compañero firma como Viñabike con
-                                    // su nombre, una vez por grupo.
-                                    if (isTeammate &&
-                                        !grouping.withPrevious) ...[
-                                      Text(
-                                        senderName,
-                                        key: ValueKey(
-                                            'chat-business-author-${msg.id}'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: onBubbleColor.withValues(
-                                              alpha: 0.72),
-                                        ),
+                                    // su nombre, una vez por grupo; Claude,
+                                    // en cada respuesta suya.
+                                    if (byClaude ||
+                                        (isTeammate &&
+                                            !grouping.withPrevious)) ...[
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (byClaude) ...[
+                                            Icon(
+                                              Icons.auto_awesome,
+                                              size: 12,
+                                              color: onBubbleColor.withValues(
+                                                  alpha: 0.72),
+                                            ),
+                                            const SizedBox(width: 5),
+                                          ],
+                                          Flexible(
+                                            child: Text(
+                                              senderName,
+                                              key: ValueKey(
+                                                  'chat-business-author-${msg.id}'),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: onBubbleColor.withValues(
+                                                    alpha: 0.72),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       const SizedBox(height: 2),
                                     ],
