@@ -189,7 +189,10 @@ repetir su paso; la base no cambia.
 
 **Mientras el vigilante del Mac esté instalado, gana él:** el aviso le llega
 en menos de un segundo y la nube no alcanza a partir. Por eso se saca cuando
-la nube queda probada.
+la nube queda probada. **Probada el 2026-12-12:** el reporte de prueba N°5
+se acordó a las 09:45 UTC, la nube lo tomó 50 s después (`claim` por la
+Management API) y lo cerró con `finish`; falta probar un arreglo publicado
+desde la nube.
 
 ## El vigilante
 
