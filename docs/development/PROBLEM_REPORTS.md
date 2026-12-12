@@ -207,10 +207,11 @@ formularios.
 - 06:46:01: parte la sesión;
 - 06:46:51: queda `answered`.
 
-Fue minuto y medio en total, con el Mac fuera. Al guardar la tarea, la pantalla
-le agregó `outcomes` con una rama `claude/…`; todavía no se probó si el proxy
-deja empujar `main` desde la nube. Si no deja, la sesión cierra
-`needs_owner` diciendo qué falta publicar.
+Fue minuto y medio en total, con el Mac fuera. Esa misma sesión empujó a
+`main` su nota del reporte (`aded0fe6`, firmada «Claude»). O sea, el proxy deja
+empujar `main` aunque al guardar la tarea la pantalla le agregó `outcomes`
+con una rama `claude/…`. Falta probar un arreglo publicado entero desde la
+nube (Cloud Run, Mac y Android).
 
 **El vigilante del Mac se sacó el 2026-12-12** (`install_watcher.sh
 --remove`), apenas la nube quedó probada: mientras estaba instalado ganaba él,
