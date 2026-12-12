@@ -84,6 +84,29 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
    falta verla (`docs/development/AGENT_VISUAL_WORKFLOW.md`; corre contra
    producción: sólo navegar). Busca la causa de raíz
    (`docs/development/AGENT_ROOT_FIX_PLAN.md`), no el síntoma.
+
+   **Antes de cambiar nada, decide si es a propósito** (dueño, 2026-12-12:
+   que no se ponga «a trabajar forzadamente en algo que no es un problema
+   realmente»). Busca la regla: el texto que la pantalla le mostró, el
+   comentario o la prueba que la fija, la migración que la creó, el documento
+   de arquitectura. Con eso:
+   - si existe y funciona como se pensó, cierra `answered` con el camino
+     exacto en la pantalla, y agrega el caso en una línea a la guía del
+     asistente (`supabase/functions/_shared/ai_agent/erp_usage_guide.ts`,
+     publicando `ai-agent-gateway`), para que la próxima vez lo conteste antes
+     de llegar a reporte;
+   - si la regla está bien pero la pantalla confunde, lo que se arregla es el
+     texto o el camino, no la regla;
+   - si la regla frena un trabajo, es un problema aunque sea a propósito
+     («Riguroso, nunca rígido», `CLAUDE.md`), y se arregla.
+
+   Lo calibra el primer caso real, los cuatro avisos del coworker del
+   2026-12-12. Que el stock de un juego no se edite en el juego era a
+   propósito: se ajusta en cada pieza. Que no se pudiera facturar PG-00745 era
+   una regla vieja que contradecía B1.3: rechazaba un presupuesto cambiado
+   después del sí. Que la etiqueta no cambiara al aprobar PG-00752 era una
+   falla de la pantalla. Y que un producto existente no se volviera juego era
+   a propósito, pero dejaba las unidades en la ficha vieja: un problema.
 3. **Apenas sepas la causa**, avísala en una frase que quien reportó
    entienda: `report.mjs progress cause_found "El diagnóstico se guarda sin
    pedir la fecha"`. Lo mismo al probar el arreglo (`fix_tested`) y al

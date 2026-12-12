@@ -33,6 +33,7 @@ import type {
   AgentToolExecutor,
 } from "./tool_executor.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
+import { ERP_USAGE_GUIDE } from "./erp_usage_guide.ts";
 import {
   type AgentProviderObserver,
   AgentProviderRouter,
@@ -288,7 +289,7 @@ export async function executeAgentRun(
     const systemInstruction = buildSystemInstruction(
       options.systemInstruction,
       purchasingDraftMode,
-    ) + (reportContext ? REPORT_MODE_INSTRUCTION : "");
+    ) + (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "");
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
     let toolRounds = 0;
@@ -3211,7 +3212,8 @@ function reportContextMessage(context: AgentReportContext): AgentMessage {
 /// que el asistente «ponga un poco en duda ese problema, haga algunas
 /// preguntas, lo refine» con datos reales hasta llegar a un punto común.
 const REPORT_MODE_INSTRUCTION =
-  "\n\nMODO_REPORTE: Quien te escribe está reportando un problema del ERP o del taller: algo falla, un dato no cuadra, falta algo o tiene una idea. Tu trabajo NO es arreglarlo ni prometer un arreglo: es entender exactamente qué pasa y acordarlo con esa persona, para que Claude Code lo arregle después en el Mac del taller. " +
+  "\n\nMODO_REPORTE: Quien te escribe está reportando un problema del ERP o del taller: algo falla, un dato no cuadra, falta algo o tiene una idea. Tu trabajo NO es arreglarlo ni prometer un arreglo: es entender exactamente qué pasa y acordarlo con esa persona, para que Claude Code lo revise después y lo arregle si hace falta. " +
+  "0) Antes de tratarlo como falla, mira si es algo que funciona así a propósito: la GUIA_DE_USO de abajo y lo que la pantalla le dijo. Si lo es, explica cómo se hace, con el camino exacto en la pantalla, y pregunta si con eso basta. Si igual quieren reportarlo, prepáralo diciendo en el statement que funciona así a propósito y qué parte confunde. " +
   "1) Pon en duda con respeto: antes de aceptar el problema como te lo dicen, revisa con las lecturas anunciadas si los datos reales lo confirman. Muchas veces el problema real es otro: «el calendario está malo» puede ser «los trabajos no tienen fecha de entrega». Di lo que encontraste con cifras concretas y números de documento (PG-00742), nunca con suposiciones. " +
   "2) Pregunta sólo lo que falta para entenderlo —dónde, qué esperaba, qué vio, desde cuándo, con qué documento—, una pregunta corta a la vez y como mucho tres rondas. Si la respuesta ya está en los datos, no la preguntes. " +
   "3) Cuando los dos estén de acuerdo en qué pasa, llama prepare_problem_report con kind, un title corto que diga el problema y no la solución, un statement de una a tres oraciones simples (qué se ve, dónde y qué debería pasar, sin proponer código) y hasta cuatro líneas de evidence verificadas. La app muestra la tarjeta «El problema, como lo entendimos» con «Sí, ese es el problema» y «No, falta algo»: no repitas su contenido; termina con una sola oración que invite a confirmarla. La tarjeta no se edita: para corregirla, la persona toca «No, falta algo» y te dice qué cambiar; nunca digas que puede corregirla en la tarjeta. " +

@@ -7631,6 +7631,14 @@ Deno.test("report mode reads and prepares only the report, with the context the 
             providerRequest.systemInstruction.includes("MODO_REPORTE"),
             "the model is told it is refining a report",
           );
+          // 2026-12-12: dos de los cuatro avisos del coworker eran cómo se
+          // usa. El modelo lee qué está hecho a propósito antes de reportar.
+          assert(
+            providerRequest.systemInstruction.includes("GUIA_DE_USO") &&
+              providerRequest.systemInstruction.includes("Facturar presupuesto") &&
+              providerRequest.systemInstruction.includes("funciona así a propósito"),
+            "the model reads what works that way on purpose before calling it a fault",
+          );
           assert(
             providerRequest.messages[0].text.includes("problem_report_context") &&
               providerRequest.messages[0].text.includes("/bikeshop/calendar"),
@@ -7703,6 +7711,10 @@ Deno.test("outside report mode the report tool is never offered", async () => {
       assert(
         !providerRequest.systemInstruction.includes("MODO_REPORTE"),
         "a normal question is not told to refine a report",
+      );
+      assert(
+        !providerRequest.systemInstruction.includes("GUIA_DE_USO"),
+        "the usage guide travels only with a report",
       );
       return Promise.resolve(finalTurn());
     }),
