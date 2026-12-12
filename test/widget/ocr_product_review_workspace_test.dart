@@ -17,7 +17,11 @@ import 'package:vinabike_erp/shared/widgets/vb_skeleton.dart';
 import 'package:vinabike_erp/shared/widgets/vb_status_badge.dart';
 import 'package:vinabike_erp/shared/services/ocr_purchase_review_flow.dart';
 
+import '../support/frame_capture.dart';
+
 void main() {
+  setUpAll(prepareFrameCapture);
+
   testWidgets(
       'identity shows the OCR source and the real first inventory record',
       (tester) async {
@@ -876,6 +880,7 @@ void main() {
     expect(
         tester.widget<Text>(find.byKey(const Key('ocr-review-next-step'))).data,
         '1 nueva ya existe');
+    await captureFrame('factura-ya-existe-escritorio');
     // Avisa sin frenar: el paso sigue habilitado.
     final primary = tester
         .widgetList<VbButton>(find.byType(VbButton))
@@ -956,6 +961,7 @@ void main() {
     expect(
         tester.widget<Text>(find.byKey(const Key('ocr-review-next-step'))).data,
         '2 nuevas ya existen');
+    await captureFrame('factura-ya-existe-telefono-oscuro');
     expect(tester.takeException(), isNull);
   });
 }
@@ -979,6 +985,7 @@ Future<void> _pump(
 
   await tester.pumpWidget(
     MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.resolve(
         preset: AppearancePresets.vinabike,
         brightness: dark ? Brightness.dark : Brightness.light,

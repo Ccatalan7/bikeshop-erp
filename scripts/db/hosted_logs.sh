@@ -147,24 +147,36 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/hosted-logs.XXXXXX")"
 trap 'rm -f "$work/query.sql" "$work/answer.json"; rmdir "$work" 2>/dev/null || true' EXIT
 printf '%s' "$sql" >"$work/query.sql"
 
-token="$(credential_value "Supabase CLI" "supabase" "SUPABASE_ACCESS_TOKEN")"
-# The CLI's keyring stores it base64-wrapped.
-case "$token" in
-  go-keyring-base64:*)
-    token="$(printf '%s' "${token#go-keyring-base64:}" | base64 -d)"
-    ;;
-esac
+# On the Mac the CLI's token goes to curl on stdin. In a cloud session
+# (`CLAUDE_CODE_REMOTE=true`) nothing is sent from here: the agent proxy adds
+# the environment's network secret for api.supabase.com, which needs the
+# «Analytics» read permission (docs/development/PROBLEM_REPORTS.md).
+token=""
+if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
+  token="$(credential_value "Supabase CLI" "supabase" "SUPABASE_ACCESS_TOKEN")"
+  # The CLI's keyring stores it base64-wrapped.
+  case "$token" in
+    go-keyring-base64:*)
+      token="$(printf '%s' "${token#go-keyring-base64:}" | base64 -d)"
+      ;;
+  esac
+fi
 code="$(
-  curl -sS -G -o "$work/answer.json" -w '%{http_code}' --max-time 90 \
+  {
+    printf 'url = "https://api.supabase.com/v1/projects/%s/analytics/endpoints/logs"\n' "$project_ref"
+    if [[ -n "$token" ]]; then
+      printf 'header = "Authorization: Bearer %s"\n' "$token"
+    fi
+  } | curl -sS -G -o "$work/answer.json" -w '%{http_code}' --max-time 90 \
     --data-urlencode "sql@$work/query.sql" \
     --data-urlencode "iso_timestamp_start=$window_start" \
     --data-urlencode "iso_timestamp_end=$window_end" \
-    -K - <<CFG
-url = "https://api.supabase.com/v1/projects/${project_ref}/analytics/endpoints/logs"
-header = "Authorization: Bearer ${token}"
-CFG
+    -K -
 )"
-unset token
+token=""
+if [[ "$code" == 401 || "$code" == 403 ]] && [[ "${CLAUDE_CODE_REMOTE:-}" == true ]]; then
+  die "The logs endpoint answered HTTP $code: the environment's Supabase token needs the Analytics read permission (docs/development/PROBLEM_REPORTS.md, «En la nube»)"
+fi
 [[ "$code" == "200" ]] || die "The logs endpoint answered HTTP $code"
 
 echo "window: $window_start → $window_end (UTC)" >&2

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "cloud-sessions-capabilities",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/cloud/check_capabilities.sh",
+      "sha256": "c5d1dd239d8de9f5aacbeeaa41119114c06eb7dc3cb710faa6a28ada5d717b2c"
+    },
+    {
+      "path": "scripts/dev/capture_widget.sh",
+      "sha256": "a71374ebffce5c9e89115a50805ff5e0f4c1458fde4eb2794fcae98378bbef0b"
+    },
+    {
+      "path": "scripts/db/hosted_logs.sh",
+      "sha256": "dec56efabf89fdac918b574c0d3dca186da3851dcae611b44469a465ac7462ce"
+    },
+    {
+      "path": "services/storefront_html/deploy_cloud_run.sh",
+      "sha256": "ec47053e69de40cb431870a61715e8d7071612e595725cd14535e81462a1b48c"
+    },
+    {
+      "path": ".github/workflows/storefront-html-server.yml",
+      "sha256": "09846440a8d16f6a44259b75115e14616023ee6aa3486aaa6fabd16228f221d5"
+    },
+    {
+      "path": ".github/workflows/firebase-hosting-store.yml",
+      "sha256": "8a09c641a0eebfc8445bb9cdf4a4c71f4c2da462d7644a832803be253c042a63"
+    },
+    {
+      "path": "scripts/cloud/supabase.sh",
+      "sha256": "6b06bf345a92ade72859343329fcda7c9bc40964c1f53efcab965047ee377c90"
+    },
+    {
+      "path": "scripts/supabase_cli.sh",
+      "sha256": "204b658e7ee67a729d4565b28165d23fbf1b88862d69f851c835103dc6246942"
+    }
+  ]
+}
