@@ -8,6 +8,7 @@ class Product {
       'purchase_treatment,product_type,parent_set_id,'
       'is_set,set_type,component_label,component_position,'
       'track_stock,is_active,is_published,'
+      'merged_into_product_id,alternate_codes,'
       'created_at,updated_at';
 
   // Shared preview payload for storefront/product-card surfaces.
@@ -113,6 +114,14 @@ class Product {
   final int? fullSetsAvailable; // For sets: max complete sets from stock
   final bool? isPartial; // For sets: true if some components missing
 
+  /// La ficha que quedó cuando esta se unió a otra (merge_products_v1). Una
+  /// ficha unida está archivada: buscarla o escanearla lleva a esa.
+  final String? mergedIntoProductId;
+
+  /// Otros códigos que identifican este producto: los SKU, códigos de barras
+  /// y GTIN de las fichas unidas a él. Sólo se leen; la base los escribe.
+  final List<String> alternateCodes;
+
   const Product({
     required this.id,
     required this.name,
@@ -194,7 +203,21 @@ class Product {
     this.setComponents,
     this.fullSetsAvailable,
     this.isPartial,
+    this.mergedIntoProductId,
+    this.alternateCodes = const [],
   });
+
+  /// Si este código (SKU, código de barras o un código de una ficha unida)
+  /// identifica a este producto. Sin distinguir mayúsculas.
+  bool matchesCode(String code) {
+    final wanted = code.trim().toLowerCase();
+    if (wanted.isEmpty) return false;
+    if (sku.trim().toLowerCase() == wanted) return true;
+    if ((barcode ?? '').trim().toLowerCase() == wanted) return true;
+    return alternateCodes.any((alt) => alt.trim().toLowerCase() == wanted);
+  }
+
+  bool get isMerged => (mergedIntoProductId ?? '').isNotEmpty;
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final inventoryQty = json['inventory_qty'] as int?;
@@ -322,7 +345,19 @@ class Product {
       setComponents: _parseSetComponents(json['set_components']),
       fullSetsAvailable: json['full_sets_available'] as int?,
       isPartial: json['is_partial'] as bool?,
+      mergedIntoProductId: json['merged_into_product_id'] as String?,
+      alternateCodes: parseAlternateCodes(json['alternate_codes']),
     );
+  }
+
+  /// `products.alternate_codes`, sin vacíos.
+  static List<String> parseAlternateCodes(dynamic value) {
+    if (value is! List) return const [];
+    return [
+      for (final code in value)
+        if (code != null && code.toString().trim().isNotEmpty)
+          code.toString().trim(),
+    ];
   }
 
   static SetType? _parseSetType(dynamic value) {
@@ -533,6 +568,8 @@ class Product {
     List<SetComponent>? setComponents,
     int? fullSetsAvailable,
     bool? isPartial,
+    String? mergedIntoProductId,
+    List<String>? alternateCodes,
   }) {
     return Product(
       id: id ?? this.id,
@@ -650,6 +687,8 @@ class Product {
       setComponents: setComponents ?? this.setComponents,
       fullSetsAvailable: fullSetsAvailable ?? this.fullSetsAvailable,
       isPartial: isPartial ?? this.isPartial,
+      mergedIntoProductId: mergedIntoProductId ?? this.mergedIntoProductId,
+      alternateCodes: alternateCodes ?? this.alternateCodes,
     );
   }
 

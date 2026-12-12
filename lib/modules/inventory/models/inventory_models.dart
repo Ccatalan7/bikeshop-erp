@@ -24,7 +24,8 @@ class Product {
       'warehouse_location,tax_rate,is_active,'
       'is_published,is_google_merchant,purchase_treatment,product_type,'
       'track_stock,is_set,set_type,parent_set_id,component_label,'
-      'component_position,created_at,updated_at';
+      'component_position,merged_into_product_id,alternate_codes,'
+      'created_at,updated_at';
 
   final String? id;
   final String tenantId;
@@ -82,6 +83,12 @@ class Product {
   final String costCurrency;
   final double? taxRate;
   final bool isActive;
+
+  /// La ficha que quedó al unir esta con otras (merge_products_v1).
+  final String? mergedIntoProductId;
+
+  /// Códigos de las fichas unidas a esta (SKU, código de barras, GTIN).
+  final List<String> alternateCodes;
   final bool isPublished;
   final String? websiteDescription; // Defines the description for the website
   final String? websiteName;
@@ -179,6 +186,8 @@ class Product {
     this.costCurrency = 'CLP',
     this.taxRate,
     this.isActive = true,
+    this.mergedIntoProductId,
+    this.alternateCodes = const [],
     this.isPublished = true,
     this.isGoogleMerchant = false,
     this.isWhatsappCatalog = false,
@@ -230,6 +239,9 @@ class Product {
 
   /// Returns true if this product tracks inventory
   bool get tracksInventory => !isService && !isWorkshopConsumable;
+
+  /// Si esta ficha está unida a otra (archivada, con su stock en esa).
+  bool get isMerged => (mergedIntoProductId ?? '').isNotEmpty;
 
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
@@ -294,6 +306,12 @@ class Product {
       taxRate:
           json['tax_rate'] is num ? (json['tax_rate'] as num).toDouble() : null,
       isActive: json['is_active'] ?? true,
+      mergedIntoProductId: json['merged_into_product_id']?.toString(),
+      alternateCodes: [
+        for (final code in (json['alternate_codes'] as List? ?? const []))
+          if (code != null && code.toString().trim().isNotEmpty)
+            code.toString().trim(),
+      ],
       isPublished: json['is_published'] ??
           json['show_on_website'] ??
           json['published'] ??
@@ -531,6 +549,8 @@ class Product {
     String? costCurrency,
     double? taxRate,
     bool? isActive,
+    String? mergedIntoProductId,
+    List<String>? alternateCodes,
     bool? isPublished,
     String? websiteName,
     bool websiteNameHasValue = false,
@@ -655,6 +675,8 @@ class Product {
       costCurrency: costCurrency ?? this.costCurrency,
       taxRate: taxRate ?? this.taxRate,
       isActive: isActive ?? this.isActive,
+      mergedIntoProductId: mergedIntoProductId ?? this.mergedIntoProductId,
+      alternateCodes: alternateCodes ?? this.alternateCodes,
       isPublished: isPublished ?? this.isPublished,
       websiteName: (websiteNameHasValue || websiteName != null)
           ? websiteName

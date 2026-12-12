@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "inventory",
+  "id": "inventory-duplicate-products-merge",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "Fichas repetidas: unir y separar",
+  "summary": "Un producto creado una vez por proveedor se une en una sola ficha, y una unión equivocada se separa.",
+  "items": [
+    "«Fichas repetidas» en Productos: unir deja una ficha con el stock, los códigos y la página web de las otras, y la tienda redirige las antiguas.",
+    "En «Por revisar» ninguna ficha viene marcada para archivar, y «Separar» en «Unidos» devuelve una ficha unida con su stock y sus códigos.",
+    "El código de una ficha unida encuentra la que quedó al escanearlo o buscarlo en el punto de venta, la venta, la compra y la lista."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_duplicates_page.dart",
+      "sha256": "b0b21e3695854a577c81e8c86392dd770abce67afad457797aed590095183ae0"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_duplicate_group.dart",
+      "sha256": "c21ec653fbdf136573cf3cbc2477baf32b8e6030754fff2424a325a618c04322"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_merge_service.dart",
+      "sha256": "2a848ee425e127fe4f595632aae91fc5884aad05c905648c24c48de2df9b4874"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "972817cde33e445fd33a1ceeccb1fe2c4f746c45c6e70b47e84c56c93170ad1e"
+    },
+    {
+      "path": "lib/modules/inventory/models/inventory_models.dart",
+      "sha256": "31574edb65b2f5f723d608d60f71608d10f5ca33eaf71de3b07794eb757cc91b"
+    },
+    {
+      "path": "lib/modules/inventory/services/inventory_service.dart",
+      "sha256": "f5b5bffb71c504bf093191286daab5915ed69cc2c35c29d8670286c0c186e6f4"
+    },
+    {
+      "path": "lib/shared/services/inventory_service.dart",
+      "sha256": "961253b39b527fbe40acbc0144259dbeb4eab90e3b4da14f57af792f1f494b2e"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "b963a92f9318c11535321ace39f79459adf764305aac9f2e50ca2e075e66ae48"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "deee6c57d8be92a6637d5288581e6209b16f9ec8898884f52fc523a5138ebbb9"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "c6e507ba4d5ab326ca4514fcd53ce715218daea80d955016e5fcc4464573bfbc"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_dashboard_page.dart",
+      "sha256": "f0dcf6fe6ca31df27f0597c235bba358c5810d4887c33da49fe86ee3ca22297b"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "48716751f5dc3b2b629a7da61d978b978319284222c7dd9ebd129c7f146f773e"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "5eafed425332ec950caaca36384411475fdfcc928abcc05c7cd1c5e6b59f256d"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "ffcefec3bfb9c2ba73e6b7027faf2fe04f240523936f425376b54fbdeb6d5a27"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/shared/models/product.dart",
+      "sha256": "492f614eab4d1fcee6fe7ab3df1516850fdb7b448c59bcc4cb94ec14b5de4038"
+    },
+    {
+      "path": "supabase/migrations/20261212001000_merge_duplicate_products.sql",
+      "sha256": "3c53a1a84c9761281dc526bcea4360a802a13511a0674633a24d364baab8041d"
+    },
+    {
+      "path": "supabase/migrations/20261212003000_unmerge_products.sql",
+      "sha256": "ece51a8b5b8484f83cbec4e3304c681575885a62383bb9c13f2fdb25698733e2"
+    }
+  ]
+}

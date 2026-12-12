@@ -106,6 +106,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         PaymentEditPage,
         PaymentsPage,
         PegasTablePage,
+        ProductDuplicatesPage,
         ProductFormPage,
         ProductType,
         InventoryCatalogScope,
@@ -114,6 +115,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         ProductImportPage,
         ProblemReportsPage,
         ProductListPage,
+        ProductMergePage,
         ServiceListPage,
         PurchaseInvoiceExitGuard,
         PurchaseInvoiceFormPage,
@@ -1976,6 +1978,29 @@ class AppRouter {
                 state,
                 () => erp.ProductImportPage(),
               ),
+            ),
+            // Fichas repetidas y su unión (R-72, 2026-12-11).
+            GoRoute(
+              path: 'duplicates',
+              pageBuilder: (context, state) =>
+                  _buildDeferredPageWithNoTransition(
+                context,
+                state,
+                () => erp.ProductDuplicatesPage(),
+              ),
+              routes: [
+                GoRoute(
+                  path: ':groupId',
+                  pageBuilder: (context, state) =>
+                      _buildDeferredPageWithNoTransition(
+                    context,
+                    state,
+                    () => erp.ProductMergePage(
+                      groupId: state.pathParameters['groupId']!,
+                    ),
+                  ),
+                ),
+              ],
             ),
             GoRoute(
               path: ':id/edit',

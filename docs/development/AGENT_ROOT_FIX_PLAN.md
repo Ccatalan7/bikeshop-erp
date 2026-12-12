@@ -1407,6 +1407,14 @@ catálogo viejo de Betta («NNV…»). El dueño pidió unirlos de la forma más
 limpia, con costo promedio ponderado (lienzo «Costo promedio y productos
 repetidos», 2026-12-11). Brusco: fuera de horario y ensayado en
 `begin … rollback`.
+Estado el 2026-12-11 en la noche: la base tiene la tarjeta de costo promedio
+(`20261212000000`), unir (`20261212001000`) y separar (`20261212003000`). Se
+unieron 28 grupos y se separaron 14 tras el reclamo del dueño (variantes:
+contrato de identidad, «Unir y separar fichas…»): quedan 14 uniones, 27
+grupos por revisar y 7 descartados. La pantalla (pestaña «Costo», «Fichas
+repetidas», «Unir», «Separar») está commiteada en `main` sin publicar. Falta:
+que el alta desde una factura proponga la ficha existente antes de crear
+otra.
 
 **R-73 · La cuenta Inventarios (1105) está en −$7,4 millones con la bodega
 valorizada en +$5,8 millones.** Medido el 2026-12-11: 1105 suma las compras

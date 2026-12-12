@@ -388,24 +388,10 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
     final inventoryService =
         Provider.of<InventoryService>(context, listen: false);
 
-    // Search for product by SKU or barcode
-    Product? product = inventoryService.products.cast<Product?>().firstWhere(
-          (p) =>
-              p!.sku.toLowerCase() == barcode.toLowerCase() ||
-              p.barcode?.toLowerCase() == barcode.toLowerCase(),
-          orElse: () => null,
-        );
-
-    if (product == null && !inventoryService.hasLoaded) {
-      final matches = await inventoryService.searchProducts(barcode, limit: 10);
-      if (!mounted) return;
-      product = matches.cast<Product?>().firstWhere(
-            (p) =>
-                p!.sku.toLowerCase() == barcode.toLowerCase() ||
-                p.barcode?.toLowerCase() == barcode.toLowerCase(),
-            orElse: () => null,
-          );
-    }
+    // SKU, código de barras o el código de una ficha unida: una ficha unida
+    // lleva a la que quedó.
+    final product = await inventoryService.findProductByCode(barcode);
+    if (!mounted) return;
 
     if (product != null) {
       _addToCart(product);

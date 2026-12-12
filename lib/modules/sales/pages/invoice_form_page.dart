@@ -354,13 +354,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   }
 
   Future<void> _handleBarcodeScan(String barcode) async {
-    // Search for product by SKU or barcode field
-    Product? product = _cachedProducts.cast<Product?>().firstWhere(
-          (p) =>
-              p!.sku.toLowerCase() == barcode.toLowerCase() ||
-              (p.barcode?.toLowerCase() == barcode.toLowerCase()),
-          orElse: () => null,
-        );
+    // SKU, código de barras o el código de una ficha unida (lleva a la que
+    // quedó).
+    Product? product = await _inventoryService.findProductByCode(barcode);
+    if (!mounted) return;
 
     if (product == null) {
       final matches =

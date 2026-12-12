@@ -16,7 +16,7 @@ import '../utils/product_margin.dart';
 import '../utils/product_set_inventory_projection.dart';
 import 'product_image_viewer.dart';
 
-enum ProductDetailPaneTab { details, movements }
+enum ProductDetailPaneTab { details, movements, cost }
 
 /// Panel de detalle del split pane de Productos / Servicios.
 ///
@@ -57,6 +57,7 @@ class ProductDetailPane extends StatefulWidget {
     this.supplierProductUri,
     this.onOpenSupplierProduct,
     this.movementsBuilder,
+    this.costBuilder,
   });
 
   static const Key paneKey = Key('product-detail-pane');
@@ -111,6 +112,10 @@ class ProductDetailPane extends StatefulWidget {
 
   /// Contenido de la pestaña Movimientos; `null` la oculta (servicios).
   final WidgetBuilder? movementsBuilder;
+
+  /// Contenido de la pestaña Costo (costo promedio ponderado y tarjeta de
+  /// existencias); `null` la oculta (servicios y consumibles).
+  final WidgetBuilder? costBuilder;
 
   @override
   State<ProductDetailPane> createState() => _ProductDetailPaneState();
@@ -242,8 +247,14 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final hasMovements = widget.movementsBuilder != null;
-    final showingDetails =
-        _tab == ProductDetailPaneTab.details || !hasMovements;
+    final hasCost = widget.costBuilder != null;
+    final tab = switch (_tab) {
+      ProductDetailPaneTab.movements when hasMovements =>
+        ProductDetailPaneTab.movements,
+      ProductDetailPaneTab.cost when hasCost => ProductDetailPaneTab.cost,
+      _ => ProductDetailPaneTab.details,
+    };
+    final showingDetails = tab == ProductDetailPaneTab.details;
 
     return Container(
       key: ProductDetailPane.paneKey,
@@ -254,11 +265,14 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildHeader(theme, roles, hasMovements),
+          _buildHeader(theme, roles, hasMovements, hasCost, tab),
           Expanded(
-            child: showingDetails
-                ? _buildDetails(theme, roles)
-                : widget.movementsBuilder!(context),
+            child: switch (tab) {
+              ProductDetailPaneTab.details => _buildDetails(theme, roles),
+              ProductDetailPaneTab.movements =>
+                widget.movementsBuilder!(context),
+              ProductDetailPaneTab.cost => widget.costBuilder!(context),
+            },
           ),
           if (showingDetails) _buildFooter(theme, roles),
         ],
@@ -270,6 +284,8 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
     ThemeData theme,
     VinabikeThemeRoles roles,
     bool hasMovements,
+    bool hasCost,
+    ProductDetailPaneTab tab,
   ) {
     // T-04 pinta su propio subrayado sobre el hairline; el hairline del
     // resto de la cabecera se dibuja debajo, en la misma fila de píxeles,
@@ -301,8 +317,13 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
                         value: ProductDetailPaneTab.movements,
                         label: 'Movimientos',
                       ),
+                    if (hasCost)
+                      const VbSubTab(
+                        value: ProductDetailPaneTab.cost,
+                        label: 'Costo',
+                      ),
                   ],
-                  value: hasMovements ? _tab : ProductDetailPaneTab.details,
+                  value: tab,
                   onChanged: (tab) => setState(() => _tab = tab),
                 ),
               ),

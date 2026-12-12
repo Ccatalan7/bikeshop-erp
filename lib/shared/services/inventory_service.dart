@@ -229,9 +229,75 @@ class InventoryService extends ChangeNotifier {
     }
   }
 
+  /// El producto que identifica este código: su SKU, su código de barras o
+  /// el código de una ficha unida a él. Una ficha unida lleva a la que quedó
+  /// (merge_products_v1): escanear la etiqueta vieja vende la ficha viva.
+  Future<Product?> findProductByCode(String code) async {
+    final wanted = code.trim();
+    if (wanted.isEmpty) return null;
+    Product? match;
+    for (final product in _products) {
+      if (!product.matchesCode(wanted)) continue;
+      if (!product.isMerged) {
+        match = product;
+        break;
+      }
+      match ??= product;
+    }
+    match ??= await _fetchProductByCode(wanted);
+    if (match == null) return null;
+    return _hydrateSetAvailability(await resolveMerged(match));
+  }
+
+  /// Una ficha unida a otra se cambia por la que quedó.
+  Future<Product> resolveMerged(Product product) async {
+    final survivorId = product.mergedIntoProductId;
+    if (survivorId == null || survivorId.isEmpty) return product;
+    for (final candidate in _products) {
+      if (candidate.id == survivorId) return candidate;
+    }
+    return await getProductById(survivorId) ?? product;
+  }
+
+  Future<Product?> _fetchProductByCode(String code) async {
+    final tenantId = await _tenantService.getTenantId();
+    if (tenantId == null) return null;
+    final client = Supabase.instance.client;
+    try {
+      for (final column in const ['sku', 'barcode']) {
+        final rows = await client
+            .from('products')
+            .select(Product.listPreviewSelect)
+            .eq('tenant_id', tenantId)
+            .eq(column, code)
+            .limit(5);
+        final products = [
+          for (final row in rows) _productFromMap(Map<String, dynamic>.from(row)),
+        ];
+        if (products.isNotEmpty) {
+          return products.firstWhere((p) => !p.isMerged,
+              orElse: () => products.first);
+        }
+      }
+      final rows = await client
+          .from('products')
+          .select(Product.listPreviewSelect)
+          .eq('tenant_id', tenantId)
+          .contains('alternate_codes', [code])
+          .limit(1);
+      if (rows.isEmpty) return null;
+      return _productFromMap(Map<String, dynamic>.from(rows.first));
+    } catch (e) {
+      debugPrint('InventoryService: code lookup "$code" failed -> $e');
+      return null;
+    }
+  }
+
   Future<Product?> getProductBySku(String sku) async {
     final normalizedSku = sku.trim();
     if (normalizedSku.isEmpty) return null;
+    final byCode = await findProductByCode(normalizedSku);
+    if (byCode != null) return byCode;
 
     try {
       final product = _products.firstWhere((product) =>
@@ -278,6 +344,8 @@ class InventoryService extends ChangeNotifier {
   Future<Product?> getProductByBarcode(String barcode) async {
     final normalizedBarcode = barcode.trim();
     if (normalizedBarcode.isEmpty) return null;
+    final byCode = await findProductByCode(normalizedBarcode);
+    if (byCode != null) return byCode;
 
     try {
       final product = _products.firstWhere((product) =>
@@ -773,6 +841,8 @@ class InventoryService extends ChangeNotifier {
             if (productType != null && product.productType != productType) {
               return false;
             }
+            // Una ficha unida está archivada: su código vive en la que quedó.
+            if (product.isMerged) return false;
             final searchableText = _normalize([
               product.name,
               product.sku,
@@ -781,6 +851,7 @@ class InventoryService extends ChangeNotifier {
               product.barcode ?? '',
               product.categoryName ?? '',
               product.supplierCode ?? '',
+              ...product.alternateCodes,
             ].join(' '));
             return searchTerms.every((term) => searchableText.contains(term));
           })
@@ -813,7 +884,12 @@ class InventoryService extends ChangeNotifier {
         final List<Product> mappedResults = [];
         for (var map in rawResults) {
           final product = _productFromMap(map);
+          if (product.isMerged) continue;
           mappedResults.add(product);
+        }
+        if (mappedResults.isEmpty && searchTerms.length == 1) {
+          final byCode = await findProductByCode(query);
+          if (byCode != null) mappedResults.add(byCode);
         }
 
         final results = await _hydrateSetAvailabilityBatch(mappedResults);
@@ -835,6 +911,7 @@ class InventoryService extends ChangeNotifier {
           if (productType != null && product.productType != productType) {
             return false;
           }
+          if (product.isMerged) return false;
           final searchableText = _normalize([
             product.name,
             product.sku,
@@ -843,6 +920,7 @@ class InventoryService extends ChangeNotifier {
             product.barcode ?? '',
             product.categoryName ?? '',
             product.supplierCode ?? '',
+            ...product.alternateCodes,
           ].join(' '));
 
           return searchTerms.every((term) => searchableText.contains(term));
@@ -1311,6 +1389,8 @@ class InventoryService extends ChangeNotifier {
       componentPosition: (json['component_position'] as num?)?.toInt(),
       fullSetsAvailable: (json['full_sets_available'] as num?)?.toInt(),
       isPartial: json['is_partial'] as bool?,
+      mergedIntoProductId: json['merged_into_product_id']?.toString(),
+      alternateCodes: Product.parseAlternateCodes(json['alternate_codes']),
     );
   }
 

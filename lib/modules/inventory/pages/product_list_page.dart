@@ -36,6 +36,8 @@ import '../widgets/bulk_product_create_dialog.dart';
 import '../widgets/bulk_product_edit_dialog.dart';
 import '../widgets/product_detail_pane.dart';
 import '../widgets/product_list_compact_surface.dart';
+import '../widgets/product_cost_tab.dart';
+import 'product_duplicates_page.dart';
 import '../widgets/product_movements_tab.dart';
 
 enum ProductViewMode { table, cards }
@@ -1023,6 +1025,9 @@ class _ProductListPageState extends State<ProductListPage> {
       _normalizeText(product.brand ?? ''),
       _normalizeText(product.model ?? ''),
       _normalizeText(_resolveCategoryName(product) ?? ''),
+      _normalizeText(product.barcode ?? ''),
+      // Los códigos de las fichas unidas a esta (merge_products_v1).
+      for (final code in product.alternateCodes) _normalizeText(code),
     ].join(' ');
 
     // ALL tokens must be found in searchable text.
@@ -1255,6 +1260,10 @@ class _ProductListPageState extends State<ProductListPage> {
 
         // 3. Slim Stats Bar
         if (!_isMultiSelectMode) _buildSlimStatsBar(theme),
+
+        // Fichas repetidas por unir o revisar (R-72).
+        if (!_isMultiSelectMode && !_isServicesScope)
+          const ProductDuplicatesStrip(),
 
         // 4. Bulk Actions (if active)
         if (_isMultiSelectMode) _buildBulkActionsBar(theme),
@@ -4957,6 +4966,9 @@ class _ProductListPageState extends State<ProductListPage> {
           : (context) => id != null
               ? ProductMovementsTab(productId: id)
               : const Center(child: Text('Guarde el producto primero')),
+      costBuilder: !product.tracksInventory || product.isSet || id == null
+          ? null
+          : (context) => ProductCostTab(productId: id),
     );
   }
 

@@ -356,6 +356,7 @@ String getRouteTitle(String path) {
     '/inventory/products': 'Productos',
     '/inventory/products/new': 'Nuevo Producto',
     '/inventory/products/import': 'Importar Productos',
+    '/inventory/products/duplicates': 'Fichas repetidas',
     '/inventory/categories': 'Categorías',
     '/inventory/categories/new': 'Nueva Categoría',
     '/inventory/brands': 'Marcas',
@@ -448,6 +449,10 @@ String getRouteTitle(String path) {
   }
 
   // Check for pattern matches (routes with parameters like :id)
+  if (cleanPath.startsWith('/inventory/products/duplicates/')) {
+    return 'Unir fichas';
+  }
+
   // Handle /clientes/:id/editar → "Editar Cliente"
   if (cleanPath.contains('/editar') || cleanPath.contains('/edit')) {
     if (cleanPath.startsWith('/clientes/')) return 'Editar Cliente';

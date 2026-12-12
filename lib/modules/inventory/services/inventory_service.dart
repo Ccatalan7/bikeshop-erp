@@ -1155,6 +1155,8 @@ class InventoryService extends ChangeNotifier {
         product.categoryName ?? '',
         product.supplierCode ?? '',
         product.tags.join(' '),
+        // Los códigos de las fichas unidas encuentran la que quedó.
+        ...product.alternateCodes,
       ].join(' '));
 
       for (final term in searchTerms) {

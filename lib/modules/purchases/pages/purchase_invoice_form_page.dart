@@ -1007,8 +1007,9 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
     return _productCache.cast<Product?>().firstWhere(
           (product) =>
               product != null &&
-              (product.sku.toLowerCase() == normalizedCode ||
-                  product.barcode?.toLowerCase() == normalizedCode ||
+              // Una ficha unida está archivada: su código vive en la que quedó.
+              !product.isMerged &&
+              (product.matchesCode(normalizedCode) ||
                   (supplierId != null &&
                       supplierId.isNotEmpty &&
                       product.supplierCode?.trim().toLowerCase() ==

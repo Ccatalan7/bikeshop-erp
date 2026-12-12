@@ -8,6 +8,7 @@ import '../models/inventory_models.dart';
 import '../services/inventory_service.dart' as inventory_services;
 import '../utils/product_set_inventory_projection.dart';
 import 'product_detail_pane.dart';
+import 'product_cost_tab.dart';
 import 'product_movements_tab.dart';
 
 /// Shows the canonical product detail pane — the same `ProductDetailPane` the
@@ -192,6 +193,9 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
         movementsBuilder: record.isService || id.isEmpty
             ? null
             : (context) => ProductMovementsTab(productId: id),
+        costBuilder: !record.tracksInventory || record.isSet || id.isEmpty
+            ? null
+            : (context) => ProductCostTab(productId: id),
       ),
     );
   }

@@ -34,6 +34,7 @@ import '../models/inventory_models.dart';
 import '../models/product_removal.dart';
 import '../../../shared/models/product.dart' show PurchaseTreatment, SetType;
 import '../services/category_service.dart';
+import '../services/product_merge_service.dart';
 import '../services/brand_service.dart';
 import '../services/inventory_service.dart' as inventory_services;
 import '../services/product_image_fingerprint_service.dart';
@@ -330,6 +331,10 @@ class _ProductFormPageState extends State<ProductFormPage>
   final _specManufacturerSkuController = TextEditingController();
   final _priceController = TextEditingController();
   final _costController = TextEditingController();
+
+  /// El producto ya tiene tarjeta de existencias: su costo es el promedio
+  /// ponderado que lleva la base y aquí sólo se lee (20261212000000).
+  bool _costFollowsLedger = false;
   final _inventoryQtyController = TextEditingController();
   final _minStockController = TextEditingController();
 
@@ -564,6 +569,25 @@ class _ProductFormPageState extends State<ProductFormPage>
     // A preserved editor predating this contract did not register these
     // listeners in initState. Rebind without restarting or discarding its draft.
     _bindSpecIdentityListeners();
+  }
+
+  /// Si el producto tiene movimientos, su costo lo calcula la tarjeta: el
+  /// campo muestra el promedio y no se escribe.
+  Future<void> _loadCostLedgerState(Product product) async {
+    final id = product.id;
+    if (id == null || id.isEmpty || !product.tracksInventory || product.isSet) {
+      return;
+    }
+    try {
+      final card = await ProductMergeService().loadCostCard(id);
+      if (!mounted || !card.hasHistory || card.averageCost == null) return;
+      setState(() {
+        _costFollowsLedger = true;
+        _costController.text = card.averageCost!.toStringAsFixed(0);
+      });
+    } catch (_) {
+      // Sin tarjeta legible, el campo queda como estaba.
+    }
   }
 
   @override
@@ -1263,6 +1287,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         _specManufacturerSkuController.text = product.manufacturerSku ?? '';
         _priceController.text = product.price.toStringAsFixed(0);
         _costController.text = product.cost.toStringAsFixed(0);
+        _loadCostLedgerState(product);
         _inventoryQtyController.text = product.inventoryQty.toString();
         _minStockController.text = product.minStockLevel.toString();
         _selectedCategoryId = product.categoryId;
@@ -9886,10 +9911,16 @@ class _ProductFormPageState extends State<ProductFormPage>
             flex: isMobile ? 0 : 1,
             child: TextFormField(
               controller: _costController,
+              readOnly: _costFollowsLedger,
               decoration: InputDecoration(
                 labelText: _isServiceForm
                     ? 'Costo interno estimado'
-                    : 'Costo unitario',
+                    : _costFollowsLedger
+                        ? 'Costo promedio'
+                        : 'Costo unitario',
+                helperText: _costFollowsLedger
+                    ? 'Promedio ponderado de sus compras · pestaña Costo'
+                    : null,
                 prefixText: 'CLP ',
               ),
               keyboardType: const TextInputType.numberWithOptions(

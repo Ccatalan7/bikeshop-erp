@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "inventory",
+  "id": "inventory-weighted-average-cost",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "Costo promedio de cada producto",
+  "summary": "El detalle del producto muestra su costo promedio con cada compra, venta y conteo que lo movió.",
+  "items": [
+    "Pestaña «Costo» en el detalle del producto: costo promedio, margen, el promedio en el tiempo y la tarjeta de existencias de cada movimiento.",
+    "En el teléfono la pestaña muestra los últimos movimientos y la tarjeta completa a un toque.",
+    "En el formulario del producto el costo es el costo promedio, sin edición a mano cuando el producto ya tiene movimientos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/widgets/product_cost_tab.dart",
+      "sha256": "8de0f8c166a79ca420a755afc56b3ead3cf28f688001c468a3f94f3449fe1b67"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_cost_card.dart",
+      "sha256": "332698b29239560961ca0f5c77ff346d5e249d7dc3e4e766f1a95f481cc0f7ed"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_merge_service.dart",
+      "sha256": "2a848ee425e127fe4f595632aae91fc5884aad05c905648c24c48de2df9b4874"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_pane.dart",
+      "sha256": "b0871e54aba7f7a39a613a0bcd951d619b39fbf2c414531870ad921a04ff11ec"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_sheet.dart",
+      "sha256": "a2532074793d3323338e87629024266b14031e252e51f901fd60b293c5476217"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "6c664f3773c12dabe84e224ca97e0b49e5240909601073b3a97ad98a43f51856"
+    },
+    {
+      "path": "supabase/migrations/20261212000000_weighted_average_cost_ledger.sql",
+      "sha256": "62b2b118abd23e99bc438625f47f18c3635ecb9e48c8ecc63fbef09a9ef8588b"
+    },
+    {
+      "path": "supabase/migrations/20261212002000_product_cost_card_identity.sql",
+      "sha256": "10e5e6fe1820ed839f2371e59f2fa90715e1c6702da8c5d4a9ce7c5c3c11dea1"
+    }
+  ]
+}

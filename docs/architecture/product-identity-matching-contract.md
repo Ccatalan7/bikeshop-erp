@@ -1155,7 +1155,57 @@ Lo que queda como regla:
   velocidades y un motor sellado), todos con la misma historia: fila antigua de
   un proveedor, fila nueva de otro. Vale lo de arriba: un parecido o una medida
   no es identidad.
-- **No hay comando para fusionar dos productos** (ni función en la base ni
-  pantalla, revisado ese día). Unirlos mueve stock, historial de ventas y
-  compras, códigos de proveedor, la ficha web y Merchant: mientras no exista,
-  es una reparación de datos revisada, nunca un SKU editado a mano.
+- ~~**No hay comando para fusionar dos productos**~~ — corregido el
+  2026-12-11: existen `merge_products_v1` y `unmerge_products_v1` con su
+  pantalla «Fichas repetidas» (ver la sección siguiente). Un SKU editado a
+  mano sigue sin ser la forma de unir dos fichas.
+
+## Unir y separar fichas: cuándo dos fichas son el mismo producto (2026-12-11)
+
+La primera pasada de «Fichas repetidas» unió 28 grupos. El dueño, viendo el
+grupo de cadenas KMC HV410 en «Unir»: «ojo con este tipo de detalles, esas
+cadenas solo algunas son las mismas. hay una que es la version cafe/gris y la
+otra la version plata… ojo con ese tipo de detalles en otros productos
+también». Revisadas una por una con el catálogo de MKR, el código de barras y
+la marca, cuatro de las 28 no eran el mismo producto y en diez una ficha no
+decía la variante. Las 14 se separaron esa noche (`unmerge_products_v1`); el
+costo: tres unidades de un eje de pedalier de caja 68 vivieron unas horas en
+la ficha del de caja 73.
+
+Lo que queda como regla para proponer un grupo:
+
+- **Dos fichas son el mismo producto sólo si marca, modelo y toda variante que
+  el rubro distingue coinciden y están escritas en ambas**: color, medida o
+  largo, rango, velocidades, caja o carcasa, válvula y su largo, abrazadera,
+  tiro, cantidad por unidad (unidad, juego, caja o gruesa).
+- **Un dato distinto escrito separa**: no se agrupa ni «por revisar». Un dato
+  que falta en una de las dos va a «Por revisar» con ese dato como lo que falta.
+- **Mismo nombre, mismo color no basta con MKR.** MKR vende cinco asientos
+  «Asiento MTB Radical Mountain Negro/Rojo» distintos (A2306, A2312, A2315,
+  A2318, A2321; precios netos de $3.990 a $5.900) que sólo se distinguen por su
+  código de producto (`supplier_catalog_feed_items.product_code`, la última
+  cifra) y por su código de barras interno. Lo mismo con el candado OnGuard
+  «NS» (familia 0860030) y «NS Coil» (0860034). Antes de unir dos fichas de MKR
+  se compara su `supplier_sku` / `product_code` en el feed: distinto es otro
+  producto.
+- **Dos códigos de barras distintos del mismo fabricante son dos artículos**
+  hasta que se demuestre lo contrario (la marca escrita en la ficha, el feed o
+  la etiqueta). Una cámara «27,5 x 1.50/2.20 válvula auto 48 mm» con dos EAN
+  resultó ser RBX y Ornate.
+- **La revisión la cierra la persona**: en «Por revisar» la pantalla no marca
+  ninguna ficha para archivar; la persona incluye las que son el mismo producto.
+
+Lo que hace cada comando, para no repetirlo en otro lado:
+
+- `merge_products_v1`: traspasa el stock a costo (`product_merge_transfer`, sin
+  asiento), archiva las otras con `merged_into_product_id`, pasa sus códigos a
+  `alternate_codes`, sus direcciones web a `product_url_aliases` (la tienda
+  responde 301), sus códigos de proveedor, el destacado, «a pedido» y el
+  modelo; y desde `20261212003000` anota todo eso en `product_merges` para
+  poder separarlo.
+- `unmerge_products_v1`: devuelve lo que la unión movió y lo que llegó
+  después (los traspasos del barrido), reactiva la ficha si lo estaba,
+  recalcula las dos tarjetas de costo y deja el grupo en «Por revisar» o
+  descartado. No vuelven las sugerencias pendientes de la lista de compras que
+  la unión borró: la regla de stock bajo las crea de nuevo.
+
