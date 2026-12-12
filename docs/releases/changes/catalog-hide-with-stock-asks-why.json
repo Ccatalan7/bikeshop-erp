@@ -51,7 +51,7 @@
     },
     {
       "path": "lib/modules/inventory/pages/product_form_page.dart",
-      "sha256": "5f0861a6c98c7eec024c2d29fafa9af1e1d8ca03b5f88498129108d740741b37"
+      "sha256": "bee3d0f2319917f9c221ab26979258b75c74f18f2de1e60ef31ae7da2484ccb9"
     },
     {
       "path": "supabase/migrations/20261211233000_catalog_hide_with_reason_and_count.sql",

@@ -40,7 +40,7 @@
     },
     {
       "path": "lib/modules/inventory/pages/product_form_page.dart",
-      "sha256": "6c664f3773c12dabe84e224ca97e0b49e5240909601073b3a97ad98a43f51856"
+      "sha256": "bee3d0f2319917f9c221ab26979258b75c74f18f2de1e60ef31ae7da2484ccb9"
     },
     {
       "path": "supabase/migrations/20261212000000_weighted_average_cost_ledger.sql",
