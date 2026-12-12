@@ -303,7 +303,8 @@ class ProductIdentityMatcher {
       return _rejected(
         gates,
         objections,
-        variantMismatch: kind == PartSpecKind.colorVariant,
+        variantMismatch: kind == PartSpecKind.colorVariant ||
+            kind == PartSpecKind.chainGuard,
       );
     }
 

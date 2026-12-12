@@ -1209,3 +1209,22 @@ Lo que hace cada comando, para no repetirlo en otro lado:
   descartado. No vuelven las sugerencias pendientes de la lista de compras que
   la unión borró: la regla de stock bajo las crea de nuevo.
 
+## «Producto nuevo» con la ficha ya encontrada, y el cubrecadena (2026-12-12)
+
+R-72 midió de dónde salieron las fichas repetidas de 2026: se repitieron contra
+el catálogo de hoy las 11 líneas de factura que crearon una ficha que ya
+existía. El buscador puso la ficha correcta primera en 9; las personas
+eligieron «Producto nuevo» igual. Desde ese día la fila de la línea marcada
+como nueva ofrece esa ficha («Ya existe · Usar esa», registro de superficies)
+cuando su evidencia no pide comparar.
+
+La misma medición encontró una oferta equivocada: «Volante 42x34x24X170mm
+C/ Cubre FC-TY301» tenía como «Muy parecido» la ficha «volante fc-ty301 …
+s/cubre cadena». El código de modelo compartido basta para `strong`, y nada
+leía el cubrecadena. Ahora `PartSpecKind.chainGuard` (sólo en volantes y
+platos) lee «c/ cubre», «con cubrecadena», «sin protector», «with chain
+guard»; una lista «con o sin cubrecadena» lo deja sin dato. Es exclusiva: con
+y sin escritos en las dos fichas la descartan como otra variante. Con eso, de
+las 11 líneas la fila ofrece 8 fichas, las 8 correctas, y deja 3 para
+comparar. Una ficha que no dice si trae cubrecadena no se descarta: el modelo
+sigue mandando y la persona ve el nombre antes de tocar «Usar esa».

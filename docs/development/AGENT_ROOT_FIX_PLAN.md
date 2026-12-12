@@ -1416,6 +1416,16 @@ grupos por revisar y 7 descartados. La pantalla (pestaña «Costo», «Fichas
 repetidas», «Unir», «Separar») está commiteada en `main` sin publicar. Falta:
 que el alta desde una factura proponga la ficha existente antes de crear
 otra.
+**Cerrado el 2026-12-12.** La pantalla salió en la 1.0.96. El alta desde una
+factura: repetidas contra el catálogo de hoy las 11 líneas que crearon fichas
+repetidas, el buscador ponía la correcta primera en 9 y la persona eligió
+«Producto nuevo» igual. La fila marcada como nueva ahora dice «Ya existe ·
+Muy parecido» con la ficha y «Usar esa», y el pie cuenta cuántas nuevas ya
+existen, sin frenar la creación. La misma medición destapó una oferta
+equivocada (volante FC-TY301 «C/ Cubre» contra «s/cubre cadena»): el
+cubrecadena es ahora una variante que separa (contrato de identidad, sección
+del 2026-12-12). Resultado: 8 fichas ofrecidas de 11, las 8 correctas. Los 27
+grupos «Por revisar» quedan para revisión humana en «Fichas repetidas».
 
 **R-73 · La cuenta Inventarios (1105) está en −$7,4 millones con la bodega
 valorizada en +$5,8 millones.** Medido el 2026-12-11: 1105 suma las compras
@@ -1458,7 +1468,8 @@ una persona en toda la historia. Las tareas de verdad viven en `smart_tasks`
 con `linked_job_id`. Cada apertura de un trabajo carga una pestaña y una
 consulta que nunca trajeron nada útil. Arreglo: sacar la pestaña, el servicio
 y las lecturas; la tabla queda como historia hasta decidir su archivo. Es un
-cambio visible de la app: se publica con la palabra del dueño.
+cambio visible de la app: sale en la tanda siguiente sin esperar la palabra
+del dueño (2026-12-12).
 
 ### Cerrado
 

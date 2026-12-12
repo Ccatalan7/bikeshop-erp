@@ -96,6 +96,10 @@ enum PartSpecKind {
 
   /// Container capacity in millilitres. A measurement is never a model code.
   capacityMl,
+
+  /// Whether a crankset or chainring is sold with its chain guard
+  /// (`with` = «c/ cubre», `without` = «s/ cubre cadena»).
+  chainGuard,
 }
 
 /// Whether a specification, once known on both sides, is decisive.
@@ -133,6 +137,11 @@ const Set<PartSpecKind> exclusivePartSpecs = <PartSpecKind>{
   // Capacity distinguishes sold applicator variants, but remains deliberately
   // typed as a measurement rather than leaking into model-code identity.
   PartSpecKind.capacityMl,
+  // «C/ Cubre» and «s/cubre cadena» are two sold FC-TY301 variants that share
+  // the model code. Without this gate the model match made the one without
+  // the guard «Muy parecido» for a purchase of the one with it (R-72,
+  // 2026-12-12).
+  PartSpecKind.chainGuard,
 };
 
 /// Operator-facing name of a specification. Used verbatim in the explanation
@@ -169,6 +178,7 @@ String partSpecLabel(PartSpecKind kind) => switch (kind) {
       PartSpecKind.cableHousingDiameterMm => 'diámetro de funda',
       PartSpecKind.cableSystem => 'sistema de cable',
       PartSpecKind.capacityMl => 'capacidad',
+      PartSpecKind.chainGuard => 'cubrecadena',
     };
 
 /// Human form of a stored spec value (`27.5`, `hg`, `rear`).
@@ -220,6 +230,12 @@ String partSpecValueLabel(PartSpecKind kind, String value) {
       };
     case PartSpecKind.capacityMl:
       return '$value ml';
+    case PartSpecKind.chainGuard:
+      return switch (value) {
+        'with' => 'con',
+        'without' => 'sin',
+        _ => value,
+      };
     case PartSpecKind.constructionMaterial:
       return switch (value) {
         'aluminum' => 'aluminio',

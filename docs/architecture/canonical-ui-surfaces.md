@@ -293,6 +293,22 @@ cancellation callback called `setState` after disposal. Both cases are covered
 by the same regression host. Automatic supplier identification also has a
 bounded wait so a stalled directory read cannot hold the entire preview.
 
+**«Producto nuevo» con su ficha ya encontrada — 2026-12-12 (R-72).** Las
+fichas repetidas de 2026 nacieron al marcar «Producto nuevo» en una línea cuyo
+primer candidato ya era la ficha correcta. Una línea marcada como nueva cuyo
+mejor candidato no pide comparar («Coincidencia directa», «Muy parecido» o una
+regla de compras anteriores; nunca «Podría ser» ni «Revisión manual») muestra
+debajo, en la misma fila, la franja «Ya existe · <evidencia>» con la ficha
+(foto, nombre que abre el producto, SKU, stock y precio) y «Usar esa», que la
+toma con el mismo `onLinkCandidate` del selector. El pie dice «N nuevas ya
+existen» en el color de aviso sin deshabilitar nada: crear igual sigue en el
+paso 3. En teléfono la acción baja a todo el ancho (48 de alto). La condición
+vive en `OcrProductReviewLine.existingForNew`; la regresión es
+`test/widget/ocr_product_review_workspace_test.dart` («a new line whose product
+was already found offers it in place», «a doubtful or already created match is
+not offered as existing», «the existing band stacks its action on a dark
+phone»).
+
 Regression: `test/widget/ocr_normal_supplier_intake_test.dart` mounts the
 actual PDF intake in a nested purchase navigator with a controlled OCR
 response. It covers missing-code editing, internal and supplier-scoped

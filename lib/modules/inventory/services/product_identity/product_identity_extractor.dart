@@ -435,6 +435,19 @@ class ProductIdentityExtractor {
   static final RegExp _metalBell = RegExp(r'\b(?:metal|aleacion)\b');
   static final RegExp _electronicBell =
       RegExp(r'\b(?:electronic(?:o|a)?|electric(?:o|a)?|recargable|usb)\b');
+  // Normalised text: «C/ Cubre» reads `c cubre`, «cubrecadena» reads
+  // `cubre cadena`.
+  static const String _chainGuardObject =
+      r'(?:cubre(?:\s+(?:cadenas?|platos?))?|protector(?:es)?'
+      r'(?:\s+de\s+(?:cadenas?|platos?))?|(?:chain\s*)?guard)';
+  static final RegExp _withChainGuard =
+      RegExp('\\b(?:con|c|with|w)\\s+$_chainGuardObject\\b');
+  static final RegExp _withoutChainGuard =
+      RegExp('\\b(?:sin|s|without|no)\\s+$_chainGuardObject\\b');
+  // «con o sin cubrecadena» offers both; the row states neither.
+  static final RegExp _chainGuardOptions =
+      RegExp('\\b(?:con|c|with)\\s+(?:(?:o|or|y|and)\\s+)?(?:sin|s|without)\\s+'
+          '$_chainGuardObject\\b');
   static final Map<String, RegExp> _constructionMaterials = <String, RegExp>{
     'aluminum': RegExp(
       r'\b(?:aluminio|aluminum|aluminium|aleacion\s+de\s+aluminio|aluminum\s+alloy|aluminium\s+alloy)\b',
@@ -1222,6 +1235,19 @@ class ProductIdentityExtractor {
         // A metal/alloy claxon with no electrical/charging evidence is the
         // ordinary mechanical bell sold as `Campanilla Tradicional`.
         put(PartSpecKind.bellStyle, 'traditional', metal);
+      }
+    }
+
+    if ((familyId == 'crankset' || familyId == 'chainring') &&
+        !_chainGuardOptions.hasMatch(text)) {
+      final guardEvidence = <MapEntry<RegExpMatch, String>>[
+        for (final match in _withChainGuard.allMatches(text))
+          MapEntry(match, 'with'),
+        for (final match in _withoutChainGuard.allMatches(text))
+          MapEntry(match, 'without'),
+      ]..sort((left, right) => left.key.start.compareTo(right.key.start));
+      for (final evidence in guardEvidence) {
+        putUnique(PartSpecKind.chainGuard, evidence.value, evidence.key);
       }
     }
 

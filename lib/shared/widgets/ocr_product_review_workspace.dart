@@ -282,6 +282,27 @@ class OcrProductReviewLine {
 
   ProductDuplicateCandidate? get bestCandidate =>
       candidates.isEmpty ? null : candidates.first;
+
+  /// La ficha que el buscador ya había encontrado sin dudas («Coincidencia
+  /// directa», «Muy parecido» o una regla de compras anteriores) cuando la
+  /// línea quedó como «Producto nuevo». R-72, 2026-12-12: las fichas
+  /// repetidas de este año nacieron así, con la ficha correcta primera en la
+  /// lista; la fila la ofrece en un toque y nunca frena la creación.
+  Product? get existingForNew {
+    if (identityDecision != OcrProductIdentityDecision.newProduct ||
+        productAlreadyCreated) {
+      return null;
+    }
+    final evidence = bestEvidence;
+    final product = inventoryProduct;
+    if (product == null ||
+        product.id?.isNotEmpty != true ||
+        evidence == null ||
+        evidence.needsComparison) {
+      return null;
+    }
+    return product;
+  }
 }
 
 @immutable
@@ -397,6 +418,7 @@ class OcrProductReviewProgress {
     required this.resolved,
     required this.pending,
     required this.failed,
+    this.newAlreadyInCatalog = 0,
   });
 
   factory OcrProductReviewProgress.fromLines(
@@ -412,6 +434,8 @@ class OcrProductReviewProgress {
       resolved: resolved,
       pending: selected.length - resolved - failed,
       failed: failed,
+      newAlreadyInCatalog:
+          selected.where((line) => line.existingForNew != null).length,
     );
   }
 
@@ -419,6 +443,16 @@ class OcrProductReviewProgress {
   final int resolved;
   final int pending;
   final int failed;
+
+  /// Líneas que quedaron como «Producto nuevo» con su ficha ya encontrada.
+  final int newAlreadyInCatalog;
+
+  /// El pie lo dice sin frenar el paso: crear igual sigue disponible.
+  String? get newAlreadyInCatalogLabel => newAlreadyInCatalog == 0
+      ? null
+      : newAlreadyInCatalog == 1
+          ? '1 nueva ya existe'
+          : '$newAlreadyInCatalog nuevas ya existen';
 
   bool get isComplete => total > 0 && pending == 0 && failed == 0;
 
@@ -978,7 +1012,10 @@ class _WorkspaceFooter extends StatelessWidget {
             : 'Operación en curso. Espera a que termine antes de volver.')
         : !primaryEnabled
             ? (primaryBlockingReason ?? '')
-            : '';
+            : (progress.newAlreadyInCatalogLabel ?? '');
+    // Lo que frena el paso, o que una línea nueva ya tiene su ficha: las dos
+    // se leen en el color de aviso; la segunda no deshabilita nada.
+    final warns = !primaryEnabled || progress.newAlreadyInCatalog > 0;
 
     final policy = PopupMenuButton<bool>(
       key: const Key('ocr-review-pricing'),
@@ -1051,9 +1088,7 @@ class _WorkspaceFooter extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(children: [
-                    Expanded(
-                        child: _NextStep(
-                            reason: reason, blocking: !primaryEnabled)),
+                    Expanded(child: _NextStep(reason: reason, blocking: warns)),
                     const SizedBox(width: 8),
                     policy
                   ]),
@@ -1082,7 +1117,7 @@ class _WorkspaceFooter extends StatelessWidget {
                   Expanded(
                     child: _NextStep(
                       reason: reason,
-                      blocking: !primaryEnabled,
+                      blocking: warns,
                     ),
                   ),
                   const SizedBox(

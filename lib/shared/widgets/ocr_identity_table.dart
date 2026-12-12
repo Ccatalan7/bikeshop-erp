@@ -220,6 +220,20 @@ class _IdentityMatchCell extends StatelessWidget {
         Expanded(
             child: Text('Se creará en el paso 3 con su ficha.', style: muted)),
       ]));
+      final existing = line.existingForNew;
+      if (existing != null) {
+        children.add(Padding(
+            padding: const EdgeInsets.only(
+                top: _OcrProductReviewWorkspaceState.space2),
+            child: _ExistingForNewBand(
+                lineId: line.id,
+                product: existing,
+                evidence: line.bestEvidence!,
+                onUse: state.enabled && callbacks.onLinkCandidate != null
+                    ? () => callbacks.onLinkCandidate!(line.id, existing)
+                    : null,
+                onOpen: callbacks.onOpenInventoryProduct)));
+      }
     } else if (product != null) {
       children.add(_InventoryProductReference(
           lineId: line.id,
@@ -644,6 +658,108 @@ class _InventoryProductReference extends StatelessWidget {
                         ?.copyWith(color: roles.warning.accent))),
         ])),
       ],
+    );
+  }
+}
+
+/// «Ya existe» en una línea que quedó como «Producto nuevo» (R-72,
+/// 2026-12-12). Las fichas repetidas de este año nacieron al crear un
+/// producto que el buscador ya había encontrado primero en la lista: la misma
+/// fila muestra esa ficha y la toma en un toque. Avisa y ofrece; crear igual
+/// sigue en el paso 3.
+class _ExistingForNewBand extends StatelessWidget {
+  const _ExistingForNewBand(
+      {required this.lineId,
+      required this.product,
+      required this.evidence,
+      required this.onUse,
+      this.onOpen});
+
+  final String lineId;
+  final Product product;
+  final OcrCandidateEvidence evidence;
+  final VoidCallback? onUse;
+  final ValueChanged<Product>? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = VinabikeThemeRoles.of(context).warning;
+    final details = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ProductImage(
+            imageUrl: product.imageUrlOptimized ?? product.imageUrl, size: 40),
+        const SizedBox(width: _OcrProductReviewWorkspaceState.space3),
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+              Text('Ya existe · ${evidence.label}',
+                  key: Key('ocr-review-exists-label-$lineId'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                      color: tone.onContainer, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              InkWell(
+                  key: Key('ocr-review-exists-open-$lineId'),
+                  onTap: product.id != null && onOpen != null
+                      ? () => onOpen!(product)
+                      : null,
+                  child: Text(product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                          color: tone.onContainer,
+                          fontWeight: FontWeight.w700))),
+              Text(
+                  [
+                    product.sku,
+                    '${product.inventoryQty} un.',
+                    if (product.price > 0) VbMoneyText.formatClp(product.price),
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: tone.onContainer)),
+            ])),
+      ],
+    );
+    return Container(
+      key: Key('ocr-review-exists-$lineId'),
+      padding: const EdgeInsets.all(_OcrProductReviewWorkspaceState.space2),
+      decoration: BoxDecoration(
+        color: tone.container,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: tone.border,
+            width: _OcrProductReviewWorkspaceState.hairline),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final use = VbButton(
+            key: Key('ocr-review-use-existing-$lineId'),
+            label: 'Usar esa',
+            density: constraints.maxWidth < 360
+                ? VbDensity.touch
+                : VbDensity.compact,
+            expand: constraints.maxWidth < 360,
+            onPressed: onUse);
+        if (constraints.maxWidth < 360) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                details,
+                const SizedBox(height: _OcrProductReviewWorkspaceState.space2),
+                use,
+              ]);
+        }
+        return Row(children: [
+          Expanded(child: details),
+          const SizedBox(width: _OcrProductReviewWorkspaceState.space2),
+          use,
+        ]);
+      }),
     );
   }
 }

@@ -187,6 +187,53 @@ void main() {
       );
     });
   });
+
+  // R-72, 2026-12-12: una línea «C/ Cubre» de la factura 52281 encontró como
+  // «Muy parecido» la ficha «s/cubre cadena» porque las dos dicen FC-TY301.
+  group('cubrecadena del volante', () {
+    test('con y sin cubrecadena escritos son dos variantes', () {
+      const matcher = ProductIdentityMatcher();
+      final probe = _profile(name: 'Volante 42x34x24X170mm C/ Cubre FC-TY301');
+      final without =
+          _profile(name: 'volante fc-ty301 6/7 /8 vel 170mm s/cubre cadena');
+      final silent =
+          _profile(name: 'Volante Shimano FC-TY301  6 - 7 - 8 Velocidades 42T');
+
+      expect(probe.familyId, 'crankset');
+      expect(probe.specs[PartSpecKind.chainGuard], 'with');
+      expect(without.specs[PartSpecKind.chainGuard], 'without');
+      expect(silent.specs[PartSpecKind.chainGuard], isNull);
+
+      final wrong = matcher.evaluate(probe: probe, candidate: without);
+      expect(wrong.isRejected, isTrue);
+      expect(wrong.variantMismatch, isTrue);
+      expect(wrong.objections, contains('Cubrecadena: con ≠ sin'));
+
+      // La que no lo dice no se descarta: queda para que la persona compare.
+      final open = matcher.evaluate(probe: probe, candidate: silent);
+      expect(open.isRejected, isFalse);
+    });
+
+    test('las otras formas de escribirlo y una lista de opciones', () {
+      for (final entry in <String, String?>{
+        'Volante con cubrecadena 170mm 42T': 'with',
+        'Volante Shimano c/cubre 42T': 'with',
+        'Biela triple sin protector 170mm': 'without',
+        'Crankset 42T with chain guard': 'with',
+        'Volante 42T con o sin cubrecadena': null,
+        'Volante 42/34/24T 170mm': null,
+      }.entries) {
+        expect(_profile(name: entry.key).specs[PartSpecKind.chainGuard],
+            entry.value,
+            reason: entry.key);
+      }
+      // Fuera de volantes y platos, «sin protector» no es esta variante.
+      expect(
+          _profile(name: 'Casco MTB sin protector')
+              .specs[PartSpecKind.chainGuard],
+          isNull);
+    });
+  });
 }
 
 ProductIdentityProfile _profile({

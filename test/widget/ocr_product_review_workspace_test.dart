@@ -835,6 +835,129 @@ void main() {
     expect(find.text('Preparar nuevo'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  // R-72 (2026-12-12): las fichas repetidas nacieron al marcar «Producto
+  // nuevo» con la ficha correcta primera en la lista. La fila lo dice y la
+  // toma en un toque; crear igual sigue disponible.
+  testWidgets('a new line whose product was already found offers it in place',
+      (tester) async {
+    String? linkedLine;
+    Product? linked;
+    Product? opened;
+    await _pump(tester,
+        size: const Size(1440, 900),
+        primaryEnabled: true,
+        lines: [
+          _line(
+              id: 'l1',
+              status: OcrProductReviewStatus.ready,
+              identity: OcrProductIdentityDecision.newProduct,
+              bestEvidence: const OcrCandidateEvidence(
+                  'Muy parecido', VbStatusTone.info)),
+        ],
+        callbacks: OcrProductReviewCallbacks(
+            onPrimary: () {},
+            onLinkCandidate: (lineId, product) {
+              linkedLine = lineId;
+              linked = product;
+            },
+            onOpenInventoryProduct: (product) => opened = product));
+    expect(find.byKey(const Key('ocr-review-exists-l1')), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(find.byKey(const Key('ocr-review-exists-label-l1')))
+            .data,
+        'Ya existe · Muy parecido');
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('ocr-review-exists-l1')),
+            matching: find.text('Tee Aluminio Wake MTB 31.8MM Rojo')),
+        findsOneWidget);
+    expect(
+        tester.widget<Text>(find.byKey(const Key('ocr-review-next-step'))).data,
+        '1 nueva ya existe');
+    // Avisa sin frenar: el paso sigue habilitado.
+    final primary = tester
+        .widgetList<VbButton>(find.byType(VbButton))
+        .where((button) => button.label == 'Crear productos');
+    expect(primary.single.onPressed, isNotNull);
+
+    await tester.tap(find.byKey(const Key('ocr-review-exists-open-l1')));
+    expect(opened?.id, 'p0');
+    await tester.tap(find.byKey(const Key('ocr-review-use-existing-l1')));
+    expect(linkedLine, 'l1');
+    expect(linked?.id, 'p0');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a doubtful or already created match is not offered as existing',
+      (tester) async {
+    await _pump(tester,
+        size: const Size(1440, 900),
+        primaryEnabled: true,
+        lines: [
+          _line(
+              id: 'doubt',
+              status: OcrProductReviewStatus.ready,
+              identity: OcrProductIdentityDecision.newProduct,
+              bestEvidence: const OcrCandidateEvidence(
+                  'Podría ser', VbStatusTone.neutral,
+                  needsComparison: true)),
+          _line(
+              id: 'created',
+              status: OcrProductReviewStatus.ready,
+              identity: OcrProductIdentityDecision.newProduct,
+              productAlreadyCreated: true,
+              bestEvidence: const OcrCandidateEvidence(
+                  'Muy parecido', VbStatusTone.info)),
+          _line(
+              id: 'open',
+              status: OcrProductReviewStatus.ready,
+              bestEvidence: const OcrCandidateEvidence(
+                  'Muy parecido', VbStatusTone.info)),
+        ]);
+    expect(find.byKey(const Key('ocr-review-exists-doubt')), findsNothing);
+    expect(find.byKey(const Key('ocr-review-exists-created')), findsNothing);
+    expect(find.byKey(const Key('ocr-review-exists-open')), findsNothing);
+    expect(find.textContaining('ya existe'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the existing band stacks its action on a dark phone',
+      (tester) async {
+    var used = 0;
+    await _pump(tester,
+        size: const Size(390, 844),
+        dark: true,
+        primaryEnabled: true,
+        lines: [
+          _line(
+              id: 'l1',
+              status: OcrProductReviewStatus.ready,
+              identity: OcrProductIdentityDecision.newProduct,
+              bestEvidence: const OcrCandidateEvidence(
+                  'Coincidencia directa', VbStatusTone.success)),
+          _line(
+              id: 'l2',
+              status: OcrProductReviewStatus.ready,
+              identity: OcrProductIdentityDecision.newProduct,
+              bestEvidence: const OcrCandidateEvidence(
+                  'Regla de compras anteriores', VbStatusTone.info)),
+        ],
+        callbacks:
+            OcrProductReviewCallbacks(onLinkCandidate: (_, __) => used++));
+    expect(find.byKey(const Key('ocr-review-exists-l1')), findsOneWidget);
+    final use = find.byKey(const Key('ocr-review-use-existing-l1'));
+    await tester.ensureVisible(use);
+    await tester.pump();
+    expect(tester.getSize(use).height, greaterThanOrEqualTo(48));
+    await tester.tap(use);
+    expect(used, 1);
+    expect(
+        tester.widget<Text>(find.byKey(const Key('ocr-review-next-step'))).data,
+        '2 nuevas ya existen');
+    expect(tester.takeException(), isNull);
+  });
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────
@@ -848,6 +971,7 @@ Future<void> _pump(
   bool readOnly = false,
   OcrPurchaseReviewStep step = OcrPurchaseReviewStep.identify,
   OcrProductReviewActivity? activity,
+  bool primaryEnabled = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -866,6 +990,7 @@ Future<void> _pump(
           step: step,
           activity: activity,
           callbacks: callbacks,
+          primaryEnabled: primaryEnabled,
           primaryLabel: 'Crear productos',
           pricingPolicyLabel: 'Precio sugerido = costo × 2',
         ),
@@ -936,9 +1061,11 @@ OcrProductReviewLine _line({
   bool appliedComposition = false,
   List<OcrReviewComponent> resolutionComponents = const [],
   String? errorMessage,
+  bool productAlreadyCreated = false,
 }) {
   return OcrProductReviewLine(
     id: id,
+    productAlreadyCreated: productAlreadyCreated,
     isUploadingImage: isUploadingImage,
     imageBytes: imageBytes,
     identityDecision: identity,

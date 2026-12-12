@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "purchase-invoice-new-line-existing-product",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Factura: la ficha que ya existe",
+  "summary": "Al leer una factura, una línea marcada como producto nuevo cuya ficha ya está en el inventario lo dice en la misma fila y la toma en un toque.",
+  "items": [
+    "Una línea marcada «Producto nuevo» cuya ficha el buscador ya encontró muestra «Ya existe» con esa ficha, su stock y precio; «Usar esa» la toma.",
+    "El pie cuenta cuántas líneas nuevas ya existen, sin impedir crearlas.",
+    "Un volante con cubrecadena ya no se propone como el mismo que uno sin cubrecadena."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/ocr_identity_table.dart",
+      "sha256": "7fff233cdda20f51ae6dd49c7a8bc48e9c6be1eec56279da4d5f41f5189f8253"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_product_review_workspace.dart",
+      "sha256": "80f5d7141d4f6ef3b172d8b8f0f29fc3b2da89cf9b3a9ba77daee827a09f4feb"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_identity/product_identity_extractor.dart",
+      "sha256": "248010ff8d792e92e6897fc7c635a4b3471558674ac4e6312c385ad0b5037d92"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_identity/product_identity_profile.dart",
+      "sha256": "e562e20bcc337002aaa7ce3ba73c9b2ca07f167e7b847c64e54584c07421dd7f"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_identity/product_identity_matcher.dart",
+      "sha256": "c927c7cbc5c3ecb9a04161b864bca1a1e2f7bde4cd32686c08bb5e0d4f496a21"
+    }
+  ]
+}
