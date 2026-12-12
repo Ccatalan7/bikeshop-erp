@@ -168,10 +168,12 @@ que lo anota en `.tmp/reports/cloud-session.json` para `show`, `progress` y
 - **Qué puede hacer la máquina hoy:** `bash scripts/cloud/check_capabilities.sh`
   (`--flutter` instala Flutter y saca una captura de prueba) deja una línea
   por capacidad. La tarea «Diagnóstico de la nube (Viñabike)» de
-  claude.ai/code/routines lo corre a pedido. Medido el 2026-12-12: base,
-  GitHub con la cuenta del dueño, Flutter 3.38.5, la captura, Chrome for
-  Testing 158 y DejaVu Sans Mono, OK; el proxy reemplaza la llave que trae
-  un pedido a `api.supabase.com` (HTTP 201 con una de mentira).
+  claude.ai/code/routines lo corre a pedido, sin avisar al teléfono
+  («Trampas medidas»), y se lee con `RemoteTrigger get_run_log`. Medido el
+  2026-12-12: base, GitHub con la cuenta del dueño, Flutter 3.38.5, la
+  captura, Chrome for Testing 158 y DejaVu Sans Mono, OK; el proxy reemplaza
+  la llave que trae un pedido a `api.supabase.com` (HTTP 201 con una de
+  mentira).
 - **Registros de Supabase:** `bash scripts/db/hosted_logs.sh …` funciona igual
   que en el Mac; allá no lee llave y la pone el proxy. Pide el permiso
   «Logs» en la llave del entorno.
@@ -349,3 +351,13 @@ cualquier otra.
   sesión como nadie del taller. Por eso el aviso no lleva nada, y leer el
   reporte exige la credencial de la base. Probado el 2026-12-04: la llave
   pública basta para oírlo, y el aviso llega en menos de un segundo.
+- **Una corrida de tarea en la nube puede avisarle al teléfono del dueño
+  aunque el prompt no lo pida.** El arnés de las tareas le ofrece a la sesión
+  `PushNotification` para un resumen (`<routine_summary>`), y la sesión
+  decide: el 2026-12-12 cinco corridas de prueba del diagnóstico, lanzadas
+  en 17 minutos, le dejaron cinco avisos de «capacidades fallan» que no le
+  tocaba resolver, y la del reporte de prueba N°5 no mandó ninguno. Desde ese
+  día las dos tareas tienen `disallowed_tools: ["PushNotification"]` y una
+  línea en el prompt: el aviso de un reporte es el del ERP (lo manda
+  `finish`) y el diagnóstico lo lee el agente. Una tarea nueva nace igual, y
+  las corridas de prueba se lanzan de a una.
