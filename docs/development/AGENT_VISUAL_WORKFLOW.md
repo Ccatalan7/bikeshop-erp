@@ -315,11 +315,25 @@ la app: `test/widget/customer_quote_detail_dialog_test.dart` (`QUOTE_SHOTS`) y
   Mono por `google_fonts`, que en la prueba no baja nada de internet y marca
   «google_fonts was unable to load font IBMPlexMono-…» aunque escribe el PNG.
   Se registra antes una mono local con el nombre de familia que busca
-  `google_fonts`, `IBMPlexMono_<peso>` (`regular`, `500`, `700`…), por
-  ejemplo `/System/Library/Fonts/SFNSMono.ttf`; la prueba sigue marcando el
-  error y la captura sale con las cifras (2026-12-12).
+  `google_fonts`, `IBMPlexMono_<peso>` (`regular`, `500`, `700`…), y se apaga
+  la descarga (`GoogleFonts.config.allowRuntimeFetching = false`): así la
+  prueba no falla (2026-12-12).
 - No es la app real, y se dice así en el reporte. La captura real se saca
   cuando exista el primer dato.
+
+**La herramienta, desde el 2026-12-12, en el Mac y en la nube.** Las trampas
+de arriba ya vienen resueltas en `test/support/frame_capture.dart`:
+`setUpAll(prepareFrameCapture)` carga las letras (Barlow como la de las
+pruebas, Manrope), los íconos y la mono de la máquina (SF Mono en el Mac,
+DejaVu o Liberation Mono en Linux, Roboto si no hay ninguna), y
+`await captureFrame('<nombre>')` guarda el frame donde se quiere la foto. Se
+corre con `bash scripts/dev/capture_widget.sh <prueba> [--plain-name "<prueba>"]
+[--out <carpeta>]`; sin esa corrida la prueba no carga letras ni escribe nada.
+Las pruebas de la franja «Ya existe» de la factura ya la usan
+(`test/widget/ocr_product_review_workspace_test.dart`). Para ver una pantalla
+con datos de producción se escribe una prueba desechable en `test/` (fuera
+de `test/` no resuelve `test/support`) que arma el widget con lo que leyó
+`scripts/db/query.sh`, y se borra al terminar.
 
 ### Igualar el lienzo a lo construido: los textos salen del widget (2026-12-10)
 
