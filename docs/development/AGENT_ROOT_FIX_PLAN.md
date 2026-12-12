@@ -1388,6 +1388,18 @@ evidencia del build de Flutter. Salió de «Ajustes del sitio»; queda en
 `/website/seo`. Arreglo: que lea lo que la tienda de hoy dice de sí misma, o
 retirarla.
 
+**R-74 · Dos sistemas de «tareas del trabajo», uno muerto (2026-12-12).** La
+pestaña de tareas por línea (`TasksTabView`, montada en la tabla de trabajos,
+el detalle y el calendario) lee y escribe `mechanic_job_tasks` con su propio
+servicio (`lib/modules/bikeshop/services/smart_task_service.dart`, que se
+llama igual que el núcleo de tareas). Medido el 2026-12-12: 354 filas, todas
+automáticas de antes del 29 de septiembre, ninguna hecha y ninguna creada por
+una persona en toda la historia. Las tareas de verdad viven en `smart_tasks`
+con `linked_job_id`. Cada apertura de un trabajo carga una pestaña y una
+consulta que nunca trajeron nada útil. Arreglo: sacar la pestaña, el servicio
+y las lecturas; la tabla queda como historia hasta decidir su archivo. Es un
+cambio visible de la app: se publica con la palabra del dueño.
+
 ### Cerrado
 
 - 2026-12-11 · R-71, la 1.0.95 salió sin las copias livianas de las fotos: la
