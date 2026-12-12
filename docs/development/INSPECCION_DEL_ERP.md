@@ -51,8 +51,8 @@ lo que arregló.
     producción, se aplica con `scripts/db/deploy_migration.sh` y su
     `--verify`, y se relee.
   - Servidor (funciones de Supabase): se prueba y se despliega.
-  - App: se escribe y se prueba en un worktree, y queda esperando la palabra
-    del dueño. Publicar la app o la tienda sigue siendo suyo.
+  - App: se escribe y se prueba en un worktree y se publica con la tanda
+    siguiente, sin esperar la palabra del dueño (2026-12-12, `CLAUDE.md`).
 - **No toca lo que le llega al cliente** (avisos, correos, WhatsApp), ni
   plata de verdad, ni borra sin vuelta atrás. Eso se propone.
 - **Avisa al teléfono del dueño** con dos o tres líneas: qué encontró, qué

@@ -95,10 +95,8 @@ regla.
 raíz»: sin caché, límite, reloj más lento ni máquina más grande encima. Lo
 que encuentres se mide, se anota en `docs/development/AGENT_ROOT_FIX_PLAN.md`
 en la misma tarea y se arregla si cabe. Un cambio grande o brusco se hace
-fuera del horario del taller en Chile; publicar la app o la tienda sigue
-pidiendo la palabra del dueño, salvo el arreglo de un problema que reportó su
-coworker, que se publica solo (dueño, 2026-12-04; compuertas en §3 de ese
-archivo). El dueño quiere agentes que encuentren las
+fuera del horario del taller en Chile. Lo terminado y probado se publica sin
+esperar la palabra del dueño (2026-12-12; compuertas en §3 de ese archivo). El dueño quiere agentes que encuentren las
 fallas y las mejoras sin que él las señale: ese archivo dice cómo.
 
 ## Riguroso, nunca rígido (dueño, 2026-12-06)
@@ -203,9 +201,17 @@ esfuerzo antes de cada envío. Desde ese día:
     deniega.
   - Lo que se reporta es el read-back, no una pregunta.
   - Un análisis o diagnóstico pedido como tal sigue siendo sólo lectura.
+- **Publicar no espera su palabra** (dueño, 2026-12-12: «he repetido hasta
+  el cansancio que dejen de esperar a que yo diga "publícalo" para
+  publicar»). Lo terminado y probado sale en la misma ronda —tienda, web,
+  Mac y Android— por `docs/development/RELEASES.md`, junto en una tanda y no
+  un push por cada ajuste. Corrige la regla anterior que lo hacía esperar.
+- **No hay contador** (dueño, 2026-12-12: «si no tenemos contador… toda esta
+  weá la hacemos para nosotros nomás, para registros internos… tú decides qué
+  es lo mejor»). El criterio contable —método, contrapartida de un ajuste,
+  regularización— lo decide Claude con su prueba; no se deja esperando una
+  consulta a un contador.
 - **Siguen siendo del dueño:**
-  - publicar la app o la tienda: necesita su palabra, salvo el arreglo de un
-    problema que reportó su coworker;
   - mover plata de verdad: pagos, transferencias y cobros;
   - escribirle a un cliente en su nombre;
   - borrar algo sin vuelta atrás.

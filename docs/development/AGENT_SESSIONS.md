@@ -41,9 +41,10 @@ Nada de eso rige:
     después: cada fila es un descuadre entre el libro y los documentos.
   4. Un dato contable mal hecho se corrige con su reverso o su anulación, no
      borrándolo: el libro conserva la historia.
+- **Publicar no espera la palabra del dueño (2026-12-12).** Lo terminado y
+  probado sale por `RELEASES.md` en la misma ronda, en una tanda; las
+  compuertas están en `AGENT_ROOT_FIX_PLAN.md`, §3.
 - **Siguen siendo del dueño:**
-  - publicar la app o la tienda: necesita su palabra, salvo el arreglo de un
-    problema que reportó su coworker (`AGENT_ROOT_FIX_PLAN.md`, §3);
   - mover plata de verdad: pagos, transferencias y cobros;
   - escribirle a un cliente en su nombre;
   - borrar algo sin vuelta atrás.

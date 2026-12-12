@@ -62,10 +62,10 @@ reales.
 |---|---|---|
 | Medir, leer, documentar, pruebas, scripts de diagnóstico | Cualquier hora, con pocas consultas | El agente |
 | Código listo y probado **sin publicar**; función o migración liviana, no destructiva y revisada, que no toca el guardado ni tablas calientes | Cualquier hora | El agente (el rollout normal ya es suyo) |
-| **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar disparadores o comandos del guardado; relleno masivo; publicar la app o la tienda; cambiar el flujo de un guardado | **Fuera del horario del taller en Chile** | El agente lo prepara; lo que dice la fila siguiente sigue pidiendo la palabra |
+| **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar disparadores o comandos del guardado; relleno masivo; publicar la app o la tienda; cambiar el flujo de un guardado | **Fuera del horario del taller en Chile** | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, en una tanda |
 | **Arreglo a un problema que reportó el coworker del dueño** (por el asistente del ERP) | Apenas esté listo si tiene parado al taller; si no urge, fuera de horario | **Se publica solo**, sin preguntarle al dueño (ver abajo) |
 | **Arreglo de contabilidad, plata o datos** que el agente encuentra (ventas, gastos, pagos, asientos, inventario), no destructivo | Cualquier hora si es liviano; fuera de horario si es masivo o toca el guardado | **El agente, sin preguntar** (dueño, 2026-12-06). Se prueba como dice `docs/development/AGENT_SESSIONS.md`; lo contable se corrige con reverso, no borrando |
-| Publicar por iniciativa del agente la app o el código de la tienda; borrar algo sin vuelta atrás; mover plata de verdad o gastar más; credenciales; consolas de proveedores; mensajes a clientes o proveedores | Cuando el dueño diga | **El dueño.** Se le pregunta una vez, con lo que cambia para él en palabras simples, y mientras tanto todo queda listo |
+| Borrar algo sin vuelta atrás; mover plata de verdad o gastar más; credenciales; consolas de proveedores; mensajes a clientes o proveedores | Cuando el dueño diga | **El dueño.** Se le pregunta una vez, con lo que cambia para él en palabras simples, y mientras tanto todo queda listo. Lo que sólo él puede hacer en una consola se le deja como pasos cortos y numerados, comprobados en la pantalla real (2026-12-12) |
 
 Ante la duda, es brusco.
 
@@ -74,8 +74,9 @@ Ante la duda, es brusco.
 veces me va a superar por completo la decisión del modelo mismo. Entonces
 necesito que esos arreglos se puedan publicar solos, sin mi consentimiento.
 Cualquier arreglo a lo que pueda decir mi coworker.» Corrige, para ese caso,
-la regla de que publicar pide su palabra. Lo que lo protege son compuertas
-del proceso, no el criterio del agente:
+la regla de que publicar pide su palabra; desde el 2026-12-12 esa regla no
+existe para nada terminado y probado (tabla de arriba). Lo que protege una
+publicación son compuertas del proceso, no el criterio del agente:
 
 - la suite completa y el ERP Integrity Gate en verde;
 - el commit lleva sólo el arreglo de ese reporte (`prepare_erp_update.sh`

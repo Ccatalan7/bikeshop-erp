@@ -1787,9 +1787,9 @@ dueño por una confirmación rutinaria.
 Un `local-only`, `draft` o `no production writes` limita sólo el subtask mientras
 sea la instrucción vigente y no sobrevive a una orden posterior de terminar.
 
-Sí vuelven al dueño publicar la app o la tienda, mover plata de verdad, un
-mensaje enviado en su nombre y borrar algo sin vuelta atrás (`CLAUDE.md`,
-«Claude es el único agente», 2026-12-06). Antes de esa fecha también volvían
+Sí vuelven al dueño mover plata de verdad, un mensaje enviado en su nombre y
+borrar algo sin vuelta atrás (`CLAUDE.md`, «Claude es el único agente»,
+2026-12-06). Publicar la app o la tienda dejó de ser suyo el 2026-12-12. Antes de esa fecha también volvían
 la reparación destructiva, la rotación de credenciales, un target ambiguo y la
 expansión ajena al resultado pedido; hoy Claude los resuelve con evidencia.
 

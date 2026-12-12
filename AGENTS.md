@@ -102,9 +102,8 @@ en `docs/development/AGENT_SESSIONS.md`.
   de lo que está mal hecho, con su arreglo. Lo que encuentres se mide, se
   anota ahí en la misma tarea y se arregla si cabe; nunca un caché, un límite
   o una máquina más grande encima. Un cambio grande o brusco se hace fuera del
-  horario del taller en Chile, y publicar la app o la tienda sigue pidiendo la
-  palabra del dueño, salvo el arreglo de un problema que reportó su coworker,
-  que se publica solo (dueño, 2026-12-04; compuertas en §3 de ese archivo). El
+  horario del taller en Chile. Lo terminado y probado se publica sin esperar la
+  palabra del dueño (2026-12-12; compuertas en §3 de ese archivo). El
   mismo archivo define la revisión periódica y lo que
   hace un modelo nuevo en su primera sesión.
 - For an implementation that will ship, author its reviewed release change in
