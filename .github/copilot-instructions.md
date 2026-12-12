@@ -3402,6 +3402,16 @@ Never replace verified public business data with placeholders.
   (`"A".repeat(43)`) when the format is all it needs. An allowlist entry is
   for a value already committed. `gitleaks dir <subfolder>` does not read the
   root `.gitleaks.toml`; check from the root (`gitleaks git --log-opts=…`).
+- **GitHub's push protection reads provider formats that gitleaks does not
+  (2026-12-12).** A placeholder token in the Supabase format, `sbp_` and
+  forty zeros, passed gitleaks and was rejected by GitHub on push as a
+  «Supabase Personal Access Token», in two commits at once. The bypass link
+  it offers is the owner's decision and leaves a token-shaped value in public
+  history: build such a placeholder at run time instead
+  (`"sbp_$(printf '0%.0s' {1..40})"`). A commit already holding it is rebuilt
+  in a clean clone (`git clone --reference … --branch main`), its tree compared
+  with the shared checkout's, pushed from there, and the checkout's `main`
+  moved with `git reset --soft origin/main` when both trees are identical.
 - **Adding that allowlist entry needs the owner's words (2026-11-19).** The
   1.0.59 push stopped in `prepare_erp_update.sh` on `tok_sintetico-123`, a
   made-up value in a variable named `TOKEN` in the Deno test of the MKR feed
