@@ -374,6 +374,14 @@ cualquier otra.
 
 ## Trampas medidas
 
+- **El reporte puede llegar después de su arreglo.** El N°6 (2026-12-12,
+  PG-00752: la etiqueta no cambiaba al registrar el sí) se acordó a las
+  23:03 UTC desde la 1.0.95, cuando el arreglo (`4732040`) ya había salido
+  en la 1.0.98 a las 19:16 UTC: el coworker contaba lo de la mañana. Lo
+  primero es comparar `context.appVersion` con `git log origin/main` y los
+  releases (`gh api repos/…/releases`); si ya está publicado, se cierra
+  `resolved` con esa versión y se le pide actualizar.
+
 - **Una página nueva sin `MainLayout` abre igual, pero sin menú.** El
   formulario «Debug» se envolvía solo; la página Reportes no, y su ruta
   tampoco: se dibujaba donde va el menú lateral mientras la franja de
