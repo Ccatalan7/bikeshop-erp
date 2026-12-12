@@ -10,8 +10,7 @@
   "title": "Un producto oculto sale de Google en días",
   "summary": "La página de un producto que se oculta de la tienda le dice a Google que ya no está, muestra parecidos que se pueden comprar y un botón a su categoría, y va en un mapa aparte para que Google pase pronto a sacarla.",
   "items": [
-    "Quien llega desde Google a un producto oculto ve parecidos que se compran hoy y un botón a su categoría, en vez de «Producto no encontrado».",
-    "Google recibe aparte las páginas ocultas que todavía muestra, para volver a ellas y sacarlas."
+    "Quien llega desde Google a un producto oculto ve parecidos que se compran hoy y un botón a su categoría; Google recibe esas páginas para sacarlas."
   ],
   "evidence": [
     {

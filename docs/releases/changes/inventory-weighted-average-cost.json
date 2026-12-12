@@ -13,9 +13,7 @@
   "title": "Costo promedio de cada producto",
   "summary": "El detalle del producto muestra su costo promedio con cada compra, venta y conteo que lo movió.",
   "items": [
-    "Pestaña «Costo» en el detalle del producto: costo promedio, margen, el promedio en el tiempo y la tarjeta de existencias de cada movimiento.",
-    "En el teléfono la pestaña muestra los últimos movimientos y la tarjeta completa a un toque.",
-    "En el formulario del producto el costo es el costo promedio, sin edición a mano cuando el producto ya tiene movimientos."
+    "Pestaña «Costo» en el producto: costo promedio, margen y la tarjeta de cada movimiento; en el formulario el costo es el promedio y no se edita a mano."
   ],
   "evidence": [
     {

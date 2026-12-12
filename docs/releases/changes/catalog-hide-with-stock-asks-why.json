@@ -12,9 +12,7 @@
   "title": "Ocultar un producto con stock pregunta por qué",
   "summary": "Al apagar «Vender en la web» en un producto con stock, la misma fila pregunta el motivo. Si el stock está mal contado, ofrece el conteo con su ajuste y el producto sigue a la venta y en Google; la pestaña «Ocultos» muestra lo oculto con stock para contarlo.",
   "items": [
-    "Apagar «Vender en la web» con stock pregunta el motivo, en el catálogo y la ficha; «Ocultar igual» y «No se vende en la web» lo sacan de la tienda y de Google.",
-    "«Stock mal contado» cuenta y ajusta el stock: el producto sigue en la tienda y en Google, agotado si da 0. En lote trae un conteo por producto, que parte en 0.",
-    "La pestaña «Ocultos» lista los ocultos con stock, con sus vistas en Google y su última venta, y se cuentan y vuelven a la venta en la misma fila."
+    "Apagar «Vender en la web» con stock pregunta el motivo; «Stock mal contado» ajusta el conteo y la pestaña «Ocultos» lista los ocultos con stock."
   ],
   "evidence": [
     {

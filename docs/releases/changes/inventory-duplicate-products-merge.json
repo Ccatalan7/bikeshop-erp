@@ -14,8 +14,7 @@
   "summary": "Un producto creado una vez por proveedor se une en una sola ficha, y una unión equivocada se separa.",
   "items": [
     "«Fichas repetidas» en Productos: unir deja una ficha con el stock, los códigos y la página web de las otras, y la tienda redirige las antiguas.",
-    "En «Por revisar» ninguna ficha viene marcada para archivar, y «Separar» en «Unidos» devuelve una ficha unida con su stock y sus códigos.",
-    "El código de una ficha unida encuentra la que quedó al escanearlo o buscarlo en el punto de venta, la venta, la compra y la lista."
+    "«Separar» devuelve una ficha unida con su stock y sus códigos, y el código de una ficha unida encuentra la que quedó al escanearlo o buscarlo."
   ],
   "evidence": [
     {
