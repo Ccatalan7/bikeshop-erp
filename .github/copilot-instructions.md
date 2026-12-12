@@ -151,7 +151,9 @@ Lo que no se pierde: cada workflow que despliega en un push a `main`
 (`firebase-hosting-merge.yml`, `firebase-hosting-store.yml`, macOS, Windows)
 corre `erp-integrity-gate.yml` antes de publicar, así que un commit roto no
 llega a producción. Antes de empujar se corren localmente el analyzer y las
-pruebas afectadas; después, se mira que el deploy termine y se verifica en vivo.
+pruebas afectadas y, si el push toca pruebas o fixtures,
+`scripts/dev/check_real_names_in_tests.sh` («El repositorio es público»);
+después, se mira que el deploy termine y se verifica en vivo.
 
 **2026-10-30 — cuando la app de escritorio abre la sesión en un worktree.**
 La app puede arrancar a Claude en `.claude/worktrees/<nombre>` (rama
@@ -938,6 +940,16 @@ mensaje, en el «Por qué» de un contrato y en un comentario. Se rehízo antes 
 push con `git reset --soft HEAD~1`, que el hook permite (sólo niega
 `--hard`). Un caso se cuenta por su número de pega o sin nombre, y antes de
 commitear se busca en `git diff --cached` y en el mensaje.
+
+**Antes de empujar pruebas o fixtures, `scripts/dev/check_real_names_in_tests.sh`
+(2026-12-12).** Lee de producción, en el momento, los nombres de clientes,
+trabajadores, cuentas del ERP, contactos de WhatsApp e Instagram, terceros y
+titulares de las cartolas, y dice qué archivos de `test/`, `supabase/tests` y
+las pruebas de los paquetes traen alguno. Imprime sólo rutas y conteos, nunca un
+nombre, y sale con 1 si encuentra algo (2 si no pudo leer producción: la
+revisión queda pendiente, no aprobada). Un nombre inventado también puede
+coincidir con un cliente: se cambia igual, por otro que conserve lo que prueba
+el caso (el orden en que lo imprime el banco, las tildes, el apodo).
 
 Desde el 2026-09-25 no se abren PR (ver «Trabajar directamente en `main`»): el
 texto que describe una fuga va en el mensaje del commit, así que el orden es el
