@@ -497,6 +497,19 @@ la segunda sólo por esto, con «Desde», «A cotizar» y el JSON-LD de servicio
 ya en el código y no en vivo. Se ve con
 `git diff --stat <base> HEAD -- packages/vinabike_public_core services/storefront_html`.
 
+**Desde el 2026-12-12 ese paso lo hace GitHub.** El flujo de la tienda corre
+primero `html_server` (`.github/workflows/storefront-html-server.yml`), que
+llama al mismo `deploy_cloud_run.sh`. Cloud Run sólo se publica si no sirve
+ya la fuente del commit (`source_id.sh`), así que el push basta, desde el Mac
+o desde la nube, y no hace falta `gcloud` en la máquina. Usa la cuenta con
+que GitHub publica Firebase (`github-action-…`), que necesita «Cloud Run
+Source Developer» en el proyecto y «Service Account User» sobre la cuenta con
+que corre el servicio. Mientras no los tenga, `html_server` sale en rojo
+cuando la fuente cambió, sin frenar la tienda, y el servidor se publica a
+mano como antes. A mano, el script ya no repite una fuente publicada
+(`--force` para hacerlo igual). Para publicarlo sin push:
+`gh workflow run storefront-html-server.yml -f force=true`.
+
 **Una migración que hace cumplir lo que la tienda nueva anuncia va después
 de Cloud Run (2026-11-03).** `20261103080000` rechaza en la base cotizar un
 agotado que no se ofrece. Aplicada antes que el servidor nuevo, la tienda
