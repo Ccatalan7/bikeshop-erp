@@ -1875,6 +1875,20 @@ Therefore:
   scratchpad, que no quede una tarea tuya corriendo; si queda, esas carpetas
   se dejan.
 
+#### Medido el 2026-12-12 (32 GB libres de 460)
+
+Lo de la sesión fue 0,9 GB a la Papelera: clones de publicación en el
+scratchpad, capturas y `build/test_cache` (53 MB esta vez). La Papelera quedó
+en ~8 GB. Lo grande fueron dos historiales de sesiones de Claude de este
+proyecto, de 5,4 y 5,3 GB cada uno
+(`~/.claude/projects/-Users-Claudio-Dev-bikeshop-erp/<sesión>.jsonl`). En el
+de la sesión que lo midió, abierta desde el 6 de diciembre, 3,3 de los 5,4 GB
+son líneas con imágenes: cada captura que el agente mira queda guardada en
+el historial y no se borra al cerrar la ronda. Por eso la pantalla se lee
+por semántica o texto (`AGENT_VISUAL_WORKFLOW.md`) y se captura sólo lo que
+se va a mostrar o comparar. Borrar un historial es del dueño: no tiene
+vuelta atrás.
+
 #### Medido el 2026-12-10 (36 GB libres de 460)
 
 Las sesiones dejaron poco: los restos del scratchpad (unos 3 MB) y 71 MB en

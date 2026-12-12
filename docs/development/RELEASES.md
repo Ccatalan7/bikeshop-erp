@@ -510,8 +510,10 @@ servidor comparte el grupo de concurrencia de la tienda, que corre de a una
 corrida por rama, y la corrida que publica el servidor es la que lo revisa.
 Usa la cuenta con que GitHub publica Firebase (`github-action-…`), que
 necesita «Cloud Run Source Developer» en el proyecto y «Service Account
-User» sobre la cuenta con que corre el servicio; la llave llega sólo al paso
-que publica (`export_environment_variables: false`). Mientras no tenga esos
+User» sobre la cuenta con que corre el servicio. La llave llega sólo al paso
+que publica (`export_environment_variables: false`), que borra su archivo al
+terminar: así la limpieza de la acción no lo encuentra, y quedaba en la
+máquina de GitHub hasta que se destruye (2026-12-12). Mientras no tenga esos
 dos permisos, o si el paso falla por otra cosa, la tienda igual se sube y,
 si la fuente cambió, la revisión de rutas sale en rojo. Entonces se publica
 a mano como antes: `bash services/storefront_html/deploy_cloud_run.sh` desde

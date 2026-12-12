@@ -1471,6 +1471,26 @@ y las lecturas; la tabla queda como historia hasta decidir su archivo. Es un
 cambio visible de la app: sale en la tanda siguiente sin esperar la palabra
 del dueño (2026-12-12).
 
+**R-75 · La preparación de Mac y Android depende de un archivo que GitHub
+borra a los 30 días (2026-12-12).** Para fijar desde dónde cuentan las notas,
+`scripts/releases/resolve_paired_release_notes_base.mjs` baja la evidencia de
+la última publicación de Android (`gh run download`, artifact
+`vinabike-erp-android-release-evidence`), que `android-release.yml` guarda
+con `retention-days: 30`. Si pasara un mes sin publicar Android, la
+preparación caería con «gh could not resolve the paired release-note
+baseline», sin decir que el archivo venció. Medido el 2026-12-12: 163
+publicaciones de Android desde el 26 de julio, el hueco más largo de 9,4 días
+(14 → 24 de octubre). Raíz: la evidencia de una publicación vive menos que
+el uso que se le da. El commit publicado ya lo dice GitHub en la corrida
+misma (`head_sha`, que el script ya comprueba por REST); el archivo sólo
+aporta el `from_commit` cuando se vuelve a publicar el mismo commit, y esa
+corrida es reciente. Arreglo: tomar el `head_sha` de la corrida y bajar el
+archivo sólo en ese caso, con su prueba en
+`resolve_paired_release_notes_base.test.mjs`. No es lo que pide la nube: la
+comprobación posterior a publicar (`publish_android_workflow.mjs`) también
+baja el archivo, y por eso el entorno de la nube necesita los dominios de
+artifacts de GitHub. Sin apuro; en una ronda propia.
+
 ### Cerrado
 
 - 2026-12-11 · R-71, la 1.0.95 salió sin las copias livianas de las fotos: la

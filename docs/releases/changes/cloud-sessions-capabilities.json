@@ -36,7 +36,7 @@
     },
     {
       "path": ".github/workflows/firebase-hosting-store.yml",
-      "sha256": "bcb391fef0c6b9feba1d0bddab8a2f8ef29e2f3077358f4d99266237251e7697"
+      "sha256": "7dacaa748c2274e4644db19562a9143836731f71feae7308cb498ec32bd7adad"
     },
     {
       "path": "scripts/cloud/supabase.sh",

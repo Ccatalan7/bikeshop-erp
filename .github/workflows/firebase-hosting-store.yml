@@ -242,7 +242,9 @@ jobs:
       # pushes 30 s apart are common. A failure in any of these three steps
       # does not hold back the store: when the server did not change, the
       # store does not need it, and when it did, the route check below
-      # fails. The credentials reach only the publish step.
+      # fails. The key reaches only the publish step, which removes its file
+      # when it ends: without the exported variables the action's own
+      # cleanup cannot find it (seen on 2026-12-12).
       - name: Authenticate to Google Cloud for the HTML server
         id: html_server_auth
         if: >-
@@ -274,7 +276,9 @@ jobs:
         continue-on-error: true
         env:
           CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: ${{ steps.html_server_auth.outputs.credentials_file_path }}
-        run: bash services/storefront_html/deploy_cloud_run.sh
+        run: |
+          trap 'rm -f -- "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT
+          bash services/storefront_html/deploy_cloud_run.sh
 
       - name: Deploy store target
         if: >-

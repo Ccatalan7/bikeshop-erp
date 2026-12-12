@@ -566,6 +566,12 @@ test("the HTML server is published inside the store job, before the store", () =
     /CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: \$\{\{ steps\.html_server_auth\.outputs\.credentials_file_path \}\}/,
   );
   assert.match(publish, /bash services\/storefront_html\/deploy_cloud_run\.sh$/m);
+  // With export_environment_variables: false the action's post step skips
+  // its cleanup; the publish step removes the key file itself.
+  assert.match(
+    publish,
+    /trap 'rm -f -- "\$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT/,
+  );
 
   // None of the three server steps holds back the store: the route check
   // after the upload is what fails when the server was needed.
