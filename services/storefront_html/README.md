@@ -148,20 +148,25 @@ El script se niega si hay cambios sin commit en lo que compila la imagen
 `STOREFRONT_SOURCE`; cada respuesta lo trae en `x-storefront-source`. La
 publicación de la tienda (`scripts/releases/check_storefront_html_routes.mjs`)
 falla si Cloud Run corre otra fuente que la del commit que publica: el núcleo
-lo comparten la tienda Flutter, que se publica sola con cada push, y este
-servidor, que no; sin republicarlo, las dos tiendas dejan de decir lo mismo.
-Orden: commit, `deploy_cloud_run.sh`, push. Y nunca mientras una
-publicación anterior de la tienda no haya pasado su revisión del servidor:
-esa revisión compara Cloud Run con *su* commit, y fallaría con el servidor
-nuevo (2026-10-05).
+lo comparten la tienda Flutter y este servidor; sin republicarlo, las dos
+tiendas dejan de decir lo mismo. **Desde el 2026-12-12 lo publica el flujo
+de la tienda** (`.github/workflows/firebase-hosting-store.yml`, trabajo
+`build_and_deploy`): con cada push corre este script desde el commit
+empujado, antes de subir la tienda y sólo si Cloud Run no sirve ya esa
+fuente. A mano sólo si ese paso falló (la cuenta de GitHub sin sus permisos,
+`docs/development/RELEASES.md`), con el script o con
+`gh workflow run storefront-html-server.yml -f force=true`. Y nunca
+mientras una publicación de la tienda de otro commit no haya pasado su
+revisión del servidor: esa revisión compara Cloud Run con *su* commit, y
+fallaría con el servidor nuevo (2026-10-05).
 
 **Costo: tiene que ser gratis** (requisito del dueño, 2026-10-04). Por eso
 `min-instances 0`: Cloud Run cobra sólo mientras responde, dentro de su cuota
 gratis mensual, que a este tráfico no se acerca. Una instancia siempre
 despierta costaría ~US$10–15 al mes; sólo con una decisión explícita del dueño.
 
-Cloud Run en `southamerica-east1`, junto a Supabase. Necesita `gcloud` con la
-sesión de un dueño del proyecto y facturación activa. Desplegado por primera vez
+Cloud Run en `southamerica-east1`, junto a Supabase. A mano necesita `gcloud`
+con la sesión de un dueño del proyecto; el proyecto, facturación activa. Desplegado por primera vez
 el 2026-10-04 (`storefront-html-00001`).
 
 Dos trampas que costaron un intento cada una (2026-10-04):

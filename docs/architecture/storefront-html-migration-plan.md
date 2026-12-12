@@ -911,6 +911,8 @@ Dos trampas de la publicación, del mismo día:
   publicación. Tampoco la disparaba un cambio sólo del núcleo, con el que se
   compila la tienda Flutter; ahora `packages/vinabike_public_core/**` está
   en el filtro, como en los flujos de macOS, Windows y la compuerta.
+  (2026-12-12: el filtro incluye también el servidor, y el flujo de la
+  tienda lo publica en su trabajo `build_and_deploy`, antes de subirla.)
 - **Publicar el servidor con una publicación de la tienda pendiente la hace
   fallar**: la revisión de rutas compara Cloud Run con la fuente de *su*
   commit, y corre después de publicar Hosting. Si ya se publicó, se cancela

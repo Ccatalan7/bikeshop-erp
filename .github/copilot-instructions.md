@@ -4836,10 +4836,14 @@ Any product-link change is incomplete until all of these are checked:
      rewrites in `firebase.json`), so the generator writes no snapshot there
      (Hosting would serve a static file before the rewrite) and the 301/404
      come from the server. It compiles `packages/vinabike_public_core`: a
-     change to the core, or to the server, is published with
-     `bash services/storefront_html/deploy_cloud_run.sh` from a commit, before
-     the push; the store publication fails while Cloud Run runs another
-     source (`scripts/releases/check_storefront_html_routes.mjs`).
+     change to the core, or to the server, is published by the store
+     workflow itself since 2026-12-12: `build_and_deploy` runs
+     `services/storefront_html/deploy_cloud_run.sh` from the pushed commit
+     before uploading the store, only when Cloud Run does not already serve
+     that source. The store publication fails while Cloud Run runs another
+     source (`scripts/releases/check_storefront_html_routes.mjs`). By hand
+     (the script, or `storefront-html-server.yml`) only when that step
+     failed, and never while a store publication of another commit runs.
 5. Google Merchant feed:
    `supabase/functions/google-merchant-feed/index.ts`
 6. WhatsApp/Meta catalog publishers:

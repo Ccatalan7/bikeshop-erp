@@ -466,7 +466,8 @@ ronda perdida costó ~35 min.
 **Esa suite no va delante de la tienda, y la carga la hace fallar sin
 defectos (2026-11-20).** Sólo la exige esta preparación de Mac y Android. Una
 tienda que el dueño mandó publicar sale apenas existe el commit: migración,
-commit, `deploy_cloud_run.sh` y push. La suite corre en paralelo. Ese día la
+commit y push (el servidor HTML lo publica el mismo flujo de la tienda desde
+el 2026-12-12). La suite corre en paralelo. Ese día la
 tienda esperó más de una hora detrás de pruebas que no la frenaban, y el dueño
 preguntó por qué no estaba publicada. La suite, corrida a la vez que pgTAP en
 Docker, falló sólo con «loading … TimeoutException after 0:12:00» en cuatro
@@ -484,31 +485,40 @@ contrato falla sólo aquí, `git check-ignore -v <archivo>` lo dice: se corrige
 el archivo local (a ése se le puso el filtro) y no se debilita la prueba.
 
 **Si el rango toca `packages/vinabike_public_core/` o
-`services/storefront_html/`, también se publica el servidor HTML** de
-vinabike.cl, desde el commit que se sube y antes de que termine la
-publicación de la tienda:
-`bash services/storefront_html/deploy_cloud_run.sh` (necesita `gcloud` con
-sesión; ~5 min). La tienda Firebase compara el origen que responde Cloud Run
-con el de su commit y falla si no calzan
-(`check_storefront_html_routes.mjs`). Esa regla estaba sólo en la sección de
-URLs del documento padre y no en este procedimiento: la 1.0.20 (2026-10-10)
-publicó macOS, Android y la web del ERP, y la tienda falló dos veces seguidas,
-la segunda sólo por esto, con «Desde», «A cotizar» y el JSON-LD de servicios
-ya en el código y no en vivo. Se ve con
+`services/storefront_html/`, también cambia el servidor HTML** de
+vinabike.cl, y lo publica el flujo de la tienda: el trabajo que sube la
+tienda (`build_and_deploy`) publica primero Cloud Run desde el commit
+empujado, con el mismo `deploy_cloud_run.sh`, y sólo si el servicio no sirve
+ya la fuente de ese commit (`source_id.sh`). El push basta, desde el Mac o
+desde la nube. La tienda compara el origen que responde Cloud Run con el de
+su commit y falla si no calzan (`check_storefront_html_routes.mjs`). Esa
+regla estaba sólo en la sección de URLs del documento padre: la 1.0.20
+(2026-10-10) publicó macOS, Android y la web del ERP, y la tienda falló dos
+veces seguidas, la segunda sólo por esto, con «Desde», «A cotizar» y el
+JSON-LD de servicios ya en el código y no en vivo. Se ve con
 `git diff --stat <base> HEAD -- packages/vinabike_public_core services/storefront_html`.
 
-**Desde el 2026-12-12 ese paso lo hace GitHub.** El flujo de la tienda corre
-primero `html_server` (`.github/workflows/storefront-html-server.yml`), que
-llama al mismo `deploy_cloud_run.sh`. Cloud Run sólo se publica si no sirve
-ya la fuente del commit (`source_id.sh`), así que el push basta, desde el Mac
-o desde la nube, y no hace falta `gcloud` en la máquina. Usa la cuenta con
-que GitHub publica Firebase (`github-action-…`), que necesita «Cloud Run
-Source Developer» en el proyecto y «Service Account User» sobre la cuenta con
-que corre el servicio. Mientras no los tenga, `html_server` sale en rojo
-cuando la fuente cambió, sin frenar la tienda, y el servidor se publica a
-mano como antes. A mano, el script ya no repite una fuente publicada
-(`--force` para hacerlo igual). Para publicarlo sin push:
-`gh workflow run storefront-html-server.yml -f force=true`.
+**El servidor va dentro del trabajo de la tienda, no en uno aparte
+(2026-12-12).** Hasta ese día se publicaba a mano desde el Mac, antes del
+push. Pasó a GitHub primero como un trabajo propio, que corría apenas
+terminaba la revisión de su corrida, y eso dejaba un cruce. Cada corrida
+tarda ~22 min en su revisión y ~6 en subir la tienda, y hay pushes a 30 s o
+1 min uno del otro (9-dic 11:35, 7-dic 09:59 y 09:18 UTC). Con dos así, la
+corrida nueva publicaba su servidor mientras la anterior subía la tienda, y
+la anterior fallaba su revisión de rutas. Dentro de `build_and_deploy` el
+servidor comparte el grupo de concurrencia de la tienda, que corre de a una
+corrida por rama, y la corrida que publica el servidor es la que lo revisa.
+Usa la cuenta con que GitHub publica Firebase (`github-action-…`), que
+necesita «Cloud Run Source Developer» en el proyecto y «Service Account
+User» sobre la cuenta con que corre el servicio; la llave llega sólo al paso
+que publica (`export_environment_variables: false`). Mientras no tenga esos
+dos permisos, o si el paso falla por otra cosa, la tienda igual se sube y,
+si la fuente cambió, la revisión de rutas sale en rojo. Entonces se publica
+a mano como antes: `bash services/storefront_html/deploy_cloud_run.sh` desde
+el Mac, o `gh workflow run storefront-html-server.yml -f force=true` desde
+cualquier lado. A mano el script no repite una fuente ya publicada
+(`--force` para hacerlo igual), y no se lanza mientras corre una publicación
+de la tienda de otro commit: la dejaría en rojo, como se explica abajo.
 
 **Una migración que hace cumplir lo que la tienda nueva anuncia va después
 de Cloud Run (2026-11-03).** `20261103080000` rechaza en la base cotizar un
@@ -525,15 +535,14 @@ publicando, no uno más nuevo (2026-10-29).** La comparación es exacta:
 (`services/storefront_html/tool/source_id.sh`). Si mientras corre el build de
 la tienda de un commit se despliega Cloud Run desde otro, ese build sube el
 hosting y después falla en «Verify the HTML server routes on both live
-origins». El sitio queda andando, pero la corrida queda en rojo. Si el commit
-nuevo sólo toca `services/storefront_html/lib`, no hay nada que lo arregle:
-el filtro `paths` del workflow no incluye esa carpeta, así que su push no
-dispara otro build. El rojo sigue hasta la corrida diaria de las 08:00 UTC,
-que GitHub puede atrasar horas. Le pasó a la 1.0.42: el segundo paso del
-buscador (`eb9e87b6`) se desplegó mientras corría el build de `0a3a382b`. Un
-cambio de servidor que llega a mitad de la publicación se despliega después
-de que termine el build de la tienda en curso, y se sube junto a algo que sí
-dispare un build nuevo; si no, se espera la corrida diaria.
+origins». El sitio queda andando, pero la corrida queda en rojo. Le pasó a
+la 1.0.42: el segundo paso del buscador (`eb9e87b6`) se desplegó a mano
+mientras corría el build de `0a3a382b`. Desde el 2026-12-12 el flujo no se
+cruza solo: publica el servidor en el trabajo de la tienda, y el filtro
+`paths` incluye el servidor, así que un commit que sólo lo toca también
+dispara su corrida (antes no la disparaba y el rojo seguía hasta la corrida
+diaria de las 08:00 UTC). Queda el despliegue a mano: se lanza cuando no hay
+una publicación de la tienda en curso.
 
 **Sin la palabra del dueño el push pasa y lo demás no (2026-10-31).** Con el
 dueño durmiendo y un «decide tú», el clasificador de Claude Code dejó correr

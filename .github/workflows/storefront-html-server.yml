@@ -1,24 +1,22 @@
 # The HTML storefront server (Cloud Run `storefront-html`, which answers
-# /productos, its categories and products). Until 2026-12-12 it was published
-# only from the owner's Mac, before the push, and a store push that changed it
-# failed its route check when nobody had. Now the store workflow calls this
-# before publishing (`html_server`), and it publishes only when the live
-# service does not already serve this commit's source
-# (services/storefront_html/deploy_cloud_run.sh). A manual run with `force`
-# publishes the same source again.
+# /productos, its categories and products), published by hand. Every push
+# publishes it from the store workflow (`firebase-hosting-store.yml`, job
+# `build_and_deploy`), only when the live service does not already serve
+# that commit's source (services/storefront_html/deploy_cloud_run.sh). This
+# entry point is for the rest: `force` publishes the same source again (a
+# stuck revision, a changed setting), and it works from a cloud session,
+# which has no Google Cloud CLI. A run that changes the source while a store
+# publication of another commit is in progress leaves that one red; launch
+# it when none is running.
 #
 # Account: the one GitHub already uses for Firebase Hosting
 # (FIREBASE_SERVICE_ACCOUNT_PROJECT_VINABIKE), with «Cloud Run Source
 # Developer» on the project and «Service Account User» on the service's
 # runtime account. docs/development/RELEASES.md.
 name: Storefront HTML server
-run-name: >-
-  ${{ github.event_name == 'workflow_dispatch'
-      && format('Servidor HTML de la tienda · {0}', github.sha)
-      || format('Servidor HTML de la tienda (push) · {0}', github.sha) }}
+run-name: Servidor HTML de la tienda · ${{ github.sha }}
 
 on:
-  workflow_call:
   workflow_dispatch:
     inputs:
       force:
@@ -49,7 +47,7 @@ jobs:
 
       - name: Publish the server when its source changed
         env:
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && 'true' || 'false' }}
+          FORCE: ${{ inputs.force && 'true' || 'false' }}
         run: |
           if [ "$FORCE" = "true" ]; then
             bash services/storefront_html/deploy_cloud_run.sh --force

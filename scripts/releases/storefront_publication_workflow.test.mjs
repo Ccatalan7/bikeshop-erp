@@ -515,3 +515,63 @@ test("workflow exposes only request_id and orders the durable protocol", () => {
     /release_args=\([\s\S]*?false[\s\S]*?if \[ "\$IS_PUBLICATION" = "true" \]; then[\s\S]*?release_args\+=\(/,
   );
 });
+
+test("the HTML server is published inside the store job, before the store", () => {
+  const workflow = readFileSync(
+    new URL(
+      "../../.github/workflows/firebase-hosting-store.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  // Until 2026-12-12 it was a job of its own: a newer push could publish its
+  // server while an older run was still uploading and checking the store
+  // against the previous one. Inside build_and_deploy it shares the store's
+  // concurrency group, so runs never interleave.
+  assert.doesNotMatch(workflow, /^  html_server:$/m);
+  assert.doesNotMatch(workflow, /storefront-html-server\.yml/);
+
+  const job = workflow.slice(
+    workflow.indexOf("\n  build_and_deploy:"),
+    workflow.indexOf("\n  card_thumbnails:"),
+  );
+  assert.match(job, /group: production-store-\$\{\{ github\.ref \}\}/);
+  const ordered = [
+    "Write storefront release evidence",
+    "Authenticate to Google Cloud for the HTML server",
+    "Publish the HTML server when its source changed",
+    "Deploy store target",
+    "Verify the HTML server routes on both live origins",
+  ];
+  let previous = -1;
+  for (const marker of ordered) {
+    const index = job.indexOf(marker);
+    assert.ok(index > previous, `${marker} must be in build_and_deploy, in order`);
+    previous = index;
+  }
+
+  // The Google credentials reach only the publish step: the Firebase deploy
+  // and the scripts after it must not inherit them.
+  const auth = job.slice(
+    job.indexOf("Authenticate to Google Cloud for the HTML server"),
+    job.indexOf("Set up the Google Cloud CLI"),
+  );
+  assert.match(auth, /export_environment_variables: false/);
+  const publish = job.slice(
+    job.indexOf("Publish the HTML server when its source changed"),
+    job.indexOf("Deploy store target"),
+  );
+  assert.match(
+    publish,
+    /CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: \$\{\{ steps\.html_server_auth\.outputs\.credentials_file_path \}\}/,
+  );
+  assert.match(publish, /bash services\/storefront_html\/deploy_cloud_run\.sh$/m);
+
+  // None of the three server steps holds back the store: the route check
+  // after the upload is what fails when the server was needed.
+  const serverSteps = job.slice(
+    job.indexOf("Authenticate to Google Cloud for the HTML server"),
+    job.indexOf("Deploy store target"),
+  );
+  assert.equal(serverSteps.match(/continue-on-error: true/g)?.length, 3);
+});

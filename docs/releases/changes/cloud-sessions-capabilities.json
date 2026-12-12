@@ -28,15 +28,15 @@
     },
     {
       "path": "services/storefront_html/deploy_cloud_run.sh",
-      "sha256": "ec47053e69de40cb431870a61715e8d7071612e595725cd14535e81462a1b48c"
+      "sha256": "08524b9624fce300b1d69828aa81a3d45090c82af319334974233918ced25ecf"
     },
     {
       "path": ".github/workflows/storefront-html-server.yml",
-      "sha256": "09846440a8d16f6a44259b75115e14616023ee6aa3486aaa6fabd16228f221d5"
+      "sha256": "fa18d11b2a94be385dbbb9baea1d8e985cf7604456be9dffd4f781842c6bb3a6"
     },
     {
       "path": ".github/workflows/firebase-hosting-store.yml",
-      "sha256": "8a09c641a0eebfc8445bb9cdf4a4c71f4c2da462d7644a832803be253c042a63"
+      "sha256": "bcb391fef0c6b9feba1d0bddab8a2f8ef29e2f3077358f4d99266237251e7697"
     },
     {
       "path": "scripts/cloud/supabase.sh",
@@ -53,6 +53,10 @@
     {
       "path": "scripts/releases/resolve_previous_release_commit.sh",
       "sha256": "9914fd525bc69cb09021b509a796632a16b11b695ae22c6a338e4b2a13499867"
+    },
+    {
+      "path": "services/storefront_html/README.md",
+      "sha256": "f282a5542e2a1516574d0bb41cfe2a395d54a90bd399eec90cfb001377c5b4e5"
     }
   ]
 }

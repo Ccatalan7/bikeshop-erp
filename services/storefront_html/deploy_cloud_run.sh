@@ -2,12 +2,14 @@
 # Deploys the HTML storefront to Cloud Run in southamerica-east1, the region
 # of the Supabase database (sa-east-1), so each page's reads stay in São Paulo.
 #
-# Runs in two places: the store's GitHub workflow, on every push, through
-# `.github/workflows/storefront-html-server.yml` (2026-12-12: the store no
-# longer waits for the owner's Mac or a cloud session), and by hand, with the
-# Google Cloud CLI signed in as an owner of the Firebase project. The image is
-# built by Cloud Build from a staged context: this service plus the shared
-# core, nothing else from the repository.
+# Runs in two places: the store's GitHub workflow, on every push, in the job
+# that uploads the store and before it (`firebase-hosting-store.yml`,
+# `build_and_deploy`; 2026-12-12: the store no longer waits for the owner's
+# Mac or a cloud session), and by hand, with the Google Cloud CLI signed in
+# as an owner of the Firebase project or through
+# `.github/workflows/storefront-html-server.yml`. The image is built by Cloud
+# Build from a staged context: this service plus the shared core, nothing
+# else from the repository.
 #
 #   bash services/storefront_html/deploy_cloud_run.sh            # only if the source changed
 #   bash services/storefront_html/deploy_cloud_run.sh --force    # publish the same source again

@@ -2,9 +2,9 @@
 titulo: Publicación y despliegue de la tienda
 resumen: cuándo lo guardado en el editor llega al HTML que ve Google, cómo se construye y publica la tienda, y cómo saber qué versión está en vivo
 fuentes: [repositorio, flutter-web]
-archivos: [.github/workflows/firebase-hosting-store.yml, scripts/sync_seo_index.sh, scripts/generate_product_seo_snapshots.dart, scripts/check_storefront_bundle_budget.sh, scripts/write_storefront_release_evidence.sh, supabase/functions/dispatch-storefront-publication/index.ts, lib/modules/website/services/storefront_publication_service.dart, supabase/migrations/20260728230000_add_storefront_publication_contract.sql]
+archivos: [.github/workflows/firebase-hosting-store.yml, .github/workflows/storefront-html-server.yml, services/storefront_html/deploy_cloud_run.sh, scripts/sync_seo_index.sh, scripts/generate_product_seo_snapshots.dart, scripts/check_storefront_bundle_budget.sh, scripts/write_storefront_release_evidence.sh, supabase/functions/dispatch-storefront-publication/index.ts, lib/modules/website/services/storefront_publication_service.dart, supabase/migrations/20260728230000_add_storefront_publication_contract.sql]
 tablas: [website_settings, website_pages, website_blocks, products]
-revisado: 2026-11-27
+revisado: 2026-12-12
 ---
 
 # Publicación y despliegue de la tienda
@@ -54,23 +54,30 @@ hora o plazo máximo `[Repo]`.
    las rutas que `firebase.json` reescribe al servidor HTML (`/productos/**`,
    `/producto/**`): ni las escribe ni pide su ficha técnica, y falla si queda un
    archivo ahí, porque Hosting lo serviría antes que la reescritura `[Repo]`.
-6. Verifica los activos, sella la revisión, escribe `release.json`, despliega el
-   target `store` y comprueba la evidencia en `vinabike.cl` y
-   `vinabike-store.web.app`.
+6. Verifica los activos, sella la revisión y escribe `release.json`. Publica
+   el servidor HTML de Cloud Run (`services/storefront_html/deploy_cloud_run.sh`)
+   si no sirve ya la fuente de este commit, despliega el target `store` y
+   comprueba la evidencia en `vinabike.cl` y `vinabike-store.web.app`. El
+   servidor va en este mismo trabajo, que corre de a una corrida por rama,
+   desde el 2026-12-12: antes se publicaba a mano antes del push, y por unas
+   horas fue un trabajo aparte que podía cambiarlo mientras otra corrida
+   subía la tienda `[Repo]`.
 7. `scripts/releases/check_storefront_html_routes.mjs` pide en los dos orígenes
    `/productos`, cada categoría, una muestra de fichas, dos enlaces UUID viejos
    y una categoría inexistente al servidor HTML, y compara su
    `x-storefront-source` con lo que compila este commit
-   (`services/storefront_html/tool/source_id.sh`). Cloud Run se publica aparte
-   (`services/storefront_html/deploy_cloud_run.sh`): si el núcleo compartido
-   cambió y el servidor no se republicó, la publicación falla aquí `[Repo]`.
+   (`services/storefront_html/tool/source_id.sh`). Si el paso 6 no pudo
+   publicar el servidor (la cuenta de GitHub sin sus permisos,
+   `docs/development/RELEASES.md`) y el núcleo o el servidor cambiaron, la
+   publicación falla aquí `[Repo]`.
    **También falla si Cloud Run va adelante:** el 2026-10-24 se empujó
    `a614c0f6` cuando el servidor ya corría commits locales posteriores sin
    empujar; el paso 6 alcanzó a publicar (`release.json` decía `a614c0f6`),
    el 7 falló en todas las rutas por huella distinta y `publication_finalize`
-   quedó sin correr. No rompe nada en vivo, pero el run queda rojo: se empuja
-   el mismo HEAD que se desplegó (commit → deploy → push, sin commits nuevos
-   entre medio) `[Repo]`.
+   quedó sin correr. No rompe nada en vivo, pero el run queda rojo. Con el
+   servidor publicado por el flujo ya no se despliega antes del push; a mano
+   (sólo si el paso 6 falló) va desde el commit empujado y sin otra
+   publicación de la tienda en curso `[Repo]`.
 
 ## ¿Qué está en vivo?
 
@@ -135,7 +142,9 @@ facturación en pesos, alerta en CLP 4.800):
 ## Trampas
 
 - **Cloud Run adelante de GitHub deja en rojo la corrida de la tienda
-  (2026-11-27).** `deploy_cloud_run.sh` publica desde un commit de la carpeta;
+  (2026-11-27; desde el 2026-12-12 sólo con un despliegue a mano, porque el
+  flujo publica el servidor desde el commit empujado).**
+  `deploy_cloud_run.sh` publica desde un commit de la carpeta;
   mientras ese commit no esté en el `main` de GitHub, la corrida diaria
   compila el anterior y su revisión de rutas
   (`check_storefront_html_routes.mjs`) falla, porque Cloud Run contesta con
@@ -201,7 +210,10 @@ facturación en pesos, alerta en CLP 4.800):
 
 - Workflow: `.github/workflows/firebase-hosting-store.yml` (y
   `scripts/releases/storefront_publication_workflow.mjs`,
-  `scripts/releases/check_storefront_html_routes.mjs`).
+  `scripts/releases/check_storefront_html_routes.mjs`). El servidor HTML lo
+  publica su trabajo `build_and_deploy` con
+  `services/storefront_html/deploy_cloud_run.sh`; a mano,
+  `.github/workflows/storefront-html-server.yml` (`force`).
 - Evidencia: `scripts/write_storefront_release_evidence.sh` → `release.json`.
 - Publicación desde el editor: `storefront_publication_service.dart`,
   `supabase/functions/dispatch-storefront-publication/`, migración sin aplicar.
