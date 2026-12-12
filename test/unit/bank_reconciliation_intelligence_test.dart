@@ -6,8 +6,9 @@ import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/ban
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart';
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_reconciliation_matcher.dart';
 
-// Cases come from the June–September 2026 Banco de Chile statements and the
-// production ERP records they reconcile against.
+// Cases follow the shapes of the June–September 2026 Banco de Chile
+// statements and the ERP records they reconcile against. Every name is
+// invented.
 void main() {
   const matcher = BankReconciliationMatcher();
   const advisor = BankReconciliationAdvisor();
@@ -19,23 +20,23 @@ void main() {
     test('legal name reordered, channel word inserted, accents dropped', () {
       expect(
         strength(
-            'Bravo Espinoza Internet Carolina Antonia', ['Carolina Bravo']),
+            'Reyes Fuentealba Internet Daniela Ignacia', ['Daniela Reyes']),
         BankIdentityStrength.strong,
       );
       expect(
-        strength('Vicente Diaz Internet', ['Vicente Díaz']),
+        strength('Tomas Nunez Internet', ['Tomás Núñez']),
         BankIdentityStrength.strong,
       );
     });
 
     test('a misspelled ERP name and a nickname still identify the person', () {
       expect(
-        strength('Guido Giovanni Nattero Internet Inostroza', ['Guido Natero']),
+        strength('Renzo Paolo Fabbrizi Internet Carcamo', ['Renzo Fabrizi']),
         BankIdentityStrength.strong,
       );
       expect(
-        strength(
-            'Inostroza Espinoza Internet Catalina Nicol', ['Cata Inostrosza']),
+        strength('Valdebenito Soto Internet Francisca Javiera',
+            ['Fran Valdebenitto']),
         BankIdentityStrength.strong,
       );
     });
@@ -62,11 +63,11 @@ void main() {
 
     test('placeholders identify nobody; two different people conflict', () {
       expect(
-        strength('Macarena Andrea Pizarro Escobar', ['Cliente Mostrador']),
+        strength('Josefa Andrea Lillo Paredes', ['Cliente Mostrador']),
         BankIdentityStrength.unknown,
       );
       expect(
-        strength('Patricio Ignacio Basau Internet', ['Maximo Gallardo']),
+        strength('Esteban Ignacio Urrutia Internet', ['Simón Lagos']),
         BankIdentityStrength.conflict,
       );
     });
@@ -75,20 +76,20 @@ void main() {
   group('direct movements', () {
     test('the bank name picks the right sale among equal amounts', () {
       final movements = [
-        _movement('felipe', _d(6, 24), BankMovementDirection.credit, 20000,
-            counterparty: 'Felipe Ignacio Aguirre Internet Acosta'),
+        _movement('gonzalo', _d(6, 24), BankMovementDirection.credit, 20000,
+            counterparty: 'Gonzalo Ignacio Pino Internet Saavedra'),
       ];
       final candidates = [
-        _sale('alonso', _d(6, 19), 20000, 'Alonso Ahumada'),
+        _sale('rodrigo', _d(6, 19), 20000, 'Rodrigo Espinosa'),
         _sale('mostrador', _d(6, 17), 20000, 'Cliente Mostrador'),
-        _sale('aguirre', _d(6, 24), 20000, 'Felipe Aguirre'),
+        _sale('pino', _d(6, 24), 20000, 'Gonzalo Pino'),
       ];
 
       final proposal = matcher
-          .match(movements: movements, candidates: candidates)['felipe']!
+          .match(movements: movements, candidates: candidates)['gonzalo']!
           .first;
 
-      expect(proposal.allocations.single.candidate.targetId, 'aguirre');
+      expect(proposal.allocations.single.candidate.targetId, 'pino');
       expect(proposal.isSelectedByDefault, isTrue);
       expect(proposal.reasons.join(' '), contains('Mismo titular'));
     });
@@ -96,11 +97,11 @@ void main() {
     test('a salary rounded up by the transfer is still decisive', () {
       final proposal = matcher.match(
         movements: [
-          _movement('vicente', _d(7, 23), BankMovementDirection.debit, 72000,
-              counterparty: 'Vicente Diaz Internet'),
+          _movement('tomas', _d(7, 23), BankMovementDirection.debit, 72000,
+              counterparty: 'Tomas Nunez Internet'),
         ],
-        candidates: [_salary('gto-169', _d(7, 23), 71750, 'Vicente Díaz')],
-      )['vicente']!.single;
+        candidates: [_salary('gto-169', _d(7, 23), 71750, 'Tomás Núñez')],
+      )['tomas']!.single;
 
       expect(proposal.isSelectedByDefault, isTrue);
       expect(proposal.allocatedBankAmountClp, 72000);
@@ -109,37 +110,37 @@ void main() {
     test('someone else paying is proposed, never preselected', () {
       final proposal = matcher.match(
         movements: [
-          _movement('basau', _d(6, 30), BankMovementDirection.credit, 76000,
-              counterparty: 'Patricio Ignacio Basau Internet'),
+          _movement('urrutia', _d(6, 30), BankMovementDirection.credit, 76000,
+              counterparty: 'Esteban Ignacio Urrutia Internet'),
         ],
-        candidates: [_sale('fv-789', _d(6, 27), 76000, 'Maximo Gallardo')],
-      )['basau']!.single;
+        candidates: [_sale('fv-789', _d(6, 27), 76000, 'Simón Lagos')],
+      )['urrutia']!.single;
 
       expect(proposal.isSelectedByDefault, isFalse);
       expect(proposal.reasons, contains('El banco muestra otro titular'));
     });
 
     test('a salary and its bonus are not lost to a look-alike card charge', () {
-      // Nómina paid Vicente's week and an assumed bonus from one transfer.
+      // Nómina paid Tomás's week and an assumed bonus from one transfer.
       // The bonus is close in amount to a Google charge; a party the bank
       // contradicts must not take it from the transfer that paid it.
       final proposals = matcher.match(
         movements: [
-          _movement('vicente', _d(9, 11), BankMovementDirection.debit, 122500,
-              counterparty: 'Vicente Diaz Internet'),
+          _movement('tomas', _d(9, 11), BankMovementDirection.debit, 122500,
+              counterparty: 'Tomas Nunez Internet'),
           _movement('google', _d(9, 15), BankMovementDirection.debit, 2740,
               description: 'Pago: Google *google On Renca'),
         ],
         candidates: [
-          _salary('salary', _d(9, 11), 120050, 'Vicente Díaz'),
-          _salary('bonus', _d(9, 11), 2450, 'Vicente Díaz'),
+          _salary('salary', _d(9, 11), 120050, 'Tomás Núñez'),
+          _salary('bonus', _d(9, 11), 2450, 'Tomás Núñez'),
         ],
       );
 
-      final vicente = proposals['vicente']!.first;
-      expect(vicente.isSelectedByDefault, isTrue);
+      final tomas = proposals['tomas']!.first;
+      expect(tomas.isSelectedByDefault, isTrue);
       expect(
-        vicente.allocations.map((item) => item.candidate.targetId).toSet(),
+        tomas.allocations.map((item) => item.candidate.targetId).toSet(),
         {'salary', 'bonus'},
       );
       expect(
@@ -155,16 +156,16 @@ void main() {
       ];
       final proposal = matcher.match(
         movements: [
-          _movement('fernando', _d(7, 10), BankMovementDirection.debit, 22000,
-              counterparty: 'Fernando Tapia Internet'),
+          _movement('rafael', _d(7, 10), BankMovementDirection.debit, 22000,
+              counterparty: 'Rafael Mena Internet'),
         ],
         candidates: [
-          _salary('gto-171', _d(7, 10), 10000, 'Fernando José Tapia Carrillo',
+          _salary('gto-171', _d(7, 10), 10000, 'Rafael José Mena Carrasco',
               evidence: evidence),
-          _salary('gto-150', _d(7, 10), 12000, 'Fernando José Tapia Carrillo',
+          _salary('gto-150', _d(7, 10), 12000, 'Rafael José Mena Carrasco',
               evidence: evidence),
         ],
-      )['fernando']!.single;
+      )['rafael']!.single;
 
       expect(proposal.isSelectedByDefault, isTrue);
       expect(
@@ -179,17 +180,17 @@ void main() {
       // must come from a salary that no nearer transfer explains better.
       final movements = [
         _movement('jun-30', _d(6, 30), BankMovementDirection.debit, 129500,
-            counterparty: 'Vicente Diaz Internet'),
+            counterparty: 'Tomas Nunez Internet'),
         _movement('jul-14', _d(7, 14), BankMovementDirection.debit, 135000,
-            counterparty: 'Vicente Diaz Internet'),
+            counterparty: 'Tomas Nunez Internet'),
       ];
       final candidates = [
-        _salary('gto-170', _d(7, 14), 5500, 'Vicente Díaz', evidence: [
+        _salary('gto-170', _d(7, 14), 5500, 'Tomás Núñez', evidence: [
           BankObservedRowEvidence(date: _d(7, 14), amountClp: 135000),
         ]),
-        _salary('gto-127', _d(6, 29), 129500, 'Vicente Díaz'),
-        _salary('gto-157', _d(8, 12), 129500, 'Vicente Díaz'),
-        _salary('gto-100', _d(5, 27), 130200, 'Vicente Díaz'),
+        _salary('gto-127', _d(6, 29), 129500, 'Tomás Núñez'),
+        _salary('gto-157', _d(8, 12), 129500, 'Tomás Núñez'),
+        _salary('gto-100', _d(5, 27), 130200, 'Tomás Núñez'),
       ];
 
       final result =
@@ -397,9 +398,9 @@ void main() {
     test('a transfer returned the same day cancels its pair', () {
       final suggestions = suggest([
         _movement('out', _d(6, 5), BankMovementDirection.debit, 28000,
-            counterparty: 'Vicente Diaz Internet'),
+            counterparty: 'Tomas Nunez Internet'),
         _movement('back', _d(6, 5), BankMovementDirection.credit, 28000,
-            counterparty: 'Vicente Diaz Frias Internet'),
+            counterparty: 'Tomas Nunez Lagos Internet'),
       ], BankReconciliationContext());
 
       expect(suggestions['out']!.kind, BankSuggestionKind.dismiss);
@@ -418,37 +419,37 @@ void main() {
           periodLabel: 'Semana 35',
           periodEnd: _d(8, 30),
           lineId: lineId,
-          employeeName: 'Braulio Muñoz',
-          names: const ['Braulio Muñoz'],
+          employeeName: 'Hernán Ibáñez',
+          names: const ['Hernán Ibáñez'],
           amountClp: 71400,
           paymentMethod: 'transfer',
           status: status,
           reconciliationVersion: 7,
           payableFrom: payableFrom,
-          employeeId: 'braulio-id',
+          employeeId: 'hernan-id',
         );
 
     test('what a worker was paid before never hides the salary he is owed', () {
-      // Vicente was once reimbursed for a part he bought; his salary still
+      // Tomás was once reimbursed for a part he bought; his salary still
       // arrives by transfer and must stay a salary, never a safe expense.
       const reimbursed = BankPriorDecision(
         action: BankReconciliationActionKind.createExpense,
         direction: BankMovementDirection.debit,
-        description: 'App-traspaso A: Braulio Munoz Internet',
-        counterparty: 'Braulio Munoz Internet',
+        description: 'App-traspaso A: Hernan Ibanez Internet',
+        counterparty: 'Hernan Ibanez Internet',
         accountId: 'misc',
         paymentMethodId: 'transfer-id',
         text: 'Reembolso repuesto comprado en taller local',
       );
       final worker = BankCounterpartyProfile(
         kind: BankCounterpartyKind.employee,
-        displayName: 'Braulio Muñoz',
-        names: const ['Braulio Muñoz'],
+        displayName: 'Hernán Ibáñez',
+        names: const ['Hernán Ibáñez'],
       );
       final salary = suggest(
           [
             _movement('salary', _d(8, 31), BankMovementDirection.debit, 71400,
-                counterparty: 'Braulio Munoz Internet'),
+                counterparty: 'Hernan Ibanez Internet'),
           ],
           BankReconciliationContext(
             payrollLines: [owedSalary()],
@@ -462,7 +463,7 @@ void main() {
       final other = suggest(
           [
             _movement('other', _d(8, 14), BankMovementDirection.debit, 5000,
-                counterparty: 'Braulio Munoz Internet'),
+                counterparty: 'Hernan Ibanez Internet'),
           ],
           BankReconciliationContext(
             parties: [worker],
@@ -475,9 +476,9 @@ void main() {
 
     test('a salary Nómina still owes is paid here, through Nómina', () {
       final suggestion = suggest([
-        _movement('braulio', _d(8, 31), BankMovementDirection.debit, 71400,
-            counterparty: 'Braulio Munoz Internet'),
-      ], BankReconciliationContext(payrollLines: [owedSalary()]))['braulio']!;
+        _movement('hernan', _d(8, 31), BankMovementDirection.debit, 71400,
+            counterparty: 'Hernan Ibanez Internet'),
+      ], BankReconciliationContext(payrollLines: [owedSalary()]))['hernan']!;
 
       expect(suggestion.kind, BankSuggestionKind.payroll);
       expect(suggestion.confidence, BankReconciliationConfidence.high);
@@ -497,12 +498,12 @@ void main() {
     test('without a transfer method the salary is only pointed to Nómina', () {
       final suggestion = advisor.suggest(
         movements: [
-          _movement('braulio', _d(8, 31), BankMovementDirection.debit, 71400,
-              counterparty: 'Braulio Munoz Internet'),
+          _movement('hernan', _d(8, 31), BankMovementDirection.debit, 71400,
+              counterparty: 'Hernan Ibanez Internet'),
         ],
         proposals: const {},
         context: BankReconciliationContext(payrollLines: [owedSalary()]),
-      )['braulio']!;
+      )['hernan']!;
 
       expect(suggestion.kind, BankSuggestionKind.payroll);
       expect(suggestion.resolution, isNull);
@@ -512,9 +513,9 @@ void main() {
     test('one owed salary is paid by one transfer only', () {
       final suggestions = suggest([
         _movement('first', _d(8, 31), BankMovementDirection.debit, 71400,
-            counterparty: 'Braulio Munoz Internet'),
+            counterparty: 'Hernan Ibanez Internet'),
         _movement('second', _d(9, 1), BankMovementDirection.debit, 71400,
-            counterparty: 'Braulio Munoz Internet'),
+            counterparty: 'Hernan Ibanez Internet'),
       ], BankReconciliationContext(payrollLines: [owedSalary()]));
 
       expect(
@@ -533,12 +534,12 @@ void main() {
       // Monday/Tuesday transfer pays it; a Friday one is an advance.
       BankReconciliationSuggestion on(BankCivilDate date) => suggest(
               [
-                _movement('braulio', date, BankMovementDirection.debit, 71400,
-                    counterparty: 'Braulio Munoz Internet'),
+                _movement('hernan', date, BankMovementDirection.debit, 71400,
+                    counterparty: 'Hernan Ibanez Internet'),
               ],
               BankReconciliationContext(payrollLines: [
                 owedSalary(payableFrom: _d(8, 29)),
-              ]))['braulio']!;
+              ]))['hernan']!;
 
       for (final date in [_d(8, 29), _d(8, 31), _d(9, 1), _d(9, 29)]) {
         expect(
@@ -554,7 +555,7 @@ void main() {
     });
 
     group('advances', () {
-      // Braulio, week 34: $40.600 owed, $30.000 in cash during the week,
+      // Hernán, week 34: $40.600 owed, $30.000 in cash during the week,
       // $10.600 by transfer on the next Thursday.
       BankPayrollExpectation week34() => BankPayrollExpectation(
             voucherId: 'v36',
@@ -563,15 +564,15 @@ void main() {
             periodEnd: _d(8, 23),
             payableFrom: _d(8, 22),
             lineId: 'line-34',
-            employeeId: 'braulio-id',
-            employeeName: 'Braulio Muñoz',
-            names: const ['Braulio Muñoz'],
+            employeeId: 'hernan-id',
+            employeeName: 'Hernán Ibáñez',
+            names: const ['Hernán Ibáñez'],
             amountClp: 40600,
             paymentMethod: 'transfer',
           );
       BankOpenAdvance cash(BankCivilDate paidOn) => BankOpenAdvance(
             advanceId: 'advance-1',
-            employeeId: 'braulio-id',
+            employeeId: 'hernan-id',
             availableClp: 30000,
             paidOn: paidOn,
             paymentMethodCode: 'cash',
@@ -582,13 +583,13 @@ void main() {
           suggest(
               [
                 _movement(
-                    'braulio', _d(8, 27), BankMovementDirection.debit, 10600,
-                    counterparty: 'Braulio Munoz Internet'),
+                    'hernan', _d(8, 27), BankMovementDirection.debit, 10600,
+                    counterparty: 'Hernan Ibanez Internet'),
               ],
               BankReconciliationContext(
                 payrollLines: [week34()],
                 openAdvances: advances,
-              ))['braulio']!;
+              ))['hernan']!;
 
       test('a registered advance is discounted and the transfer pays the rest',
           () {
@@ -626,12 +627,12 @@ void main() {
     test('a confirmed week is paid without confirming it again', () {
       final payroll = suggest(
               [
-            _movement('braulio', _d(8, 31), BankMovementDirection.debit, 71400,
-                counterparty: 'Braulio Munoz Internet'),
+            _movement('hernan', _d(8, 31), BankMovementDirection.debit, 71400,
+                counterparty: 'Hernan Ibanez Internet'),
           ],
               BankReconciliationContext(payrollLines: [
                 owedSalary(status: 'confirmed'),
-              ]))['braulio']!
+              ]))['hernan']!
           .resolution!
           .payroll!;
 
@@ -642,13 +643,13 @@ void main() {
       final suggestion = suggest(
           [
             _movement('rent', _d(9, 16), BankMovementDirection.debit, 499467,
-                counterparty: 'Darinka Lagomarsino Internet'),
+                counterparty: 'Javiera Montecinos Internet'),
           ],
           BankReconciliationContext(parties: [
             BankCounterpartyProfile(
               kind: BankCounterpartyKind.payee,
-              displayName: 'Darinka Lagomarsino',
-              names: const ['Darinka Lagomarsino'],
+              displayName: 'Javiera Montecinos',
+              names: const ['Javiera Montecinos'],
               usual: const [
                 BankUsualBooking(
                   accountId: 'rent',
@@ -665,7 +666,7 @@ void main() {
           BankReconciliationActionKind.createExpense);
       expect(suggestion.resolution!.accountId, 'rent');
       expect(suggestion.resolution!.paymentMethodId, 'transfer-id');
-      expect(suggestion.resolution!.counterparty, 'Darinka Lagomarsino');
+      expect(suggestion.resolution!.counterparty, 'Javiera Montecinos');
     });
 
     test('a card charge is classified by its merchant', () {
@@ -767,17 +768,17 @@ void main() {
       final suggestion = suggest(
           [
             _movement('mother', _d(9, 20), BankMovementDirection.debit, 98000,
-                counterparty: 'Maria Angelica Internet Sandoval'),
+                counterparty: 'Maria Ines Internet Contreras'),
           ],
           BankReconciliationContext(decisions: const [
             BankPriorDecision(
               action: BankReconciliationActionKind.createExpense,
               direction: BankMovementDirection.debit,
-              description: 'App-traspaso A: Maria Angelica Internet Sandoval',
-              counterparty: 'Maria Angelica Internet Sandoval',
+              description: 'App-traspaso A: Maria Ines Internet Contreras',
+              counterparty: 'Maria Ines Internet Contreras',
               accountId: 'misc',
               paymentMethodId: 'transfer-id',
-              supplierName: 'Maria Angélica Sandoval',
+              supplierName: 'María Inés Contreras',
               text: 'Devolución de préstamo',
             ),
           ]))['mother']!;
@@ -797,18 +798,18 @@ void main() {
             amountClp: 7000,
             occurredOn: _d(7, 7),
             label: 'Venta FV-00836',
-            counterparty: 'Carlos Sanchez',
-            counterpartyNames: const ['Carlos Sanchez'],
+            counterparty: 'Hugo Tobar',
+            counterpartyNames: const ['Hugo Tobar'],
             paymentMethodCode: method,
           );
-      final carlos = _movement(
-          'carlos', _d(7, 7), BankMovementDirection.credit, 18000,
-          counterparty: 'Carlos Aurelio Sanchez Sanchez');
+      final hugo = _movement(
+          'hugo', _d(7, 7), BankMovementDirection.credit, 18000,
+          counterparty: 'Hugo Aurelio Tobar Tobar');
 
       final linked = suggest(
-        [carlos],
+        [hugo],
         BankReconciliationContext(candidates: [sale('transfer')]),
-      )['carlos']!;
+      )['hugo']!;
       expect(linked.confidence, BankReconciliationConfidence.medium);
       expect(linked.title, r'Venta FV-00836 y $11.000 sin registrar');
       expect(
@@ -822,7 +823,7 @@ void main() {
           BankReconciliationActionKind.associateExisting);
       expect(linked.resolution!.accountId, 'sales');
       expect(linked.resolution!.description,
-          startsWith('Venta no registrada · Carlos Aurelio Sanchez'));
+          startsWith('Venta no registrada · Hugo Aurelio Tobar'));
       final proposal = linked.proposal!;
       expect(proposal.allocations.single.candidate.targetId, 'fv-836-transfer');
       expect(
@@ -830,7 +831,7 @@ void main() {
       expect(linked.proposalId,
           BankReconciliationRowDraft.proposalIdentity(proposal));
       final accepted = BankReconciliationRowDraft(
-        movement: carlos,
+        movement: hugo,
         proposals: <BankReconciliationProposal>[proposal],
         selectedProposalId: linked.proposalId,
         resolution: linked.resolution,
@@ -841,16 +842,16 @@ void main() {
       // A sale paid in cash explains nothing about a transfer: the money is
       // offered as a sale nobody registered, never as a safe suggestion.
       final none = suggest(
-        [carlos],
+        [hugo],
         BankReconciliationContext(candidates: [sale('cash')]),
-      )['carlos']!;
+      )['hugo']!;
       expect(none.reasons, hasLength(1));
       expect(none.confidence, BankReconciliationConfidence.low);
       expect(none.resolution!.action,
           BankReconciliationActionKind.classifyAccount);
       expect(none.resolution!.accountId, 'sales');
       expect(none.resolution!.description,
-          startsWith('Venta no registrada · Carlos Aurelio Sanchez'));
+          startsWith('Venta no registrada · Hugo Aurelio Tobar'));
     });
 
     test('a transfer split before is proposed with its parts, never as safe',
@@ -860,14 +861,14 @@ void main() {
       final suggestion = suggest(
           [
             _movement('mother', _d(6, 30), BankMovementDirection.debit, 151294,
-                counterparty: 'Maria Angelica Internet Sandoval'),
+                counterparty: 'Maria Ines Internet Contreras'),
           ],
           BankReconciliationContext(decisions: const [
             BankPriorDecision(
               action: BankReconciliationActionKind.split,
               direction: BankMovementDirection.debit,
-              description: 'App-traspaso A: Maria Angelica Internet Sandoval',
-              counterparty: 'Maria Angelica Internet Sandoval',
+              description: 'App-traspaso A: Maria Ines Internet Contreras',
+              counterparty: 'Maria Ines Internet Contreras',
               paymentMethodId: 'transfer-id',
               parts: [
                 BankPriorSplitPart(
@@ -919,7 +920,7 @@ void main() {
           'label': 'Gasto GTO-00157',
           'counterparty': 'Proveedor',
           'counterparty_kind': 'employee',
-          'counterparty_names': ['Vicente Diaz Frias', 'Vicente Díaz'],
+          'counterparty_names': ['Tomas Nunez Lagos', 'Tomás Núñez'],
           'bank_evidence': [
             {'date': '2026-07-14', 'amount': 135000.0},
           ],
@@ -932,7 +933,7 @@ void main() {
           'period_label': 'Semana 35',
           'period_end': '2026-08-30',
           'line_id': 'line',
-          'employee_name': 'Braulio Muñoz',
+          'employee_name': 'Hernán Ibáñez',
           'amount': 71400.0,
           'payment_method': 'transfer',
         },
@@ -941,7 +942,7 @@ void main() {
 
     final candidate = context.candidates.single;
     expect(candidate.counterpartyKind, BankCounterpartyKind.employee);
-    expect(candidate.identityNames, contains('Vicente Díaz'));
+    expect(candidate.identityNames, contains('Tomás Núñez'));
     expect(candidate.bankEvidence.single.amountClp, 135000);
     expect(context.payrollLines.single.amountClp, 71400);
   });

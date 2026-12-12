@@ -156,9 +156,9 @@ void main() {
       model: '1',
     );
     final customers = {
-      'customer-a': _customer('customer-a', 'Roldan Molina'),
-      'customer-b': _customer('customer-b', 'Andrés Kroll'),
-      'customer-c': _customer('customer-c', 'José Labra'),
+      'customer-a': _customer('customer-a', 'Ramiro Medina'),
+      'customer-b': _customer('customer-b', 'Andrés Zamorano'),
+      'customer-c': _customer('customer-c', 'José Ortúzar'),
       'customer-test': _customer('customer-test', 'Test'),
     };
 
@@ -244,9 +244,9 @@ void main() {
     });
 
     test('the search finds a bike by its owner and a word of the model', () {
-      expect(
-          bikeDirectorySearchScore(rows['b']!, 'kroll marlin'), greaterThan(0));
-      expect(bikeDirectorySearchScore(rows['b']!, 'molina'), 0);
+      expect(bikeDirectorySearchScore(rows['b']!, 'zamorano marlin'),
+          greaterThan(0));
+      expect(bikeDirectorySearchScore(rows['b']!, 'medina'), 0);
     });
 
     test('wheel sizes read as the workshop says them', () {
@@ -444,7 +444,7 @@ void main() {
         itemsByJobId: const {},
         systemOf: systemOf,
         bike: _bike('t'),
-        ownerName: 'Andrés Kroll',
+        ownerName: 'Andrés Zamorano',
       );
       expect(ofRealOwner.map((visit) => visit.job.id), ['5'],
           reason: 'a marked job is a test whoever owns the bike');
