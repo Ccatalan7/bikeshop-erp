@@ -165,17 +165,44 @@ que lo anota en `.tmp/reports/cloud-session.json` para `show`, `progress` y
   `db dump`). `deploy_migration.sh` sella con un `insert` en
   `supabase_migrations.schema_migrations` en vez de la CLI. Desde el Mac ese
   camino se prueba con `VINABIKE_DB_TRANSPORT=management-api`.
+- **Qué puede hacer la máquina hoy:** `bash scripts/cloud/check_capabilities.sh`
+  (`--flutter` instala Flutter y saca una captura de prueba) deja una línea
+  por capacidad. La tarea «Diagnóstico de la nube (Viñabike)» de
+  claude.ai/code/routines lo corre a pedido. Medido el 2026-12-12: base,
+  GitHub con la cuenta del dueño, Flutter 3.38.5, la captura, Chrome for
+  Testing 158 y DejaVu Sans Mono, OK; el proxy reemplaza la llave que trae
+  un pedido a `api.supabase.com` (HTTP 201 con una de mentira).
+- **Registros de Supabase:** `bash scripts/db/hosted_logs.sh …` funciona igual
+  que en el Mac; allá no lee llave y la pone el proxy. Pide el permiso
+  «Logs» en la llave del entorno.
+- **Funciones de Supabase:** `bash scripts/cloud/supabase.sh` instala el CLI
+  (la misma versión que el Mac, con su suma) y después se publica como en el
+  Mac: `scripts/supabase_cli.sh functions deploy <nombre> --project-ref
+  xzdvtzdqjeyqxnkqprtf`. En la nube el envoltorio le da al CLI una llave de
+  mentira con su formato (el proxy la reemplaza) y agrega `--use-api`,
+  porque allá no hay Docker para empaquetar. Pide el permiso «Edge
+  Functions» en lectura y escritura.
 - **Flutter** no viene instalado: `bash scripts/cloud/flutter.sh` baja el de
-  `.fvmrc` y lo deja en `.fvm/flutter_sdk` (unos minutos la primera vez). No
-  hay macOS ni simulador: la pantalla se prueba con pruebas de widget y, si
-  hay que verla, con la vista web (`scripts/dev/web_preview.sh`; Chrome viene
-  instalado).
+  `.fvmrc` y lo deja en `.fvm/flutter_sdk` (con la captura de prueba, 3 min
+  la primera vez). No hay macOS ni simulador: una pantalla se mira con
+  `bash scripts/dev/capture_widget.sh` (el widget real con las letras de la
+  app, `docs/development/AGENT_VISUAL_WORKFLOW.md`) o con la vista web
+  (`scripts/dev/web_preview.sh`).
+- **GitHub sólo por REST:** `gh` funciona con la cuenta del dueño (el proxy
+  pone la llave; `gh auth status` igual dice que la de `GH_TOKEN` es
+  inválida), pero GitHub no deja usar GraphQL desde una sesión de Claude
+  Code. `gh release download` lo usa por dentro: los scripts de publicación
+  leen los releases por `gh api` (2026-12-12). Un comando nuevo de `gh` se
+  prueba antes con `GH_DEBUG=api` para ver que no pida `/graphql`.
 - **Publicar:** commit sólo de los archivos del arreglo y `git push origin
-  HEAD:main`. La sesión parte en una rama `claude/…`, pero el repositorio
-  trabaja directo en main; el proxy de GitHub empuja con la cuenta del dueño.
-  La web del ERP se publica sola con el push. Los comandos de la app de Mac y
-  Android (`RELEASES.md`) usan `gh` por REST, que el proxy deja pasar, pero
-  todavía no se publicó una versión desde la nube: si un paso falla por la
+  HEAD:main`. La sesión parte sin rama (o en una `claude/…`), pero el
+  repositorio trabaja directo en main; el proxy de GitHub empuja con la
+  cuenta del dueño. La web del ERP y el servidor HTML de la tienda se
+  publican solos con el push. Para Mac y Android: `git fetch origin main`,
+  `git switch main` (sin `-C`: el hook lo niega) y después lo de
+  `RELEASES.md` (la suite entera, `prepare_erp_update.sh`, la calificación y
+  los dos publicadores). La preparación ya se leyó bien desde la nube; una
+  versión entera todavía no se publicó desde allá: si un paso falla por la
   máquina, el arreglo queda en main y el reporte se cierra `needs_owner`
   diciendo qué falta publicar.
 - **Si la sesión se corta sin `finish`** no hay vigilante que suelte el

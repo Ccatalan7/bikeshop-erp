@@ -90,13 +90,29 @@ if command -v gh >/dev/null 2>&1; then
 else
   line "gh: leer Actions" NO "gh no está instalado"
 fi
+# Preparar una versión exige estar en main, y la sesión de la nube parte sin
+# rama: se prueba en un worktree aparte de main, sin tocar el checkout.
 limit="$(command -v timeout || command -v gtimeout || true)"
-if out="$(cd "$root" && ${limit:+$limit 120} node scripts/releases/release_version.mjs --prepare --macos 2>&1)" &&
+prep_dir="$root"
+worktree=""
+if [[ "$(git -C "$root" branch --show-current)" != main ]]; then
+  git -C "$root" fetch -q origin main 2>/dev/null || true
+  git -C "$root" show-ref --verify --quiet refs/heads/main ||
+    git -C "$root" branch -q main origin/main 2>/dev/null || true
+  worktree="$(mktemp -d "${TMPDIR:-/tmp}/capabilities-main.XXXXXX")/main"
+  if git -C "$root" worktree add -q "$worktree" main 2>/dev/null; then
+    prep_dir="$worktree"
+  else
+    worktree=""
+  fi
+fi
+if out="$(cd "$prep_dir" && ${limit:+$limit 120} node scripts/releases/release_version.mjs --prepare --macos 2>&1)" &&
   grep -q 'notes_base' <<<"$out"; then
-  line "Versión: preparar (lectura)" OK "$(grep -o '"notes_base":"[0-9a-f]\{8\}' <<<"$out" | head -1)"
+  line "Versión: preparar (lectura)" OK "$(grep -o '"notes_base":"[0-9a-f]\{8\}' <<<"$out" | head -1) en main"
 else
   line "Versión: preparar (lectura)" NO "$(tail -1 <<<"$out" | cut -c1-120)"
 fi
+[[ -z "$worktree" ]] || git -C "$root" worktree remove --force "$worktree" >/dev/null 2>&1 || true
 
 # El CLI de Supabase en la nube: se baja de GitHub y habla con la API por
 # el proxy (scripts/cloud/supabase.sh, scripts/supabase_cli.sh).
