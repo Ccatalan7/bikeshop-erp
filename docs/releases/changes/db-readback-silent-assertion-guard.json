@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "db-readback-silent-assertion-guard",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/lib.sh",
+      "sha256": "669459b798599e743d314d1ca03870f9fa069dc2d4a142b0df154ad2fa107330"
+    },
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "ba4955c25079881d7e421783f8514bed0491a4b5a5d02654ba3cb16733ee3919"
+    }
+  ]
+}

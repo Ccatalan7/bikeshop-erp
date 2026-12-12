@@ -27,6 +27,14 @@
       "sha256": "efaa1f2c22f04031e89fae3ab5152945ad737e3ad4acc8d9ca22e179b7854fec"
     },
     {
+      "path": "lib/modules/inventory/services/product_set_conversion_service.dart",
+      "sha256": "9b5067403c4b7f16bc81977cbd24f6f47826ce0cf46e3720decd788c90829a19"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_set_conversion.dart",
+      "sha256": "7fc96fba3876121f3de5bd1c3e949225e1dce4955a75d466e1da50caa6f6734b"
+    },
+    {
       "path": "lib/modules/inventory/pages/product_form_page.dart",
       "sha256": "146d04141afec22489707c1c55692d696ebdecdc71cf5d9b076fb4b78e7e6cde"
     },
@@ -39,8 +47,24 @@
       "sha256": "a4783e0152120e7a9d2fb2b59223040f87fa0ab94ec583a6f5a2ce37389886de"
     },
     {
-      "path": "supabase/migrations/20261212200000_convert_product_to_set.sql",
-      "sha256": "c0a10ff47a15cf88008184c5c141cb1fbd788b774694883e85feba51c15ef62c"
+      "path": "lib/modules/inventory/models/product_cost_card.dart",
+      "sha256": "82fb7266d84f6cc102d8e25f6d39d218bb10a4f61c1ed22eb4b56a8d32361446"
+    },
+    {
+      "path": "lib/modules/inventory/models/stock_movement.dart",
+      "sha256": "e01e5a03f9a4436e4e24c7678ff218fdd599f8014a1d07ca304a0bf02738d3a1"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/set_configuration_widget.dart",
+      "sha256": "4ae426757771f9f11c01d14697be5640a797042d51f49e9e667919bb9b5f279e"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "04d8d35ab8f7736d30f040e1062d00d2d10d41491f557a2fbd66e77b1f36a075"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "881a347351fad8af3df7bd3765e11e0ebb34fda2ccb8803f8f67fdff62370b4c"
     }
   ]
 }
