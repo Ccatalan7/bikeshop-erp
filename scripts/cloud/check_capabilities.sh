@@ -92,8 +92,8 @@ else
 fi
 limit="$(command -v timeout || command -v gtimeout || true)"
 if out="$(cd "$root" && ${limit:+$limit 120} node scripts/releases/release_version.mjs --prepare --macos 2>&1)" &&
-  grep -qi 'notes base' <<<"$out"; then
-  line "Versión: preparar (lectura)" OK "$(grep -i 'notes base' <<<"$out" | head -1 | cut -c1-60)"
+  grep -q 'notes_base' <<<"$out"; then
+  line "Versión: preparar (lectura)" OK "$(grep -o '"notes_base":"[0-9a-f]\{8\}' <<<"$out" | head -1)"
 else
   line "Versión: preparar (lectura)" NO "$(tail -1 <<<"$out" | cut -c1-120)"
 fi

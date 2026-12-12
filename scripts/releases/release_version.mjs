@@ -66,7 +66,12 @@ async function desktopPublication(repoDir, desktop) {
     if (!release) throw new Error("No verified Windows publication is available.");
     tag = release.tag_name;
   }
-  const text = command(repoDir, "gh", ["release", "download", tag, "--repo", REPO, "--pattern", manifestName, "--output", "-"]);
+  // REST only: `gh release download` also asks GitHub's GraphQL API, which
+  // a cloud session of Claude Code cannot reach (2026-12-12).
+  const release = JSON.parse(command(repoDir, "gh", ["api", `repos/${REPO}/releases/tags/${tag}`]));
+  const asset = (release.assets ?? []).find((candidate) => candidate.name === manifestName);
+  if (!asset) throw new Error(`Release ${tag} has no ${manifestName}.`);
+  const text = command(repoDir, "gh", ["api", "-H", "Accept: application/octet-stream", `repos/${REPO}/releases/assets/${asset.id}`]);
   const manifest = JSON.parse(text);
   if (desktop === "windows" && (manifest.tag_name !== tag || manifest.publish_requested !== true)) throw new Error("The Windows manifest does not identify a published release.");
   return desktopPublicationFromManifest(manifest, desktop);

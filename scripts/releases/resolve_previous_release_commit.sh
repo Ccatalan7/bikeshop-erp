@@ -41,11 +41,13 @@ while IFS=$'\t' read -r release_tag release_target; do
 
   candidate_manifest="${candidate_root}/${MANIFEST_NAME}"
   rm -f -- "$candidate_manifest"
-  if ! gh release download "$release_tag" \
-    --repo "$REPOSITORY" \
-    --pattern "$MANIFEST_NAME" \
-    --dir "$candidate_root" \
-    --clobber >/dev/null 2>&1; then
+  # REST only: `gh release download` also asks GitHub's GraphQL API, which
+  # a cloud session of Claude Code cannot reach (2026-12-12).
+  asset_id="$(gh api "repos/${REPOSITORY}/releases/tags/${release_tag}" \
+    --jq ".assets[] | select(.name == \"${MANIFEST_NAME}\") | .id" 2>/dev/null | head -1 || true)"
+  [[ "$asset_id" =~ ^[0-9]+$ ]] || continue
+  if ! gh api -H 'Accept: application/octet-stream' \
+    "repos/${REPOSITORY}/releases/assets/${asset_id}" >"$candidate_manifest" 2>/dev/null; then
     continue
   fi
 

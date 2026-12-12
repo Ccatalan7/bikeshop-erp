@@ -16,7 +16,7 @@
   "evidence": [
     {
       "path": "scripts/cloud/check_capabilities.sh",
-      "sha256": "c5d1dd239d8de9f5aacbeeaa41119114c06eb7dc3cb710faa6a28ada5d717b2c"
+      "sha256": "cecf7dfaab5fe70508c47a916251dffff80eb0231de4bbea510cb507ca392b6e"
     },
     {
       "path": "scripts/dev/capture_widget.sh",
@@ -40,11 +40,19 @@
     },
     {
       "path": "scripts/cloud/supabase.sh",
-      "sha256": "6b06bf345a92ade72859343329fcda7c9bc40964c1f53efcab965047ee377c90"
+      "sha256": "6347cd164b33028f71c17b3fc7a0c32261d2348ef1da854856cd53e2f06c28de"
     },
     {
       "path": "scripts/supabase_cli.sh",
       "sha256": "204b658e7ee67a729d4565b28165d23fbf1b88862d69f851c835103dc6246942"
+    },
+    {
+      "path": "scripts/releases/release_version.mjs",
+      "sha256": "48bb7cfef1fc4e9833145ccba87e6ee11fe66b4b14a6d8b6887ab4882da1a2eb"
+    },
+    {
+      "path": "scripts/releases/resolve_previous_release_commit.sh",
+      "sha256": "9914fd525bc69cb09021b509a796632a16b11b695ae22c6a338e4b2a13499867"
     }
   ]
 }

@@ -27,11 +27,11 @@ if [[ -x "$bin" ]] && [[ "$("$bin" --version 2>/dev/null)" == "$version" ]]; the
 fi
 
 base="https://github.com/supabase/cli/releases/download/v${version}"
-archive="supabase_linux_${arch}.tar.gz"
+archive="supabase_${version}_linux_${arch}.tar.gz"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 3 "$base/$archive" -o "$work/$archive"
-curl -fsSL --retry 3 "$base/supabase_${version}_checksums.txt" -o "$work/checksums.txt"
+curl -fsSL --retry 3 "$base/checksums.txt" -o "$work/checksums.txt"
 expected="$(awk -v file="$archive" '$2 == file { print $1 }' "$work/checksums.txt")"
 actual="$(sha256sum "$work/$archive" | awk '{ print $1 }')"
 [[ -n "$expected" && "$expected" == "$actual" ]] || {
