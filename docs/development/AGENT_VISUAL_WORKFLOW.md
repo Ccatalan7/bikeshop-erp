@@ -308,7 +308,16 @@ la app: `test/widget/customer_quote_detail_dialog_test.dart` (`QUOTE_SHOTS`) y
   un cuadrado.
 - Se genera **un archivo por corrida**. Dos archivos juntos con
   `--update-goldens` fallan con `MissingPluginException` de `app_links` (por
-  `Supabase.initialize`), y en HEAD pasa lo mismo.
+  `Supabase.initialize`), y en HEAD pasa lo mismo. Un widget que no inicia
+  Supabase sí saca varios en una corrida: la revisión de factura salió en
+  cuatro (escritorio y teléfono, claro y oscuro) el 2026-12-12.
+- Las cifras de `VbMoneyText` salen como **barras negras**: usan IBM Plex
+  Mono por `google_fonts`, que en la prueba no baja nada de internet y marca
+  «google_fonts was unable to load font IBMPlexMono-…» aunque escribe el PNG.
+  Se registra antes una mono local con el nombre de familia que busca
+  `google_fonts`, `IBMPlexMono_<peso>` (`regular`, `500`, `700`…), por
+  ejemplo `/System/Library/Fonts/SFNSMono.ttf`; la prueba sigue marcando el
+  error y la captura sale con las cifras (2026-12-12).
 - No es la app real, y se dice así en el reporte. La captura real se saca
   cuando exista el primer dato.
 
