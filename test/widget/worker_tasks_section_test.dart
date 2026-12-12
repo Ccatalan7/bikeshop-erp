@@ -42,7 +42,7 @@ class _FakeWorkerTasksService implements WorkerTasksService {
                         'id': 'note-new',
                         'body': payload['note'],
                         'created_at': '2026-09-27T13:05:00Z',
-                        'author_name': 'Braulio Muñoz',
+                        'author_name': 'Hernan Ibáñez',
                         'mine': true,
                       },
                       'note_count': ((item['note_count'] as int?) ?? 0) + 1,
@@ -59,7 +59,7 @@ class _FakeWorkerTasksService implements WorkerTasksService {
                               ? '2026-09-26T18:10:00Z'
                               : null,
                           'done_by_name':
-                              payload['done'] == true ? 'Braulio Muñoz' : null,
+                              payload['done'] == true ? 'Hernan Ibáñez' : null,
                         }
                       : item,
               ]
@@ -216,7 +216,7 @@ WorkerTaskView _acceptedWithServices(
           'item_name': 'Cambio de cadena',
           'item_type': 'service',
           'done_at': '2026-09-26T15:10:00Z',
-          'done_by_name': 'Braulio Muñoz',
+          'done_by_name': 'Hernan Ibáñez',
           if (cadenaNote != null) ...{'note': cadenaNote, 'note_count': 1},
         },
         {
@@ -227,7 +227,7 @@ WorkerTaskView _acceptedWithServices(
       ],
       handoffNote: note,
       handoffNoteAt: note == null ? null : DateTime.utc(2026, 9, 26, 21, 40),
-      handoffNoteByName: note == null ? null : 'Braulio Muñoz',
+      handoffNoteByName: note == null ? null : 'Hernan Ibáñez',
     );
 
 Future<void> _pumpSection(
@@ -256,7 +256,7 @@ void main() {
     await _pumpSection(tester, fake);
 
     expect(find.text('1 de 2 servicios hechos'), findsOneWidget);
-    expect(find.textContaining('Hecho · Braulio Muñoz'), findsOneWidget);
+    expect(find.textContaining('Hecho · Hernan Ibáñez'), findsOneWidget);
 
     await tester
         .tap(find.byKey(const ValueKey('worker-task-service-item-frenos')));
@@ -324,7 +324,7 @@ void main() {
       ServiceTimelineEntry(
         occurredAt: DateTime(2026, 9, 27, 10, 5),
         kind: ServiceTimelineKind.noteContinued,
-        actorName: 'Braulio Muñoz',
+        actorName: 'Hernan Ibáñez',
         fromPortal: true,
         note: 'Ojo: el cassette está gastado',
         isCurrent: true,
@@ -343,7 +343,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fake.timelineRequests, ['item-cadena']);
-    expect(find.text('Braulio Muñoz continuó la nota'), findsOneWidget);
+    expect(find.text('Hernan Ibáñez continuó la nota'), findsOneWidget);
     expect(find.text('27/09/2026 10:05 · desde su portal'), findsOneWidget);
     expect(find.text('Vigente'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -360,7 +360,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('worker-task-handoff-note')),
-            matching: find.textContaining('Braulio Muñoz ·')),
+            matching: find.textContaining('Hernan Ibáñez ·')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('worker-task-handoff-add')), findsNothing);
 

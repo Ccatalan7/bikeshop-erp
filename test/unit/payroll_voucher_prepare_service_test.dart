@@ -114,8 +114,8 @@ void main() {
         ..employeeRows.add(
           <String, dynamic>{
             'id': 'employee-overtime',
-            'first_name': 'Lucas',
-            'last_name': 'Pacheco',
+            'first_name': 'Mateo',
+            'last_name': 'Rivas',
             'hourly_rate': 3500,
             'preferred_payment_method': 'transfer',
             'preferred_payment_method_id': 'method-transfer',
@@ -125,7 +125,7 @@ void main() {
         ..attendanceRows.add(
           <String, dynamic>{
             'employee_id': 'employee-overtime',
-            'employee_name': 'Lucas Pacheco',
+            'employee_name': 'Mateo Rivas',
             'total_hours': 8,
             'overtime_hours': 2,
             'total_days': 1,

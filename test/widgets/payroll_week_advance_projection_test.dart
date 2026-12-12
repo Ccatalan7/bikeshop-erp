@@ -8,7 +8,7 @@ import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 /// El caso del dueño, 2026-11-08: registró un anticipo de $20.000 para
-/// Braulio el viernes de la S45, una hora después de crear el borrador, y la
+/// Hernan el viernes de la S45, una hora después de crear el borrador, y la
 /// semana lo ignoraba: `ANTICIPOS —`, `A PAGAR $77.700`, pie con
 /// `anticipos $0` y `$265.900` por pagar. Pagar esa cifra desde el banco le
 /// pagaba el anticipo dos veces.
@@ -53,24 +53,24 @@ void main() {
     updatedAt: DateTime(2026, 11, 8, 23, 53),
     reconciliationVersion: 7,
     lines: [
-      line('braulio', 'Braulio Muñoz',
+      line('hernan', 'Hernan Ibáñez',
           hours: 22.2, total: 77700, methodId: 'method-transfer'),
-      line('rodrigo', 'Rodrigo Guillermo Nieto',
+      line('bruno', 'Bruno Octavio Barra',
           hours: 14.5, total: 58000, methodId: 'method-cash'),
-      line('vicente', 'Vicente Díaz',
+      line('tomas', 'Tomas Núñez',
           hours: 31, total: 130200, methodId: 'method-transfer'),
     ],
   );
 
   final braulioAdvance = EmployeeAdvance(
-    id: 'advance-braulio',
-    employeeId: 'employee-braulio',
+    id: 'advance-hernan',
+    employeeId: 'employee-hernan',
     amount: 20000,
     amountApplied: 0,
     paidAt: DateTime.utc(2026, 11, 7, 3),
     paidCivilDate: DateTime(2026, 11, 7),
     status: 'open',
-    reasonExplanation: 'Acuerdo con Braulio',
+    reasonExplanation: 'Acuerdo con Hernan',
   );
 
   PayrollRedesignActions actionsFor(PayrollRedesignData data) =>
@@ -159,7 +159,7 @@ void main() {
       advances: [braulioAdvance],
     );
 
-    // La fila de Braulio: el anticipo en su columna y `A PAGAR` neto.
+    // La fila de Hernan: el anticipo en su columna y `A PAGAR` neto.
     expect(find.text('−\$20.000'), findsOneWidget);
     expect(find.text(r'$57.700'), findsOneWidget);
     expect(find.text(r'$77.700'), findsOneWidget, reason: 'TOTAL no cambia');
@@ -187,13 +187,13 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is Semantics &&
-            widget.properties.label == 'Mostrar detalle de Braulio Muñoz',
+            widget.properties.label == 'Mostrar detalle de Hernan Ibáñez',
       ),
     );
     await tester.pumpAndSettle();
     final toDiscount = find.byKey(
       const ValueKey<String>(
-        'payroll-disclosure-advance-to-discount-Braulio Muñoz',
+        'payroll-disclosure-advance-to-discount-Hernan Ibáñez',
       ),
     );
     expect(toDiscount, findsOneWidget);
@@ -217,7 +217,7 @@ void main() {
       advances: [
         EmployeeAdvance(
           id: 'advance-next-week',
-          employeeId: 'employee-braulio',
+          employeeId: 'employee-hernan',
           amount: 20000,
           amountApplied: 0,
           paidAt: DateTime.utc(2026, 11, 10, 3),
@@ -245,7 +245,7 @@ void main() {
 
   // Visto al verificar el arreglo en la app (2026-11-08): la tarjeta del
   // teléfono rotulaba «Ver respaldo del pago» todo lo que no fuera «Pagar»,
-  // también a Braulio, que no tiene método de pago ni ningún pago, y cuyo
+  // también a Hernan, que no tiene método de pago ni ningún pago, y cuyo
   // toque abre «Configurar método».
   testWidgets('en el teléfono, sin método el botón dice Configurar método',
       (tester) async {
@@ -266,10 +266,10 @@ void main() {
       reconciliationVersion: s45.reconciliationVersion,
       lines: const [
         PayrollVoucherLine(
-          id: 'braulio',
+          id: 'hernan',
           voucherId: 'voucher-s45',
-          employeeId: 'employee-braulio',
-          employeeName: 'Braulio Muñoz',
+          employeeId: 'employee-hernan',
+          employeeName: 'Hernan Ibáñez',
           workedHours: 22.2,
           hourlyRate: 3500,
           totalAmount: 77700,
@@ -301,7 +301,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final action = find.byKey(
-      const ValueKey<String>('payroll-mobile-person-action-Braulio Muñoz'),
+      const ValueKey<String>('payroll-mobile-person-action-Hernan Ibáñez'),
     );
     expect(action, findsOneWidget);
     expect(
@@ -325,14 +325,14 @@ void main() {
     await tester.tap(
       find.byKey(
         const ValueKey<String>(
-          'payroll-mobile-person-disclosure-Braulio Muñoz',
+          'payroll-mobile-person-disclosure-Hernan Ibáñez',
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     final detail = find.byKey(
-      const ValueKey<String>('payroll-mobile-person-detail-Braulio Muñoz'),
+      const ValueKey<String>('payroll-mobile-person-detail-Hernan Ibáñez'),
     );
     expect(
       find.descendant(of: detail, matching: find.text('Anticipo del 07/11')),

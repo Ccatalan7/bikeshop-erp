@@ -466,7 +466,7 @@ void main() {
             'payment_account_label': 'Banco Estado',
             'reference': 'TRF-88421',
             'actor_id': 'actor-1',
-            'actor_name': 'Claudio Catalán',
+            'actor_name': 'Sergio Valdés',
             'statement_import_id': 'import-july',
             'statement_row_id': 'statement-row-a',
             'bank_amount': 72250,
@@ -568,7 +568,7 @@ void main() {
       lineA.settlementEvidence.first.paymentMethodLabel,
       'Transferencia',
     );
-    expect(lineA.settlementEvidence.first.actorName, 'Claudio Catalán');
+    expect(lineA.settlementEvidence.first.actorName, 'Sergio Valdés');
     expect(
       lineA.settlementEvidence.first.statementTransactionDate,
       DateTime(2026, 7, 27),
@@ -612,7 +612,7 @@ void main() {
         'reversal_operation_key': 'reverse-payment-0001',
         'reversed_at': '2026-08-02T12:00:00.000Z',
         'reversed_by_id': 'user-1',
-        'reversed_by_name': 'Claudio Catalán',
+        'reversed_by_name': 'Sergio Valdés',
       },
     );
 
@@ -621,7 +621,7 @@ void main() {
     expect(evidence.isActiveSettlement, isFalse);
     expect(evidence.reversalEvidenceId, 'payment-reversal');
     expect(evidence.reversalReason, 'Cuenta incorrecta');
-    expect(evidence.reversedByName, 'Claudio Catalán');
+    expect(evidence.reversedByName, 'Sergio Valdés');
   });
 
   test('refinement capabilities come from the exact server contract', () async {

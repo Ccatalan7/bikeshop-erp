@@ -53,7 +53,7 @@ void main() {
           body: StatefulBuilder(
             builder: (context, setState) => SizedBox.expand(
               child: PayrollPaymentComposer(
-                personName: 'Lucas Pacheco',
+                personName: 'Mateo Rivas',
                 initials: 'LP',
                 avatarColor: const Color(0xFF6FD1F6),
                 weekLabel: 'PAGAR SEMANA 28 · 07 – 13 JUL',

@@ -15,7 +15,7 @@ void main() {
     final cache = ConversationContextHintCache();
     const hint = ConversationContextHint(
       customerId: 'customer-1',
-      customerName: 'Claudio Catalán',
+      customerName: 'Sergio Valdés',
       jobId: 'job-1',
       jobNumber: 'PG-00199',
       jobStatus: 'Entregado',

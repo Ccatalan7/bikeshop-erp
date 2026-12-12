@@ -162,8 +162,8 @@ values
     '7f291900-0000-4000-8000-000000000201',
     '7f291900-0000-4000-8000-000000000001',
     'ALIAS-A-201',
-    'Vicente',
-    'Díaz',
+    'Tomas',
+    'Núñez',
     'Manager',
     'active'
   ),
@@ -242,7 +242,7 @@ select throws_ok(
   $$
     select public.learn_payroll_beneficiary_alias(
       '7f291900-0000-4000-8000-000000000201',
-      'Vicente Díaz'
+      'Tomas Núñez'
     )
   $$,
   '42501',
@@ -291,7 +291,7 @@ select set_config(
   'test.alias.created_receipt',
   public.learn_payroll_beneficiary_alias(
     '7f291900-0000-4000-8000-000000000201',
-    'Vicente Díaz'
+    'Tomas Núñez'
   )::text,
   true
 );
@@ -308,7 +308,7 @@ select is(
 );
 select is(
   current_setting('test.alias.created_receipt')::jsonb->>'normalized_alias',
-  'vicente diaz',
+  'tomas nunez',
   'the command normalizes accents and case server-side'
 );
 
@@ -316,7 +316,7 @@ select set_config(
   'test.alias.existing_receipt',
   public.learn_payroll_beneficiary_alias(
     '7f291900-0000-4000-8000-000000000201',
-    '  VICENTE   DÍAZ  '
+    '  TOMAS   NÚÑEZ  '
   )::text,
   true
 );
@@ -336,7 +336,7 @@ select set_config(
   'test.alias.conflict_receipt',
   public.learn_payroll_beneficiary_alias(
     '7f291900-0000-4000-8000-000000000202',
-    'VICENTE DIAZ'
+    'TOMAS NUNEZ'
   )::text,
   true
 );
@@ -350,7 +350,7 @@ select is(
   (
     select employee_id::text
     from public.payroll_beneficiary_aliases
-    where normalized_alias = 'vicente diaz'
+    where normalized_alias = 'tomas nunez'
   ),
   '7f291900-0000-4000-8000-000000000201',
   'a conflict never reassigns the existing alias'
@@ -377,7 +377,7 @@ select throws_ok(
   $$
     update public.payroll_beneficiary_aliases
     set employee_id = '7f291900-0000-4000-8000-000000000202'
-    where normalized_alias = 'vicente diaz'
+    where normalized_alias = 'tomas nunez'
   $$,
   '42501',
   null,
@@ -386,7 +386,7 @@ select throws_ok(
 select throws_ok(
   $$
     delete from public.payroll_beneficiary_aliases
-    where normalized_alias = 'vicente diaz'
+    where normalized_alias = 'tomas nunez'
   $$,
   '42501',
   null,
@@ -410,7 +410,7 @@ select set_config(
   'test.alias.tenant_b_receipt',
   public.learn_payroll_beneficiary_alias(
     '7f291900-0000-4000-8000-000000000203',
-    'VICENTE DIAZ'
+    'TOMAS NUNEZ'
   )::text,
   true
 );
@@ -429,7 +429,7 @@ select is(
   (
     select employee_id::text
     from public.payroll_beneficiary_aliases
-    where normalized_alias = 'vicente diaz'
+    where normalized_alias = 'tomas nunez'
   ),
   '7f291900-0000-4000-8000-000000000203',
   'the second tenant owns its independent alias mapping'
@@ -455,7 +455,7 @@ select is(
   (
     select count(*)::integer
     from public.payroll_beneficiary_aliases
-    where normalized_alias = 'vicente diaz'
+    where normalized_alias = 'tomas nunez'
   ),
   2,
   'tenant-local aliases coexist without overwriting each other'
@@ -466,14 +466,14 @@ select ok(
     from public.payroll_beneficiary_aliases
     where tenant_id = '7f291900-0000-4000-8000-000000000001'
       and employee_id = '7f291900-0000-4000-8000-000000000201'
-      and normalized_alias = 'vicente diaz'
+      and normalized_alias = 'tomas nunez'
   )
   and exists (
     select 1
     from public.payroll_beneficiary_aliases
     where tenant_id = '7f291900-0000-4000-8000-000000000002'
       and employee_id = '7f291900-0000-4000-8000-000000000203'
-      and normalized_alias = 'vicente diaz'
+      and normalized_alias = 'tomas nunez'
   ),
   'cross-tenant learning preserves both original employee owners'
 );

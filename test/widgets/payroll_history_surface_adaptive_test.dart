@@ -50,10 +50,10 @@ void main() {
     pending: r'$0',
     settled: true,
     peopleLabel: '2 personas',
-    closedNote: 'registró Claudio Catalán · 29 jun 17:00',
+    closedNote: 'registró Sergio Valdés · 29 jun 17:00',
     lines: <PayrollHistoryLineVM>[
       PayrollHistoryLineVM(
-        name: 'Vicente Díaz',
+        name: 'Tomas Núñez',
         weekTotal: r'$129.500',
         paid: r'$129.500',
         advances: '—',
@@ -62,7 +62,7 @@ void main() {
         hasEvidence: true,
       ),
       PayrollHistoryLineVM(
-        name: 'Lucas Pacheco',
+        name: 'Mateo Rivas',
         weekTotal: r'$105.500',
         paid: r'$69.500',
         advances: r'−$36.000',
@@ -132,7 +132,7 @@ void main() {
     );
     expect(find.text('Semana 28 · 07 – 13 jul'), findsOneWidget);
     expect(
-      find.text('2 personas · registró Claudio Catalán · 29 jun 17:00'),
+      find.text('2 personas · registró Sergio Valdés · 29 jun 17:00'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -175,13 +175,13 @@ void main() {
 
     expect(
       find.byKey(
-        const ValueKey<String>('payroll-history-open-balance-Lucas Pacheco'),
+        const ValueKey<String>('payroll-history-open-balance-Mateo Rivas'),
       ),
       findsOneWidget,
     );
     expect(
       find.byKey(
-        const ValueKey<String>('payroll-history-open-balance-Vicente Díaz'),
+        const ValueKey<String>('payroll-history-open-balance-Tomas Núñez'),
       ),
       findsNothing,
     );

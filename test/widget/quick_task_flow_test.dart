@@ -27,7 +27,7 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
           tenantId: 't',
           userId: _me,
           employeeId: 'e1',
-          displayName: 'Claudio Catalán',
+          displayName: 'Sergio Valdés',
           role: 'admin',
           photoUrl: null,
           access: TaskPrincipalAccess.erp,
@@ -36,7 +36,7 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
           tenantId: 't',
           userId: 'u2',
           employeeId: 'e2',
-          displayName: 'Vicente Díaz',
+          displayName: 'Tomas Núñez',
           role: 'mechanic',
           photoUrl: null,
           access: TaskPrincipalAccess.erp,
@@ -45,7 +45,7 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
           tenantId: 't',
           userId: null,
           employeeId: 'e3',
-          displayName: 'Braulio Muñoz',
+          displayName: 'Hernan Ibáñez',
           role: 'worker',
           photoUrl: null,
           access: TaskPrincipalAccess.none,
@@ -68,7 +68,7 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
           id: 'j1',
           jobNumber: 'PG-00575',
           status: 'ESPERANDO_APROBACION',
-          customerName: 'Juan Pérez',
+          customerName: 'Juan Peña',
           clientRequest: 'Cambio de maneta',
           statusLabel: 'Esperando aprobación',
           bikeLabel: 'Trek Marlin 7',
@@ -207,25 +207,25 @@ Future<({_FakeTaskService service, List<String> calls})> _pump(
 }
 
 void main() {
-  testWidgets('con teclado: Vicente, la Trek, hacer el trabajo, crear',
+  testWidgets('con teclado: Tomas, la Trek, hacer el trabajo, crear',
       (tester) async {
     final harness = await _pump(tester);
 
     // 1 · ¿Para quién? — quien escribe va primero.
     expect(find.text('Para mí'), findsOneWidget);
-    expect(find.text('Braulio Muñoz'), findsOneWidget);
+    expect(find.text('Hernan Ibáñez'), findsOneWidget);
     expect(find.text('Sin cuenta: la verá cuando tenga una'), findsOneWidget);
     await tester.enterText(
-        find.byKey(const ValueKey('quick-task-query')), 'vic');
+        find.byKey(const ValueKey('quick-task-query')), 'tom');
     await tester.pumpAndSettle();
-    expect(find.text('Braulio Muñoz'), findsNothing);
+    expect(find.text('Hernan Ibáñez'), findsNothing);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
     // 2 · ¿Sobre qué trabajo? — con sus señales.
-    expect(find.text('Vicente Díaz'), findsOneWidget); // la miga
+    expect(find.text('Tomas Núñez'), findsOneWidget); // la miga
     expect(find.text('#PG-00575 · Trek Marlin 7'), findsOneWidget);
-    expect(find.text('Juan Pérez · Esperando aprobación · 23 sept'),
+    expect(find.text('Juan Peña · Esperando aprobación · 23 sept'),
         findsOneWidget);
     // Lo facturado va primero aunque haya entrado antes.
     expect(tester.getTopLeft(find.text('#PG-00574 · Giant Talon')).dy,
@@ -253,8 +253,8 @@ void main() {
     expect(find.text('LISTA PARA IR MARCANDO · 1 DE 2'), findsOneWidget);
     await tester.tap(find.text('Hoy'));
     await tester.pumpAndSettle();
-    expect(find.text('Le llega a Vicente en su bandeja de tareas.'),
-        findsOneWidget);
+    expect(
+        find.text('Le llega a Tomas en su bandeja de tareas.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('quick-task-create')));
     await tester.pumpAndSettle();
@@ -266,7 +266,7 @@ void main() {
     expect(created['jobItemIds'], ['i1']);
     expect(created['title'], 'Hacer el trabajo de la Trek Marlin 7');
     expect(created['dueDate'], DateTime(2026, 9, 24));
-    expect(find.text('Tarea creada para Vicente Díaz'), findsOneWidget);
+    expect(find.text('Tarea creada para Tomas Núñez'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -274,7 +274,7 @@ void main() {
       (tester) async {
     final harness = await _pump(tester);
     await tester.enterText(
-        find.byKey(const ValueKey('quick-task-query')), 'vic');
+        find.byKey(const ValueKey('quick-task-query')), 'tom');
     await tester.pumpAndSettle();
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -318,9 +318,9 @@ void main() {
 
   testWidgets('a alguien sin cuenta y sin trabajo: se escribe y se crea',
       (tester) async {
-    final harness = await _pump(tester, initialQuery: 'braulio');
+    final harness = await _pump(tester, initialQuery: 'hernan');
 
-    await tester.tap(find.text('Braulio Muñoz'));
+    await tester.tap(find.text('Hernan Ibáñez'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Otra cosa'));
     await tester.pumpAndSettle();
@@ -346,7 +346,7 @@ void main() {
     expect(created['assignedTo'], isNull);
     expect(created['linkedJobId'], isNull);
     expect(created['title'], 'Ordenar el banco');
-    expect(find.text('Tarea creada para Braulio Muñoz'), findsOneWidget);
+    expect(find.text('Tarea creada para Hernan Ibáñez'), findsOneWidget);
   });
 
   testWidgets('un trabajo de prueba se ofrece marcado «Prueba» y se elige',
@@ -364,7 +364,7 @@ void main() {
         isTestJob: true,
       ),
     ]);
-    await tester.tap(find.text('Vicente Díaz'));
+    await tester.tap(find.text('Tomas Núñez'));
     await tester.pumpAndSettle();
 
     // Un solo «Prueba», el del trabajo de prueba; los reales no lo llevan.
@@ -384,7 +384,7 @@ void main() {
   testWidgets('a una cuenta sin ficha de trabajador no se le ofrecen trabajos',
       (tester) async {
     final harness = await _pump(tester);
-    await tester.tap(find.text('Vicente Díaz'));
+    await tester.tap(find.text('Tomas Núñez'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('#PG-00575 · Trek Marlin 7'));
     await tester.pumpAndSettle();
@@ -418,7 +418,7 @@ void main() {
   testWidgets('escribir la tarea y Enter en «¿qué hay que hacer?» la titula',
       (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('Vicente Díaz'));
+    await tester.tap(find.text('Tomas Núñez'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('#PG-00574 · Giant Talon'));
     await tester.pumpAndSettle();
@@ -440,7 +440,7 @@ void main() {
   testWidgets('con el título propuesto, el foco queda en él: Esc vuelve',
       (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('Vicente Díaz'));
+    await tester.tap(find.text('Tomas Núñez'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('#PG-00575 · Trek Marlin 7'));
     await tester.pumpAndSettle();
@@ -462,7 +462,7 @@ void main() {
   testWidgets('atrás: una pregunta por vez, y de la primera a las acciones',
       (tester) async {
     final harness = await _pump(tester);
-    await tester.tap(find.text('Vicente Díaz'));
+    await tester.tap(find.text('Tomas Núñez'));
     await tester.pumpAndSettle();
     expect(find.text('#PG-00575 · Trek Marlin 7'), findsOneWidget);
 
@@ -479,7 +479,7 @@ void main() {
   testWidgets('una miga vuelve a su pregunta sin perder lo demás',
       (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('Vicente Díaz'));
+    await tester.tap(find.text('Tomas Núñez'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('#PG-00575 · Trek Marlin 7'));
     await tester.pumpAndSettle();

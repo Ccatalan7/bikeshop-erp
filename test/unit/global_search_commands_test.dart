@@ -28,7 +28,7 @@ const _job = TaskLinkableJob(
   id: 'j1',
   jobNumber: 'PG-00575',
   status: 'ESPERANDO_APROBACION',
-  customerName: 'Juan Pérez',
+  customerName: 'Juan Peña',
   clientRequest: 'Cambio de maneta',
   statusLabel: 'Esperando aprobación',
   bikeLabel: 'Trek Marlin 7',
@@ -45,15 +45,15 @@ void main() {
     });
 
     test('lo que sigue al primer espacio es el comienzo del flujo', () {
-      final input = GlobalSearchCommandInput.parse('/tarea vicente díaz')!;
+      final input = GlobalSearchCommandInput.parse('/tarea tomas núñez')!;
       expect(input.command, 'tarea');
-      expect(input.argument, 'vicente díaz');
+      expect(input.argument, 'tomas núñez');
       expect(input.hasArgument, isTrue);
     });
 
     test('mayúsculas y tildes no importan', () {
       expect(GlobalSearchCommandInput.parse('/TÁREA')!.command, 'tarea');
-      expect(normalizeCommandText('Díaz Ñuñoa'), 'diaz nunoa');
+      expect(normalizeCommandText('Núñez Ñuñoa'), 'nunez nunoa');
     });
   });
 
@@ -103,7 +103,7 @@ void main() {
       expect(QuickTaskIntent.quote.titleFor(_job),
           'Armar el presupuesto de la Trek Marlin 7');
       expect(QuickTaskIntent.callCustomer.titleFor(_job),
-          'Llamar a Juan Pérez por la Trek Marlin 7');
+          'Llamar a Juan Peña por la Trek Marlin 7');
       expect(QuickTaskIntent.other.titleFor(_job), isEmpty);
     });
 
@@ -129,7 +129,7 @@ void main() {
         id: 'j3',
         jobNumber: 'PG-00579',
         status: null,
-        customerName: 'Francisco Muñoz',
+        customerName: 'Leonel Ibáñez',
         clientRequest: null,
         componentLabel: 'Rueda trasera',
       );
@@ -141,7 +141,7 @@ void main() {
       expect(QuickTaskIntent.quote.titleFor(wheel),
           'Armar el presupuesto del trabajo PG-00579 (Rueda trasera)');
       expect(QuickTaskIntent.callCustomer.titleFor(wheel),
-          'Llamar a Francisco Muñoz por el trabajo PG-00579 (Rueda trasera)');
+          'Llamar a Leonel Ibáñez por el trabajo PG-00579 (Rueda trasera)');
       expect(filterQuickTaskJobs([wheel], 'rueda'), [wheel]);
     });
 
@@ -166,40 +166,40 @@ void main() {
 
     test('quien escribe va primero; el resto por nombre', () {
       final people = quickTaskPeople([
-        _person('Vicente Díaz', userId: 'u2', employeeId: 'e2'),
-        _person('Braulio Muñoz',
+        _person('Tomas Núñez', userId: 'u2', employeeId: 'e2'),
+        _person('Hernan Ibáñez',
             employeeId: 'e3', access: TaskPrincipalAccess.none),
-        _person('Claudio Catalán', userId: 'me', employeeId: 'e1'),
+        _person('Sergio Valdés', userId: 'me', employeeId: 'e1'),
       ], currentUserId: 'me');
       expect(people.map((p) => p.displayName),
-          ['Claudio Catalán', 'Braulio Muñoz', 'Vicente Díaz']);
+          ['Sergio Valdés', 'Hernan Ibáñez', 'Tomas Núñez']);
     });
 
     test('el trabajador sin cuenta también está: la tarea le llega después',
         () {
       final people = quickTaskPeople([
-        _person('Braulio Muñoz',
+        _person('Hernan Ibáñez',
             employeeId: 'e3', access: TaskPrincipalAccess.none),
         _person('Sin ficha ni cuenta', access: TaskPrincipalAccess.none),
       ], currentUserId: 'me');
-      expect(people.map((p) => p.displayName), ['Braulio Muñoz']);
+      expect(people.map((p) => p.displayName), ['Hernan Ibáñez']);
     });
 
     test('cualquier palabra del nombre encuentra a la persona', () {
       final people = [
-        _person('Vicente Díaz', userId: 'u2', employeeId: 'e2'),
-        _person('Rodrigo Nieto', employeeId: 'e4'),
+        _person('Tomas Núñez', userId: 'u2', employeeId: 'e2'),
+        _person('Bruno Barra', employeeId: 'e4'),
       ];
-      expect(filterQuickTaskPeople(people, 'diaz').single.displayName,
-          'Vicente Díaz');
-      expect(filterQuickTaskPeople(people, 'vic di').single.displayName,
-          'Vicente Díaz');
+      expect(filterQuickTaskPeople(people, 'nunez').single.displayName,
+          'Tomas Núñez');
+      expect(filterQuickTaskPeople(people, 'tom nu').single.displayName,
+          'Tomas Núñez');
       expect(filterQuickTaskPeople(people, ''), people);
     });
 
     test('un trabajo se encuentra por número, cliente o bici', () {
       expect(filterQuickTaskJobs([_job], '575'), [_job]);
-      expect(filterQuickTaskJobs([_job], 'perez'), [_job]);
+      expect(filterQuickTaskJobs([_job], 'pena'), [_job]);
       expect(filterQuickTaskJobs([_job], 'marlin'), [_job]);
       expect(filterQuickTaskJobs([_job], 'giant'), isEmpty);
     });
@@ -207,29 +207,28 @@ void main() {
     test('se dice cómo le llega a cada quien', () {
       expect(
         quickTaskDeliveryNote(
-            _person('Vicente Díaz', userId: 'u2', employeeId: 'e2'),
+            _person('Tomas Núñez', userId: 'u2', employeeId: 'e2'),
             currentUserId: 'me'),
-        'Le llega a Vicente en su bandeja de tareas.',
+        'Le llega a Tomas en su bandeja de tareas.',
       );
       expect(
         quickTaskDeliveryNote(
-            _person('Fernando Tapia',
+            _person('Rafael Mena',
                 userId: 'u5',
                 employeeId: 'e5',
                 access: TaskPrincipalAccess.portal),
             currentUserId: 'me'),
-        'Le llega a Fernando en su portal.',
+        'Le llega a Rafael en su portal.',
       );
       expect(
         quickTaskDeliveryNote(
-            _person('Braulio Muñoz',
+            _person('Hernan Ibáñez',
                 employeeId: 'e3', access: TaskPrincipalAccess.none),
             currentUserId: 'me'),
         contains('le llega sola el día que tenga una'),
       );
       expect(
-        quickTaskDeliveryNote(
-            _person('Claudio', userId: 'me', employeeId: 'e1'),
+        quickTaskDeliveryNote(_person('Sergio', userId: 'me', employeeId: 'e1'),
             currentUserId: 'me'),
         'Queda en tu bandeja.',
       );

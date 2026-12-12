@@ -51,8 +51,8 @@ void main() {
                           employees: const <Map<String, dynamic>>[
                             <String, dynamic>{
                               'id': 'rg',
-                              'first_name': 'Rodrigo',
-                              'last_name': 'Guillermo Nieto',
+                              'first_name': 'Bruno',
+                              'last_name': 'Octavio Barra',
                               'status': 'active',
                               'preferred_payment_method_id': 'method-cash',
                             },
@@ -451,7 +451,7 @@ void main() {
   testWidgets('§4.6 · el campo del selector compacto no corta la glosa en seco',
       (tester) async {
     // El `DropdownMenu` escribe `label` en su campo de texto, y ahí no hay
-    // elipsis: lo que no cabe se corta en seco («Rodrigo … · $36.000 aplica»).
+    // elipsis: lo que no cabe se corta en seco («Bruno … · $36.000 aplica»).
     // La glosa viaja en `labelWidget`, que sólo se dibuja dentro del menú.
     await pumpSurface(
       tester,
@@ -459,7 +459,7 @@ void main() {
         people: <AdvancePersonVM>[
           AdvancePersonVM(
             id: 'rg',
-            name: 'Rodrigo Guillermo Nieto',
+            name: 'Bruno Octavio Barra',
             initials: 'RG',
             avatarColor: PayrollTokens.avatarSky,
             balanceLabel: r'$36.000',
@@ -469,7 +469,7 @@ void main() {
           ),
           AdvancePersonVM(
             id: 'vd',
-            name: 'Vicente Díaz',
+            name: 'Tomas Núñez',
             initials: 'VD',
             avatarColor: PayrollTokens.avatarSky,
             balanceLabel: r'$0',
@@ -478,7 +478,7 @@ void main() {
             onTap: () {},
           ),
         ],
-        selectedName: 'Rodrigo Guillermo Nieto',
+        selectedName: 'Bruno Octavio Barra',
         selectedInitials: 'RG',
         selectedAvatar: PayrollTokens.avatarSky,
         selectedBalance: r'$36.000',
@@ -544,8 +544,8 @@ void main() {
                         employees: const <Map<String, dynamic>>[
                           <String, dynamic>{
                             'id': 'rg',
-                            'first_name': 'Rodrigo',
-                            'last_name': 'Guillermo Nieto',
+                            'first_name': 'Bruno',
+                            'last_name': 'Octavio Barra',
                             'status': 'active',
                             'preferred_payment_method_id': 'method-cash',
                           },
@@ -635,8 +635,8 @@ void main() {
                         employees: const <Map<String, dynamic>>[
                           <String, dynamic>{
                             'id': 'rg',
-                            'first_name': 'Rodrigo',
-                            'last_name': 'Guillermo Nieto',
+                            'first_name': 'Bruno',
+                            'last_name': 'Octavio Barra',
                             'status': 'active',
                             'preferred_payment_method_id': 'method-cash',
                           },
@@ -700,8 +700,8 @@ void main() {
         employees: <Map<String, dynamic>>[
           <String, dynamic>{
             'id': 'rg',
-            'first_name': 'Rodrigo',
-            'last_name': 'Guillermo Nieto',
+            'first_name': 'Bruno',
+            'last_name': 'Octavio Barra',
             'status': 'active',
             'preferred_payment_method_id': 'method-cash',
           },
@@ -738,8 +738,8 @@ void main() {
         employees: <Map<String, dynamic>>[
           <String, dynamic>{
             'id': 'rg',
-            'first_name': 'Rodrigo',
-            'last_name': 'Guillermo Nieto',
+            'first_name': 'Bruno',
+            'last_name': 'Octavio Barra',
             'status': 'active',
             'preferred_payment_method_id': 'method-cash',
           },

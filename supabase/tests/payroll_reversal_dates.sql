@@ -57,7 +57,7 @@ insert into public.accounts (
 ) values (
   'ea000000-0000-4000-8000-000000000014',
   'ea000000-0000-4000-8000-000000000001',
-  '610101', 'Sueldo Braulio', 'expense', 'operatingExpense',
+  '610101', 'Sueldo Hernan', 'expense', 'operatingExpense',
   'ea000000-0000-4000-8000-000000000013'
 );
 insert into public.payment_methods (
@@ -83,7 +83,7 @@ insert into public.employees (
 ) values (
   'ea000000-0000-4000-8000-000000000030',
   'ea000000-0000-4000-8000-000000000001',
-  'E-1', 'Braulio', 'Muñoz', 'Mecánico',
+  'E-1', 'Hernan', 'Ibáñez', 'Mecánico',
   'ea000000-0000-4000-8000-000000000014',
   'ea000000-0000-4000-8000-000000000020'
 );
@@ -104,7 +104,7 @@ insert into public.payroll_voucher_lines (
   'ea000000-0000-4000-8000-000000000001',
   'ea000000-0000-4000-8000-000000000040',
   'ea000000-0000-4000-8000-000000000030',
-  'Braulio Muñoz', 25, 4000, 100000, 100000,
+  'Hernan Ibáñez', 25, 4000, 100000, 100000,
   'ea000000-0000-4000-8000-000000000020',
   'ea000000-0000-4000-8000-000000000010',
   'ea000000-0000-4000-8000-000000000014'
@@ -127,7 +127,7 @@ select is(
       join public.payroll_voucher_lines line on line.expense_id = expense.id
      where expense.tenant_id = 'ea000000-0000-4000-8000-000000000001'
   ),
-  'Braulio Muñoz',
+  'Hernan Ibáñez',
   'the salary expense names the worker it pays'
 );
 

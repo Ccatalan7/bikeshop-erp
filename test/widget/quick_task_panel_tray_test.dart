@@ -231,7 +231,7 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
       noteId: 'note-${addedServiceNotes.length}',
       body: note,
       createdAt: DateTime(2026, 9, 27, 10, 5),
-      authorName: 'Claudio Catalán',
+      authorName: 'Sergio Valdés',
       editedAt: null,
       count: (previous?.count ?? 0) + 1,
       mine: true,
@@ -404,7 +404,7 @@ void main() {
           tenantId: 't',
           userId: 'portal',
           employeeId: 'employee',
-          displayName: 'Fernando José Tapia Carrillo',
+          displayName: 'Rafael José Mena Carrasco',
           role: 'worker',
           photoUrl: null,
           access: TaskPrincipalAccess.portal,
@@ -477,14 +477,14 @@ void main() {
           id: 'job-528',
           jobNumber: 'PG-00528',
           status: 'EN_PROCESO',
-          customerName: 'Vicente Hernandez',
+          customerName: 'Tomas Bustos',
           clientRequest: 'Cambio de cadena, regulación de cambios y frenos.',
         ),
         TaskLinkableJob(
           id: 'job-527',
           jobNumber: 'PG-00527',
           status: 'EN_PROCESO',
-          customerName: 'Exequiel Araya',
+          customerName: 'Leandro Quiroz',
           clientRequest: 'Revisión de cambio trasero',
         ),
       ],
@@ -515,7 +515,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Título de la tarea…'),
-      'Realizar trabajo de Vicente',
+      'Realizar trabajo de Tomas',
     );
     await _chooseComposerContext(tester, 'Trabajo del taller');
 
@@ -529,8 +529,8 @@ void main() {
 
     // El primer nivel contiene sólo trabajos. La solicitud sigue indexada para
     // buscar, pero no se imprime como si fuera otra opción de servicio.
-    expect(find.text('#PG-00528 · Vicente Hernandez'), findsOneWidget);
-    expect(find.text('#PG-00527 · Exequiel Araya'), findsOneWidget);
+    expect(find.text('#PG-00528 · Tomas Bustos'), findsOneWidget);
+    expect(find.text('#PG-00527 · Leandro Quiroz'), findsOneWidget);
     expect(find.text('Sin trabajo seleccionado'), findsWidgets);
     expect(find.text('Sin especificar'), findsNothing);
     expect(
@@ -539,7 +539,7 @@ void main() {
     );
     expect(find.text('Revisión de cambio trasero'), findsNothing);
 
-    await tester.tap(find.text('#PG-00528 · Vicente Hernandez'));
+    await tester.tap(find.text('#PG-00528 · Tomas Bustos'));
     await tester.pumpAndSettle();
 
     expect(find.text('2 · Alcance de la tarea'), findsOneWidget);
@@ -1089,8 +1089,7 @@ void main() {
         [('service-cadena', 'Ojo: el cassette está gastado')]);
     expect(find.text('Ojo: el cassette está gastado'), findsOneWidget);
     expect(find.text('La cadena ya viene cambiada'), findsNothing);
-    expect(
-        find.text('Claudio Catalán · 27/09 10:05 · 2 notas'), findsOneWidget);
+    expect(find.text('Sergio Valdés · 27/09 10:05 · 2 notas'), findsOneWidget);
 
     // Corregir la propia: parte de lo que decía.
     await tester.ensureVisible(
@@ -1108,7 +1107,7 @@ void main() {
 
     expect(tasks.editedServiceNotes,
         [('note-1', 'Ojo: el cassette y los platos están gastados')]);
-    expect(find.text('Claudio Catalán · 27/09 10:05 · corregida · 2 notas'),
+    expect(find.text('Sergio Valdés · 27/09 10:05 · corregida · 2 notas'),
         findsOneWidget);
 
     // El historial: quién, cuándo, desde dónde y lo que decía.
@@ -1116,7 +1115,7 @@ void main() {
       ServiceTimelineEntry(
         occurredAt: DateTime(2026, 9, 27, 10, 9),
         kind: ServiceTimelineKind.noteEdited,
-        actorName: 'Claudio Catalán',
+        actorName: 'Sergio Valdés',
         fromPortal: false,
         note: 'Ojo: el cassette y los platos están gastados',
         previousNote: 'Ojo: el cassette está gastado',
@@ -1125,7 +1124,7 @@ void main() {
       ServiceTimelineEntry(
         occurredAt: DateTime(2026, 9, 27, 9, 50),
         kind: ServiceTimelineKind.done,
-        actorName: 'Braulio Muñoz',
+        actorName: 'Hernan Ibáñez',
         fromPortal: true,
       ),
       ServiceTimelineEntry(
@@ -1145,7 +1144,7 @@ void main() {
 
     expect(tasks.timelineRequests, ['service-cadena']);
     expect(find.text('Historial de «Cambio de cadena»'), findsOneWidget);
-    expect(find.text('Claudio Catalán corrigió su nota'), findsOneWidget);
+    expect(find.text('Sergio Valdés corrigió su nota'), findsOneWidget);
     expect(find.text('Vigente'), findsOneWidget);
     expect(find.text('Decía: Ojo: el cassette está gastado'), findsOneWidget);
     expect(find.text('27/09/2026 09:50 · desde su portal'), findsOneWidget);

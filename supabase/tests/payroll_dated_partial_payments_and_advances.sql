@@ -28,7 +28,7 @@ values
   ('72222222-2222-4222-8222-222222222221', '71111111-1111-4111-8111-111111111111', '1102', 'Banco', 'asset', 'currentAsset'),
   ('72222222-2222-4222-8222-222222222222', '71111111-1111-4111-8111-111111111111', '1135', 'Anticipos al Personal', 'asset', 'currentAsset'),
   ('72222222-2222-4222-8222-222222222223', '71111111-1111-4111-8111-111111111111', '2106', 'Sueldos por Pagar', 'liability', 'currentLiability'),
-  ('72222222-2222-4222-8222-222222222224', '71111111-1111-4111-8111-111111111111', '610101', 'Sueldo Braulio', 'expense', 'operatingExpense');
+  ('72222222-2222-4222-8222-222222222224', '71111111-1111-4111-8111-111111111111', '610101', 'Sueldo Hernan', 'expense', 'operatingExpense');
 
 insert into public.payment_methods (
   id, tenant_id, code, name, account_id, default_tax_treatment
@@ -50,8 +50,8 @@ values (
   '74444444-4444-4444-8444-444444444444',
   '71111111-1111-4111-8111-111111111111',
   'TEST-001',
-  'Braulio',
-  'Muñoz',
+  'Hernan',
+  'Ibáñez',
   'Mecánico',
   '72222222-2222-4222-8222-222222222224',
   '73333333-3333-4333-8333-333333333333'
@@ -155,7 +155,7 @@ values (
   56000,
   56000,
   'Semana 22 - NOM-TEST-001',
-  'Pago de salario: Braulio Muñoz'
+  'Pago de salario: Hernan Ibáñez'
 );
 
 insert into public.payroll_voucher_lines (
@@ -168,7 +168,7 @@ values (
   '71111111-1111-4111-8111-111111111111',
   '75555555-5555-4555-8555-555555555555',
   '74444444-4444-4444-8444-444444444444',
-  'Braulio Muñoz',
+  'Hernan Ibáñez',
   16,
   3500,
   56000,
@@ -188,8 +188,8 @@ values (
   0,
   '72222222-2222-4222-8222-222222222224',
   '610101',
-  'Sueldo Braulio',
-  'Salario: Braulio Muñoz',
+  'Sueldo Hernan',
+  'Salario: Hernan Ibáñez',
   1,
   56000,
   56000,

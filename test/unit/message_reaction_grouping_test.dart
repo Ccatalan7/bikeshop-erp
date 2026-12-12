@@ -48,7 +48,8 @@ void main() {
     expect(
       mine.includesCurrentUser,
       isTrue,
-      reason: 'De esto depende que el chip se pinte propio y que tocarlo quite.',
+      reason:
+          'De esto depende que el chip se pinte propio y que tocarlo quite.',
     );
     expect(theirs.includesCurrentUser, isFalse);
   });
@@ -58,7 +59,7 @@ void main() {
     // se apoyara en el nombre o el teléfono, tocar el chip intentaría quitar
     // la reacción de otra persona.
     final groups = MessageReactionGroup.group(
-      [_reaction(emoji: '👍', waId: 'user-a', name: 'Claudio Catalán')],
+      [_reaction(emoji: '👍', waId: 'user-a', name: 'Sergio Valdés')],
       currentUserId: 'user-a',
     );
 
@@ -68,11 +69,11 @@ void main() {
 
   test('el tooltip nombra a quien reaccionó, y cae al teléfono sin nombre', () {
     final groups = MessageReactionGroup.group([
-      _reaction(emoji: '👍', waId: '56911111111', name: 'Claudio', minute: 1),
+      _reaction(emoji: '👍', waId: '56911111111', name: 'Sergio', minute: 1),
       _reaction(emoji: '👍', waId: '56922222222', minute: 2),
     ]);
 
-    expect(groups.single.tooltip, 'Claudio, 56922222222');
+    expect(groups.single.tooltip, 'Sergio, 56922222222');
   });
 
   test('ordena por cantidad y desempata por quién llegó primero', () {

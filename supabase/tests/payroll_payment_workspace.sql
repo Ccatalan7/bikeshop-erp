@@ -109,12 +109,12 @@ values
   (
     '8a222222-2222-4222-8222-222222222225',
     '8a111111-1111-4111-8111-111111111111',
-    '610101', 'Sueldo Fernando', 'expense', 'operatingExpense'
+    '610101', 'Sueldo Rafael', 'expense', 'operatingExpense'
   ),
   (
     '8a222222-2222-4222-8222-222222222226',
     '8a111111-1111-4111-8111-111111111111',
-    '610102', 'Sueldo Vicente', 'expense', 'operatingExpense'
+    '610102', 'Sueldo Tomas', 'expense', 'operatingExpense'
   ),
   (
     '8a222222-2222-4222-8222-222222222227',
@@ -133,7 +133,7 @@ insert into public.accounts (
   (
     '8a222222-2222-4222-8222-222222222229',
     '8a111111-1111-4111-8111-111111111111',
-    '61010101', 'Detalle sueldo Fernando', 'expense', 'operatingExpense',
+    '61010101', 'Detalle sueldo Rafael', 'expense', 'operatingExpense',
     '8a222222-2222-4222-8222-222222222225'
   ),
   (
@@ -208,14 +208,14 @@ insert into public.employees (
   (
     '8a444444-4444-4444-8444-444444444441',
     '8a111111-1111-4111-8111-111111111111',
-    'PWS-001', 'Fernando', 'Tapia', 'Mecánico',
+    'PWS-001', 'Rafael', 'Mena', 'Mecánico',
     '8a222222-2222-4222-8222-222222222225',
     '8a333333-3333-4333-8333-333333333331'
   ),
   (
     '8a444444-4444-4444-8444-444444444442',
     '8a111111-1111-4111-8111-111111111111',
-    'PWS-002', 'Vicente', 'Díaz', 'Mecánico',
+    'PWS-002', 'Tomas', 'Núñez', 'Mecánico',
     '8a222222-2222-4222-8222-222222222226',
     '8a333333-3333-4333-8333-333333333331'
   );
@@ -226,7 +226,7 @@ insert into public.payroll_vouchers (
 ) values (
     '8a555555-5555-4555-8555-555555555551',
     '8a111111-1111-4111-8111-111111111111',
-    'PWS-FERNANDO', '2026-07-27', '2026-08-02', 'Semana Fernando',
+    'PWS-RAFAEL', '2026-07-27', '2026-08-02', 'Semana Rafael',
     29, 145000, 2, 'draft'
   );
 
@@ -240,7 +240,7 @@ insert into public.payroll_voucher_lines (
     '8a111111-1111-4111-8111-111111111111',
     '8a555555-5555-4555-8555-555555555551',
     '8a444444-4444-4444-8444-444444444441',
-    'Fernando Tapia', 25, 5000, 125000, 125000,
+    'Rafael Mena', 25, 5000, 125000, 125000,
     '8a333333-3333-4333-8333-333333333331',
     '8a222222-2222-4222-8222-222222222221',
     '8a222222-2222-4222-8222-222222222225'
@@ -250,7 +250,7 @@ insert into public.payroll_voucher_lines (
     '8a111111-1111-4111-8111-111111111111',
     '8a555555-5555-4555-8555-555555555551',
     '8a444444-4444-4444-8444-444444444442',
-    'Vicente Díaz', 4, 5000, 20000, 20000,
+    'Tomas Núñez', 4, 5000, 20000, 20000,
     '8a333333-3333-4333-8333-333333333331',
     '8a222222-2222-4222-8222-222222222221',
     '8a222222-2222-4222-8222-222222222226'
@@ -298,7 +298,7 @@ select set_config(
         'transaction_date', '2026-08-10',
         'direction', 'debit',
         'amount', 85000,
-        'description', 'Transferencia a Fernando Tapia'
+        'description', 'Transferencia a Rafael Mena'
       ),
       jsonb_build_object(
         'source_row_id', 'ocr-row-2',
@@ -306,7 +306,7 @@ select set_config(
         'transaction_date', '2026-08-11',
         'direction', 'debit',
         'amount', 20000,
-        'description', 'Transferencia a Vicente Diaz'
+        'description', 'Transferencia a Tomas Nunez'
       ),
       jsonb_build_object(
         'source_row_id', 'ocr-row-3',
@@ -479,7 +479,7 @@ select ok(
     join public.payroll_statement_rows statement_row
       on statement_row.id = allocation.statement_row_id
     where statement_row.description_observed =
-      'Transferencia a Fernando Tapia'
+      'Transferencia a Rafael Mena'
   ),
   'one bank movement is allocated one-to-many across salary and reimbursement'
 );
@@ -777,13 +777,13 @@ select throws_ok(
                 select statement_row.import_id
                 from public.payroll_statement_rows statement_row
                 where statement_row.description_observed =
-                  'Transferencia a Fernando Tapia'
+                  'Transferencia a Rafael Mena'
               ),
               'row_id', (
                 select statement_row.id
                 from public.payroll_statement_rows statement_row
                 where statement_row.description_observed =
-                  'Transferencia a Fernando Tapia'
+                  'Transferencia a Rafael Mena'
               ),
               'amount', 1
             ))

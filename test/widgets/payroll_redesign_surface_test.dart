@@ -92,7 +92,7 @@ void main() {
     final resolved = lines ??
         [
           line(id: 'line-1', name: 'Vicente Soto', settled: 172875),
-          line(id: 'line-2', name: 'Lucas Reyes'),
+          line(id: 'line-2', name: 'Mateo Reyes'),
           line(id: 'line-3', name: 'Guillermo Pinto', methodId: 'method-cash'),
         ];
     return PayrollVoucher(
@@ -649,7 +649,7 @@ void main() {
     final draft = voucher(
       status: PayrollVoucherStatus.draft,
       lines: <PayrollVoucherLine>[
-        line(id: 'line-edit', name: 'Lucas Pacheco', settled: 0),
+        line(id: 'line-edit', name: 'Mateo Rivas', settled: 0),
       ],
     );
     final h = harness(
@@ -693,7 +693,7 @@ void main() {
     final draft = voucher(
       status: PayrollVoucherStatus.draft,
       lines: <PayrollVoucherLine>[
-        line(id: 'line-detached-editor', name: 'Lucas Pacheco', settled: 0),
+        line(id: 'line-detached-editor', name: 'Mateo Rivas', settled: 0),
       ],
     );
     final h = harness(
@@ -759,7 +759,7 @@ void main() {
     final draft = voucher(
       status: PayrollVoucherStatus.draft,
       lines: <PayrollVoucherLine>[
-        line(id: 'line-refresh-failure', name: 'Lucas Pacheco', settled: 0),
+        line(id: 'line-refresh-failure', name: 'Mateo Rivas', settled: 0),
       ],
     );
     final h = harness(
@@ -801,7 +801,7 @@ void main() {
       final draft = voucher(
         status: PayrollVoucherStatus.draft,
         lines: <PayrollVoucherLine>[
-          line(id: 'line-${surface.$1}', name: 'Lucas Pacheco', settled: 0),
+          line(id: 'line-${surface.$1}', name: 'Mateo Rivas', settled: 0),
         ],
       );
       final h = harness(
@@ -1743,7 +1743,7 @@ void main() {
     // borrador casi todas las filas caen acá, así que una píldora hacía que la
     // tabla entera pareciera accionable sin serlo.
     //
-    // La fila es la de **Lucas Reyes**, no la de Vicente: Vicente entra al
+    // La fila es la de **Mateo Reyes**, no la de Vicente: Vicente entra al
     // fixture ya saldado, y `_statusOf` sólo bloquea por borrador cuando queda
     // saldo — a quien ya se le pagó le corresponde el chip `Pagado`, que sí es
     // un control. Afirmarlo sobre Vicente medía la forma equivocada.
@@ -1755,7 +1755,7 @@ void main() {
     final blocked = tester.widget<Text>(
       find.descendant(
         of: find.byKey(
-          const ValueKey<String>('payroll-row-actions-Lucas Reyes'),
+          const ValueKey<String>('payroll-row-actions-Mateo Reyes'),
         ),
         matching: find.text('Semana sin confirmar'),
       ),
@@ -1813,7 +1813,7 @@ void main() {
           status: PayrollVoucherStatus.draft,
           day: 6,
           lines: [
-            line(id: 'l-1', name: 'Lucas Reyes'),
+            line(id: 'l-1', name: 'Mateo Reyes'),
             line(id: 'l-2', name: 'Rocío Álvarez', hours: 0, total: 0),
           ],
         ),
@@ -1971,7 +1971,7 @@ void main() {
           status: PayrollVoucherStatus.draft,
           lines: [
             line(id: 'line-1', name: 'Vicente Soto'),
-            line(id: 'line-2', name: 'Lucas Reyes'),
+            line(id: 'line-2', name: 'Mateo Reyes'),
             line(id: 'line-3', name: 'Guillermo Pinto', total: 0),
           ],
         ),
@@ -2095,7 +2095,7 @@ void main() {
     await pump(tester, h.actions, size: const Size(390, 900));
 
     final action = find.byKey(
-      const ValueKey('payroll-mobile-person-action-Lucas Reyes'),
+      const ValueKey('payroll-mobile-person-action-Mateo Reyes'),
     );
     expect(action, findsOneWidget,
         reason: 'una semana confirmada con saldo ofrece la acción de pago');
@@ -2286,7 +2286,7 @@ void main() {
       employees: const [
         {
           'id': 'employee-line-2',
-          'first_name': 'Lucas',
+          'first_name': 'Mateo',
           'last_name': 'Reyes',
           'preferred_payment_method_id': 'method-transfer',
         },
@@ -2358,7 +2358,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(PayrollAdvancesSurface), findsOneWidget);
-    expect(find.text('Lucas Reyes'), findsWidgets);
+    expect(find.text('Mateo Reyes'), findsWidgets);
     expect(find.text(r'$40.000'), findsWidgets);
     expect(find.text('FALTA'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -2880,7 +2880,7 @@ void main() {
       employees: const [
         {
           'id': 'employee-line-2',
-          'first_name': 'Lucas',
+          'first_name': 'Mateo',
           'last_name': 'Reyes',
           'status': 'active',
           'preferred_payment_method_id': 'method-transfer',
@@ -3070,7 +3070,7 @@ void main() {
         paymentMethodLabel: 'Transferencia',
         paymentAccountLabel: 'Banco Estado',
         reference: 'TRF-88421',
-        actorName: 'Claudio Catalán',
+        actorName: 'Sergio Valdés',
         statementRowId: 'statement-row-payment-evidence',
         bankAmount: 80250,
         variance: 250,
@@ -3091,7 +3091,7 @@ void main() {
         amount: 20000,
         effectiveDate: DateTime(2026, 7, 29, 12),
         reference: 'Anticipo semana corta',
-        actorName: 'Claudio Catalán',
+        actorName: 'Sergio Valdés',
       ),
     ];
     final paidVoucher = voucher(
@@ -3127,7 +3127,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('TRF-88421'), findsOneWidget);
-    expect(find.text('Claudio Catalán'), findsNWidgets(2));
+    expect(find.text('Sergio Valdés'), findsNWidgets(2));
     expect(find.text('Cartola bancaria conciliada'), findsOneWidget);
     expect(
       find.byKey(
@@ -3184,7 +3184,7 @@ void main() {
       amount: 100000,
       effectiveDate: DateTime(2026, 8, 1),
       paymentMethodLabel: 'Transferencia',
-      actorName: 'Claudio Catalán',
+      actorName: 'Sergio Valdés',
     );
     final week = voucher(
       lines: [
@@ -3579,7 +3579,7 @@ void main() {
     const ledgerEmployees = [
       {
         'id': 'employee-line-2',
-        'first_name': 'Lucas',
+        'first_name': 'Mateo',
         'last_name': 'Reyes',
         'status': 'active',
       },
@@ -3843,7 +3843,7 @@ void main() {
     testWidgets('una página tardía de otra persona no pisa el ledger vigente',
         (tester) async {
       // Regresión del fence _advanceLedgerEpoch. La carrera real: con la
-      // página 2 de Lucas EN VUELO se cambia la selección a Persona
+      // página 2 de Mateo EN VUELO se cambia la selección a Persona
       // Retirada; el guard de empleado ya apunta a la persona nueva, así que
       // si la respuesta tardía no se descarta por época, sus filas se
       // inyectarían dentro del ledger recién reseteado de la otra persona.
@@ -3887,7 +3887,7 @@ void main() {
         loadAdvanceLedgerPage: ({required employeeId, cursor}) {
           if (employeeId == 'employee-line-2' && cursor == null) {
             return Future.value(
-              pageFor(employeeId, 'ANT-LUCAS-P1', hasMore: true),
+              pageFor(employeeId, 'ANT-MATEO-P1', hasMore: true),
             );
           }
           final key = cursor == null ? employeeId : '$employeeId:more';
@@ -3899,9 +3899,9 @@ void main() {
       await pump(tester, h.actions, size: const Size(1440, 900));
       await tester.tap(find.text('Anticipos'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('ANT-LUCAS-P1'), findsOneWidget);
+      expect(find.textContaining('ANT-MATEO-P1'), findsOneWidget);
 
-      // Página 2 de Lucas queda pendiente…
+      // Página 2 de Mateo queda pendiente…
       await tester.tap(find.text('Cargar movimientos anteriores'));
       await tester.pump();
       expect(pending.keys, contains('employee-line-2:more'));
@@ -3912,13 +3912,13 @@ void main() {
       await tester.pump();
       expect(pending.keys, contains('employee-old'));
 
-      // La página tardía de Lucas llega con el ledger de la otra persona ya
+      // La página tardía de Mateo llega con el ledger de la otra persona ya
       // reseteado: la época la descarta completa.
       pending['employee-line-2:more']!
-          .complete(pageFor('employee-line-2', 'ANT-LUCAS-P2'));
+          .complete(pageFor('employee-line-2', 'ANT-MATEO-P2'));
       await tester.pump();
       await tester.pump();
-      expect(find.textContaining('ANT-LUCAS-P2'), findsNothing,
+      expect(find.textContaining('ANT-MATEO-P2'), findsNothing,
           reason: 'la página tardía de la persona anterior no puede '
               'inyectarse en el ledger de la selección vigente');
 
@@ -3927,8 +3927,8 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.textContaining('ANT-OLD'), findsOneWidget);
-      expect(find.textContaining('ANT-LUCAS-P2'), findsNothing);
-      expect(find.textContaining('ANT-LUCAS-P1'), findsNothing,
+      expect(find.textContaining('ANT-MATEO-P2'), findsNothing);
+      expect(find.textContaining('ANT-MATEO-P1'), findsNothing,
           reason: 'el reset por selección no conserva filas de otra persona');
     });
   });

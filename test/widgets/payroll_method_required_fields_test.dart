@@ -71,7 +71,7 @@ void main() {
       MaterialPageRoute<PayrollMethodDraft>(
         builder: (_) => Scaffold(
           body: PayrollMethodSheet(
-            employeeName: 'Vicente Díaz',
+            employeeName: 'Tomas Núñez',
             options: const <PayrollMethodOption>[transfer, cash],
             authority: PayrollMethodAuthority.editable,
             returnLabel: 'Vuelves a la lista de la semana',

@@ -56,12 +56,12 @@ insert into auth.users (
    'emp-manager@example.invalid', '', now(),
    '{"account_type":"erp_owner"}'::jsonb, '{}'::jsonb, now(), now()),
   ('e1760000-0000-4000-8000-000000000012', 'authenticated', 'authenticated',
-   'emp-vicente@example.invalid', '', now(),
+   'emp-tomas@example.invalid', '', now(),
    '{"account_type":"erp_staff"}'::jsonb, '{}'::jsonb, now(), now()),
-  -- Lucas: usuario ERP que existe desde antes pero todavía no está vinculado
+  -- Mateo: usuario ERP que existe desde antes pero todavía no está vinculado
   -- a su ficha de trabajador.
   ('e1760000-0000-4000-8000-000000000013', 'authenticated', 'authenticated',
-   'emp-lucas@example.invalid', '', now(),
+   'emp-mateo@example.invalid', '', now(),
    '{"account_type":"erp_staff"}'::jsonb, '{}'::jsonb, now(), now());
 
 insert into public.employees (
@@ -70,13 +70,13 @@ insert into public.employees (
 ) values
   ('e1760000-0000-4000-8000-000000000021', 'e1760000-0000-4000-8000-000000000001',
    'e1760000-0000-4000-8000-000000000012',
-   'EMP-001', 'Vicente', 'Díaz', 'Mecánico', 'full_time', 'active', 0),
+   'EMP-001', 'Tomas', 'Núñez', 'Mecánico', 'full_time', 'active', 0),
   ('e1760000-0000-4000-8000-000000000022', 'e1760000-0000-4000-8000-000000000001',
-   null, 'EMP-002', 'Braulio', 'Muñoz', 'Mecánico', 'full_time', 'active', 0),
+   null, 'EMP-002', 'Hernan', 'Ibáñez', 'Mecánico', 'full_time', 'active', 0),
   ('e1760000-0000-4000-8000-000000000023', 'e1760000-0000-4000-8000-000000000001',
-   null, 'EMP-003', 'Lucas', 'Pacheco', 'Mecánico', 'full_time', 'active', 0),
+   null, 'EMP-003', 'Mateo', 'Rivas', 'Mecánico', 'full_time', 'active', 0),
   ('e1760000-0000-4000-8000-000000000024', 'e1760000-0000-4000-8000-000000000001',
-   null, 'EMP-004', 'Rodrigo', 'Nieto', 'Mecánico', 'full_time', 'inactive', 0),
+   null, 'EMP-004', 'Bruno', 'Barra', 'Mecánico', 'full_time', 'inactive', 0),
   ('e1760000-0000-4000-8000-000000000025', 'e1760000-0000-4000-8000-000000000001',
    null, 'EMP-005', 'Tomás', 'SinCuenta', 'Mecánico', 'full_time', 'active', 0),
   ('e1760000-0000-4000-8000-000000000029', 'e1760000-0000-4000-8000-000000000002',
@@ -140,42 +140,42 @@ select set_config('request.jwt.claim.sub', 'e1760000-0000-4000-8000-000000000011
 set local role authenticated;
 
 insert into emp_ctx
-select 'braulio_job', ((public.smart_task_create_v1(jsonb_build_object(
+select 'hernan_job', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Purga de frenos',
   'assigned_employee_id', 'e1760000-0000-4000-8000-000000000022',
   'linked_job_id', 'e1760000-0000-4000-8000-000000000061',
   'job_item_ids', jsonb_build_array('e1760000-0000-4000-8000-000000000081')
-), 'emp-create-braulio-job')) #>> '{task,id}')::uuid;
+), 'emp-create-hernan-job')) #>> '{task,id}')::uuid;
 
 insert into emp_ctx
-select 'braulio_done', ((public.smart_task_create_v1(jsonb_build_object(
+select 'hernan_done', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Ordenar el banco',
   'assigned_employee_id', 'e1760000-0000-4000-8000-000000000022'
-), 'emp-create-braulio-done')) #>> '{task,id}')::uuid;
+), 'emp-create-hernan-done')) #>> '{task,id}')::uuid;
 
 insert into emp_ctx
-select 'lucas', ((public.smart_task_create_v1(jsonb_build_object(
+select 'mateo', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Cambio de cadena',
   'assigned_employee_id', 'e1760000-0000-4000-8000-000000000023'
-), 'emp-create-lucas')) #>> '{task,id}')::uuid;
+), 'emp-create-mateo')) #>> '{task,id}')::uuid;
 
 insert into emp_ctx
-select 'vicente_by_user', ((public.smart_task_create_v1(jsonb_build_object(
+select 'tomas_by_user', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Armar presupuesto',
   'assigned_to', 'e1760000-0000-4000-8000-000000000012'
-), 'emp-create-vicente-user')) #>> '{task,id}')::uuid;
+), 'emp-create-tomas-user')) #>> '{task,id}')::uuid;
 
 insert into emp_ctx
-select 'vicente_by_employee', ((public.smart_task_create_v1(jsonb_build_object(
+select 'tomas_by_employee', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Llamar al cliente',
   'assigned_employee_id', 'e1760000-0000-4000-8000-000000000021'
-), 'emp-create-vicente-employee')) #>> '{task,id}')::uuid;
+), 'emp-create-tomas-employee')) #>> '{task,id}')::uuid;
 
 insert into emp_ctx
-select 'vicente_keep', ((public.smart_task_create_v1(jsonb_build_object(
+select 'tomas_keep', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Revisar stock de cámaras',
   'assigned_employee_id', 'e1760000-0000-4000-8000-000000000021'
-), 'emp-create-vicente-keep')) #>> '{task,id}')::uuid;
+), 'emp-create-tomas-keep')) #>> '{task,id}')::uuid;
 
 select throws_ok(
   $$select public.smart_task_create_v1(jsonb_build_object(
@@ -217,46 +217,46 @@ reset role;
 
 select results_eq(
   $$select assigned_employee_id, assigned_to, assigned_at is not null
-      from public.smart_tasks where id = (select id from emp_ctx where key = 'braulio_job')$$,
+      from public.smart_tasks where id = (select id from emp_ctx where key = 'hernan_job')$$,
   $$values ('e1760000-0000-4000-8000-000000000022'::uuid, null::uuid, true)$$,
-  'Braulio no tiene cuenta y la tarea igual es suya, con fecha de asignación');
+  'Hernan no tiene cuenta y la tarea igual es suya, con fecha de asignación');
 select is(
   (select count(*)::int from public.smart_task_job_items
-    where task_id = (select id from emp_ctx where key = 'braulio_job')),
+    where task_id = (select id from emp_ctx where key = 'hernan_job')),
   1, 'la tarea de taller de alguien sin cuenta se anexa a su servicio');
 select ok(
   exists (
     select 1 from public.smart_task_events
-    where task_id = (select id from emp_ctx where key = 'braulio_job')
+    where task_id = (select id from emp_ctx where key = 'hernan_job')
       and event_type = 'assigned'
       and payload ->> 'assigned_employee_id' = 'e1760000-0000-4000-8000-000000000022'
   ),
   'el ledger registra a quién se asignó aunque no tenga cuenta');
 select is(
   (select assigned_employee_id from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'vicente_by_user')),
+    where id = (select id from emp_ctx where key = 'tomas_by_user')),
   'e1760000-0000-4000-8000-000000000021'::uuid,
   'asignar por cuenta deja escrito el trabajador detrás de ella');
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'vicente_by_employee')),
+    where id = (select id from emp_ctx where key = 'tomas_by_employee')),
   'e1760000-0000-4000-8000-000000000012'::uuid,
   'asignar al trabajador con usuario le llega a su usuario');
 
--- Una tarea de Braulio ya cerrada no se hereda: la bandeja recibe lo abierto.
+-- Una tarea de Hernan ya cerrada no se hereda: la bandeja recibe lo abierto.
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'e1760000-0000-4000-8000-000000000011', 'role', 'authenticated'
 )::text, true);
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from emp_ctx where key = 'braulio_done'), null, 'complete',
-      '{}'::jsonb, 'emp-complete-braulio-done')$$,
+      (select id from emp_ctx where key = 'hernan_done'), null, 'complete',
+      '{}'::jsonb, 'emp-complete-hernan-done')$$,
   'la manager completa una tarea de alguien sin cuenta');
 reset role;
 
 -- ============================================================================
--- Braulio recibe su cuenta del portal: hereda lo abierto
+-- Hernan recibe su cuenta del portal: hereda lo abierto
 -- ============================================================================
 
 insert into auth.users (
@@ -264,7 +264,7 @@ insert into auth.users (
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values
   ('e1760000-0000-4000-8000-000000000014', 'authenticated', 'authenticated',
-   'emp-braulio@example.invalid', '', now(),
+   'emp-hernan@example.invalid', '', now(),
    jsonb_build_object(
      'account_type', 'worker_portal',
      'tenant_id', 'e1760000-0000-4000-8000-000000000001',
@@ -282,13 +282,13 @@ insert into public.employee_portal_accounts (
 ) values (
   'e1760000-0000-4000-8000-000000000031', 'e1760000-0000-4000-8000-000000000001',
   'e1760000-0000-4000-8000-000000000022', 'e1760000-0000-4000-8000-000000000014',
-  'braulio', 'emp-braulio@example.invalid', true,
+  'hernan', 'emp-hernan@example.invalid', true,
   'e1760000-0000-4000-8000-000000000011'
 );
 
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'braulio_job')),
+    where id = (select id from emp_ctx where key = 'hernan_job')),
   null::uuid,
   'antes de confirmar el alta de la cuenta, la tarea todavía no se movió');
 
@@ -299,18 +299,18 @@ select pg_temp.commit_sync();
 
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'braulio_job')),
+    where id = (select id from emp_ctx where key = 'hernan_job')),
   'e1760000-0000-4000-8000-000000000014'::uuid,
-  'la tarea abierta de Braulio le llega a su cuenta nueva del portal');
+  'la tarea abierta de Hernan le llega a su cuenta nueva del portal');
 select is(
   (select assigned_employee_id from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'braulio_job')),
+    where id = (select id from emp_ctx where key = 'hernan_job')),
   'e1760000-0000-4000-8000-000000000022'::uuid,
   'la herencia no le cambia el dueño a la tarea');
 select ok(
   exists (
     select 1 from public.smart_task_events
-    where task_id = (select id from emp_ctx where key = 'braulio_job')
+    where task_id = (select id from emp_ctx where key = 'hernan_job')
       and event_type = 'assigned'
       and payload ->> 'source' = 'employee_access_sync'
       and payload ->> 'assigned_to' = 'e1760000-0000-4000-8000-000000000014'
@@ -320,17 +320,17 @@ select ok(
   'el trabajador sea quien creó su cuenta');
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'braulio_done')),
+    where id = (select id from emp_ctx where key = 'hernan_done')),
   null::uuid,
   'una tarea ya completada no se hereda');
 select is(
   (select assigned_by from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'braulio_job')),
+    where id = (select id from emp_ctx where key = 'hernan_job')),
   'e1760000-0000-4000-8000-000000000011'::uuid,
   'heredar no cambia quién asignó');
 
 -- ============================================================================
--- Lucas: su usuario ERP se vincula a su ficha y hereda
+-- Mateo: su usuario ERP se vincula a su ficha y hereda
 -- ============================================================================
 
 select set_config('request.jwt.claims', jsonb_build_object(
@@ -342,43 +342,43 @@ select lives_ok(
   $$select public.link_erp_user_to_employee(
       'e1760000-0000-4000-8000-000000000013',
       'e1760000-0000-4000-8000-000000000023')$$,
-  'la manager vincula el usuario de Lucas a su ficha');
+  'la manager vincula el usuario de Mateo a su ficha');
 reset role;
 select pg_temp.commit_sync();
 
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'lucas')),
+    where id = (select id from emp_ctx where key = 'mateo')),
   'e1760000-0000-4000-8000-000000000013'::uuid,
-  'la tarea de Lucas le llega a su usuario del ERP apenas se vincula');
+  'la tarea de Mateo le llega a su usuario del ERP apenas se vincula');
 
--- Lucas tiene otra tarea abierta cuando pierde su usuario.
+-- Mateo tiene otra tarea abierta cuando pierde su usuario.
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'e1760000-0000-4000-8000-000000000011', 'role', 'authenticated'
 )::text, true);
 select set_config('request.jwt.claim.sub', 'e1760000-0000-4000-8000-000000000011', true);
 set local role authenticated;
 insert into emp_ctx
-select 'lucas_keep', ((public.smart_task_create_v1(jsonb_build_object(
+select 'mateo_keep', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Revisar frenos',
   'assigned_employee_id', 'e1760000-0000-4000-8000-000000000023'
-), 'emp-create-lucas-keep')) #>> '{task,id}')::uuid;
+), 'emp-create-mateo-keep')) #>> '{task,id}')::uuid;
 reset role;
 
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'lucas_keep')),
+    where id = (select id from emp_ctx where key = 'mateo_keep')),
   'e1760000-0000-4000-8000-000000000013'::uuid,
-  'con usuario vinculado, la tarea nueva de Lucas le llega a ese usuario');
+  'con usuario vinculado, la tarea nueva de Mateo le llega a ese usuario');
 select is(
   (select count(*)::int from public.erp_notifications
     where entity_type = 'smart_task'
-      and entity_id = (select id from emp_ctx where key = 'lucas_keep')
+      and entity_id = (select id from emp_ctx where key = 'mateo_keep')
       and type = 'smart_task_assigned'
       and recipient_user_id = 'e1760000-0000-4000-8000-000000000013'),
-  1, 'a Lucas le llega el aviso de su tarea nueva');
+  1, 'a Mateo le llega el aviso de su tarea nueva');
 
--- Lucas la ve en su bandeja.
+-- Mateo la ve en su bandeja.
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'e1760000-0000-4000-8000-000000000013', 'role', 'authenticated'
 )::text, true);
@@ -387,10 +387,10 @@ set local role authenticated;
 select is(
   (select count(*)::int from public.smart_tasks
     where assigned_to = auth.uid() and status = 'pending'),
-  2, 'Lucas ve la heredada y la nueva en «Asignadas a mí»');
+  2, 'Mateo ve la heredada y la nueva en «Asignadas a mí»');
 reset role;
 
--- Se le quita el usuario a Lucas: sus tareas dejan de llegar a esa cuenta y
+-- Se le quita el usuario a Mateo: sus tareas dejan de llegar a esa cuenta y
 -- siguen a su nombre.
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'e1760000-0000-4000-8000-000000000011', 'role', 'authenticated'
@@ -401,19 +401,19 @@ select lives_ok(
   $$select public.unlink_erp_user_from_employee(
       'e1760000-0000-4000-8000-000000000013',
       'e1760000-0000-4000-8000-000000000023')$$,
-  'la manager desvincula el usuario de Lucas');
+  'la manager desvincula el usuario de Mateo');
 reset role;
 select pg_temp.commit_sync();
 
 select results_eq(
   $$select assigned_employee_id, assigned_to
-      from public.smart_tasks where id = (select id from emp_ctx where key = 'lucas_keep')$$,
+      from public.smart_tasks where id = (select id from emp_ctx where key = 'mateo_keep')$$,
   $$values ('e1760000-0000-4000-8000-000000000023'::uuid, null::uuid)$$,
-  'sin cuenta, la tarea deja la bandeja vieja y sigue siendo de Lucas');
+  'sin cuenta, la tarea deja la bandeja vieja y sigue siendo de Mateo');
 select ok(
   exists (
     select 1 from public.smart_task_events
-    where task_id = (select id from emp_ctx where key = 'lucas_keep')
+    where task_id = (select id from emp_ctx where key = 'mateo_keep')
       and event_type = 'details_updated'
       and payload ->> 'source' = 'employee_access_sync'
       and payload ->> 'previous_assignee' = 'e1760000-0000-4000-8000-000000000013'
@@ -422,7 +422,7 @@ select ok(
 select is(
   (select count(*)::int from public.erp_notifications
     where entity_type = 'smart_task'
-      and entity_id = (select id from emp_ctx where key = 'lucas_keep')
+      and entity_id = (select id from emp_ctx where key = 'mateo_keep')
       and type = 'smart_task_assigned'
       and recipient_user_id = 'e1760000-0000-4000-8000-000000000013'),
   0, 'la cuenta que se fue ya no conserva el aviso de «Tarea asignada»');
@@ -435,13 +435,13 @@ select lives_ok(
   $$select public.link_erp_user_to_employee(
       'e1760000-0000-4000-8000-000000000013',
       'e1760000-0000-4000-8000-000000000023')$$,
-  'la manager vuelve a vincular a Lucas');
+  'la manager vuelve a vincular a Mateo');
 reset role;
 select pg_temp.commit_sync();
 
 select is(
   (select assigned_to from public.smart_tasks
-    where id = (select id from emp_ctx where key = 'lucas_keep')),
+    where id = (select id from emp_ctx where key = 'mateo_keep')),
   'e1760000-0000-4000-8000-000000000013'::uuid,
   'al volver a tener cuenta, la tarea le vuelve a llegar');
 
@@ -457,18 +457,18 @@ set local role authenticated;
 
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from emp_ctx where key = 'vicente_by_employee'), null, 'assign',
+      (select id from emp_ctx where key = 'tomas_by_employee'), null, 'assign',
       jsonb_build_object('assigned_employee_id', 'e1760000-0000-4000-8000-000000000022'),
-      'emp-reassign-to-braulio')$$,
-  'la manager reasigna de Vicente a Braulio por trabajador');
+      'emp-reassign-to-hernan')$$,
+  'la manager reasigna de Tomas a Hernan por trabajador');
 reset role;
 
 select results_eq(
   $$select assigned_employee_id, assigned_to
-      from public.smart_tasks where id = (select id from emp_ctx where key = 'vicente_by_employee')$$,
+      from public.smart_tasks where id = (select id from emp_ctx where key = 'tomas_by_employee')$$,
   $$values ('e1760000-0000-4000-8000-000000000022'::uuid,
             'e1760000-0000-4000-8000-000000000014'::uuid)$$,
-  'reasignar deja la tarea en Braulio y en su cuenta, no en la de Vicente');
+  'reasignar deja la tarea en Hernan y en su cuenta, no en la de Tomas');
 
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'e1760000-0000-4000-8000-000000000011', 'role', 'authenticated'
@@ -476,14 +476,14 @@ select set_config('request.jwt.claims', jsonb_build_object(
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from emp_ctx where key = 'lucas'), null, 'assign',
-      '{}'::jsonb, 'emp-unassign-lucas')$$,
+      (select id from emp_ctx where key = 'mateo'), null, 'assign',
+      '{}'::jsonb, 'emp-unassign-mateo')$$,
   'la manager desasigna');
 reset role;
 
 select results_eq(
   $$select assigned_employee_id, assigned_to
-      from public.smart_tasks where id = (select id from emp_ctx where key = 'lucas')$$,
+      from public.smart_tasks where id = (select id from emp_ctx where key = 'mateo')$$,
   $$values (null::uuid, null::uuid)$$,
   'desasignar suelta trabajador y cuenta');
 
@@ -494,14 +494,14 @@ select set_config('request.jwt.claim.sub', 'e1760000-0000-4000-8000-000000000012
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from emp_ctx where key = 'vicente_by_user'), null, 'return',
-      jsonb_build_object('reason', 'No me corresponde'), 'emp-return-vicente')$$,
-  'Vicente devuelve su tarea');
+      (select id from emp_ctx where key = 'tomas_by_user'), null, 'return',
+      jsonb_build_object('reason', 'No me corresponde'), 'emp-return-tomas')$$,
+  'Tomas devuelve su tarea');
 reset role;
 
 select results_eq(
   $$select assigned_employee_id, assigned_to
-      from public.smart_tasks where id = (select id from emp_ctx where key = 'vicente_by_user')$$,
+      from public.smart_tasks where id = (select id from emp_ctx where key = 'tomas_by_user')$$,
   $$values (null::uuid, null::uuid)$$,
   'devolver suelta también al trabajador: la tarea vuelve a quedar sin responsable');
 
@@ -513,7 +513,7 @@ set local role authenticated;
 select throws_ok(
   $$update public.smart_tasks
        set assigned_employee_id = 'e1760000-0000-4000-8000-000000000023'
-     where id = (select id from emp_ctx where key = 'vicente_keep')$$,
+     where id = (select id from emp_ctx where key = 'tomas_keep')$$,
   '42501', null,
   'cambiar de trabajador es reasignar, y sólo lo hace el creador o una manager');
 reset role;
@@ -542,7 +542,7 @@ select lives_ok(
   $$select public.smart_task_command_v1(
       (select id from emp_ctx where key = 'legacy'), null, 'acknowledge',
       '{}'::jsonb, 'emp-ack-legacy')$$,
-  'Vicente acusa recibo de su tarea');
+  'Tomas acusa recibo de su tarea');
 reset role;
 
 -- Así quedaba una tarea antes de esta migración: cuenta sin trabajador.
@@ -582,7 +582,7 @@ select results_eq(
            'e1760000-0000-4000-8000-000000000012'::uuid,
            assigned_at, assigned_by, acknowledged_at, acknowledged_by, version, events
       from legacy_before$$,
-  'el relleno escribe a Vicente y conserva fecha, autor, acuse, versión y eventos');
+  'el relleno escribe a Tomas y conserva fecha, autor, acuse, versión y eventos');
 
 -- ============================================================================
 -- La ruta directa también registra la asignación a alguien sin cuenta

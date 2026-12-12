@@ -538,7 +538,7 @@ void main() {
       expect(
         find.descendant(
           of: profile,
-          matching: find.text('Claudio Catalán'),
+          matching: find.text('Sergio Valdés'),
         ),
         findsOneWidget,
       );
@@ -1076,9 +1076,9 @@ class _ShellHarness {
     await profile.synchronize(
       identity: const CurrentUserIdentity(
         id: 'shell-user',
-        email: 'claudio@example.com',
+        email: 'sergio@example.com',
         emailVerified: true,
-        metadata: {'display_name': 'Claudio Catalán'},
+        metadata: {'display_name': 'Sergio Valdés'},
       ),
       resolveTenantId: () async => 'tenant',
     );

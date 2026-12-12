@@ -656,7 +656,7 @@ void main() {
 
   group('5g · método actual que Nóminas no puede pagar', () {
     // **No es alcanzable en vivo sin escribir.** En producción el único
-    // trabajador cuyo método apunta a `Cheque` es `Fernando Tapia`, y tiene
+    // trabajador cuyo método apunta a `Cheque` es `Rafael Mena`, y tiene
     // **0 líneas en 0 semanas** (medido el 2026-08-01): la hoja se abre desde
     // la fila de una persona en una semana, así que llegar a su estado exigiría
     // crearle una línea, que es una escritura de producción. Se cubre por
@@ -897,7 +897,7 @@ Widget _host({
     home: Scaffold(
       body: Center(
         child: PayrollMethodSheet(
-          employeeName: 'Vicente Díaz',
+          employeeName: 'Tomas Núñez',
           options: const <PayrollMethodOption>[
             transfer,
             PayrollMethodOption(id: 'm-cash', code: 'cash', name: 'Efectivo'),

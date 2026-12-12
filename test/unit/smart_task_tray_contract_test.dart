@@ -370,15 +370,15 @@ void main() {
             'job_item_id': 'item-1',
             'item_name': 'Purga de frenos',
             'done_at': '2026-09-26T15:10:00Z',
-            'done_by_name': 'Braulio Muñoz',
+            'done_by_name': 'Hernan Ibáñez',
           },
         ],
         'handoff_note': 'Falta revisar el salto',
         'handoff_note_at': '2026-09-26T21:40:00Z',
-        'handoff_note_by_name': 'Braulio Muñoz',
+        'handoff_note_by_name': 'Hernan Ibáñez',
       });
       expect(view.handoffNote, 'Falta revisar el salto');
-      expect(view.handoffNoteByName, 'Braulio Muñoz');
+      expect(view.handoffNoteByName, 'Hernan Ibáñez');
       expect(view.jobItems.single['job_item_id'], 'item-1');
       expect(view.isOverdueAt(DateTime(2026, 9, 26, 23, 30)), isFalse,
           reason: 'el día del plazo no está vencida');
@@ -467,7 +467,7 @@ void main() {
           'id': 'note-1',
           'body': ' Rayos cortados ',
           'created_at': '2026-09-27T12:30:00Z',
-          'author_name': 'Braulio Muñoz',
+          'author_name': 'Hernan Ibáñez',
           'mine': true,
         },
         'note_count': 2,
@@ -482,7 +482,7 @@ void main() {
       final entry = ServiceTimelineEntry.fromJson({
         'occurred_at': '2026-09-27T13:05:00Z',
         'kind': 'note_edited',
-        'actor_name': 'Braulio Muñoz',
+        'actor_name': 'Hernan Ibáñez',
         'from_portal': true,
         'note': 'Tres rayos',
         'previous_note': 'Dos rayos',

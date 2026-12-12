@@ -12,8 +12,8 @@ void main() {
         employeeCount: 1,
         lines: <PayrollVoucherLine>[
           _line(
-            employeeId: 'employee-lucas',
-            employeeName: 'Lucas Pacheco',
+            employeeId: 'employee-mateo',
+            employeeName: 'Mateo Rivas',
             workedHours: 8,
             overtimeHours: 1.5,
             hourlyRate: 4000,
@@ -23,8 +23,8 @@ void main() {
             totalAmount: 41000,
           ),
           _line(
-            employeeId: 'employee-rodrigo',
-            employeeName: 'Rodrigo Guillermo Nieto',
+            employeeId: 'employee-bruno',
+            employeeName: 'Bruno Octavio Barra',
             workedHours: 2,
             hourlyRate: 1750,
             regularAmount: 3500,
@@ -47,20 +47,20 @@ void main() {
       expect(preview.totalAmount, 44500);
       expect(preview.workers, hasLength(2));
 
-      final lucas = preview.workers.first;
-      expect(lucas.workerId, 'employee-lucas');
-      expect(lucas.name, 'Lucas Pacheco');
-      expect(lucas.initials, 'LP');
-      expect(lucas.hours, 8);
-      expect(lucas.overtimeHours, 1.5);
-      expect(lucas.rateAmount, 4000);
-      expect(lucas.overtimeRateAmount, 6000);
-      expect(lucas.totalAmount, 41000);
-      expect(lucas.isIncluded, isTrue);
+      final mateo = preview.workers.first;
+      expect(mateo.workerId, 'employee-mateo');
+      expect(mateo.name, 'Mateo Rivas');
+      expect(mateo.initials, 'MR');
+      expect(mateo.hours, 8);
+      expect(mateo.overtimeHours, 1.5);
+      expect(mateo.rateAmount, 4000);
+      expect(mateo.overtimeRateAmount, 6000);
+      expect(mateo.totalAmount, 41000);
+      expect(mateo.isIncluded, isTrue);
 
-      final rodrigo = preview.workers.last;
-      expect(rodrigo.initials, 'RG');
-      expect(rodrigo.isIncluded, isFalse);
+      final bruno = preview.workers.last;
+      expect(bruno.initials, 'BO');
+      expect(bruno.isIncluded, isFalse);
     });
 
     test('rejects a voucher whose period is not the exact civil week', () {
@@ -78,8 +78,8 @@ void main() {
     test('rejects duplicate voucher employee IDs', () {
       final voucher = _voucher(
         lines: <PayrollVoucherLine>[
-          _line(employeeId: 'employee-lucas'),
-          _line(employeeId: 'employee-lucas'),
+          _line(employeeId: 'employee-mateo'),
+          _line(employeeId: 'employee-mateo'),
         ],
       );
 
@@ -106,17 +106,17 @@ void main() {
         const evidence = PayrollSettlementEvidence(
           id: 'evidence-1',
           voucherId: 'voucher-42',
-          lineId: 'line-lucas',
+          lineId: 'line-mateo',
           kind: PayrollSettlementEvidenceKind.payment,
           source: PayrollSettlementEvidenceSource.manual,
           amount: 200,
         );
         final evidenceList = <PayrollSettlementEvidence>[evidence];
         final originalLucas = _line(
-          id: 'line-lucas',
+          id: 'line-mateo',
           voucherId: 'voucher-42',
-          employeeId: 'employee-lucas',
-          employeeName: 'Lucas Pacheco',
+          employeeId: 'employee-mateo',
+          employeeName: 'Mateo Rivas',
           workedHours: 8,
           overtimeHours: 1,
           hourlyRate: 3500,
@@ -125,8 +125,8 @@ void main() {
           overtimeAmount: 5250,
           totalAmount: 33250,
           paymentMethod: 'transfer',
-          expenseId: 'expense-lucas',
-          salaryAccountId: 'salary-account-lucas',
+          expenseId: 'expense-mateo',
+          salaryAccountId: 'salary-account-mateo',
           salaryAccountLabel: '6101-01 · Sueldos',
           paymentMethodId: 'method-transfer',
           paymentAccountId: 'account-bank',
@@ -137,10 +137,10 @@ void main() {
           settlementEvidence: evidenceList,
         );
         final originalRodrigo = _line(
-          id: 'line-rodrigo',
+          id: 'line-bruno',
           voucherId: 'voucher-42',
-          employeeId: 'employee-rodrigo',
-          employeeName: 'Rodrigo Nieto',
+          employeeId: 'employee-bruno',
+          employeeName: 'Bruno Barra',
           workedHours: 5,
           hourlyRate: 4000,
           regularAmount: 20000,
@@ -148,7 +148,7 @@ void main() {
           paymentMethod: 'cash',
           paymentMethodId: 'method-cash',
           paymentAccountId: 'account-cash',
-          salaryAccountId: 'salary-account-rodrigo',
+          salaryAccountId: 'salary-account-bruno',
         );
         final voucher = _voucher(
           id: 'voucher-42',
@@ -166,7 +166,7 @@ void main() {
           workers: const <PayrollGenerationWorkerLine>[
             // Deliberately reversed: identity, not row order, owns the edit.
             PayrollGenerationWorkerLine(
-              workerId: 'employee-rodrigo',
+              workerId: 'employee-bruno',
               name: 'A name from UI must not overwrite persisted metadata',
               initials: 'RN',
               hours: 12,
@@ -175,8 +175,8 @@ void main() {
               isIncluded: false,
             ),
             PayrollGenerationWorkerLine(
-              workerId: 'employee-lucas',
-              name: 'Lucas edited label',
+              workerId: 'employee-mateo',
+              name: 'Mateo edited label',
               initials: 'LE',
               hours: 7.25,
               overtimeHours: 1.5,
@@ -210,39 +210,39 @@ void main() {
         expect(updated.totalAmount, 38000);
         expect(updated.employeeCount, 1);
 
-        final lucas = updated.lines.first;
-        expect(lucas.id, originalLucas.id);
-        expect(lucas.voucherId, originalLucas.voucherId);
-        expect(lucas.employeeId, originalLucas.employeeId);
-        expect(lucas.employeeName, originalLucas.employeeName);
-        expect(lucas.workedHours, 7.25);
-        expect(lucas.overtimeHours, 1.5);
-        expect(lucas.hourlyRate, 4000);
-        expect(lucas.overtimeRate, 6000);
-        expect(lucas.regularAmount, 29000);
-        expect(lucas.overtimeAmount, 9000);
-        expect(lucas.totalAmount, 38000);
-        expect(lucas.balance, 37800);
-        expect(lucas.paymentMethod, originalLucas.paymentMethod);
-        expect(lucas.expenseId, originalLucas.expenseId);
-        expect(lucas.salaryAccountId, originalLucas.salaryAccountId);
-        expect(lucas.salaryAccountLabel, originalLucas.salaryAccountLabel);
-        expect(lucas.paymentMethodId, originalLucas.paymentMethodId);
-        expect(lucas.paymentAccountId, originalLucas.paymentAccountId);
-        expect(lucas.cashPaid, originalLucas.cashPaid);
-        expect(lucas.advancesApplied, originalLucas.advancesApplied);
-        expect(lucas.settledAmount, originalLucas.settledAmount);
-        expect(lucas.settlementEvidence, same(evidenceList));
+        final mateo = updated.lines.first;
+        expect(mateo.id, originalLucas.id);
+        expect(mateo.voucherId, originalLucas.voucherId);
+        expect(mateo.employeeId, originalLucas.employeeId);
+        expect(mateo.employeeName, originalLucas.employeeName);
+        expect(mateo.workedHours, 7.25);
+        expect(mateo.overtimeHours, 1.5);
+        expect(mateo.hourlyRate, 4000);
+        expect(mateo.overtimeRate, 6000);
+        expect(mateo.regularAmount, 29000);
+        expect(mateo.overtimeAmount, 9000);
+        expect(mateo.totalAmount, 38000);
+        expect(mateo.balance, 37800);
+        expect(mateo.paymentMethod, originalLucas.paymentMethod);
+        expect(mateo.expenseId, originalLucas.expenseId);
+        expect(mateo.salaryAccountId, originalLucas.salaryAccountId);
+        expect(mateo.salaryAccountLabel, originalLucas.salaryAccountLabel);
+        expect(mateo.paymentMethodId, originalLucas.paymentMethodId);
+        expect(mateo.paymentAccountId, originalLucas.paymentAccountId);
+        expect(mateo.cashPaid, originalLucas.cashPaid);
+        expect(mateo.advancesApplied, originalLucas.advancesApplied);
+        expect(mateo.settledAmount, originalLucas.settledAmount);
+        expect(mateo.settlementEvidence, same(evidenceList));
 
-        final rodrigo = updated.lines.last;
-        expect(rodrigo.isIncluded, isFalse);
-        expect(rodrigo.workedHours, 12);
-        expect(rodrigo.hourlyRate, 5000);
-        expect(rodrigo.regularAmount, 60000);
-        expect(rodrigo.totalAmount, 60000);
-        expect(rodrigo.paymentMethodId, originalRodrigo.paymentMethodId);
-        expect(rodrigo.paymentAccountId, originalRodrigo.paymentAccountId);
-        expect(rodrigo.salaryAccountId, originalRodrigo.salaryAccountId);
+        final bruno = updated.lines.last;
+        expect(bruno.isIncluded, isFalse);
+        expect(bruno.workedHours, 12);
+        expect(bruno.hourlyRate, 5000);
+        expect(bruno.regularAmount, 60000);
+        expect(bruno.totalAmount, 60000);
+        expect(bruno.paymentMethodId, originalRodrigo.paymentMethodId);
+        expect(bruno.paymentAccountId, originalRodrigo.paymentAccountId);
+        expect(bruno.salaryAccountId, originalRodrigo.salaryAccountId);
       },
     );
 
@@ -250,7 +250,7 @@ void main() {
         () {
       final voucher = _voucher(
         lines: <PayrollVoucherLine>[
-          _line(employeeId: 'employee-lucas'),
+          _line(employeeId: 'employee-mateo'),
         ],
       );
       final wrongWeek = PayrollGenerationPreview(
@@ -259,8 +259,8 @@ void main() {
         totalAmount: 0,
         workers: const <PayrollGenerationWorkerLine>[
           PayrollGenerationWorkerLine(
-            workerId: 'employee-lucas',
-            name: 'Lucas Pacheco',
+            workerId: 'employee-mateo',
+            name: 'Mateo Rivas',
             initials: 'LP',
             hours: 0,
             rateAmount: 0,
@@ -309,8 +309,8 @@ void main() {
     test('rejects duplicate preview employee IDs and non-draft vouchers', () {
       final voucher = _voucher(
         lines: <PayrollVoucherLine>[
-          _line(employeeId: 'employee-lucas'),
-          _line(employeeId: 'employee-rodrigo'),
+          _line(employeeId: 'employee-mateo'),
+          _line(employeeId: 'employee-bruno'),
         ],
       );
       final duplicatePreview = PayrollGenerationPreview(
@@ -319,16 +319,16 @@ void main() {
         totalAmount: 0,
         workers: const <PayrollGenerationWorkerLine>[
           PayrollGenerationWorkerLine(
-            workerId: 'employee-lucas',
-            name: 'Lucas Pacheco',
+            workerId: 'employee-mateo',
+            name: 'Mateo Rivas',
             initials: 'LP',
             hours: 0,
             rateAmount: 0,
             totalAmount: 0,
           ),
           PayrollGenerationWorkerLine(
-            workerId: 'employee-lucas',
-            name: 'Lucas Duplicado',
+            workerId: 'employee-mateo',
+            name: 'Mateo Duplicado',
             initials: 'LD',
             hours: 0,
             rateAmount: 0,

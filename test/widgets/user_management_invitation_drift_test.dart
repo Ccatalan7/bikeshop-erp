@@ -52,8 +52,8 @@ void main() {
       // genérica: sin el correo de la ficha no se sabe a dónde reinvitar. El
       // de la invitación no se repite porque ya está en el encabezado.
       final body = tester.widget<VbNotice>(notice).body ?? '';
-      expect(body, contains('Vicente Díaz'));
-      expect(body, contains('vicente.diaz@gmail.com'));
+      expect(body, contains('Tomas Núñez'));
+      expect(body, contains('tomas.nunez@gmail.com'));
       expect(tester.takeException(), isNull);
     },
   );
@@ -191,11 +191,11 @@ class _DriftUserManagementService extends UserManagementService {
       'invitations': <Map<String, dynamic>>[
         {
           'id': 'invitation-drift',
-          'email': 'vicente.diazf@usm.cl',
+          'email': 'tomas.diazf@usm.cl',
           'role': 'admin',
           'status': 'pending',
           'permissions': <String, bool>{},
-          'employee_id': 'employee-vicente',
+          'employee_id': 'employee-tomas',
           'expires_at': '2026-08-12T16:19:00Z',
           'created_at': '2026-08-04T23:22:00Z',
         },
@@ -222,9 +222,9 @@ class _DriftUserManagementService extends UserManagementService {
       ],
       'employeeAccessStates': <Map<String, dynamic>>[
         _employee(
-          'employee-vicente',
-          'Vicente Díaz',
-          'vicente.diaz@gmail.com',
+          'employee-tomas',
+          'Tomas Núñez',
+          'tomas.nunez@gmail.com',
         ),
         _employee(
           'employee-alineada',

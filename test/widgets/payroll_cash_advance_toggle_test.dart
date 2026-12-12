@@ -55,7 +55,7 @@ void main() {
               return SizedBox.expand(
                 child: PayrollCashSurface(
                   weekLabel: 'Semana 28',
-                  personName: 'Rodrigo Guillermo Nieto',
+                  personName: 'Bruno Octavio Barra',
                   initials: 'RG',
                   avatarColor: PayrollTokens.avatarSky,
                   hoursAndMethod: '5,0 h · efectivo',

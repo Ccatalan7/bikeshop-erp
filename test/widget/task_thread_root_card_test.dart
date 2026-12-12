@@ -20,9 +20,9 @@ void main() {
       title: 'Prueba de comentarios · PG-00527',
       description: 'Revisa el trabajo y responde dentro de este hilo.',
       createdBy: 'owner',
-      assignedTo: 'claudio',
+      assignedTo: 'sergio',
       creatorName: 'Viñabike',
-      assigneeName: 'Claudio Catalán',
+      assigneeName: 'Sergio Valdés',
       linkedJobId: 'job-527',
       linkedJobNumber: 'PG-00527',
     );

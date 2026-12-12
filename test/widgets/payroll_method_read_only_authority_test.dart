@@ -38,7 +38,7 @@ void main() {
       home: Scaffold(
         body: Center(
           child: PayrollMethodSheet(
-            employeeName: 'Vicente Díaz',
+            employeeName: 'Tomas Núñez',
             options: const <PayrollMethodOption>[transfer, cash],
             authority: authority,
             returnLabel: 'Vuelves a la lista de la semana',

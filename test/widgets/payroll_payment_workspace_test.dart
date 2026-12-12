@@ -73,7 +73,7 @@ void main() {
     final sharedTarget = _target(
       id: 'shared',
       voucherId: 'voucher-new',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
       periodStart: const PayrollCivilDate(2026, 8, 3),
       periodEnd: const PayrollCivilDate(2026, 8, 9),
     );
@@ -106,7 +106,7 @@ void main() {
           _target(
             id: 'older',
             voucherId: 'voucher-old',
-            name: 'Vicente Díaz',
+            name: 'Tomas Núñez',
           ),
           sharedTarget,
         ],
@@ -174,7 +174,7 @@ void main() {
       final target = _target(
         id: 'inline-$width',
         voucherId: 'voucher-inline',
-        name: 'Fernando Tapia',
+        name: 'Rafael Mena',
       );
       final controller = PayrollPaymentWorkspaceController(
         request: PayrollPaymentWorkspaceRequest.single(
@@ -270,7 +270,7 @@ void main() {
       final target = _target(
         id: 'mobile-dialog-$width',
         voucherId: 'voucher-mobile',
-        name: 'Fernando Tapia',
+        name: 'Rafael Mena',
       );
       final controller = PayrollPaymentWorkspaceController(
         request: PayrollPaymentWorkspaceRequest.single(
@@ -341,7 +341,7 @@ void main() {
     final target = _target(
       id: 'inline-dirty-close',
       voucherId: 'voucher-inline-dirty-close',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
     );
     final controller = PayrollPaymentWorkspaceController(
       request: PayrollPaymentWorkspaceRequest.single(
@@ -402,13 +402,13 @@ void main() {
       final older = _target(
         id: 'older-worker',
         voucherId: 'voucher-old',
-        name: 'Rodrigo Nieto',
+        name: 'Bruno Barra',
         balanceClp: 20000,
       );
       final newerB = _target(
         id: 'newer-worker-b',
         voucherId: 'voucher-new',
-        name: 'Vicente Díaz',
+        name: 'Tomas Núñez',
         balanceClp: 94500,
         periodStart: const PayrollCivilDate(2026, 8, 3),
         periodEnd: const PayrollCivilDate(2026, 8, 9),
@@ -416,7 +416,7 @@ void main() {
       final newerA = _target(
         id: 'newer-worker-a',
         voucherId: 'voucher-new',
-        name: 'Fernando Tapia',
+        name: 'Rafael Mena',
         balanceClp: 38500,
         periodStart: const PayrollCivilDate(2026, 8, 3),
         periodEnd: const PayrollCivilDate(2026, 8, 9),
@@ -530,7 +530,7 @@ void main() {
     final target = _target(
       id: 'advance-full',
       voucherId: 'voucher-advance-full',
-      name: 'Rodrigo Nieto',
+      name: 'Bruno Barra',
       balanceClp: 42000,
       preferredPaymentMethodId: 'method-cash',
       advances: const <PayrollAdvanceOption>[
@@ -590,7 +590,7 @@ void main() {
     final target = _target(
       id: 'advance-partial',
       voucherId: 'voucher-advance-partial',
-      name: 'Rodrigo Nieto',
+      name: 'Bruno Barra',
       balanceClp: 42000,
       preferredPaymentMethodId: 'method-cash',
       advances: const <PayrollAdvanceOption>[
@@ -655,7 +655,7 @@ void main() {
     final target = _target(
       id: 'advance-multiple',
       voucherId: 'voucher-advance-multiple',
-      name: 'Rodrigo Nieto',
+      name: 'Bruno Barra',
       balanceClp: 42000,
       advances: const <PayrollAdvanceOption>[
         PayrollAdvanceOption(
@@ -705,7 +705,7 @@ void main() {
     final target = _target(
       id: 'advance-phone',
       voucherId: 'voucher-advance-phone',
-      name: 'Rodrigo Nieto',
+      name: 'Bruno Barra',
       balanceClp: 42000,
       advances: const <PayrollAdvanceOption>[
         PayrollAdvanceOption(
@@ -748,12 +748,12 @@ void main() {
     final first = _target(
       id: 'locked-first',
       voucherId: 'voucher-locked',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
     );
     final second = _target(
       id: 'locked-second',
       voucherId: 'voucher-locked',
-      name: 'Vicente Díaz',
+      name: 'Tomas Núñez',
     );
     final controller = PayrollPaymentWorkspaceController(
       request: PayrollPaymentWorkspaceRequest.batch(
@@ -887,7 +887,7 @@ void main() {
     final first = _target(
       id: 'first',
       voucherId: 'voucher-new',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
       balanceClp: 50000,
       periodStart: const PayrollCivilDate(2026, 8, 3),
       periodEnd: const PayrollCivilDate(2026, 8, 9),
@@ -895,7 +895,7 @@ void main() {
     final second = _target(
       id: 'second',
       voucherId: 'voucher-new',
-      name: 'Vicente Díaz',
+      name: 'Tomas Núñez',
       balanceClp: 50000,
       periodStart: const PayrollCivilDate(2026, 8, 3),
       periodEnd: const PayrollCivilDate(2026, 8, 9),
@@ -1008,7 +1008,7 @@ void main() {
           _target(
             id: 'default-without-bank-reference',
             voucherId: 'voucher-confirmed',
-            name: 'Fernando Tapia',
+            name: 'Rafael Mena',
             balanceClp: 72000,
           ),
         ],
@@ -1061,13 +1061,13 @@ void main() {
       bookingDate: PayrollCivilDate(2026, 8, 11),
       direction: PayrollStatementMovementDirection.outgoing,
       amountClp: 71750,
-      description: 'App-traspaso A: Vicente Díaz Internet',
+      description: 'App-traspaso A: Tomas Núñez Internet',
       suggestedErpAccountId: 'account-bank',
     );
     final target = _target(
       id: 'ocr-prefilled',
       voucherId: 'voucher-confirmed',
-      name: 'Vicente Díaz',
+      name: 'Tomas Núñez',
       balanceClp: 71750,
       candidates: const <PayrollOcrPaymentCandidate>[
         PayrollOcrPaymentCandidate(
@@ -1136,13 +1136,13 @@ void main() {
     final adjusted = _target(
       id: 'manually-adjusted',
       voucherId: 'voucher-adjusted',
-      name: 'Vicente Díaz',
+      name: 'Tomas Núñez',
       balanceClp: 135000,
     );
     final untouched = _target(
       id: 'untouched-default',
       voucherId: 'voucher-adjusted',
-      name: 'Lucas Pacheco',
+      name: 'Mateo Rivas',
       balanceClp: 36400,
     );
     final controller = PayrollPaymentWorkspaceController(
@@ -1213,14 +1213,14 @@ void main() {
           _target(
             id: 'draft-worker',
             voucherId: 'voucher-draft',
-            name: 'Vicente Díaz',
+            name: 'Tomas Núñez',
             voucherStatus: 'draft',
             reconciliationVersion: 7,
           ),
           _target(
             id: 'confirmed-worker',
             voucherId: 'voucher-confirmed',
-            name: 'Lucas Pacheco',
+            name: 'Mateo Rivas',
             voucherStatus: 'confirmed',
             reconciliationVersion: 4,
           ),
@@ -1310,13 +1310,13 @@ void main() {
       bookingDate: PayrollCivilDate(2026, 8, 11),
       direction: PayrollStatementMovementDirection.outgoing,
       amountClp: 80000,
-      description: 'Transferencia a Fernando',
+      description: 'Transferencia a Rafael',
       suggestedErpAccountId: 'account-bank',
     );
     final target = _target(
       id: 'salary-plus-supplies',
       voucherId: 'voucher-new',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
       balanceClp: 70000,
       candidates: const <PayrollOcrPaymentCandidate>[
         PayrollOcrPaymentCandidate(
@@ -1450,7 +1450,7 @@ void main() {
     final target = _target(
       id: 'focused-concept-reference',
       voucherId: 'voucher-focused-concept',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
       balanceClp: 72000,
     );
     final controller = PayrollPaymentWorkspaceController(
@@ -1535,9 +1535,9 @@ void main() {
       '72 mil cubiertos como 62 mil de sueldo y 10 mil incluidos dejan cero pendiente',
       (tester) async {
     final target = _target(
-      id: 'fernando-included-expense',
+      id: 'rafael-included-expense',
       voucherId: 'voucher-week-27',
-      name: 'Fernando Tapia',
+      name: 'Rafael Mena',
       balanceClp: 72000,
     );
     final controller = PayrollPaymentWorkspaceController(
@@ -1565,7 +1565,7 @@ void main() {
             paymentMethodId: 'method-transfer',
             paymentAccountId: 'account-bank',
             paymentDate: PayrollCivilDate(2026, 8, 11),
-            reference: 'App-traspaso A: Fernando Tapia Internet',
+            reference: 'App-traspaso A: Rafael Mena Internet',
           ),
         ],
       )
@@ -1586,7 +1586,7 @@ void main() {
               paymentMethodId: 'method-transfer',
               paymentAccountId: 'account-bank',
               paymentDate: PayrollCivilDate(2026, 8, 11),
-              reference: 'App-traspaso A: Fernando Tapia Internet',
+              reference: 'App-traspaso A: Rafael Mena Internet',
             ),
           ],
         ),
@@ -1609,7 +1609,7 @@ void main() {
 
     final row = find.byKey(
       const ValueKey<String>(
-        'payroll-payment-row-fernando-included-expense',
+        'payroll-payment-row-rafael-included-expense',
       ),
     );
     expect(
@@ -1618,7 +1618,7 @@ void main() {
 
     final details = find.byKey(
       const ValueKey<String>(
-        'payroll-payment-details-fernando-included-expense',
+        'payroll-payment-details-rafael-included-expense',
       ),
     );
     await bringIntoViewport(tester, details);
@@ -1628,7 +1628,7 @@ void main() {
     expect(
       find.byKey(
         const ValueKey<String>(
-          'payroll-payment-editor-fernando-included-expense',
+          'payroll-payment-editor-rafael-included-expense',
         ),
       ),
       findsOneWidget,
@@ -1668,7 +1668,7 @@ void main() {
       final first = _target(
         id: 'responsive-first',
         voucherId: 'voucher-new',
-        name: 'Fernando José Tapia Carrillo',
+        name: 'Rafael José Mena Carrasco',
         balanceClp: 125000,
         periodStart: const PayrollCivilDate(2026, 8, 3),
         periodEnd: const PayrollCivilDate(2026, 8, 9),
@@ -1679,12 +1679,12 @@ void main() {
             _target(
               id: 'responsive-older',
               voucherId: 'voucher-old',
-              name: 'Rodrigo Guillermo Nieto',
+              name: 'Bruno Octavio Barra',
             ),
             _target(
               id: 'responsive-second',
               voucherId: 'voucher-new',
-              name: 'Vicente Díaz',
+              name: 'Tomas Núñez',
               periodStart: const PayrollCivilDate(2026, 8, 3),
               periodEnd: const PayrollCivilDate(2026, 8, 9),
             ),
@@ -1766,21 +1766,21 @@ void main() {
           _target(
             id: 'phone-older',
             voucherId: 'voucher-old',
-            name: 'Rodrigo Guillermo Nieto',
+            name: 'Bruno Octavio Barra',
             balanceClp: 20000,
           ),
           _target(
-            id: 'phone-vicente',
+            id: 'phone-tomas',
             voucherId: 'voucher-new',
-            name: 'Vicente Díaz',
+            name: 'Tomas Núñez',
             balanceClp: 94500,
             periodStart: const PayrollCivilDate(2026, 8, 3),
             periodEnd: const PayrollCivilDate(2026, 8, 9),
           ),
           _target(
-            id: 'phone-fernando',
+            id: 'phone-rafael',
             voucherId: 'voucher-new',
-            name: 'Fernando José Tapia Carrillo',
+            name: 'Rafael José Mena Carrasco',
             balanceClp: 125000,
             periodStart: const PayrollCivilDate(2026, 8, 3),
             periodEnd: const PayrollCivilDate(2026, 8, 9),
@@ -1792,8 +1792,8 @@ void main() {
     addTearDown(controller.dispose);
     controller
       ..setSimplePaymentMethod('phone-older', 'method-cash')
-      ..setSimplePaymentMethod('phone-vicente', 'method-transfer')
-      ..setSimplePaymentMethod('phone-fernando', 'method-transfer');
+      ..setSimplePaymentMethod('phone-tomas', 'method-transfer')
+      ..setSimplePaymentMethod('phone-rafael', 'method-transfer');
 
     await pumpWorkspace(
       tester,
@@ -1829,9 +1829,9 @@ void main() {
     );
 
     for (final entry in <(String, String, String)>[
-      ('phone-fernando', 'Fernando José Tapia Carrillo', r'$125.000'),
-      ('phone-vicente', 'Vicente Díaz', r'$94.500'),
-      ('phone-older', 'Rodrigo Guillermo Nieto', r'$20.000'),
+      ('phone-rafael', 'Rafael José Mena Carrasco', r'$125.000'),
+      ('phone-tomas', 'Tomas Núñez', r'$94.500'),
+      ('phone-older', 'Bruno Octavio Barra', r'$20.000'),
     ]) {
       final row = find.byKey(
         ValueKey<String>('payroll-payment-row-${entry.$1}'),
@@ -1886,7 +1886,7 @@ void main() {
           _target(
             id: 'committed-worker',
             voucherId: 'committed-voucher',
-            name: 'Fernando Tapia',
+            name: 'Rafael Mena',
           ),
         ],
         paymentMethods: _paymentMethods,

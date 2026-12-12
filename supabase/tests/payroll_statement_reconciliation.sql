@@ -355,7 +355,7 @@ values
     '7f281000-0000-4000-8000-000000000305',
     '7f281000-0000-4000-8000-000000000001',
     '610101',
-    'Sueldo Vicente',
+    'Sueldo Tomas',
     'expense',
     'operatingExpense'
   ),
@@ -363,7 +363,7 @@ values
     '7f281000-0000-4000-8000-000000000306',
     '7f281000-0000-4000-8000-000000000001',
     '610102',
-    'Sueldo Guillermo',
+    'Sueldo Octavio',
     'expense',
     'operatingExpense'
   ),
@@ -496,8 +496,8 @@ values
     '7f281000-0000-4000-8000-000000000201',
     '7f281000-0000-4000-8000-000000000001',
     'STMT-001',
-    'Vicente',
-    'Díaz',
+    'Tomas',
+    'Núñez',
     'Manager',
     '7f281000-0000-4000-8000-000000000305',
     'transfer',
@@ -507,8 +507,8 @@ values
     '7f281000-0000-4000-8000-000000000202',
     '7f281000-0000-4000-8000-000000000001',
     'STMT-002',
-    'Rodrigo Guillermo',
-    'Nieto',
+    'Bruno Octavio',
+    'Barra',
     'Mecánico',
     '7f281000-0000-4000-8000-000000000306',
     'cash',
@@ -908,7 +908,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000501',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     36.5,
     3500,
     127750,
@@ -924,7 +924,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000502',
     '7f281000-0000-4000-8000-000000000202',
-    'Rodrigo Guillermo Nieto',
+    'Bruno Octavio Barra',
     9.5,
     4000,
     38000,
@@ -940,7 +940,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000503',
     '7f281000-0000-4000-8000-000000000202',
-    'Rodrigo Guillermo Nieto',
+    'Bruno Octavio Barra',
     9,
     4000,
     36000,
@@ -956,7 +956,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000504',
     '7f281000-0000-4000-8000-000000000202',
-    'Rodrigo Guillermo Nieto',
+    'Bruno Octavio Barra',
     2.5,
     4000,
     10000,
@@ -972,7 +972,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000505',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     3500,
     3500,
@@ -988,7 +988,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000506',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1004,7 +1004,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000507',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1036,7 +1036,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000509',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1052,7 +1052,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000510',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1068,7 +1068,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000510',
     '7f281000-0000-4000-8000-000000000202',
-    'Rodrigo Guillermo Nieto',
+    'Bruno Octavio Barra',
     0.25,
     4000,
     1000,
@@ -1084,7 +1084,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000511',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     60,
     1000,
     60000,
@@ -1100,7 +1100,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000512',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1116,7 +1116,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000513',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1132,7 +1132,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000514',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     37,
     3500,
     129500,
@@ -1148,7 +1148,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000515',
     '7f281000-0000-4000-8000-000000000202',
-    'Rodrigo Guillermo Nieto',
+    'Bruno Octavio Barra',
     6.5,
     4000,
     26000,
@@ -1164,7 +1164,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000516',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1180,7 +1180,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000517',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1196,7 +1196,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000518',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1212,7 +1212,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000519',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1228,7 +1228,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000520',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1244,7 +1244,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000521',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     1000,
     1000,
@@ -1260,7 +1260,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000522',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     3500,
     3500,
@@ -1276,7 +1276,7 @@ values
     '7f281000-0000-4000-8000-000000000001',
     '7f281000-0000-4000-8000-000000000523',
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz',
+    'Tomas Núñez',
     1,
     3500,
     3500,
@@ -1660,9 +1660,9 @@ select set_config(
       'amount',
       128000,
       'description_observed',
-      'App-traspaso A: Vicente Díaz',
+      'App-traspaso A: Tomas Núñez',
       'beneficiary_observed',
-      'Vicente Díaz',
+      'Tomas Núñez',
       'document_number',
       'DOC-128000',
       'source_occurrence',
@@ -1686,9 +1686,9 @@ select set_config(
       'amount',
       22000,
       'description_observed',
-      'App-traspaso A: Vicente Díaz',
+      'App-traspaso A: Tomas Núñez',
       'beneficiary_observed',
-      'Vicente Díaz',
+      'Tomas Núñez',
       'document_number',
       'DOC-22000',
       'source_occurrence',
@@ -3131,7 +3131,7 @@ select set_config(
         'description_observed',
         'Unique stale payment',
         'beneficiary_observed',
-        'Vicente Díaz'
+        'Tomas Núñez'
       )
     )
   )::text,
@@ -3230,9 +3230,9 @@ select set_config(
         'amount',
         128000,
         'description_observed',
-        'App-traspaso A: Vicente Díaz',
+        'App-traspaso A: Tomas Núñez',
         'beneficiary_observed',
-        'Vicente Díaz',
+        'Tomas Núñez',
         'document_number',
         'DOC-128000',
         'source_occurrence',
@@ -3994,8 +3994,8 @@ select set_config(
         'transaction_date', '2026-07-27',
         'direction', 'debit',
         'amount', 128000,
-        'description_observed', 'App-traspaso A: Vicente Díaz',
-        'beneficiary_observed', 'Vicente Díaz',
+        'description_observed', 'App-traspaso A: Tomas Núñez',
+        'beneficiary_observed', 'Tomas Núñez',
         'document_number', 'DOC-128000'
       ),
       jsonb_build_object(
@@ -4004,7 +4004,7 @@ select set_config(
         'direction', 'debit',
         'amount', 1000,
         'description_observed', 'Transferencia nueva de nómina',
-        'beneficiary_observed', 'Vicente Díaz',
+        'beneficiary_observed', 'Tomas Núñez',
         'document_number', 'OVERLAP-NEW-1000'
       )
     )
@@ -4420,7 +4420,7 @@ select set_config(
         'transaction_date', null,
         'direction', 'debit',
         'amount', 129500,
-        'description_observed', 'Fecha ilegible para Vicente',
+        'description_observed', 'Fecha ilegible para Tomas',
         'document_number', 'INCOMPLETE-DATE'
       ),
       jsonb_build_object(
@@ -4718,7 +4718,7 @@ select set_config(
         'transaction_date', null,
         'direction', 'debit',
         'amount', 129500,
-        'description_observed', 'Fecha ilegible para Vicente',
+        'description_observed', 'Fecha ilegible para Tomas',
         'document_number', 'INCOMPLETE-DATE'
       )
     )
@@ -4917,8 +4917,8 @@ select set_config(
         'transaction_date', '2026-07-06',
         'direction', 'debit',
         'amount', 129500,
-        'description_observed', 'Pago semana 27 Vicente',
-        'document_number', 'W27-VICENTE-129500'
+        'description_observed', 'Pago semana 27 Tomas',
+        'document_number', 'W27-TOMAS-129500'
       ),
       jsonb_build_object(
         'ordinal', 2,
@@ -5012,7 +5012,7 @@ select set_config(
         'applied_amount', 129500,
         'variance_disposition', 'exact',
         'manual_confirmation', true,
-        'reason', 'Coincidencia exacta de Vicente revisada'
+        'reason', 'Coincidencia exacta de Tomas revisada'
       ),
       jsonb_build_object(
         'ordinal', 2,
@@ -6114,7 +6114,7 @@ set local role authenticated;
 select is(
   public.learn_payroll_beneficiary_alias(
     '7f281000-0000-4000-8000-000000000201',
-    'Vicente Díaz Manager'
+    'Tomas Núñez Manager'
   )->>'status',
   'created',
   'a payroll manager can explicitly learn a tenant beneficiary alias'
@@ -6132,7 +6132,7 @@ select is(
 select is(
   public.learn_payroll_beneficiary_alias(
     '7f281000-0000-4000-8000-000000000202',
-    'VICENTE DIAZ MANAGER'
+    'TOMAS NUNEZ MANAGER'
   )->>'status',
   'conflict',
   'normalized aliases cannot be reassigned to another employee'
@@ -6157,7 +6157,7 @@ select ok(
     where evidence.source = 'bank_statement'
       and evidence.statement_transaction_date = date '2026-07-27'
       and evidence.statement_description_observed =
-        'App-traspaso A: Vicente Díaz'
+        'App-traspaso A: Tomas Núñez'
       and evidence.statement_document_observed = 'DOC-128000'
       and evidence.statement_page_number = 5
       and evidence.statement_source_line_start = 44

@@ -21,8 +21,8 @@ void main() {
       sourceSnapshotLabel: 'Asistencias cerradas · actualización 29/07 10:42',
       workers: const <PayrollGenerationWorkerLine>[
         PayrollGenerationWorkerLine(
-          workerId: 'lucas',
-          name: 'Lucas Pacheco',
+          workerId: 'mateo',
+          name: 'Mateo Rivas',
           initials: 'LP',
           hours: 36.5,
           overtimeHours: 2,
@@ -31,16 +31,16 @@ void main() {
           totalAmount: 138250,
         ),
         PayrollGenerationWorkerLine(
-          workerId: 'guillermo',
-          name: 'Rodrigo Guillermo Nieto',
+          workerId: 'octavio',
+          name: 'Bruno Octavio Barra',
           initials: 'RG',
           hours: 0,
           rateAmount: 4000,
           totalAmount: 0,
         ),
         PayrollGenerationWorkerLine(
-          workerId: 'vicente',
-          name: 'Vicente Díaz',
+          workerId: 'tomas',
+          name: 'Tomas Núñez',
           initials: 'VD',
           hours: 36.5,
           rateAmount: 3500,
@@ -134,14 +134,14 @@ void main() {
     );
     expect(find.text('3 trabajadores · 2 con monto'), findsOneWidget);
     expect(find.text(r'$266.000'), findsOneWidget);
-    expect(find.text('Rodrigo Guillermo Nieto'), findsOneWidget);
+    expect(find.text('Bruno Octavio Barra'), findsOneWidget);
     expect(find.text('Sin horas cerradas'), findsOneWidget);
     expect(find.text(r'$0'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(6));
     expect(
       tester
           .widget<TextField>(
-            find.byKey(const ValueKey('payroll-generation-hours-lucas')),
+            find.byKey(const ValueKey('payroll-generation-hours-mateo')),
           )
           .decoration
           ?.suffixText,
@@ -150,7 +150,7 @@ void main() {
     expect(
       tester
           .widget<TextField>(
-            find.byKey(const ValueKey('payroll-generation-rate-lucas')),
+            find.byKey(const ValueKey('payroll-generation-rate-mateo')),
           )
           .decoration
           ?.suffixText,
@@ -160,7 +160,7 @@ void main() {
       tester
           .widget<TextField>(
             find.byKey(
-              const ValueKey('payroll-generation-hours-lucas'),
+              const ValueKey('payroll-generation-hours-mateo'),
             ),
           )
           .controller
@@ -171,7 +171,7 @@ void main() {
       tester
           .widget<TextField>(
             find.byKey(
-              const ValueKey('payroll-generation-rate-guillermo'),
+              const ValueKey('payroll-generation-rate-octavio'),
             ),
           )
           .controller
@@ -201,12 +201,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.byKey(const ValueKey('payroll-generation-hours-lucas')),
+      find.byKey(const ValueKey('payroll-generation-hours-mateo')),
       '40,5',
     );
     await tester.pump();
     await tester.enterText(
-      find.byKey(const ValueKey('payroll-generation-rate-lucas')),
+      find.byKey(const ValueKey('payroll-generation-rate-mateo')),
       '4000',
     );
     await tester.pump();
@@ -222,13 +222,13 @@ void main() {
     expect(request, isNotNull);
     expect(request!.operationKey, 'op-payroll-1');
     expect(request.preview.totalAmount, 301750);
-    final lucas = request.preview.workers.singleWhere(
-      (worker) => worker.workerId == 'lucas',
+    final mateo = request.preview.workers.singleWhere(
+      (worker) => worker.workerId == 'mateo',
     );
-    expect(lucas.hours, 40.5);
-    expect(lucas.rateAmount, 4000);
-    expect(lucas.resolvedOvertimeRateAmount, 6000);
-    expect(lucas.totalAmount, 174000);
+    expect(mateo.hours, 40.5);
+    expect(mateo.rateAmount, 4000);
+    expect(mateo.resolvedOvertimeRateAmount, 6000);
+    expect(mateo.totalAmount, 174000);
     expect(tester.takeException(), isNull);
   });
 
@@ -241,7 +241,7 @@ void main() {
         final source = previewFor(week);
         return source.copyWithWorkers(<PayrollGenerationWorkerLine>[
           for (final worker in source.workers)
-            worker.workerId == 'guillermo'
+            worker.workerId == 'octavio'
                 ? worker.copyWith(isIncluded: false)
                 : worker,
         ]);
@@ -258,7 +258,7 @@ void main() {
     await tester.tap(primary);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('payroll-generation-hours-guillermo')),
+      find.byKey(const ValueKey('payroll-generation-hours-octavio')),
       '2',
     );
     await tester.pump();
@@ -267,11 +267,11 @@ void main() {
     await tester.tap(primary);
     await tester.pumpAndSettle();
 
-    final guillermo = savedRequest!.preview.workers.singleWhere(
-      (worker) => worker.workerId == 'guillermo',
+    final octavio = savedRequest!.preview.workers.singleWhere(
+      (worker) => worker.workerId == 'octavio',
     );
-    expect(guillermo.isIncluded, isTrue);
-    expect(guillermo.totalAmount, 8000);
+    expect(octavio.isIncluded, isTrue);
+    expect(octavio.totalAmount, 8000);
   });
 
   testWidgets(
@@ -304,7 +304,7 @@ void main() {
     expect(generations, 0);
 
     await tester.enterText(
-      find.byKey(const ValueKey('payroll-generation-rate-vicente')),
+      find.byKey(const ValueKey('payroll-generation-rate-tomas')),
       '3600',
     );
     await tester.pump();
@@ -318,11 +318,11 @@ void main() {
     expect(generations, 0);
     final request = savedRequest;
     expect(request, isNotNull);
-    final vicente = request!.preview.workers.singleWhere(
-      (worker) => worker.workerId == 'vicente',
+    final tomas = request!.preview.workers.singleWhere(
+      (worker) => worker.workerId == 'tomas',
     );
-    expect(vicente.rateAmount, 3600);
-    expect(vicente.totalAmount, 131400);
+    expect(tomas.rateAmount, 3600);
+    expect(tomas.totalAmount, 131400);
     expect(request.preview.totalAmount, 269650);
     expect(tester.takeException(), isNull);
   });
@@ -344,7 +344,7 @@ void main() {
     await tester.tap(primary);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('payroll-generation-hours-lucas')),
+      find.byKey(const ValueKey('payroll-generation-hours-mateo')),
       '',
     );
     await tester.pump();
@@ -538,7 +538,7 @@ void main() {
     ]);
 
     await tester.enterText(
-      find.byKey(const ValueKey('payroll-generation-hours-lucas')),
+      find.byKey(const ValueKey('payroll-generation-hours-mateo')),
       '37',
     );
     await tester.pump();
@@ -550,7 +550,7 @@ void main() {
     expect(requests.last.operationKey, 'operation-2');
     expect(
       requests.last.preview.workers
-          .singleWhere((worker) => worker.workerId == 'lucas')
+          .singleWhere((worker) => worker.workerId == 'mateo')
           .hours,
       37,
     );

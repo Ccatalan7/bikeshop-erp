@@ -38,10 +38,10 @@ insert into auth.users (
    'p2-manager@example.invalid', '', now(),
    '{"account_type":"erp_owner"}'::jsonb, '{}'::jsonb, now(), now()),
   ('e2760000-0000-4000-8000-000000000012', 'authenticated', 'authenticated',
-   'p2-vicente@example.invalid', '', now(),
+   'p2-tomas@example.invalid', '', now(),
    '{"account_type":"erp_staff"}'::jsonb, '{}'::jsonb, now(), now()),
   ('e2760000-0000-4000-8000-000000000013', 'authenticated', 'authenticated',
-   'p2-lucas@example.invalid', '', now(),
+   'p2-mateo@example.invalid', '', now(),
    '{"account_type":"erp_staff"}'::jsonb, '{}'::jsonb, now(), now()),
   -- Ana: otra manager que sólo marca y escribe; su cuenta se borra al final.
   ('e2760000-0000-4000-8000-000000000015', 'authenticated', 'authenticated',
@@ -54,12 +54,12 @@ insert into public.employees (
 ) values
   ('e2760000-0000-4000-8000-000000000021', 'e2760000-0000-4000-8000-000000000001',
    'e2760000-0000-4000-8000-000000000012',
-   'P2-001', 'Vicente', 'Díaz', 'Mecánico', 'full_time', 'active', 0),
+   'P2-001', 'Tomas', 'Núñez', 'Mecánico', 'full_time', 'active', 0),
   ('e2760000-0000-4000-8000-000000000022', 'e2760000-0000-4000-8000-000000000001',
-   null, 'P2-002', 'Braulio', 'Muñoz', 'Mecánico', 'full_time', 'active', 0),
+   null, 'P2-002', 'Hernan', 'Ibáñez', 'Mecánico', 'full_time', 'active', 0),
   ('e2760000-0000-4000-8000-000000000023', 'e2760000-0000-4000-8000-000000000001',
    'e2760000-0000-4000-8000-000000000013',
-   'P2-003', 'Lucas', 'Pacheco', 'Mecánico', 'full_time', 'active', 0);
+   'P2-003', 'Mateo', 'Rivas', 'Mecánico', 'full_time', 'active', 0);
 
 -- La cuenta del portal nace después de la ficha: el alta lo valida.
 insert into auth.users (
@@ -67,7 +67,7 @@ insert into auth.users (
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values
   ('e2760000-0000-4000-8000-000000000014', 'authenticated', 'authenticated',
-   'p2-braulio@example.invalid', '', now(),
+   'p2-hernan@example.invalid', '', now(),
    jsonb_build_object(
      'account_type', 'worker_portal',
      'tenant_id', 'e2760000-0000-4000-8000-000000000001',
@@ -97,7 +97,7 @@ insert into public.employee_portal_accounts (
 ) values (
   'e2760000-0000-4000-8000-000000000031', 'e2760000-0000-4000-8000-000000000001',
   'e2760000-0000-4000-8000-000000000022', 'e2760000-0000-4000-8000-000000000014',
-  'p2braulio', 'p2-braulio@example.invalid', true,
+  'p2hernan', 'p2-hernan@example.invalid', true,
   'e2760000-0000-4000-8000-000000000011'
 );
 
@@ -133,22 +133,22 @@ grant select, insert, update on p2_ctx to authenticated;
 set local role authenticated;
 
 insert into p2_ctx (key, id)
-select 'vicente', ((public.smart_task_create_v1(jsonb_build_object(
+select 'tomas', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Hacer el trabajo',
   'assigned_employee_id', 'e2760000-0000-4000-8000-000000000021',
   'linked_job_id', 'e2760000-0000-4000-8000-000000000061',
   'job_item_ids', jsonb_build_array(
     'e2760000-0000-4000-8000-000000000081',
     'e2760000-0000-4000-8000-000000000082')
-), 'p2-create-vicente')) #>> '{task,id}')::uuid;
+), 'p2-create-tomas')) #>> '{task,id}')::uuid;
 
 insert into p2_ctx (key, id)
-select 'braulio', ((public.smart_task_create_v1(jsonb_build_object(
+select 'hernan', ((public.smart_task_create_v1(jsonb_build_object(
   'title', 'Centrar la rueda',
   'assigned_employee_id', 'e2760000-0000-4000-8000-000000000022',
   'linked_job_id', 'e2760000-0000-4000-8000-000000000061',
   'job_item_ids', jsonb_build_array('e2760000-0000-4000-8000-000000000083')
-), 'p2-create-braulio')) #>> '{task,id}')::uuid;
+), 'p2-create-hernan')) #>> '{task,id}')::uuid;
 
 insert into p2_ctx (key, id)
 select 'note', ((public.smart_task_create_v1(jsonb_build_object(
@@ -159,15 +159,15 @@ reset role;
 
 select is(
   (select count(*)::int from public.smart_task_job_items
-    where task_id = (select id from p2_ctx where key = 'vicente') and done_at is null),
+    where task_id = (select id from p2_ctx where key = 'tomas') and done_at is null),
   2, 'los servicios de una tarea nacen pendientes');
 
 update p2_ctx set n = (select version from public.smart_tasks
-  where id = (select id from p2_ctx where key = 'vicente'))
- where key = 'vicente';
+  where id = (select id from p2_ctx where key = 'tomas'))
+ where key = 'tomas';
 
 -- ============================================================================
--- Vicente marca sus servicios
+-- Tomas marca sus servicios
 -- ============================================================================
 
 select set_config('request.jwt.claims', jsonb_build_object(
@@ -178,29 +178,29 @@ set local role authenticated;
 
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000081',
                          'done', true),
-      'p2-vicente-done-1')$$,
+      'p2-tomas-done-1')$$,
   'el responsable marca un servicio hecho');
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000081',
                          'done', true),
-      'p2-vicente-done-1-again')$$,
+      'p2-tomas-done-1-again')$$,
   'marcarlo otra vez no falla');
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000083',
                          'done', true),
-      'p2-vicente-foreign-item')$$,
+      'p2-tomas-foreign-item')$$,
   '23503', null, 'un servicio que no es de la tarea no se marca en ella');
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
-      jsonb_build_object('done', true), 'p2-vicente-no-item')$$,
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
+      jsonb_build_object('done', true), 'p2-tomas-no-item')$$,
   '22023', null, 'marcar exige decir qué servicio');
 
 reset role;
@@ -208,61 +208,61 @@ reset role;
 select results_eq(
   $$select done_at is not null, done_by
       from public.smart_task_job_items
-     where task_id = (select id from p2_ctx where key = 'vicente')
+     where task_id = (select id from p2_ctx where key = 'tomas')
        and job_item_id = 'e2760000-0000-4000-8000-000000000081'$$,
   $$values (true, 'e2760000-0000-4000-8000-000000000012'::uuid)$$,
   'el servicio queda hecho, con quién lo marcó');
 select is(
   (select count(*)::int from public.smart_task_events
-    where task_id = (select id from p2_ctx where key = 'vicente')
+    where task_id = (select id from p2_ctx where key = 'tomas')
       and event_type = 'job_item_done'
       and payload ->> 'item_name' = 'Purga de frenos'),
   1, 'el ledger registra una sola vez, con el nombre del servicio');
 select is(
   (select version from public.smart_tasks
-    where id = (select id from p2_ctx where key = 'vicente')),
-  (select n + 1 from p2_ctx where key = 'vicente'),
+    where id = (select id from p2_ctx where key = 'tomas')),
+  (select n + 1 from p2_ctx where key = 'tomas'),
   'marcar sube la versión una vez: repetir no cuenta');
 
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000081',
                          'done', false),
-      'p2-vicente-undo-1')$$,
+      'p2-tomas-undo-1')$$,
   'se puede volver a pendiente');
 reset role;
 
 select results_eq(
   $$select done_at, done_by
       from public.smart_task_job_items
-     where task_id = (select id from p2_ctx where key = 'vicente')
+     where task_id = (select id from p2_ctx where key = 'tomas')
        and job_item_id = 'e2760000-0000-4000-8000-000000000081'$$,
   $$values (null::timestamptz, null::uuid)$$,
   'pendiente otra vez borra cuándo y quién');
 select ok(
   exists (select 1 from public.smart_task_events
-    where task_id = (select id from p2_ctx where key = 'vicente')
+    where task_id = (select id from p2_ctx where key = 'tomas')
       and event_type = 'job_item_reopened'),
   'y el ledger lo cuenta');
 
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000081',
                          'done', true),
-      'p2-vicente-done-1-final')$$,
+      'p2-tomas-done-1-final')$$,
   'y hecho de nuevo');
 reset role;
 
 update p2_ctx set at = (select done_at from public.smart_task_job_items
-  where task_id = (select id from p2_ctx where key = 'vicente')
+  where task_id = (select id from p2_ctx where key = 'tomas')
     and job_item_id = 'e2760000-0000-4000-8000-000000000081')
- where key = 'vicente';
+ where key = 'tomas';
 
--- Otro mecánico del taller no marca el trabajo de Vicente.
+-- Otro mecánico del taller no marca el trabajo de Tomas.
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'e2760000-0000-4000-8000-000000000013', 'role', 'authenticated'
 )::text, true);
@@ -270,15 +270,15 @@ select set_config('request.jwt.claim.sub', 'e2760000-0000-4000-8000-000000000013
 set local role authenticated;
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000082',
                          'done', true),
-      'p2-lucas-mark')$$,
+      'p2-mateo-mark')$$,
   '42501', null, 'quien no es responsable, ni lo encargó, ni es manager, no marca');
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
-      jsonb_build_object('note', 'Me metí yo'), 'p2-lucas-note')$$,
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
+      jsonb_build_object('note', 'Me metí yo'), 'p2-mateo-note')$$,
   '42501', null, 'ni deja la nota del turno');
 reset role;
 
@@ -294,14 +294,14 @@ set local role authenticated;
 
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
       jsonb_build_object('note', '  Falta la piola trasera; llega mañana.  '),
-      'p2-vicente-note')$$,
+      'p2-tomas-note')$$,
   'el responsable deja dónde quedó');
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
-      jsonb_build_object('note', repeat('x', 2001)), 'p2-vicente-note-long')$$,
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
+      jsonb_build_object('note', repeat('x', 2001)), 'p2-tomas-note-long')$$,
   '22001', null, 'una nota de turno no es un documento');
 select throws_ok(
   $$select public.smart_task_command_v1(
@@ -313,20 +313,20 @@ reset role;
 
 select results_eq(
   $$select handoff_note, handoff_note_by, handoff_note_at is not null
-      from public.smart_tasks where id = (select id from p2_ctx where key = 'vicente')$$,
+      from public.smart_tasks where id = (select id from p2_ctx where key = 'tomas')$$,
   $$values ('Falta la piola trasera; llega mañana.'::text,
             'e2760000-0000-4000-8000-000000000012'::uuid, true)$$,
   'la nota queda recortada, con autor y hora del servidor');
 select is(
   (select recipient_user_id from public.erp_notifications
-    where entity_id = (select id from p2_ctx where key = 'vicente')
+    where entity_id = (select id from p2_ctx where key = 'tomas')
       and type = 'smart_task_handoff_note'),
   'e2760000-0000-4000-8000-000000000011'::uuid,
   'la nota le avisa a quien encargó la tarea');
 select ok(
   (select body from public.erp_notifications
-    where entity_id = (select id from p2_ctx where key = 'vicente')
-      and type = 'smart_task_handoff_note') like 'Vicente Díaz sobre Hacer el trabajo: Falta la piola%',
+    where entity_id = (select id from p2_ctx where key = 'tomas')
+      and type = 'smart_task_handoff_note') like 'Tomas Núñez sobre Hacer el trabajo: Falta la piola%',
   'el aviso dice quién, sobre qué y qué');
 
 -- La ruta directa no escribe la nota: sólo su comando.
@@ -338,22 +338,22 @@ set local role authenticated;
 update public.smart_tasks
    set handoff_note = 'Escrita por la puerta de atrás',
        handoff_note_by = 'e2760000-0000-4000-8000-000000000011'
- where id = (select id from p2_ctx where key = 'vicente');
+ where id = (select id from p2_ctx where key = 'tomas');
 reset role;
 select is(
   (select handoff_note from public.smart_tasks
-    where id = (select id from p2_ctx where key = 'vicente')),
+    where id = (select id from p2_ctx where key = 'tomas')),
   'Falta la piola trasera; llega mañana.',
   'una escritura directa no reemplaza la nota del turno');
 
 -- Tampoco se marca un servicio por la puerta de atrás (ni como dueño de la base).
 update public.smart_task_job_items
    set done_at = now(), done_by = 'e2760000-0000-4000-8000-000000000011'
- where task_id = (select id from p2_ctx where key = 'vicente')
+ where task_id = (select id from p2_ctx where key = 'tomas')
    and job_item_id = 'e2760000-0000-4000-8000-000000000082';
 select is(
   (select done_at from public.smart_task_job_items
-    where task_id = (select id from p2_ctx where key = 'vicente')
+    where task_id = (select id from p2_ctx where key = 'tomas')
       and job_item_id = 'e2760000-0000-4000-8000-000000000082'),
   null::timestamptz,
   'marcar sin el comando no atribuye trabajo a nadie');
@@ -362,26 +362,26 @@ select is(
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
       jsonb_build_object('note', '   '), 'p2-manager-clear-note')$$,
   'quien encargó puede borrar la nota');
 reset role;
 select results_eq(
   $$select handoff_note, handoff_note_at, handoff_note_by
-      from public.smart_tasks where id = (select id from p2_ctx where key = 'vicente')$$,
+      from public.smart_tasks where id = (select id from p2_ctx where key = 'tomas')$$,
   $$values (null::text, null::timestamptz, null::uuid)$$,
   'sin nota no queda ni autor ni hora');
 select is(
   (select count(*)::int from public.erp_notifications
-    where entity_id = (select id from p2_ctx where key = 'vicente')
+    where entity_id = (select id from p2_ctx where key = 'tomas')
       and type = 'smart_task_handoff_note'),
   0, 'borrar la nota retira su aviso: no queda un texto que ya no está');
 select ok(
   exists (select 1 from public.smart_task_events
-    where task_id = (select id from p2_ctx where key = 'vicente')
+    where task_id = (select id from p2_ctx where key = 'tomas')
       and event_type = 'handoff_note_cleared')
   and exists (select 1 from public.smart_task_events
-    where task_id = (select id from p2_ctx where key = 'vicente')
+    where task_id = (select id from p2_ctx where key = 'tomas')
       and event_type = 'handoff_note_set'
       and payload ->> 'note' = 'Falta la piola trasera; llega mañana.'),
   'el ledger guarda la nota anterior y que se borró');
@@ -393,7 +393,7 @@ select ok(
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_items',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_items',
       jsonb_build_object(
         'job_id', 'e2760000-0000-4000-8000-000000000061',
         'job_item_ids', jsonb_build_array(
@@ -406,11 +406,11 @@ reset role;
 select results_eq(
   $$select job_item_id, done_at, done_by
       from public.smart_task_job_items
-     where task_id = (select id from p2_ctx where key = 'vicente')
+     where task_id = (select id from p2_ctx where key = 'tomas')
      order by job_item_id$$,
   $$values
       ('e2760000-0000-4000-8000-000000000081'::uuid,
-       (select at from p2_ctx where key = 'vicente'),
+       (select at from p2_ctx where key = 'tomas'),
        'e2760000-0000-4000-8000-000000000012'::uuid),
       ('e2760000-0000-4000-8000-000000000082'::uuid, null::timestamptz, null::uuid)$$,
   'lo hecho sigue hecho, con su hora y su autor; lo pendiente, pendiente');
@@ -426,14 +426,14 @@ select set_config('request.jwt.claim.sub', 'e2760000-0000-4000-8000-000000000015
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000082',
                          'done', true),
       'p2-ana-mark')$$,
   'una manager marca un servicio de la tarea de otro');
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
       jsonb_build_object('note', 'Cadena cambiada; falta probarla en ruta'),
       'p2-ana-note')$$,
   'y le deja la nota del turno');
@@ -450,7 +450,7 @@ select results_eq(
   $$select link.done_at is not null, link.done_by, task.handoff_note, task.handoff_note_by
       from public.smart_task_job_items link
       join public.smart_tasks task on task.id = link.task_id
-     where link.task_id = (select id from p2_ctx where key = 'vicente')
+     where link.task_id = (select id from p2_ctx where key = 'tomas')
        and link.job_item_id = 'e2760000-0000-4000-8000-000000000082'$$,
   $$values (true, null::uuid, 'Cadena cambiada; falta probarla en ruta'::text, null::uuid)$$,
   'lo hecho sigue hecho y la nota sigue, sólo sin nombre');
@@ -466,31 +466,31 @@ select set_config('request.jwt.claim.sub', 'e2760000-0000-4000-8000-000000000012
 set local role authenticated;
 select lives_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'complete',
-      '{}'::jsonb, 'p2-vicente-complete')$$,
+      (select id from p2_ctx where key = 'tomas'), null, 'complete',
+      '{}'::jsonb, 'p2-tomas-complete')$$,
   'completar sigue siendo una decisión aparte');
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'tomas'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000082',
                          'done', true),
-      'p2-vicente-closed-mark')$$,
+      'p2-tomas-closed-mark')$$,
   '23514', null, 'una tarea cerrada conserva sus servicios como quedaron');
 select throws_ok(
   $$select public.smart_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
-      jsonb_build_object('note', 'Ya está'), 'p2-vicente-closed-note')$$,
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
+      jsonb_build_object('note', 'Ya está'), 'p2-tomas-closed-note')$$,
   '23514', null, 'una tarea cerrada no tiene siguiente turno');
 reset role;
 
 -- ============================================================================
--- Braulio, desde su portal
+-- Hernan, desde su portal
 -- ============================================================================
 
 select is(
   public.erp_actor_display_name('e2760000-0000-4000-8000-000000000014',
     'e2760000-0000-4000-8000-000000000001'),
-  'Braulio Muñoz',
+  'Hernan Ibáñez',
   'quien actúa desde su portal se nombra por su ficha');
 
 select set_config('request.jwt.claims', jsonb_build_object(
@@ -507,36 +507,36 @@ select results_eq(
   'el portal recibe cada servicio con su identidad, pendiente');
 select lives_ok(
   $$select public.worker_task_command_v1(
-      (select id from p2_ctx where key = 'braulio'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'hernan'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000083',
                          'done', true),
-      'p2-braulio-done')$$,
+      'p2-hernan-done')$$,
   'el portal marca su servicio');
 select lives_ok(
   $$select public.worker_task_command_v1(
-      (select id from p2_ctx where key = 'braulio'), null, 'set_handoff_note',
+      (select id from p2_ctx where key = 'hernan'), null, 'set_handoff_note',
       jsonb_build_object('note', 'Rayos tensados; falta revisar el salto'),
-      'p2-braulio-note')$$,
+      'p2-hernan-note')$$,
   'el portal deja la nota del turno');
 select results_eq(
   $$select item ->> 'done_by_name', item ? 'done_at', task.handoff_note,
            task.handoff_note_by_name
       from public.get_my_worker_tasks_v1() task,
            jsonb_array_elements(task.job_items) item$$,
-  $$values ('Braulio Muñoz'::text, true, 'Rayos tensados; falta revisar el salto'::text,
-            'Braulio Muñoz'::text)$$,
+  $$values ('Hernan Ibáñez'::text, true, 'Rayos tensados; falta revisar el salto'::text,
+            'Hernan Ibáñez'::text)$$,
   'el portal ve lo que marcó y su nota, con su nombre');
 select throws_ok(
   $$select public.worker_task_command_v1(
-      (select id from p2_ctx where key = 'vicente'), null, 'set_handoff_note',
-      jsonb_build_object('note', 'Ajena'), 'p2-braulio-foreign')$$,
+      (select id from p2_ctx where key = 'tomas'), null, 'set_handoff_note',
+      jsonb_build_object('note', 'Ajena'), 'p2-hernan-foreign')$$,
   '42501', null, 'el portal no toca tareas que no son suyas');
 
 reset role;
 
 select is(
   (select recipient_user_id from public.erp_notifications
-    where entity_id = (select id from p2_ctx where key = 'braulio')
+    where entity_id = (select id from p2_ctx where key = 'hernan')
       and type = 'smart_task_handoff_note'),
   'e2760000-0000-4000-8000-000000000011'::uuid,
   'la nota del portal también le avisa a quien encargó');
@@ -548,17 +548,17 @@ delete from public.mechanic_job_items
 set local role authenticated;
 select lives_ok(
   $$select public.worker_task_command_v1(
-      (select id from p2_ctx where key = 'braulio'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'hernan'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000083',
                          'done', false),
-      'p2-braulio-undo-removed')$$,
+      'p2-hernan-undo-removed')$$,
   'un servicio que el taller borró se puede volver a pendiente');
 select throws_ok(
   $$select public.worker_task_command_v1(
-      (select id from p2_ctx where key = 'braulio'), null, 'set_job_item_done',
+      (select id from p2_ctx where key = 'hernan'), null, 'set_job_item_done',
       jsonb_build_object('job_item_id', 'e2760000-0000-4000-8000-000000000083',
                          'done', true),
-      'p2-braulio-done-removed')$$,
+      'p2-hernan-done-removed')$$,
   '23514', null, 'pero no se marca hecho algo que ya no está en el trabajo');
 reset role;
 

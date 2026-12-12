@@ -14,7 +14,7 @@ insert into public.employees (
 ) values (
   'eb000000-0000-4000-8000-000000000030',
   'eb000000-0000-4000-8000-000000000001',
-  'E-1', 'Braulio', 'Muñoz', 'Mecánico', 'active'
+  'E-1', 'Hernan', 'Ibáñez', 'Mecánico', 'active'
 );
 
 set local session_replication_role = replica;
@@ -74,7 +74,7 @@ select lives_ok(
       'eb000000-0000-4000-8000-000000000001',
       'eb000000-0000-4000-8000-000000000030',
       'eb000000-0000-4000-8000-000000000002',
-      'braulio', 'braulio@example.invalid', true, false,
+      'hernan', 'hernan@example.invalid', true, false,
       'eb000000-0000-4000-8000-000000000003'
     )$$,
   'a ban that already expired does not close the worker portal account'
@@ -156,12 +156,12 @@ insert into auth.users (
 ) values (
   -- The person as an ERP user today.
   'eb000000-0000-4000-8000-000000000005',
-  'authenticated', 'authenticated', 'vicente.erp@example.invalid',
+  'authenticated', 'authenticated', 'tomas.erp@example.invalid',
   '', now(), '{"account_type":"erp_staff"}'::jsonb, '{}'::jsonb, now(), now()
 ), (
   -- And the Worker credential already prepared for him, suspended a week ago.
   'eb000000-0000-4000-8000-000000000006',
-  'authenticated', 'authenticated', 'vicente.worker@example.invalid',
+  'authenticated', 'authenticated', 'tomas.worker@example.invalid',
   '', now(),
   jsonb_build_object(
     'account_type', 'worker_portal',
@@ -182,7 +182,7 @@ insert into public.employees (
 ) values (
   'eb000000-0000-4000-8000-000000000031',
   'eb000000-0000-4000-8000-000000000001',
-  'E-2', 'Vicente', 'Díaz', 'Mecánico', 'active',
+  'E-2', 'Tomas', 'Núñez', 'Mecánico', 'active',
   'eb000000-0000-4000-8000-000000000005'
 );
 insert into public.user_profiles (
@@ -203,7 +203,7 @@ insert into public.employee_portal_accounts (
   'eb000000-0000-4000-8000-000000000001',
   'eb000000-0000-4000-8000-000000000031',
   'eb000000-0000-4000-8000-000000000006',
-  'vicente', 'vicente@example.invalid', false, true, now(),
+  'tomas', 'tomas@example.invalid', false, true, now(),
   'eb000000-0000-4000-8000-000000000003'
 );
 

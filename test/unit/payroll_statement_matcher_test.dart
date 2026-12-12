@@ -554,149 +554,149 @@ void main() {
     test(
       'reconciles four adjacent weeks without confusing payroll, cash, or manager transfers',
       () {
-        const vicenteId = 'employee-vicente';
-        const lucasId = 'employee-lucas';
-        const guillermoId = 'employee-guillermo';
+        const vicenteId = 'employee-tomas';
+        const lucasId = 'employee-mateo';
+        const guillermoId = 'employee-octavio';
 
         final vicenteWeek27 = _outgoingRow(
           rowNumber: 1,
           date: const PayrollCivilDate(2026, 7, 10),
-          description: 'App-traspaso A: Vicente Díaz',
+          description: 'App-traspaso A: Tomas Núñez',
           amountClp: 120000,
         );
         final lucasWeek27 = _outgoingRow(
           rowNumber: 2,
           date: const PayrollCivilDate(2026, 7, 6),
-          description: 'App-traspaso A: Lucas Pacheco',
+          description: 'App-traspaso A: Mateo Rivas',
           amountClp: 35000,
         );
         final vicenteWeek27OneDayLate = _outgoingRow(
           rowNumber: 3,
           date: const PayrollCivilDate(2026, 7, 11),
-          description: 'App-traspaso A: Vicente Díaz',
+          description: 'App-traspaso A: Tomas Núñez',
           amountClp: 120000,
         );
         final vicenteWeek28 = _outgoingRow(
           rowNumber: 4,
           date: const PayrollCivilDate(2026, 7, 13),
-          description: 'App-traspaso A: Vicente Díaz',
+          description: 'App-traspaso A: Tomas Núñez',
           amountClp: 126000,
         );
         final lucasWeek28 = _outgoingRow(
           rowNumber: 5,
           date: const PayrollCivilDate(2026, 7, 13),
-          description: 'App-traspaso A: Lucas Pacheco',
+          description: 'App-traspaso A: Mateo Rivas',
           amountClp: 42000,
         );
         final vicenteManagerTransfer = _outgoingRow(
           rowNumber: 6,
           date: const PayrollCivilDate(2026, 7, 14),
-          description: 'App-traspaso A: Vicente Díaz',
+          description: 'App-traspaso A: Tomas Núñez',
           amountClp: 22000,
         );
         final vicenteWeek29 = _outgoingRow(
           rowNumber: 7,
           date: const PayrollCivilDate(2026, 7, 20),
-          description: 'App-traspaso A: Vicente Díaz',
+          description: 'App-traspaso A: Tomas Núñez',
           amountClp: 124250,
         );
         final lucasWeek29 = _outgoingRow(
           rowNumber: 8,
           date: const PayrollCivilDate(2026, 7, 20),
-          description: 'App-traspaso A: Lucas Pacheco',
+          description: 'App-traspaso A: Mateo Rivas',
           amountClp: 38500,
         );
         final guillermoBankMovement = _outgoingRow(
           rowNumber: 9,
           date: const PayrollCivilDate(2026, 7, 22),
-          description: 'Transferencia a Rodrigo Guillermo Nieto',
+          description: 'Transferencia a Bruno Octavio Barra',
           amountClp: 38000,
         );
         final vicenteWeek30Rounded = _outgoingRow(
           rowNumber: 10,
           date: const PayrollCivilDate(2026, 7, 27),
-          description: 'App-traspaso A: Vicente Díaz',
+          description: 'App-traspaso A: Tomas Núñez',
           amountClp: 128000,
         );
         final lucasWeek30 = _outgoingRow(
           rowNumber: 11,
           date: const PayrollCivilDate(2026, 7, 27),
-          description: 'App-traspaso A: Lucas Pacheco',
+          description: 'App-traspaso A: Mateo Rivas',
           amountClp: 35000,
         );
 
         final voucherLines = <PayrollReconciliationVoucherLine>[
           _line(
-            id: 'line-week-27-vicente',
+            id: 'line-week-27-tomas',
             employeeId: vicenteId,
             periodEnd: const PayrollCivilDate(2026, 7, 5),
             pendingAmountClp: 120000,
           ),
           _line(
-            id: 'line-week-27-lucas',
+            id: 'line-week-27-mateo',
             employeeId: lucasId,
             periodEnd: const PayrollCivilDate(2026, 7, 5),
             pendingAmountClp: 35000,
           ),
           _line(
-            id: 'line-week-27-guillermo',
+            id: 'line-week-27-octavio',
             employeeId: guillermoId,
             periodEnd: const PayrollCivilDate(2026, 7, 5),
             pendingAmountClp: 38000,
             paymentMethod: PayrollReconciliationPaymentMethod.cash,
           ),
           _line(
-            id: 'line-week-28-vicente',
+            id: 'line-week-28-tomas',
             employeeId: vicenteId,
             periodEnd: const PayrollCivilDate(2026, 7, 12),
             pendingAmountClp: 126000,
           ),
           _line(
-            id: 'line-week-28-lucas',
+            id: 'line-week-28-mateo',
             employeeId: lucasId,
             periodEnd: const PayrollCivilDate(2026, 7, 12),
             pendingAmountClp: 42000,
           ),
           _line(
-            id: 'line-week-28-guillermo',
+            id: 'line-week-28-octavio',
             employeeId: guillermoId,
             periodEnd: const PayrollCivilDate(2026, 7, 12),
             pendingAmountClp: 40000,
             paymentMethod: PayrollReconciliationPaymentMethod.cash,
           ),
           _line(
-            id: 'line-week-29-vicente',
+            id: 'line-week-29-tomas',
             employeeId: vicenteId,
             periodEnd: const PayrollCivilDate(2026, 7, 19),
             pendingAmountClp: 124250,
           ),
           _line(
-            id: 'line-week-29-lucas',
+            id: 'line-week-29-mateo',
             employeeId: lucasId,
             periodEnd: const PayrollCivilDate(2026, 7, 19),
             pendingAmountClp: 38500,
           ),
           _line(
-            id: 'line-week-29-guillermo',
+            id: 'line-week-29-octavio',
             employeeId: guillermoId,
             periodEnd: const PayrollCivilDate(2026, 7, 19),
             pendingAmountClp: 38000,
             paymentMethod: PayrollReconciliationPaymentMethod.cash,
           ),
           _line(
-            id: 'line-week-30-vicente',
+            id: 'line-week-30-tomas',
             employeeId: vicenteId,
             periodEnd: const PayrollCivilDate(2026, 7, 26),
             pendingAmountClp: 127750,
           ),
           _line(
-            id: 'line-week-30-lucas',
+            id: 'line-week-30-mateo',
             employeeId: lucasId,
             periodEnd: const PayrollCivilDate(2026, 7, 26),
             pendingAmountClp: 35000,
           ),
           _line(
-            id: 'line-week-30-guillermo',
+            id: 'line-week-30-octavio',
             employeeId: guillermoId,
             periodEnd: const PayrollCivilDate(2026, 7, 26),
             pendingAmountClp: 38000,
@@ -719,11 +719,11 @@ void main() {
             lucasWeek30,
           ],
           employees: <PayrollReconciliationEmployee>[
-            _employee(id: vicenteId, name: 'Vicente Díaz'),
-            _employee(id: lucasId, name: 'Lucas Pacheco'),
+            _employee(id: vicenteId, name: 'Tomas Núñez'),
+            _employee(id: lucasId, name: 'Mateo Rivas'),
             _employee(
               id: guillermoId,
-              name: 'Rodrigo Guillermo Nieto',
+              name: 'Bruno Octavio Barra',
               paymentMethod: PayrollReconciliationPaymentMethod.cash,
             ),
           ],
@@ -740,15 +740,15 @@ void main() {
                 MapEntry(lineId, proposal.statementRow.sourceRowId),
           ),
           <String, String>{
-            'line-week-27-vicente': vicenteWeek27.sourceRowId,
-            'line-week-27-lucas': lucasWeek27.sourceRowId,
-            'line-week-28-vicente': vicenteWeek28.sourceRowId,
-            'line-week-28-lucas': lucasWeek28.sourceRowId,
-            'line-week-29-vicente': vicenteWeek29.sourceRowId,
-            'line-week-29-lucas': lucasWeek29.sourceRowId,
-            'line-week-29-guillermo': guillermoBankMovement.sourceRowId,
-            'line-week-30-vicente': vicenteWeek30Rounded.sourceRowId,
-            'line-week-30-lucas': lucasWeek30.sourceRowId,
+            'line-week-27-tomas': vicenteWeek27.sourceRowId,
+            'line-week-27-mateo': lucasWeek27.sourceRowId,
+            'line-week-28-tomas': vicenteWeek28.sourceRowId,
+            'line-week-28-mateo': lucasWeek28.sourceRowId,
+            'line-week-29-tomas': vicenteWeek29.sourceRowId,
+            'line-week-29-mateo': lucasWeek29.sourceRowId,
+            'line-week-29-octavio': guillermoBankMovement.sourceRowId,
+            'line-week-30-tomas': vicenteWeek30Rounded.sourceRowId,
+            'line-week-30-mateo': lucasWeek30.sourceRowId,
           },
         );
         expect(
@@ -773,7 +773,7 @@ void main() {
           isNot(contains(PayrollLineMatchStatus.needsReview)),
         );
 
-        final roundedProposal = proposalsByLineId['line-week-30-vicente']!;
+        final roundedProposal = proposalsByLineId['line-week-30-tomas']!;
         expect(roundedProposal.amountVarianceClp, 250);
         expect(roundedProposal.allowedToleranceClp, 1000);
         expect(
@@ -781,21 +781,21 @@ void main() {
           contains(PayrollCandidateReason.amountWithinTolerance),
         );
 
-        final week27Vicente = result.lineResults.singleWhere(
-          (line) => line.voucherLine.lineId == 'line-week-27-vicente',
+        final week27Tomas = result.lineResults.singleWhere(
+          (line) => line.voucherLine.lineId == 'line-week-27-tomas',
         );
-        expect(week27Vicente.status, PayrollLineMatchStatus.suggested);
-        final boundaryCandidate = week27Vicente.evaluatedCandidates.singleWhere(
+        expect(week27Tomas.status, PayrollLineMatchStatus.suggested);
+        final boundaryCandidate = week27Tomas.evaluatedCandidates.singleWhere(
           (candidate) =>
               candidate.statementRow.sourceRowId == vicenteWeek27.sourceRowId,
         );
         expect(boundaryCandidate.daysAfterPeriodEnd, 5);
         expect(boundaryCandidate.isEligible, isTrue);
         expect(
-          week27Vicente.proposedMatch!.statementRow.sourceRowId,
+          week27Tomas.proposedMatch!.statementRow.sourceRowId,
           vicenteWeek27.sourceRowId,
         );
-        final lateCandidate = week27Vicente.evaluatedCandidates.singleWhere(
+        final lateCandidate = week27Tomas.evaluatedCandidates.singleWhere(
           (candidate) =>
               candidate.statementRow.sourceRowId ==
               vicenteWeek27OneDayLate.sourceRowId,
@@ -836,13 +836,13 @@ void main() {
           for (final line in guillermoLines) line.voucherLine.lineId: line,
         };
         expect(
-          guillermoByLineId['line-week-29-guillermo']!.status,
+          guillermoByLineId['line-week-29-octavio']!.status,
           PayrollLineMatchStatus.suggested,
         );
         expect(
           guillermoLines
               .where(
-                (line) => line.voucherLine.lineId != 'line-week-29-guillermo',
+                (line) => line.voucherLine.lineId != 'line-week-29-octavio',
               )
               .map((line) => line.status),
           everyElement(PayrollLineMatchStatus.unmatched),
@@ -991,7 +991,7 @@ void main() {
     });
 
     group('sueldo semanal plano: varias semanas iguales (caso real)', () {
-      // Cartola real del taller, 2026-08-10. Lucas Pacheco tiene TRES semanas
+      // Cartola real del taller, 2026-08-10. Mateo Rivas tiene TRES semanas
       // seguidas de exactamente $35.000 y el banco muestra DOS traspasos de
       // $35.000 (29/07 y 04/08). La ventana estricta cierre..cierre+5 hace que
       // el primero sólo pueda pagar la semana 30 y el segundo sólo la 31; una
@@ -1000,7 +1000,7 @@ void main() {
           _outgoingRow(
             rowNumber: rowNumber,
             date: PayrollCivilDate(2026, month, day),
-            description: 'App-traspaso A: Lucas Pacheco',
+            description: 'App-traspaso A: Mateo Rivas',
             amountClp: 35000,
           );
 
@@ -1014,7 +1014,7 @@ void main() {
           PayrollReconciliationVoucherLine(
             lineId: id,
             voucherId: 'v-$id',
-            employeeId: 'employee-lucas',
+            employeeId: 'employee-mateo',
             periodStart: PayrollCivilDate(2026, startMonth, startDay),
             periodEnd: PayrollCivilDate(2026, endMonth, endDay),
             pendingAmountClp: 35000,
@@ -1024,7 +1024,7 @@ void main() {
       test('cada pago queda sólo en la semana cuyo cierre ya ocurrió', () {
         final result = matcher.match(
           statementRows: [pago(1, 7, 29), pago(2, 8, 4)],
-          employees: [_employee(id: 'employee-lucas', name: 'Lucas Pacheco')],
+          employees: [_employee(id: 'employee-mateo', name: 'Mateo Rivas')],
           voucherLines: [
             semana('semana-30', 7, 20, 7, 26),
             semana('semana-31', 7, 27, 8, 2),
@@ -1068,7 +1068,7 @@ void main() {
       test('las ventanas semanales no reutilizan un movimiento', () {
         final result = matcher.match(
           statementRows: [pago(1, 7, 29), pago(2, 8, 4)],
-          employees: [_employee(id: 'employee-lucas', name: 'Lucas Pacheco')],
+          employees: [_employee(id: 'employee-mateo', name: 'Mateo Rivas')],
           voucherLines: [
             semana('semana-30', 7, 20, 7, 26),
             semana('semana-31', 7, 27, 8, 2),
@@ -1091,7 +1091,7 @@ void main() {
         // duplicado o un pago que no era de nómina. Se queda con el humano.
         final result = matcher.match(
           statementRows: [pago(1, 7, 28), pago(2, 7, 29)],
-          employees: [_employee(id: 'employee-lucas', name: 'Lucas Pacheco')],
+          employees: [_employee(id: 'employee-mateo', name: 'Mateo Rivas')],
           voucherLines: [semana('semana-30', 7, 20, 7, 26)],
         );
         final lineResult = result.lineResults.single;
@@ -1107,7 +1107,7 @@ void main() {
         List<String?> assign(List<PayrollStatementRow> rows) {
           final result = matcher.match(
             statementRows: rows,
-            employees: [_employee(id: 'employee-lucas', name: 'Lucas Pacheco')],
+            employees: [_employee(id: 'employee-mateo', name: 'Mateo Rivas')],
             voucherLines: [
               semana('semana-30', 7, 20, 7, 26),
               semana('semana-31', 7, 27, 8, 2),
@@ -1128,9 +1128,9 @@ void main() {
 
     group('el banco imprime el nombre corto (caso real, 2026-08-10)', () {
       // Cartola real del taller, verificada contra producción el 2026-08-10:
-      // el banco imprime `App-traspaso A: Fernando Tapia` —el rótulo de la
+      // el banco imprime `App-traspaso A: Rafael Mena` —el rótulo de la
       // libreta de transferencias— mientras la ficha del ERP dice
-      // `Fernando José Tapia Carrillo`. Sin esto, su sueldo aparecía como un
+      // `Rafael José Mena Carrasco`. Sin esto, su sueldo aparecía como un
       // cargo suelto «sin persona asignada» y su semana como una obligación
       // «que nadie nombra»: las dos mitades del mismo pago, sin juntarse.
       const week28End = PayrollCivilDate(2026, 7, 12);
@@ -1139,8 +1139,8 @@ void main() {
           _outgoingRow(
             rowNumber: 1,
             date: const PayrollCivilDate(2026, 7, 14),
-            description: 'App-traspaso A: Fernando Tapia',
-            beneficiaryObserved: 'Fernando Tapia',
+            description: 'App-traspaso A: Rafael Mena',
+            beneficiaryObserved: 'Rafael Mena',
             amountClp: amountClp,
           );
 
@@ -1149,14 +1149,14 @@ void main() {
           statementRows: [fernandoTransfer()],
           employees: [
             _employee(
-              id: 'employee-fernando',
-              name: 'Fernando José Tapia Carrillo',
+              id: 'employee-rafael',
+              name: 'Rafael José Mena Carrasco',
             ),
           ],
           voucherLines: [
             _line(
               id: 'line-week-28',
-              employeeId: 'employee-fernando',
+              employeeId: 'employee-rafael',
               periodEnd: week28End,
               pendingAmountClp: 52000,
             ),
@@ -1170,7 +1170,7 @@ void main() {
           proposal.beneficiaryMatchKind,
           PayrollBeneficiaryMatchKind.shortName,
         );
-        expect(proposal.normalizedMatchedBeneficiary, 'fernando tapia');
+        expect(proposal.normalizedMatchedBeneficiary, 'rafael mena');
         expect(
           proposal.reasons,
           contains(PayrollCandidateReason.shortNameMatched),
@@ -1189,14 +1189,14 @@ void main() {
           statementRows: [fernandoTransfer()],
           employees: [
             _employee(
-              id: 'employee-fernando',
-              name: 'Fernando José Tapia Carrillo',
+              id: 'employee-rafael',
+              name: 'Rafael José Mena Carrasco',
             ),
           ],
           voucherLines: [
             _line(
               id: 'line-week-28',
-              employeeId: 'employee-fernando',
+              employeeId: 'employee-rafael',
               periodEnd: week28End,
               pendingAmountClp: 52000,
             ),
@@ -1212,20 +1212,20 @@ void main() {
             _outgoingRow(
               rowNumber: 1,
               date: const PayrollCivilDate(2026, 7, 14),
-              description: 'App-traspaso A: Fernando José Tapia Carrillo',
+              description: 'App-traspaso A: Rafael José Mena Carrasco',
               amountClp: 52000,
             ),
           ],
           employees: [
             _employee(
-              id: 'employee-fernando',
-              name: 'Fernando José Tapia Carrillo',
+              id: 'employee-rafael',
+              name: 'Rafael José Mena Carrasco',
             ),
           ],
           voucherLines: [
             _line(
               id: 'line-week-28',
-              employeeId: 'employee-fernando',
+              employeeId: 'employee-rafael',
               periodEnd: week28End,
               pendingAmountClp: 52000,
             ),
@@ -1239,23 +1239,23 @@ void main() {
       });
 
       test('dos nombres de pila sin apellido no identifican a nadie', () {
-        // `Fernando José` es la forma que chocaría con cualquier otro Fernando
+        // `Rafael José` es la forma que chocaría con cualquier otro Rafael
         // del taller, así que no se genera.
         expect(
-          payrollShortNameForms('Fernando José Tapia Carrillo'),
-          isNot(contains('fernando jose')),
+          payrollShortNameForms('Rafael José Mena Carrasco'),
+          isNot(contains('rafael jose')),
         );
         expect(
-          payrollShortNameForms('Fernando José Tapia Carrillo'),
+          payrollShortNameForms('Rafael José Mena Carrasco'),
           containsAll(<String>[
-            'fernando tapia',
-            'fernando carrillo',
-            'fernando jose tapia',
-            'fernando tapia carrillo',
+            'rafael mena',
+            'rafael carrasco',
+            'rafael jose mena',
+            'rafael mena carrasco',
           ]),
         );
         // Un nombre de dos palabras ya se compara completo: no deriva nada.
-        expect(payrollShortNameForms('Lucas Pacheco'), isEmpty);
+        expect(payrollShortNameForms('Mateo Rivas'), isEmpty);
 
         // Con tres tokens no se puede asumir que los dos últimos sean
         // apellidos. `Pablo` puede ser un segundo nombre; sólo el token final
@@ -1272,20 +1272,20 @@ void main() {
             _outgoingRow(
               rowNumber: 1,
               date: const PayrollCivilDate(2026, 7, 14),
-              description: 'App-traspaso A: Fernando Soto',
+              description: 'App-traspaso A: Rafael Soto',
               amountClp: 52000,
             ),
           ],
           employees: [
             _employee(
-              id: 'employee-fernando',
-              name: 'Fernando José Tapia Carrillo',
+              id: 'employee-rafael',
+              name: 'Rafael José Mena Carrasco',
             ),
           ],
           voucherLines: [
             _line(
               id: 'line-week-28',
-              employeeId: 'employee-fernando',
+              employeeId: 'employee-rafael',
               periodEnd: week28End,
               pendingAmountClp: 52000,
             ),
@@ -1307,11 +1307,11 @@ void main() {
           employees: [
             _employee(
               id: 'employee-uno',
-              name: 'Fernando José Tapia Carrillo',
+              name: 'Rafael José Mena Carrasco',
             ),
             _employee(
               id: 'employee-dos',
-              name: 'Fernando Andrés Tapia Soto',
+              name: 'Rafael Andrés Mena Soto',
             ),
           ],
           voucherLines: [
@@ -1344,24 +1344,24 @@ void main() {
 
       test('una ficha duplicada sin líneas no le quita el calce al que trabaja',
           () {
-        // Producción tiene DOS fichas de la misma persona: `Fernando Tapia`
-        // (creada 2025-10-27, sin ninguna línea de nómina) y `Fernando José
-        // Tapia Carrillo`, que es quien tiene las 31 semanas. La ambigüedad se
+        // Producción tiene DOS fichas de la misma persona: `Rafael Mena`
+        // (creada 2025-10-27, sin ninguna línea de nómina) y `Rafael José
+        // Mena Carrasco`, que es quien tiene las 31 semanas. La ambigüedad se
         // mide entre OBLIGACIONES, no entre fichas: una ficha sin líneas no
         // compite por el movimiento.
         final result = matcher.match(
           statementRows: [fernandoTransfer()],
           employees: [
             _employee(
-              id: 'employee-fernando',
-              name: 'Fernando José Tapia Carrillo',
+              id: 'employee-rafael',
+              name: 'Rafael José Mena Carrasco',
             ),
-            _employee(id: 'employee-duplicado', name: 'Fernando Tapia'),
+            _employee(id: 'employee-duplicado', name: 'Rafael Mena'),
           ],
           voucherLines: [
             _line(
               id: 'line-week-28',
-              employeeId: 'employee-fernando',
+              employeeId: 'employee-rafael',
               periodEnd: week28End,
               pendingAmountClp: 52000,
             ),
@@ -1384,14 +1384,14 @@ void main() {
           statementRows: [fernandoTransfer(amountClp: 99000)],
           employees: [
             _employee(
-              id: 'employee-fernando',
-              name: 'Fernando José Tapia Carrillo',
+              id: 'employee-rafael',
+              name: 'Rafael José Mena Carrasco',
             ),
           ],
           voucherLines: [
             _line(
               id: 'line-week-28',
-              employeeId: 'employee-fernando',
+              employeeId: 'employee-rafael',
               periodEnd: week28End,
               pendingAmountClp: 52000,
             ),
@@ -1413,12 +1413,12 @@ void main() {
   // 2026-11-08: la tabla de Nóminas resta el anticipo vigente de `A PAGAR`,
   // así que lo normal es que el banco muestre el sueldo menos el anticipo.
   // Antes la cartola sólo conocía el sueldo completo y una transferencia neta
-  // de Braulio ($57.700 contra $77.700) quedaba fuera de tolerancia.
+  // de Hernan ($57.700 contra $77.700) quedaba fuera de tolerancia.
   group('anticipo vigente que la semana descuenta', () {
-    final braulio = _employee(id: 'employee-braulio', name: 'Braulio Muñoz');
+    final hernan = _employee(id: 'employee-hernan', name: 'Hernan Ibáñez');
     PayrollReconciliationVoucherLine s45() => _line(
           id: 'line-s45',
-          employeeId: 'employee-braulio',
+          employeeId: 'employee-hernan',
           periodEnd: const PayrollCivilDate(2026, 11, 8),
           pendingAmountClp: 77700,
           advanceToDiscountClp: 20000,
@@ -1431,11 +1431,11 @@ void main() {
           _outgoingRow(
             rowNumber: 1,
             date: const PayrollCivilDate(2026, 11, 10),
-            description: 'App-traspaso A: Braulio Muñoz',
+            description: 'App-traspaso A: Hernan Ibáñez',
             amountClp: 57700,
           ),
         ],
-        employees: [braulio],
+        employees: [hernan],
         voucherLines: [s45()],
       );
 
@@ -1460,11 +1460,11 @@ void main() {
           _outgoingRow(
             rowNumber: 1,
             date: const PayrollCivilDate(2026, 11, 10),
-            description: 'App-traspaso A: Braulio Muñoz',
+            description: 'App-traspaso A: Hernan Ibáñez',
             amountClp: 77700,
           ),
         ],
-        employees: [braulio],
+        employees: [hernan],
         voucherLines: [s45()],
       );
 
@@ -1484,11 +1484,11 @@ void main() {
           _outgoingRow(
             rowNumber: 1,
             date: const PayrollCivilDate(2026, 11, 10),
-            description: 'App-traspaso A: Braulio Muñoz',
+            description: 'App-traspaso A: Hernan Ibáñez',
             amountClp: 58000,
           ),
         ],
-        employees: [braulio],
+        employees: [hernan],
         voucherLines: [s45()],
       );
 
@@ -1501,7 +1501,7 @@ void main() {
     test('sin anticipo el monto esperado es el saldo de siempre', () {
       final line = _line(
         id: 'line-plain',
-        employeeId: 'employee-braulio',
+        employeeId: 'employee-hernan',
         periodEnd: const PayrollCivilDate(2026, 11, 8),
         pendingAmountClp: 77700,
       );
@@ -1511,11 +1511,11 @@ void main() {
           _outgoingRow(
             rowNumber: 1,
             date: const PayrollCivilDate(2026, 11, 10),
-            description: 'App-traspaso A: Braulio Muñoz',
+            description: 'App-traspaso A: Hernan Ibáñez',
             amountClp: 57700,
           ),
         ],
-        employees: [braulio],
+        employees: [hernan],
         voucherLines: [line],
       );
 

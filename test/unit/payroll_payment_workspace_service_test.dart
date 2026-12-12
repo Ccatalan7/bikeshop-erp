@@ -328,7 +328,7 @@ void main() {
             paymentMethodId: _transferMethodId,
             paymentAccountId: _bankAccountId,
             paymentDate: PayrollCivilDate(2026, 8, 10),
-            reference: 'Sueldo Fernando',
+            reference: 'Sueldo Rafael',
           ),
         ],
         additionalConcepts: <PayrollAdditionalConcept>[
@@ -667,8 +667,8 @@ PayrollOcrStatementSource _ocrSource() {
         bookingDate: PayrollCivilDate(2026, 8, 10),
         direction: PayrollStatementMovementDirection.outgoing,
         amountClp: 85000,
-        description: 'Transferencia a Fernando Tapia',
-        beneficiaryObserved: 'Fernando Tapia',
+        description: 'Transferencia a Rafael Mena',
+        beneficiaryObserved: 'Rafael Mena',
         documentReference: 'BANK-ROW-1',
       ),
       PayrollOcrStatementEvidence(

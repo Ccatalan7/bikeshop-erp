@@ -46,7 +46,7 @@ void main() {
     showCommitAction: false,
     canConfirm: false,
     blockedReason: '',
-    nextActionLabel: 'Pagar a Lucas',
+    nextActionLabel: 'Pagar a Mateo',
   );
 
   testWidgets(
@@ -105,8 +105,8 @@ void main() {
             body: PayrollQueueSurface(
               weeks: <PayrollWeekCardVM>[week()],
               rows: <PayrollPersonRowVM>[
-                personRow(name: 'Lucas Pacheco', expanded: expanded),
-                personRow(name: 'Vicente Díaz', expanded: false),
+                personRow(name: 'Mateo Rivas', expanded: expanded),
+                personRow(name: 'Tomas Núñez', expanded: false),
               ],
               totals: totals,
               dense: false,
@@ -126,7 +126,7 @@ void main() {
     await pumpWith(expanded: false);
     expect(find.text('Nuevo anticipo'), findsNothing);
 
-    // Abierta la fila de Lucas, el atajo aparece **una vez** —el de Vicente
+    // Abierta la fila de Mateo, el atajo aparece **una vez** —el de Tomas
     // sigue cerrado— y al tocarlo dispara con SU identidad.
     await pumpWith(expanded: true);
     final shortcut = find.text('Nuevo anticipo');
@@ -135,7 +135,7 @@ void main() {
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
 
-    expect(opened, <String>['Lucas Pacheco']);
+    expect(opened, <String>['Mateo Rivas']);
     expect(tester.takeException(), isNull);
   });
 }

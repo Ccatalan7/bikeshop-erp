@@ -48,7 +48,7 @@ void main() {
     expect(advance.status, PayrollAdvanceLedgerStatus.partiallyApplied);
     expect(advance.paymentMethod.code, 'transfer');
     expect(advance.paymentAccount?.code, '1102');
-    expect(advance.actor.name, 'Claudio Catalán');
+    expect(advance.actor.name, 'Sergio Valdés');
     expect(advance.fundingEvidence.source, PayrollAuditEvidenceSource.manual);
     expect(advance.fundingEvidence.operationKey, 'advance-operation-1');
     expect(advance.allocations, hasLength(1));
@@ -389,7 +389,7 @@ void main() {
     expect(page.items.first.status, PayrollHistoryStatus.paid);
     expect(page.items.last.status, PayrollHistoryStatus.voided);
     expect(page.items.first.reconciliationVersion, 8);
-    expect(page.items.first.paidBy.name, 'Claudio Catalán');
+    expect(page.items.first.paidBy.name, 'Sergio Valdés');
     expect(page.hasMore, isFalse);
     expect(page.nextCursor, isNull);
     expect(
@@ -566,7 +566,7 @@ Map<String, dynamic> _advancePageResponse({
           },
         'actor': <String, dynamic>{
           'id': 'actor-1',
-          'name': 'Claudio Catalán',
+          'name': 'Sergio Valdés',
         },
         'funding_evidence': <String, dynamic>{
           'source': 'manual',
@@ -585,7 +585,7 @@ Map<String, dynamic> _advancePageResponse({
             'created_at': '2026-07-30T12:00:01Z',
             'actor': <String, dynamic>{
               'id': 'actor-1',
-              'name': 'Claudio Catalán',
+              'name': 'Sergio Valdés',
             },
             'voucher': <String, dynamic>{
               'id': 'voucher-1',
@@ -637,12 +637,12 @@ Map<String, dynamic> _historyPageResponse() {
         'paid_at': '2026-07-29T15:00:00Z',
         'paid_by': <String, dynamic>{
           'id': 'actor-1',
-          'name': 'Claudio Catalán',
+          'name': 'Sergio Valdés',
         },
         'notes': null,
         'created_by': <String, dynamic>{
           'id': 'actor-1',
-          'name': 'Claudio Catalán',
+          'name': 'Sergio Valdés',
         },
         'created_at': '2026-07-27T12:00:00Z',
         'updated_at': '2026-07-29T15:00:00Z',
@@ -663,7 +663,7 @@ Map<String, dynamic> _historyPageResponse() {
         'notes': 'Anulada',
         'created_by': <String, dynamic>{
           'id': 'actor-1',
-          'name': 'Claudio Catalán',
+          'name': 'Sergio Valdés',
         },
         'created_at': '2026-07-20T12:00:00Z',
         'updated_at': '2026-07-21T12:00:00Z',

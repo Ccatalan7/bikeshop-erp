@@ -13,7 +13,7 @@ void main() {
   final people = <AdvancePersonVM>[
     AdvancePersonVM(
       id: 'rg',
-      name: 'Rodrigo Guillermo Nieto',
+      name: 'Bruno Octavio Barra',
       initials: 'RG',
       avatarColor: PayrollTokens.avatarSky,
       balanceLabel: r'$36.000',
@@ -60,7 +60,7 @@ void main() {
         home: Scaffold(
           body: PayrollAdvancesSurface(
             people: people,
-            selectedName: 'Rodrigo Guillermo Nieto',
+            selectedName: 'Bruno Octavio Barra',
             selectedInitials: 'RG',
             selectedAvatar: PayrollTokens.avatarSky,
             selectedBalance: r'$36.000',
