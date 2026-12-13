@@ -335,6 +335,22 @@ con datos de producción se escribe una prueba desechable en `test/` (fuera
 de `test/` no resuelve `test/support`) que arma el widget con lo que leyó
 `scripts/db/query.sh`, y se borra al terminar.
 
+Dos trampas más, resueltas en el mismo archivo el 2026-12-12 tras costar una
+vuelta de capturas de los pantallazos del asistente:
+- una imagen (`Image.memory`, `Image.file`) se decodifica fuera del reloj
+  falso de la prueba y salía **en blanco**, como si la miniatura estuviera
+  rota: `captureFrame` la decodifica antes de guardar;
+- con `debugDefaultTargetPlatformOverride` en macOS, iOS o Windows, el tema de
+  Material pide la letra del sistema por nombre (`.AppleSystemUIFont`,
+  `CupertinoSystemText`, `Segoe UI`) y el texto salía en **cajas**. Pasaba
+  sólo si la primera prueba que armaba el tema era de esa plataforma (con
+  `--plain-name`, o un archivo que parte por el escritorio), porque
+  `AppTheme.lightTheme` y `darkTheme` son estáticos: se arman la primera vez
+  que se leen, con la plataforma de ese momento, y las pruebas siguientes
+  heredaban la tipografía de la de Android. `prepareFrameCapture` registra SF (o Roboto) con esos nombres,
+  así que la captura de la plataforma del Mac sale con la letra que de verdad
+  usa la app ahí.
+
 ### Igualar el lienzo a lo construido: los textos salen del widget (2026-12-10)
 
 Al terminar «Métricas del taller», el lienzo tenía que decir lo mismo que la

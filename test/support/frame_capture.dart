@@ -39,6 +39,28 @@ Future<void> prepareFrameCapture() async {
   }
   await manrope.load();
   final sdk = Platform.environment['FLUTTER_ROOT'] ?? '.fvm/flutter_sdk';
+  // Con la plataforma del Mac, del iPhone o de Windows, la tipografía de
+  // Material pide la letra del sistema por nombre («.AppleSystemUIFont»,
+  // «CupertinoSystemText», «Segoe UI»), que en una prueba no existe: una
+  // captura cuyo tema se armó con esa plataforma salía con cajas en vez de
+  // letras (2026-12-12). Se registra SF en el Mac y, si no está, Roboto.
+  final system = <String>[
+    '/System/Library/Fonts/SFNS.ttf',
+    '$sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+  ].map(File.new).where((file) => file.existsSync()).firstOrNull;
+  if (system != null) {
+    final systemBytes = system.readAsBytesSync();
+    for (final family in const [
+      '.AppleSystemUIFont',
+      'CupertinoSystemText',
+      'CupertinoSystemDisplay',
+      'Segoe UI',
+    ]) {
+      await (FontLoader(family)
+            ..addFont(Future.value(ByteData.view(systemBytes.buffer))))
+          .load();
+    }
+  }
   final mono = <String>[
     '/System/Library/Fonts/SFNSMono.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
@@ -70,8 +92,28 @@ Future<void> prepareFrameCapture() async {
 Future<void> captureFrame(String name, {Finder? of}) async {
   final dir = frameCaptureDir;
   if (dir == null) return;
+  await _decodeImages();
   await expectLater(
     of ?? find.byType(MaterialApp).first,
     matchesGoldenFile(Uri.file('$dir/$name.png')),
   );
+}
+
+/// Una imagen (`Image.memory`, `Image.file`) se decodifica fuera del reloj
+/// falso de la prueba: sin esperarla salía en blanco en la captura, como si
+/// estuviera rota (2026-12-12, las miniaturas de los pantallazos del
+/// asistente costaron una vuelta de capturas).
+Future<void> _decodeImages() async {
+  final binding = TestWidgetsFlutterBinding.instance;
+  final elements = find.byType(Image).evaluate().toList();
+  if (elements.isEmpty) return;
+  for (final element in elements) {
+    final image = (element.widget as Image).image;
+    // Una imagen que no carga (una de red, en una prueba) se dibuja como
+    // antes: la captura no falla por ella.
+    await binding.runAsync(
+      () => precacheImage(image, element, onError: (_, __) {}),
+    );
+  }
+  await binding.pump();
 }
