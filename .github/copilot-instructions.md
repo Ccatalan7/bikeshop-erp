@@ -886,6 +886,20 @@ uso es el stock del proveedor por el navegador del ERP
 - **En una prueba del gateway, el turno del proveedor falso que llama una
   herramienta lleva `continuationToken`.** Sin él la corrida muere en
   `agent_budget_exhausted` y parece una falla del puente.
+- **Un límite de la app es un contrato con el gateway, con su prueba
+  cruzada** (2026-12-13). La app descarta entero, sin anotar nada, un pedido
+  que no acepta; el gateway espera su plazo entero y el modelo dice «se está
+  leyendo». Pasó con seis tiendas cuando la app acepta cinco: el arreglo de
+  MKR de esa tarde subió la cuenta y las pruebas del servidor (pgTAP y Deno)
+  no veían el tope de la app; lo vio la pregunta del dueño repetida en la
+  app. Un número que comparten los dos lados se compara en una prueba que
+  lee los dos archivos (`test/unit/supplier_browser_request_limit_test.dart`).
+- **Para saber cómo le fue a un turno real, lee la base, no la lista del
+  chat**: la semántica sólo trae los mensajes a la vista. `assistant_runs`
+  dice si terminó y `assistant_tool_receipts` cuánto tardó cada herramienta
+  y cuántos bytes devolvió. Una lectura del navegador que gastó los 40 s
+  enteros y devolvió poco es un pedido que la app nunca corrió; las
+  lecturas de verdad quedan en `supplier_store_readings`.
 
 ### Un precio leído viaja con de quién es (2026-12-13)
 
