@@ -321,11 +321,17 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
     final session = context.read<AIAssistantSessionService>();
     if (!_canAttachNow(session)) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: true,
-      withData: true,
-    );
+    final FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: true,
+        withData: true,
+      );
+    } on PlatformException {
+      _showComposerNotice('Sin acceso a los archivos.');
+      return;
+    }
     if (result == null || !mounted) return;
     final raws = <Uint8List>[];
     for (final file in result.files) {
@@ -341,23 +347,31 @@ class _AIChatPanelState extends State<AIChatPanel> {
     if (!_canAttachNow(session)) return;
     final picker = ImagePicker();
     final room = _remainingImageSlots;
-    final files = room >= 2
-        ? await picker.pickMultiImage(
-            limit: room,
-            maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
-            maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
-            imageQuality: 85,
-          )
-        : <XFile>[
-            if (await picker.pickImage(
-              source: ImageSource.gallery,
+    final List<XFile> files;
+    // Un permiso negado llega como excepción: sin esto el botón no hacía
+    // nada visible.
+    try {
+      files = room >= 2
+          ? await picker.pickMultiImage(
+              limit: room,
               maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
               maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
               imageQuality: 85,
             )
-                case final file?)
-              file,
-          ];
+          : <XFile>[
+              if (await picker.pickImage(
+                source: ImageSource.gallery,
+                maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
+                maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
+                imageQuality: 85,
+              )
+                  case final file?)
+                file,
+            ];
+    } on PlatformException {
+      _showComposerNotice('Sin acceso a las fotos.');
+      return;
+    }
     if (files.isEmpty || !mounted) return;
     final raws = <Uint8List>[
       for (final file in files) await file.readAsBytes(),
@@ -369,12 +383,18 @@ class _AIChatPanelState extends State<AIChatPanel> {
   Future<void> _pickFromCamera() async {
     final session = context.read<AIAssistantSessionService>();
     if (!_canAttachNow(session)) return;
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.camera,
-      maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
-      maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
-      imageQuality: 85,
-    );
+    final XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
+        maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
+        imageQuality: 85,
+      );
+    } on PlatformException {
+      _showComposerNotice('Sin acceso a la cámara.');
+      return;
+    }
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
     setState(() => _attachOptionsOpen = false);

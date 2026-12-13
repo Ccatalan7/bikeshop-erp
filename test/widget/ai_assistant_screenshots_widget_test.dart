@@ -362,6 +362,32 @@ void main() {
     });
   });
 
+  testWidgets('sin permiso de cámara: un aviso, no un botón mudo',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const channel = MethodChannel('plugins.flutter.io/image_picker');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => throw PlatformException(code: 'camera_access_denied'),
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    final engine = _ScreenshotEngine();
+    final session = await boundAiSession(engineFactory: () => engine);
+    addTearDown(session.dispose);
+    await tester.pumpWidget(_host(session, Brightness.light));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('ai-assistant-attach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-assistant-attach-camera')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin acceso a la cámara.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('la zona para soltar dice qué acepta', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.resolve(

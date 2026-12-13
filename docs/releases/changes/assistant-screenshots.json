@@ -24,7 +24,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
-      "sha256": "07593ac51afcbc843f7bb785cf141d88b90b61d5889613bec43f6762e0962d58"
+      "sha256": "32127bf90d4b2139f2494741c7edb2e2a811ee8473c162baa192fe7bc8ee65af"
     },
     {
       "path": "lib/modules/ai_assistant/models/ai_assistant_image_attachment.dart",
