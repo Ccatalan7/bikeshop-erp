@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "supplier-probe-failure-trace",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "12152735674e8b5d6ae1941e1e509eb8da21646f6720f1c3551cf5dc7532c9cf"
+    }
+  ]
+}

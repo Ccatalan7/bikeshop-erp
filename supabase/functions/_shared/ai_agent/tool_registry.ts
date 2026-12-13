@@ -429,7 +429,7 @@ const supplierStockSchema: StrictJsonSchema = {
       maxItems: 5,
       items: { type: "string", minLength: 1, maxLength: 80 },
       description:
-        "Proveedores por su nombre, tal como salieron de rank_purchase_suppliers o rank_basket_suppliers, o como los nombró quien pregunta. null: el servidor busca en todos los archivos de proveedor y en las tiendas de quienes más nos han vendido eso.",
+        "Proveedores por su nombre, sólo cuando quien pregunta nombra proveedores en ESTE mensaje: nombrar restringe la revisión a esos. null: el servidor revisa todos los archivos de proveedor, todos los proveedores donde el taller tiene cuenta y nos vende productos, quienes más nos han vendido eso y las tiendas con conexión pública. Para «todas las opciones», «dónde lo compro», «quién lo tiene» o «a cuánto está», usa null aunque la conversación ya haya nombrado proveedores.",
     },
   },
   required: ["query", "suppliers"],

@@ -997,6 +997,9 @@ const SUPPLIER_STORE_DETECTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // abrir su sitio. Después se vuelve a leer: lo que no la contradice la
 // renueva otro mes, y la respuesta lleva la nota igual (`withCatalogNote`).
 const SUPPLIER_CATALOG_NOTE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/// Lo que admite el recibo de la herramienta en la base, archivos y tiendas
+/// juntos.
+const SUPPLIER_STOCK_MAX_ANSWERS = 10;
 const SUPPLIER_STORE_FAILURES_BEFORE_REST = 3;
 const SUPPLIER_STORE_FAILURE_REST_MS = 6 * 60 * 60 * 1000;
 const SUPPLIER_STORE_READ_TIMEOUT_MS = 12_000;
@@ -1073,8 +1076,10 @@ async function executeSupplierStock(
   }
 
   const now = clock.now();
-  // 5 archivos + 5 tiendas: el tope de 10 del recibo en la base
-  // (assistant_tool_receipt_contract_internal_v1).
+  // El tope de 10 del recibo en la base
+  // (assistant_tool_receipt_contract_internal_v1): hasta 5 archivos, y las
+  // tiendas usan lo que dejan. «Todas las opciones» son todos los
+  // proveedores con cuenta, no cinco (2026-12-13).
   const feeds = targets
     .filter((target) => target.source === "feed")
     .slice(0, 5)
@@ -1111,7 +1116,7 @@ async function executeSupplierStock(
     bridge?.supports(SUPPLIER_ACCOUNT_SESSION_CAPABILITY) === true;
   const storeTargets = targets
     .filter((target) => target.source === "store")
-    .slice(0, 5);
+    .slice(0, SUPPLIER_STOCK_MAX_ANSWERS - feeds.length);
   const plans = storeTargets.map((target) =>
     planStoreRead(target, now, browser !== undefined, withoutBrowser, accountBrowser)
   );

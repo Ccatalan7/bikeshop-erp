@@ -265,6 +265,31 @@ Deno.test("never more than 10 answers: the receipt ceiling in the database", asy
   assertEquals(JSON.parse(execution.outputText).items.length, 10);
 });
 
+Deno.test("with one supplier feed, nine stores fit: every account, not five", async () => {
+  // 2026-12-13: «todas las opciones» para cámaras 29 revisó tres proveedores
+  // y RBX y Comercial Ciclo, con cuenta del taller, no entraron.
+  const readAt = new Date(Date.now() - 5 * 60_000).toISOString();
+  const stores = Array.from({ length: 9 }, (_, index) =>
+    storeItem({
+      entityId: `33333333-3333-4333-8333-3333333336${index}0`,
+      order: `00${index}`,
+      supplierName: `Tienda ${index}`,
+    }));
+  const { executor, reads } = setup([feedItem(readAt), ...stores]);
+  const execution = await run(executor, { query: "camara 29", suppliers: null });
+  assertEquals(execution.result.resultCount, 10);
+  assertEquals(reads.length, 9, "every store is read");
+});
+
+Deno.test("the model is told to name no one when asked for every option", () => {
+  const tool = createDefaultAgentToolRegistry()
+    .advertisedFor(authority)
+    .find((entry) => entry.name === "check_supplier_stock");
+  const description = JSON.stringify(tool ?? null);
+  assertEquals(description.includes("todas las opciones"), true);
+  assertEquals(description.includes("aunque la conversación ya haya nombrado proveedores"), true);
+});
+
 Deno.test("a store is read live and the reading is recorded", async () => {
   const { executor, rpcCalls, reads } = setup([storeItem()]);
   const execution = await run(executor, { query: "motor sellado 118", suppliers: ["Droppbike"] });

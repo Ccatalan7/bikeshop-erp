@@ -226,8 +226,12 @@ class SupplierStoreBrowserReader {
     SupplierPortalProbe? probe;
     try {
       probe = await _portalProbe(target.supplierId);
-    } catch (_) {
-      // Sin sonda legible se lee como cualquier tienda.
+    } catch (error) {
+      // Sin sonda legible se lee como cualquier tienda, pero queda dicho: el
+      // 2026-12-13 un error de programa aquí dejó a Andes sin su buscador ni
+      // su sesión, y sólo se vio porque la respuesta salió ilegible.
+      _trace('sonda de ${_tracePlace(target.origin)} ilegible: '
+          '${error.runtimeType}');
       probe = null;
     }
     final page = await _openPage();

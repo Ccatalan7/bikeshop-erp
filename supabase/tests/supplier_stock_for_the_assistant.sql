@@ -582,6 +582,54 @@ select ok((select catalog_note is null and catalog_note_at is null
   'a reading never invents a note');
 reset role;
 
+-- Sin nombres, entran todos los proveedores con cuenta que nos venden
+-- productos (20261213190000): «todas las opciones» revisó tres y dejó fuera
+-- a RBX y Comercial Ciclo. Una cuenta sin compras de productos (la luz, el
+-- agua, el SII) no entra.
+insert into public.suppliers(id, tenant_id, name, website, is_active) values
+('a1910000-0000-4000-8000-000000000107', 'a1910000-0000-4000-8000-000000000001',
+ 'Mayorista Con Cuenta', 'https://mayorista-cuenta.example.invalid/', true);
+set local session_replication_role = replica;
+insert into public.supplier_credentials (
+  tenant_id, supplier_id, credential_kind, credential_key, origin_url, label,
+  vault_secret_id, updated_at
+) values (
+  'a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000107',
+  'portal_password', 'default', 'https://mayorista-cuenta.example.invalid', 'Portal',
+  'a1910000-0000-4000-8000-0000000000c3', clock_timestamp() - interval '1 day'
+);
+insert into public.purchase_invoices (
+  id, tenant_id, supplier_id, supplier_name, invoice_number, date, status, tax_treatment
+) values (
+  'a1910000-0000-4000-8000-0000000000d1', 'a1910000-0000-4000-8000-000000000001',
+  'a1910000-0000-4000-8000-000000000107', 'Mayorista Con Cuenta', 'MCC-1',
+  date '2026-11-01', 'received', 'no_tax'
+);
+insert into public.purchase_invoice_lines (
+  id, tenant_id, purchase_invoice_id, line_number, product_id, description,
+  quantity, net_amount, line_kind, line_nature, classification_status, currency_code
+) values (
+  'a1910000-0000-4000-8000-0000000000d2', 'a1910000-0000-4000-8000-000000000001',
+  'a1910000-0000-4000-8000-0000000000d1', 1, 'a1910000-0000-4000-8000-0000000000d3',
+  'Rayo inoxidable', 10, 3000, 'item', 'inventory', 'classified', 'CLP'
+);
+set local session_replication_role = origin;
+set local role authenticated;
+create temp table every_account_answer as
+select item
+from jsonb_array_elements(
+  public.assistant_supplier_stock_v1('pieza rara 77', null, 8) -> 'items'
+) item;
+select ok(exists (select 1 from every_account_answer
+    where item ->> 'supplierName' = 'Mayorista Con Cuenta'),
+  'with no names, a supplier with an account that sells us products is checked');
+select ok(not exists (select 1 from every_account_answer
+    where item ->> 'supplierName' in ('Tienda En Mantención', 'Distribuidor Cotiza')),
+  'an account without product purchases is not, like the power company');
+select ok((select count(*) from every_account_answer) <= 10,
+  'never more than the receipt allows');
+reset role;
+
 -- El otro taller no ve las lecturas del primero.
 select set_config('request.jwt.claims', jsonb_build_object('sub',
   'a1910000-0000-4000-8000-000000000013', 'role', 'authenticated')::text, true);
