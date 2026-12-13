@@ -709,6 +709,12 @@ Reglas que salieron de datos reales:
   pistón RockShox calzaba con «cámara 29» y el asistente contestó que MKR
   sólo tenía cámaras de amortiguador. Medido: la búsqueda sobre los 10.856
   productos tarda 52 ms en caliente.
+- **La app lee de a cinco tiendas por pedido (2026-12-13).** Descarta
+  entero, sin anotar nada, un pedido con más
+  (`SupplierStoreBrowserRequest.maxStores`, igual en la 1.0.104). El
+  gateway manda varios pedidos a la vez cuando hay más tiendas
+  (`SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST`), y
+  `supplier_browser_request_limit_test.dart` compara los dos topes.
 - **«Todas las opciones» son todos los proveedores con cuenta (2026-12-13).**
   El dueño pidió «una tabla comparativa de todas las opciones que tenemos
   para comprar cámaras 29» y el asistente revisó tres: los que la

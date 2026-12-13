@@ -1015,6 +1015,13 @@ const SUPPLIER_BROWSER_MIN_WAIT_MS = 8_000;
 const SUPPLIER_BROWSER_APP_MARGIN_MS = 2_500;
 const SUPPLIER_BROWSER_FIRST_POLL_MS = 1_500;
 const SUPPLIER_BROWSER_POLL_MS = 900;
+/// La app corre un pedido de a lo más cinco tiendas y descarta entero uno más
+/// largo, sin anotar nada (`SupplierStoreBrowserRequest.maxStores`, igual en
+/// la 1.0.104 instalada). Con más tiendas van varios pedidos a la vez: el
+/// 2026-12-13 seis tiendas en un pedido dejaron al asistente esperando 40 s
+/// lecturas que nunca empezaron. `supplier_browser_request_limit_test.dart`
+/// compara los dos números.
+const SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST = 5;
 const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
   "ok",
   "no_matches",
@@ -1716,16 +1723,27 @@ class SupplierBrowserReadings {
     );
     const remaining = this.endsAt - this.clock.now();
     if (stores.length === 0 || remaining < SUPPLIER_BROWSER_MIN_WAIT_MS) return;
-    const id = this.bridge.request(SUPPLIER_STORE_BROWSER_TOOL, {
-      query: this.query,
-      budgetMs: remaining - SUPPLIER_BROWSER_APP_MARGIN_MS,
-      stores,
-    });
-    if (!id) return;
-    this.pending.set(id, new Set(stores.map((store) => store.supplierId)));
-    for (const store of stores) this.everAsked.add(store.supplierId);
-    const names = stores.map((store) => store.supplierName).join(", ");
-    this.bridge.status(`Revisando ${names} en el navegador del ERP…`);
+    const sent: string[] = [];
+    for (
+      let start = 0;
+      start < stores.length;
+      start += SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST
+    ) {
+      const part = stores.slice(start, start + SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST);
+      const id = this.bridge.request(SUPPLIER_STORE_BROWSER_TOOL, {
+        query: this.query,
+        budgetMs: remaining - SUPPLIER_BROWSER_APP_MARGIN_MS,
+        stores: part,
+      });
+      if (!id) continue;
+      this.pending.set(id, new Set(part.map((store) => store.supplierId)));
+      for (const store of part) {
+        this.everAsked.add(store.supplierId);
+        sent.push(store.supplierName);
+      }
+    }
+    if (sent.length === 0) return;
+    this.bridge.status(`Revisando ${sent.join(", ")} en el navegador del ERP…`);
   }
 
   async collect(): Promise<Map<string, JsonObject>> {

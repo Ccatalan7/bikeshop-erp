@@ -896,6 +896,67 @@ Deno.test("an app that signs in reads the account supplier itself, public connec
   assertEquals(output.items[0].account, "signed_in");
 });
 
+Deno.test("six account stores go to the app in requests of five, read at the same time", async () => {
+  // 2026-12-13: con la tienda de MKR, seis tiendas con cuenta fueron en un
+  // solo pedido. La app acepta cinco y descartó el pedido entero: ninguna se
+  // leyó y el asistente esperó 40 s para decir «se está leyendo».
+  const time = fakeClock();
+  const link = fakeBridge(accountApp);
+  const stores = Array.from({ length: 6 }, (_, index) =>
+    storeItem({
+      entityId: `33333333-3333-4333-8333-3333333337${index}0`,
+      order: `00${index}`,
+      supplierName: `Mayorista ${index}`,
+      website: `https://mayorista${index}.ejemplo.cl/`,
+      method: "woocommerce_store_api",
+      detectedAt: new Date(time.start - 3_600_000).toISOString(),
+      hasAccount: true,
+      accountSignInMayBeTried: true,
+    }));
+  const { executor, reads, rpcCalls } = setup(stores, tenantId, {
+    clock: time.clock,
+    // La app anota cada pedido por su id, con lo que ese pedido traía.
+    browserReadings: (requestId) =>
+      link.requests
+        .filter((request) => request.id === requestId)
+        .flatMap((request) =>
+          (request.input.stores as JsonObject[]).map((store) =>
+            browserReading({ entityId: store.supplierId as string, accountSession: "signed_in" })
+          )
+        ),
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 0, "account stores are read by the app");
+  assertEquals(
+    link.requests.map((request) => (request.input.stores as JsonObject[]).length),
+    [5, 1],
+  );
+  assertEquals(
+    link.requests.map((request) => request.input.budgetMs),
+    [37_500, 37_500],
+    "both requests go out at once, with the same time to read",
+  );
+  assertEquals(link.labels.length, 1, "one status line for the whole reading");
+  assertEquals(output.items.length, 6);
+  assertEquals(
+    output.items.map((item: JsonObject) => [item.supplierName, item.status, item.account]),
+    stores.map((store) => [store.supplierName, "ok", "signed_in"]),
+  );
+  assertEquals(
+    new Set(
+      rpcCalls.filter((call) => call.name === "assistant_supplier_browser_readings_v1")
+        .map((call) => call.parameters.p_request_id),
+    ).size,
+    2,
+    "it waits for both requests",
+  );
+});
+
 Deno.test("an older app reads as before and nobody knows which prices it saw", async () => {
   const time = fakeClock();
   const link = fakeBridge();

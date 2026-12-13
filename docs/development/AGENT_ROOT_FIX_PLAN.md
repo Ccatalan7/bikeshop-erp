@@ -1692,6 +1692,17 @@ calzaba dentro de un código. Arreglado en la base (`20261213200000`): si el
 archivo no trae lo buscado, la tienda entra, y un número calza sólo como
 número.
 
+Ese arreglo rompió la lectura y lo vi al repetir su pregunta en la app: con
+MKR eran seis tiendas con cuenta en un solo pedido, la app acepta cinco y
+descarta entero un pedido más largo, sin anotar nada. Ninguna tienda se
+leyó, el servidor esperó sus 40 s y el asistente contestó con lo leído
+antes y «ahora estoy volviendo a leer», que no era cierto. Duró unos 25
+minutos y nadie preguntó en ese rato. Arreglo en el gateway: pedidos de a
+cinco, todos a la vez; `supplier_browser_request_limit_test.dart` compara el
+tope del gateway con el de la app y con el de las apps instaladas. Probado
+con la misma pregunta: seis tiendas leídas en 19 s y las cuatro cámaras 29
+de MKR en la respuesta.
+
 *Avance 2026-12-13 tarde, «todas las opciones».* El dueño pidió una tabla
 de todas las opciones para comprar cámaras 29 y el asistente revisó tres
 proveedores: «solo 2 putos proveedores responden?». Dos causas. Sin nombres,
@@ -1750,6 +1761,11 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
 8. Belda bloquea todo lo que no es un navegador de persona (Cloudflare) y
    eso no se rodea: el camino es que entregue un archivo, como MKR, y
    pedírselo es del dueño.
+9. Un pedido que la app descarta no deja rastro: el servidor espera los
+   40 s y el modelo dice «se está leyendo». El tope de tiendas ya tiene su
+   prueba, pero cualquier otra forma que la app no acepte callaría igual.
+   Falta que la app anote el descarte (o el inicio de la lectura) para que
+   el servidor diga «no se leyó» en vez de «se está leyendo».
 
 **R-82 · «Diagnóstico de Google» de la ficha de producto falla siempre
 (2026-12-13).** Medido en los registros: el sábado 12-12, entre las 13:01 y
