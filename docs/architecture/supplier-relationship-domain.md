@@ -700,6 +700,15 @@ Reglas que salieron de datos reales:
   en la base (`assistant_tool_receipt_contract_internal_v1`): hasta 5
   archivos, y las tiendas usan lo que dejan. Hasta el 2026-12-13 eran 5
   tiendas fijas.
+- **El archivo no es todo el catálogo (2026-12-13, `20261213200000`).** El
+  de MKR trae 10.856 productos y ninguna cámara de rueda; su tienda, con la
+  cuenta del taller, tiene cámaras 29 Vuelta y Veloce. «El archivo manda»
+  vale cuando el archivo trae lo buscado: si no, la tienda del mismo
+  proveedor entra con las demás. Y en el archivo un número calza sólo como
+  número (`supplier_stock_token_in_internal_v1`): el código SRM00290 de un
+  pistón RockShox calzaba con «cámara 29» y el asistente contestó que MKR
+  sólo tenía cámaras de amortiguador. Medido: la búsqueda sobre los 10.856
+  productos tarda 52 ms en caliente.
 - **«Todas las opciones» son todos los proveedores con cuenta (2026-12-13).**
   El dueño pidió «una tabla comparativa de todas las opciones que tenemos
   para comprar cámaras 29» y el asistente revisó tres: los que la
@@ -1084,7 +1093,7 @@ con su causa real, nunca «no contestó».
 | RaceLub (2) | nota `quote_only` | se cotiza | es una página para cotizar, sólo para negocios y talleres |
 | AliExpress (27) | nota `marketplace` | de cada vendedor | mercado de miles de vendedores |
 | Belda Cycles (1) | `blocked`: una protección de Cloudflare que no se rodea | — | pedirles un archivo como el de MKR es del dueño |
-| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | sin probar: se prueba desde el taller |
+| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | su servidor (en Chile) no abre la conexión desde fuera de Chile; desde Chile, o con una VPN con salida en Chile, se lee como los demás |
 | Outside Sports | su página, sin sesión: la cuenta se perdió | público, con la advertencia | el dueño lo ve con ellos |
 | Vittal | `no_website`: su ficha no tiene sitio y no tiene tienda en línea | se cotiza | — |
 

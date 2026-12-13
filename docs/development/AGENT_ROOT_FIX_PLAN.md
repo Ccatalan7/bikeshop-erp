@@ -1685,6 +1685,13 @@ documento está listo. Probado con el asistente: Derman (neto) y Droppbike
 netas, TeknoBike y RaceLub como «se cotizan». Medido de paso: el sitio
 mayorista de Derman sí contesta desde fuera de Chile.
 
+*Avance 2026-12-13 tarde, el archivo de MKR.* El dueño, con la tienda de
+MKR abierta: «sí tiene cámaras 29, weón». Su archivo no trae cámaras de
+rueda y un proveedor con archivo nunca se leía por su tienda; además «29»
+calzaba dentro de un código. Arreglado en la base (`20261213200000`): si el
+archivo no trae lo buscado, la tienda entra, y un número calza sólo como
+número.
+
 *Avance 2026-12-13 tarde, «todas las opciones».* El dueño pidió una tabla
 de todas las opciones para comprar cámaras 29 y el asistente revisó tres
 proveedores: «solo 2 putos proveedores responden?». Dos causas. Sin nombres,
@@ -1712,7 +1719,11 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    pedir sólo el marco de resultados desde adentro de la página, no la
    página con sus siete marcos, y decirle al asistente que fue por ancho.
 2. Comercial Ciclo no contesta desde un equipo fuera de Chile: su lectura
-   sólo se puede probar desde el taller. La búsqueda de necesidades de
+   sólo se puede probar desde el taller. Medido el 2026-12-13: el nombre
+   resuelve a un servidor en Chile y la conexión ni siquiera se abre desde
+   el Mac del dueño, que sale a internet sin VPN fuera de Chile; es un
+   filtro por país. Desde Chile, o con una VPN con salida en Chile para la
+   app del ERP, se lee como los demás. La búsqueda de necesidades de
    agosto (`supplier_portal_headless_runner`) no usa la declaración legacy;
    con la sesión que el asistente deja abierta ya lee, pero sola sigue
    pidiendo a una persona.
