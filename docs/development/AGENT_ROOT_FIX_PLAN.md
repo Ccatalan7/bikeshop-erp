@@ -1665,41 +1665,61 @@ script enviaba el formulario sin su botón, la tienda lo ignoraba sin error,
 y el asistente decía «la clave no entró: revisa el acceso con el proveedor»
 con una clave buena (§11.2). Corregido y probado desde una sesión borrada.
 
+*Avance 2026-12-13, todos los proveedores medidos.* El dueño pidió que
+queden con la verificación automática todos los de repuestos y accesorios, y
+todos a los que se les compró y tienen portal. Se probó cada uno desde la app
+de prueba y después con el asistente (la tabla, en §11.4 del documento de
+proveedores). Lo que era un dato del proveedor quedó en la base
+(`20261213104700`): la sonda de Andes con su buscador por ruta, cómo dice que
+hay sesión (una llave del almacenamiento local, porque no muestra enlace para
+salir) y su precio neto; el sitio donde se midió cada dato; y las notas «se
+cotiza» (TeknoBike, RaceLub) y «es un mercado» (AliExpress), que el asistente
+dice en vez de «no contestó». De un proveedor sin sitio en su ficha (Vittal)
+dice eso y que se le cotiza. En el lector: WooCommerce no encuentra «camara
+29» y sí «camara aro 29», y lo que trae una búsqueda más ancha se filtra por
+identidad; el buscador de Andes no entiende tildes, y una búsqueda de página
+con tildes que no dice nada se repite sin ellas; un sitio Wix que el
+navegador sin ventana nunca termina de cargar se da por cargado cuando el
+documento está listo. Probado con el asistente: Derman (neto) y Droppbike
+(+ IVA, con cantidades) con la sesión del taller, Andes con siete cámaras 29
+netas, TeknoBike y RaceLub como «se cotizan». Medido de paso: el sitio
+mayorista de Derman sí contesta desde fuera de Chile.
+
+Un error mío de esa ronda, medido antes de que llegara a alguien: hice que
+el gateway pidiera leer Derman en el sitio de su cuenta. La app publicada ya
+hace ese cambio sola y rechaza un pedido cuyo sitio no es el de la ficha, así
+que Derman quedó ilegible quince minutos (nadie preguntó en ese rato). Se
+volvió atrás y el dato se sacó de la base (`20261213112000`).
+
 **Falta:**
 
 1. Un catálogo ancho no se alcanza a leer entero en una respuesta («rayo
    262»: más de 140 rayos, se leen 110 y sale `unreadable`). El arreglo es
    pedir sólo el marco de resultados desde adentro de la página, no la
    página con sus siete marcos, y decirle al asistente que fue por ancho.
-2. **Andes Industrial sale `unreadable`.** Medido el 2026-12-13: es un sitio
-   propio (Next.js), sin conexión de plataforma, y su buscador es una ruta
-   (`/products/buscar/<frase>`) que el lector no descubre solo porque el
-   formulario no tiene acción ni nombre de campo. Cargada esa ruta, el
-   lector sí lee sus tarjetas (`page_cards`: «CÁMARA VITTORIA STANDARD
-   29X1.5/2.0 … $2.190»). El ingreso con la clave guardada se envía
-   (`/loginpage/login_page`) y después la portada muestra enlaces de cuenta,
-   pero no dice la sesión: no hay enlace para salir a la vista, así que
-   quedaría `unknown`. Falta: su sonda con la ruta del buscador (la frase va
-   en la ruta, así que se codifica con `%20` y no con `+`) y una forma
-   declarada de reconocer su sesión, sin deducirla de que un enlace ya no
-   está.
-3. Derman al por mayor y Comercial Ciclo no contestan desde un equipo fuera
-   de Chile: su ingreso y su lectura sólo se pueden probar desde el taller.
-   La búsqueda de necesidades de agosto (`supplier_portal_headless_runner`)
-   no usa la declaración legacy; con la sesión que el asistente deja abierta
-   ya lee, pero sola sigue pidiendo a una persona.
-4. El repaso de la mañana.
-5. Un modelo que lea la página entera cuando salga `unreadable`
+2. Comercial Ciclo no contesta desde un equipo fuera de Chile: su lectura
+   sólo se puede probar desde el taller. La búsqueda de necesidades de
+   agosto (`supplier_portal_headless_runner`) no usa la declaración legacy;
+   con la sesión que el asistente deja abierta ya lee, pero sola sigue
+   pidiendo a una persona.
+3. El repaso de la mañana.
+4. Un modelo que lea la página entera cuando salga `unreadable`
    (`supplier_store_sources.browser_last_failure_status` dice en qué
    proveedores).
-6. Retirar los patrones de `readSupplierPortal`, que la revisión por código
+5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
    exacto todavía usa.
-7. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó
+6. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó
    pasar una «M3629HL 700c», porque «29» está dentro de su código
    (`rankSupplierStoreOffers` compara por texto contenido). En la respuesta
    real el modelo la apartó («es 700c, no la conté»), pero la regla debe
    estar antes: una medida vale cuando no tiene un dígito al lado, sin botar
    «2.1» frente a «2.10».
+7. La identidad no distingue bicicleta de moto: Andes también vende
+   repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha
+   R15 entre las de bicicleta.
+8. Belda bloquea todo lo que no es un navegador de persona (Cloudflare) y
+   eso no se rodea: el camino es que entregue un archivo, como MKR, y
+   pedírselo es del dueño.
 
 **R-82 · «Diagnóstico de Google» de la ficha de producto falla siempre
 (2026-12-13).** Medido en los registros: el sábado 12-12, entre las 13:01 y

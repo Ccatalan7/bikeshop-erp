@@ -954,6 +954,19 @@ hora cuatro fallas que ninguna prueba simulada mostraba (están en R-81 y en
   asistente: `scripts/dev/app_eval.mjs`
   (`docs/development/AGENT_MACOS_APP_CONTROL.md`, «Evaluar una expresión
   dentro de la app»).
+- **Un lado de un puente se cambia leyendo el otro, el publicado (2026-12-13).**
+  Cambié lo que el gateway le pide a la app (leer en el sitio de la cuenta
+  del proveedor y no en el de su ficha) con las pruebas del gateway en verde.
+  La app publicada acepta sólo el sitio de la ficha y ya hacía ese cambio
+  sola: un proveedor quedó ilegible quince minutos en producción. Antes de
+  cambiar lo que un lado manda, se lee qué acepta el otro en la versión
+  publicada (para el stock de proveedores, `_readOne` en
+  `ai_supplier_store_browser_tool.dart`) y se prueba contra esa app.
+- **Una prueba en vivo usa la frase como la escribe quien pregunta.** Mi
+  prueba directa buscó «camara 29» y pasó; el asistente escribió «cámara
+  29» y el buscador de un proveedor contestó una página vacía. Se prueba
+  con tildes, plurales y mayúsculas como las escriben una persona o el
+  modelo, no como las teclea el agente.
 
 ### Un script que se inyecta en una página se prueba en Chrome (2026-12-13)
 

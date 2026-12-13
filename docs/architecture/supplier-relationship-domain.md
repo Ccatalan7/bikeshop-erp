@@ -1046,3 +1046,103 @@ desde adentro de la página (una carga trae siete marcos para usar uno), que
 es lo que dejaría leer un catálogo ancho entero; y decirle al asistente que
 ese `unreadable` fue por ancho, para que pregunte con más palabras del
 nombre.
+
+### 11.4 Cada proveedor, medido (2026-12-13)
+
+El dueño pidió que queden con la verificación automática todos los
+proveedores importantes para comprar repuestos y accesorios, y todos a los
+que alguna vez se les compró y tienen portal, «con énfasis en los proveedores
+con repuestos y marcas importantes». Se probó cada uno desde la app de
+prueba contra producción, con la clave guardada donde hay cuenta, y después
+con el asistente de verdad. Lo que no se puede leer solo tiene que decirse
+con su causa real, nunca «no contestó».
+
+| Proveedor (compras) | Cómo lo lee el asistente | Precio | Medido |
+|---|---|---|---|
+| MKR Imports (6) | su archivo, cada 30 minutos (§9) | neto de lista | exacto, con stock |
+| RBX (9) | su portal, con la cuenta; entra solo por el transporte declarado (§5.1, §11.3) | neto | piñones, pastillas, ejes, cadenas |
+| Andes Industrial (7) | su página, con la cuenta: buscador por ruta, sesión en el almacenamiento local | neto, comprobado contra lo pagado | «cadena shimano» 6 en 7 s; «cámara 29» 9 en 10 s |
+| Derman (6) | su sitio mayorista, con la cuenta, por WooCommerce | neto, comprobado contra lo pagado | «camara 29» 8 cámaras aro 29 en 14 s |
+| Droppbike (2) | WooCommerce, con la cuenta | «+ IVA», lo dice la página | 3 cámaras 29 con cantidades en 16 s |
+| TeknoBike (9) | nota `quote_only`: no vende en línea | se cotiza | su tienda Wix tiene doce productos de muestra |
+| RaceLub (2) | nota `quote_only` | se cotiza | es una página para cotizar, sólo para negocios y talleres |
+| AliExpress (27) | nota `marketplace` | de cada vendedor | mercado de miles de vendedores |
+| Belda Cycles (1) | `blocked`: una protección de Cloudflare que no se rodea | — | pedirles un archivo como el de MKR es del dueño |
+| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | sin probar: se prueba desde el taller |
+| Outside Sports | su página, sin sesión: la cuenta se perdió | público, con la advertencia | el dueño lo ve con ellos |
+| Vittal | `no_website`: su ficha no tiene sitio y no tiene tienda en línea | se cotiza | — |
+
+**Las tiendas registradas como proveedor sin compras**, una lectura cada
+una («camara 29», «casco» o «lubricante cadena»): AndesLife (PrestaShop),
+Chaskicleta, Oxford, Padro Bikes, Trip y Motorex (Shopify) y Liqui Moly
+(VTEX) se leen con precio; Atletis e Imperio Bikers contestan «no hay».
+Betta Bikes no publica productos ni precios (su búsqueda sólo trae la página
+del taller y sus páginas de repuestos y accesorios no tienen precios): quedó
+con `quote_only` ese mismo día. Bike Point Store (Jumpseller) no muestra
+precios en su lista de resultados, así que `unreadable` es la verdad. En
+Defensor Forever (Jumpseller, cascos de moto) el lector no encuentra el
+buscador. AndesLife contestó a «camara 29» con protectores de llanta y
+sellante: lo que trae la búsqueda de una plataforma no se filtra en el
+lector (puede traer sinónimos o nombres en inglés, como los lubricantes de
+Liqui Moly), y la identidad la juzga el asistente.
+
+**Lo que era un dato del proveedor y no código** quedó en la base
+(`20261213104700`):
+
+- `supplier_portal_probes.store_reading`: el sitio donde se midió (`site`),
+  cómo dice ese sitio que hay sesión (`session.local_storage_key`, sólo si la
+  llave existe; su valor nunca sale de la página) y cómo viene el precio con
+  la cuenta (`account_price_basis`: `net` o `gross`). El lector pone esa base
+  en las ofertas que no la dicen, sólo con la sesión iniciada y sólo en ese
+  sitio; lo que la página dice manda.
+- `supplier_store_sources.catalog_note` (`quote_only`, `marketplace`) con su
+  fecha. Al día (30 días) el sitio no se abre y la respuesta es la nota.
+  Pasado el mes se vuelve a leer: sólo una lectura con precios publicados
+  borra «se cotiza», un mercado sigue siéndolo aunque se deje leer, y
+  cualquier otra lectura confirma la nota y la renueva. La respuesta lleva
+  la nota también cuando el sitio contestó «no hay»: de un proveedor que
+  cotiza, eso no quiere decir que no lo tenga.
+
+**Un proveedor puede tener dos sitios.** Derman vende al detalle en
+derman.cl, el sitio de su ficha, y al taller en dermanalmayor.cl, donde está
+la cuenta. La app ya lee el sitio de la cuenta sola (`_withAccountPortal` en
+`ai_supplier_store_browser_tool.dart`, con el origen de la credencial
+guardada), y rechaza un pedido del gateway cuyo sitio no es el de la ficha:
+así el gateway no puede mandarla a cualquier parte. Por eso el gateway pide
+siempre el sitio de la ficha y el origen de la cuenta no sale de su frontera.
+El 2026-12-13 hice que el gateway pidiera el sitio de la cuenta y con la app
+publicada Derman quedó ilegible quince minutos, sin preguntas en ese rato; se
+volvió atrás y el dato se sacó de la base (`20261213112000`). Lo medido con
+la cuenta de Derman vive en su sonda con `site: https://dermanalmayor.cl`.
+
+**Cómo busca cada tienda también se midió:**
+
+- WooCommerce no encuentra «camara 29» y sí «camara aro 29», como escriben
+  los catálogos chilenos. Si la frase no trae nada, el lector prueba esa
+  forma y después sin las palabras con números
+  (`supplierStoreQueryVariants`), y lo que vuelve se filtra contra la frase
+  pedida: antes «camara» sola entregaba las primeras veinte cámaras de
+  cualquier aro como respuesta.
+- El buscador de Andes no entiende tildes: «cámara 29» trae una página
+  vacía y «camara 29» las cámaras, aunque sus nombres digan «CÁMARA». Una
+  búsqueda de página con tildes que no dice nada (ni ofertas, ni «no hay»,
+  ni ingreso) se repite una vez sin tildes ni eñes
+  (`supplierStorePlainQuery`). La prueba con el asistente lo mostró: el
+  modelo escribe con tildes y mi prueba directa no.
+- Un sitio Wix nunca termina de cargar en el navegador sin ventana: la
+  carga se da por buena a los 10 s si el documento ya está listo y es del
+  mismo sitio, en vez de esperar el corte y decir «no contestó».
+
+**Probado con el asistente el 2026-12-13**, en la app de prueba contra
+producción. «¿Quién tiene cámara 29 y a cuánto? Revisa Derman, Droppbike,
+Andes Industrial, TeknoBike y RaceLub»: Derman con siete cámaras netas y
+Droppbike con tres más IVA y cantidades, las dos con la sesión del taller;
+TeknoBike y RaceLub, «no venden en línea ni publican precios, hay que
+cotizarles»; Andes salió ilegible por las tildes, y con el arreglo, en la
+pregunta siguiente, trajo siete cámaras 29 netas, la más barata a $1.790.
+De Vittal dijo que su ficha no tiene sitio y que se le cotiza. Cada
+respuesta costó US$0,16.
+
+Falta: que la identidad sepa de bicicleta y de moto (Andes también vende
+repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha R15
+entre las de bicicleta); y probar Comercial Ciclo desde el taller.
