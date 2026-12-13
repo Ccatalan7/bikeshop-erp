@@ -288,6 +288,7 @@ Deno.test("the model is told to name no one when asked for every option", () => 
   const description = JSON.stringify(tool ?? null);
   assertEquals(description.includes("todas las opciones"), true);
   assertEquals(description.includes("aunque la conversación ya haya nombrado proveedores"), true);
+  assertEquals(description.includes("Un archivo no es todo el catálogo"), true);
 });
 
 Deno.test("a store is read live and the reading is recorded", async () => {

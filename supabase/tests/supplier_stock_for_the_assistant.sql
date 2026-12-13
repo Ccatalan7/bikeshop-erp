@@ -630,6 +630,50 @@ select ok((select count(*) from every_account_answer) <= 10,
   'never more than the receipt allows');
 reset role;
 
+-- El archivo no es todo el catálogo (20261213200000). Un número calza sólo
+-- como número: el código SRM00290 de un pistón no es una «cámara 29». Y si
+-- el archivo no trae lo buscado, la tienda del proveedor también se lee.
+insert into public.supplier_catalog_feed_items(tenant_id, feed_id, supplier_id,
+  supplier_sku, name, brand, stock, price_net, is_listed) values
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000201',
+ 'a1910000-0000-4000-8000-000000000101', 'SRM00290',
+ 'Pistón Rockshox Cámara Aire SDLX Flight Attendant', 'RockShox', 0, 25539, true),
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000201',
+ 'a1910000-0000-4000-8000-000000000101', 'C29', 'Cámara 29x1.95-2.10 A/V 48mm',
+ 'Vuelta', 50, 2726, true);
+select is(public.supplier_stock_token_in_internal_v1('29', 'piston srm00290'), false,
+  'a number inside a code is not that number');
+select is(public.supplier_stock_token_in_internal_v1('29', 'camara 29x1.95-2.10'), true,
+  'a number written as a number is');
+select is(public.supplier_stock_token_in_internal_v1('2.1', 'camara 29x1.95-2.10'), true,
+  '2.1 is the same measure as 2.10');
+select ok(not has_function_privilege('authenticated',
+  'public.supplier_stock_token_in_internal_v1(text,text)', 'EXECUTE'),
+  'the comparison stays internal');
+set local role authenticated;
+create temp table feed_has_it as
+select item
+from jsonb_array_elements(
+  public.assistant_supplier_stock_v1('camara 29', array['Mayorista Feed'], 8) -> 'items'
+) item;
+select is((select (item ->> 'totalMatches')::integer from feed_has_it
+    where item ->> 'source' = 'feed'), 1,
+  'the file finds the tube and not the piston');
+select ok(not exists (select 1 from feed_has_it where item ->> 'source' = 'store'),
+  'when the file has it, the file is the answer');
+create temp table feed_lacks_it as
+select item
+from jsonb_array_elements(
+  public.assistant_supplier_stock_v1('camara 27.5', array['Mayorista Feed'], 8) -> 'items'
+) item;
+select is((select (item ->> 'totalMatches')::integer from feed_lacks_it
+    where item ->> 'source' = 'feed'), 0,
+  'the file has no 27.5 tube');
+select is((select item ->> 'supplierName' from feed_lacks_it
+    where item ->> 'source' = 'store'), 'Mayorista Feed',
+  'so the same supplier is also read by its store');
+reset role;
+
 -- El otro taller no ve las lecturas del primero.
 select set_config('request.jwt.claims', jsonb_build_object('sub',
   'a1910000-0000-4000-8000-000000000013', 'role', 'authenticated')::text, true);
