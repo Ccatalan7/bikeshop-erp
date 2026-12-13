@@ -1671,18 +1671,30 @@ con una clave buena (§11.2). Corregido y probado desde una sesión borrada.
    262»: más de 140 rayos, se leen 110 y sale `unreadable`). El arreglo es
    pedir sólo el marco de resultados desde adentro de la página, no la
    página con sus siete marcos, y decirle al asistente que fue por ancho.
-2. Probar en vivo el ingreso en las otras tiendas con cuenta (Andes, Derman
-   al por mayor): sólo se entró a RBX y a Droppbike. La búsqueda de
-   necesidades de agosto (`supplier_portal_headless_runner`) no usa la
-   declaración legacy; con la sesión que el asistente deja abierta ya lee,
-   pero sola sigue pidiendo a una persona.
-3. El repaso de la mañana.
-4. Un modelo que lea la página entera cuando salga `unreadable`
+2. **Andes Industrial sale `unreadable`.** Medido el 2026-12-13: es un sitio
+   propio (Next.js), sin conexión de plataforma, y su buscador es una ruta
+   (`/products/buscar/<frase>`) que el lector no descubre solo porque el
+   formulario no tiene acción ni nombre de campo. Cargada esa ruta, el
+   lector sí lee sus tarjetas (`page_cards`: «CÁMARA VITTORIA STANDARD
+   29X1.5/2.0 … $2.190»). El ingreso con la clave guardada se envía
+   (`/loginpage/login_page`) y después la portada muestra enlaces de cuenta,
+   pero no dice la sesión: no hay enlace para salir a la vista, así que
+   quedaría `unknown`. Falta: su sonda con la ruta del buscador (la frase va
+   en la ruta, así que se codifica con `%20` y no con `+`) y una forma
+   declarada de reconocer su sesión, sin deducirla de que un enlace ya no
+   está.
+3. Derman al por mayor y Comercial Ciclo no contestan desde un equipo fuera
+   de Chile: su ingreso y su lectura sólo se pueden probar desde el taller.
+   La búsqueda de necesidades de agosto (`supplier_portal_headless_runner`)
+   no usa la declaración legacy; con la sesión que el asistente deja abierta
+   ya lee, pero sola sigue pidiendo a una persona.
+4. El repaso de la mañana.
+5. Un modelo que lea la página entera cuando salga `unreadable`
    (`supplier_store_sources.browser_last_failure_status` dice en qué
    proveedores).
-5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
+6. Retirar los patrones de `readSupplierPortal`, que la revisión por código
    exacto todavía usa.
-6. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó
+7. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó
    pasar una «M3629HL 700c», porque «29» está dentro de su código
    (`rankSupplierStoreOffers` compara por texto contenido). En la respuesta
    real el modelo la apartó («es 700c, no la conté»), pero la regla debe
