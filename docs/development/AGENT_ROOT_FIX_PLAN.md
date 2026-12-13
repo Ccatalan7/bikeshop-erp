@@ -1685,6 +1685,20 @@ documento está listo. Probado con el asistente: Derman (neto) y Droppbike
 netas, TeknoBike y RaceLub como «se cotizan». Medido de paso: el sitio
 mayorista de Derman sí contesta desde fuera de Chile.
 
+*Avance 2026-12-13 tarde, «todas las opciones».* El dueño pidió una tabla
+de todas las opciones para comprar cámaras 29 y el asistente revisó tres
+proveedores: «solo 2 putos proveedores responden?». Dos causas. Sin nombres,
+la revisión de stock tomaba a los cuatro que más nos venden eso y cinco
+tiendas como máximo, y el modelo además nombró a los tres que ya estaban en
+la conversación; RBX y Comercial Ciclo no entraban. Y Andes salió ilegible
+porque cambié la firma del servicio que lee su sonda con la app de prueba
+abierta y sólo hice reload (`AGENT_MACOS_APP_CONTROL.md`). Arreglo
+(`20261213190000` y el gateway): sin nombres entra todo proveedor con cuenta
+que nos vende productos, las tiendas usan el tope de 10 del recibo, y la
+herramienta le dice al modelo que no nombre a nadie para «todas las
+opciones». Probado con la misma pregunta: cuatro proveedores con precios de
+la cuenta.
+
 Un error mío de esa ronda, medido antes de que llegara a alguien: hice que
 el gateway pidiera leer Derman en el sitio de su cuenta. La app publicada ya
 hace ese cambio sola y rechaza un pedido cuyo sitio no es el de la ficha, así

@@ -56,6 +56,19 @@ un mapa y el editor siguió mostrando la lista vieja de 15 BSD tras el reload
 explícita en vez de derivarla: el reload sí la actualiza y no hay que
 reiniciar ni rehacer la navegación.
 
+**Una firma que cambia con la app de prueba en uso se reinicia
+(2026-12-13).** Agregué un parámetro obligatorio al constructor de
+`SupplierAvailabilityService` y sólo hice reload. La herramienta del
+asistente que lee proveedores se arma una vez al iniciar la app y guarda
+una función que construye ese servicio: siguió llamándolo con la firma vieja,
+el error cayó en un `catch` que lo tomaba como «sin sonda», y la pregunta
+real del dueño en esa misma app leyó Andes sin su buscador ni su sesión
+(«no se pudo leer»). Las pruebas y mi lectura de prueba pasaban porque
+construían todo de nuevo. Cuando cambia la firma de algo que una herramienta,
+un servicio o un `Provider` creado al inicio ya tiene guardado, el camino es
+`stop` y `start`, y la prueba en vivo pasa por el objeto que la app ya
+tenía, no por uno armado para la prueba.
+
 **Un reload rechazado deja al `restart` sin compilar (2026-10-06, costo: tres
 rondas de verificación).** Quitar un campo de una clase `const`
 (`_PreviewNavAction.isDivider`) hace que el reload falle con «Const class

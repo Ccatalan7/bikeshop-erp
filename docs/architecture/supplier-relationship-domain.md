@@ -669,8 +669,10 @@ Piezas (`20261213030000` a `20261213060000`):
   2 si falló.
 - `assistant_supplier_stock_v1`: busca en los archivos (todas las palabras de
   la búsqueda en nombre, marca o código; lo que tiene stock primero) y dice
-  qué tiendas leer: las nombradas, o las cuatro a las que más se les compra
-  eso más las que ya tienen conexión pública.
+  qué tiendas leer: las nombradas; o, sin nombres, todos los proveedores
+  donde el taller tiene cuenta y que nos han vendido productos, las cuatro a
+  las que más se les compra eso y las que ya tienen conexión pública
+  (`20261213190000`).
 - `assistant_record_supplier_store_reading_v1`: anota la lectura y actualiza
   la fila del proveedor.
 - `supabase/functions/_shared/supplier_catalog/store_reader.ts`: el lector.
@@ -694,8 +696,22 @@ Reglas que salieron de datos reales:
   una detección.
 - **«No contestó» no es «no tiene».** Los estados que no son `ok` ni
   `no_matches` no dicen nada del stock, y el asistente lo dice así.
-- **Hasta 5 archivos y 5 tiendas por llamada**: es el tope de 10 del recibo
-  de la herramienta en la base (`assistant_tool_receipt_contract_internal_v1`).
+- **Hasta 10 respuestas por llamada**, el tope del recibo de la herramienta
+  en la base (`assistant_tool_receipt_contract_internal_v1`): hasta 5
+  archivos, y las tiendas usan lo que dejan. Hasta el 2026-12-13 eran 5
+  tiendas fijas.
+- **«Todas las opciones» son todos los proveedores con cuenta (2026-12-13).**
+  El dueño pidió «una tabla comparativa de todas las opciones que tenemos
+  para comprar cámaras 29» y el asistente revisó tres: los que la
+  conversación ya había nombrado, porque nombrar restringe la revisión, y sin
+  nombres tampoco habrían entrado RBX ni Comercial Ciclo, que no están entre
+  los cuatro que más cámaras nos venden. Ahora, sin nombres, entra todo
+  proveedor con cuenta guardada que nos haya vendido productos; una cuenta
+  sin compras de productos (la luz, el agua, el SII, el dominio) no. La
+  herramienta le dice al modelo que nombre proveedores sólo cuando la
+  pregunta de ese mensaje los nombra. Con la misma pregunta, el asistente
+  trajo cámaras 29 de Derman, Droppbike, Andes y RBX con la cuenta del
+  taller, intentó Comercial Ciclo y explicó TeknoBike y MKR, en 66 s.
 
 Pruebas: `supabase/tests/supplier_stock_for_the_assistant.sql`,
 `_shared/supplier_catalog/store_reader_test.ts` y
