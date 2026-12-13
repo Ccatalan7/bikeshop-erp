@@ -1,0 +1,239 @@
+-- El stock del proveedor, para el asistente (20261213030000).
+begin;
+
+select no_plan();
+
+select has_table('public', 'supplier_store_sources', 'how each supplier store is read');
+select has_table('public', 'supplier_store_readings', 'each store reading');
+select ok((select bool_and(class.relrowsecurity)
+  from pg_class class
+  join pg_namespace namespace on namespace.oid = class.relnamespace
+  where namespace.nspname = 'public'
+    and class.relname in ('supplier_store_sources', 'supplier_store_readings')),
+  'both tables have RLS');
+select ok(not exists (
+  select 1
+  from unnest(array['public.supplier_store_sources', 'public.supplier_store_readings']) table_name
+  cross join unnest(array['anon', 'authenticated']) role_name
+  cross join unnest(array['INSERT', 'UPDATE', 'DELETE']) privilege
+  where has_table_privilege(role_name, table_name, privilege)),
+  'nobody writes a reading by hand');
+select ok(has_function_privilege('authenticated',
+  'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
+  and has_function_privilege('authenticated',
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid)', 'EXECUTE'),
+  'the assistant door is open to a signed-in caller');
+select ok(not has_function_privilege('anon',
+  'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
+  and not has_function_privilege('anon',
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid)', 'EXECUTE'),
+  'the public key reaches nothing');
+select ok(not has_function_privilege('authenticated',
+  'public.supplier_stock_query_tokens_internal_v1(text)', 'EXECUTE'),
+  'the helpers stay internal');
+
+select is(public.supplier_stock_query_tokens_internal_v1('Motor  SELLADO de 118 mm'),
+  array['motor', 'sellado', '118'],
+  'units and articles do not have to be in the name');
+select is(public.supplier_stock_query_tokens_internal_v1('neumático 27,5'),
+  array['neumatico', '27.5'],
+  'accents go and a decimal comma reads as a point');
+select is(public.supplier_stock_query_key_internal_v1('  Cadena   11V '),
+  'cadena 11v', 'the same search written twice is one key');
+
+insert into public.tenants(id, shop_name, owner_email) values
+('a1910000-0000-4000-8000-000000000001', 'Stock A', 'owner-a@example.invalid'),
+('a1910000-0000-4000-8000-000000000002', 'Stock B', 'owner-b@example.invalid');
+insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values
+('a1910000-0000-4000-8000-000000000011', 'authenticated', 'authenticated',
+ 'buyer-a@example.invalid', '', now(), '{}', '{}', now(), now()),
+('a1910000-0000-4000-8000-000000000012', 'authenticated', 'authenticated',
+ 'cash-a@example.invalid', '', now(), '{}', '{}', now(), now()),
+('a1910000-0000-4000-8000-000000000013', 'authenticated', 'authenticated',
+ 'buyer-b@example.invalid', '', now(), '{}', '{}', now(), now());
+insert into public.user_profiles(user_id, tenant_id, role, permissions) values
+('a1910000-0000-4000-8000-000000000011', 'a1910000-0000-4000-8000-000000000001', 'admin', '{}'),
+('a1910000-0000-4000-8000-000000000012', 'a1910000-0000-4000-8000-000000000001', 'cashier', '{}'),
+('a1910000-0000-4000-8000-000000000013', 'a1910000-0000-4000-8000-000000000002', 'admin', '{}');
+
+insert into public.suppliers(id, tenant_id, name, website, is_active) values
+('a1910000-0000-4000-8000-000000000101', 'a1910000-0000-4000-8000-000000000001',
+ 'Mayorista Feed', 'https://feed.example.invalid/', true),
+('a1910000-0000-4000-8000-000000000102', 'a1910000-0000-4000-8000-000000000001',
+ 'Tienda Pública', 'https://tienda.example.invalid/', true),
+('a1910000-0000-4000-8000-000000000103', 'a1910000-0000-4000-8000-000000000002',
+ 'Mayorista Feed', 'https://feed.example.invalid/', true),
+('a1910000-0000-4000-8000-000000000104', 'a1910000-0000-4000-8000-000000000001',
+ 'Tienda En Mantención', 'https://mantencion.example.invalid/', true);
+
+insert into public.supplier_catalog_feeds(id, tenant_id, supplier_id, format,
+  endpoint_template, account_discount_percent, last_ok_at, last_status) values
+('a1910000-0000-4000-8000-000000000201', 'a1910000-0000-4000-8000-000000000001',
+ 'a1910000-0000-4000-8000-000000000101', 'mkr_csv_v1',
+ 'https://feed.example.invalid/catalog?t={token}', 5, now() - interval '12 minutes', 'ok'),
+('a1910000-0000-4000-8000-000000000202', 'a1910000-0000-4000-8000-000000000002',
+ 'a1910000-0000-4000-8000-000000000103', 'mkr_csv_v1',
+ 'https://feed.example.invalid/catalog?t={token}', 0, now(), 'ok');
+
+insert into public.supplier_catalog_feed_items(tenant_id, feed_id, supplier_id,
+  supplier_sku, name, brand, stock, price_net, is_listed) values
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000201',
+ 'a1910000-0000-4000-8000-000000000101', 'E215', 'Eje de Motor SELLADO VP , 68/118mm',
+ 'VP Components', 1226, 7549, true),
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000201',
+ 'a1910000-0000-4000-8000-000000000101', 'E113', 'Eje de Motor SELLADO VP , 68/113',
+ 'VP Components', 158, 7549, true),
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000201',
+ 'a1910000-0000-4000-8000-000000000101', 'E999', 'Eje de Motor SELLADO VP , 73/118mm',
+ 'VP Components', 0, 7900, true),
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000201',
+ 'a1910000-0000-4000-8000-000000000101', 'OLD1', 'Eje de Motor SELLADO viejo 118',
+ 'VP Components', 40, 5000, false),
+('a1910000-0000-4000-8000-000000000002', 'a1910000-0000-4000-8000-000000000202',
+ 'a1910000-0000-4000-8000-000000000103', 'B118', 'Motor SELLADO de otro taller 118',
+ 'Otra', 5, 1000, true);
+
+-- La que pregunta sin permiso de compras.
+select set_config('request.jwt.claims', jsonb_build_object('sub',
+  'a1910000-0000-4000-8000-000000000012', 'role', 'authenticated')::text, true);
+select set_config('request.jwt.claim.sub', 'a1910000-0000-4000-8000-000000000012', true);
+set local role authenticated;
+select throws_ok($$select public.assistant_supplier_stock_v1('motor sellado 118', null, 8)$$,
+  '42501', null, 'without purchases authority there is no supplier stock');
+reset role;
+
+-- Quien compra en el taller A.
+select set_config('request.jwt.claims', jsonb_build_object('sub',
+  'a1910000-0000-4000-8000-000000000011', 'role', 'authenticated')::text, true);
+select set_config('request.jwt.claim.sub', 'a1910000-0000-4000-8000-000000000011', true);
+set local role authenticated;
+
+create temp table stock_answer as
+select public.assistant_supplier_stock_v1('motor sellado 118', null, 8) as payload;
+select is((select payload ->> 'status' from stock_answer), 'success', 'the door answers');
+select is((select jsonb_array_length(payload -> 'items') from stock_answer), 1,
+  'only the feed of this taller answers');
+select is((select payload #>> '{items,0,source}' from stock_answer), 'feed',
+  'the feed is read from the database');
+select is((select (payload #>> '{items,0,totalMatches}')::integer from stock_answer), 2,
+  'every word must be in the name: 118 matches 68/118 and 73/118, not 68/113');
+select is((select payload #>> '{items,0,offers,0,sku}' from stock_answer), 'E215',
+  'what has stock comes first');
+select is((select (payload #>> '{items,0,offers,0,stock}')::integer from stock_answer), 1226,
+  'the exact stock travels');
+select is((select (payload #>> '{items,0,accountDiscountPercent}')::numeric from stock_answer), 5::numeric,
+  'the account discount travels with the feed');
+select ok((select not (payload::text like '%B118%') and not (payload::text like '%OLD1%')
+  from stock_answer), 'another taller and delisted rows never show');
+
+select throws_ok($$select public.assistant_supplier_stock_v1(' ', null, 8)$$,
+  '22023', null, 'an empty search is refused');
+select throws_ok($$select public.assistant_supplier_stock_v1('cadena', array['a','b','c','d','e','f'], 8)$$,
+  '22023', null, 'six suppliers at once is refused');
+
+create temp table named_answer as
+select public.assistant_supplier_stock_v1('cadena 11v', array['tienda publica'], 8) as payload;
+select is((select jsonb_array_length(payload -> 'items') from named_answer), 1,
+  'a named supplier limits the answer to it');
+select is((select payload #>> '{items,0,source}' from named_answer), 'store',
+  'a supplier without feed is read by its store');
+select is((select payload #>> '{items,0,website}' from named_answer), 'https://tienda.example.invalid/',
+  'with its website');
+select ok((select payload #> '{items,0,recentReading}' = 'null'::jsonb from named_answer),
+  'nothing read yet');
+
+select is(public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'Cadena 11V', 'woocommerce_store_api', 'ok',
+  '[{"name":"Cadena KMC 11v","inStock":true,"quantity":25,"price":19990}]'::jsonb,
+  'https://tienda.example.invalid', null) ->> 'recorded', 'true', 'a reading is recorded');
+select is((select (public.assistant_supplier_stock_v1('cadena   11V', array['Tienda Pública'], 8)
+  #>> '{items,0,recentReading,status}')), 'ok', 'the same search reuses the fresh reading');
+select is((select method from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'), 'woocommerce_store_api',
+  'how to read it is remembered');
+
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'woocommerce_store_api', 'unreachable',
+  '[]'::jsonb, 'https://tienda.example.invalid', null);
+select is((select method || ':' || consecutive_failures from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'), 'woocommerce_store_api:1',
+  'a network failure adds a failure and keeps the method');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'erp_browser', 'login_required',
+  '[]'::jsonb, 'https://tienda.example.invalid', null);
+select is((select method || ':' || consecutive_failures from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'), 'erp_browser:0',
+  'a login wall is a detection, not a failure');
+
+-- 20261213050000. Una tienda que no contestó una vez no queda como detectada:
+-- la base dice qué falló y cuándo, y el gateway la vuelve a intentar. El
+-- 2026-12-13 una tienda en mantención quedó una semana como «sin catálogo».
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'motor sellado 118', 'none', 'unreachable',
+  '[]'::jsonb, 'https://mantencion.example.invalid', null);
+create temp table down_answer as
+select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8) as payload;
+select is((select concat_ws(':', payload #>> '{items,0,method}',
+    payload #>> '{items,0,lastStatus}', payload #>> '{items,0,consecutiveFailures}')
+  from down_answer), 'none:unreachable:1',
+  'a store that did not answer says so, with its count');
+select ok((select (payload #>> '{items,0,lastFailureAt}')::timestamptz
+    > clock_timestamp() - interval '1 minute' from down_answer),
+  'and when it last failed');
+
+-- Volver a confirmar lo detectado renueva su semana; una falla de red no.
+reset role;
+update public.supplier_store_sources
+set detected_at = clock_timestamp() - interval '8 days'
+where supplier_id = 'a1910000-0000-4000-8000-000000000102';
+set local role authenticated;
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'erp_browser', 'unreachable',
+  '[]'::jsonb, 'https://tienda.example.invalid', null);
+select ok((select detected_at < clock_timestamp() - interval '7 days'
+    and method = 'erp_browser' and consecutive_failures = 1
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'a network failure does not renew what was detected');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'erp_browser', 'login_required',
+  '[]'::jsonb, 'https://tienda.example.invalid', null);
+select ok((select detected_at > clock_timestamp() - interval '1 minute'
+    and consecutive_failures = 0
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'confirming the login wall again renews its week');
+
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena', 'erp_browser', 'ok', '[]'::jsonb,
+  'https://tienda.example.invalid', null)$$,
+  '22023', null, 'only a public connection can answer ok from the server');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000103', 'cadena', 'woocommerce_store_api', 'ok', '[]'::jsonb,
+  'https://feed.example.invalid', null)$$,
+  '42501', null, 'a supplier of another taller is refused');
+reset role;
+
+-- El otro taller no ve las lecturas del primero.
+select set_config('request.jwt.claims', jsonb_build_object('sub',
+  'a1910000-0000-4000-8000-000000000013', 'role', 'authenticated')::text, true);
+select set_config('request.jwt.claim.sub', 'a1910000-0000-4000-8000-000000000013', true);
+set local role authenticated;
+select is((select count(*)::integer from public.supplier_store_readings), 0,
+  'readings stay in their taller');
+select is((select payload #>> '{items,0,offers,0,sku}'
+  from (select public.assistant_supplier_stock_v1('motor sellado 118', null, 8) payload) b),
+  'B118', 'each taller reads its own feed');
+reset role;
+
+-- Sin su fila en la lista de recibos, el turno que usa la herramienta muere
+-- al anotar el recibo (2026-12-13, 20261213040000).
+select results_eq(
+  $$select risk, policy_decision, max_result_count
+    from assistant_runtime.assistant_tool_receipt_contract_internal_v1('check_supplier_stock')$$,
+  $$values ('read'::text, 'allowed'::text, 10)$$,
+  'the receipt contract knows check_supplier_stock');
+
+select * from finish();
+rollback;

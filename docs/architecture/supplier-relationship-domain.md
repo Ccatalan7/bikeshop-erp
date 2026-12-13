@@ -596,3 +596,69 @@ palabras ya no se lee como dos nombres de pila («Pedro Andrés Soto Pérez» es
 `ContactGreetingPicker` (`lib/shared/widgets/contact_greeting_picker.dart`):
 las opciones se ven por el nombre que dan, cada nombre una vez; un contacto de
 proveedor ofrece tres (`supplierContactGreetingStyles`).
+
+## 11. El stock del proveedor, para el asistente (2026-12-13)
+
+El dueño le escribió al asistente «dime dónde lo puedo comprar más barato, y
+revisa si tiene stock». El asistente sabía a quién se le había comprado
+(`rank_purchase_suppliers`) y contestaba el stock de hoy como «no verificado»:
+el lector de portales de agosto (`readSupplierPortal`, patrones sobre el texto
+de la pantalla; R-81 del plan de raíz) no estaba conectado al chat y fallaba
+una de cada cinco veces. Desde ese día el asistente tiene
+`check_supplier_stock`, que lee lo que el proveedor mismo publica, de lo más
+confiable a lo menos:
+
+1. **El archivo del proveedor** (§9, hoy MKR): stock exacto y precios netos,
+   leídos de la base. Viaja con cuántos minutos tiene la lectura y con el
+   descuento de la cuenta aparte.
+2. **La conexión pública de su tienda**, leída por el servidor: WooCommerce
+   (`/wp-json/wc/store/v1/products`), Shopify (`/search/suggest.json`) y VTEX
+   (`/api/catalog_system/pub/products/search`). Cuál contesta se detecta sola
+   y se recuerda.
+3. **El navegador del ERP**, para un portal con clave, una tienda protegida
+   (Cloudflare) o una que el servidor no alcanza. *Sin construir todavía:* la
+   herramienta dice `readVia: erp_browser` y el asistente lo dice así, nunca
+   como «sin stock».
+
+Piezas (`20261213030000`, `20261213040000`, `20261213050000`):
+
+- `supplier_store_sources`: una fila por proveedor con cómo se lee
+  (`method`), desde cuándo se sabe (`detected_at`), la última falla y cuántas
+  van seguidas. Es la salud del proveedor.
+- `supplier_store_readings`: cada lectura con su búsqueda, estado y hasta 10
+  ofertas. La misma búsqueda se reutiliza 15 minutos.
+- `assistant_supplier_stock_v1`: busca en los archivos (todas las palabras de
+  la búsqueda en nombre, marca o código; lo que tiene stock primero) y dice
+  qué tiendas leer: las nombradas, o las cuatro a las que más se les compra
+  eso más las que ya tienen conexión pública.
+- `assistant_record_supplier_store_reading_v1`: anota la lectura y actualiza
+  la fila del proveedor.
+- `supabase/functions/_shared/supplier_catalog/store_reader.ts`: el lector.
+  Sólo `https` a un nombre de dominio público, sin seguir redirecciones fuera
+  del sitio, con plazo y tope de tamaño.
+- `executeSupplierStock` en `_shared/ai_agent/tool_executor.ts`: lee las
+  tiendas en paralelo y arma lo que ve el modelo, sin la identidad interna
+  del proveedor.
+
+Reglas que salieron de datos reales:
+
+- **La identidad manda sobre el stock.** Una oferta cuyo nombre no calza en
+  medida o estándar (68 contra 73 mm, 118 contra 122,5) no es el producto
+  aunque tenga stock; la herramienta se lo dice al modelo.
+- **Lo detectado descansa una semana; lo que sólo falló, no.** Un portal que
+  pide clave, está protegido o no tiene conexión pública no se vuelve a
+  golpear en cada pregunta: una semana, y cada confirmación la renueva. Una
+  tienda que no contestó se vuelve a intentar, y con tres fallas seguidas
+  descansa 6 horas. El primer día, una tienda en mantención quedó una semana
+  como «no publica catálogo» porque la fila que deja una falla se leía como
+  una detección.
+- **«No contestó» no es «no tiene».** Los estados que no son `ok` ni
+  `no_matches` no dicen nada del stock, y el asistente lo dice así.
+- **Hasta 5 archivos y 5 tiendas por llamada**: es el tope de 10 del recibo
+  de la herramienta en la base (`assistant_tool_receipt_contract_internal_v1`).
+
+Pruebas: `supabase/tests/supplier_stock_for_the_assistant.sql`,
+`_shared/supplier_catalog/store_reader_test.ts` y
+`_shared/ai_agent/supplier_stock_test.ts`. Read-back en producción del
+2026-12-13: MKR E215, 1.226 unidades, lista $7.549 y oferta $5.285 netos,
+igual que `supplier_catalog_feed_items`.

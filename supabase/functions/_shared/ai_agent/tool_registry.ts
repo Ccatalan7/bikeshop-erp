@@ -22,6 +22,7 @@ const prepareWorkshopItemToolName = "prepare_workshop_item";
 const inventorySchemaToolName = "inspect_inventory_schema";
 const purchaseRankingToolName = "rank_purchase_candidates";
 const supplierRankingToolName = "rank_purchase_suppliers";
+const supplierStockToolName = "check_supplier_stock";
 const basketSupplierToolName = "rank_basket_suppliers";
 const purchaseScenarioToolName = "build_purchase_scenarios";
 const prepareSupplyRequestToolName = "prepare_supply_request";
@@ -409,6 +410,29 @@ const supplierRankingSchema: StrictJsonSchema = {
     limit: integerProperty(1, 5, "Máximo de proveedores a comparar."),
   },
   required: ["query", "category", "brand", "limit"],
+  additionalProperties: false,
+};
+
+const supplierStockSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    query: {
+      type: "string",
+      minLength: 2,
+      maxLength: 120,
+      description:
+        "Qué buscar, corto y con las palabras con que el proveedor lo vende: «motor sellado 118», «cadena 11v kmc», «neumático 29 2.4». El buscador de una tienda no entiende frases: nada de «necesito», «para la bici de».",
+    },
+    suppliers: {
+      type: ["array", "null"],
+      minItems: 1,
+      maxItems: 5,
+      items: { type: "string", minLength: 1, maxLength: 80 },
+      description:
+        "Proveedores por su nombre, tal como salieron de rank_purchase_suppliers o rank_basket_suppliers, o como los nombró quien pregunta. null: el servidor busca en todos los archivos de proveedor y en las tiendas de quienes más nos han vendido eso.",
+    },
+  },
+  required: ["query", "suppliers"],
   additionalProperties: false,
 };
 
@@ -1352,19 +1376,25 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       basketSupplierToolName,
-      "Resuelve una LISTA completa en una sola llamada y decide si conviene un proveedor o repartir en dos. Úsala en cuanto el operador nombre dos o más cosas —«necesito rayos 27.5, cámaras 29 y cadenas de 11v»—, NUNCA llames rank_purchase_suppliers una vez por línea: eso agota el presupuesto del turno y la respuesta se pierde (medido). Devuelve los proveedores ordenados por cuántas líneas EXACTAS cubre cada uno según el historial real de compras, con `coveredNeeds` de `totalNeeds` y `coveredList`. Una búsqueda ampliada viaja aparte en `approximateNeeds` y `approximateList`: es una sugerencia parecida y JAMÁS completa la línea exacta. La fila de rango 1 trae además `missingList` —lo que ese proveedor NO cubre exactamente— y `complementSupplierName`, que es el segundo proveedor que completa la lista: ésa es la decisión de repartir, ya calculada; dila tal cual y no la recalcules. Si `missingList` viene nulo, un solo proveedor cubre todo y se dice así. Cubrir significa que se lo hemos comprado exacto, nunca que tenga stock hoy.",
+      "Resuelve una LISTA completa en una sola llamada y decide si conviene un proveedor o repartir en dos. Úsala en cuanto el operador nombre dos o más cosas —«necesito rayos 27.5, cámaras 29 y cadenas de 11v»—, NUNCA llames rank_purchase_suppliers una vez por línea: eso agota el presupuesto del turno y la respuesta se pierde (medido). Devuelve los proveedores ordenados por cuántas líneas EXACTAS cubre cada uno según el historial real de compras, con `coveredNeeds` de `totalNeeds` y `coveredList`. Una búsqueda ampliada viaja aparte en `approximateNeeds` y `approximateList`: es una sugerencia parecida y JAMÁS completa la línea exacta. La fila de rango 1 trae además `missingList` —lo que ese proveedor NO cubre exactamente— y `complementSupplierName`, que es el segundo proveedor que completa la lista: ésa es la decisión de repartir, ya calculada; dila tal cual y no la recalcules. Si `missingList` viene nulo, un solo proveedor cubre todo y se dice así. Cubrir significa que se lo hemos comprado exacto, nunca que tenga stock hoy: para eso, check_supplier_stock.",
       basketSupplierSchema,
       purchasesRead,
     ),
     readTool(
       supplierRankingToolName,
-      "Responde A QUIÉN LE COMPRAMOS UN tipo de producto —una sola frase—, analizando el historial real de facturas de compra. Para una lista de dos o más cosas usa rank_basket_suppliers en su lugar, que las resuelve todas de una vez. Es la herramienta del Asistente de compras cuando el operador pide algo por categoría y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta»— y no por un producto exacto del catálogo. Devuelve los proveedores ordenados por CONCENTRACIÓN del gasto aterrizado (con flete prorrateado), con su participación, cuántas líneas y facturas la respaldan, hace cuántos días fue la última compra, el costo unitario promedio, las marcas que les compramos, la mezcla de gama y el sitio del proveedor. Cada fila trae `evidencePurchaseLines` y `evidenceSuppliers`: dilo siempre, porque un 57% sobre 17 líneas y un 100% sobre 3 no son la misma respuesta. Si `scopeRelaxed` es true, el servidor tuvo que ensanchar la pregunta para poder contestarla: di qué soltó —`droppedWords` son palabras suyas que no calzaron con ningún producto, `droppedFilters` nombra el filtro que se dejó ir— y presenta el resultado como lo que es, la rama y no la frase literal. Un resultado vacío es un resultado: significa que eso no aparece en el historial de compras, y se dice así, nunca como una herramienta que falló. La disponibilidad del proveedor NUNCA se verifica aquí: esto es historia de compras, no stock del proveedor.",
+      "Responde A QUIÉN LE COMPRAMOS UN tipo de producto —una sola frase—, analizando el historial real de facturas de compra. Para una lista de dos o más cosas usa rank_basket_suppliers en su lugar, que las resuelve todas de una vez. Es la herramienta del Asistente de compras cuando el operador pide algo por categoría y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta»— y no por un producto exacto del catálogo. Devuelve los proveedores ordenados por CONCENTRACIÓN del gasto aterrizado (con flete prorrateado), con su participación, cuántas líneas y facturas la respaldan, hace cuántos días fue la última compra, el costo unitario promedio, las marcas que les compramos, la mezcla de gama y el sitio del proveedor. Cada fila trae `evidencePurchaseLines` y `evidenceSuppliers`: dilo siempre, porque un 57% sobre 17 líneas y un 100% sobre 3 no son la misma respuesta. Si `scopeRelaxed` es true, el servidor tuvo que ensanchar la pregunta para poder contestarla: di qué soltó —`droppedWords` son palabras suyas que no calzaron con ningún producto, `droppedFilters` nombra el filtro que se dejó ir— y presenta el resultado como lo que es, la rama y no la frase literal. Un resultado vacío es un resultado: significa que eso no aparece en el historial de compras, y se dice así, nunca como una herramienta que falló. La disponibilidad del proveedor NUNCA se verifica aquí: esto es historia de compras, no stock del proveedor. Para saber si lo tiene HOY y a cuánto, llama después check_supplier_stock con los nombres que salieron.",
       supplierRankingSchema,
       purchasesRead,
     ),
     readTool(
+      supplierStockToolName,
+      "Revisa AHORA si los proveedores tienen algo y a cuánto, con lo que ellos mismos publican: el archivo que entrega el proveedor (`source: supplier_feed`, como MKR: stock exacto y precio NETO de lista, leído cada 30 minutos; `minutesSinceRead` dice hace cuánto) y la conexión pública de su tienda (`source: supplier_store`: precio de la tienda, normalmente con IVA, y stock o cantidad cuando la tienda lo publica). Úsala cuando pregunten si un proveedor lo tiene, dónde comprarlo hoy o a cuánto, después de saber a quién le compramos (rank_purchase_suppliers) y sin pedir permiso. Estados: `ok`; `no_matches` (la tienda contestó y no tiene nada con esas palabras); `login_required` o `blocked` (portal con clave o protegido); `no_public_catalog` (la tienda no tiene una conexión que el servidor sepa leer); `unreachable` (no contestó). Con `readVia: erp_browser` ese proveedor se revisa desde el navegador del ERP: dilo así y NUNCA lo cuentes como sin stock. La identidad manda: una oferta cuyo nombre no calza en medida o estándar (68 vs 73 mm, 118 vs 122,5) no es el producto aunque tenga stock; nombra la más cercana y por qué no sirve. Con `accountDiscountPercent` el precio de lista lleva ese descuento de la cuenta; dilo aparte, no lo restes en silencio.",
+      supplierStockSchema,
+      purchasesRead,
+    ),
+    readTool(
       purchaseRankingToolName,
-      "Compara proveedores históricos para un producto exacto o una identidad breve. El servidor calcula costo aterrizado, margen, frecuencia, recencia, estabilidad y calidad de evidencia con una fórmula versionada. La disponibilidad del proveedor siempre queda como no verificada; usa esta herramienta sólo después de revisar primero el stock interno cuando la intención es abastecer.",
+      "Compara proveedores históricos para un producto exacto o una identidad breve. El servidor calcula costo aterrizado, margen, frecuencia, recencia, estabilidad y calidad de evidencia con una fórmula versionada. La disponibilidad del proveedor queda como no verificada aquí (para el stock de hoy, check_supplier_stock); usa esta herramienta sólo después de revisar primero el stock interno cuando la intención es abastecer.",
       purchaseRankingSchema,
       purchasesRead,
     ),

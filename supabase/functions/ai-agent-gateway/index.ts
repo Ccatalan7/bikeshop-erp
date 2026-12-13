@@ -45,6 +45,7 @@ import {
 } from "../_shared/ai_agent/supabase_user_data.ts";
 import { AgentPricingCatalog } from "../_shared/ai_agent/pricing.ts";
 import { createClaudeWebSearchPublicResearchClient } from "../_shared/ai_agent/public_research.ts";
+import { createSupplierStoreReader } from "../_shared/supplier_catalog/store_reader.ts";
 import { claudePriceFor } from "../_shared/claude_pricing.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -530,6 +531,9 @@ export function createProductionOptions(
   // Gemini el 2026-12-04, sin reemplazo: «la idea de hacer la transición es
   // que no se perdiera ninguna función» (el dueño). Basta la llave de Claude
   // que ya usa el asistente; Browser Use sigue dormido a propósito.
+  // El stock que los proveedores publican en sus tiendas (R-81): sólo habla
+  // con el sitio guardado en la ficha de cada uno.
+  const supplierStore = createSupplierStoreReader({ fetchImpl });
   const anthropicResearchKey = getEnv("ANTHROPIC_API_KEY")?.trim();
   const publicResearch = anthropicResearchKey
     ? createClaudeWebSearchPublicResearchClient({
@@ -566,6 +570,7 @@ export function createProductionOptions(
         runStore: createSupabaseAgentRunStore(client, runtimeClient),
         toolExecutor: createSupabaseAgentToolExecutor(client, {
           publicResearch,
+          supplierStore,
         }),
         approvalActionExecutor: createSupabaseAgentApprovalActionExecutor(
           client,

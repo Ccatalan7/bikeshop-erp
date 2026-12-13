@@ -13,9 +13,16 @@ import {
   type PublicResearchAccounting,
   PublicResearchError,
   type PublicResearchEvidenceCompleteness,
-  validatePublicResearchArguments,
   publicResearchTopic,
+  validatePublicResearchArguments,
 } from "./public_research.ts";
+import {
+  canonicalStoreOrigin,
+  isPublicStoreMethod,
+  type SupplierStoreOffer,
+  type SupplierStoreReader,
+  type SupplierStoreReading,
+} from "../supplier_catalog/store_reader.ts";
 
 const MAX_TOOL_OUTPUT_BYTES = 48 * 1024;
 
@@ -710,10 +717,23 @@ export interface AgentToolExecutionContext {
 
 export function createSupabaseAgentToolExecutor(
   client: AgentRpcClient,
-  options: { publicResearch?: AgentPublicResearchClient } = {},
+  options: {
+    publicResearch?: AgentPublicResearchClient;
+    supplierStore?: SupplierStoreReader;
+  } = {},
 ): AgentToolExecutor {
   return {
     async execute(call, authority, signal, context) {
+      if (call.name === SUPPLIER_STOCK_TOOL_NAME) {
+        return await executeSupplierStock(
+          call,
+          authority,
+          client,
+          options.supplierStore,
+          signal,
+          context,
+        );
+      }
       if (call.name === "research_public_web") {
         return await executePublicResearch(
           call,
@@ -923,6 +943,312 @@ async function executePublicResearch(
         : {}),
     };
   }
+}
+
+/// El stock del proveedor (R-81, 2026-12-13). La base contesta qué dice el
+/// archivo de cada proveedor que lo entrega (MKR, cada 30 minutos) y a quién
+/// leer por su tienda; las tiendas se leen aquí, en paralelo y con plazo, y
+/// cada lectura se anota para reutilizarla y para saber cuándo una tienda
+/// dejó de contestar.
+const SUPPLIER_STOCK_TOOL_NAME = "check_supplier_stock";
+/// Un portal con clave o una tienda sin conexión pública no cambian de un día
+/// para otro: se vuelven a probar a la semana, no en cada pregunta.
+const SUPPLIER_STORE_DETECTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SUPPLIER_STORE_FAILURES_BEFORE_REST = 3;
+const SUPPLIER_STORE_FAILURE_REST_MS = 6 * 60 * 60 * 1000;
+const SUPPLIER_STORE_READ_TIMEOUT_MS = 12_000;
+
+async function executeSupplierStock(
+  call: AgentToolCall,
+  authority: AgentAuthority,
+  client: AgentRpcClient,
+  reader: SupplierStoreReader | undefined,
+  signal: AbortSignal,
+  context: AgentToolExecutionContext | undefined,
+): Promise<AgentToolExecution> {
+  const args = call.arguments as Record<string, unknown>;
+  const names = args.suppliers;
+  if (
+    !hasExactKeys(args, ["query", "suppliers"]) ||
+    typeof args.query !== "string" ||
+    args.query.trim().length < 2 ||
+    utf8Bytes(args.query.trim()) > 120 ||
+    !(names === null || (
+      Array.isArray(names) && names.length >= 1 && names.length <= 5 &&
+      names.every((name) =>
+        typeof name === "string" && name.trim().length > 0 && utf8Bytes(name.trim()) <= 80
+      )
+    ))
+  ) {
+    return unavailable(authority.tenantId, "tool_arguments_invalid");
+  }
+  const query = args.query.trim();
+  let targets: JsonObject[];
+  try {
+    throwIfAborted(signal);
+    const value = await client.rpc(
+      "assistant_supplier_stock_v1",
+      {
+        p_query: query,
+        p_supplier_names: names === null ? null : (names as string[]).map((name) => name.trim()),
+        p_limit: 8,
+      },
+      AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
+    );
+    targets = supplierStockTargets(value, authority.tenantId);
+  } catch (_) {
+    return unavailable(authority.tenantId, "tool_source_unavailable");
+  }
+
+  const now = Date.now();
+  // 5 archivos + 5 tiendas: el tope de 10 del recibo en la base
+  // (assistant_tool_receipt_contract_internal_v1).
+  const feeds = targets
+    .filter((target) => target.source === "feed")
+    .slice(0, 5)
+    .map((target) => visibleFeedStock(target, now));
+  const stores = await Promise.all(
+    targets
+      .filter((target) => target.source === "store")
+      .slice(0, 5)
+      .map((target) => readSupplierStore(target, query, client, reader, signal, context, now)),
+  );
+  const items = [...feeds, ...stores];
+  const asOf = new Date(now).toISOString();
+  const result: AgentToolResultEnvelope = Object.freeze({
+    authorityTenantId: authority.tenantId,
+    asOf,
+    status: items.length > 0 ? "success" : "verifiedEmpty",
+    items,
+    resultCount: items.length,
+    hasMore: false,
+    totalMatches: items.length,
+  });
+  const outputText = JSON.stringify({
+    asOf,
+    status: result.status,
+    query,
+    items,
+  });
+  const outputBytes = new TextEncoder().encode(outputText).byteLength;
+  if (outputBytes > MAX_TOOL_OUTPUT_BYTES) {
+    return unavailable(authority.tenantId, "tool_output_too_large");
+  }
+  return { result, outputText, outputBytes, succeeded: true };
+}
+
+/// Lo que contestó la base, comprobado: el taller de quien pregunta y filas
+/// con la forma que el ejecutor sabe leer. Lo demás no se usa.
+function supplierStockTargets(value: unknown, tenantId: string): JsonObject[] {
+  const envelope = value as Record<string, unknown> | null;
+  if (
+    !envelope || typeof envelope !== "object" ||
+    envelope.authorityTenantId !== tenantId ||
+    envelope.status !== "success" ||
+    !Array.isArray(envelope.items)
+  ) {
+    throw new Error("supplier_stock_envelope_invalid");
+  }
+  return (envelope.items as unknown[]).filter((item): item is JsonObject =>
+    item !== null && typeof item === "object" && !Array.isArray(item) &&
+    ((item as JsonObject).source === "feed" || (item as JsonObject).source === "store") &&
+    typeof (item as JsonObject).supplierName === "string" &&
+    typeof (item as JsonObject).entityId === "string" &&
+    validUuid((item as JsonObject).entityId as string)
+  );
+}
+
+function minutesSince(value: JsonValue | undefined, now: number): number | null {
+  if (typeof value !== "string") return null;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? Math.max(0, Math.round((now - at) / 60_000)) : null;
+}
+
+function finiteNumberOrNull(value: JsonValue | undefined): number | null {
+  const number = typeof value === "number"
+    ? value
+    : typeof value === "string"
+    ? Number(value)
+    : NaN;
+  return Number.isFinite(number) ? number : null;
+}
+
+function visibleFeedStock(target: JsonObject, now: number): JsonObject {
+  const offers = Array.isArray(target.offers) ? target.offers : [];
+  return {
+    supplierName: target.supplierName,
+    source: "supplier_feed",
+    status: target.feedStatus === "ok" ? "ok" : "stale",
+    readAt: typeof target.readAt === "string" ? target.readAt : null,
+    minutesSinceRead: minutesSince(target.readAt, now),
+    accountDiscountPercent: finiteNumberOrNull(target.accountDiscountPercent),
+    totalMatches: finiteNumberOrNull(target.totalMatches) ?? offers.length,
+    offers: offers.slice(0, 8).flatMap((raw) => {
+      if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
+      const offer = raw as JsonObject;
+      if (typeof offer.name !== "string") return [];
+      return [{
+        name: offer.name,
+        brand: typeof offer.brand === "string" ? offer.brand : null,
+        sku: typeof offer.sku === "string" ? offer.sku : null,
+        stock: finiteNumberOrNull(offer.stock),
+        listNet: finiteNumberOrNull(offer.listNet),
+        offerNet: finiteNumberOrNull(offer.offerNet),
+      }];
+    }),
+  };
+}
+
+function visibleStoreOffers(offers: readonly SupplierStoreOffer[] | JsonValue): JsonObject[] {
+  if (!Array.isArray(offers)) return [];
+  return (offers as unknown[]).slice(0, 8).flatMap((raw) => {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
+    const offer = raw as Record<string, unknown>;
+    if (typeof offer.name !== "string") return [];
+    return [{
+      name: offer.name,
+      sku: typeof offer.sku === "string" ? offer.sku : null,
+      price: typeof offer.price === "number" ? offer.price : null,
+      currency: typeof offer.currency === "string" ? offer.currency : null,
+      inStock: typeof offer.inStock === "boolean" ? offer.inStock : null,
+      quantity: typeof offer.quantity === "number" ? offer.quantity : null,
+      url: typeof offer.url === "string" ? offer.url : null,
+    }];
+  });
+}
+
+function visibleStoreReading(
+  supplierName: JsonValue | undefined,
+  reading: { method: string; status: string; offers: readonly SupplierStoreOffer[] | JsonValue },
+  checkedAt: string | null,
+  reused: boolean,
+): JsonObject {
+  return {
+    supplierName: supplierName ?? null,
+    source: "supplier_store",
+    readVia: reading.method,
+    status: reading.status,
+    checkedAt,
+    reused,
+    offers: visibleStoreOffers(reading.offers),
+  };
+}
+
+async function readSupplierStore(
+  target: JsonObject,
+  query: string,
+  client: AgentRpcClient,
+  reader: SupplierStoreReader | undefined,
+  signal: AbortSignal,
+  context: AgentToolExecutionContext | undefined,
+  now: number,
+): Promise<JsonObject> {
+  const recent = target.recentReading;
+  if (recent !== null && typeof recent === "object" && !Array.isArray(recent)) {
+    const reading = recent as JsonObject;
+    if (typeof reading.method === "string" && typeof reading.status === "string") {
+      return visibleStoreReading(
+        target.supplierName,
+        { method: reading.method, status: reading.status, offers: reading.offers ?? [] },
+        typeof reading.checkedAt === "string" ? reading.checkedAt : null,
+        true,
+      );
+    }
+  }
+  const origin = canonicalStoreOrigin(target.website);
+  if (!origin) {
+    return visibleStoreReading(
+      target.supplierName,
+      { method: "none", status: "no_public_catalog", offers: [] },
+      null,
+      false,
+    );
+  }
+  const knownMethod = typeof target.method === "string" ? target.method : null;
+  const lastStatus = target.lastStatus;
+  // Lo que se DETECTÓ de un portal —pide clave, está protegido o no tiene una
+  // conexión que el servidor sepa leer— vale una semana sin volver a
+  // golpearlo. Una tienda que sólo no contestó no es eso: el 2026-12-13 la
+  // tienda de un proveedor estaba en mantención a las 00:06 y a las 00:26 el
+  // asistente dijo «no publica el catálogo», y lo habría dicho una semana.
+  const detectedAt = typeof target.detectedAt === "string" ? Date.parse(target.detectedAt) : NaN;
+  if (
+    knownMethod === "erp_browser" &&
+    (lastStatus === "login_required" || lastStatus === "blocked" ||
+      lastStatus === "no_public_catalog") &&
+    Number.isFinite(detectedAt) && now - detectedAt < SUPPLIER_STORE_DETECTION_TTL_MS
+  ) {
+    return visibleStoreReading(
+      target.supplierName,
+      { method: knownMethod, status: lastStatus, offers: [] },
+      target.detectedAt as string,
+      true,
+    );
+  }
+  // Tres veces seguidas sin contestar: descansa unas horas en vez de esperar
+  // el corte en cada pregunta. Se sigue diciendo que no contestó.
+  const lastFailureAt = typeof target.lastFailureAt === "string"
+    ? Date.parse(target.lastFailureAt)
+    : NaN;
+  if (
+    (lastStatus === "unreachable" || lastStatus === "unreadable") &&
+    typeof target.consecutiveFailures === "number" &&
+    target.consecutiveFailures >= SUPPLIER_STORE_FAILURES_BEFORE_REST &&
+    Number.isFinite(lastFailureAt) && now - lastFailureAt < SUPPLIER_STORE_FAILURE_REST_MS
+  ) {
+    return visibleStoreReading(
+      target.supplierName,
+      { method: knownMethod ?? "none", status: lastStatus, offers: [] },
+      target.lastFailureAt as string,
+      true,
+    );
+  }
+  if (!reader) {
+    return visibleStoreReading(
+      target.supplierName,
+      { method: knownMethod ?? "none", status: "unreadable", offers: [] },
+      null,
+      false,
+    );
+  }
+  let reading: SupplierStoreReading;
+  try {
+    reading = await reader.read(
+      {
+        origin,
+        query,
+        knownMethod: isPublicStoreMethod(knownMethod) ? knownMethod : null,
+      },
+      AbortSignal.any([signal, AbortSignal.timeout(SUPPLIER_STORE_READ_TIMEOUT_MS)]),
+    );
+  } catch (_) {
+    reading = {
+      method: isPublicStoreMethod(knownMethod) ? knownMethod : "none",
+      status: "unreachable",
+      offers: [],
+    };
+  }
+  const checkedAt = new Date().toISOString();
+  // Anotar es para la próxima pregunta y para la salud del proveedor; si no
+  // se pudo, la respuesta de ahora igual vale.
+  try {
+    await client.rpc(
+      "assistant_record_supplier_store_reading_v1",
+      {
+        p_supplier_id: target.entityId as string,
+        p_query: query,
+        p_method: reading.method,
+        p_status: reading.status,
+        p_offers: reading.offers.map((offer) => ({ ...offer })) as unknown as JsonValue,
+        p_origin: origin,
+        p_run_id: context?.runId ?? null,
+      },
+      AbortSignal.any([signal, AbortSignal.timeout(4_000)]),
+    );
+  } catch (_) {
+    // La lectura no quedó anotada; se contesta igual con lo leído.
+  }
+  return visibleStoreReading(target.supplierName, reading, checkedAt, false);
 }
 
 function modelVisiblePublicResearchSources(

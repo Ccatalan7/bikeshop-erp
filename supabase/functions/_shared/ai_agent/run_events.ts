@@ -41,6 +41,7 @@ const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
   get_business_snapshot: "Revisando el negocio…",
   list_attention_items: "Revisando el negocio…",
   rank_purchase_suppliers: "Comparando proveedores…",
+  check_supplier_stock: "Revisando el stock de los proveedores…",
   rank_purchase_candidates: "Comparando proveedores…",
   rank_basket_suppliers: "Comparando proveedores…",
   build_purchase_scenarios: "Comparando proveedores…",

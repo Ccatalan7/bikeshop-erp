@@ -848,6 +848,16 @@ the gateway will reject its durable receipt after execution. Any server-owned
 UUID for the entity kind. Opaque hashes or transient candidate keys stay in
 opaque references and must not be projected as entity identity.
 
+**2026-12-13 — a third run was lost to it, with this rule already written
+here; it is now enforced instead of remembered.**
+`supabase/functions/_shared/ai_agent/tool_receipt_contract_test.ts` fails when
+a tool the gateway can offer has no row in the latest migration that defines
+the contract, a different risk or policy, or a ceiling below the `limit` its
+own schema allows. `scripts/supabase_cli.sh functions deploy ai-agent-gateway`
+runs `scripts/db/check_assistant_tool_receipts.sh` first and refuses the
+deploy when the *installed* contract cannot record one of them. So the order
+is: the migration with the row, `deploy_migration.sh`, then the gateway.
+
 # Agent Autonomy And End-To-End Ownership (CRITICAL)
 
 Agents own the complete technical outcome of an implementation. A finished task

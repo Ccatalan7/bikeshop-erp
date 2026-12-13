@@ -500,6 +500,70 @@ for paired_deploy in \
     fail "Wrapper blocked a complete deploy: $paired_deploy"
 done
 
+# The assistant's gateway is not deployed while the database cannot record the
+# receipt of a tool it offers (2026-08-16, 2026-08-23, 2026-12-13). The check
+# itself is scripts/db/check_assistant_tool_receipts.sh; here it is replaced
+# by one that fails or passes on demand.
+RECEIPT_CHECK_FAILS="$TEST_TMP/receipt-check-fails.sh"
+RECEIPT_CHECK_PASSES="$TEST_TMP/receipt-check-passes.sh"
+RECEIPT_CHECK_LOG="$TEST_TMP/receipt-check.log"
+printf '#!/usr/bin/env bash\necho ran >>"%s"\necho "check_supplier_stock: sin fila" >&2\nexit 1\n' \
+  "$RECEIPT_CHECK_LOG" >"$RECEIPT_CHECK_FAILS"
+printf '#!/usr/bin/env bash\necho ran >>"%s"\nexit 0\n' "$RECEIPT_CHECK_LOG" \
+  >"$RECEIPT_CHECK_PASSES"
+chmod +x "$RECEIPT_CHECK_FAILS" "$RECEIPT_CHECK_PASSES"
+for gateway_deploy in \
+  "functions deploy ai-agent-gateway --project-ref xzdvtzdqjeyqxnkqprtf" \
+  "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-deliver ai-agent-gateway" \
+  "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf"; do
+  rm -f "$FAKE_ARGS_LOG" "$RECEIPT_CHECK_LOG"
+  # shellcheck disable=SC2086
+  if gateway_output="$(
+    HOME="$FAKE_HOME" \
+      FAKE_ENV_LOG="$FAKE_ENV_LOG" \
+      FAKE_ARGS_LOG="$FAKE_ARGS_LOG" \
+      VINABIKE_SUPABASE_BIN="$FAKE_BIN_DIR/supabase" \
+      VINABIKE_ASSISTANT_RECEIPT_CHECK="$RECEIPT_CHECK_FAILS" \
+      "$ROOT_DIR/scripts/supabase_cli.sh" $gateway_deploy 2>&1
+  )"; then
+    fail "Gateway deployed although a tool has no receipt row: $gateway_deploy"
+  else
+    gateway_status=$?
+  fi
+  [[ "$gateway_status" -eq 64 ]] ||
+    fail "Gateway deploy returned $gateway_status instead of 64: $gateway_deploy"
+  assert_contains "$gateway_output" "check_supplier_stock: sin fila"
+  assert_contains "$gateway_output" "receipt the database cannot record"
+  [[ ! -e "$FAKE_ARGS_LOG" ]] ||
+    fail "A gateway without its receipt rows reached the Supabase binary: $gateway_deploy"
+
+  rm -f "$RECEIPT_CHECK_LOG"
+  # shellcheck disable=SC2086
+  gateway_output="$(
+    HOME="$FAKE_HOME" \
+      FAKE_ENV_LOG="$FAKE_ENV_LOG" \
+      VINABIKE_SUPABASE_BIN="$FAKE_BIN_DIR/supabase" \
+      VINABIKE_ASSISTANT_RECEIPT_CHECK="$RECEIPT_CHECK_PASSES" \
+      "$ROOT_DIR/scripts/supabase_cli.sh" $gateway_deploy
+  )"
+  [[ "$gateway_output" == "functions:deploy" ]] ||
+    fail "Wrapper blocked a gateway whose receipts are in place: $gateway_deploy"
+  [[ -s "$RECEIPT_CHECK_LOG" ]] ||
+    fail "Gateway deploy skipped the receipt check: $gateway_deploy"
+done
+# Another function does not pay for the gateway's check.
+rm -f "$RECEIPT_CHECK_LOG"
+other_output="$(
+  HOME="$FAKE_HOME" \
+    FAKE_ENV_LOG="$FAKE_ENV_LOG" \
+    VINABIKE_SUPABASE_BIN="$FAKE_BIN_DIR/supabase" \
+    VINABIKE_ASSISTANT_RECEIPT_CHECK="$RECEIPT_CHECK_FAILS" \
+    "$ROOT_DIR/scripts/supabase_cli.sh" \
+    functions deploy whatsapp-deliver --project-ref xzdvtzdqjeyqxnkqprtf
+)"
+[[ "$other_output" == "functions:deploy" && ! -e "$RECEIPT_CHECK_LOG" ]] ||
+  fail "The receipt check ran for a function that is not the gateway"
+
 status_ready="$(
   PATH="$FAKE_BIN_DIR:$PATH" \
     HOME="$FAKE_HOME" \

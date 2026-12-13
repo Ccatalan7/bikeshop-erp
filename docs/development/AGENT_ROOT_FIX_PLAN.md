@@ -1558,8 +1558,42 @@ del asistente que reutiliza lo leído hace pocos minutos. Dónde:
 y `supabase/functions/_shared/ai_agent/`. No toca plata ni el taller; se
 empieza el 2026-12-12 con la lectura por el servidor.
 
+*Avance 2026-12-13, la parte del servidor, publicada.* El asistente tiene
+`check_supplier_stock` (`20261213030000` a `20261213050000`,
+`_shared/supplier_catalog/store_reader.ts`): lee el archivo del proveedor
+(MKR, exacto) y la conexión pública de su tienda (WooCommerce, Shopify,
+VTEX); el método detectado y la salud de cada proveedor quedan en
+`supplier_store_sources` y cada lectura en `supplier_store_readings`.
+Probado con el turno real del dueño: MKR E215, 1.226 unidades, lista $7.549
+y oferta $5.285 netos, lo mismo que dice la base. Ese turno mostró además
+que una tienda que no contestaba una vez quedaba una semana como «no publica
+catálogo» sin reintento; corregido el mismo día (`20261213050000`): sólo lo
+detectado descansa una semana, y tres fallas seguidas descansan 6 horas.
+Medido esa noche con los tres proveedores a los que se les compran motores:
+RBX pide clave, la tienda de Derman estaba en mantención (503 a todo) y la de
+Comercial Ciclo no contestó ni al servidor ni a un equipo fuera de Chile. Los
+tres son del navegador del ERP. **Falta:** ese camino (portal con clave,
+protegido o que el servidor no alcanza) con lectura estructurada y el modelo
+como último recurso; el repaso de la mañana; y retirar los patrones de
+`readSupplierPortal` cuando ese camino los reemplace.
+
 ### Cerrado
 
+- 2026-12-13 · Una herramienta nueva del asistente salía al gateway sin su
+  fila en la lista de recibos de la base, y el turno moría después de
+  correrla: `check_supplier_stock`, en un turno real del dueño («No pude
+  procesar esa solicitud»). Tercera vez (2026-08-16, 2026-08-23), las tres
+  con la regla escrita en `.github/copilot-instructions.md`. Raíz: dos listas
+  escritas a mano —el registro del gateway y
+  `assistant_tool_receipt_contract_internal_v1`— unidas sólo por un párrafo
+  que hay que acordarse de leer. → `tool_receipt_contract_test.ts` compara el
+  registro con la última migración (fila, riesgo, política y un tope que
+  alcance para el `limit` del esquema), y `scripts/supabase_cli.sh` no
+  despliega `ai-agent-gateway` si
+  `scripts/db/check_assistant_tool_receipts.sh` encuentra una herramienta que
+  la base instalada no puede anotar. Reproducido antes del arreglo contra
+  producción: «check_supplier_stock: sin fila». `20261213040000` agrega la
+  fila; pruebas del candado en `test/scripts/supabase_cli_safety_test.sh`.
 - 2026-12-12 · Confirmar un reporte decía «No pude confirmar este cambio»
   aunque el reporte se creaba. Lo destapó la prueba de punta a punta pedida
   por el dueño (los cuatro avisos del coworker, escritos en «Reportar un

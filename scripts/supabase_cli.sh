@@ -259,6 +259,26 @@ if contains_ordered_tokens functions deploy "${args[@]}"; then
           "$dependent bundles $name (it imports ../$name/), so deploying $name alone leaves the old code in $dependent. Deploy them together: functions deploy $name $dependent --project-ref <ref>."
     done
   done
+
+  # The assistant's gateway offers tools whose durable receipt the database
+  # must already be able to record
+  # (assistant_runtime.assistant_tool_receipt_contract_internal_v1). On
+  # 2026-08-16, 2026-08-23 and 2026-12-13 a tool went live without its row,
+  # or with a ceiling below what its schema lets the model ask for: the tool
+  # ran, its receipt was rejected and the whole turn died in front of the
+  # operator. The rule was written down each time; now the deploy checks it.
+  # A deploy that names no function deploys them all, the gateway included.
+  deploys_gateway=false
+  [[ "${#deploy_names[@]}" -gt 0 ]] || deploys_gateway=true
+  for name in ${deploy_names[@]+"${deploy_names[@]}"}; do
+    [[ "$name" != ai-agent-gateway ]] || deploys_gateway=true
+  done
+  if [[ "$deploys_gateway" == true ]]; then
+    receipt_check="${VINABIKE_ASSISTANT_RECEIPT_CHECK:-$functions_root/../../scripts/db/check_assistant_tool_receipts.sh}"
+    "$receipt_check" ||
+      reject_unsafe_cli_usage \
+        "ai-agent-gateway would offer a tool whose receipt the database cannot record (see above). Its row in assistant_tool_receipt_contract_internal_v1 goes first: migration, deploy_migration.sh, then this deploy."
+  fi
 fi
 
 if [[ "$is_functions_delete" == true || "$is_secrets_unset" == true ]]; then
