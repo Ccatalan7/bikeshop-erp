@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "windows-gate-unzip-without-sdk-cache",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "windows"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/windows-release.yml",
+      "sha256": "7d6469cdff2810c001bf6ded576df33fce00140c5f4e769d1ced00ecbfeab83f"
+    }
+  ]
+}

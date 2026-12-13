@@ -150,6 +150,18 @@ jobs:
           npm ci
           npm run build:spreadsheet-engine
 
+      # 2026-12-13: when the cached Flutter SDK is evicted, the setup action
+      # downloads the SDK zip and unpacks it with `unzip`, which this runner's
+      # Git Bash does not have ("setup.sh: line 54: unzip: command not found").
+      # The gate had only ever passed on a cache hit.
+      - name: Make unzip available to the Flutter setup
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip --no-progress -y
+          fi
+          command -v unzip
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

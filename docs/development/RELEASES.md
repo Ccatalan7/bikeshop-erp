@@ -47,6 +47,18 @@ intacto y publica el mismo commit (`macos-v1.0.67-588`). La causa se lee con
 `gh api repos/<repo>/check-runs/<job-id>/annotations`; el resumen del
 publicador dice sólo «unavailable from GitHub jobs API».
 
+**La revisión de Windows sólo pasaba con el SDK en caché (2026-12-13,
+1.0.102).** «Windows artifact gate» falló dos veces seguidas en «Set up
+Flutter» con `setup.sh: line 54: unzip: command not found`, sin que el
+commit tocara nada de Windows. El caché del SDK de Flutter se había vencido
+(«Cache not found for input keys: flutter-windows-stable-…»), la acción bajó
+el zip y lo quiso abrir con `unzip`, que el Git Bash de ese corredor no
+trae. Mientras el caché existió nunca se llegó a esa línea, y volver a
+correr no sirve: el caché no se guarda si el paso falla. El workflow ahora
+instala `unzip` antes si falta. Esa revisión no publica nada: Windows se
+publica sólo a mano (`publish_release`), así que la versión llegó igual a
+Mac, Android y la web.
+
 **Una parte de la revisión cortada por tiempo frena Mac y Android aunque
 ninguna prueba falle (2026-12-05, 1.0.76).** La parte 0 del «ERP Integrity
 Gate» al que se ató la versión pasó de su límite de 45 minutos (las otras
