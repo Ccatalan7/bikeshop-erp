@@ -220,6 +220,75 @@ class SupplierNeedPortalResultSchema {
       };
 }
 
+/// Cómo busca por palabra un portal que no busca como una tienda.
+///
+/// Es un dato del portal, medido en vivo y guardado en su sonda; el código no
+/// pregunta de qué proveedor es. Medido en RBX el 2026-12-13, con la sesión
+/// iniciada: «camara», «cadena» y «eje» traen filas; «shimano» y «sellado»
+/// (que sólo aparecen en medio del nombre) y una palabra inventada traen la
+/// misma página de «Error interno en el servidor». O sea: encuentra sólo los
+/// nombres que EMPIEZAN con lo escrito, y su «no hay» es una página de error.
+/// Las páginas son de 10 filas fijas (`paginaabsoluta` las recorre) y la
+/// dirección acepta frases más largas que las 15 letras de su casilla.
+class SupplierPortalWordSearch {
+  const SupplierPortalWordSearch({
+    this.prefixOnly = false,
+    this.emptyPhrases = const <String>[],
+    this.pageParameter,
+    this.pageSize,
+    this.maxTermLength,
+    this.controlTerm,
+    this.latin1Terms = false,
+  });
+
+  /// El buscador sólo encuentra nombres que empiezan con lo escrito.
+  final bool prefixOnly;
+
+  /// La página del portal es Windows-1252 y espera lo buscado en esa misma
+  /// codificación. Medido en RBX el 2026-12-13: «piñon» enviado como UTF-8
+  /// no trae nada, y como Latin-1 trae los «PIÑON 8 VEL.».
+  final bool latin1Terms;
+
+  /// Lo que la página dice cuando esa búsqueda no trajo nada y no es su
+  /// «sin resultados» declarado. Vale sólo para la búsqueda por palabra: en
+  /// una enumeración de catálogo, una página de error no es el fin del nodo.
+  final List<String> emptyPhrases;
+
+  /// El parámetro de la dirección que elige la página de resultados.
+  final String? pageParameter;
+
+  /// Cuántas filas trae una página llena.
+  final int? pageSize;
+
+  /// Cuánto acepta la dirección, cuando es más que la casilla del buscador.
+  final int? maxTermLength;
+
+  /// Una palabra que siempre trae filas. Separa «nada empieza así» de «el
+  /// portal está fallando» cuando las dos cosas se ven igual.
+  final String? controlTerm;
+
+  static SupplierPortalWordSearch? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final json = _jsonMap(raw);
+    final parameter = _text(json['page_parameter']);
+    final size = (json['page_size'] as num?)?.round();
+    final length = (json['max_term_length'] as num?)?.round();
+    return SupplierPortalWordSearch(
+      prefixOnly: _text(json['match']) == 'prefix',
+      emptyPhrases: _strings(json['empty_phrases']),
+      pageParameter: parameter != null &&
+              RegExp(r'^[A-Za-z0-9_]{1,40}$').hasMatch(parameter)
+          ? parameter
+          : null,
+      pageSize: size != null && size >= 1 && size <= 200 ? size : null,
+      maxTermLength:
+          length != null && length >= 2 && length <= 80 ? length : null,
+      controlTerm: _text(json['control_term']),
+      latin1Terms: _text(json['term_encoding']) == 'latin1',
+    );
+  }
+}
+
 class SupplierNeedPortalFamilyAdapter {
   const SupplierNeedPortalFamilyAdapter({
     required this.identityFamily,
@@ -299,6 +368,7 @@ class SupplierNeedPortalAdapter {
     this.catalogRoute,
     this.taxonomyDiscovery,
     this.catalogApi,
+    this.wordSearch,
     this.budget = const SupplierNeedPortalBudget(),
     this.resultCap = kSupplierNeedPortalDefaultResultCap,
   });
@@ -327,6 +397,9 @@ class SupplierNeedPortalAdapter {
   /// Una tienda con API puede contestar una necesidad aunque no publique ni
   /// tabla ni taxonomía navegable: `droppbike.cl` y `derman.cl` son eso.
   bool get canReadCatalogApi => catalogApi != null;
+
+  /// Cómo busca por palabra este portal, si no es como una tienda.
+  final SupplierPortalWordSearch? wordSearch;
 
   final SupplierNeedPortalBudget budget;
 
@@ -384,6 +457,7 @@ class SupplierNeedPortalAdapter {
               json['taxonomy_discovery'],
             ),
       catalogApi: SupplierCatalogApi.fromJson(json['catalog_api']),
+      wordSearch: SupplierPortalWordSearch.fromJson(json['word_search']),
       budget: SupplierNeedPortalBudget.fromJson(json['budget']),
       resultCap: rawCap == null || rawCap < 1 || rawCap > 500
           ? kSupplierNeedPortalDefaultResultCap

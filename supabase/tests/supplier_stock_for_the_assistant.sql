@@ -1,4 +1,4 @@
--- El stock del proveedor, para el asistente (20261213030000 a 20261213070000).
+-- El stock del proveedor, para el asistente (20261213030000 a 20261213080000).
 begin;
 
 select no_plan();
@@ -245,14 +245,40 @@ select is((select concat_ws(':', method, browser_last_failure_status,
     browser_consecutive_failures, consecutive_failures)
   from public.supplier_store_sources
   where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
-  'erp_browser:login_required:1:0',
-  'a browser failure is counted on its own, apart from the server');
+  'erp_browser:login_required:0:0',
+  'a portal that answers asking to sign in is not a failure to answer');
 select is((select public.assistant_supplier_browser_readings_v1(
     'a1910000-0000-4000-8000-0000000000f1') #>> '{items,0,status}'),
   'login_required', 'the gateway finds the reading by its request');
 select is((select jsonb_array_length(public.assistant_supplier_browser_readings_v1(
     'a1910000-0000-4000-8000-0000000000f9') -> 'items')), 0,
   'a request nobody answered yet has no readings');
+
+-- El navegador descansa por silencio: cuentan las lecturas seguidas sin
+-- respuesta, y una que sí contestó (aunque pida iniciar sesión) las corta.
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'unreadable',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000e1');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'unreachable',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000e2');
+select is((select concat_ws(':', browser_last_failure_status, browser_consecutive_failures,
+    consecutive_failures)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'unreachable:2:0',
+  'two browser readings in a row without an answer count as two, apart from the server');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'login_required',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000e3');
+select is((select concat_ws(':', browser_last_failure_status, browser_consecutive_failures)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'login_required:0',
+  'and a portal that answers asking to sign in ends the run');
 
 select public.assistant_record_supplier_store_reading_v1(
   'a1910000-0000-4000-8000-000000000104', 'Motor sellado 118', 'erp_browser', 'ok',

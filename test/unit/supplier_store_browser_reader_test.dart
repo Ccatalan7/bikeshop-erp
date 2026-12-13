@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/services/browser_supplier_credential_resolver.dart';
+import 'package:vinabike_erp/shared/services/supplier_legacy_login_policy.dart';
 import 'package:vinabike_erp/shared/services/supplier_need_portal_search.dart';
 import 'package:vinabike_erp/shared/services/supplier_portal_navigation_queue.dart';
 import 'package:vinabike_erp/shared/services/supplier_portal_reading.dart';
@@ -202,6 +203,7 @@ SupplierStoreBrowserReader _reader(
   bool withCredential = false,
   List<String>? keptAlive,
   List<String>? credentialAsks,
+  SupplierLegacyLoginTransport? legacyTransport,
 }) =>
     SupplierStoreBrowserReader(
       openPage: () async => page,
@@ -212,6 +214,8 @@ SupplierStoreBrowserReader _reader(
               return _credential();
             }
           : null,
+      legacyTransport:
+          legacyTransport == null ? null : (_) async => legacyTransport,
       navigationQueue: SupplierPortalNavigationQueue(),
       keepSessionAlive: (supplierId, url) => keptAlive?.add(url),
       loadAsset: (asset) async => '/* $asset */',
@@ -1063,6 +1067,347 @@ void main() {
       ).read(_target, 'motor sellado 118');
       expect(page.loads, <String>[full, '$_origin/login/', full]);
       expect(reading.status, SupplierStoreBrowserStatus.ok);
+    });
+  });
+
+  group('un portal cuyo buscador sólo encuentra el comienzo del nombre', () {
+    // Como el de RBX, medido el 2026-12-13: busca por comienzo, su «no hay»
+    // es una página de error, y las páginas son de tamaño fijo.
+    SupplierPortalProbe prefixProbe() => SupplierPortalProbe(
+          searchUrlTemplate: 'http://portal.cl/cod.asp?c={code}',
+          sessionLoginUrl: '$_origin/login/',
+          needSearchUrlTemplate:
+              'http://portal.cl/catalogo.asp?q={query}&pagina=1',
+          needSearchTermLimit: 15,
+          loggedOutPattern: 'INGRESA CON TUS DATOS',
+          needSearchAdapter:
+              SupplierNeedPortalAdapter.fromJson(<String, dynamic>{
+            'version': 1,
+            'generic_family_search': true,
+            'families': <String, dynamic>{
+              'bottom_bracket': <String, dynamic>{
+                'identity_family': 'bottom_bracket',
+                'search_terms': <String>['eje sellado'],
+                'identity_terms': <String>[
+                  'motor',
+                  'movimiento central',
+                  'eje sellado',
+                ],
+              },
+            },
+            'result_schema': <String, dynamic>{
+              'columns': <String, dynamic>{
+                'code': <String>['Código'],
+                'name': <String>['Descripción'],
+                'price': <String>['Valor'],
+              },
+              'no_result_phrases': <String>['No hay ningún producto'],
+              'price_basis': 'net',
+            },
+            'word_search': <String, dynamic>{
+              'match': 'prefix',
+              'empty_phrases': <String>['Error interno en el servidor'],
+              'page_parameter': 'pagina',
+              'page_size': 2,
+              'max_term_length': 48,
+              'control_term': 'camara',
+              'term_encoding': 'latin1',
+            },
+          }),
+        );
+    String url(String term, [int pageNo = 1]) =>
+        'http://portal.cl/catalogo.asp?q=${Uri.encodeQueryComponent(term)}'
+        '&pagina=$pageNo';
+    final nothing =
+        _portalReport(const <Map<String, Object?>>[], noResults: true);
+
+    test('declara cómo busca, y lo que no declara queda como siempre', () {
+      final declared = prefixProbe().needSearchAdapter!.wordSearch!;
+      expect(declared.prefixOnly, isTrue);
+      expect(declared.emptyPhrases, <String>['Error interno en el servidor']);
+      expect(declared.pageParameter, 'pagina');
+      expect(declared.pageSize, 2);
+      expect(declared.maxTermLength, 48);
+      expect(declared.controlTerm, 'camara');
+      expect(declared.latin1Terms, isTrue);
+      expect(_portalProbe().needSearchAdapter!.wordSearch, isNull);
+      // Un parámetro que no es un nombre simple no se usa para armar
+      // direcciones.
+      expect(
+        SupplierPortalWordSearch.fromJson(<String, dynamic>{
+          'match': 'prefix',
+          'page_parameter': 'pagina=1&otra',
+        })!
+            .pageParameter,
+        isNull,
+      );
+    });
+
+    test(
+        'busca el comienzo de la frase, en singular, hasta que algo empieza así',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url('pastilla freno shimano'): nothing,
+          url('pastillas freno shimano'): nothing,
+          url('pastilla freno'): _portalReport(<Map<String, Object?>>[
+            _row('10', 'PASTILLA FRENO DISCO A10 TEKTRO', price: 5890),
+            _row('11', 'PASTILLA FRENO DISCO B01S SHIMANO', price: 4990),
+          ]),
+          url('pastilla freno', 2): _portalReport(<Map<String, Object?>>[
+            _row('12', 'PASTILLA FRENO DISCO G03S SHIMANO', price: 7990),
+          ]),
+        },
+      );
+      final keptAlive = <String>[];
+      final reading = await _reader(
+        page,
+        probe: prefixProbe(),
+        keptAlive: keptAlive,
+      ).read(_target, 'Pastillas de freno Shimano');
+      expect(page.loads, <String>[
+        url('pastilla freno shimano'),
+        url('pastillas freno shimano'),
+        url('pastilla freno'),
+        // La primera página vino llena: hay otra.
+        url('pastilla freno', 2),
+      ]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      // Primero las que traen todo lo pedido; después la más cercana, marcada.
+      expect(
+        reading.offers.map((offer) => '${offer.sku}:${offer.partial}'),
+        <String>['11:false', '12:false', '10:true'],
+      );
+      expect(keptAlive, hasLength(1));
+    });
+
+    test('la eñe viaja en la codificación del portal, y primero con eñe',
+        () async {
+      // Medido: «piñon» como UTF-8 no trae nada; como Latin-1 trae los
+      // «PIÑON 8 VEL.». El mismo catálogo tiene además «PINON 6 VEL.».
+      String latin(String term) => 'http://portal.cl/catalogo.asp?q='
+          '${Uri.encodeQueryComponent(term, encoding: latin1)}&pagina=1';
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          latin('piñon 8v'): nothing,
+          latin('pinon 8v'): nothing,
+          latin('piñon'): _portalReport(<Map<String, Object?>>[
+            _row('5139', 'PIÑON 8 VEL. 13 AL 21 INDEX FW-182C', price: 12700),
+          ]),
+        },
+      );
+      final reading =
+          await _reader(page, probe: prefixProbe()).read(_target, 'Piñón 8v');
+      expect(page.loads, <String>[
+        latin('piñon 8v'),
+        latin('pinon 8v'),
+        latin('piñon'),
+      ]);
+      expect(page.loads.first, contains('pi%F1on+8v'));
+      expect(reading.offers.single.sku, '5139');
+      // «8v» es «8 VEL.»: es lo pedido.
+      expect(reading.offers.single.partial, isFalse);
+    });
+
+    test('lo que el portal llama de otra forma se busca con su nombre',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url('eje sellado'): _portalReport(<Map<String, Object?>>[
+            _row('9951', 'EJE SELLADO 68MM, EJE CUADRADO 118MM S08',
+                price: 6737),
+            _row('9952', 'EJE SELLADO 68MM, EJE CUADRADO 122.5MM', price: 6737),
+          ]),
+          url('eje sellado', 2): nothing,
+        },
+      );
+      final reading = await _reader(page, probe: prefixProbe())
+          .read(_target, 'motor sellado 118');
+      expect(page.loads.first, url('eje sellado'));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      // Es lo pedido, con el nombre del portal: no «lo más cercano».
+      expect(reading.offers.single.sku, '9951');
+      expect(reading.offers.single.partial, isFalse);
+    });
+
+    test('si el nombre configurado trae otra cosa, se busca como se preguntó',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url('eje sellado'): _portalReport(<Map<String, Object?>>[
+            _row('9951', 'EJE SELLADO 68MM, EJE CUADRADO 118MM S08'),
+          ]),
+          url('motor electrico bafang'): nothing,
+          url('motor electrico'): _portalReport(<Map<String, Object?>>[
+            _row('700', 'MOTOR ELECTRICO BAFANG 250W', price: 189000),
+          ]),
+        },
+      );
+      final reading = await _reader(page, probe: prefixProbe())
+          .read(_target, 'motor eléctrico bafang');
+      expect(reading.offers.single.sku, '700');
+      expect(reading.offers.single.partial, isFalse);
+    });
+
+    test('un comienzo específico que no trae lo pedido muestra lo que hay',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url('neumatico 29 2.25'): nothing,
+          url('neumatico 29'): _portalReport(<Map<String, Object?>>[
+            _row('1', 'NEUMATICO 29 X 1.95 H5175', price: 17990),
+          ]),
+        },
+      );
+      final reading = await _reader(page, probe: prefixProbe())
+          .read(_target, 'neumático 29 x 2.25');
+      expect(
+          page.loads, <String>[url('neumatico 29 2.25'), url('neumatico 29')]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      // No es el 2.25: viaja como lo más cercano, y la identidad la juzga el
+      // asistente.
+      expect(reading.offers.single.name, 'NEUMATICO 29 X 1.95 H5175');
+      expect(reading.offers.single.partial, isTrue);
+    });
+
+    test('nada empieza así y el portal sí contesta: «no tiene», con la sesión',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url('cassette 8v'): nothing,
+          url('cassette'): nothing,
+          url('camara'): _portalReport(<Map<String, Object?>>[
+            _row('13155', 'CAMARA 12 1/2 X 2 1/4', price: 1207),
+          ]),
+        },
+      );
+      final reading = await _reader(page, probe: prefixProbe())
+          .read(_accountTarget, 'cassette 8v');
+      // La palabra de control separa «nada empieza así» de «está fallando».
+      expect(page.loads, <String>[
+        url('cassette 8v'),
+        url('cassette'),
+        url('camara'),
+      ]);
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('si tampoco contesta la palabra de control, no se sabe: ilegible',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url('cassette 8v'): nothing,
+          url('cassette'): nothing,
+          url('camara'): nothing,
+        },
+      );
+      final reading = await _reader(page, probe: prefixProbe())
+          .read(_accountTarget, 'cassette 8v');
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+      // Una página de error no demuestra la sesión.
+      expect(reading.accountSession, isNull);
+    });
+
+    test('un catálogo a medio leer nunca es «no tiene»', () async {
+      // «rayo» trae más páginas de las que caben en una lectura y el de 262
+      // no está en las que se alcanzaron a leer.
+      final portal = <String, Map<String, Object?>>{
+        url('rayo 262'): nothing,
+        for (var pageNo = 1; pageNo <= 20; pageNo += 1)
+          url('rayo', pageNo): _portalReport(<Map<String, Object?>>[
+            _row('a$pageNo', 'RAYO DE ACERO ${200 + pageNo}MM 14G'),
+            _row('b$pageNo', 'RAYO DE TITANIO ${200 + pageNo}MM 14G'),
+          ]),
+      };
+      final page = _FakePage(portal: portal);
+      final reading =
+          await _reader(page, probe: prefixProbe()).read(_target, 'rayo 262');
+      // Doce cargas por lectura, no más.
+      expect(page.loads, hasLength(12));
+      expect(page.loads.last, url('rayo', 11));
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('con algo que mostrar, lee unas pocas páginas y no todo el catálogo',
+        () async {
+      final portal = <String, Map<String, Object?>>{
+        for (var pageNo = 1; pageNo <= 20; pageNo += 1)
+          url('camara', pageNo): _portalReport(<Map<String, Object?>>[
+            _row('a$pageNo', 'CAMARA 26 X 1.95 V/AUTO $pageNo'),
+            _row('b$pageNo', 'CAMARA 29 X 2.10 V/AUTO $pageNo'),
+          ]),
+      };
+      final page = _FakePage(portal: portal);
+      final reading =
+          await _reader(page, probe: prefixProbe()).read(_target, 'cámaras');
+      expect(page.loads, <String>[
+        for (var pageNo = 1; pageNo <= 5; pageNo += 1) url('camara', pageNo),
+      ]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers, hasLength(SupplierStoreBrowserReading.maxOffers));
+    });
+
+    test('con la sesión caída entra por el transporte declarado y lee',
+        () async {
+      // El formulario del portal envía por HTTP: sólo la declaración del
+      // dueño (páginas exactas, destino exacto) deja entrar sin una persona.
+      const declared = SupplierLegacyLoginTransport(
+        canonicalOrigin: _origin,
+        pageUrls: <String>['$_origin/login/'],
+        actionUrl: 'http://www.proveedor.cl/aplicaciones/valida_ingreso.asp',
+      );
+      final first = url('camara 29');
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          first: _portalReport(const <Map<String, Object?>>[], loggedOut: true),
+        },
+        loginCapability: 'insecure-action',
+      )..afterLogin = (page) {
+          page.portal = <String, Map<String, Object?>>{
+            first: _portalReport(<Map<String, Object?>>[
+              _row('13166', 'CAMARA 29 X 1.75/2.20 V/AUTO 48mm', price: 2290),
+            ]),
+          };
+        };
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        probe: prefixProbe(),
+        withCredential: true,
+        credentialAsks: asks,
+        legacyTransport: declared,
+      ).read(_accountTarget, 'cámara 29');
+      expect(page.loads, <String>[first, '$_origin/login/', first]);
+      expect(asks, <String>['$_supplierId|$_origin']);
+      // El script que rellena recibe la página y el destino exactos.
+      expect(page.submitted.single, contains(declared.actionUrl));
+      expect(page.submitted.single, contains('$_origin/login/'));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.sku, '13166');
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('sin esa declaración, el mismo portal sigue necesitando a una persona',
+        () async {
+      final first = url('camara 29');
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          first: _portalReport(const <Map<String, Object?>>[], loggedOut: true),
+        },
+        loginCapability: 'insecure-action',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        probe: prefixProbe(),
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_accountTarget, 'cámara 29');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(asks, isEmpty);
+      expect(page.submitted, isEmpty);
+      expect(reading.accountSession, SupplierAccountSession.signedOut);
     });
   });
 }

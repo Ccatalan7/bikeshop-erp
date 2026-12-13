@@ -6,6 +6,7 @@
 #   native_session.sh reload    # hot reload  (r)  ~2-5 s
 #   native_session.sh restart   # hot restart (R)  ~3-5 s
 #   native_session.sh log [n]   # tail the run log
+#   native_session.sh out [n] [texto]  # lo que imprime la app (sus debugPrint)
 #   native_session.sh errors    # only compile/exception lines
 #   native_session.sh doctor    # WHY it is not responding (wedged compiler…)
 #   native_session.sh stop      # end the session it owns
@@ -334,6 +335,17 @@ PY
   # transcript del agente. Es la clave pública del cliente, pero la regla es no
   # imprimir ninguna: se tapa aquí, en el único lugar que muestra el log.
   log)   tail -n "${2:-40}" "$LOG" | hide_keys ;;
+  # 2026-12-13 · lo que la app imprime (`debugPrint`) no pasa por
+  # `flutter attach`: la sesión la abre con `open --stdout`, y queda en
+  # app.out. `log` no lo trae, y por eso se creyó que no llegaba a ninguna
+  # parte. Mismo filtro de claves que `log`.
+  out)
+    if [ ! -f "$RUN_DIR/app.out" ]; then
+      echo "no hay salida de la app en $RUN_DIR/app.out" >&2
+      exit 1
+    fi
+    grep -a -- "${3:-}" "$RUN_DIR/app.out" | tail -n "${2:-40}" | hide_keys
+    ;;
   errors)
     grep -aiE "Compiler message|^lib/.*(Error|error:)|EXCEPTION|Unhandled|overflowed" \
       "$LOG" 2>/dev/null | hide_keys | tail -n "${2:-20}"

@@ -317,6 +317,24 @@ String _singular(String word) {
   return word.substring(0, word.length - 1);
 }
 
+final RegExp _speedsAsked = RegExp(r'^([0-9]{1,2})v$');
+
+/// Si el nombre trae la medida pedida.
+///
+/// Las velocidades se preguntan «11v» y un catálogo las escribe a su manera:
+/// RBX pone «CADENA … 11 VEL» y «PINON 8 VEL.», otros «11S» o «11 speed».
+/// Medido el 2026-12-13: «cadena 11v» leyó las 33 cadenas del portal y
+/// contestó «no tiene» porque ninguna decía «11v» tal cual.
+bool _hasMeasure(String haystack, String measure) {
+  if (haystack.contains(measure)) return true;
+  final speeds = _speedsAsked.firstMatch(measure)?.group(1);
+  if (speeds == null) return false;
+  return RegExp(
+    '(^|[^0-9.,/x])$speeds[ -]?'
+    '(v|vel|vels|velocidad|velocidades|s|sp|speed|speeds)([^a-z]|\$)',
+  ).hasMatch(haystack);
+}
+
 /// Ordena y filtra lo leído de una PÁGINA contra lo buscado.
 ///
 /// El buscador de una página trae de más —«cámara 29» devuelve llantas 29— y
@@ -353,7 +371,8 @@ List<SupplierStoreBrowserOffer> rankSupplierStoreOffers(
     );
     final key = '$haystack|${offer.price}';
     if (!seen.add(key)) continue;
-    final hasMeasures = measures.every(haystack.contains);
+    final hasMeasures =
+        measures.every((measure) => _hasMeasure(haystack, measure));
     if (!hasMeasures) continue;
     final wordHits = words.where(haystack.contains).length;
     if (wordHits == words.length) {
@@ -407,6 +426,116 @@ List<String> supplierPortalSearchTerms(
     words.where(_hasDigit).forEach(add);
   }
   return terms.length > maxTerms ? terms.sublist(0, maxTerms) : terms;
+}
+
+/// Qué escribir en un buscador que sólo encuentra los nombres que EMPIEZAN
+/// con lo escrito (medido en RBX el 2026-12-13).
+///
+/// Va el comienzo de la frase, del más largo al más corto: «camara 29
+/// presta», «camara 29», «camara». Cada uno en singular primero —el portal
+/// nombra «PASTILLA», y «pastillas» no trae nada— y sin tildes ni eñes, que
+/// ese buscador tampoco encuentra («piñon» no, «pinon» sí). Al final, otras
+/// palabras como comienzo, por si la frase partía con la marca («shimano
+/// cadena 11v» → «cadena»). Lo que vuelve se filtra con
+/// [rankSupplierStoreOffers].
+///
+/// Con [enyeFirst] cada comienzo va primero con su eñe y después sin ella:
+/// el mismo catálogo tiene «PIÑON 8 VEL.» y «PINON 6 VEL.», escritos por
+/// personas distintas. Sólo sirve donde la dirección lleva la eñe en la
+/// codificación del portal.
+List<String> supplierPortalPrefixTerms(
+  String query, {
+  required int termLimit,
+  int maxTerms = 8,
+  bool enyeFirst = false,
+}) {
+  final limit = termLimit < 2 ? 2 : termLimit;
+  List<String> words(String normalized) => normalized
+      .split(' ')
+      .where((word) =>
+          word.isNotEmpty &&
+          !_stopWords.contains(supplierStockNormalized(word)))
+      .toList(growable: false);
+  List<String> singulars(List<String> typed) => <String>[
+        for (final word in typed) _hasDigit(word) ? word : _singular(word),
+      ];
+  final plain = words(supplierStockNormalized(query));
+  if (plain.isEmpty) return const <String>[];
+  final spelled = enyeFirst ? words(_normalizedKeepingEnye(query)) : plain;
+  final terms = <String>[];
+  void add(String term) {
+    if (term.length < 2 || term.length > limit || terms.contains(term)) return;
+    terms.add(term);
+  }
+
+  // Un nombre de catálogo rara vez empieza con más de cuatro palabras de la
+  // pregunta en el mismo orden: probar más largo sólo gasta cargas.
+  final longest = plain.length < 4 ? plain.length : 4;
+  for (var count = longest; count >= 1; count -= 1) {
+    for (final typed in <List<String>>[spelled, plain]) {
+      if (typed.length < count) continue;
+      add(singulars(typed).sublist(0, count).join(' '));
+      add(typed.sublist(0, count).join(' '));
+    }
+  }
+  final singular = singulars(spelled);
+  final heads = <String>[
+    for (var index = 1; index < singular.length; index += 1)
+      if (!_hasDigit(singular[index]) && singular[index].length >= 4)
+        singular[index],
+  ]..sort((left, right) => right.length.compareTo(left.length));
+  heads.take(2).forEach(add);
+  return terms.length > maxTerms ? terms.sublist(0, maxTerms) : terms;
+}
+
+/// Como [supplierStockNormalized], pero la eñe se queda.
+String _normalizedKeepingEnye(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.toLowerCase().runes) {
+    final char = String.fromCharCode(rune);
+    buffer.write(char == 'ñ' ? char : _accents[char] ?? char);
+  }
+  return buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// Cómo nombra el portal lo que la pregunta nombra de otra forma, según las
+/// familias configuradas en su sonda: en RBX un «motor» o «movimiento
+/// central» se llama «eje sellado».
+///
+/// Devuelve qué buscar y contra qué comparar lo que vuelva: la misma
+/// pregunta con el nombre del portal en vez del propio, para que una fila
+/// «EJE SELLADO 68MM … 118MM» cuente como lo pedido y no como «la más
+/// cercana».
+List<({String term, String rankQuery})> supplierPortalConfiguredNames(
+  String query,
+  Iterable<({List<String> identityTerms, List<String> searchTerms})> families,
+) {
+  final asked = supplierStockNormalized(query);
+  final names = <({String term, String rankQuery})>[];
+  for (final family in families) {
+    final known = family.identityTerms
+        .map(supplierStockNormalized)
+        .where((term) => term.isNotEmpty)
+        .toList()
+      ..sort((left, right) => right.length.compareTo(left.length));
+    for (final own in known) {
+      final whole = RegExp('(^| )${RegExp.escape(own)}( |\$)');
+      final match = whole.firstMatch(asked);
+      if (match == null) continue;
+      for (final named in family.searchTerms.map(supplierStockNormalized)) {
+        if (named.isEmpty) continue;
+        final rankQuery = asked
+            .replaceRange(match.start, match.end, ' $named ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        if (names.every((known) => known.term != named)) {
+          names.add((term: named, rankQuery: rankQuery));
+        }
+      }
+      break;
+    }
+  }
+  return names;
 }
 
 /// La búsqueda de una tienda suele no calzar «68/118mm» con «118»: si la

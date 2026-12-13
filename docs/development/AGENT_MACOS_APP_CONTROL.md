@@ -424,6 +424,38 @@ armazón, `showDialog`, `TargetPlatformVariant.only(TargetPlatform.macOS)` y
 `kind: PointerDeviceKind.mouse`) y se mira quién gana con
 `debugPrintGestureArenaDiagnostics = true`. Costó media ronda.
 
+### Evaluar una expresión dentro de la app: `app_eval.mjs` (2026-12-13)
+
+**Corrige las dos notas de abajo** (2026-12-02 y 2026-12-05), que dicen que
+el servicio de la VM no evalúa código y que los `debugPrint` de la app no
+llegan a ninguna parte. El 2026-12-13, con la sesión abierta por
+`native_session.sh start`, las dos cosas funcionaron:
+
+- `node scripts/dev/app_eval.mjs <uri de la librería> <archivo>` evalúa una
+  expresión Dart en el alcance de esa librería (ve sus clases y sus imports)
+  por la dirección que `flutter attach` deja en el log de la sesión. Una
+  función asíncrona llamada al tiro, `(() async { … })()`, deja correr varias
+  sentencias. Devuelve una referencia, no el valor: el resultado se imprime
+  con `debugPrint('MARCA …')`.
+- Lo que la app imprime queda en `.tmp/native-session/app.out` (la sesión la
+  abre con `open --stdout`); `native_session.sh log` no lo trae porque sólo
+  muestra lo de `flutter attach`. Se lee con
+  `scripts/dev/native_session.sh out [n] [texto]`, que tapa las claves igual
+  que `log`.
+
+Para qué sirvió: probar el navegador sin ventana contra el portal de un
+proveedor sin pasar por el asistente. Cada pregunta al asistente tardaba unos
+40 s y costaba plata del modelo; la misma lectura llamada desde acá tardó
+3 s, y en una hora dejó medido cómo busca ese portal (por comienzo del
+nombre, en Windows-1252, páginas de 10). También dejó borrar las cookies de
+ese portal en la app de prueba para repetir un ingreso desde cero.
+
+Límites: corre contra producción con la sesión de quien abrió la app, así
+que sólo lecturas; lo que mueve plata, le escribe a un cliente o borra sigue
+yendo por su control. No se sabe por qué el 2026-12-02 respondió «No
+compilation service available»; si vuelve a pasar, lo de abajo sigue
+sirviendo.
+
 ### El VM service no evalúa código: lo del dueño va por un control (2026-12-02)
 
 Para crear en Meta la plantilla `taller_presupuesto_pdf_v3` con la sesión del

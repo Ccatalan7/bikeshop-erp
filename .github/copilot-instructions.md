@@ -910,6 +910,41 @@ corregir la base y el gateway, y otra versión de la app.
   ¿con esto compraría? Leer la respuesta como la leería él, con lo que él
   sabe del proveedor, no como quien revisa que la herramienta contestó.
 
+### Un camino con clave se prueba entrando de verdad (2026-12-13)
+
+El dueño pidió que el asistente revisara el stock de sus proveedores usando
+las claves guardadas en el ERP. Después de horas, la respuesta para el portal
+donde más compra seguía siendo «inicia sesión y vuelve a preguntar», y él lo
+dijo: «llevas horas trabajando en esta mierda y aun no funciona».
+
+Causas, las dos mías. Dejé ese ingreso «para una persona» por una regla
+anterior (nada desatendido manda la clave por HTTP) cuando él ya había
+declarado ese transporte para ese portal: apliqué la regla sin mirar que lo
+pedido era justo eso. Y di el ingreso automático por cubierto con una página
+simulada, sin entrar nunca a un portal real. Entrando, aparecieron en una
+hora cuatro fallas que ninguna prueba simulada mostraba (están en R-81 y en
+§11.3 del documento de proveedores). Costó una noche y una versión.
+
+- Lo que usa una clave guardada se prueba con un ingreso real antes de
+  decir que está listo. La clave la pone la bóveda del ERP en la app de
+  prueba; el agente no la ve ni la escribe. Se lee de vuelta la lectura
+  guardada (`supplier_store_readings`: método, estado y sesión).
+- «Sin probar en vivo» en un informe es una tarea pendiente, no un cierre.
+- Una regla que impide lo pedido se revisa contra lo que el dueño ya
+  decidió, y se le dice; no se entrega la mitad en silencio.
+- **Cómo busca un portal se mide, no se supone.** El de RBX sólo encuentra
+  el comienzo del nombre, sin plural ni tildes, espera las eñes en
+  Windows-1252 y su «no hay» es una página de error. Eso es dato del portal
+  y va en su sonda (`need_search_adapter.word_search`), no en el código.
+- **Un contador de fallas seguidas cuenta sólo lo que dice contar.** El
+  descanso del navegador sumaba «pide iniciar sesión» y miraba sólo el
+  último estado: cuatro pedidos de sesión y una lectura ilegible dejaron al
+  portal seis horas sin leerse.
+- Para probar una pieza que sólo vive dentro de la app sin pasar por el
+  asistente: `scripts/dev/app_eval.mjs`
+  (`docs/development/AGENT_MACOS_APP_CONTROL.md`, «Evaluar una expresión
+  dentro de la app»).
+
 ### Un script que se inyecta en una página se prueba en Chrome (2026-12-13)
 
 `assets/browser/supplier_store_reader.js` corre dentro de la página del

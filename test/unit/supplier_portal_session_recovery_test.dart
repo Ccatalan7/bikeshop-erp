@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/services/browser_supplier_credential_resolver.dart';
+import 'package:vinabike_erp/shared/services/supplier_legacy_login_policy.dart';
 import 'package:vinabike_erp/shared/services/supplier_portal_session_recovery.dart';
 
 void main() {
@@ -92,6 +93,135 @@ void main() {
     );
     expect(resolved, isFalse);
     expect(submitted, isFalse);
+  });
+
+  // RBX: su formulario envía la clave a otro host por HTTP. El dueño declaró
+  // ese transporte para el navegador visible; el 2026-12-13 pidió que el
+  // asistente entrara solo («llevas horas… y aún no funciona»), y el lector
+  // usa la misma declaración: páginas exactas y un destino exacto.
+  group('un portal con transporte legacy declarado', () {
+    const legacyOrigin = 'https://portal.mayorista-ejemplo.cl';
+    const legacyPage = 'https://portal.mayorista-ejemplo.cl/login/';
+    const legacyAction =
+        'http://www.mayorista-ejemplo.cl/aplicaciones/valida_ingreso.asp';
+    const declared = SupplierLegacyLoginTransport(
+      canonicalOrigin: legacyOrigin,
+      pageUrls: <String>[legacyPage],
+      actionUrl: legacyAction,
+    );
+
+    Future<({SupplierPortalSessionRecoveryResult result, List<String> events})>
+        recover({
+      String capability = 'insecure-action',
+      String loaded = legacyPage,
+      SupplierLegacyLoginTransport? transport = declared,
+      bool withReader = true,
+    }) async {
+      final events = <String>[];
+      final result = await recoverSupplierPortalSession(
+        supplierId: supplierId,
+        loginUrl: legacyPage,
+        resolveCredential: ({required supplierId, required origin}) async {
+          events.add('resolve:$origin');
+          return credential(resolvedOrigin: legacyOrigin);
+        },
+        loadLoginPage: (_) async {},
+        currentUrl: () async => loaded,
+        evaluateJavascript: (_) async => capability,
+        submitLogin: (source) async {
+          events.add('submit');
+          // El script que rellena comprueba la página y el destino contra el
+          // DOM antes de escribir: los recibe exactos.
+          expect(source, contains(legacyAction));
+          expect(source, contains(legacyPage));
+          expect(source, contains('secret-value'));
+          return 'filled-and-submitted|$legacyAction';
+        },
+        declaredLegacyTransport: withReader
+            ? (loadedUrl) async {
+                events.add('declaration:$loadedUrl');
+                return transport;
+              }
+            : null,
+      );
+      return (result: result, events: events);
+    }
+
+    test('entra solo por la página y hacia el destino declarados', () async {
+      final outcome = await recover();
+      expect(
+        outcome.result.status,
+        SupplierPortalSessionRecoveryStatus.submitted,
+      );
+      expect(outcome.events, <String>[
+        'declaration:$legacyPage',
+        'resolve:$legacyOrigin',
+        'submit',
+      ]);
+    });
+
+    test('sin declaración, ese formulario sigue necesitando a una persona',
+        () async {
+      for (final outcome in <dynamic>[
+        await recover(transport: null),
+        await recover(withReader: false),
+      ]) {
+        expect(
+          outcome.result.status,
+          SupplierPortalSessionRecoveryStatus.interactionRequired,
+        );
+        expect(outcome.events, isNot(contains('submit')));
+        expect(
+          (outcome.events as List<String>)
+              .any((event) => event.startsWith('resolve')),
+          isFalse,
+          reason: 'la clave no se pide',
+        );
+      }
+    });
+
+    test('la declaración no alcanza a otra página del mismo portal', () async {
+      const other = 'https://portal.mayorista-ejemplo.cl/otra/';
+      final outcome = await recover(loaded: other);
+      expect(
+        outcome.result.status,
+        SupplierPortalSessionRecoveryStatus.interactionRequired,
+      );
+      expect(outcome.events, <String>['declaration:$other']);
+    });
+
+    test('ni destraba un CAPTCHA, un código o un formulario ambiguo', () async {
+      final outcome = await recover(capability: 'interaction-required');
+      expect(
+        outcome.result.status,
+        SupplierPortalSessionRecoveryStatus.interactionRequired,
+      );
+      expect(outcome.events, isEmpty, reason: 'ni siquiera se consulta');
+    });
+
+    test('un formulario seguro no necesita la declaración', () async {
+      final events = <String>[];
+      final result = await recoverSupplierPortalSession(
+        supplierId: supplierId,
+        loginUrl: loginUrl,
+        resolveCredential: ({required supplierId, required origin}) async =>
+            credential(),
+        loadLoginPage: (_) async {},
+        currentUrl: () async => loginUrl,
+        evaluateJavascript: (_) async => 'safe-to-submit',
+        submitLogin: (source) async {
+          // Sin declaración, el relleno no acepta ningún destino inseguro.
+          expect(source, contains('const expectedAction = null;'));
+          return 'filled-and-submitted';
+        },
+        declaredLegacyTransport: (loadedUrl) async {
+          events.add('declaration');
+          return declared;
+        },
+      );
+      expect(result.status, SupplierPortalSessionRecoveryStatus.submitted);
+      expect(events, isEmpty);
+    });
   });
 
   test('rejects a credential whose supplier binding changed', () async {

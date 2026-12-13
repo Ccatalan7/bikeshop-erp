@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "debug-app-eval-script",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/app_eval.mjs",
+      "sha256": "5bce4f4e25452fdeb7f4250ab49239ebbf7f62939a36a0dfbd8f06ad359f4ee9"
+    },
+    {
+      "path": "scripts/dev/native_session.sh",
+      "sha256": "7667d601a658fb6316096761b41e7bc9a93ba007ebbe16124f9ac91c02a8a6fd"
+    }
+  ]
+}

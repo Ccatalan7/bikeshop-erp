@@ -247,9 +247,30 @@ one that arrives in the request. The server learns one fact about the
 account, that it exists (`hasAccount`), plus when its key last changed, used
 only to decide whether a failed sign-in may be tried again. The headless page
 shares the cookie store of the visible ERP browser, so a session a person
-opened there, including one opened through a declared legacy transport
-(§5.1), is the one it reads with. The legacy exception itself stays with the
-visible browser: nothing unattended posts a secret over HTTP.
+opened there is the one it reads with.
+
+**The declared legacy transport (§5.1) also serves this reader (2026-12-13).**
+Until that day the exception stayed with the visible browser, on the rule
+«nothing unattended posts a secret over HTTP». The result was that the
+assistant could never sign in by itself to the portal the workshop buys from
+most, which was the very thing the owner had asked for («reusing the
+credentials stored in the ERP»), and he said so after hours of work that still
+answered «inicia sesión y vuelve a preguntar». The owner had already accepted
+that transport for that portal when he declared it; what the reader adds is
+only *who presses submit*. So `recoverSupplierPortalSession` takes an optional
+`declaredLegacyTransport`: when the login page's only defect is an insecure
+form action, the page is one of the declared exact pages and the declaration
+resolves to the same registered HTTPS origin, the fill script runs with that
+exact destination and those exact pages, and re-checks both against the DOM
+before writing. Nothing else is unlocked: a CAPTCHA, a code field, an
+undeclared page or a different destination still end in
+`interactionRequired`. The August need-search runner does not pass it and
+keeps its behaviour. Guards:
+`test/unit/supplier_portal_session_recovery_test.dart` (group «un portal con
+transporte legacy declarado») and
+`test/unit/supplier_store_browser_reader_test.dart` («con la sesión caída
+entra por el transporte declarado y lee», «sin esa declaración, el mismo
+portal sigue necesitando a una persona»).
 
 The cutover is deliberately staged and may not be collapsed into one migration:
 
@@ -728,10 +749,11 @@ y `assets/browser/supplier_store_reader.js`), en una página sin ventana que
 comparte las cookies del Navegador del ERP, de lo más confiable a lo menos:
 
 1. **La tabla del portal configurado**, por los encabezados de sus columnas
-   (`supplier_portal_probes.need_search_adapter`). Es RBX: su buscador corta
-   a 15 letras, así que se prueban hasta tres términos
-   (`supplierPortalSearchTerms`). El precio viaja con su base
-   (`result_schema.price_basis`: RBX muestra neto).
+   (`supplier_portal_probes.need_search_adapter`). Es RBX. Cómo se le busca
+   depende de lo que su sonda declare de su buscador (§11.3); sin esa
+   declaración se prueban hasta tres términos (`supplierPortalSearchTerms`).
+   El precio viaja con su base (`result_schema.price_basis`: RBX muestra
+   neto).
 2. **La conexión de la tienda pedida desde adentro de la página**, que pasa
    donde el servidor no: WooCommerce, Shopify, VTEX y PrestaShop.
 3. **La página de resultados de su buscador**: los datos `schema.org` que
@@ -747,10 +769,10 @@ se queda marcada `partial`; el resto se bota.
 **La clave sigue en su frontera (§5).** El lector no tiene un camino propio
 al secreto: recupera la sesión con `recoverSupplierPortalSession`, que sólo
 entrega la clave al origen HTTPS registrado y a un formulario corriente. El
-formulario de RBX envía por HTTP (§5.1), así que ahí no hay ingreso
-desatendido: la lectura vuelve `login_required`, la persona entra desde el
-Navegador del ERP —que tiene la excepción declarada— y el lector usa esa
-sesión. Además la app sólo navega al origen que la ficha del proveedor tiene
+formulario de RBX envía por HTTP: ahí el lector entra con el transporte que
+el dueño declaró para ese portal (§5.1, §5), por sus páginas exactas y hacia
+su destino exacto, y sin esa declaración la lectura vuelve `login_required`.
+Además la app sólo navega al origen que la ficha del proveedor tiene
 guardado, no al que venga en el pedido.
 
 **La salud del navegador se cuenta aparte.** `supplier_store_sources` lleva
@@ -761,6 +783,17 @@ dice quién la hizo (`supplier_store_readings.read_by`) y cómo
 `shopify_storefront`, `vtex_catalog`, `prestashop_search`, `page_data`,
 `page_table`, `page_cards`). Una lectura buena del navegador deja
 `method = 'erp_browser'` y renueva la detección.
+
+**El navegador descansa sólo por silencio (2026-12-13,
+`20261213080000`).** Tres lecturas seguidas sin respuesta (`unreachable`,
+`unreadable`, `blocked`) lo dejan seis horas sin abrir ese proveedor. La
+cuenta sumaba cualquier lectura que no fuera buena, también `login_required`,
+y el descanso miraba sólo el último estado: RBX pidió la sesión cuatro veces
+—contestó las cuatro—, a la quinta la app ya entró sola pero no supo leer la
+tabla, y esa única lectura ilegible lo dejó descansando con la cuenta en 5.
+El asistente dijo «no se hizo una lectura nueva» justo cuando había algo
+nuevo que leer. Ahora una lectura buena o un `login_required` vuelven la
+cuenta a cero, y la guardada se rehízo desde el historial.
 
 Reglas que salieron de tiendas reales:
 
@@ -818,10 +851,11 @@ golpear antes desde el servidor. Para «cámara aro 29», Outside Sports
 devolvió ocho llantas por parecido y la identidad las botó todas:
 `no_matches`, que es la respuesta correcta. Con el buscador de la tienda
 (`/shop?search=`), «llantas 29» trajo 16 tarjetas y la respuesta nombró las
-siete que son 29" con su precio, en 20 s. **Sin probar en vivo:** la
-lectura de RBX después de un ingreso y el ingreso automático por HTTPS con la
-clave guardada. Los cubre la prueba con la página simulada, y la primera
-corrida real es de quien pregunte desde el taller.
+siete que son 29" con su precio, en 20 s. El ingreso automático de RBX y
+la lectura de su tabla se probaron después, el mismo día (§11.3). **Sin
+probar en vivo:** el ingreso automático por un formulario HTTPS corriente con
+la clave guardada (Droppbike, Andes, Derman al por mayor). Lo cubre la prueba
+con la página simulada.
 
 Falta: el repaso de la mañana; leer la página entera con un modelo como
 último recurso (la salud por proveedor dice dónde sale `unreadable`); saber
@@ -895,6 +929,100 @@ la app anterior, la misma pregunta del dueño contesta primero «no se sabe
 con qué cuenta se leyó la tienda… estos son precios públicos y no los de la
 cuenta del taller», y después los precios. El lector reconoce `signed_out`
 y el ingreso de dos tiendas reales sin entrar a ninguna (una Odoo y una
-WooCommerce). **Sin probar contra un portal real:** el ingreso con la clave
-guardada. Sólo corre con la página simulada: la sesión de Claude no entra a
-las cuentas del taller, y la primera entrada real es de quien pregunte.
+WooCommerce). El ingreso con la clave guardada se probó contra un portal
+real el mismo día, con RBX (§11.3).
+
+### 11.3 Un portal que sólo encuentra el comienzo del nombre (2026-12-13)
+
+La primera vez que la app entró sola a RBX con la clave guardada, el
+asistente contestó «la página no se pudo leer». La sesión estaba bien. Lo
+que falló fue buscarle como a una tienda, y la causa de que eso llegara a
+publicarse casi así fue haber dado por probado un camino que sólo había
+corrido con una página simulada. Entrando de verdad apareció en diez
+minutos.
+
+**Lo medido dentro de la sesión del taller**, palabra por palabra:
+
+- «camara», «cadena», «eje», «pastilla freno» y «camara 29» traen filas.
+  «shimano» y «sellado», que sólo aparecen en medio del nombre, no: el
+  buscador calza sólo los nombres que **empiezan** con lo escrito.
+- Cuando nada empieza así no muestra su «No hay ningún producto» de agosto,
+  sino «No se puede mostrar la página. Error interno en el servidor.». Una
+  palabra inventada trae esa misma página.
+- «pastillas» no trae nada y «pastilla» sí: ni plural.
+- La página es Windows-1252 y espera lo buscado en esa codificación:
+  «pi%F1on 8» trae los «PIÑON 8 VEL.» y la misma eñe en UTF-8 trae la página
+  de error. Los nombres no llevan tildes («c%E1mara» no trae nada) pero sí
+  eñes, y el mismo catálogo tiene «PIÑON 8 VEL.» y «PINON 6 VEL.».
+- Las páginas son de 10 filas fijas (`tamanopagina` no se respeta) y
+  `paginaabsoluta` las recorre. Cada una carga en cerca de un segundo, con
+  sus siete marcos ya completos al terminar la carga.
+- La dirección acepta frases mucho más largas que las 15 letras de la
+  casilla (probado con 48).
+- Sin sesión el portal no manda al ingreso: deja el rótulo `Sesion:` vacío y
+  muestra la misma página de error. Por eso la sesión se mira antes que el
+  «no hay».
+
+**Eso es un dato del portal y vive en su sonda**
+(`need_search_adapter.word_search`, migraciones `20261213084300` y
+`20261213091100`), donde el lector lo ejecuta sin preguntar de qué proveedor
+es: `match: prefix`, `empty_phrases`, `page_parameter`, `page_size`,
+`max_term_length`, `control_term` y `term_encoding`. Va en una llave aparte y
+no en `result_schema.no_result_phrases` porque esa lista también la lee la
+enumeración del catálogo, y ahí una página de error no es el fin de un nodo.
+
+Con esa declaración el lector (`_readPortalTable`) busca así:
+
+1. **Como el portal nombra el objeto**, si la pregunta trae un nombre que una
+   familia configurada conoce (`supplierPortalConfiguredNames`): un «motor»
+   o «movimiento central» es «eje sellado» en RBX. Lo que vuelve se compara
+   con la pregunta dicha con el nombre del portal, así una fila «EJE SELLADO
+   68mm … 118mm» es lo pedido y no «lo más cercano». Si trae otra cosa, no
+   se ofrece.
+2. **El comienzo de la frase, del más largo al más corto**
+   (`supplierPortalPrefixTerms`): en singular primero, sin tildes ni
+   artículos, con la eñe primero y después sin ella; al final otras palabras
+   como comienzo, por si la frase partía con la marca.
+3. **Recorre las páginas** de la primera búsqueda que trae filas: cinco si ya
+   hay algo que mostrar, y mientras no lo haya, hasta agotar las doce cargas
+   de la lectura.
+4. **Una palabra que siempre trae filas** (`control_term`) separa «nada
+   empieza así» de «el portal está fallando», que se ven igual. Sólo se
+   carga cuando ninguna búsqueda trajo filas.
+
+Lo que sale de ahí:
+
+- todas las palabras y medidas → oferta;
+- un comienzo específico (dos palabras o más) leído entero sin lo pedido →
+  lo que el portal tiene con ese nombre, marcado `partial` («cámara 29
+  presta» trae las seis «CAMARA 29 …», que el portal llama «V/FRANCESA»);
+- un catálogo a medio leer sin nada que calce → `unreadable`, nunca
+  `no_matches`: «rayo 262» lee 110 rayos de más de 140 y no puede decir que
+  no hay;
+- nada empieza así y la palabra de control sí contesta → `no_matches`.
+
+Las velocidades se comparan como las escriba el catálogo (`_hasMeasure`):
+«11v» es «11 VEL», «11S» y «11 speed», y no es un 111 ni el 11 de «11/128».
+Antes «cadena 11v» leía las 33 cadenas y contestaba «no tiene».
+
+La espera fija de 2,2 s por página se cambió por mirar apenas carga y
+volver a mirar sólo si todavía no hay filas, aviso ni muro de ingreso
+(`_portalAnswer`); un «no hay» o un muro se creen a la segunda mirada igual,
+porque un marco a medio cargar puede parecer cualquiera de los dos.
+
+**Probado en la app contra producción el 2026-12-13**, con la sesión del
+portal borrada antes: el asistente recibió «a cuánto tiene RBX el piñón 8v y
+las pastillas de freno shimano», la app vio el rótulo de sesión vacío, entró
+con la clave guardada por el transporte declarado y contestó en 39 s con
+tres piñones de 8 velocidades y cuatro pastillas, «los precios de tu
+cuenta». Las dos lecturas quedaron `portal_table`, `ok`, `signed_in`. Leído
+directo, sin el modelo: «motor sellado 118» trae cuatro ejes sellados de
+118 mm en 3,4 s; «cámara 29», seis en 1,4 s; «neumático 29 x 2.25», tres en
+4 s; «cadena 11v», tres en 6 s; una palabra inventada, `no_matches` en 5 s
+con la palabra de control; «rayo 262», `unreadable` en 14 s.
+
+Falta: leer las páginas siguientes pidiendo sólo el marco de resultados
+desde adentro de la página (una carga trae siete marcos para usar uno), que
+es lo que dejaría leer un catálogo ancho entero; y decirle al asistente que
+ese `unreadable` fue por ancho, para que pregunte con más palabras del
+nombre.

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/browser_supplier_credential_resolver.dart';
 import '../../../shared/services/supplier_availability_service.dart';
+import '../../../shared/services/supplier_legacy_login_policy.dart';
 import '../../../shared/services/supplier_store_browser_reader.dart';
 import '../../../shared/services/supplier_store_browser_reading.dart';
 import '../../purchases/services/supplier_credential_service.dart';
@@ -273,6 +274,25 @@ AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
     openPage: HeadlessSupplierStorePage.open,
     portalProbe: (supplierId) =>
         SupplierAvailabilityService(supabase()).storeReadingProbe(supplierId),
+    // El transporte legacy que el dueño declaró para un portal: la misma
+    // declaración, leída por la misma puerta, que usa el navegador visible.
+    // El formulario de RBX envía por HTTP; sin esto el lector lo dejaba
+    // «para una persona» y el asistente nunca entraba solo al portal donde
+    // más compra el taller, que era justo lo pedido (2026-12-13).
+    legacyTransport: (loadedUrl) => findSupplierLegacyLoginTransport(
+      loadedUrl: loadedUrl,
+      readDeclaration: (canonicalOrigin) async {
+        final raw = await supabase().rpc(
+          'supplier_legacy_transport_for_origin_v1',
+          params: <String, dynamic>{'p_canonical_origin': canonicalOrigin},
+        );
+        if (raw is! Map || raw['status'] != 'declared') return null;
+        final legacy = raw['legacy'];
+        return legacy is Map
+            ? legacy.map((key, value) => MapEntry('$key', value))
+            : null;
+      },
+    ),
     // Revela una credencial administrada sólo para el origen HTTPS exacto que
     // el lector ya demostró seguro. El servicio vuelve a comprobar usuario,
     // taller, permiso y unicidad antes y después de leer el secreto.

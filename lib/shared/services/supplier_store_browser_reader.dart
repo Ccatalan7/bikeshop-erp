@@ -141,6 +141,7 @@ class SupplierStoreBrowserReader {
     required SupplierStorePageOpener openPage,
     required SupplierPortalProbeLoader portalProbe,
     SupplierPortalCredentialResolver? credentialResolver,
+    SupplierPortalLegacyTransportReader? legacyTransport,
     SupplierPortalNavigationQueue? navigationQueue,
     void Function(String supplierId, String url)? keepSessionAlive,
     Future<String> Function(String asset)? loadAsset,
@@ -150,6 +151,7 @@ class SupplierStoreBrowserReader {
   })  : _openPage = openPage,
         _portalProbe = portalProbe,
         _credentialResolver = credentialResolver,
+        _legacyTransport = legacyTransport,
         _queue = navigationQueue ?? SupplierPortalNavigationQueue.shared,
         _keepSessionAlive = keepSessionAlive ??
             ((supplierId, url) => SupplierPortalSessionKeeper.shared
@@ -162,6 +164,11 @@ class SupplierStoreBrowserReader {
   final SupplierStorePageOpener _openPage;
   final SupplierPortalProbeLoader _portalProbe;
   final SupplierPortalCredentialResolver? _credentialResolver;
+
+  /// El transporte legacy que el dueño declaró para un portal (RBX: su
+  /// formulario envía por HTTP). Con él, el lector entra solo igual que el
+  /// navegador visible; sin él, ese portal necesita a una persona.
+  final SupplierPortalLegacyTransportReader? _legacyTransport;
   final SupplierPortalNavigationQueue _queue;
   final void Function(String supplierId, String url) _keepSessionAlive;
   final Future<String> Function(String asset) _loadAsset;
@@ -273,87 +280,203 @@ class SupplierStoreBrowserReader {
     String query,
     _AccountTrack account,
   ) async {
-    final terms = supplierPortalSearchTerms(
-      query,
-      termLimit: probe.needSearchTermLimit,
-    );
-    if (terms.isEmpty) {
+    final wordSearch = adapter.wordSearch;
+    final searches = _portalSearches(probe, adapter, query);
+    if (searches.isEmpty) {
       return const SupplierStoreBrowserReading.failed(
         SupplierStoreBrowserStatus.unreadable,
       );
     }
-    final schema = jsonEncode(adapter.resultSchema.toProbeJson());
+    final schema = jsonEncode(<String, dynamic>{
+      ...adapter.resultSchema.toProbeJson(),
+      // Lo que este buscador muestra cuando no trajo nada, además de su «sin
+      // resultados» declarado. Sólo acá: en una enumeración de catálogo una
+      // página de error no es el fin del nodo.
+      'noResultPhrases': <String>[
+        ...adapter.resultSchema.noResultPhrases,
+        ...?wordSearch?.emptyPhrases,
+      ],
+    });
+    final prefixOnly = wordSearch?.prefixOnly == true;
+    // La codificación en que el portal espera lo buscado.
+    final Encoding encoding = wordSearch?.latin1Terms == true ? latin1 : utf8;
+    final pageParameter = wordSearch?.pageParameter;
+    final pageSize = wordSearch?.pageSize;
     final near = <SupplierStoreBrowserOffer>[];
     var answered = false;
+    var sawRows = false;
+    var cutShort = false;
     var recoveryTried = false;
-    for (var index = 0; index < terms.length; index += 1) {
-      final term = terms[index];
-      final url = probe.urlForNeedQuery(term);
-      if (url == null) break;
-      page.takeAlert();
-      await page.load(url);
-      await page.settle(_portalSettle);
-      final report = await _probeReport(
-        page,
-        'search(${jsonEncode(term)},$schema,60)',
-      );
-      if (report == null) continue;
-      final sourceUrl = report['url']?.toString() ?? url;
-      if (supplierNeedPortalSessionExpired(
-        sourceUrl: sourceUrl,
-        report: report,
-        loggedOutPattern: probe.loggedOutPattern,
-        sessionErrorPattern: adapter.sessionErrorPattern,
-      )) {
-        // Una recuperación, una vez. La misma búsqueda se repite después.
-        if (!recoveryTried && target.mayRecoverSession) {
-          recoveryTried = true;
-          if (await _recoverSession(page, target, probe.sessionLoginUrl)) {
-            account.signInTried = true;
-            index -= 1;
-            continue;
+    var keptAlive = false;
+    var loads = 0;
+
+    searching:
+    for (final search in searches) {
+      final firstUrl = probe.urlForNeedQuery(search.term, encoding: encoding);
+      if (firstUrl == null) break;
+      final rows = <SupplierStoreBrowserOffer>[];
+      var ranked = const <SupplierStoreBrowserOffer>[];
+      var unread = false;
+      var pageNo = 1;
+      while (true) {
+        if (loads >= _portalMaxLoads) {
+          // Se acabaron las cargas de esta lectura con algo sin mirar.
+          if (pageNo == 1) {
+            cutShort = true;
+            break searching;
+          }
+          unread = true;
+          break;
+        }
+        final url = pageNo == 1 || pageParameter == null
+            ? firstUrl
+            : _portalPageUrl(firstUrl, pageParameter, pageNo);
+        page.takeAlert();
+        await page.load(url);
+        loads += 1;
+        final answer = await _portalAnswer(
+          page,
+          search.term,
+          schema,
+          probe,
+          adapter,
+        );
+        if (answer == null) {
+          _trace('portal «${search.term}»: la página no entregó informe');
+          break;
+        }
+        final report = answer.report;
+        _tracePortalReport(
+          search.term,
+          pageNo,
+          report,
+          expired: answer.expired,
+        );
+        if (answer.expired) {
+          // Una recuperación, una vez. La misma página se pide de nuevo.
+          if (!recoveryTried && target.mayRecoverSession) {
+            recoveryTried = true;
+            if (await _recoverSession(page, target, probe.sessionLoginUrl)) {
+              account.signInTried = true;
+              loads -= 1;
+              continue;
+            }
+          }
+          account.sawLoginWall();
+          return const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.loginRequired,
+          );
+        }
+        final results = report['results'];
+        final found = <SupplierStoreBrowserOffer>[
+          if (results is List)
+            for (final row in results.whereType<Map>())
+              if (_portalRowOffer(row, adapter.resultSchema.priceBasis)
+                  case final offer?)
+                offer,
+        ];
+        final saidNothing = report['noResults'] == true ||
+            _saysNoResults(answer.alert, adapter.resultSchema.noResultPhrases);
+        if (found.isNotEmpty || saidNothing) {
+          answered = true;
+          // La tabla de un portal sólo se ve con la sesión iniciada.
+          account.session = SupplierAccountSession.signedIn;
+          // Una respuesta con sesión: se mantiene viva mientras la app siga
+          // abierta, igual que tras un ingreso en la pestaña visible.
+          if (!keptAlive) {
+            keptAlive = true;
+            _keepSessionAlive(target.supplierId, firstUrl);
           }
         }
-        account.sawLoginWall();
-        return const SupplierStoreBrowserReading.failed(
-          SupplierStoreBrowserStatus.loginRequired,
-        );
+        if (found.isEmpty) break;
+        sawRows = true;
+        rows.addAll(found);
+        ranked = rankSupplierStoreOffers(rows, search.rankQuery);
+        // Otra página sólo si el portal dice cómo se piden y ésta vino llena.
+        if (pageParameter == null ||
+            pageSize == null ||
+            found.length < pageSize) {
+          break;
+        }
+        // Con algo que mostrar, unas pocas páginas bastan; sin nada todavía,
+        // se sigue mientras queden cargas.
+        if (ranked.isNotEmpty && pageNo >= _portalPagesWithAnAnswer) break;
+        pageNo += 1;
       }
-      final rows = report['results'];
-      final offers = <SupplierStoreBrowserOffer>[
-        if (rows is List)
-          for (final row in rows.whereType<Map>())
-            if (_portalRowOffer(row, adapter.resultSchema.priceBasis)
-                case final offer?)
-              offer,
-      ];
-      final alert = page.takeAlert();
-      final saidNothing = report['noResults'] == true ||
-          _saysNoResults(alert, adapter.resultSchema.noResultPhrases);
-      if (offers.isNotEmpty || saidNothing) {
-        answered = true;
-        // La tabla de un portal sólo se ve con la sesión iniciada.
-        account.session = SupplierAccountSession.signedIn;
-        // Una respuesta con sesión: se mantiene viva mientras la app siga
-        // abierta, igual que tras un ingreso en la pestaña visible.
-        _keepSessionAlive(target.supplierId, url);
-      }
-      final ranked = rankSupplierStoreOffers(offers, query);
+      if (rows.isEmpty) continue;
       if (ranked.any((offer) => !offer.partial)) {
         return SupplierStoreBrowserReading.read(
           method: SupplierStoreBrowserMethod.portalTable,
           offers: ranked,
         );
       }
-      near.addAll(ranked);
+      // El nombre configurado del portal trajo otra cosa: se busca como se
+      // preguntó, sin ofrecer eso como «lo más cercano».
+      if (search.named) continue;
+      if (ranked.isNotEmpty) {
+        near.addAll(ranked);
+        // En un buscador por comienzo, un comienzo más corto trae lo mismo
+        // y más: no hay nada mejor que buscar.
+        if (prefixOnly) break;
+        continue;
+      }
+      if (unread) {
+        cutShort = true;
+        continue;
+      }
+      // Leído entero y nada calza. Si el comienzo buscado ya era específico
+      // (dos palabras o más), eso es lo que el portal tiene con ese nombre:
+      // viaja como lo más cercano, y la identidad la juzga el asistente.
+      if (prefixOnly && search.term.contains(' ')) {
+        near.addAll(<SupplierStoreBrowserOffer>[
+          for (final offer in rows) offer.copyWith(partial: true),
+        ]);
+        break;
+      }
     }
     if (near.isNotEmpty) {
       return SupplierStoreBrowserReading.read(
         method: SupplierStoreBrowserMethod.portalTable,
-        offers: rankSupplierStoreOffers(near, query),
+        offers: prefixOnly
+            ? _nearestOffers(near)
+            : rankSupplierStoreOffers(near, query),
+      );
+    }
+    // Quedó algo sin mirar y nada de lo leído calza: no se sabe. Decir «no
+    // tiene» con el catálogo a medio leer es inventar.
+    if (cutShort) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.unreadable,
       );
     }
     if (answered) {
+      // Ninguna búsqueda trajo filas, y en este portal «nada empieza así» se
+      // ve igual que una falla suya: una palabra que siempre trae filas las
+      // separa. Si tampoco contesta, no se sabe nada.
+      final control = wordSearch?.controlTerm;
+      if (!sawRows && control != null) {
+        final controlUrl = probe.urlForNeedQuery(control, encoding: encoding);
+        var works = false;
+        if (controlUrl != null) {
+          page.takeAlert();
+          await page.load(controlUrl);
+          final answer =
+              await _portalAnswer(page, control, schema, probe, adapter);
+          final results = answer?.report['results'];
+          works = answer != null &&
+              !answer.expired &&
+              results is List &&
+              results.isNotEmpty;
+          _trace('portal: la palabra de control «$control» '
+              '${works ? 'trae filas' : 'tampoco contesta'}');
+        }
+        if (!works) {
+          account.session = null;
+          return const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.unreadable,
+          );
+        }
+      }
       return SupplierStoreBrowserReading.read(
         method: SupplierStoreBrowserMethod.portalTable,
         offers: const <SupplierStoreBrowserOffer>[],
@@ -362,6 +485,142 @@ class SupplierStoreBrowserReader {
     return const SupplierStoreBrowserReading.failed(
       SupplierStoreBrowserStatus.unreadable,
     );
+  }
+
+  /// Cuántas páginas de resultados se cargan por lectura, entre todas las
+  /// búsquedas: cada una cuesta cerca de un segundo, y la respuesta del
+  /// asistente espera.
+  static const int _portalMaxLoads = 12;
+
+  /// Cuántas páginas se recorren de una búsqueda que ya trajo algo que
+  /// mostrar. Sin nada todavía, se sigue hasta agotar las cargas.
+  static const int _portalPagesWithAnAnswer = 5;
+
+  /// Qué buscar en el portal y contra qué comparar lo que vuelva.
+  List<({String term, String rankQuery, bool named})> _portalSearches(
+    SupplierPortalProbe probe,
+    SupplierNeedPortalAdapter adapter,
+    String query,
+  ) {
+    final wordSearch = adapter.wordSearch;
+    if (wordSearch == null || !wordSearch.prefixOnly) {
+      return <({String term, String rankQuery, bool named})>[
+        for (final term in supplierPortalSearchTerms(
+          query,
+          termLimit: probe.needSearchTermLimit,
+        ))
+          (term: term, rankQuery: query, named: false),
+      ];
+    }
+    // Un buscador que sólo encuentra el comienzo del nombre: primero como el
+    // portal nombra el objeto, después el comienzo de la frase.
+    final limit = wordSearch.maxTermLength ?? probe.needSearchTermLimit;
+    final searches = <({String term, String rankQuery, bool named})>[];
+    void add(String term, String rankQuery, {required bool named}) {
+      if (term.length < 2 || term.length > limit) return;
+      if (searches.any((known) => known.term == term)) return;
+      searches.add((term: term, rankQuery: rankQuery, named: named));
+    }
+
+    final families = <SupplierNeedPortalFamilyAdapter>[
+      ...adapter.families.values,
+      ...adapter.categories.values,
+    ];
+    for (final named in supplierPortalConfiguredNames(
+        query, <({List<String> identityTerms, List<String> searchTerms})>[
+      for (final family in families)
+        (identityTerms: family.identityTerms, searchTerms: family.searchTerms),
+    ])) {
+      add(named.term, named.rankQuery, named: true);
+    }
+    for (final term in supplierPortalPrefixTerms(
+      query,
+      termLimit: limit,
+      enyeFirst: wordSearch.latin1Terms,
+    )) {
+      add(term, query, named: false);
+    }
+    return searches;
+  }
+
+  /// La misma búsqueda en otra página de resultados.
+  String _portalPageUrl(String url, String parameter, int pageNo) {
+    final pattern = RegExp('([?&]${RegExp.escape(parameter)}=)[^&#]*');
+    if (pattern.hasMatch(url)) {
+      return url.replaceFirstMapped(pattern, (match) => '${match[1]}$pageNo');
+    }
+    return '$url${url.contains('?') ? '&' : '?'}$parameter=$pageNo';
+  }
+
+  /// Lo más cercano que se encontró, sin repetir y dentro del tope.
+  List<SupplierStoreBrowserOffer> _nearestOffers(
+    List<SupplierStoreBrowserOffer> offers,
+  ) {
+    final seen = <String>{};
+    final kept = <SupplierStoreBrowserOffer>[
+      for (final offer in offers)
+        if (seen.add('${offer.sku}|${offer.name}|${offer.price}')) offer,
+    ];
+    return kept.length > SupplierStoreBrowserReading.maxOffers
+        ? kept.sublist(0, SupplierStoreBrowserReading.maxOffers)
+        : kept;
+  }
+
+  /// Lo que la página de resultados dice, apenas lo dice.
+  ///
+  /// Un portal de marcos termina de dibujarse después de la carga principal:
+  /// se mira al tiro y, si todavía no hay filas, aviso ni muro de ingreso, se
+  /// vuelve a mirar hasta agotar la espera. Medido en RBX el 2026-12-13: sus
+  /// marcos ya están completos al terminar la carga, y esperar fijo 2,2 s en
+  /// cada página era más de la mitad del tiempo de la lectura.
+  Future<({Map<String, dynamic> report, bool expired, String? alert})?>
+      _portalAnswer(
+    SupplierStorePage page,
+    String term,
+    String schema,
+    SupplierPortalProbe probe,
+    SupplierNeedPortalAdapter adapter,
+  ) async {
+    const step = Duration(milliseconds: 350);
+    var waited = Duration.zero;
+    String? alert;
+    String? lastSaid;
+    while (true) {
+      final report = await _probeReport(
+        page,
+        'search(${jsonEncode(term)},$schema,60)',
+      );
+      alert ??= page.takeAlert();
+      final settled = waited >= _portalSettle;
+      if (report != null) {
+        final expired = supplierNeedPortalSessionExpired(
+          sourceUrl: report['url']?.toString() ?? '',
+          report: report,
+          loggedOutPattern: probe.loggedOutPattern,
+          sessionErrorPattern: adapter.sessionErrorPattern,
+        );
+        final rows = report['results'];
+        if (settled || alert != null || (rows is List && rows.isNotEmpty)) {
+          return (report: report, expired: expired, alert: alert);
+        }
+        // Un «no hay» o un muro de ingreso se creen a la segunda mirada
+        // igual: un marco a medio cargar puede parecer cualquiera de los dos,
+        // y creerle al primero es enviar la clave o decir «no tiene» de más.
+        final said = expired
+            ? 'expired'
+            : report['noResults'] == true
+                ? 'empty'
+                : null;
+        if (said != null && said == lastSaid) {
+          return (report: report, expired: expired, alert: alert);
+        }
+        lastSaid = said;
+      } else if (settled) {
+        return null;
+      }
+      await page.settle(step);
+      waited += step;
+    }
   }
 
   /// Una fila de la tabla del portal. El portal mayorista muestra el precio
@@ -395,6 +654,45 @@ class SupplierStoreBrowserReader {
     return phrases
         .map(supplierStockNormalized)
         .any((phrase) => phrase.isNotEmpty && said.contains(phrase));
+  }
+
+  /// Rastro de diagnóstico, sólo en modo de prueba. Nunca lleva una clave,
+  /// un valor de campo ni una cookie: direcciones sin su consulta, conteos y
+  /// un trozo del texto visible con los dígitos tapados.
+  void _trace(String message) {
+    if (kDebugMode) debugPrint('🛒 $message');
+  }
+
+  String _tracePlace(Object? url) {
+    final parsed = Uri.tryParse(url?.toString() ?? '');
+    if (parsed == null || parsed.host.isEmpty) return '(sin dirección)';
+    return '${parsed.scheme}://${parsed.host}${parsed.path}';
+  }
+
+  void _tracePortalReport(
+    String term,
+    int pageNo,
+    Map<String, dynamic> report, {
+    required bool expired,
+  }) {
+    if (!kDebugMode) return;
+    final rows = report['results'];
+    final frames = report['frameUrls'];
+    _trace('portal «$term» pág. $pageNo → ${_tracePlace(report['url'])} · '
+        'marcos ${report['frameCount']} · '
+        'filas ${rows is List ? rows.length : 0} · '
+        'sin resultados ${report['noResults'] == true} · '
+        'sesión vencida $expired');
+    if (rows is! List || rows.isEmpty) {
+      if (frames is List && frames.length > 1) {
+        _trace('  marcos: ${frames.map(_tracePlace).join(' | ')}');
+      }
+      final sample = (report['bodySample']?.toString() ?? '')
+          .replaceAll(RegExp(r'\d'), '#')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      _trace('  texto: '
+          '${sample.length > 260 ? sample.substring(0, 260) : sample}');
+    }
   }
 
   Future<Map<String, dynamic>?> _probeReport(
@@ -454,6 +752,11 @@ class SupplierStoreBrowserReader {
         );
       }
 
+      _trace('tienda ${_tracePlace(target.origin)} · vuelta $attempt · '
+          'sesión ${detected['session']} · '
+          'plataformas ${detected['platforms']} · '
+          'ingreso ${_tracePlace(detected['loginUrl'])}');
+
       // Donde el taller compra con cuenta, se entra antes de leer: sin la
       // sesión la tienda muestra el precio público. Una vez, con la clave
       // guardada y en el ingreso del mismo sitio.
@@ -479,6 +782,7 @@ class SupplierStoreBrowserReader {
       for (final kind in _apiOrder(target, probe, detected)) {
         final answer = await _readApi(page, kind, query);
         final outcome = answer?['outcome'];
+        _trace('  conexión $kind: $outcome');
         if (outcome == 'read') {
           var offers = _offers(answer?['offers']);
           final relaxed =
@@ -543,6 +847,10 @@ class SupplierStoreBrowserReader {
           if (target.hasAccount) account.see(read['session']);
           final offers = _offers(read['offers']);
           final method = read['method'];
+          _trace('  página ${_tracePlace(searchUrl)}: $method · '
+              '${offers.length} ofertas · sesión ${read['session']} · '
+              'sin resultados ${read['noResults'] == true} · '
+              'pide ingreso ${read['hasLoginForm'] == true}');
           if (offers.isNotEmpty &&
               method is String &&
               SupplierStoreBrowserMethod.all.contains(method)) {
@@ -757,7 +1065,9 @@ class SupplierStoreBrowserReader {
       currentUrl: page.currentUrl,
       evaluateJavascript: page.evaluate,
       submitLogin: page.submit,
+      declaredLegacyTransport: _legacyTransport,
     );
+    _trace('ingreso en ${_tracePlace(loginUrl)}: ${result.status.name}');
     return result.submitted;
   }
 }

@@ -9,25 +9,37 @@
     "android"
   ],
   "module": "general",
-  "title": "Asistente: avisa si el precio no es el de la cuenta",
-  "summary": "Donde el taller compra con cuenta, el Asistente IA dice si los precios que leyó son los de la cuenta o los públicos de la tienda, e intenta entrar con la clave guardada antes de leer.",
+  "title": "Asistente: precios de tu cuenta con el proveedor",
+  "summary": "El Asistente IA entra con la clave guardada al portal del proveedor donde el taller compra con cuenta, RBX incluido, lee los precios de esa cuenta y avisa cuando lo que leyó son los precios públicos de la tienda.",
   "items": [
+    "Entra solo a RBX con la clave guardada y trae los precios de la cuenta: busca con el nombre que usa el portal y recorre sus páginas de resultados.",
     "La respuesta parte por la advertencia cuando los precios no son los de la cuenta del taller, antes de mostrar cualquier precio.",
-    "Antes de leer intenta entrar con la clave guardada del proveedor. Si no entra lo dice, para revisar el acceso, y no la prueba otra vez en cada pregunta.",
-    "Si la cuenta está en otro sitio del proveedor, como su tienda mayorista, revisa ese sitio en vez de la tienda al público."
+    "Si el ingreso no resulta lo dice, para revisar el acceso, y no repite la clave en cada pregunta. Lee el sitio donde está la cuenta, no la tienda pública."
   ],
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
-      "sha256": "dc625178391ab34a29faacabc2aae979b45855e78fe4366a7489dd66e92c99dd"
+      "sha256": "37054eed434ff288115d17b052a73e4997f882868b74e4412fa71bbe9534aa94"
+    },
+    {
+      "path": "lib/shared/services/supplier_need_portal_search.dart",
+      "sha256": "220500b9178a0666712c74070976f5639df0def3b09b8c73cd71cc17b252ef78"
+    },
+    {
+      "path": "lib/shared/services/supplier_portal_reading.dart",
+      "sha256": "f4929469a69155d0099d27b42bbc9731372da23bf1cd16cf908ea006acbc8ea4"
+    },
+    {
+      "path": "lib/shared/services/supplier_portal_session_recovery.dart",
+      "sha256": "c1d1cb48d9ceebb99565de0e0cc3e8c5d225367d7a9d47c2288e5f8a28b35bce"
     },
     {
       "path": "lib/shared/services/supplier_store_browser_reader.dart",
-      "sha256": "1fa2badb90d50a108ef2cd6db0019f2651f0f7d0aa3eec605295904803510dc7"
+      "sha256": "76325b3400d1dbb00b67c996a141ae4f7e4bd3c436b5f150ca5718a7d52d26d7"
     },
     {
       "path": "lib/shared/services/supplier_store_browser_reading.dart",
-      "sha256": "9f368c45df2a53dc31da85e6a34130291cec1508d6586f9e8fb630542708973b"
+      "sha256": "9eb6188fb635b23db60f812ed7053575b647d6f432db41b83fe581926e45a174"
     }
   ]
 }

@@ -1,5 +1,6 @@
 import '../utils/browser_credential_autofill.dart';
 import 'browser_supplier_credential_resolver.dart';
+import 'supplier_legacy_login_policy.dart';
 
 typedef SupplierPortalCredentialResolver = Future<BrowserSupplierCredential?>
     Function({
@@ -13,6 +14,13 @@ typedef SupplierPortalJavascriptEvaluator = Future<Object?> Function(
 );
 typedef SupplierPortalLoginSubmitter = Future<Object?> Function(String source);
 typedef SupplierPortalCurrentUrlReader = Future<String?> Function();
+
+/// La declaración de transporte legacy del portal cuya página se cargó, o
+/// null. Es la misma que usa el navegador visible
+/// (`findSupplierLegacyLoginTransport`): un conjunto cerrado de páginas
+/// exactas y un destino exacto, declarados por el dueño en la sonda.
+typedef SupplierPortalLegacyTransportReader
+    = Future<SupplierLegacyLoginTransport?> Function(String loadedUrl);
 
 enum SupplierPortalSessionRecoveryStatus {
   submitted,
@@ -46,6 +54,11 @@ Future<SupplierPortalSessionRecoveryResult> recoverSupplierPortalSession({
   required SupplierPortalCurrentUrlReader currentUrl,
   required SupplierPortalJavascriptEvaluator evaluateJavascript,
   required SupplierPortalLoginSubmitter submitLogin,
+
+  /// Quien lo entrega acepta que un portal con transporte legacy declarado
+  /// inicie sesión solo, igual que en el navegador visible. Sin él, un
+  /// formulario que envía por HTTP sigue necesitando a una persona.
+  SupplierPortalLegacyTransportReader? declaredLegacyTransport,
 }) async {
   final parsed = Uri.tryParse(loginUrl?.trim() ?? '');
   if (parsed == null ||
@@ -77,12 +90,36 @@ Future<SupplierPortalSessionRecoveryResult> recoverSupplierPortalSession({
     final capability = await evaluateJavascript(
       browserAutomaticLoginCapabilityScript(expectedOrigin: origin),
     );
+    SupplierLegacyLoginTransport? legacy;
     if (!_scriptResultContains(capability, 'safe-to-submit')) {
-      return SupplierPortalSessionRecoveryResult(
-        _scriptResultContains(capability, 'no-login-form')
-            ? SupplierPortalSessionRecoveryStatus.loginPageUnavailable
-            : SupplierPortalSessionRecoveryStatus.interactionRequired,
-      );
+      // **Lo único que una declaración destraba.** El formulario es ordinario
+      // y lo único inseguro es su destino; si esta página es una de las
+      // declaradas y ese destino es el declarado, el dueño ya aceptó ese
+      // transporte para este portal (§5.1). El script que rellena vuelve a
+      // comprobar la página y el destino contra el DOM antes de escribir, y
+      // también que no haya CAPTCHA, código ni otro campo obligatorio.
+      if (declaredLegacyTransport != null &&
+          _scriptResultContains(capability, 'insecure-action')) {
+        final loaded = await currentUrl();
+        final declared =
+            loaded == null ? null : await declaredLegacyTransport(loaded);
+        if (declared != null &&
+            supplierLegacyLoginCanonicalOrigin(
+                  loadedUrl: loaded,
+                  formAction: declared.actionUrl,
+                  transport: declared,
+                ) ==
+                origin) {
+          legacy = declared;
+        }
+      }
+      if (legacy == null) {
+        return SupplierPortalSessionRecoveryResult(
+          _scriptResultContains(capability, 'no-login-form')
+              ? SupplierPortalSessionRecoveryStatus.loginPageUnavailable
+              : SupplierPortalSessionRecoveryStatus.interactionRequired,
+        );
+      }
     }
 
     final credential = await resolveCredential(
@@ -111,7 +148,11 @@ Future<SupplierPortalSessionRecoveryResult> recoverSupplierPortalSession({
         username: credential.username,
         password: credential.password,
         autoSubmit: true,
-        allowInsecureSupplierOrigin: false,
+        // El bajón de esquema se acepta sólo con la declaración, y hacia su
+        // destino exacto desde una de sus páginas exactas.
+        allowInsecureSupplierOrigin: legacy != null,
+        expectedInsecureAction: legacy?.actionUrl,
+        expectedDeclaredPageUrls: legacy?.pageUrls,
       ),
     );
     return SupplierPortalSessionRecoveryResult(

@@ -151,6 +151,179 @@ void main() {
     });
   });
 
+  group('las velocidades, como las escriba el catálogo', () {
+    SupplierStoreBrowserOffer named(String name) =>
+        SupplierStoreBrowserOffer.fromReader(<String, Object?>{'name': name})!;
+
+    test('«11v» es «11 VEL», «11S» y «11 speed»', () {
+      final ranked = rankSupplierStoreOffers(
+        <SupplierStoreBrowserOffer>[
+          named('CADENA 1/2 X 11/128 116 E 11 VEL X11 KMC'),
+          named('CADENA 11S HG601'),
+          named('CADENA 11-SPEED CN-HG701'),
+          named('CADENA 11V CN-M8100'),
+          named('CADENA 1/2 X 11/128 116 E 10 VEL X10'),
+          named('CADENA 1/2 X 3/32 116 E 7 VEL.Z7'),
+          named('CADENA 111 VEL'),
+        ],
+        'cadena 11v',
+      );
+      expect(ranked.map((offer) => offer.name), <String>[
+        'CADENA 1/2 X 11/128 116 E 11 VEL X11 KMC',
+        'CADENA 11S HG601',
+        'CADENA 11-SPEED CN-HG701',
+        'CADENA 11V CN-M8100',
+      ]);
+    });
+
+    test('y «8v» no es un 18 ni un 28', () {
+      final ranked = rankSupplierStoreOffers(
+        <SupplierStoreBrowserOffer>[
+          named('PINON 8 VEL. 11 AL 32 SAIGUAN'),
+          named('PINON 6 VEL. 14 AL 28 VELOCIDAD'),
+          named('PINON 18 VEL'),
+        ],
+        'piñón 8v',
+      );
+      expect(ranked.map((offer) => offer.name),
+          <String>['PINON 8 VEL. 11 AL 32 SAIGUAN']);
+    });
+  });
+
+  group('un buscador que sólo encuentra el comienzo del nombre', () {
+    // Medido en RBX el 2026-12-13: «camara» y «pastilla freno» traen filas;
+    // «pastillas», «cámara», «shimano» y «sellado» no traen nada.
+    test('va el comienzo de la frase, de más largo a más corto', () {
+      expect(
+        supplierPortalPrefixTerms('camara 29 presta', termLimit: 48),
+        <String>['camara 29 presta', 'camara 29', 'camara', 'presta'],
+      );
+    });
+
+    test('en singular primero, sin tildes ni eñes y sin artículos', () {
+      expect(
+        supplierPortalPrefixTerms('Pastillas de freno Shimano', termLimit: 48),
+        <String>[
+          'pastilla freno shimano',
+          'pastillas freno shimano',
+          'pastilla freno',
+          'pastillas freno',
+          'pastilla',
+          'pastillas',
+          'shimano',
+          'freno',
+        ],
+      );
+      expect(
+        supplierPortalPrefixTerms('Piñón 8v', termLimit: 48),
+        <String>['pinon 8v', 'pinon'],
+      );
+      expect(
+        supplierPortalPrefixTerms('cámaras', termLimit: 48),
+        <String>['camara', 'camaras'],
+      );
+    });
+
+    test('con la eñe primero donde el portal la entiende, y después sin ella',
+        () {
+      // El mismo catálogo tiene «PIÑON 8 VEL.» y «PINON 6 VEL.».
+      expect(
+        supplierPortalPrefixTerms('Piñón 8v', termLimit: 48, enyeFirst: true),
+        <String>['piñon 8v', 'pinon 8v', 'piñon', 'pinon'],
+      );
+      expect(
+        supplierPortalPrefixTerms('piñones', termLimit: 48, enyeFirst: true),
+        <String>['piñon', 'piñones', 'pinon', 'pinones'],
+      );
+      // Sin eñe en la pregunta no cambia nada.
+      expect(
+        supplierPortalPrefixTerms('cámara 29', termLimit: 48, enyeFirst: true),
+        <String>['camara 29', 'camara'],
+      );
+    });
+
+    test('si la frase partía con la marca, prueba las otras palabras', () {
+      expect(
+        supplierPortalPrefixTerms('shimano cadena 11v', termLimit: 48),
+        <String>['shimano cadena 11v', 'shimano cadena', 'shimano', 'cadena'],
+      );
+    });
+
+    test('lo que no cabe en la dirección no se busca, y hay un tope', () {
+      expect(
+        supplierPortalPrefixTerms('motor sellado 118', termLimit: 15),
+        <String>['motor sellado', 'motor', 'sellado'],
+      );
+      expect(
+        supplierPortalPrefixTerms(
+          'pastillas de freno de disco hidraulico shimano deore xt',
+          termLimit: 48,
+        ),
+        hasLength(8),
+      );
+      expect(supplierPortalPrefixTerms('de la', termLimit: 48), isEmpty);
+    });
+  });
+
+  group('cómo nombra el portal lo que la pregunta nombra de otra forma', () {
+    const families = <({List<String> identityTerms, List<String> searchTerms})>[
+      (
+        identityTerms: <String>[
+          'motor',
+          'movimiento central',
+          'caja pedalera',
+          'eje sellado',
+        ],
+        searchTerms: <String>['eje sellado'],
+      ),
+    ];
+
+    test('un «motor» se busca como el portal lo llama', () {
+      expect(
+        supplierPortalConfiguredNames('Motor sellado 118', families),
+        <({String term, String rankQuery})>[
+          (term: 'eje sellado', rankQuery: 'eje sellado sellado 118'),
+        ],
+      );
+      expect(
+        supplierPortalConfiguredNames('movimiento central 68x118', families),
+        <({String term, String rankQuery})>[
+          (term: 'eje sellado', rankQuery: 'eje sellado 68x118'),
+        ],
+      );
+    });
+
+    test('y lo que vuelve cuenta como lo pedido, no como «lo más cercano»', () {
+      final named =
+          supplierPortalConfiguredNames('motor sellado 118', families).single;
+      final ranked = rankSupplierStoreOffers(
+        <SupplierStoreBrowserOffer>[
+          SupplierStoreBrowserOffer.fromReader(<String, Object?>{
+            'name': 'EJE SELLADO 68MM, EJE CUADRADO 118MM S08',
+            'sku': '9951',
+            'price': 6737,
+          })!,
+          SupplierStoreBrowserOffer.fromReader(<String, Object?>{
+            'name': 'EJE SELLADO 68MM, EJE CUADRADO 122.5MM',
+            'sku': '9952',
+            'price': 6737,
+          })!,
+        ],
+        named.rankQuery,
+      );
+      expect(ranked.map((offer) => offer.sku), <String>['9951']);
+      expect(ranked.single.partial, isFalse);
+    });
+
+    test('sólo la palabra entera: «motorizado» no es un motor', () {
+      expect(
+        supplierPortalConfiguredNames('cambio motorizado', families),
+        isEmpty,
+      );
+      expect(supplierPortalConfiguredNames('cadena 9v', families), isEmpty);
+    });
+  });
+
   group('una oferta leída', () {
     test('lo que no se leyó va nulo, nunca cero', () {
       final offer = SupplierStoreBrowserOffer.fromReader(<String, Object?>{

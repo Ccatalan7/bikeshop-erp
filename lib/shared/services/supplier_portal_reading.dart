@@ -10,6 +10,8 @@
 /// acción distinta.
 library;
 
+import 'dart:convert';
+
 import 'supplier_need_portal_search.dart';
 
 /// Lo que la sonda encontró en la página, sin interpretar.
@@ -92,13 +94,19 @@ class SupplierPortalProbe {
   bool canSearchNeed(SupplierNeedSearchRequest request) =>
       planForNeed(request) != null;
 
-  String? urlForNeedQuery(String query) {
+  /// [encoding] es la codificación en que el portal espera lo buscado: un
+  /// portal antiguo en Windows-1252 no entiende una eñe enviada como UTF-8.
+  String? urlForNeedQuery(String query, {Encoding encoding = utf8}) {
     final template = needSearchUrlTemplate;
     if (template == null || !template.contains('{query}')) return null;
-    return template.replaceAll(
-      '{query}',
-      Uri.encodeQueryComponent(query.trim()),
-    );
+    String encoded;
+    try {
+      encoded = Uri.encodeQueryComponent(query.trim(), encoding: encoding);
+    } on ArgumentError {
+      // Una letra que esa codificación no tiene: va como siempre.
+      encoded = Uri.encodeQueryComponent(query.trim());
+    }
+    return template.replaceAll('{query}', encoded);
   }
 }
 

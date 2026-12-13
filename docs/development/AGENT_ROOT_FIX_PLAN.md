@@ -1632,19 +1632,44 @@ de proveedores): cada lectura dice con qué sesión se hizo, la respuesta
 parte por la advertencia cuando no es la de la cuenta, y la app entra con
 la clave guardada antes de leer. La advertencia quedó en producción esa
 misma hora, para cualquier versión de la app; el ingreso va en la 1.0.103.
-Falta probar ese ingreso contra un portal real (punto 2).
+
+*Avance 2026-12-13, RBX entra solo y se le busca como él busca.* El dueño,
+con horas de trabajo encima: «llevas horas trabajando en esta mierda y aun
+no funciona». Tenía razón, y por dos causas mías. Una: dejé el ingreso de RBX
+«para una persona» por una regla vieja (nada desatendido manda la clave por
+HTTP), cuando él ya había declarado ese transporte para ese portal y lo que
+pidió desde el principio fue que el asistente usara las claves guardadas.
+Dos: di el camino por probado con una página simulada y nunca entré de
+verdad. Entrando, aparecieron en una hora cuatro fallas que ninguna prueba
+simulada mostraba:
+
+- el lector no usaba la declaración legacy (ahora sí, §5 del documento de
+  proveedores: mismas páginas exactas, mismo destino exacto);
+- el descanso de 6 horas del navegador contaba «pide iniciar sesión» como
+  falla: una sola lectura ilegible después de cuatro pedidos de sesión dejó a
+  RBX descansando justo cuando ya se podía leer (`20261213080000`);
+- el buscador de RBX sólo encuentra el comienzo del nombre, sin plural ni
+  tildes, espera las eñes en Windows-1252 y su «no hay» es una página de
+  «Error interno en el servidor»: buscarle «motor», «sellado» o «pastillas»
+  no traía nada (§11.3, `20261213084300` y `20261213091100`);
+- «cadena 11v» leía las 33 cadenas y decía «no tiene», porque el catálogo
+  escribe «11 VEL».
+
+Probado contra producción con la sesión del portal borrada antes: el
+asistente entró solo y contestó piñones de 8 velocidades y pastillas para
+Shimano con los precios de la cuenta, en 39 s.
 
 **Falta:**
 
-1. El ingreso de RBX sigue siendo de una persona: su formulario envía la
-   clave por HTTP y nada desatendido la manda así (§5.1 del mismo
-   documento). Alguien entra desde el Navegador del ERP y el asistente usa
-   esa sesión. Extender la excepción declarada a la página sin ventana es
-   una decisión del dueño.
-2. Probar en el taller la lectura de RBX con la sesión abierta y el ingreso
-   con la clave guardada en una tienda donde el taller tiene cuenta: aquí no
-   se entró a ningún portal, y ese ingreso sólo corrió con la página
-   simulada.
+1. Un catálogo ancho no se alcanza a leer entero en una respuesta («rayo
+   262»: más de 140 rayos, se leen 110 y sale `unreadable`). El arreglo es
+   pedir sólo el marco de resultados desde adentro de la página, no la
+   página con sus siete marcos, y decirle al asistente que fue por ancho.
+2. Probar en vivo el ingreso por un formulario HTTPS corriente (Droppbike,
+   Andes, Derman al por mayor): sólo corrió con la página simulada. La
+   búsqueda de necesidades de agosto (`supplier_portal_headless_runner`) no
+   usa la declaración legacy; con la sesión que el asistente deja abierta ya
+   lee, pero sola sigue pidiendo a una persona.
 3. El repaso de la mañana.
 4. Un modelo que lea la página entera cuando salga `unreadable`
    (`supplier_store_sources.browser_last_failure_status` dice en qué
