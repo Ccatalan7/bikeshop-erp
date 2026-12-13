@@ -800,7 +800,7 @@ resultados», el buscador de Odoo y las conexiones, en Node). Lo que sí mira
 la página —tarjetas, tablas, el formulario del buscador— se prueba contra
 una tienda real con `scripts/dev/try_supplier_store_reader.mjs`.
 
-Probado en la app contra producción el 2026-12-13, con tres preguntas reales:
+Probado en la app contra producción el 2026-12-13, con cinco preguntas reales:
 Outside Sports devolvió 8 llantas con precio por las tarjetas de su página
 (`page_cards`), 7 s después de que el servidor no pudiera leerla; Belda,
 `blocked`; RBX, `login_required` sin usar la clave, y el asistente dijo el
@@ -809,7 +809,9 @@ camino para entrar («abre la ficha de RBX, el menú de los tres puntos,
 equipo fuera de Chile. Los tres últimos fueron derecho al navegador, sin
 golpear antes desde el servidor. Para «cámara aro 29», Outside Sports
 devolvió ocho llantas por parecido y la identidad las botó todas:
-`no_matches`, que es la respuesta correcta. **Sin probar en vivo:** la
+`no_matches`, que es la respuesta correcta. Con el buscador de la tienda
+(`/shop?search=`), «llantas 29» trajo 16 tarjetas y la respuesta nombró las
+siete que son 29" con su precio, en 20 s. **Sin probar en vivo:** la
 lectura de RBX después de un ingreso y el ingreso automático por HTTPS con la
 clave guardada. Los cubre la prueba con la página simulada, y la primera
 corrida real es de quien pregunte desde el taller.

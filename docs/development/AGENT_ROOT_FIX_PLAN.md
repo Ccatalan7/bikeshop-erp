@@ -1635,6 +1635,12 @@ decía; corregido en la base (`need_search_adapter.result_schema.price_basis`).
    proveedores).
 5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
    exacto todavía usa.
+6. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó
+   pasar una «M3629HL 700c», porque «29» está dentro de su código
+   (`rankSupplierStoreOffers` compara por texto contenido). En la respuesta
+   real el modelo la apartó («es 700c, no la conté»), pero la regla debe
+   estar antes: una medida vale cuando no tiene un dígito al lado, sin botar
+   «2.1» frente a «2.10».
 
 **R-82 · «Diagnóstico de Google» de la ficha de producto falla siempre
 (2026-12-13).** Medido en los registros: el sábado 12-12, entre las 13:01 y
