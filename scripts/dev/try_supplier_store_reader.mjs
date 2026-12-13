@@ -9,9 +9,10 @@
 // buscador de la tienda y lee la pagina de resultados. No inicia sesion ni
 // envia nada: solo tiendas publicas.
 //
-// Pocas consultas: una tienda dejo de aceptar conexiones despues de una
-// docena de cargas en pocos minutos (2026-12-13). Una busqueda por vez, y
-// no se repite en fila contra el mismo sitio.
+// Pocas consultas: el 2026-12-13 una tienda empezo a rechazar las conexiones
+// minutos despues de una docena de cargas de prueba, y no se supo si fue por
+// eso o por una mantencion de la noche. Una busqueda por vez, y no se repite
+// en fila contra el mismo sitio.
 //
 // Necesita `node_modules/playwright-core` (npm ci) y Google Chrome instalado.
 import { readFileSync } from 'node:fs';

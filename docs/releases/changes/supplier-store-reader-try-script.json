@@ -13,7 +13,7 @@
   "evidence": [
     {
       "path": "scripts/dev/try_supplier_store_reader.mjs",
-      "sha256": "b80467d36649918104b9a770e506743e8e4f09062e2b372695d2e9736cb1ce63"
+      "sha256": "fb2d1f0f9bf62348cb7708abfc5a7ec24deea28f5155d628bdf94ef435e9be0d"
     }
   ]
 }

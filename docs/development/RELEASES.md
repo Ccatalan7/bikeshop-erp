@@ -690,6 +690,27 @@ registro y se vuelve a correr la preparación, que conserva la versión (un
 reintento del mismo commit no la sube otra vez). Costó una corrida de unos dos
 minutos.
 
+**No hace falta citarlo (2026-12-13).** La preparación escribe el registro
+de la versión (`version-<x>.json`), que cita `pubspec.yaml` con su huella ya
+subida: con eso el archivo queda cubierto. Un registro propio cita sus
+archivos de `lib/` y deja `pubspec.yaml` fuera, aunque el cambio le haya
+agregado un asset o una dependencia. Antes de preparar, `--check-index` dice
+entonces «Missing reviewed release changes for: pubspec.yaml» y no llega a
+medir los topes. Para medirlos se valida en un índice aparte con un registro
+de versión de prueba:
+
+```bash
+export GIT_INDEX_FILE=<scratchpad>/check_index
+git read-tree HEAD   # y `git add` de lo propio que falte commitear
+blob=$(git hash-object -w <registro de versión de prueba, con la huella actual de pubspec.yaml>)
+git update-index --add --cacheinfo 100644,"$blob",docs/releases/changes/version-<x>.json
+node scripts/releases/generate_release_notes.mjs --check-index --from-commit <base>
+unset GIT_INDEX_FILE
+```
+
+Así se validó la 1.0.102 («verified before commit: 4») sin tocar el índice
+de la carpeta.
+
 **El candidato juntado se mide entero antes de decir «lista» (2026-12-10).**
 La suite verde no mira los registros. La 1.0.94 se dio por lista con la suite
 pasada, y al medirla traía cinco fallas que habrían parado

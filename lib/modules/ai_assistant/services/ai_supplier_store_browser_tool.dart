@@ -242,9 +242,13 @@ AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
   return SupplierStoreBrowserClientTool(
     read: reader.read,
     registeredOrigin: (supplierId) async {
+      // El taller de la sesión. Sin él no se navega a ninguna parte.
+      final tenantId = profileService.profile?.tenantId;
+      if (tenantId == null || tenantId.isEmpty) return null;
       final rows = await supabase()
           .from('suppliers')
           .select('website')
+          .eq('tenant_id', tenantId)
           .eq('id', supplierId)
           .limit(1);
       return rows.isEmpty ? null : supplierStoreOrigin(rows.first['website']);

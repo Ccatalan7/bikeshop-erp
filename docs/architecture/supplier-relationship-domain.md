@@ -777,9 +777,12 @@ Reglas que salieron de tiendas reales:
   `unreadable` cuando era `no_matches`.
 - **La página sin ventana no pasa el desafío de Cloudflare** (Belda:
   `blocked`). Queda dicho así; no se intenta saltarlo.
-- **Una tienda deja de contestar si se la consulta en fila**: una rechazó las
-  conexiones después de una docena de cargas en pocos minutos de prueba. El
-  asistente no lo hace (reutiliza lo leído hace poco); quien prueba, sí.
+- **Una tienda puede dejar de contestar en medio de una prueba.** El
+  2026-12-13, hacia las 04:00 de Chile, esa tienda empezó a rechazar las
+  conexiones minutos después de una docena de cargas de prueba, desde este
+  equipo y desde otra red. No se supo si fue por las consultas o por una
+  mantención de la noche. Por si acaso, quien prueba consulta de a una; el
+  asistente ya reutiliza lo leído hace poco.
 
 Pruebas: las tres de arriba más `_shared/ai_agent/client_tools_test.ts`,
 `ai-agent-gateway/index_test.ts`,

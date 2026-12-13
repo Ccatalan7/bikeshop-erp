@@ -900,9 +900,11 @@ PrestaShop, Odoo, Magento, Wix—, no por proveedor. Una falla encontrada así
 se vuelve caso en `test/scripts/supplier_store_reader_rules_test.mjs` si la
 regla no mira la página. Tres trampas:
 
-- **Pocas consultas.** Una tienda rechazó las conexiones de este equipo
-  después de una docena de cargas en pocos minutos, y la prueba siguiente no
-  se pudo hacer. Una búsqueda por vez; no se repite en fila contra el mismo
+- **Pocas consultas.** El 2026-12-13 una tienda empezó a rechazar las
+  conexiones minutos después de una docena de cargas de prueba, desde este
+  equipo y desde otra red, y la prueba siguiente no se pudo hacer. No se supo
+  si fue por las consultas o por una mantención de la noche (eran las 04:00
+  en Chile). Una búsqueda por vez; no se repite en fila contra el mismo
   sitio.
 - **La herramienta que escribe archivos convierte `\u0300` en el carácter
   mismo**, también en este documento: esta línea hubo que escribirla con un

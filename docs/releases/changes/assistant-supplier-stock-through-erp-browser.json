@@ -19,7 +19,7 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
-      "sha256": "279fd9a19aa1be774be53a57810e8348c1d937bd9c95a384560616fa0b6b3e1c"
+      "sha256": "f716af17c65b74905789cae1b3a269dc3e671d30981899b34bf2797aad8d12ce"
     },
     {
       "path": "lib/modules/ai_assistant/models/ai_assistant_client_tool.dart",
