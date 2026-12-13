@@ -5,7 +5,7 @@
 
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +95,55 @@ export function callReportFunction(sql) {
   if (!first) return null;
   const value = Object.values(first)[0];
   return value ?? null;
+}
+
+/**
+ * Lee una función del reporte que no escribe (los pantallazos): el camino de
+ * sólo lectura de `query.sh`, sin la confirmación de escritura.
+ */
+export function readReportFunction(sql) {
+  const output = execFileSync(
+    resolve(REPO, "scripts/db/query.sh"),
+    ["production", "--format", "json", "--sql", sql],
+    {
+      cwd: REPO,
+      env: process.env,
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 32 * 1024 * 1024,
+    },
+  ).toString();
+  const start = output.indexOf("[");
+  if (start < 0) throw new Error(`query.sh no devolvió filas: ${output.slice(0, 300)}`);
+  const rows = JSON.parse(output.slice(start));
+  const first = rows[0];
+  if (!first) return null;
+  return Object.values(first)[0] ?? null;
+}
+
+/**
+ * Los pantallazos que la persona adjuntó en la conversación del reporte
+ * (20261213010000), guardados en `.tmp/reports/reporte-<N>/`. Devuelve las
+ * rutas, en el orden en que el asistente los numeró («Pantallazo 2»).
+ */
+export function saveReportImages({ tenantId }, report) {
+  const images = Array.isArray(report?.images) ? report.images : [];
+  if (images.length === 0) return [];
+  const folder = resolve(REPO, ".tmp/reports", `reporte-${Number(report.reportNo)}`);
+  mkdirSync(folder, { recursive: true });
+  const saved = [];
+  for (const image of images) {
+    const number = Number(image?.number);
+    if (!Number.isInteger(number) || number < 1 || number > 400) continue;
+    const value = readReportFunction(
+      `select private.problem_report_image_v1(${uuidLiteral(tenantId)}, ${uuidLiteral(report.id)}, ${number}) as image`,
+    );
+    if (!value || typeof value.data !== "string") continue;
+    const extension = value.mediaType === "image/png" ? "png" : "jpg";
+    const file = resolve(folder, `pantallazo-${number}.${extension}`);
+    writeFileSync(file, Buffer.from(value.data, "base64"));
+    saved.push(file);
+  }
+  return saved;
 }
 
 export function claimReport({ tenantId, worker }, leaseMinutes) {

@@ -12,6 +12,7 @@ import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/ai_agent_gateway_contracts.dart';
+import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
 import 'ai_agent_gateway_client.dart';
@@ -20,6 +21,7 @@ import 'ai_assistant_turn_engine.dart';
 class GatewayAIAssistantTurnEngine
     implements
         AIAssistantTurnEngine,
+        AIAssistantImageTurnEngine,
         AIAssistantApprovalTurnEngine,
         AIAssistantModelCatalog,
         AIAssistantTurnProgressSource {
@@ -72,6 +74,49 @@ class GatewayAIAssistantTurnEngine
     required AIAssistantTurnAuthority authority,
     AIAssistantReportContext? reportContext,
     AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  }) =>
+      _send(
+        message,
+        images: const <AIAssistantImageAttachment>[],
+        authority: authority,
+        jobs: jobs,
+        jobsAreCurrentView: jobsAreCurrentView,
+        visibleJobsSourceUnavailable: visibleJobsSourceUnavailable,
+        reportContext: reportContext,
+        modelChoice: modelChoice,
+      );
+
+  @override
+  Future<AIAssistantResponse> sendMessageWithImages(
+    String message, {
+    required List<AIAssistantImageAttachment> images,
+    required AIAssistantTurnAuthority authority,
+    List<MechanicJob>? jobs,
+    bool jobsAreCurrentView = false,
+    bool visibleJobsSourceUnavailable = false,
+    AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  }) =>
+      _send(
+        message,
+        images: images,
+        authority: authority,
+        jobs: jobs,
+        jobsAreCurrentView: jobsAreCurrentView,
+        visibleJobsSourceUnavailable: visibleJobsSourceUnavailable,
+        reportContext: reportContext,
+        modelChoice: modelChoice,
+      );
+
+  Future<AIAssistantResponse> _send(
+    String message, {
+    required List<AIAssistantImageAttachment> images,
+    required AIAssistantTurnAuthority authority,
+    required List<MechanicJob>? jobs,
+    required bool jobsAreCurrentView,
+    required bool visibleJobsSourceUnavailable,
+    required AIAssistantReportContext? reportContext,
+    required AIAssistantModelChoice modelChoice,
   }) async {
     if (_inFlightAbort != null) {
       throw const AIAgentGatewayException(code: 'turn_in_progress');
@@ -99,9 +144,6 @@ class GatewayAIAssistantTurnEngine
             jobsAreCurrentView: jobsAreCurrentView,
             visibleJobsSourceUnavailable: visibleJobsSourceUnavailable,
           );
-    final generation = _generation;
-    final abort = Completer<void>();
-    _inFlightAbort = abort;
     final requestThreadId = _threadId;
     // El modelo es parte de la pregunta: reintentar con otro modelo es otra
     // pregunta y lleva otro id, no la repetición de la anterior.
@@ -110,6 +152,9 @@ class GatewayAIAssistantTurnEngine
       'message': message.trim(),
       'viewContext': viewContext.toJson(),
       'modelRole': modelChoice.name,
+      // Otras imágenes con el mismo texto son otra pregunta.
+      if (images.isNotEmpty)
+        'images': images.map((image) => image.sha256).toList(),
     });
     final String clientRequestId;
     if (_replaySignature == replaySignature && _replayRequestId != null) {
@@ -125,7 +170,14 @@ class GatewayAIAssistantTurnEngine
       message: message,
       viewContext: viewContext,
       modelChoice: modelChoice,
+      images: images,
     );
+    // El turno se marca en curso recién con el pedido armado: un pedido
+    // inválido (más imágenes de las que caben) no deja al motor creyendo que
+    // hay una pregunta en vuelo.
+    final generation = _generation;
+    final abort = Completer<void>();
+    _inFlightAbort = abort;
     try {
       final response = await _client.complete(
         request,

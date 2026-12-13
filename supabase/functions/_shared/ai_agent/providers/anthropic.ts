@@ -320,7 +320,19 @@ function anthropicMessages(
       continue;
     }
 
-    const content: JsonObject[] = message.text ? [{ type: "text", text: message.text }] : [];
+    // Cada pantallazo va precedido de su número («Pantallazo 2»): así el
+    // modelo los nombra igual que la persona y que el reporte.
+    const content: JsonObject[] = [];
+    if (message.role === "user") {
+      for (const image of message.images ?? []) {
+        content.push({ type: "text", text: image.label });
+        content.push({
+          type: "image",
+          source: { type: "base64", media_type: image.mediaType, data: image.data },
+        });
+      }
+    }
+    if (message.text) content.push({ type: "text", text: message.text });
     output.push({
       role: message.role === "assistant" ? "assistant" : "user",
       content,
@@ -331,11 +343,29 @@ function anthropicMessages(
   if (continuationIndex !== continuationGroups.length) {
     throw invalidProviderResponse();
   }
+  markLastImageForCache(output);
   if (output.at(-1)?.role === "assistant") {
     // Current server-owned routes do not support assistant prefills.
     throw invalidProviderResponse();
   }
   return output;
+}
+
+/// Los pantallazos se reenvían en cada turno de la conversación: el último
+/// lleva la marca de caché, así el turno siguiente lee del caché todo lo que
+/// va hasta ahí en vez de volver a pagarlo entero.
+function markLastImageForCache(messages: JsonObject[]): void {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const content = messages[index].content;
+    if (messages[index].role !== "user" || !Array.isArray(content)) continue;
+    for (let block = content.length - 1; block >= 0; block--) {
+      const item = content[block] as JsonObject;
+      if (item?.type === "image") {
+        content[block] = { ...item, cache_control: { type: "ephemeral" } };
+        return;
+      }
+    }
+  }
 }
 
 function normalizeAnthropicResponse(

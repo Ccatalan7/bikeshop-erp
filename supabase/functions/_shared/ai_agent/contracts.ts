@@ -34,10 +34,39 @@ export interface AgentToolCall {
   arguments: JsonObject;
 }
 
+export const agentImageMediaTypes = ["image/png", "image/jpeg"] as const;
+
+export type AgentImageMediaType = (typeof agentImageMediaTypes)[number];
+
+/// Un pantallazo que la app adjuntó al turno (20261213010000). La app lo
+/// reduce antes de enviarlo; el servidor revisa el tipo por sus primeros
+/// bytes, lee el tamaño de su cabecera y calcula su sha256.
+export interface AgentImageInput {
+  mediaType: AgentImageMediaType;
+  /// base64 sin saltos de línea.
+  data: string;
+  width: number;
+  height: number;
+  sha256: string;
+}
+
+/// Lo que el modelo ve de un pantallazo: su número en la conversación
+/// («Pantallazo 2», el mismo que lee la sesión del reporte) y sus bytes.
+export interface AgentImage {
+  label: string;
+  mediaType: AgentImageMediaType;
+  data: string;
+}
+
 export type AgentMessage =
   | {
-    role: "system" | "user";
+    role: "system";
     text: string;
+  }
+  | {
+    role: "user";
+    text: string;
+    images?: readonly AgentImage[];
   }
   | {
     role: "assistant";
@@ -125,6 +154,9 @@ export interface AgentGatewayRequest {
   modelRole: LogicalModelRole;
   message: string;
   viewContext: AgentViewContext;
+  /// Hasta cuatro pantallazos del turno. Sólo los manda una app que lo dice
+  /// con la cabecera `x-vinabike-ai-screenshots`.
+  images?: readonly AgentImageInput[];
 }
 
 export type AgentViewContext =

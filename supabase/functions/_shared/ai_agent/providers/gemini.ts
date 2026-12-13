@@ -208,6 +208,12 @@ function geminiContent(
   }
 
   const parts: JsonValue[] = [];
+  if (message.role === "user") {
+    for (const image of message.images ?? []) {
+      parts.push({ text: image.label });
+      parts.push({ inlineData: { mimeType: image.mediaType, data: image.data } });
+    }
+  }
   if (message.text) parts.push({ text: message.text });
   if (message.role === "assistant") {
     const calls = message.toolCalls ?? [];

@@ -7,6 +7,9 @@
 //   node scripts/reports/report.mjs progress cause_found "El diagnóstico se guarda sin pedir la fecha"
 //   node scripts/reports/report.mjs finish resolved "Listo: ..." 1.0.75
 //
+// claim y show guardan los pantallazos del reporte en
+// .tmp/reports/reporte-<N>/ y dicen las rutas (20261213010000).
+//
 // progress: cause_found | fix_tested | published | note   (≤ 300 caracteres)
 // finish:   resolved | answered | needs_owner | failed     (respuesta ≤ 2000)
 //
@@ -37,6 +40,7 @@ import {
   openWhatsAppReport,
   progressReport,
   reportConfig,
+  saveReportImages,
 } from "./lib.mjs";
 
 const [command, ...args] = process.argv.slice(2);
@@ -48,6 +52,24 @@ const whatsappSessionFile = /^[0-9a-f-]{36}$/i.test(whatsappSession)
 function fail(message) {
   console.error(message);
   process.exit(64);
+}
+
+/**
+ * Guarda los pantallazos del reporte y dice dónde quedaron: la sesión los
+ * abre con Read antes de diagnosticar, como abre el código (20261213010000).
+ */
+function announceImages(config, report) {
+  if (!Array.isArray(report?.images) || report.images.length === 0) return;
+  let files;
+  try {
+    files = saveReportImages(config, report);
+  } catch (error) {
+    console.log(`Pantallazos: el reporte trae ${report.images.length} y no se pudieron bajar (${String(error?.message ?? error).slice(0, 200)}).`);
+    return;
+  }
+  const relative = files.map((file) => file.replace(`${REPO}/`, ""));
+  console.log(`Pantallazos (${relative.length}): ${relative.join(", ")}`);
+  console.log("Ábrelos con Read antes de diagnosticar: cada uno es el «Pantallazo N» de la conversación.");
 }
 
 function sessionReportId() {
@@ -81,6 +103,7 @@ try {
     }));
     console.log(`Tomaste el reporte N°${report.reportNo} (intento ${report.attempts} de 3), a nombre de ${config.worker}. Lo que sigue es el reporte entero (lo mismo que show):`);
     console.log(JSON.stringify(report, null, 2));
+    announceImages(config, report);
     process.exit(0);
   }
 
@@ -105,7 +128,9 @@ try {
       : "No hay reporte en esta sesión: la del vigilante trae VINABIKE_REPORT_ID; una en la nube parte con report.mjs claim.");
   }
   if (command === "show") {
-    console.log(JSON.stringify(getReport(config, reportId), null, 2));
+    const report = getReport(config, reportId);
+    console.log(JSON.stringify(report, null, 2));
+    announceImages(config, report);
   } else if (command === "progress") {
     const [kind, text] = args;
     if (!["cause_found", "fix_tested", "published", "note"].includes(kind) || !text) {

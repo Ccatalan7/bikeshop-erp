@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "assistant-screenshots",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Asistente: pegar o adjuntar pantallazos",
+  "summary": "En el Asistente IA se pueden pegar, arrastrar o elegir hasta cuatro pantallazos por mensaje. El asistente los mira junto con los datos y termina diciendo qué revisó.",
+  "items": [
+    "Cmd+V o Ctrl+V pega la imagen copiada; también se puede soltar un archivo sobre el panel o elegirlo con el clip. En el teléfono, el clip abre Galería y Cámara.",
+    "Cuando mira pantallazos o datos, la respuesta termina en «Revisado», con cada pantallazo y lo que encontró en la base.",
+    "En un reporte de problema, si el asistente duda de que haya falla, «Reportar igual» lo envía de todos modos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_attachments.dart",
+      "sha256": "84fb8fed599b5647da6d33046c83f4da27f2383aa77cad4e4b83bf0687698c00"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "07593ac51afcbc843f7bb785cf141d88b90b61d5889613bec43f6762e0962d58"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_image_attachment.dart",
+      "sha256": "e4ac3be2f0ce1c0dbec9b7b489952b2feb1b89b5ae56cb8673be8a4501a0aa86"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "f752a3ab60d8bd0c7d836791c6be4b753ae0fe90a0f588c6699512fab9b7fe43"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_session_state.dart",
+      "sha256": "3e4e38d82a02540c278862cd54fe2d1d1fc123c58eaf78ab2cfa533800c6d93a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "eec84fbcde4be844dc7e481eb46242faec3b2d749b2b11c03ac67493086d63c2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "06f3645247c31a3d669bcbcd0d4ff3477be8f0f142ee21102dfabee1c313d99f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_turn_engine.dart",
+      "sha256": "32b575a1f9d6e3a1980fdf3274dfc1e27203923e5d0ac8fd94daf4335c765871"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "56df5ea34a4bf87c23c4de9fc115d2c1103211df169e7483c70b6b04523abf21"
+    },
+    {
+      "path": "pubspec.yaml",
+      "sha256": "8ebd7eddcfe8e67269bc4e7e4a26271629b34be253950f965cb42d9d94b429cf"
+    }
+  ]
+}

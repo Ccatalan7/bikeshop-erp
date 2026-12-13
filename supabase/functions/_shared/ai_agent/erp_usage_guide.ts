@@ -18,6 +18,11 @@
 /// en la misma tarea.
 export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "si lo que te cuentan es esto, no es una falla: explícalo con el camino exacto):\n" +
+  "- Pantallazos en el asistente: hasta cuatro por mensaje, desde la versión 1.0.101. " +
+  "En el computador se pegan con ⌘V (Ctrl+V en Windows), se arrastran al panel o se " +
+  "eligen con el clip; en el teléfono, el clip abre «Galería» y «Cámara». Van con el " +
+  "reporte: la sesión que lo atiende los abre. Con una app más vieja no aparece el clip: " +
+  "se arregla actualizándola.\n" +
   "- Juegos (sets): un juego no guarda stock propio. Muestra los juegos completos que " +
   "alcanzan sus piezas, y el stock se ajusta en cada pieza: su ficha, ícono azul de " +
   "«Stock actual». Un producto que ya existe se vuelve juego desde su ficha, sección " +

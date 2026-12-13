@@ -65,11 +65,11 @@ class SupabaseAIAgentGatewayTransport
     Future<String?> Function()? accessTokenProvider,
     http.Client Function()? httpClientFactory,
     Duration timeout = const Duration(seconds: 95),
-  }) : _endpoint = _gatewayEndpoint(supabaseUrl),
-       _publishableKey = _requiredSecret(publishableKey),
-       _accessTokenProvider = accessTokenProvider ?? _currentAccessToken,
-       _httpClientFactory = httpClientFactory ?? http.Client.new,
-       _timeout = timeout;
+  })  : _endpoint = _gatewayEndpoint(supabaseUrl),
+        _publishableKey = _requiredSecret(publishableKey),
+        _accessTokenProvider = accessTokenProvider ?? _currentAccessToken,
+        _httpClientFactory = httpClientFactory ?? http.Client.new,
+        _timeout = timeout;
 
   final Uri _endpoint;
   final String _publishableKey;
@@ -81,14 +81,16 @@ class SupabaseAIAgentGatewayTransport
   Future<Object?> send(
     Map<String, Object?> body, {
     required Future<void> abortTrigger,
-  }) => _post(body, abortTrigger: abortTrigger);
+  }) =>
+      _post(body, abortTrigger: abortTrigger);
 
   @override
   Future<Object?> sendStreaming(
     Map<String, Object?> body, {
     required Future<void> abortTrigger,
     required void Function(AIAssistantTurnProgress progress) onProgress,
-  }) => _post(body, abortTrigger: abortTrigger, onProgress: onProgress);
+  }) =>
+      _post(body, abortTrigger: abortTrigger, onProgress: onProgress);
 
   Future<Object?> _post(
     Map<String, Object?> body, {
@@ -105,29 +107,32 @@ class SupabaseAIAgentGatewayTransport
 
     final timeoutCompleter = Completer<void>();
     final timeoutTimer = Timer(_timeout, timeoutCompleter.complete);
-    final request =
-        http.AbortableRequest(
-            'POST',
-            _endpoint,
-            abortTrigger: Future.any<void>(<Future<void>>[
-              abortTrigger,
-              timeoutCompleter.future,
-            ]),
-          )
-          ..headers.addAll(<String, String>{
-            'Authorization': 'Bearer $token',
-            'apikey': _publishableKey,
-            'Content-Type': 'application/json',
-            'Accept': onProgress == null
-                ? 'application/json'
-                : 'text/event-stream, application/json',
-            // Capability negotiation keeps older strict card decoders compatible
-            // while desktop, mobile and web clients roll forward independently.
-            'x-vinabike-ai-result-lists': '1',
-            'x-vinabike-ai-structured-clarifications': '1',
-            if (onProgress != null) 'x-vinabike-ai-stream': '1',
-          })
-          ..body = jsonEncode(body);
+    final request = http.AbortableRequest(
+      'POST',
+      _endpoint,
+      abortTrigger: Future.any<void>(<Future<void>>[
+        abortTrigger,
+        timeoutCompleter.future,
+      ]),
+    )
+      ..headers.addAll(<String, String>{
+        'Authorization': 'Bearer $token',
+        'apikey': _publishableKey,
+        'Content-Type': 'application/json',
+        'Accept': onProgress == null
+            ? 'application/json'
+            : 'text/event-stream, application/json',
+        // Capability negotiation keeps older strict card decoders compatible
+        // while desktop, mobile and web clients roll forward independently.
+        'x-vinabike-ai-result-lists': '1',
+        'x-vinabike-ai-structured-clarifications': '1',
+        // Adjunta pantallazos y dibuja el bloque «Revisado»
+        // (20261213010000): el servidor sube el tope del cuerpo y le pide
+        // al modelo ese cierre.
+        'x-vinabike-ai-screenshots': '1',
+        if (onProgress != null) 'x-vinabike-ai-stream': '1',
+      })
+      ..body = jsonEncode(body);
 
     final client = _httpClientFactory();
     try {
@@ -151,8 +156,7 @@ class SupabaseAIAgentGatewayTransport
           // terminal commit could not be confirmed. Replaying with the same
           // client identifier is the sole safe reconciliation path. Approval
           // actions have their own stable clientActionId.
-          outcomeUnknown:
-              code == 'run_finalization_pending' ||
+          outcomeUnknown: code == 'run_finalization_pending' ||
               code == 'approval_unavailable',
         );
       }
@@ -188,7 +192,7 @@ class SupabaseAIAgentGatewayTransport
 
 class AIAgentGatewayClient {
   AIAgentGatewayClient({AIAgentGatewayTransport? transport})
-    : _transport = transport ?? SupabaseAIAgentGatewayTransport();
+      : _transport = transport ?? SupabaseAIAgentGatewayTransport();
 
   final AIAgentGatewayTransport _transport;
 
@@ -198,8 +202,8 @@ class AIAgentGatewayClient {
     void Function(AIAssistantTurnProgress progress)? onProgress,
   }) async {
     final transport = _transport;
-    final raw =
-        onProgress != null && transport is AIAgentGatewayStreamingTransport
+    final raw = onProgress != null &&
+            transport is AIAgentGatewayStreamingTransport
         ? await transport.sendStreaming(
             request.toJson(),
             abortTrigger: abortTrigger,
@@ -239,8 +243,8 @@ class AIAgentGatewayClient {
 
 bool _isEventStream(http.StreamedResponse response) =>
     (response.headers['content-type'] ?? '').toLowerCase().startsWith(
-      'text/event-stream',
-    );
+          'text/event-stream',
+        );
 
 /// Lee la respuesta por partes: avisa cada `status`, `text` y `reset`, y
 /// devuelve el cuerpo de `result`, el mismo de la forma entera. Un `error`
@@ -321,15 +325,13 @@ Object? _dispatchStreamEvent(
       return decoded;
     case 'error':
       final status = decoded is Map ? decoded['status'] : null;
-      final statusCode = status is int && status >= 400 && status < 600
-          ? status
-          : 502;
+      final statusCode =
+          status is int && status >= 400 && status < 600 ? status : 502;
       final code = _safeErrorCode(decoded) ?? _codeForStatus(statusCode);
       throw AIAgentGatewayException(
         code: code,
         statusCode: statusCode,
-        outcomeUnknown:
-            code == 'run_finalization_pending' ||
+        outcomeUnknown: code == 'run_finalization_pending' ||
             code == 'approval_unavailable',
       );
     case 'status':
@@ -404,12 +406,12 @@ String? _safeErrorCode(Object? value) {
 }
 
 String _codeForStatus(int status) => switch (status) {
-  401 => 'invalid_session',
-  403 => 'forbidden',
-  408 || 504 => 'request_timeout',
-  429 => 'rate_limited',
-  _ => 'gateway_unavailable',
-};
+      401 => 'invalid_session',
+      403 => 'forbidden',
+      408 || 504 => 'request_timeout',
+      429 => 'rate_limited',
+      _ => 'gateway_unavailable',
+    };
 
 Uri _gatewayEndpoint(String rawBaseUrl) {
   final base = Uri.tryParse(rawBaseUrl.trim());

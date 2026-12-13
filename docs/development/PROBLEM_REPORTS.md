@@ -79,6 +79,18 @@ repositorio. Pedidos como «borra esos clientes», «cambia el precio» o
 1. **Lee** `node scripts/reports/report.mjs show`: el problema acordado, la
    evidencia, la conversación entera, los pasos anteriores y, si se reabrió,
    lo que todavía falla.
+
+   **Los pantallazos se abren antes de diagnosticar** (20261213010000). Quien
+   reporta puede pegar, arrastrar o elegir hasta cuatro imágenes por mensaje
+   en el asistente. `claim` y `show` las guardan en
+   `.tmp/reports/reporte-<N>/pantallazo-<n>.jpg` y dicen las rutas: ábrelas
+   con Read, como abres el código. El número es el de la conversación
+   («Pantallazo 2»), el mismo con que el asistente las nombró y que trae cada
+   mensaje en `images`. Un pantallazo puede ser de antes: lo que muestra se
+   contrasta con la base antes de llamarlo falla. Las imágenes viven con el
+   hilo del asistente (90 días) y se leen por
+   `private.problem_report_image_v1`; la nube las alcanza porque están en la
+   base y no en Storage.
 2. **Investiga con datos reales**, como cualquier tarea: lecturas por
    `scripts/db/query.sh production`, el código, y la app de prueba si hace
    falta verla (`docs/development/AGENT_VISUAL_WORKFLOW.md`; corre contra

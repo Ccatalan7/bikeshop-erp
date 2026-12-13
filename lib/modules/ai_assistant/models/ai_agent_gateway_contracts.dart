@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
 import 'ai_assistant_destination.dart';
+import 'ai_assistant_image_attachment.dart';
 import 'ai_assistant_turn_contracts.dart';
 import 'ai_assistant_usage.dart';
 
@@ -198,10 +199,17 @@ class AIAgentGatewayRequest {
     required String message,
     required AIAgentGatewayViewContext viewContext,
     AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+    List<AIAssistantImageAttachment> images =
+        const <AIAssistantImageAttachment>[],
   }) {
     final normalizedMessage = message.trim();
     if (normalizedMessage.isEmpty ||
-        utf8.encode(normalizedMessage).length > aiAgentGatewayMaxMessageBytes) {
+        utf8.encode(normalizedMessage).length > aiAgentGatewayMaxMessageBytes ||
+        images.length > AIAssistantImageAttachment.maxPerMessage ||
+        images.any((image) =>
+            image.bytes.length > AIAssistantImageAttachment.maxBytes ||
+            (image.mediaType != 'image/jpeg' &&
+                image.mediaType != 'image/png'))) {
       throw const AIAgentGatewayContractException();
     }
     return AIAgentGatewayRequest._(
@@ -210,6 +218,7 @@ class AIAgentGatewayRequest {
       message: normalizedMessage,
       viewContext: viewContext,
       modelChoice: modelChoice,
+      images: List<AIAssistantImageAttachment>.unmodifiable(images),
     );
   }
 
@@ -219,6 +228,7 @@ class AIAgentGatewayRequest {
     required this.message,
     required this.viewContext,
     required this.modelChoice,
+    required this.images,
   });
 
   final String clientRequestId;
@@ -226,6 +236,10 @@ class AIAgentGatewayRequest {
   final String message;
   final AIAgentGatewayViewContext viewContext;
   final AIAssistantModelChoice modelChoice;
+
+  /// Los pantallazos del turno (20261213010000). Sin ellos, la clave no va y
+  /// el pedido es el de siempre.
+  final List<AIAssistantImageAttachment> images;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'version': aiAgentGatewayContractVersion,
@@ -237,6 +251,8 @@ class AIAgentGatewayRequest {
         'modelRole': modelChoice.name,
         'message': message,
         'viewContext': viewContext.toJson(),
+        if (images.isNotEmpty)
+          'images': images.map((image) => image.toWireJson()).toList(),
       };
 }
 

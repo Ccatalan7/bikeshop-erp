@@ -2315,6 +2315,24 @@ están en `docs/development/PROBLEM_REPORTS.md`.
 | Reportes | Menú › Reportes (`/reportes`); el enlace «Reportes» del panel del asistente; el aviso del teléfono y la campana (`/reportes/<id>`) | `ProblemReportsPage` (`lib/modules/problem_reports/pages/problem_reports_page.dart`) con `ProblemReportsController`; la ruta lo envuelve en `MainLayout` | Escritorio (≥ 900 px): lista de 380 px y el reporte al lado. Teléfono: la lista abre `/reportes/<id>` con `push` y el reporte vuelve con `ReturnNavigation.close(fallbackRoute: '/reportes')`. El reporte muestra el problema con su evidencia, la respuesta de Claude («Nota» en los traídos del formulario «Debug»), «¿Quedó bien?» sólo a quien reportó y sólo si quedó arreglado o respondido, «Enviar a Claude» sólo a quien administra y sólo en un reporte cerrado, y «Cómo va» con cada paso. `/debug`, la ruta del formulario que reemplaza, redirige aquí. Guardas: `test/unit/problem_report_model_test.dart`, `test/unit/navigation_return_contract_test.dart`; base `supabase/tests/problem_reports_requeue.sql` |
 
 
+### Pantallazos en el asistente (2026-12-12, 20261213010000)
+
+Lienzo aprobado por el dueño el 2026-12-12. Las imágenes viven en la base
+(`assistant_message_images`, por taller y con el hilo) y no en Storage: la
+sesión de la nube que atiende los reportes sólo llega a la base.
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| Adjuntar pantallazos | La caja del mensaje del Asistente IA en el rail, el panel suelto y el teléfono: ⌘V / Ctrl+V en el campo, soltar archivos sobre el panel (escritorio), el clip (selector de archivos en el computador; «Galería» y «Cámara» dentro de la caja en el teléfono) y la imagen que pega el teclado del teléfono | `AIAssistantComposer`, `AIAssistantImageThumb`, `AIAssistantDropOverlay` y el visor en `ai_assistant_attachments.dart`, montados por `AIChatPanel` (`ai_chat_bubble.dart`); `AIAssistantImageAttachment` reduce; `AIAssistantSessionService.send(images:)`; el motor del gateway como `AIAssistantImageTurnEngine` | Hasta 4 por mensaje, PNG o JPG (y WebP/GIF del teclado), reducidos en el equipo a JPEG de 1568 px y 1 MiB como máximo antes de salir. Sólo con un gateway que los acepta (`canAttachImages`, cabecera `x-vinabike-ai-screenshots: 1`): con otro motor no hay clip ni se toma la imagen pegada, y ⌘V sin imagen pega el texto como siempre. Cada imagen lleva su número «Pantallazo N» en el orden del hilo, el mismo en el modelo, el reporte y la app; las 8 más recientes del hilo vuelven al modelo en cada turno. Un mensaje puede ir sólo con pantallazos. La miniatura se abre entera; quitar mide 48 en pantallas táctiles. |
+| «Revisado» | El bloque bajo una respuesta que miró pantallazos, la base o la guía del ERP | `AIAssistantCheckedReply.parse` y `AIAssistantCheckedBlock` en `ai_assistant_attachments.dart`; `SCREENSHOTS_INSTRUCTION` en `supabase/functions/_shared/ai_agent/runtime.ts` | El modelo cierra con «Revisado» y hasta 4 líneas `- Pantallazo N · …`, `- Base, ahora · …`, `- Guía del ERP · …`; la app las dibuja con la miniatura o el ícono y no repite el texto, y una app vieja lo ve como texto. En modo reporte, cuando la respuesta duda de que haya falla, «Reportar igual» manda «Repórtalo igual.» como mensaje de quien reporta. |
+| Pantallazos del reporte | `node scripts/reports/report.mjs claim` / `show` y la sesión de la nube que atiende el reporte | `private.problem_report_get_v1` (lista `images` y el número de cada mensaje), `private.problem_report_image_v1`; `saveReportImages` en `scripts/reports/lib.mjs` | Se guardan en `.tmp/reports/reporte-<N>/` (fuera de git) y el comando dice las rutas; `docs/development/PROBLEM_REPORTS.md` dice cuándo abrirlos. |
+
+Guardas: `test/unit/ai_assistant_screenshots_test.dart`,
+`test/widget/ai_assistant_screenshots_widget_test.dart`,
+`supabase/functions/_shared/ai_agent/screenshots_test.ts`,
+`supabase/functions/ai-agent-gateway/screenshots_test.ts` y
+`supabase/tests/assistant_screenshots.sql`.
+
 ## Home-Screen Widget Surfaces
 
 | Surface | User entry point | Canonical implementation | Required shared behavior |

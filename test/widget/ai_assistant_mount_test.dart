@@ -83,14 +83,15 @@ void main() {
     );
     expect(field.enabled, isFalse);
 
-    final send = tester.widget<IconButton>(
-      find.byKey(const ValueKey<String>('ai-assistant-send-message')),
-    );
-    expect(send.onPressed, isNull);
-
-    final mic = tester.widget<IconButton>(
-      find.byKey(const ValueKey<String>('ai-assistant-voice-input')),
-    );
-    expect(mic.onPressed, isNull);
+    // Enviar y dictar son botones propios de la caja del mensaje (lienzo de
+    // pantallazos, 2026-12-12): cerrados, su toque no hace nada.
+    InkWell tapTarget(String key) => tester.widget<InkWell>(
+          find.descendant(
+            of: find.byKey(ValueKey<String>(key)),
+            matching: find.byType(InkWell),
+          ),
+        );
+    expect(tapTarget('ai-assistant-send-message').onTap, isNull);
+    expect(tapTarget('ai-assistant-voice-input').onTap, isNull);
   });
 }

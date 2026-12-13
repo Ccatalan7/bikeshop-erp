@@ -3,6 +3,7 @@ import type {
   AgentAuthority,
   AgentGatewayRequest,
   AgentGatewayResponse,
+  AgentImage,
   AgentMessage,
   AgentProviderRequest,
   AgentProviderTurn,
@@ -26,6 +27,7 @@ import {
   type AgentRunStore,
   RunBeginError,
   type RunTerminalStatus,
+  type StoredThreadImage,
 } from "./run_store.ts";
 import type {
   AgentToolEntityReference,
@@ -202,7 +204,7 @@ export async function executeAgentRun(
   signal: AbortSignal,
 ): Promise<AgentGatewayResponse> {
   const hasher = await AgentRuntimeHasher.create(options.auditHmacKey);
-  const requestHash = await hasher.hashJson(request as unknown as JsonObject);
+  const requestHash = await hasher.hashJson(requestForHash(request));
   const events = safeRunEvents(options.events);
   let lease: AgentRunLease | null = null;
   let finalized = false;
@@ -241,6 +243,23 @@ export async function executeAgentRun(
       );
     }
 
+    // Los pantallazos se cuelgan del mensaje recién abierto y el modelo lee
+    // los más recientes del hilo (20261213010000). Sin imágenes en el turno
+    // ni en el historial, no hay ningún viaje más.
+    const turnImages = request.images ?? [];
+    if (turnImages.length > 0) {
+      if (!options.runStore.attachImages) {
+        throw new AgentRuntimeError(502, "run_store_invalid", "Assistant images are unavailable");
+      }
+      await options.runStore.attachImages({ lease, images: turnImages }, signal);
+    }
+    const threadImages: readonly StoredThreadImage[] =
+      (turnImages.length > 0 || lease.canonicalMessages.some((message) => (message.imageCount ?? 0) > 0)) &&
+        options.runStore.threadImages
+        ? await options.runStore.threadImages(lease, signal)
+        : [];
+    const hasImages = turnImages.length > 0 || threadImages.length > 0;
+
     const viewContext = await resolveViewContext(
       request,
       authority,
@@ -267,7 +286,7 @@ export async function executeAgentRun(
       ...(reportContext ? [reportContextMessage(reportContext)] : []),
       ...contextDataMessages(lease.canonicalSummary, viewContext),
       ...renderedClarificationRounds(
-        boundedVisibleHistory(lease),
+        boundedVisibleHistory(lease, threadImages, turnImages.length),
         purchasingDraftMode,
       ),
     ];
@@ -289,7 +308,8 @@ export async function executeAgentRun(
     const systemInstruction = buildSystemInstruction(
       options.systemInstruction,
       purchasingDraftMode,
-    ) + (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "");
+    ) + (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
+      (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "");
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
     let toolRounds = 0;
@@ -2204,15 +2224,37 @@ async function resolveViewContext(
   }
 }
 
-function boundedVisibleHistory(lease: AgentRunLease): AgentMessage[] {
+function boundedVisibleHistory(
+  lease: AgentRunLease,
+  threadImages: readonly StoredThreadImage[] = [],
+  turnImageCount = 0,
+): AgentMessage[] {
   const output: AgentMessage[] = [];
+  const imagesByMessage = numberedHistoryImages(lease, threadImages, turnImageCount);
   let bytes = 0;
   for (let index = lease.canonicalMessages.length - 1; index >= 0; index--) {
     const message = lease.canonicalMessages[index];
     const visibleText = visibleCanonicalMessageText(message);
     const next = new TextEncoder().encode(visibleText).byteLength;
     if (bytes + next > MAX_VISIBLE_HISTORY_BYTES) break;
-    output.unshift({ role: message.role, text: visibleText });
+    const numbered = message.role === "user" ? imagesByMessage.get(index) : undefined;
+    if (numbered && numbered.labels.length > 0) {
+      // Un pantallazo que ya no viaja (pasó de los ocho más recientes) se
+      // nombra igual, para que «el pantallazo 1» siga significando lo mismo.
+      const missing = numbered.labels.filter((label) =>
+        !numbered.images.some((image) => image.label === label)
+      );
+      const text = missing.length > 0
+        ? `${visibleText}\n\n(${missing.join(", ")}: ya no se adjunta${missing.length > 1 ? "n" : ""})`
+        : visibleText;
+      output.unshift({
+        role: "user",
+        text,
+        ...(numbered.images.length > 0 ? { images: numbered.images } : {}),
+      });
+    } else {
+      output.unshift({ role: message.role, text: visibleText });
+    }
     bytes += next;
   }
   // A last-N SQL window can begin with the assistant half of an older turn.
@@ -2230,6 +2272,55 @@ function boundedVisibleHistory(lease: AgentRunLease): AgentMessage[] {
     );
   }
   return output;
+}
+
+/// El número de cada pantallazo en la conversación («Pantallazo 3») y, si está
+/// entre los ocho más recientes, sus bytes. Se cuenta en el orden del hilo,
+/// igual que el reporte (`private.problem_report_get_v1`) y que la app. El
+/// mensaje que abrió la corrida es el último y todavía dice 0 imágenes: las
+/// suyas son las del turno.
+function numberedHistoryImages(
+  lease: AgentRunLease,
+  threadImages: readonly StoredThreadImage[],
+  turnImageCount: number,
+): Map<number, { labels: string[]; images: AgentImage[] }> {
+  const result = new Map<number, { labels: string[]; images: AgentImage[] }>();
+  const lastIndex = lease.canonicalMessages.length - 1;
+  let number = 0;
+  lease.canonicalMessages.forEach((message, index) => {
+    if (message.role !== "user") return;
+    const count = index === lastIndex ? turnImageCount : message.imageCount ?? 0;
+    if (count <= 0) return;
+    const labels: string[] = [];
+    const images: AgentImage[] = [];
+    for (let ordinal = 1; ordinal <= count; ordinal++) {
+      number++;
+      const label = `Pantallazo ${number}`;
+      labels.push(label);
+      const stored = message.messageId
+        ? threadImages.find((image) =>
+          image.messageId === message.messageId && image.ordinal === ordinal
+        )
+        : undefined;
+      if (stored) images.push({ label, mediaType: stored.mediaType, data: stored.data });
+    }
+    result.set(index, { labels, images });
+  });
+  return result;
+}
+
+/// El hash del turno no lleva los bytes de las imágenes, sólo su tipo y su
+/// sha256: un reintento con las mismas imágenes es el mismo pedido. Un turno
+/// sin imágenes se hashea igual que siempre.
+function requestForHash(request: AgentGatewayRequest): JsonObject {
+  if (!request.images) return request as unknown as JsonObject;
+  return {
+    ...(request as unknown as JsonObject),
+    images: request.images.map((image) => ({
+      mediaType: image.mediaType,
+      sha256: image.sha256,
+    })),
+  };
 }
 
 /**
@@ -3221,6 +3312,16 @@ const REPORT_MODE_INSTRUCTION =
   "5) En este modo sólo lees y preparas el reporte: no prepares tareas, diagnósticos, líneas ni contactos, y nunca digas que algo quedó arreglado. Si es una duda de uso que puedes contestar con certeza, contéstala y pregunta si con eso basta; si igual quieren reportarlo, prepáralo. " +
   "6) En el reporte no copies teléfonos, correos ni RUT de clientes: usa el número del documento o el nombre de pila. " +
   "Escribe en español de Chile, de tú, simple y breve.";
+
+/// Los pantallazos, dichos al modelo (lienzo aprobado por el dueño el
+/// 2026-12-12). Cada imagen llega precedida de su número. El bloque
+/// «Revisado» tiene una forma fija porque la app lo dibuja: una fila por
+/// fuente, con la miniatura del pantallazo o el ícono de la base.
+const SCREENSHOTS_INSTRUCTION =
+  "\n\nPANTALLAZOS: La persona puede adjuntar pantallazos o fotos; cada uno llega precedido de su número («Pantallazo 1»). Léelos como parte del mensaje: qué pantalla es, qué datos y estados muestran y, si se ve, la versión. Un pantallazo puede ser de antes: si importa, contrástalo con una lectura de la base y di la diferencia con cifras. Nombra cada uno por su número. " +
+  "Cuando tu respuesta se apoye en lo que leíste en un pantallazo, en la base o en la guía, termínala con este bloque, exactamente así, al final y sin nada después:\n" +
+  "Revisado\n- Pantallazo 1 · <pantalla> · <dato> · <estado>\n- Base, ahora · <documento o producto> · <cifra> · <estado>\n" +
+  "Una línea por fuente (como mucho cuatro), cada una empieza con «- Pantallazo N», «- Base, ahora» o «- Guía del ERP», seguida de « · » y de lo que dice esa fuente en etiquetas y cifras separadas por « · », sin frases ni opiniones. No repitas en el texto lo que ya dice el bloque.";
 
 function contextDataMessages(
   summary: string | null,

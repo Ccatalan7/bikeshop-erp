@@ -97,11 +97,13 @@ void main() {
       final status = tester.widget<Text>(
         find.byKey(const ValueKey('ai-chat-live-status')),
       );
-      final scheme = Theme.of(
+      // Sin burbuja desde el lienzo de pantallazos (2026-12-12): el estado se
+      // lee contra el fondo del panel, igual que la respuesta.
+      final ground = Theme.of(
               tester.element(find.byKey(const ValueKey('ai-chat-live-turn'))))
-          .colorScheme;
+          .scaffoldBackgroundColor;
       expect(
-        _contrastRatio(status.style!.color!, scheme.surfaceContainerHighest),
+        _contrastRatio(status.style!.color!, ground),
         greaterThanOrEqualTo(4.5),
       );
 

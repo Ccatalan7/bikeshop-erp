@@ -176,6 +176,19 @@ function openAIInputItems(message: AgentMessage): JsonObject[] {
   }
 
   const output: JsonObject[] = [];
+  if (message.role === "user" && message.images?.length) {
+    const content: JsonObject[] = [];
+    for (const image of message.images) {
+      content.push({ type: "input_text", text: image.label });
+      content.push({
+        type: "input_image",
+        image_url: `data:${image.mediaType};base64,${image.data}`,
+      });
+    }
+    if (message.text) content.push({ type: "input_text", text: message.text });
+    output.push({ role: "user", content });
+    return output;
+  }
   if (message.text) output.push({ role: message.role, content: message.text });
   if (message.role === "assistant") {
     for (const call of message.toolCalls ?? []) {

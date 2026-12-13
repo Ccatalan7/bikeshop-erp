@@ -16,6 +16,7 @@ import '../../bikeshop/services/bikeshop_service.dart';
 import '../config/ai_assistant_runtime_config.dart';
 import '../models/ai_agent_gateway_contracts.dart';
 import '../models/ai_assistant_destination.dart';
+import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_session_state.dart';
 import '../models/ai_agent_tool.dart';
 import '../models/ai_assistant_usage.dart';
@@ -286,6 +287,11 @@ class AIAssistantSessionService extends ChangeNotifier {
       !_isSending &&
       _scope.key != null;
 
+  /// Si el motor de esta sesión lleva pantallazos (20261213010000). El panel
+  /// sólo ofrece adjuntar cuando es así.
+  bool get canAttachImages =>
+      (_engine ??= _engineFactory()) is AIAssistantImageTurnEngine;
+
   bool canResolveApproval(AIAssistantActionCard card) {
     final approval = card.approvalRef;
     return canSend &&
@@ -537,10 +543,16 @@ class AIAssistantSessionService extends ChangeNotifier {
     String? visibleJobsScopeLabel,
     bool jobsAreCurrentView = false,
     bool allowJobCacheFallback = true,
+    List<AIAssistantImageAttachment> images =
+        const <AIAssistantImageAttachment>[],
   }) async {
     if (!canSend) return;
     final text = rawText.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && images.isEmpty) return;
+    if (images.length > AIAssistantImageAttachment.maxPerMessage ||
+        (images.isNotEmpty && !canAttachImages)) {
+      return;
+    }
     if (utf8.encode(text).length > _maxUserMessageBytes) {
       // Never retain or forward the oversized value. The fixed notice keeps
       // prompts, pasted exports and accidental files out of both transcript
@@ -577,6 +589,7 @@ class AIAssistantSessionService extends ChangeNotifier {
       AIAssistantTranscriptEntry(
         role: AIAssistantTranscriptRole.user,
         text: text,
+        images: List<AIAssistantImageAttachment>.unmodifiable(images),
       ),
     );
     if (hasVisibleJobsContext && !jobsContext.isTrusted) {
@@ -595,32 +608,50 @@ class AIAssistantSessionService extends ChangeNotifier {
     try {
       final engine = _engine ??= _engineFactory();
       _listenToTurnProgress(engine, lease);
-      response = await engine.sendMessage(
-        text,
-        jobs: jobsContext.jobs,
-        customerService: services.customerService,
-        inventoryService: services.inventoryService,
-        bikeshopService: services.bikeshopService,
-        purchaseService: services.purchaseService,
-        salesService: services.salesService,
-        taskService: services.taskService,
-        jobsAreCurrentView: jobsContext.isTrusted && jobsAreCurrentView,
-        jobSummaryScopeLabel: jobsContext.scopeLabel,
-        allowJobCacheFallback:
-            jobsContext.isTrusted ? allowJobCacheFallback : false,
-        visibleJobsSourceUnavailable:
-            hasVisibleJobsContext && !jobsContext.isTrusted,
-        // The turn's authority travels with the turn, so every shared cache
-        // the engine reads is checked against this exact key rather than
-        // against whatever the service happens to be bound to.
-        authority: AIAssistantTurnAuthority(
-          lease.scope,
-          role: _authorityRole,
-          permissions: _authorityPermissions,
-        ),
-        reportContext: _reportContext,
-        modelChoice: modelChoice,
+      final turnAuthority = AIAssistantTurnAuthority(
+        lease.scope,
+        role: _authorityRole,
+        permissions: _authorityPermissions,
       );
+      response = images.isNotEmpty
+          ? await (engine as AIAssistantImageTurnEngine).sendMessageWithImages(
+              // Sólo imágenes: el turno igual lleva un texto, y dice cuántas.
+              text.isNotEmpty
+                  ? text
+                  : images.length == 1
+                      ? 'Pantallazo adjunto.'
+                      : '${images.length} pantallazos adjuntos.',
+              images: images,
+              authority: turnAuthority,
+              jobs: jobsContext.jobs,
+              jobsAreCurrentView: jobsContext.isTrusted && jobsAreCurrentView,
+              visibleJobsSourceUnavailable:
+                  hasVisibleJobsContext && !jobsContext.isTrusted,
+              reportContext: _reportContext,
+              modelChoice: modelChoice,
+            )
+          : await engine.sendMessage(
+              text,
+              jobs: jobsContext.jobs,
+              customerService: services.customerService,
+              inventoryService: services.inventoryService,
+              bikeshopService: services.bikeshopService,
+              purchaseService: services.purchaseService,
+              salesService: services.salesService,
+              taskService: services.taskService,
+              jobsAreCurrentView: jobsContext.isTrusted && jobsAreCurrentView,
+              jobSummaryScopeLabel: jobsContext.scopeLabel,
+              allowJobCacheFallback:
+                  jobsContext.isTrusted ? allowJobCacheFallback : false,
+              visibleJobsSourceUnavailable:
+                  hasVisibleJobsContext && !jobsContext.isTrusted,
+              // The turn's authority travels with the turn, so every shared cache
+              // the engine reads is checked against this exact key rather than
+              // against whatever the service happens to be bound to.
+              authority: turnAuthority,
+              reportContext: _reportContext,
+              modelChoice: modelChoice,
+            );
     } catch (error) {
       if (!kReleaseMode) {
         final failure = switch (error) {

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "assistant-screenshots-in-reports",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/reports/lib.mjs",
+      "sha256": "7c26919bb2cea7e696e6cf88b55f21999c59e2de484ad9c37e58c02a76c0c525"
+    },
+    {
+      "path": "scripts/reports/report.mjs",
+      "sha256": "bb1a63880c1f68b2cbfd4ab1e137bbe08346b49083bda1eb3e96c0b3bca73b1b"
+    },
+    {
+      "path": "scripts/db/sensitive_tables.txt",
+      "sha256": "0d2a794f4fe5f150e155b576fd9ae003bbe0c2b0e5d879f10e00531b2d394aff"
+    }
+  ]
+}

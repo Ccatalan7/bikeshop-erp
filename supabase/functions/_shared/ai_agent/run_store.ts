@@ -1,6 +1,8 @@
 import type {
   AgentActionCard,
   AgentAuthority,
+  AgentImageInput,
+  AgentImageMediaType,
   AgentUsage,
   JsonObject,
   LogicalModelRole,
@@ -34,6 +36,22 @@ export interface CanonicalVisibleMessage {
    * The production admission RPC always publishes this field.
    */
   cards?: readonly AgentActionCard[];
+  /// El mensaje en el hilo y cuántos pantallazos trae (20261213010000). El
+  /// mensaje que abrió la corrida todavía dice 0: sus imágenes se adjuntan
+  /// después de abrirla.
+  messageId?: string;
+  imageCount?: number;
+}
+
+/// Un pantallazo guardado en el hilo, con sus bytes para el modelo.
+export interface StoredThreadImage {
+  messageId: string;
+  ordinal: number;
+  mediaType: AgentImageMediaType;
+  width: number;
+  height: number;
+  sha256: string;
+  data: string;
 }
 
 export interface AgentRunLease {
@@ -70,6 +88,15 @@ export interface AgentRunStore {
     multiLinePurchasing?: boolean;
   }, signal: AbortSignal): Promise<AgentRunLease>;
   heartbeat(lease: AgentRunLease, signal: AbortSignal): Promise<{ cancelRequested: boolean }>;
+  /// Cuelga los pantallazos del turno del mensaje que abrió la corrida.
+  /// Opcionales: un almacén de prueba que no los conoce sigue compilando, y
+  /// un turno con imágenes contra él falla en vez de perderlas.
+  attachImages?(input: {
+    lease: AgentRunLease;
+    images: readonly AgentImageInput[];
+  }, signal: AbortSignal): Promise<void>;
+  /// Los ocho pantallazos más recientes del hilo, para el modelo.
+  threadImages?(lease: AgentRunLease, signal: AbortSignal): Promise<readonly StoredThreadImage[]>;
   recordProviderAttempt(input: {
     lease: AgentRunLease;
     attemptNo: number;
@@ -176,7 +203,16 @@ export function createSupabaseAgentRunStore(
         }
         const cards = validateStoredCards(record.cards ?? []);
         if (role === "user" && cards.length !== 0) throw invalidStoreResponse();
-        return { role, content, cards } as CanonicalVisibleMessage;
+        const messageId = record.messageId === undefined
+          ? undefined
+          : optionalUuid(record.messageId) ?? undefined;
+        if (record.messageId !== undefined && !messageId) throw invalidStoreResponse();
+        const imageCount = record.imageCount === undefined ? 0 : record.imageCount;
+        if (
+          typeof imageCount !== "number" || !Number.isSafeInteger(imageCount) ||
+          imageCount < 0 || imageCount > 4 || (role === "assistant" && imageCount !== 0)
+        ) throw invalidStoreResponse();
+        return { role, content, cards, messageId, imageCount } as CanonicalVisibleMessage;
       });
       const leaseToken = optionalUuid(value.leaseToken);
       const fenceToken = optionalSafeInteger(value.fenceToken);
@@ -210,6 +246,63 @@ export function createSupabaseAgentRunStore(
         nextProviderAttemptNo: positiveSafeInteger(value.nextProviderAttemptNo),
         nextToolOrdinal: positiveSafeInteger(value.nextToolOrdinal),
       };
+    },
+
+    async attachImages(input, signal) {
+      const value = requireRecord(
+        await callerClient.rpc("assistant_attach_message_images_v1", {
+          p_run_id: input.lease.runId,
+          p_images: input.images.map((image) => ({
+            mediaType: image.mediaType,
+            data: image.data,
+            width: image.width,
+            height: image.height,
+          })) as unknown as JsonObject,
+        }, signal),
+      );
+      requiredUuid(value, "messageId");
+      // La base confirma que guardó esos mismos bytes, en ese orden.
+      const stored = value.images;
+      if (
+        !Array.isArray(stored) || stored.length !== input.images.length ||
+        stored.some((item, index) => {
+          const record = requireRecord(item);
+          return record.ordinal !== index + 1 ||
+            record.mediaType !== input.images[index].mediaType ||
+            record.sha256 !== input.images[index].sha256;
+        })
+      ) throw invalidStoreResponse();
+    },
+
+    async threadImages(lease, signal) {
+      const value = await callerClient.rpc("assistant_thread_images_v1", {
+        p_thread_id: lease.threadId,
+      }, signal);
+      if (!Array.isArray(value) || value.length > 8) throw invalidStoreResponse();
+      return value.map((item) => {
+        const record = requireRecord(item);
+        const mediaType = record.mediaType;
+        const data = record.data;
+        if (
+          (mediaType !== "image/png" && mediaType !== "image/jpeg") ||
+          typeof data !== "string" || data.length > 1_400_000 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(data) ||
+          typeof record.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(record.sha256)
+        ) throw invalidStoreResponse();
+        const ordinal = positiveSafeInteger(record.ordinal);
+        const width = positiveSafeInteger(record.width);
+        const height = positiveSafeInteger(record.height);
+        if (ordinal > 4 || width > 8000 || height > 8000) throw invalidStoreResponse();
+        return Object.freeze({
+          messageId: requiredUuid(record, "messageId"),
+          ordinal,
+          mediaType,
+          width,
+          height,
+          sha256: record.sha256,
+          data,
+        });
+      });
     },
 
     async heartbeat(lease, signal) {

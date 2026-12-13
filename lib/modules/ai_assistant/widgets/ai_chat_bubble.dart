@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:super_clipboard/super_clipboard.dart' as clip;
 
 import '../../../shared/services/whatsapp_service.dart';
 import '../../../shared/widgets/whatsapp_outgoing_preview.dart';
@@ -23,11 +27,13 @@ import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../models/ai_assistant_destination.dart';
+import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_session_state.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../services/ai_assistant_context_service.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
+import 'ai_assistant_attachments.dart';
 import 'ai_assistant_compact_action_tile.dart';
 import 'ai_assistant_credit_meter.dart';
 
@@ -91,6 +97,23 @@ class _AIChatPanelState extends State<AIChatPanel> {
   bool _voiceSubmitPending = false;
   String? _speechLocaleId;
 
+  /// Los pantallazos del mensaje que se está escribiendo (20261213010000),
+  /// ya reducidos. Se van con el envío; un envío que no sale no los pierde.
+  final List<AIAssistantImageAttachment> _pendingImages =
+      <AIAssistantImageAttachment>[];
+
+  /// Cuántas imágenes se están reduciendo: la caja muestra su lugar.
+  int _preparingImages = 0;
+
+  /// En el teléfono, el clip abre «Galería» y «Cámara» dentro de la caja.
+  bool _attachOptionsOpen = false;
+
+  /// Un archivo arrastrado está encima del panel.
+  bool _dragging = false;
+
+  /// En la web, ⌘V no pasa por el campo: llega como evento del navegador.
+  clip.ClipboardEvents? _webPasteEvents;
+
   String? get _voiceInputBlockedReason {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
       return 'El dictado por voz no está soportado en Linux con este plugin.';
@@ -113,11 +136,318 @@ class _AIChatPanelState extends State<AIChatPanel> {
     return null;
   }
 
-  // Opening the assistant performs no work of its own — no `initState`
-  // override at all. It used to kick off an embeddings backfill on mount,
-  // against an RPC that does not exist in production, so every open logged a
-  // failure loop the operator never asked for. Backfilling is catalog
-  // maintenance, not a side effect of looking at a panel.
+  // Opening the assistant performs no work against the server. It used to
+  // kick off an embeddings backfill on mount, against an RPC that does not
+  // exist in production, so every open logged a failure loop the operator
+  // never asked for. Backfilling is catalog maintenance, not a side effect of
+  // looking at a panel. The only thing mounting does is listen for a pasted
+  // image on the web.
+  /// Si la caja tiene texto: enviar se enciende con texto o con un
+  /// pantallazo, y se apaga sin nada.
+  bool _draftHasText = false;
+
+  void _onDraftChanged() {
+    final hasText = _controller.text.trim().isNotEmpty;
+    if (hasText != _draftHasText && mounted) {
+      setState(() => _draftHasText = hasText);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onDraftChanged);
+    if (kIsWeb) {
+      _webPasteEvents = clip.ClipboardEvents.instance;
+      _webPasteEvents?.registerPasteEventListener(_onWebPaste);
+    }
+  }
+
+  int get _remainingImageSlots =>
+      AIAssistantImageAttachment.maxPerMessage -
+      _pendingImages.length -
+      _preparingImages;
+
+  bool _canAttachNow(AIAssistantSessionService session) =>
+      session.canSend && session.canAttachImages && _remainingImageSlots > 0;
+
+  /// Reduce y agrega lo que llegó (pegado, soltado, elegido). Lo que no es
+  /// imagen o no cabe se descarta con un aviso corto.
+  Future<void> _addRawImages(List<Uint8List> raws) async {
+    if (!mounted || raws.isEmpty) return;
+    final session = context.read<AIAssistantSessionService>();
+    if (!session.canAttachImages) return;
+    final room = _remainingImageSlots;
+    final accepted = raws.take(room < 0 ? 0 : room).toList();
+    final skipped = raws.length - accepted.length;
+    if (accepted.isEmpty) {
+      _showComposerNotice(
+          'Caben ${AIAssistantImageAttachment.maxPerMessage} pantallazos por mensaje.');
+      return;
+    }
+    setState(() => _preparingImages += accepted.length);
+    var unreadable = 0;
+    for (final raw in accepted) {
+      AIAssistantImageAttachment? image;
+      try {
+        image = await AIAssistantImageAttachment.fromRaw(raw);
+      } catch (_) {
+        image = null;
+      }
+      if (!mounted) return;
+      setState(() {
+        _preparingImages--;
+        if (image != null) {
+          _pendingImages.add(image);
+        } else {
+          unreadable++;
+        }
+      });
+    }
+    if (unreadable > 0) {
+      _showComposerNotice(unreadable == 1
+          ? 'Ese archivo no es una imagen PNG o JPG.'
+          : '$unreadable archivos no son imágenes PNG o JPG.');
+    } else if (skipped > 0) {
+      _showComposerNotice(
+          'Caben ${AIAssistantImageAttachment.maxPerMessage} pantallazos por mensaje.');
+    }
+    _inputFocus.requestFocus();
+  }
+
+  void _showComposerNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  static const List<clip.FileFormat> _clipboardImageFormats = <clip.FileFormat>[
+    clip.Formats.png,
+    clip.Formats.jpeg,
+    clip.Formats.webp,
+    clip.Formats.tiff,
+    clip.Formats.gif,
+    clip.Formats.bmp,
+  ];
+
+  /// ⌘V con una imagen en el portapapeles (un pantallazo, o un archivo
+  /// copiado en el Finder). True si la tomó; si no, el campo pega el texto.
+  Future<bool> _pasteImagesFromClipboard() async {
+    final session = context.read<AIAssistantSessionService>();
+    if (!_canAttachNow(session)) return false;
+    final clipboard = clip.SystemClipboard.instance;
+    if (clipboard == null) return false;
+    final reader = await clipboard.read();
+    final bytes = await _readClipboardImage(reader);
+    if (bytes == null) return false;
+    await _addRawImages(<Uint8List>[bytes]);
+    return true;
+  }
+
+  Future<Uint8List?> _readClipboardImage(clip.ClipboardReader reader) async {
+    for (final format in _clipboardImageFormats) {
+      if (!reader.canProvide(format)) continue;
+      final completer = Completer<Uint8List?>();
+      final progress = reader.getFile(
+        format,
+        (file) async {
+          try {
+            final data = await file.readAll();
+            if (!completer.isCompleted) completer.complete(data);
+          } catch (_) {
+            if (!completer.isCompleted) completer.complete(null);
+          }
+        },
+        onError: (_) {
+          if (!completer.isCompleted) completer.complete(null);
+        },
+      );
+      if (progress == null) continue;
+      final bytes = await completer.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => null,
+      );
+      if (bytes != null && bytes.isNotEmpty) return bytes;
+    }
+    return null;
+  }
+
+  /// En la web, leer el portapapeles del evento ya cancela el pegado del
+  /// navegador: si no trae imagen, el texto se escribe a mano donde estaba
+  /// el cursor.
+  Future<void> _onWebPaste(clip.ClipboardReadEvent event) async {
+    if (!mounted || !_inputFocus.hasFocus) return;
+    final session = context.read<AIAssistantSessionService>();
+    if (!_canAttachNow(session)) return;
+    final reader = await event.getClipboardReader();
+    final bytes = await _readClipboardImage(reader);
+    if (bytes != null) {
+      await _addRawImages(<Uint8List>[bytes]);
+      return;
+    }
+    if (reader.canProvide(clip.Formats.plainText)) {
+      final text = await reader.readValue(clip.Formats.plainText);
+      if (text != null && text.isNotEmpty && mounted) _insertText(text);
+    }
+  }
+
+  void _insertText(String text) {
+    final value = _controller.value;
+    final selection = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    final updated =
+        value.text.replaceRange(selection.start, selection.end, text);
+    _controller.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: selection.start + text.length),
+    );
+  }
+
+  /// El teclado del teléfono pega una imagen como contenido insertado.
+  void _onInsertedContent(KeyboardInsertedContent content) {
+    final data = content.data;
+    if (data == null || data.isEmpty) return;
+    unawaited(_addRawImages(<Uint8List>[data]));
+  }
+
+  /// El clip: en el teléfono abre «Galería» y «Cámara»; en el computador,
+  /// el selector de archivos.
+  Future<void> _onAttachPressed() async {
+    if (aiAssistantTouchLayout()) {
+      setState(() => _attachOptionsOpen = !_attachOptionsOpen);
+      return;
+    }
+    final session = context.read<AIAssistantSessionService>();
+    if (!_canAttachNow(session)) return;
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: true,
+      withData: true,
+    );
+    if (result == null || !mounted) return;
+    final raws = <Uint8List>[];
+    for (final file in result.files) {
+      final bytes = file.bytes ??
+          (file.path == null ? null : await XFile(file.path!).readAsBytes());
+      if (bytes != null) raws.add(bytes);
+    }
+    await _addRawImages(raws);
+  }
+
+  Future<void> _pickFromGallery() async {
+    final session = context.read<AIAssistantSessionService>();
+    if (!_canAttachNow(session)) return;
+    final picker = ImagePicker();
+    final room = _remainingImageSlots;
+    final files = room >= 2
+        ? await picker.pickMultiImage(
+            limit: room,
+            maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
+            maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
+            imageQuality: 85,
+          )
+        : <XFile>[
+            if (await picker.pickImage(
+              source: ImageSource.gallery,
+              maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
+              maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
+              imageQuality: 85,
+            )
+                case final file?)
+              file,
+          ];
+    if (files.isEmpty || !mounted) return;
+    final raws = <Uint8List>[
+      for (final file in files) await file.readAsBytes(),
+    ];
+    setState(() => _attachOptionsOpen = false);
+    await _addRawImages(raws);
+  }
+
+  Future<void> _pickFromCamera() async {
+    final session = context.read<AIAssistantSessionService>();
+    if (!_canAttachNow(session)) return;
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      maxWidth: AIAssistantImageAttachment.maxEdge.toDouble(),
+      maxHeight: AIAssistantImageAttachment.maxEdge.toDouble(),
+      imageQuality: 85,
+    );
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    setState(() => _attachOptionsOpen = false);
+    await _addRawImages(<Uint8List>[bytes]);
+  }
+
+  Future<void> _onFilesDropped(DropDoneDetails details) async {
+    setState(() => _dragging = false);
+    final session = context.read<AIAssistantSessionService>();
+    if (!_canAttachNow(session)) return;
+    final raws = <Uint8List>[];
+    for (final file in details.files) {
+      final name = file.name.toLowerCase();
+      if (!_imageFileName.hasMatch(name) &&
+          !(file.mimeType ?? '').startsWith('image/')) {
+        continue;
+      }
+      raws.add(await file.readAsBytes());
+    }
+    if (raws.isEmpty) {
+      _showComposerNotice('Sólo se adjuntan imágenes PNG o JPG.');
+      return;
+    }
+    await _addRawImages(raws);
+  }
+
+  static final RegExp _imageFileName =
+      RegExp(r'\.(png|jpe?g|webp|gif|bmp|tiff?|heic)$');
+
+  void _removePendingImage(int index) {
+    if (index < 0 || index >= _pendingImages.length) return;
+    setState(() => _pendingImages.removeAt(index));
+  }
+
+  void _openImage(AIAssistantImageAttachment image, String title) {
+    unawaited(showAIAssistantImageViewer(context, image, title: title));
+  }
+
+  /// El pantallazo N de la conversación: se cuentan en orden, como los
+  /// numera el servidor para el modelo y para el reporte.
+  AIAssistantImageAttachment? _screenshotAt(
+    List<AIAssistantTranscriptEntry> transcript,
+    int number,
+  ) {
+    if (number < 1) return null;
+    var seen = 0;
+    for (final entry in transcript) {
+      if (entry.role != AIAssistantTranscriptRole.user) continue;
+      if (number <= seen + entry.images.length) {
+        return entry.images[number - seen - 1];
+      }
+      seen += entry.images.length;
+    }
+    return null;
+  }
+
+  /// El número del primer pantallazo de una entrada, para ver sus
+  /// miniaturas con el mismo número que usa el asistente.
+  int _firstScreenshotNumber(
+    List<AIAssistantTranscriptEntry> transcript,
+    int entryIndex,
+  ) {
+    var seen = 0;
+    for (var index = 0;
+        index < entryIndex && index < transcript.length;
+        index++) {
+      final entry = transcript[index];
+      if (entry.role == AIAssistantTranscriptRole.user) {
+        seen += entry.images.length;
+      }
+    }
+    return seen + 1;
+  }
 
   /// Performs the effect registered for a verified card.
   ///
@@ -198,7 +528,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
       // Un id que este cliente no conoce no hace nada. Es la misma disciplina
       // que las plantillas: lista cerrada acá, elección allá.
       if (prompt == null) return;
-      await _sendMessage(overrideText: prompt);
+      await _sendMessage(overrideText: prompt, fromComposer: false);
       return;
     }
     if (card.optionKind != 'whatsapp_template') return;
@@ -355,17 +685,34 @@ class _AIChatPanelState extends State<AIChatPanel> {
   /// input come from one place, so the two cannot drift apart the way they did
   /// when closing the panel emptied the visible thread while the engine kept
   /// answering from it.
-  Future<void> _sendMessage({String? overrideText}) async {
+  /// [fromComposer] es lo que la persona armó en la caja (escrito o
+  /// dictado): lleva los pantallazos adjuntos. Una continuación de una
+  /// tarjeta, o «Reportar igual», no se los lleva.
+  Future<void> _sendMessage({
+    String? overrideText,
+    bool fromComposer = true,
+  }) async {
     final session = context.read<AIAssistantSessionService>();
     if (!session.canSend) return;
+    // Una imagen que todavía se está reduciendo no se deja atrás.
+    if (fromComposer && _preparingImages > 0) return;
 
     final text = (overrideText ?? _controller.text).trim();
-    if (text.isEmpty) return;
+    final images = fromComposer
+        ? List<AIAssistantImageAttachment>.of(_pendingImages)
+        : const <AIAssistantImageAttachment>[];
+    if (text.isEmpty && images.isEmpty) return;
 
     await _stopListening(sendTranscript: false);
     if (!mounted) return;
 
     _controller.clear();
+    if (fromComposer) {
+      setState(() {
+        _pendingImages.clear();
+        _attachOptionsOpen = false;
+      });
+    }
     _scrollToBottom();
 
     final aiContext = context.read<AIAssistantContextService>();
@@ -388,6 +735,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
       visibleJobsScopeLabel: widget.jobsScopeLabel,
       jobsAreCurrentView: widget.jobsAreCurrentView,
       allowJobCacheFallback: widget.allowJobCacheFallback,
+      images: images,
     );
 
     if (mounted) {
@@ -603,6 +951,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
 
   @override
   void dispose() {
+    _webPasteEvents?.unregisterPasteEventListener(_onWebPaste);
+    _controller.removeListener(_onDraftChanged);
     _speechToText.stop();
     _scrollController.dispose();
     _inputFocus.dispose();
@@ -656,11 +1006,23 @@ class _AIChatPanelState extends State<AIChatPanel> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final session = context.watch<AIAssistantSessionService>();
     final transcript = session.transcript;
     _followLiveTurn(session);
+    final touch = aiAssistantTouchLayout();
+    final canAttach = session.canAttachImages;
+    final pasteShortcut = aiAssistantPasteShortcutLabel();
+    final hasDraft = _controller.text.trim().isNotEmpty;
+    final canSendDraft = session.canSend &&
+        _preparingImages == 0 &&
+        (hasDraft || _pendingImages.isNotEmpty);
+    // «Reportar igual» va bajo la última respuesta del reporte que cerró con
+    // «Revisado» sin preparar el reporte: quien igual quiere reportar no
+    // tiene que escribirlo.
+    final reportAnywayIndex = _reportAnywayIndex(session, transcript);
 
-    return Container(
+    final panel = Container(
       width: widget.embedded ? double.infinity : 400,
       decoration: widget.embedded
           ? null
@@ -717,82 +1079,118 @@ class _AIChatPanelState extends State<AIChatPanel> {
           if (session.isReporting && transcript.isEmpty)
             _ReportIntro(onPick: _prefillReport),
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              // La pregunta en curso es una burbuja más al final: dice qué se
-              // está revisando y, después, la respuesta mientras se escribe.
-              itemCount: transcript.length + (session.isSending ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == transcript.length) {
-                  return _LiveAssistantTurn(
-                    status: session.turnStatus,
-                    draft: session.turnDraft,
-                  );
-                }
-                final msg = transcript[index];
-                final isUser = msg.role == AIAssistantTranscriptRole.user;
-                final bubbleColor = isUser
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.surfaceContainerHighest;
-                final bubbleForeground = isUser
-                    ? theme.colorScheme.onPrimary
-                    : theme.colorScheme.onSurface;
-                final byline =
-                    isUser ? null : session.runMetaFor(msg.runId)?.byline;
-                final bubble = Container(
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  alignment:
-                      isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    key: ValueKey('ai-chat-${msg.role.name}-bubble-$index'),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    decoration: BoxDecoration(
-                      color: bubbleColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: isUser
-                        ? Text(
-                            msg.text,
-                            style: TextStyle(color: bubbleForeground),
-                          )
-                        : _AssistantMessageBody(
-                            message: msg,
-                            onCard: _handleCard,
-                            canResolveApproval: session.canResolveApproval,
-                            approvalInFlightId: session.approvalInFlightId,
-                            approvalDecisionInFlight:
-                                session.approvalDecisionInFlight,
-                            approvalErrorFor: session.approvalErrorFor,
-                            onApproval: session.resolveApproval,
-                            onOption: _handleCardOption,
-                            onOptionPreview: _previewCardOption,
-                          ),
-                  ),
-                );
-                if (byline == null) return bubble;
-                // Qué modelo contestó y, para quien administra, cuánto costó.
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    bubble,
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
-                      child: Text(
-                        byline,
-                        key: ValueKey<String>('ai-chat-byline-$index'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    // La pregunta en curso es una burbuja más al final: dice
+                    // qué se está revisando y, después, la respuesta mientras
+                    // se escribe.
+                    itemCount: transcript.length + (session.isSending ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == transcript.length) {
+                        return _LiveAssistantTurn(
+                          status: session.turnStatus,
+                          draft: session.turnDraft,
+                        );
+                      }
+                      final msg = transcript[index];
+                      if (msg.role == AIAssistantTranscriptRole.user) {
+                        return _UserTurn(
+                          key: ValueKey<String>('ai-chat-user-turn-$index'),
+                          index: index,
+                          message: msg,
+                          firstScreenshotNumber:
+                              _firstScreenshotNumber(transcript, index),
+                          onOpenImage: _openImage,
+                        );
+                      }
+                      final byline = session.runMetaFor(msg.runId)?.byline;
+                      final reply =
+                          msg.role == AIAssistantTranscriptRole.assistant
+                              ? AIAssistantCheckedReply.parse(msg.text)
+                              : AIAssistantCheckedReply(
+                                  body: msg.text, rows: const []);
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Container(
+                              key: ValueKey(
+                                  'ai-chat-${msg.role.name}-bubble-$index'),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2),
+                              constraints: const BoxConstraints(maxWidth: 460),
+                              child: _AssistantMessageBody(
+                                message: msg,
+                                bodyText: reply.body,
+                                checkedRows: reply.rows,
+                                screenshotAt: (number) =>
+                                    _screenshotAt(transcript, number),
+                                onOpenImage: _openImage,
+                                onCard: _handleCard,
+                                canResolveApproval: session.canResolveApproval,
+                                approvalInFlightId: session.approvalInFlightId,
+                                approvalDecisionInFlight:
+                                    session.approvalDecisionInFlight,
+                                approvalErrorFor: session.approvalErrorFor,
+                                onApproval: session.resolveApproval,
+                                onOption: _handleCardOption,
+                                onOptionPreview: _previewCardOption,
+                              ),
+                            ),
+                            if (index == reportAnywayIndex)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: TextButton(
+                                  key: const ValueKey<String>(
+                                      'ai-report-anyway'),
+                                  onPressed: session.canSend
+                                      ? () => unawaited(_sendMessage(
+                                            overrideText: 'Repórtalo igual.',
+                                            fromComposer: false,
+                                          ))
+                                      : null,
+                                  style: TextButton.styleFrom(
+                                    minimumSize: Size(0, touch ? 48 : 44),
+                                    foregroundColor: scheme.onSurfaceVariant,
+                                    textStyle: theme.textTheme.labelLarge
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  child: const Text('Reportar igual'),
+                                ),
+                              ),
+                            if (byline != null)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 2, top: 4),
+                                child: Text(
+                                  byline,
+                                  key:
+                                      ValueKey<String>('ai-chat-byline-$index'),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontFeatures: const <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
-                      ),
+                      );
+                    },
+                  ),
+                ),
+                if (_dragging && canAttach)
+                  const Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: AIAssistantDropOverlay(),
                     ),
-                  ],
-                );
-              },
+                  ),
+              ],
             ),
           ),
           if (_isListening)
@@ -803,30 +1201,20 @@ class _AIChatPanelState extends State<AIChatPanel> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.08),
+                  color: scheme.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.18),
+                    color: scheme.primary.withValues(alpha: 0.18),
                   ),
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.mic_rounded,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                    Icon(Icons.mic_rounded, size: 18, color: scheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Escuchando... habla ahora y volveré tu audio en un mensaje.',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        'Escuchando...',
+                        style: theme.textTheme.bodySmall,
                       ),
                     ),
                   ],
@@ -834,83 +1222,173 @@ class _AIChatPanelState extends State<AIChatPanel> {
               ),
             ),
           const SizedBox(height: 8),
-          Row(
+          AIAssistantComposer(
+            controller: _controller,
+            focusNode: _inputFocus,
+            enabled: session.canSend,
+            canSend: canSendDraft,
+            hintText: !session.canSend
+                ? _composerBlockedHint(session.status)
+                : pasteShortcut != null && canAttach
+                    ? 'Mensaje o $pasteShortcut para pegar'
+                    : 'Mensaje',
+            images:
+                List<AIAssistantImageAttachment>.unmodifiable(_pendingImages),
+            canAttach: canAttach,
+            attachOptionsOpen: _attachOptionsOpen,
+            preparingImages: _preparingImages > 0,
+            isListening: _isListening,
+            voiceLabel: _isListening
+                ? 'Detener el dictado y enviar el audio'
+                : 'Dictar un mensaje al asistente',
+            voiceTooltip: _isListening
+                ? 'Detener y enviar audio'
+                : (_voiceInputBlockedReason ?? 'Hablar con el asistente'),
+            voiceBlocked: _voiceInputBlockedReason != null,
+            onSend: () => unawaited(_sendMessage()),
+            onToggleVoice: () => unawaited(_toggleVoiceInput()),
+            onAttach: () => unawaited(_onAttachPressed()),
+            onPickGallery: () => unawaited(_pickFromGallery()),
+            onPickCamera: () => unawaited(_pickFromCamera()),
+            onRemoveImage: _removePendingImage,
+            onOpenImage: (image) => _openImage(
+              image,
+              'Pantallazo ${_pendingImages.indexOf(image) + 1}',
+            ),
+            onPasteImages: _pasteImagesFromClipboard,
+            onInsertedContent: _onInsertedContent,
+          ),
+          if (!touch && canAttach && _pendingImages.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${pasteShortcut ?? '⌘V'} pega · arrastrar al panel · PNG o JPG',
+                  key: const ValueKey<String>('ai-assistant-attach-hint'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    // Soltar archivos sobre el panel: sólo en el computador y con un motor
+    // que lleva imágenes.
+    if (touch || !canAttach) return panel;
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: (details) => unawaited(_onFilesDropped(details)),
+      child: panel,
+    );
+  }
+
+  /// La respuesta bajo la que va «Reportar igual», o -1.
+  int _reportAnywayIndex(
+    AIAssistantSessionService session,
+    List<AIAssistantTranscriptEntry> transcript,
+  ) {
+    if (!session.isReporting || session.isSending) return -1;
+    for (var index = transcript.length - 1; index >= 0; index--) {
+      final entry = transcript[index];
+      if (entry.role == AIAssistantTranscriptRole.notice) continue;
+      if (entry.role != AIAssistantTranscriptRole.assistant) return -1;
+      final preparedReport = entry.cards.any((card) =>
+          card.approvalRef != null || card.kind.startsWith('problem_report'));
+      if (preparedReport) return -1;
+      return AIAssistantCheckedReply.parse(entry.text).rows.isEmpty
+          ? -1
+          : index;
+    }
+    return -1;
+  }
+}
+
+/// Lo que escribió la persona: sus pantallazos arriba (con el número que les
+/// da el asistente) y el texto abajo.
+class _UserTurn extends StatelessWidget {
+  const _UserTurn({
+    super.key,
+    required this.index,
+    required this.message,
+    required this.firstScreenshotNumber,
+    required this.onOpenImage,
+  });
+
+  final int index;
+  final AIAssistantTranscriptEntry message;
+  final int firstScreenshotNumber;
+  final void Function(AIAssistantImageAttachment image, String title)
+      onOpenImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final images = message.images;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          key: ValueKey<String>('ai-chat-user-bubble-$index'),
+          constraints: const BoxConstraints(maxWidth: 392),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(14),
+              topRight: Radius.circular(14),
+              bottomLeft: Radius.circular(14),
+              bottomRight: Radius.circular(4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: CallbackShortcuts(
-                  bindings: <ShortcutActivator, VoidCallback>{
-                    const SingleActivator(LogicalKeyboardKey.enter): () {
-                      unawaited(_sendMessage());
-                    },
-                    const SingleActivator(LogicalKeyboardKey.numpadEnter): () {
-                      unawaited(_sendMessage());
-                    },
-                  },
-                  child: TextField(
-                    key: const ValueKey<String>('ai-assistant-message-input'),
-                    controller: _controller,
-                    focusNode: _inputFocus,
-                    minLines: 1,
-                    maxLines: 4,
-                    // Fail-closed: while the authority is unresolved, or a
-                    // turn is already in flight, there is nothing coherent to
-                    // send a message against.
-                    enabled: session.canSend,
-                    textInputAction: TextInputAction.send,
-                    decoration: InputDecoration(
-                      hintText: session.canSend
-                          ? 'Pregunta o pide algo al asistente...'
-                          : _composerBlockedHint(session.status),
-                      border: const OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _sendMessage(),
+              if (images.isNotEmpty)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var position = 0; position < images.length; position++)
+                      AIAssistantImageThumb(
+                        key: ValueKey<String>(
+                            'ai-chat-user-image-$index-$position'),
+                        image: images[position],
+                        width: 120,
+                        height: 68,
+                        radius: 8,
+                        semanticLabel:
+                            'Pantallazo ${firstScreenshotNumber + position}',
+                        onOpen: () => onOpenImage(
+                          images[position],
+                          'Pantallazo ${firstScreenshotNumber + position}',
+                        ),
+                      ),
+                  ],
+                ),
+              if (images.isNotEmpty && message.text.trim().isNotEmpty)
+                const SizedBox(height: 9),
+              if (message.text.trim().isNotEmpty)
+                Text(
+                  message.text,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    height: 1.45,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Semantics(
-                button: true,
-                enabled: session.canSend,
-                // A tooltip alone is announced as a hint, not as the control's
-                // name, so the dictation button needs an explicit label.
-                label: _isListening
-                    ? 'Detener el dictado y enviar el audio'
-                    : 'Dictar un mensaje al asistente',
-                child: Tooltip(
-                  message: _isListening
-                      ? 'Detener y enviar audio'
-                      : (_voiceInputBlockedReason ?? 'Hablar con el asistente'),
-                  child: IconButton(
-                    key: const ValueKey<String>('ai-assistant-voice-input'),
-                    icon: Icon(
-                      _isListening
-                          ? Icons.stop_circle_outlined
-                          : Icons.mic_none_rounded,
-                    ),
-                    onPressed: session.canSend ? _toggleVoiceInput : null,
-                    color: _isListening
-                        ? Theme.of(context).colorScheme.error
-                        : _voiceInputBlockedReason != null
-                            ? Theme.of(context).disabledColor
-                            : Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-              Semantics(
-                button: true,
-                enabled: session.canSend,
-                label: 'Enviar mensaje al asistente',
-                child: IconButton(
-                  key: const ValueKey<String>('ai-assistant-send-message'),
-                  icon: const Icon(Icons.send),
-                  onPressed: session.canSend ? _sendMessage : null,
-                  tooltip: 'Enviar mensaje',
-                  color: Theme.of(context).primaryColor,
-                ),
-              ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -937,14 +1415,18 @@ class _LiveAssistantTurn extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         key: const ValueKey<String>('ai-chat-live-turn'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        constraints: const BoxConstraints(maxWidth: 400),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        constraints: const BoxConstraints(maxWidth: 460),
         child: writing
-            ? MarkdownBody(data: draft)
+            ? MarkdownBody(
+                data: AIAssistantCheckedReply.parse(draft).body,
+                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                  p: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurface,
+                    height: 1.5,
+                  ),
+                ),
+              )
             : Semantics(
                 liveRegion: true,
                 label: label,
@@ -1041,6 +1523,10 @@ class _WorkingDotsState extends State<_WorkingDots>
 class _AssistantMessageBody extends StatelessWidget {
   const _AssistantMessageBody({
     required this.message,
+    required this.bodyText,
+    required this.checkedRows,
+    required this.screenshotAt,
+    required this.onOpenImage,
     required this.onCard,
     required this.canResolveApproval,
     required this.approvalInFlightId,
@@ -1052,6 +1538,13 @@ class _AssistantMessageBody extends StatelessWidget {
   });
 
   final AIAssistantTranscriptEntry message;
+
+  /// La respuesta sin su cierre «Revisado», que se dibuja aparte.
+  final String bodyText;
+  final List<AIAssistantCheckedRow> checkedRows;
+  final AIAssistantImageAttachment? Function(int number) screenshotAt;
+  final void Function(AIAssistantImageAttachment image, String title)
+      onOpenImage;
   final void Function(AIAssistantActionCard card) onCard;
   final bool Function(AIAssistantActionCard card) canResolveApproval;
   final String? approvalInFlightId;
@@ -1090,7 +1583,7 @@ class _AssistantMessageBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (message.text.trim().isNotEmpty)
+        if (bodyText.trim().isNotEmpty)
           if (isNotice)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1113,13 +1606,29 @@ class _AssistantMessageBody extends StatelessWidget {
             )
           else
             MarkdownBody(
-              data: message.text,
+              data: bodyText,
+              styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                p: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  height: 1.5,
+                ),
+              ),
               onTapLink: (_, href, __) =>
                   _openSourceInEmbeddedBrowser(context, href),
             ),
+        if (checkedRows.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: bodyText.trim().isEmpty ? 0 : 12),
+            child: AIAssistantCheckedBlock(
+              rows: checkedRows,
+              screenshotAt: screenshotAt,
+              onOpenImage: onOpenImage,
+            ),
+          ),
         if (message.cards.isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(top: message.text.trim().isEmpty ? 0 : 10),
+            padding: EdgeInsets.only(
+                top: bodyText.trim().isEmpty && checkedRows.isEmpty ? 0 : 10),
             child: Column(
               children: message.cards
                   .map((card) => Padding(
@@ -1764,16 +2273,15 @@ class _ReportModeBar extends StatelessWidget {
       return Container(
         key: const ValueKey<String>('ai-report-mode-strip'),
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
         decoration: BoxDecoration(
-          color: scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(10),
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            Icon(Icons.flag_outlined,
-                size: 18, color: scheme.onPrimaryContainer),
-            const SizedBox(width: 8),
+            Icon(Icons.flag_outlined, size: 17, color: scheme.onSurface),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1781,8 +2289,8 @@ class _ReportModeBar extends StatelessWidget {
                   Text(
                     'Reporte de problema',
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
@@ -1790,7 +2298,8 @@ class _ReportModeBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -1798,9 +2307,13 @@ class _ReportModeBar extends StatelessWidget {
             ),
             IconButton(
               key: const ValueKey<String>('ai-report-mode-exit'),
-              tooltip: 'Volver a preguntar',
+              tooltip: 'Salir del reporte',
+              constraints: BoxConstraints.tight(
+                Size.square(aiAssistantTouchLayout() ? 48 : 44),
+              ),
               onPressed: session.isSending ? null : onStop,
-              icon: Icon(Icons.close_rounded, color: scheme.onPrimaryContainer),
+              icon: Icon(Icons.close_rounded,
+                  size: 18, color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -1856,19 +2369,23 @@ class _ReportIntro extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Padding(
+    // A todo el ancho: la columna del panel centra lo que no lo ocupa, y la
+    // línea de etiquetas quedaba al medio en vez de alineada con la barra.
+    return Container(
       key: const ValueKey<String>('ai-report-intro'),
+      width: double.infinity,
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Qué contar, en etiquetas: la pantalla no narra (dueño,
+          // 2026-12-06). Antes era «Cuéntame qué pasa… Claude lo arregla y
+          // te responde aquí».
           Text(
-            'Cuéntame qué pasa: qué viste, dónde y qué esperabas. Reviso los '
-            'datos, te pregunto lo que falte y cuando estemos de acuerdo lo '
-            'reporto. Claude lo arregla y te responde aquí.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurface,
-              height: 1.45,
+            'Qué viste · Dónde · Qué esperabas · Pantallazo',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
@@ -1877,10 +2394,22 @@ class _ReportIntro extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final opener in _openers)
-                ActionChip(
+                OutlinedButton(
                   key: ValueKey<String>('ai-report-opener-$opener'),
-                  label: Text(opener),
                   onPressed: () => onPick(opener),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size(0, aiAssistantTouchLayout() ? 48 : 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    side: BorderSide(color: scheme.outlineVariant),
+                    foregroundColor: scheme.onSurface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Text(opener),
                 ),
             ],
           ),

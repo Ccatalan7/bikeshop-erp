@@ -1,6 +1,9 @@
 import {
   type AgentGatewayRequest,
   type AgentGatewayResponse,
+  type AgentImageInput,
+  type AgentImageMediaType,
+  agentImageMediaTypes,
   type AgentReportContext,
   agentReportPlatforms,
   type LogicalModelRole,
@@ -57,6 +60,14 @@ const STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER = "x-vinabike-ai-structured-cl
 /// La app que sabe leer la respuesta por partes lo pide con este encabezado
 /// (2026-12-05). Sin él, la respuesta es el JSON entero de siempre.
 const STREAM_CAPABILITY_HEADER = "x-vinabike-ai-stream";
+/// La app que adjunta pantallazos y dibuja el bloque «Revisado» lo dice con
+/// este encabezado (20261213010000). Sin él, el turno es el de siempre: sin
+/// imágenes y con el tope de 32 KB.
+const SCREENSHOTS_CAPABILITY_HEADER = "x-vinabike-ai-screenshots";
+/// Cuatro imágenes de hasta 1 MiB en base64, más el resto del turno.
+const SCREENSHOTS_MAX_REQUEST_BYTES = 6 * 1024 * 1024;
+const MAX_TURN_IMAGES = 4;
+const MAX_IMAGE_BYTES = 1024 * 1024;
 /// Un comentario cada tanto para que ningún intermediario cierre la conexión
 /// mientras corre una herramienta lenta.
 const STREAM_KEEPALIVE_MS = 10_000;
@@ -310,9 +321,10 @@ async function prepareGatewayTurn(
     services.authoritySource,
     signal,
   );
+  const acceptsScreenshots = request.headers.get(SCREENSHOTS_CAPABILITY_HEADER) === "1";
   const body = await readBoundedJson(
     request,
-    boundedInteger(
+    acceptsScreenshots ? SCREENSHOTS_MAX_REQUEST_BYTES : boundedInteger(
       options.maxRequestBytes,
       DEFAULT_MAX_REQUEST_BYTES,
       1024,
@@ -344,10 +356,11 @@ async function prepareGatewayTurn(
       ),
     };
   }
-  const parsed = parseGatewayRequest(body);
+  const parsed = parseGatewayRequest(body, { acceptsScreenshots });
+  const digested = await digestGatewayImages(parsed);
   return {
     kind: "run",
-    run: (events) => runAgent(parsed, authority, services, request, options, signal, events),
+    run: (events) => runAgent(digested, authority, services, request, options, signal, events),
   };
 }
 
@@ -611,18 +624,21 @@ export function describeAssistantModels(
   };
 }
 
-export function parseGatewayRequest(value: unknown): AgentGatewayRequest {
+export function parseGatewayRequest(
+  value: unknown,
+  options: { acceptsScreenshots?: boolean } = {},
+): AgentGatewayRequest {
   if (!isRecord(value)) return invalidRequest();
-  const allowedKeys = value.threadId === undefined
-    ? ["version", "clientRequestId", "modelRole", "message", "viewContext"]
-    : [
-      "version",
-      "clientRequestId",
-      "threadId",
-      "modelRole",
-      "message",
-      "viewContext",
-    ];
+  const allowedKeys = [
+    "version",
+    "clientRequestId",
+    ...(value.threadId === undefined ? [] : ["threadId"]),
+    "modelRole",
+    "message",
+    "viewContext",
+    // Las imágenes sólo las trae una app que avisó que sabe adjuntarlas.
+    ...(options.acceptsScreenshots === true && value.images !== undefined ? ["images"] : []),
+  ];
   if (!hasExactKeys(value, allowedKeys) || value.version !== 1) {
     return invalidRequest();
   }
@@ -643,6 +659,7 @@ export function parseGatewayRequest(value: unknown): AgentGatewayRequest {
     return invalidRequest();
   }
   const viewContext = parseViewContext(value.viewContext);
+  const images = value.images === undefined ? undefined : parseGatewayImages(value.images);
   return {
     version: 1,
     clientRequestId: value.clientRequestId,
@@ -650,7 +667,127 @@ export function parseGatewayRequest(value: unknown): AgentGatewayRequest {
     modelRole: value.modelRole as PickerModelRole,
     message,
     viewContext,
+    ...(images ? { images } : {}),
   };
+}
+
+/// Los pantallazos del turno, revisados antes de tocar la base: tipo por sus
+/// primeros bytes (no por lo que dice la app), tamaño leído de la cabecera y
+/// un tope de 1 MiB. El sha256 lo agrega `digestGatewayImages`.
+function parseGatewayImages(value: unknown): readonly AgentImageInput[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_TURN_IMAGES) {
+    return invalidRequest();
+  }
+  return value.map((item) => {
+    if (!isRecord(item) || !hasExactKeys(item, ["mediaType", "data"])) {
+      return invalidRequest();
+    }
+    const mediaType = item.mediaType;
+    const data = item.data;
+    if (
+      typeof mediaType !== "string" ||
+      !(agentImageMediaTypes as readonly string[]).includes(mediaType) ||
+      typeof data !== "string" ||
+      data.length < 88 || data.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 ||
+      data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)
+    ) {
+      return invalidRequest();
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = decodeBase64(data);
+    } catch (_) {
+      return invalidRequest();
+    }
+    if (bytes.byteLength < 64 || bytes.byteLength > MAX_IMAGE_BYTES) {
+      return invalidRequest();
+    }
+    const size = imageSize(bytes, mediaType as AgentImageMediaType);
+    if (!size) return invalidRequest();
+    return {
+      mediaType: mediaType as AgentImageMediaType,
+      data,
+      width: size.width,
+      height: size.height,
+      sha256: "",
+    };
+  });
+}
+
+/// El sha256 de cada pantallazo: entra al hash del turno (un reintento con
+/// otras imágenes es otro pedido) y la base lo devuelve para confirmar que
+/// guardó esos mismos bytes.
+export async function digestGatewayImages(
+  request: AgentGatewayRequest,
+): Promise<AgentGatewayRequest> {
+  if (!request.images) return request;
+  const images = await Promise.all(request.images.map(async (image) => ({
+    ...image,
+    sha256: hexDigest(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", decodeBase64(image.data))),
+    ),
+  })));
+  return { ...request, images };
+}
+
+function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function hexDigest(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/// Ancho y alto desde la cabecera: el IHDR de un PNG, el primer SOF de un
+/// JPEG. Null si los primeros bytes no son del tipo declarado o la cabecera
+/// no se puede leer.
+export function imageSize(
+  bytes: Uint8Array,
+  mediaType: AgentImageMediaType,
+): { width: number; height: number } | null {
+  const valid = (width: number, height: number) =>
+    width >= 1 && width <= 8000 && height >= 1 && height <= 8000 ? { width, height } : null;
+  if (mediaType === "image/png") {
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (bytes.byteLength < 24 || signature.some((byte, index) => bytes[index] !== byte)) {
+      return null;
+    }
+    // Lo primero después de la firma es el IHDR: largo (4), «IHDR», ancho y alto.
+    if (String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== "IHDR") return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return valid(view.getUint32(16), view.getUint32(20));
+  }
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return null;
+  let offset = 2;
+  while (offset + 4 <= bytes.byteLength) {
+    if (bytes[offset] !== 0xff) return null;
+    const marker = bytes[offset + 1];
+    if (marker === 0xff) {
+      offset++;
+      continue;
+    }
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
+    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (length < 2) return null;
+    const isFrame = marker >= 0xc0 && marker <= 0xcf &&
+      marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    if (isFrame) {
+      if (offset + 9 > bytes.byteLength) return null;
+      const height = (bytes[offset + 5] << 8) | bytes[offset + 6];
+      const width = (bytes[offset + 7] << 8) | bytes[offset + 8];
+      return valid(width, height);
+    }
+    offset += 2 + length;
+  }
+  return null;
 }
 
 function parseViewContext(value: unknown): AgentGatewayRequest["viewContext"] {
@@ -858,7 +995,7 @@ function corsHeaders(
 ): HeadersInit {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}`,
+      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}`,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

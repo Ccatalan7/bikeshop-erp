@@ -15,6 +15,7 @@
 #
 # One bare table name per line; comments and blank lines are ignored.
 
+assistant_message_images
 companies
 company_bank_accounts
 customer_addresses

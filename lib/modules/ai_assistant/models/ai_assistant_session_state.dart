@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../services/ai_service.dart';
+import 'ai_assistant_image_attachment.dart';
 
 /// Lifecycle of the assistant session as far as the operator is concerned.
 ///
@@ -79,16 +80,23 @@ class AIAssistantTranscriptEntry {
     required this.text,
     this.cards = const <AIAssistantActionCard>[],
     this.runId,
+    this.images = const <AIAssistantImageAttachment>[],
   });
 
   const AIAssistantTranscriptEntry.notice(this.text)
       : role = AIAssistantTranscriptRole.notice,
         cards = const <AIAssistantActionCard>[],
-        runId = null;
+        runId = null,
+        images = const <AIAssistantImageAttachment>[];
 
   final AIAssistantTranscriptRole role;
   final String text;
   final List<AIAssistantActionCard> cards;
+
+  /// Los pantallazos que la persona adjuntó a este mensaje, ya reducidos. La
+  /// conversación vive en memoria: se dibujan desde aquí, sin volver a
+  /// pedirlos al servidor.
+  final List<AIAssistantImageAttachment> images;
 
   /// La corrida del servidor que produjo esta respuesta (ver
   /// [AIAssistantResponse.runId]).

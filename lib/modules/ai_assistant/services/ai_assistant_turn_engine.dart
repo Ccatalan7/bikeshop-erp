@@ -5,6 +5,7 @@ import '../../inventory/services/inventory_service.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
+import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
 
@@ -42,6 +43,22 @@ abstract interface class AIAssistantTurnEngine {
   bool get supportsProblemReports;
 
   void resetChat();
+}
+
+/// Optional capability of the gateway runtime (20261213010000): a turn that
+/// carries screenshots. The session offers to attach only when its engine
+/// implements this; the legacy engine never receives an image.
+abstract interface class AIAssistantImageTurnEngine {
+  Future<AIAssistantResponse> sendMessageWithImages(
+    String message, {
+    required List<AIAssistantImageAttachment> images,
+    required AIAssistantTurnAuthority authority,
+    List<MechanicJob>? jobs,
+    bool jobsAreCurrentView = false,
+    bool visibleJobsSourceUnavailable = false,
+    AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  });
 }
 
 /// Optional direct-command capability implemented only by the governed

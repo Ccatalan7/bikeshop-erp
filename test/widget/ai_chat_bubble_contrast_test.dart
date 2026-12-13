@@ -53,12 +53,15 @@ void main() {
       final bubbleFinder = find.byKey(bubbleKey);
       expect(bubbleFinder, findsOneWidget);
 
+      // Desde el lienzo de pantallazos (2026-12-12) la respuesta va sin
+      // burbuja, sobre el fondo del panel: su texto se lee contra ese fondo.
       final bubble = tester.widget<Container>(bubbleFinder);
-      final decoration = bubble.decoration! as BoxDecoration;
+      expect(bubble.decoration, isNull);
       final scheme = Theme.of(tester.element(bubbleFinder)).colorScheme;
-      expect(decoration.color, scheme.surfaceContainerHighest);
+      final ground =
+          Theme.of(tester.element(bubbleFinder)).scaffoldBackgroundColor;
       expect(
-        _contrastRatio(scheme.onSurface, decoration.color!),
+        _contrastRatio(scheme.onSurface, ground),
         greaterThanOrEqualTo(4.5),
       );
       expect(tester.takeException(), isNull);
