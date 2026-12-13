@@ -17,12 +17,16 @@ Map<String, Object?> _storeInput(
   String name = 'Proveedor',
   String origin = 'https://portal.proveedor.cl',
   String? method,
+  bool? hasAccount,
+  bool? signIn,
 }) =>
     <String, Object?>{
       'supplierId': supplierId,
       'supplierName': name,
       'origin': origin,
       'browserMethod': method,
+      if (hasAccount != null) 'hasAccount': hasAccount,
+      if (signIn != null) 'signIn': signIn,
     };
 
 AIAssistantClientToolRequest _clientRequest(Map<String, Object?> input) =>
@@ -146,6 +150,8 @@ void main() {
   group('correr el pedido', () {
     late List<_Recorded> recorded;
     late List<String> reads;
+    late List<SupplierStoreBrowserTarget> readTargets;
+    late List<String> accountLookups;
 
     SupplierStoreBrowserClientTool tool({
       Map<String, String?> registered = const <String, String?>{
@@ -155,10 +161,20 @@ void main() {
       SupplierStoreBrowserReading Function(SupplierStoreBrowserTarget target)?
           read,
       bool recordFails = false,
+      Map<String, String?>? accountPortals,
+      bool accountLookupFails = false,
     }) =>
         SupplierStoreBrowserClientTool(
+          accountOrigin: accountPortals == null && !accountLookupFails
+              ? null
+              : (supplierId) async {
+                  accountLookups.add(supplierId);
+                  if (accountLookupFails) throw StateError('sin permiso');
+                  return accountPortals![supplierId];
+                },
           read: (target, query) async {
             reads.add('${target.supplierId}|$query');
+            readTargets.add(target);
             return (read ??
                 (_) => SupplierStoreBrowserReading.read(
                       method: SupplierStoreBrowserMethod.portalTable,
@@ -185,6 +201,8 @@ void main() {
     setUp(() {
       recorded = <_Recorded>[];
       reads = <String>[];
+      readTargets = <SupplierStoreBrowserTarget>[];
+      accountLookups = <String>[];
     });
 
     test('lee cada proveedor y deja lo leído con el id del pedido', () async {
@@ -261,8 +279,142 @@ void main() {
       expect(recorded, isEmpty);
     });
 
-    test('declara un solo nombre', () {
-      expect(tool().tools, <String>{'supplier_store_browser'});
+    test('declara la herramienta y que sabe leer con la cuenta del taller', () {
+      expect(tool().tools, <String>{
+        'supplier_store_browser',
+        'supplier_account_session',
+      });
+    });
+
+    test('donde el taller compra con cuenta, el lector lo sabe', () async {
+      await tool().run(_clientRequest(<String, Object?>{
+        'query': 'cadena 9v',
+        'stores': <Object?>[
+          _storeInput(_portal, hasAccount: true, signIn: true),
+          _storeInput(
+            _store,
+            origin: 'https://tienda.cl',
+            hasAccount: true,
+            signIn: false,
+          ),
+        ],
+      }));
+      final portal =
+          readTargets.singleWhere((target) => target.supplierId == _portal);
+      final store =
+          readTargets.singleWhere((target) => target.supplierId == _store);
+      expect(portal.hasAccount, isTrue);
+      expect(portal.signInMayBeTried, isTrue);
+      expect(store.hasAccount, isTrue);
+      // El ingreso falló hace poco: se lee, pero no se prueba la clave.
+      expect(store.signInMayBeTried, isFalse);
+    });
+
+    test('un servidor anterior no habla de cuentas: se lee como antes',
+        () async {
+      await tool(accountPortals: const <String, String?>{}).run(
+        _clientRequest(<String, Object?>{
+          'query': 'cadena 9v',
+          'stores': <Object?>[_storeInput(_portal)],
+        }),
+      );
+      expect(readTargets.single.hasAccount, isFalse);
+      expect(readTargets.single.signInMayBeTried, isFalse);
+      expect(accountLookups, isEmpty, reason: 'sin cuenta no hay qué buscar');
+    });
+
+    test('el ingreso no se intenta sin cuenta, lo diga quien lo diga',
+        () async {
+      await tool().run(_clientRequest(<String, Object?>{
+        'query': 'cadena 9v',
+        'stores': <Object?>[_storeInput(_portal, signIn: true)],
+      }));
+      expect(readTargets.single.signInMayBeTried, isFalse);
+    });
+
+    test('se lee el portal de la cuenta cuando es otro sitio del proveedor',
+        () async {
+      // La ficha tiene la tienda al público; el taller compra en el sitio
+      // mayorista del mismo proveedor.
+      await tool(
+        accountPortals: const <String, String?>{
+          _store: 'https://mayoristas.tienda.cl',
+        },
+        read: (target) => SupplierStoreBrowserReading.read(
+          method: SupplierStoreBrowserMethod.pageCards,
+          offers: const <SupplierStoreBrowserOffer>[
+            SupplierStoreBrowserOffer(name: 'Cadena 9v', price: 6990),
+          ],
+        ).withAccountSession(SupplierAccountSession.signedIn),
+      ).run(_clientRequest(<String, Object?>{
+        'query': 'cadena 9v',
+        'stores': <Object?>[
+          _storeInput(
+            _store,
+            origin: 'https://tienda.cl',
+            method: 'woocommerce_store_api',
+            hasAccount: true,
+            signIn: true,
+          ),
+        ],
+      }));
+      expect(accountLookups, <String>[_store]);
+      expect(readTargets.single.origin, 'https://mayoristas.tienda.cl');
+      expect(readTargets.single.hasAccount, isTrue);
+      expect(readTargets.single.signInMayBeTried, isTrue);
+      // Lo que se sabía era de la tienda al público, no de este sitio.
+      expect(readTargets.single.knownMethod, isNull);
+      // Se anota el sitio que de verdad se leyó, y con qué sesión.
+      expect(recorded.single.target.origin, 'https://mayoristas.tienda.cl');
+      expect(
+        recorded.single.reading.accountSession,
+        SupplierAccountSession.signedIn,
+      );
+    });
+
+    test('el mismo sitio, o ninguno que se pueda ver, deja el de la ficha',
+        () async {
+      for (final portals in <Map<String, String?>>[
+        const <String, String?>{_store: 'https://tienda.cl'},
+        const <String, String?>{_store: null},
+        const <String, String?>{_store: 'http://mayoristas.tienda.cl'},
+        const <String, String?>{_store: 'https://10.0.0.7'},
+      ]) {
+        readTargets.clear();
+        await tool(accountPortals: portals).run(
+          _clientRequest(<String, Object?>{
+            'query': 'cadena 9v',
+            'stores': <Object?>[
+              _storeInput(
+                _store,
+                origin: 'https://tienda.cl',
+                hasAccount: true,
+                signIn: true,
+              ),
+            ],
+          }),
+        );
+        expect(readTargets.single.origin, 'https://tienda.cl',
+            reason: '$portals');
+      }
+    });
+
+    test('quien no puede ver la cuenta lee el sitio de la ficha', () async {
+      await tool(accountLookupFails: true).run(
+        _clientRequest(<String, Object?>{
+          'query': 'cadena 9v',
+          'stores': <Object?>[
+            _storeInput(
+              _store,
+              origin: 'https://tienda.cl',
+              hasAccount: true,
+              signIn: true,
+            ),
+          ],
+        }),
+      );
+      expect(readTargets.single.origin, 'https://tienda.cl');
+      expect(recorded.single.reading.status, SupplierStoreBrowserStatus.ok);
     });
   });
 

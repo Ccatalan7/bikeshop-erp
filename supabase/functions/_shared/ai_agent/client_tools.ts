@@ -14,7 +14,16 @@ import type { AgentClientToolRequest, AgentRunEvents } from "./run_events.ts";
 /// Leer la tienda o el portal de un proveedor en el navegador del ERP.
 export const SUPPLIER_STORE_BROWSER_TOOL = "supplier_store_browser";
 
-const knownClientTools: ReadonlySet<string> = new Set([SUPPLIER_STORE_BROWSER_TOOL]);
+/// La app, además, dice con qué sesión leyó (la cuenta del taller o
+/// ninguna) e inicia esa sesión con la clave guardada. Es una capacidad de
+/// la herramienta de arriba, no un pedido aparte: el servidor nunca la pide
+/// sola, y una app que no la declara sigue leyendo como antes.
+export const SUPPLIER_ACCOUNT_SESSION_CAPABILITY = "supplier_account_session";
+
+const knownClientTools: ReadonlySet<string> = new Set([
+  SUPPLIER_STORE_BROWSER_TOOL,
+  SUPPLIER_ACCOUNT_SESSION_CAPABILITY,
+]);
 
 /// Un aviso de estado cabe en una línea de la app.
 const MAX_STATUS_LABEL_LENGTH = 80;

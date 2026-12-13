@@ -7,7 +7,11 @@ import type {
   JsonValue,
 } from "./contracts.ts";
 import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
-import { type AgentClientToolBridge, SUPPLIER_STORE_BROWSER_TOOL } from "./client_tools.ts";
+import {
+  type AgentClientToolBridge,
+  SUPPLIER_ACCOUNT_SESSION_CAPABILITY,
+  SUPPLIER_STORE_BROWSER_TOOL,
+} from "./client_tools.ts";
 import {
   type AgentPublicResearchClient,
   createPublicResearchRequest,
@@ -1012,6 +1016,14 @@ const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
   "unreachable",
   "unreadable",
 ]);
+/// Con qué sesión leyó la app la tienda de un proveedor donde el taller
+/// tiene cuenta: con la de la cuenta, sin ninguna, o tras un ingreso que no
+/// resultó.
+const SUPPLIER_ACCOUNT_SESSIONS: ReadonlySet<string> = new Set([
+  "signed_in",
+  "signed_out",
+  "sign_in_failed",
+]);
 
 async function executeSupplierStock(
   call: AgentToolCall,
@@ -1089,17 +1101,23 @@ async function executeSupplierStock(
   // Por qué no hay navegador en esta llamada, si no lo hay: la app no lo
   // tiene, o lo tiene y no queda tiempo para esperarlo.
   const withoutBrowser = bridge ? "no_time_left" : "not_on_this_device";
+  // Una app que inicia la sesión de la cuenta del taller lee primero a los
+  // proveedores con cuenta: el precio que importa es el de la cuenta.
+  const accountBrowser = browser !== undefined &&
+    bridge?.supports(SUPPLIER_ACCOUNT_SESSION_CAPABILITY) === true;
   const plans = targets
     .filter((target) => target.source === "store")
     .slice(0, 5)
-    .map((target) => planStoreRead(target, now, browser !== undefined, withoutBrowser));
+    .map((target) =>
+      planStoreRead(target, now, browser !== undefined, withoutBrowser, accountBrowser)
+    );
   // Lo que ya se sabe que es del navegador sale al tiro, mientras el servidor
   // lee las demás tiendas.
   browser?.request(plans.filter((plan) => plan.kind === "browser"));
   const serverItems = await Promise.all(
     plans.map((plan) =>
       plan.kind === "server"
-        ? readStoreFromServer(plan, query, client, reader, signal, context)
+        ? readStoreFromServer(plan, query, client, reader, signal, context, now)
         : Promise.resolve(null)
     ),
   );
@@ -1125,14 +1143,12 @@ async function executeSupplierStock(
     const wentToBrowser = plan.kind === "browser" || escalated.has(index);
     if (wentToBrowser && browser?.asked(supplierId)) {
       const reading = browserReadings.get(supplierId);
-      return reading
-        ? visibleBrowserReading(plan.target.supplierName, reading)
-        : visibleStoreReading(
-          plan.target.supplierName,
-          { method: "erp_browser", status: "reading", offers: [] },
-          null,
-          false,
-        );
+      return reading ? visibleBrowserReading(plan.target, reading, now) : visibleStoreReading(
+        plan.target.supplierName,
+        { method: "erp_browser", status: "reading", offers: [] },
+        null,
+        false,
+      );
     }
     const read = serverItems[index];
     if (read) return read.item;
@@ -1272,19 +1288,79 @@ function visibleStoreReading(
 
 /// Lo que anotó el navegador del ERP para este pedido.
 function visibleBrowserReading(
-  supplierName: JsonValue | undefined,
+  target: JsonObject,
   reading: JsonObject,
+  now: number,
 ): JsonObject {
   const status = typeof reading.status === "string" &&
       SUPPLIER_BROWSER_STATUSES.has(reading.status)
     ? reading.status
     : "unreadable";
-  return visibleStoreReading(
-    supplierName,
-    { method: "erp_browser", status, offers: reading.offers ?? [] },
-    typeof reading.checkedAt === "string" ? reading.checkedAt : null,
-    false,
-  );
+  return {
+    ...visibleStoreReading(
+      target.supplierName,
+      { method: "erp_browser", status, offers: reading.offers ?? [] },
+      typeof reading.checkedAt === "string" ? reading.checkedAt : null,
+      false,
+    ),
+    ...accountOfReading(target, {
+      readBy: "erp_browser",
+      browserMethod: reading.browserMethod,
+      accountSession: reading.accountSession,
+      status,
+    }, now),
+  };
+}
+
+/// De quién es el precio leído cuando el taller tiene cuenta con ese
+/// proveedor: de la cuenta (`signed_in`) o el público de la tienda. Sin
+/// cuenta no hay nada que advertir y el campo no viaja.
+///
+/// El dueño lo pidió el 2026-12-13, con una respuesta que mostraba los
+/// precios públicos de un proveedor donde el taller compra con cuenta, sin
+/// decirlo: «al agente debió haberme advertido eso».
+function accountOfReading(
+  target: JsonObject,
+  reading: {
+    readBy: "server" | "erp_browser";
+    browserMethod?: JsonValue;
+    accountSession?: JsonValue;
+    status: string;
+  },
+  now: number,
+): JsonObject {
+  if (target.hasAccount !== true) return {};
+  const answered = reading.status === "ok" || reading.status === "no_matches";
+  const said = reading.accountSession;
+  let account: string;
+  if (typeof said === "string" && SUPPLIER_ACCOUNT_SESSIONS.has(said)) {
+    account = said;
+  } else if (reading.readBy === "server") {
+    // El servidor nunca tiene la sesión de la cuenta: lo suyo es el precio
+    // público.
+    account = "signed_out";
+  } else if (reading.browserMethod === "portal_table" && answered) {
+    // La tabla de un portal sólo se ve con la sesión iniciada.
+    account = "signed_in";
+  } else {
+    // Una app anterior, que no dice con qué sesión leyó.
+    account = "unknown";
+  }
+  // Un ingreso que falló hace poco no se repite en cada pregunta, pero la
+  // advertencia sigue valiendo mientras nadie cambie la clave.
+  const failedAt = typeof target.accountSignInFailedAt === "string"
+    ? Date.parse(target.accountSignInFailedAt)
+    : NaN;
+  if (
+    (account === "signed_out" || account === "unknown") &&
+    target.accountSignInMayBeTried === false &&
+    Number.isFinite(failedAt) && now - failedAt < SUPPLIER_STORE_FAILURE_REST_MS
+  ) {
+    account = "sign_in_failed";
+  }
+  // Sin precios leídos, sólo importa saber que el ingreso falló.
+  if (!answered && account !== "sign_in_failed") return {};
+  return { account };
 }
 
 /// Un proveedor que se lee por el navegador del ERP, preguntado desde un
@@ -1358,19 +1434,39 @@ function planStoreRead(
   now: number,
   browserAvailable: boolean,
   withoutBrowser: "not_on_this_device" | "no_time_left",
+  accountBrowser = false,
 ): StorePlan {
+  // Con cuenta del taller y una app que inicia su sesión, se lee por el
+  // navegador aunque la tienda tenga una conexión pública: el servidor sólo
+  // ve el precio público.
+  const readsWithAccount = accountBrowser && target.hasAccount === true &&
+    !browserIsResting(target, now);
   const recent = target.recentReading;
   if (recent !== null && typeof recent === "object" && !Array.isArray(recent)) {
     const reading = recent as JsonObject;
-    if (typeof reading.method === "string" && typeof reading.status === "string") {
+    const fromBrowser = reading.readBy === "erp_browser";
+    if (
+      typeof reading.method === "string" && typeof reading.status === "string" &&
+      // Lo que el servidor leyó hace poco no reemplaza la lectura con la
+      // cuenta, si esta app puede hacerla.
+      (fromBrowser || !readsWithAccount)
+    ) {
       return {
         kind: "final",
-        item: visibleStoreReading(
-          target.supplierName,
-          { method: reading.method, status: reading.status, offers: reading.offers ?? [] },
-          typeof reading.checkedAt === "string" ? reading.checkedAt : null,
-          true,
-        ),
+        item: {
+          ...visibleStoreReading(
+            target.supplierName,
+            { method: reading.method, status: reading.status, offers: reading.offers ?? [] },
+            typeof reading.checkedAt === "string" ? reading.checkedAt : null,
+            true,
+          ),
+          ...accountOfReading(target, {
+            readBy: fromBrowser ? "erp_browser" : "server",
+            browserMethod: reading.browserMethod,
+            accountSession: reading.accountSession,
+            status: reading.status,
+          }, now),
+        },
       };
     }
   }
@@ -1386,6 +1482,7 @@ function planStoreRead(
       ),
     };
   }
+  if (readsWithAccount) return { kind: "browser", target, origin };
   const knownMethod = typeof target.method === "string" ? target.method : null;
   const lastStatus = target.lastStatus;
   // Lo que se DETECTÓ de un portal —pide clave, está protegido, no tiene una
@@ -1454,6 +1551,7 @@ async function readStoreFromServer(
   reader: SupplierStoreReader | undefined,
   signal: AbortSignal,
   context: AgentToolExecutionContext | undefined,
+  now: number,
 ): Promise<{ item: JsonObject; good: boolean }> {
   const { target, origin, knownMethod } = plan;
   if (!reader) {
@@ -1505,7 +1603,10 @@ async function readStoreFromServer(
     // La lectura no quedó anotada; se contesta igual con lo leído.
   }
   return {
-    item: visibleStoreReading(target.supplierName, reading, checkedAt, false),
+    item: {
+      ...visibleStoreReading(target.supplierName, reading, checkedAt, false),
+      ...accountOfReading(target, { readBy: "server", status: reading.status }, now),
+    },
     good: reading.status === "ok" || reading.status === "no_matches",
   };
 }
@@ -1542,6 +1643,11 @@ class SupplierBrowserReadings {
           browserMethod: typeof plan.target.browserMethod === "string"
             ? plan.target.browserMethod
             : null,
+          // Si el taller tiene cuenta ahí, y si vale la pena intentar el
+          // ingreso (no falló hace poco con esta misma clave).
+          hasAccount: plan.target.hasAccount === true,
+          signIn: plan.target.hasAccount === true &&
+            plan.target.accountSignInMayBeTried === true,
         }]
         : []
     );

@@ -479,6 +479,8 @@ Deno.test("a portal with a login is read by the ERP browser while the answer is 
         supplierName: "Mayorista con clave",
         origin: "https://portal.mayorista-ejemplo.cl",
         browserMethod: "portal_table",
+        hasAccount: false,
+        signIn: false,
       }],
     },
   }]);
@@ -786,4 +788,248 @@ Deno.test("an app that cannot read portals is never asked to", async () => {
   );
   assertEquals(link.requests.length, 0);
   assertEquals(output.items[0].browser, "not_on_this_device");
+});
+
+// ── La cuenta del taller: el precio dice de quién es (2026-12-13) ──────────
+//
+// El dueño preguntó por un proveedor donde el taller compra con cuenta y la
+// respuesta mostró los precios públicos de la tienda sin decirlo.
+
+const accountApp = ["supplier_store_browser", "supplier_account_session"];
+
+Deno.test("where the taller has an account, a price the server read is told as public", async () => {
+  const { executor, reads } = setup([
+    storeItem({ hasAccount: true, accountSignInMayBeTried: true }),
+  ]);
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: ["Droppbike"] })).outputText,
+  );
+  assertEquals(reads.length, 1, "from the web there is only the server to read it");
+  assertEquals(output.items[0].status, "ok");
+  assertEquals(output.items[0].account, "signed_out");
+});
+
+Deno.test("without an account there is nothing to warn about", async () => {
+  const { executor } = setup([storeItem({ hasAccount: false })]);
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: ["Droppbike"] })).outputText,
+  );
+  assertEquals("account" in output.items[0], false);
+});
+
+Deno.test("an app that signs in reads the account supplier itself, public connection or not", async () => {
+  const time = fakeClock();
+  const link = fakeBridge(accountApp);
+  const { executor, reads } = setup(
+    [storeItem({
+      method: "woocommerce_store_api",
+      detectedAt: new Date(time.start - 3_600_000).toISOString(),
+      hasAccount: true,
+      accountSignInMayBeTried: true,
+    })],
+    tenantId,
+    {
+      clock: time.clock,
+      browserReadings: () => [browserReading({
+        entityId: storeSupplier,
+        browserMethod: "woocommerce_store_api",
+        accountSession: "signed_in",
+      })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 0, "the server only sees the public price");
+  assertEquals(
+    (link.requests[0].input.stores as JsonObject[])[0],
+    {
+      supplierId: storeSupplier,
+      supplierName: "Droppbike",
+      origin: "https://droppbike.cl",
+      browserMethod: null,
+      hasAccount: true,
+      signIn: true,
+    },
+  );
+  assertEquals(output.items[0].readVia, "erp_browser");
+  assertEquals(output.items[0].account, "signed_in");
+});
+
+Deno.test("an older app reads as before and nobody knows which prices it saw", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, reads } = setup(
+    [
+      storeItem({
+        method: "woocommerce_store_api",
+        detectedAt: new Date(time.start - 3_600_000).toISOString(),
+        hasAccount: true,
+        accountSignInMayBeTried: true,
+      }),
+      portalItem({ hasAccount: true, accountSignInMayBeTried: true }),
+    ],
+    tenantId,
+    {
+      clock: time.clock,
+      browserReadings: () => [browserReading({ browserMethod: "page_cards" })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 1, "the public connection is still the server's");
+  assertEquals(output.items[0].account, "signed_out");
+  assertEquals(output.items[1].readVia, "erp_browser");
+  assertEquals(output.items[1].account, "unknown", "cards may be public or the account's");
+});
+
+Deno.test("a portal table is only seen with the session open", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor } = setup(
+    [portalItem({ hasAccount: true, accountSignInMayBeTried: true })],
+    tenantId,
+    { clock: time.clock, browserReadings: () => [browserReading()] },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].account, "signed_in");
+});
+
+Deno.test("a sign-in that failed is said and is not tried again on every question", async () => {
+  const time = fakeClock();
+  const link = fakeBridge(accountApp);
+  const { executor } = setup(
+    [portalItem({
+      hasAccount: true,
+      accountSignInMayBeTried: false,
+      accountSignInFailedAt: new Date(time.start - 20 * 60_000).toISOString(),
+    })],
+    tenantId,
+    {
+      clock: time.clock,
+      browserReadings: () => [browserReading({
+        browserMethod: "page_cards",
+        accountSession: "signed_out",
+      })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals((link.requests[0].input.stores as JsonObject[])[0].signIn, false);
+  assertEquals(output.items[0].account, "sign_in_failed");
+});
+
+Deno.test("with the account app, what the server read a minute ago is not the account's price", async () => {
+  const time = fakeClock();
+  const recent = {
+    method: "woocommerce_store_api",
+    browserMethod: null,
+    readBy: "server",
+    accountSession: null,
+    status: "ok",
+    offers: [{ name: "Motor sellado 68/118", price: 8990 }],
+    checkedAt: new Date(time.start - 60_000).toISOString(),
+  };
+  const item = storeItem({
+    method: "woocommerce_store_api",
+    detectedAt: new Date(time.start - 3_600_000).toISOString(),
+    hasAccount: true,
+    accountSignInMayBeTried: true,
+    recentReading: recent,
+  });
+
+  const link = fakeBridge(accountApp);
+  const withApp = setup([item], tenantId, {
+    clock: time.clock,
+    browserReadings: () => [browserReading({
+      entityId: storeSupplier,
+      browserMethod: "woocommerce_store_api",
+      accountSession: "signed_in",
+    })],
+  });
+  const fromApp = JSON.parse(
+    (await run(withApp.executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(link.requests.length, 1, "the app is asked for the account's price");
+  assertEquals(fromApp.items[0].account, "signed_in");
+
+  const fromWeb = JSON.parse(
+    (await run(setup([item]).executor, { query: "motor sellado 118", suppliers: null }))
+      .outputText,
+  );
+  assertEquals(fromWeb.items[0].reused, true);
+  assertEquals(fromWeb.items[0].account, "signed_out", "reused, and still said as public");
+});
+
+Deno.test("a reading without prices only carries the account when the sign-in failed", async () => {
+  const time = fakeClock();
+  const read = async (accountSession: string) => {
+    const link = fakeBridge(accountApp);
+    const { executor } = setup(
+      [portalItem({ hasAccount: true, accountSignInMayBeTried: true })],
+      tenantId,
+      {
+        clock: time.clock,
+        browserReadings: () => [browserReading({
+          browserMethod: null,
+          status: "login_required",
+          offers: [],
+          accountSession,
+        })],
+      },
+    );
+    return JSON.parse(
+      (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+        clientTools: link.bridge,
+        deadlineAt: time.start + 80_000,
+      })).outputText,
+    ).items[0];
+  };
+  const failed = await read("sign_in_failed");
+  assertEquals([failed.status, failed.account], ["login_required", "sign_in_failed"]);
+  const waiting = await read("signed_out");
+  assertEquals(waiting.status, "login_required");
+  assertEquals("account" in waiting, false, "login_required already says it");
+});
+
+Deno.test("a session the app invents is not repeated to the model", async () => {
+  const time = fakeClock();
+  const link = fakeBridge(accountApp);
+  const { executor } = setup(
+    [portalItem({ hasAccount: true, accountSignInMayBeTried: true })],
+    tenantId,
+    {
+      clock: time.clock,
+      browserReadings: () => [browserReading({
+        browserMethod: "page_cards",
+        accountSession: "half_signed",
+      })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].account, "unknown");
 });

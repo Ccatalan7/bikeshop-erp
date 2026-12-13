@@ -131,15 +131,42 @@ Map<String, Object?> _detected({
   bool hasLoginForm = false,
   List<String> platforms = const <String>[],
   Map<String, Object?>? search,
+  String? session,
+  String? loginUrl,
 }) =>
     <String, Object?>{
-      'version': '1.0.0',
+      'version': '1.1.0',
       'url': '$_origin/',
       'challenge': challenge,
       'maintenance': maintenance,
       'hasLoginForm': hasLoginForm,
       'platforms': platforms,
       'search': search,
+      'session': session,
+      'loginUrl': loginUrl,
+    };
+
+/// El mismo proveedor, donde el taller compra con cuenta.
+const _accountTarget = SupplierStoreBrowserTarget(
+  supplierId: _supplierId,
+  supplierName: 'Proveedor',
+  origin: _origin,
+  hasAccount: true,
+  signInMayBeTried: true,
+);
+
+const _chainSearch = '$_origin/buscar?tipo=producto&q=cadena+9v';
+
+/// La página de resultados con una cadena, y la sesión que ella misma dice.
+Map<String, Map<String, Object?>> _chainPage(num price, {String? session}) =>
+    <String, Map<String, Object?>>{
+      _chainSearch: <String, Object?>{
+        'method': 'page_cards',
+        'offers': <Object?>[_offer('Cadena 9v KMC', price: price)],
+        'noResults': false,
+        'hasLoginForm': false,
+        'session': session,
+      },
     };
 
 Map<String, Object?> _offer(String name, {num? price, bool? inStock}) =>
@@ -602,6 +629,297 @@ void main() {
           await _reader(page, withCredential: true).read(_target, 'cadena');
       expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
       expect(page.submitted, hasLength(1));
+    });
+  });
+
+  // El dueño, 2026-12-13: «esas respuestas no son los precios mayoristas
+  // porque no se pudo logear… al agente debió haberme advertido eso».
+  group('un proveedor donde el taller compra con cuenta', () {
+    test('con la sesión ya iniciada, lee y dice que son precios de la cuenta',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm, session: 'signed_in'),
+        pages: _chainPage(7990, session: 'signed_in'),
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(asks, isEmpty, reason: 'no hay nada que iniciar');
+      expect(page.submitted, isEmpty);
+    });
+
+    test('sin sesión, entra con la clave guardada antes de leer', () async {
+      final page = _FakePage(
+        detect: <Object?>[
+          _detected(
+            search: _searchForm,
+            session: 'signed_out',
+            loginUrl: '$_origin/web/login',
+          ),
+          // La portada, cargada de nuevo después del ingreso.
+          _detected(search: _searchForm, session: 'signed_in'),
+        ],
+        pages: _chainPage(7990, session: 'signed_in'),
+        loginCapability: 'safe-to-submit',
+      );
+      final asks = <String>[];
+      final keptAlive = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+        keptAlive: keptAlive,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.loads, <String>[
+        '$_origin/',
+        '$_origin/web/login',
+        '$_origin/',
+        _chainSearch,
+      ]);
+      expect(asks, <String>['$_supplierId|$_origin']);
+      expect(page.submitted, hasLength(1));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.price, 7990);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(keptAlive, hasLength(1));
+    });
+
+    test('si el ingreso no resulta, lee igual y dice que la clave no entró',
+        () async {
+      // La cuenta dejó de servir: lo que se lee es el precio público, y eso
+      // es justo lo que hay que advertir.
+      final page = _FakePage(
+        detect: _detected(
+          search: _searchForm,
+          session: 'signed_out',
+          loginUrl: '$_origin/web/login',
+        ),
+        pages: _chainPage(12990, session: 'signed_out'),
+        loginCapability: 'safe-to-submit',
+      );
+      final keptAlive = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        keptAlive: keptAlive,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.submitted, hasLength(1), reason: 'un intento, no más');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.price, 12990);
+      expect(reading.accountSession, SupplierAccountSession.signInFailed);
+      expect(keptAlive, isEmpty, reason: 'no hay sesión que mantener');
+    });
+
+    test('un ingreso que falló hace poco no se repite: se lee sin sesión',
+        () async {
+      final page = _FakePage(
+        detect: _detected(
+          search: _searchForm,
+          session: 'signed_out',
+          loginUrl: '$_origin/web/login',
+        ),
+        pages: _chainPage(12990, session: 'signed_out'),
+        loginCapability: 'safe-to-submit',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(
+        const SupplierStoreBrowserTarget(
+          supplierId: _supplierId,
+          supplierName: 'Proveedor',
+          origin: _origin,
+          hasAccount: true,
+          // El servidor: «falló hace poco y la clave no cambió».
+          signInMayBeTried: false,
+        ),
+        'cadena 9v',
+      );
+      expect(page.loads, <String>['$_origin/', _chainSearch]);
+      expect(asks, isEmpty);
+      expect(page.submitted, isEmpty);
+      expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+
+    test('un ingreso que pide a una persona no recibe la clave', () async {
+      final page = _FakePage(
+        detect: _detected(
+          search: _searchForm,
+          session: 'signed_out',
+          loginUrl: '$_origin/web/login',
+        ),
+        pages: _chainPage(12990, session: 'signed_out'),
+        // Un CAPTCHA, un código o un envío sin cifrar.
+        loginCapability: 'interaction-required',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(asks, isEmpty);
+      expect(page.submitted, isEmpty);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+
+    test('el ingreso sólo se busca en el mismo sitio y por HTTPS', () async {
+      for (final loginUrl in <String>[
+        'https://otro-sitio.cl/login',
+        'http://tienda.proveedor.cl/login',
+      ]) {
+        final page = _FakePage(
+          detect: _detected(
+            search: _searchForm,
+            session: 'signed_out',
+            loginUrl: loginUrl,
+          ),
+          pages: _chainPage(12990, session: 'signed_out'),
+          loginCapability: 'safe-to-submit',
+        );
+        final asks = <String>[];
+        final reading = await _reader(
+          page,
+          withCredential: true,
+          credentialAsks: asks,
+        ).read(_accountTarget, 'cadena 9v');
+        expect(page.loads, isNot(contains(loginUrl)), reason: loginUrl);
+        expect(asks, isEmpty, reason: loginUrl);
+        expect(reading.accountSession, SupplierAccountSession.signedOut);
+      }
+    });
+
+    test('si ninguna página dice la sesión, no se inventa', () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: _chainPage(9990),
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, isNull);
+    });
+
+    test('la sesión que vale es la de la página de donde salen los precios',
+        () async {
+      final page = _FakePage(
+        // La portada no lo dice; la página de resultados, sí.
+        detect: _detected(search: _searchForm),
+        pages: _chainPage(12990, session: 'signed_out'),
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+
+    test('la conexión de la tienda también dice con qué sesión se pidió',
+        () async {
+      final page = _FakePage(
+        detect: _detected(
+          platforms: <String>['woocommerce_store_api'],
+          session: 'signed_in',
+        ),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[_offer('Cadena 9v', price: 7990)],
+          },
+        },
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(reading.method, 'woocommerce_store_api');
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('sin cuenta del taller no se entra ni se dice nada de la sesión',
+        () async {
+      final page = _FakePage(
+        detect: _detected(
+          search: _searchForm,
+          session: 'signed_out',
+          loginUrl: '$_origin/web/login',
+        ),
+        pages: _chainPage(12990, session: 'signed_out'),
+        loginCapability: 'safe-to-submit',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_target, 'cadena 9v');
+      expect(page.loads, <String>['$_origin/', _chainSearch]);
+      expect(asks, isEmpty);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, isNull);
+    });
+
+    test('un portal que pide clave y no deja entrar dice que el ingreso falló',
+        () async {
+      final page = _FakePage(
+        detect: _detected(hasLoginForm: true, session: 'signed_out'),
+        loginCapability: 'safe-to-submit',
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(page.submitted, hasLength(1));
+      expect(reading.accountSession, SupplierAccountSession.signInFailed);
+    });
+
+    test('la tabla de un portal sólo se ve con la sesión iniciada', () async {
+      const url = 'http://portal.cl/catalogo.asp?q=cadena+9v';
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url: _portalReport(<Map<String, Object?>>[
+            _row('C9', 'CADENA 9V KMC', price: 6990),
+          ]),
+        },
+      );
+      final reading = await _reader(page, probe: _portalProbe())
+          .read(_accountTarget, 'cadena 9v');
+      expect(reading.method, 'portal_table');
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('un portal con la sesión caída y el ingreso en descanso no se golpea',
+        () async {
+      const url = 'http://portal.cl/catalogo.asp?q=cadena+9v';
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          url: _portalReport(const <Map<String, Object?>>[], loggedOut: true),
+        },
+        loginCapability: 'safe-to-submit',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        probe: _portalProbe(),
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(
+        const SupplierStoreBrowserTarget(
+          supplierId: _supplierId,
+          supplierName: 'Proveedor',
+          origin: _origin,
+          hasAccount: true,
+          signInMayBeTried: false,
+        ),
+        'cadena 9v',
+      );
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(asks, isEmpty);
+      expect(page.submitted, isEmpty);
+      expect(reading.accountSession, SupplierAccountSession.signedOut);
     });
   });
 

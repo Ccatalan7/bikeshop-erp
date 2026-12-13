@@ -23,6 +23,8 @@ class SupplierStoreBrowserTarget {
     required this.supplierName,
     required this.origin,
     this.knownMethod,
+    this.hasAccount = false,
+    this.signInMayBeTried = false,
   });
 
   final String supplierId;
@@ -34,6 +36,48 @@ class SupplierStoreBrowserTarget {
 
   /// Cómo se leyó la última vez. Se prueba primero.
   final String? knownMethod;
+
+  /// El taller compra ahí con cuenta: el precio que importa es el de la
+  /// cuenta, y la lectura dice con qué sesión se hizo.
+  final bool hasAccount;
+
+  /// Si vale la pena intentar el ingreso con la clave guardada. El servidor
+  /// dice que no cuando ese ingreso falló hace poco y la clave no cambió:
+  /// probar la misma clave en cada pregunta puede bloquear la cuenta.
+  final bool signInMayBeTried;
+
+  /// Un ingreso se intenta en un proveedor sin cuenta conocida (lo decide
+  /// la credencial, como siempre) o cuando el servidor dice que vale la pena.
+  bool get mayRecoverSession => !hasAccount || signInMayBeTried;
+}
+
+/// Lo que se va sabiendo de la sesión de la cuenta mientras se lee.
+class _AccountTrack {
+  /// Se envió el ingreso con la clave guardada.
+  bool signInTried = false;
+
+  /// La sesión vista en la última página que la dijo. Ver
+  /// [SupplierAccountSession]; null mientras ninguna página lo diga.
+  String? session;
+
+  /// Lo que dice una página, cruzado con lo que se intentó: sin sesión
+  /// después de un ingreso enviado es un ingreso que no resultó.
+  void see(Object? pageSession) {
+    if (pageSession == SupplierAccountSession.signedIn) {
+      session = SupplierAccountSession.signedIn;
+    } else if (pageSession == SupplierAccountSession.signedOut) {
+      session = signInTried
+          ? SupplierAccountSession.signInFailed
+          : SupplierAccountSession.signedOut;
+    }
+  }
+
+  /// El portal pidió iniciar sesión y no se pudo entrar.
+  void sawLoginWall() {
+    session = signInTried
+        ? SupplierAccountSession.signInFailed
+        : SupplierAccountSession.signedOut;
+  }
 }
 
 /// Una página del navegador sin ventana. Existe como interfaz para poder
@@ -186,16 +230,30 @@ class SupplierStoreBrowserReader {
       );
     }
     try {
+      final account = _AccountTrack();
       final adapter = probe?.needSearchAdapter;
+      final SupplierStoreBrowserReading reading;
       if (probe != null &&
           adapter != null &&
           probe.urlForNeedQuery('x') != null &&
           adapter.resultSchema.columnAliases['name']?.isNotEmpty == true &&
           adapter.resultSchema.columnAliases['code']?.isNotEmpty == true &&
           !adapter.canReadCatalogApi) {
-        return await _readPortalTable(page, target, probe, adapter, query);
+        reading = await _readPortalTable(
+          page,
+          target,
+          probe,
+          adapter,
+          query,
+          account,
+        );
+      } else {
+        reading = await _readStore(page, target, probe, query, account);
       }
-      return await _readStore(page, target, probe, query);
+      // Con cuenta del taller, el precio viaja con de quién es.
+      return target.hasAccount
+          ? reading.withAccountSession(account.session)
+          : reading;
     } on TimeoutException {
       return const SupplierStoreBrowserReading.failed(
         SupplierStoreBrowserStatus.unreachable,
@@ -213,6 +271,7 @@ class SupplierStoreBrowserReader {
     SupplierPortalProbe probe,
     SupplierNeedPortalAdapter adapter,
     String query,
+    _AccountTrack account,
   ) async {
     final terms = supplierPortalSearchTerms(
       query,
@@ -247,13 +306,15 @@ class SupplierStoreBrowserReader {
         sessionErrorPattern: adapter.sessionErrorPattern,
       )) {
         // Una recuperación, una vez. La misma búsqueda se repite después.
-        if (!recoveryTried) {
+        if (!recoveryTried && target.mayRecoverSession) {
           recoveryTried = true;
           if (await _recoverSession(page, target, probe.sessionLoginUrl)) {
+            account.signInTried = true;
             index -= 1;
             continue;
           }
         }
+        account.sawLoginWall();
         return const SupplierStoreBrowserReading.failed(
           SupplierStoreBrowserStatus.loginRequired,
         );
@@ -271,6 +332,8 @@ class SupplierStoreBrowserReader {
           _saysNoResults(alert, adapter.resultSchema.noResultPhrases);
       if (offers.isNotEmpty || saidNothing) {
         answered = true;
+        // La tabla de un portal sólo se ve con la sesión iniciada.
+        account.session = SupplierAccountSession.signedIn;
         // Una respuesta con sesión: se mantiene viva mientras la app siga
         // abierta, igual que tras un ingreso en la pestaña visible.
         _keepSessionAlive(target.supplierId, url);
@@ -354,6 +417,7 @@ class SupplierStoreBrowserReader {
     SupplierStoreBrowserTarget target,
     SupplierPortalProbe? probe,
     String query,
+    _AccountTrack account,
   ) async {
     var recoveryTried = false;
     // Dos vueltas como máximo: la segunda sólo después de un ingreso.
@@ -390,6 +454,27 @@ class SupplierStoreBrowserReader {
         );
       }
 
+      // Donde el taller compra con cuenta, se entra antes de leer: sin la
+      // sesión la tienda muestra el precio público. Una vez, con la clave
+      // guardada y en el ingreso del mismo sitio.
+      if (target.hasAccount) {
+        account.see(detected['session']);
+        if (account.session != SupplierAccountSession.signedIn &&
+            !recoveryTried &&
+            target.signInMayBeTried) {
+          final loginUrl = probe?.sessionLoginUrl ??
+              _sameSiteHttps(detected['loginUrl'], target.origin);
+          if (loginUrl != null &&
+              await _recoverSession(page, target, loginUrl)) {
+            recoveryTried = true;
+            account.signInTried = true;
+            // Sólo la portada, cargada de nuevo, dice si la sesión quedó.
+            account.session = null;
+            continue;
+          }
+        }
+      }
+
       var needsLogin = false;
       for (final kind in _apiOrder(target, probe, detected)) {
         final answer = await _readApi(page, kind, query);
@@ -404,7 +489,12 @@ class SupplierStoreBrowserReader {
               offers = _offers(second?['offers']);
             }
           }
-          await _keepAliveAfterLogin(page, target, loggedIn: attempt > 0);
+          await _keepAliveAfterLogin(
+            page,
+            target,
+            loggedIn: attempt > 0 &&
+                account.session != SupplierAccountSession.signInFailed,
+          );
           return SupplierStoreBrowserReading.read(method: kind, offers: offers);
         }
         if (outcome == 'login') {
@@ -449,12 +539,19 @@ class SupplierStoreBrowserReader {
               SupplierStoreBrowserStatus.unreadable,
             );
           }
+          // La sesión que vale es la de la página de donde salen los precios.
+          if (target.hasAccount) account.see(read['session']);
           final offers = _offers(read['offers']);
           final method = read['method'];
           if (offers.isNotEmpty &&
               method is String &&
               SupplierStoreBrowserMethod.all.contains(method)) {
-            await _keepAliveAfterLogin(page, target, loggedIn: attempt > 0);
+            await _keepAliveAfterLogin(
+              page,
+              target,
+              loggedIn: attempt > 0 &&
+                  account.session != SupplierAccountSession.signInFailed,
+            );
             return SupplierStoreBrowserReading.read(
               method: method,
               offers: rankSupplierStoreOffers(offers, query),
@@ -476,14 +573,26 @@ class SupplierStoreBrowserReader {
       }
 
       // Pide iniciar sesión: una recuperación, una vez, y se vuelve a leer.
-      if (recoveryTried) break;
+      if (recoveryTried || !target.mayRecoverSession) break;
       recoveryTried = true;
       final loginUrl = probe?.sessionLoginUrl ?? await _httpsUrl(page);
       if (!await _recoverSession(page, target, loginUrl)) break;
+      account.signInTried = true;
     }
+    account.sawLoginWall();
     return const SupplierStoreBrowserReading.failed(
       SupplierStoreBrowserStatus.loginRequired,
     );
+  }
+
+  /// Una dirección que dio la página, sólo si es del mismo sitio y HTTPS.
+  String? _sameSiteHttps(Object? url, String origin) {
+    if (url is! String || url.length > 300) return null;
+    final parsed = Uri.tryParse(url);
+    if (parsed == null || parsed.scheme != 'https' || parsed.host.isEmpty) {
+      return null;
+    }
+    return _sameSite(url, origin) ? parsed.toString() : null;
   }
 
   /// Una sesión que se acaba de abrir con la clave guardada se mantiene viva

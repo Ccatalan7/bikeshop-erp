@@ -27,7 +27,7 @@
   // Los textos con tilde van con escapes: este archivo viaja como asset y se
   // inyecta como texto.
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const MAX_OFFERS = 30;
   const FETCH_TIMEOUT_MS = 9000;
   const HIDDEN_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
@@ -315,6 +315,124 @@
     return false;
   }
 
+  // ------------------------------------------------- la sesion de la cuenta
+  //
+  // Donde el taller compra con cuenta, el precio que importa es el de la
+  // cuenta. Una tienda leida sin esa sesion muestra el precio publico, y eso
+  // hay que decirlo: aqui se mira lo que la pagina misma dice de la sesion.
+
+  const LOGOUT_PATH = /logout|log-out|cerrar-sesion|cerrarsesion|signout|sign-out|mylogout/;
+  const LOGOUT_TEXT = /^(cerrar sesion|cerrar la sesion|salir|logout|log out|sign out|desconectar|desconectarse)$/;
+  const LOGIN_PATH = /\/web\/login|\/login|iniciar-sesion|inicio-sesion|iniciarsesion|\/signin|\/sign-in|controller=authentication|\/autenticacion/;
+  const LOGIN_TEXT = /^(iniciar sesion|inicia sesion|ingresar|ingresa|acceder|accede|entrar|identificarse|identificate|login|log in|sign in|acceso clientes|acceso mayoristas)$/;
+  const ACCOUNT_PATH = /\/my-account|\/mi-cuenta|\/micuenta|\/account\/?$|\/cuenta\/?$|\/customer\/account/;
+
+  function sessionFacts() {
+    const root = document.documentElement;
+    const body = document.body;
+    const odoo = root ? root.getAttribute('data-logged') : null;
+    let prestashop = null;
+    try {
+      const customer = window.prestashop && window.prestashop.customer;
+      if (customer && typeof customer.is_logged === 'boolean') prestashop = customer.is_logged;
+    } catch (_) {
+      prestashop = null;
+    }
+    let shopify = null;
+    try {
+      if (window.Shopify) shopify = !!(window.__st && window.__st.cid);
+    } catch (_) {
+      shopify = null;
+    }
+    let hasLogoutLink = false;
+    let loginLink = null;
+    let accountLink = null;
+    let seen = 0;
+    for (const link of document.querySelectorAll('a[href]')) {
+      seen += 1;
+      if (seen > 800) break;
+      let url;
+      try {
+        url = new URL(link.getAttribute('href') || '', location.href);
+      } catch (_) {
+        continue;
+      }
+      if (url.hostname !== location.hostname) continue;
+      const path = norm(`${url.pathname}${url.search}`);
+      const text = norm(link.textContent).slice(0, 40);
+      if (LOGOUT_PATH.test(path) || LOGOUT_TEXT.test(text)) {
+        hasLogoutLink = true;
+      } else if (url.protocol === 'https:') {
+        url.hash = '';
+        if (!loginLink && (LOGIN_PATH.test(path) || LOGIN_TEXT.test(text))) {
+          loginLink = url.toString();
+        } else if (!accountLink && ACCOUNT_PATH.test(path)) {
+          accountLink = url.toString();
+        }
+      }
+    }
+    const platforms = platformHints();
+    const generator = norm(
+      [...document.querySelectorAll('meta[name="generator"]')]
+        .map((meta) => meta.getAttribute('content') || '').join(' '),
+    );
+    return {
+      odooLogged: odoo === 'true' ? true : odoo === 'false' ? false : null,
+      isOdoo: /odoo/.test(generator) || (!!root && root.hasAttribute('data-website-id')),
+      wordpressLoggedIn: !!body && body.classList.contains('logged-in'),
+      isWooCommerce: platforms.includes('woocommerce_store_api'),
+      prestashopLogged: prestashop,
+      isPrestaShop: platforms.includes('prestashop_search'),
+      shopifyCustomer: shopify,
+      isShopify: platforms.includes('shopify_storefront'),
+      hasLogoutLink,
+      loginLink,
+      accountLink,
+      base: String(location.href),
+    };
+  }
+
+  // La decision, sin pagina. Lo que la plataforma dice de la sesion manda
+  // sobre los enlaces: un enlace "Mi cuenta" esta con y sin sesion.
+  function sessionChoice(facts) {
+    if (!facts) return null;
+    if (
+      facts.odooLogged === true || facts.prestashopLogged === true ||
+      facts.shopifyCustomer === true || facts.wordpressLoggedIn === true
+    ) {
+      return 'signed_in';
+    }
+    if (
+      facts.odooLogged === false || facts.prestashopLogged === false ||
+      facts.shopifyCustomer === false || facts.isWooCommerce === true
+    ) {
+      return 'signed_out';
+    }
+    if (facts.hasLogoutLink === true) return 'signed_in';
+    if (facts.loginLink) return 'signed_out';
+    return null;
+  }
+
+  // Donde se inicia sesion en este sitio: su propio enlace, o la direccion
+  // conocida de la plataforma. Siempre en el mismo sitio y por HTTPS.
+  function loginUrlChoice(facts) {
+    if (!facts) return null;
+    const known = (path) => {
+      try {
+        const url = new URL(path, facts.base);
+        return url.protocol === 'https:' ? url.toString() : null;
+      } catch (_) {
+        return null;
+      }
+    };
+    if (facts.loginLink) return facts.loginLink;
+    if (facts.isOdoo) return known('/web/login');
+    if (facts.accountLink) return facts.accountLink;
+    if (facts.isShopify) return known('/account/login');
+    if (facts.isPrestaShop) return known('/index.php?controller=authentication');
+    return null;
+  }
+
   function detect() {
     const title = document.title || '';
     const body = document.body;
@@ -328,6 +446,7 @@
       (sparse && !!document.querySelector(
         '#challenge-form, #challenge-running, #cf-challenge-running, .cf-browser-verification, iframe[src*="challenges.cloudflare.com"], [id^="cf-chl"]',
       ));
+    const facts = sessionFacts();
     const maintenance = (!!body && /maintenance/i.test(`${body.id} ${body.className}`)) ||
       (bodyText.length < 1500 &&
         /en mantenimiento|en mantencion|modo mantenimiento|sitio en construccion|volveremos pronto|under maintenance|estamos trabajando/.test(head));
@@ -340,6 +459,8 @@
       hasLoginForm: loginForm(),
       platforms: platformHints(),
       search: searchForm(),
+      session: sessionChoice(facts),
+      loginUrl: loginUrlChoice(facts),
       textLength: bodyText.length,
     };
   }
@@ -912,6 +1033,8 @@
       offers,
       noResults: saysNoResults(bodyText),
       hasLoginForm: loginForm(),
+      // La sesion vista en la misma pagina de donde salen los precios.
+      session: sessionChoice(sessionFacts()),
       textLength: bodyText.length,
     };
   }
@@ -924,6 +1047,8 @@
     stockIn,
     saysNoResults,
     odooShopChoice,
+    sessionChoice,
+    loginUrlChoice,
     wooOffers,
     shopifyOffers,
     vtexOffers,

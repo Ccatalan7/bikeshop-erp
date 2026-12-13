@@ -63,6 +63,9 @@ try {
         `portada: proteccion=${detected.challenge} mantencion=${detected.maintenance}` +
           ` ingreso=${detected.hasLoginForm} plataformas=[${detected.platforms.join(', ')}]`,
       );
+      // Sin iniciar sesion, una tienda donde el taller tiene cuenta debe
+      // decir `signed_out`: lo que se lea ahi es el precio publico.
+      console.log(`  sesion de la cuenta: ${detected.session} · su ingreso: ${detected.loginUrl}`);
       if (detected.challenge) {
         console.log('  blocked: la proteccion no se paso');
         continue;
@@ -117,7 +120,7 @@ try {
             : 'unreadable';
           console.log(
             `  pagina: ${status} · metodo=${result.method} ofertas=${result.offers.length}` +
-              ` sinResultados=${result.noResults} texto=${result.textLength}`,
+              ` sinResultados=${result.noResults} sesion=${result.session} texto=${result.textLength}`,
           );
           for (const offer of result.offers.slice(0, 8)) console.log(`     ${short(offer)}`);
           break;

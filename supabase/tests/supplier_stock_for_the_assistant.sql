@@ -1,4 +1,4 @@
--- El stock del proveedor, para el asistente (20261213030000 a 20261213060000).
+-- El stock del proveedor, para el asistente (20261213030000 a 20261213070000).
 begin;
 
 select no_plan();
@@ -21,12 +21,12 @@ select ok(not exists (
 select ok(has_function_privilege('authenticated',
   'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
   and has_function_privilege('authenticated',
-  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid)', 'EXECUTE'),
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid,text)', 'EXECUTE'),
   'the assistant door is open to a signed-in caller');
 select ok(not has_function_privilege('anon',
   'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
   and not has_function_privilege('anon',
-  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid)', 'EXECUTE'),
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid,text)', 'EXECUTE'),
   'the public key reaches nothing');
 select ok(not has_function_privilege('authenticated',
   'public.supplier_stock_query_tokens_internal_v1(text)', 'EXECUTE'),
@@ -298,6 +298,152 @@ select is(public.assistant_record_supplier_store_reading_v1(
   'a1910000-0000-4000-8000-000000000102', 'cadena 10v', 'prestashop_search', 'ok',
   '[{"name":"Cadena 10v"}]'::jsonb, 'https://tienda.example.invalid', null) ->> 'recorded',
   'true', 'PrestaShop is a public connection too');
+reset role;
+
+-- La cuenta del taller: el precio dice de quién es (20261213070000). El
+-- taller A tiene cuenta en «Tienda En Mantención» y no en «Tienda Pública».
+set local session_replication_role = replica;
+insert into public.supplier_credentials (
+  tenant_id, supplier_id, credential_kind, credential_key, origin_url, label,
+  vault_secret_id, updated_at
+) values (
+  'a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000104',
+  'portal_password', 'default', 'https://mantencion.example.invalid', 'Portal',
+  'a1910000-0000-4000-8000-0000000000c1', clock_timestamp() - interval '1 day'
+);
+set local session_replication_role = origin;
+select set_config('request.jwt.claims', jsonb_build_object('sub',
+  'a1910000-0000-4000-8000-000000000011', 'role', 'authenticated')::text, true);
+select set_config('request.jwt.claim.sub', 'a1910000-0000-4000-8000-000000000011', true);
+set local role authenticated;
+
+create temp table account_answer as
+select item
+from jsonb_array_elements(public.assistant_supplier_stock_v1(
+  'cadena 9v', array['tienda en mantencion', 'tienda publica'], 8) -> 'items') item;
+select is((select item ->> 'hasAccount' from account_answer
+  where item ->> 'supplierName' = 'Tienda En Mantención'), 'true',
+  'the door says the taller has an account with that supplier');
+select is((select item ->> 'hasAccount' from account_answer
+  where item ->> 'supplierName' = 'Tienda Pública'), 'false',
+  'and that it has none where there is none');
+select is((select item ->> 'accountSignInMayBeTried' from account_answer
+  where item ->> 'supplierName' = 'Tienda En Mantención'), 'true',
+  'a sign-in may be tried while none has failed');
+select ok((select not (item ? 'username') and not (item ? 'originUrl')
+    and not (item::text like '%Portal%')
+  from account_answer where item ->> 'supplierName' = 'Tienda En Mantención'),
+  'only the fact travels: no user, origin or label');
+
+select is(public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'cadena 9v', 'erp_browser', 'ok',
+  '[{"name":"Cadena 9v","price":9990}]'::jsonb,
+  'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f3',
+  'signed_out') ->> 'recorded', 'true',
+  'a browser reading says it read without the account session');
+select is((select concat_ws(':', account_session, (account_sign_in_failed_at is null)::text)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000104'), 'signed_out:true',
+  'the supplier remembers the last session');
+select is((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #>> '{items,0,recentReading,accountSession}'), 'signed_out',
+  'the reading is handed back with its session');
+select is((select public.assistant_supplier_browser_readings_v1(
+    'a1910000-0000-4000-8000-0000000000f3') #>> '{items,0,accountSession}'), 'signed_out',
+  'and so is the one the gateway collects');
+
+-- Lo leído sin la sesión son precios públicos: dura 2 minutos, no 15.
+reset role;
+update public.supplier_store_readings
+set checked_at = checked_at - interval '3 minutes'
+where supplier_id = 'a1910000-0000-4000-8000-000000000104' and query_key = 'cadena 9v';
+set local role authenticated;
+select ok((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #> '{items,0,recentReading}' = 'null'::jsonb),
+  'public prices are not handed back three minutes later');
+
+-- Un ingreso que falló no se repite en cada pregunta.
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'cadena 9v', 'erp_browser', 'ok',
+  '[{"name":"Cadena 9v","price":9990}]'::jsonb,
+  'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f4',
+  'sign_in_failed');
+select is((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #>> '{items,0,accountSignInMayBeTried}'), 'false',
+  'a failed sign-in is not tried again right away');
+select ok((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #>> '{items,0,accountSignInFailedAt}') is not null,
+  'and the door says when it failed');
+reset role;
+set local session_replication_role = replica;
+update public.supplier_credentials
+set updated_at = clock_timestamp() + interval '1 second'
+where supplier_id = 'a1910000-0000-4000-8000-000000000104';
+set local session_replication_role = origin;
+set local role authenticated;
+select is((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #>> '{items,0,accountSignInMayBeTried}'), 'true',
+  'until the key on the supplier sheet changes');
+reset role;
+set local session_replication_role = replica;
+update public.supplier_credentials
+set updated_at = clock_timestamp() - interval '1 day'
+where supplier_id = 'a1910000-0000-4000-8000-000000000104';
+set local session_replication_role = origin;
+update public.supplier_store_sources
+set account_sign_in_failed_at = clock_timestamp() - interval '7 hours'
+where supplier_id = 'a1910000-0000-4000-8000-000000000104';
+set local role authenticated;
+select is((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #>> '{items,0,accountSignInMayBeTried}'), 'true',
+  'or six hours go by');
+
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'cadena 9v', 'erp_browser', 'ok',
+  '[{"name":"Cadena 9v","price":7990}]'::jsonb,
+  'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f5',
+  'signed_in');
+select ok((select account_session = 'signed_in' and account_sign_in_failed_at is null
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000104'),
+  'a reading with the account session clears the failure');
+-- Tres minutos después: la lectura del ingreso que falló ya no vale, y la
+-- hecha con la cuenta sí.
+reset role;
+update public.supplier_store_readings
+set checked_at = checked_at - interval '3 minutes'
+where supplier_id = 'a1910000-0000-4000-8000-000000000104'
+  and query_key = 'cadena 9v';
+set local role authenticated;
+select is((select public.assistant_supplier_stock_v1('cadena 9v', array['tienda en mantencion'], 8)
+    #>> '{items,0,recentReading,accountSession}'), 'signed_in',
+  'prices read with the account are still handed back three minutes later');
+
+-- Una app anterior no dice con qué sesión leyó: no borra lo que se sabía.
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'cadena 8v', 'erp_browser', 'ok',
+  '[{"name":"Cadena 8v","price":6990}]'::jsonb,
+  'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f6');
+select is((select account_session from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000104'), 'signed_in',
+  'a reading from an older app does not erase what was known');
+select ok((select public.assistant_supplier_stock_v1('cadena 8v', array['tienda en mantencion'], 8)
+    #> '{items,0,recentReading,accountSession}' = 'null'::jsonb),
+  'and its own session stays unknown');
+
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 9v', 'woocommerce_store_api', 'ok',
+  '[]'::jsonb, 'https://tienda.example.invalid', null, 'server', null, null,
+  'signed_in')$$, '22023', null, 'the server never claims an account session');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'cadena 9v', 'erp_browser', 'ok',
+  '[]'::jsonb, 'https://mantencion.example.invalid', null, 'erp_browser',
+  'page_cards', 'a1910000-0000-4000-8000-0000000000f7', 'half_signed')$$,
+  '22023', null, 'only the three known sessions are accepted');
 reset role;
 
 -- El otro taller no ve las lecturas del primero.

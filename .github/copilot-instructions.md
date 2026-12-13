@@ -887,6 +887,29 @@ uso es el stock del proveedor por el navegador del ERP
   herramienta lleva `continuationToken`.** Sin él la corrida muere en
   `agent_budget_exhausted` y parece una falla del puente.
 
+### Un precio leído viaja con de quién es (2026-12-13)
+
+La 1.0.102 salió con el asistente leyendo la tienda de un proveedor en el
+navegador del ERP. La probé en vivo, llegaron siete llantas con su precio y
+la di por buena. El dueño la usó esa misma hora: «esas respuestas no son los
+precios mayoristas porque no se pudo logear… al agente debió haberme
+advertido eso». El taller compra ahí con cuenta, la página se leyó sin la
+sesión y la respuesta mostró el precio público como si fuera el suyo.
+
+Causa: comprobé que llegaba un precio, no que fuera el precio que le sirve a
+quien pregunta. El dato estaba en la base (`supplier_credentials` dice con
+quién tiene cuenta el taller) y nadie lo miró, ni el camino ni la prueba.
+Costó una versión publicada con respuestas que engañaban, una hora para
+corregir la base y el gateway, y otra versión de la app.
+
+- Una cifra que va a una decisión de compra viaja con su base: de qué cuenta
+  es, si es neta, de cuándo. Si el camino no la sabe, la respuesta lo dice
+  antes de la cifra. Las reglas están en
+  `docs/architecture/supplier-relationship-domain.md` §11.2.
+- Antes de dar por buena una prueba en vivo, la pregunta es la del dueño:
+  ¿con esto compraría? Leer la respuesta como la leería él, con lo que él
+  sabe del proveedor, no como quien revisa que la herramienta contestó.
+
 ### Un script que se inyecta en una página se prueba en Chrome (2026-12-13)
 
 `assets/browser/supplier_store_reader.js` corre dentro de la página del

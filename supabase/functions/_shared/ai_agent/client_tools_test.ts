@@ -2,6 +2,7 @@ import { assertEquals } from "jsr:@std/assert@1";
 import {
   createClientToolBridge,
   parseClientToolsHeader,
+  SUPPLIER_ACCOUNT_SESSION_CAPABILITY,
   SUPPLIER_STORE_BROWSER_TOOL,
 } from "./client_tools.ts";
 import { type AgentClientToolRequest, type AgentRunEvents, safeRunEvents } from "./run_events.ts";
@@ -30,6 +31,13 @@ Deno.test("the app says what it can do, and only known names count", () => {
   assertEquals([...parseClientToolsHeader(null)], []);
   assertEquals([...parseClientToolsHeader("")], []);
   assertEquals([...parseClientToolsHeader("x".repeat(401))], []);
+});
+
+Deno.test("an app that signs in to the taller's account says so next to the tool", () => {
+  assertEquals(
+    [...parseClientToolsHeader("supplier_store_browser, supplier_account_session")],
+    [SUPPLIER_STORE_BROWSER_TOOL, SUPPLIER_ACCOUNT_SESSION_CAPABILITY],
+  );
 });
 
 Deno.test("a request travels through the open answer with its own id", () => {

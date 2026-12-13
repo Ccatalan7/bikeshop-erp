@@ -234,15 +234,22 @@ authority transition, ambiguous credential binding, or stale live URL fails
 closed. Login pages, credentials, cookies, and authenticated body text never
 become purchasing evidence.
 
-The assistant's supplier-stock reader (§11.1, 2026-12-13) is a third consumer
-and adds no path of its own. It recovers a session only through
-`recoverSupplierPortalSession`, navigates only to the origin stored on the
-supplier's sheet — never to one that arrives in the request — and answers
-`login_required` wherever that function fails closed. Its headless page
-shares the cookie store of the visible ERP browser, so the session it reads
-with is one a person opened there, including one opened through a declared
-legacy transport (§5.1). The legacy exception itself stays with the visible
-browser: nothing unattended posts a secret over HTTP.
+The assistant's supplier-stock reader (§11.1 and §11.2, 2026-12-13) is a
+third consumer and adds no path of its own. It signs in only through
+`recoverSupplierPortalSession`, on a login page of the very origin it is
+reading: the one the probe declares, else the site's own login link, else the
+platform's known path. That function still decides: exact registered HTTPS
+origin, an ordinary form, no CAPTCHA or code. The reader navigates only to
+registered origins — the website on the supplier's sheet or, for whoever may
+manage credentials, the origin of the portal credential (read as metadata
+through `get_supplier_credential_status`, never the secret) — and never to
+one that arrives in the request. The server learns one fact about the
+account, that it exists (`hasAccount`), plus when its key last changed, used
+only to decide whether a failed sign-in may be tried again. The headless page
+shares the cookie store of the visible ERP browser, so a session a person
+opened there, including one opened through a declared legacy transport
+(§5.1), is the one it reads with. The legacy exception itself stays with the
+visible browser: nothing unattended posts a secret over HTTP.
 
 The cutover is deliberately staged and may not be collapsed into one migration:
 
@@ -821,3 +828,73 @@ Falta: el repaso de la mañana; leer la página entera con un modelo como
 si pasar el desafío de Cloudflare una vez en el Navegador del ERP le abre la
 puerta a la página sin ventana; y retirar los patrones de
 `readSupplierPortal`, que la revisión por código exacto todavía usa.
+
+### 11.2 El precio dice de quién es (2026-12-13)
+
+El mismo día, con la 1.0.102 recién publicada, el dueño leyó una respuesta
+con siete llantas y sus precios y escribió: «esas respuestas de Outside
+Sports no son los precios mayoristas porque no se pudo logear… al agente
+debió haberme advertido eso». Tenía razón, y la lectura no tenía ninguna
+falla: la tienda se leyó bien. Lo que faltaba era saber **de quién era ese
+precio**. El taller tiene cuenta con ese proveedor, la página se leyó sin la
+sesión, y nada en el camino lo sabía. La prueba en vivo de §11.1 comprobó que
+el lector traía precios, no que fueran los precios a los que el taller
+compra.
+
+Medido ese día en `supplier_credentials`: el taller tiene cuenta
+(`portal_password`) con siete proveedores de productos, y en uno el portal
+de la cuenta es otro sitio que el de la ficha (Derman: la ficha tiene la
+tienda al público y la cuenta es de su sitio mayorista). En todos, lo que el
+servidor lee es el precio público.
+
+Reglas (`20261213070000`):
+
+- **Cada lectura de un proveedor con cuenta dice con qué sesión se hizo**
+  (`supplier_store_readings.account_session`): `signed_in`, `signed_out` o
+  `sign_in_failed`. Al modelo le llega como `account`, más `unknown` cuando
+  leyó una app que no lo dice. Sin cuenta, el campo no viaja.
+- **El servidor nunca tiene la sesión**: lo que lee es `signed_out`, siempre.
+- **Con cualquier cosa que no sea `signed_in`, la respuesta empieza por la
+  advertencia**, antes de un precio, y dice qué hacer. Está en la
+  descripción de la herramienta, porque el modelo es quien arma la frase.
+- **La app entra antes de leer.** Con cuenta y sin sesión, busca el ingreso
+  del mismo sitio (el que declara la sonda, el enlace de la página o la
+  dirección conocida de la plataforma), entra con la clave guardada por
+  `recoverSupplierPortalSession` y vuelve a la portada: sólo la página,
+  cargada de nuevo, dice si la sesión quedó. Un ingreso enviado que deja la
+  página sin sesión es `sign_in_failed`; si ninguna página lo dice, no se
+  inventa.
+- **Un ingreso que falló no se repite en cada pregunta**: probar la misma
+  clave una y otra vez puede bloquear la cuenta. Se reintenta a las 6 horas
+  o cuando la clave de la ficha cambió (`account_sign_in_failed_at` contra
+  `supplier_credentials.updated_at`), y mientras tanto la advertencia sigue.
+- **Con cuenta, lee la app aunque la tienda tenga conexión pública**: el
+  servidor sólo ve el precio público. Vale para las apps que lo declaran
+  (`supplier_account_session` en `x-vinabike-ai-client-tools`); las demás
+  leen como antes y la respuesta dice `unknown` o `signed_out`.
+- **Se lee el portal de la cuenta, no la tienda al público**, cuando son
+  sitios distintos. El origen sale de la credencial y sólo lo ve quien puede
+  administrarla (§5).
+- **Lo leído sin la sesión dura 2 minutos, no 15**: quien inicia sesión y
+  vuelve a preguntar quiere los precios de su cuenta.
+- **De la cuenta, a la base del asistente le llega un hecho**: que existe.
+  Ni el usuario, ni el origen, ni el secreto.
+
+Cómo reconoce la sesión el lector (`sessionChoice` en
+`assets/browser/supplier_store_reader.js`): lo que la plataforma dice manda
+sobre los enlaces. Odoo escribe `data-logged` en la página, WordPress pone
+la clase `logged-in`, PrestaShop y Shopify lo dejan en sus objetos; sin
+plataforma conocida, un enlace para salir es sesión iniciada y uno para
+entrar, que no. Un enlace «Mi cuenta» está en los dos casos y no dice nada.
+
+Pruebas: las de §11.1, con sus casos nuevos, y
+`supabase/manual_checks/verify_supplier_account_prices_say_so.sql`.
+
+Probado contra producción el 2026-12-13: con la base y el gateway nuevos y
+la app anterior, la misma pregunta del dueño contesta primero «no se sabe
+con qué cuenta se leyó la tienda… estos son precios públicos y no los de la
+cuenta del taller», y después los precios. El lector reconoce `signed_out`
+y el ingreso de dos tiendas reales sin entrar a ninguna (una Odoo y una
+WooCommerce). **Sin probar contra un portal real:** el ingreso con la clave
+guardada. Sólo corre con la página simulada: la sesión de Claude no entra a
+las cuentas del taller, y la primera entrada real es de quien pregunte.

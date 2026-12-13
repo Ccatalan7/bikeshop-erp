@@ -189,11 +189,32 @@ class SupplierStoreBrowserOffer {
 }
 
 /// El resultado de leer UN proveedor.
+/// Con qué sesión se leyó la tienda de un proveedor donde el taller compra
+/// con cuenta. Los nombres de cable son los de
+/// `supplier_store_readings.account_session` (20261213070000).
+///
+/// El dueño lo pidió el 2026-12-13: el asistente le mostró los precios
+/// públicos de un proveedor donde el taller tiene cuenta mayorista, leídos
+/// sin la sesión, y no lo dijo. Un precio viaja siempre con de quién es.
+abstract final class SupplierAccountSession {
+  /// Se leyó con la sesión de la cuenta: son los precios del taller.
+  static const String signedIn = 'signed_in';
+
+  /// Se leyó sin la sesión: son los precios públicos de la tienda.
+  static const String signedOut = 'signed_out';
+
+  /// Se intentó entrar con la clave guardada y la sesión no quedó iniciada.
+  static const String signInFailed = 'sign_in_failed';
+
+  static const Set<String> all = <String>{signedIn, signedOut, signInFailed};
+}
+
 class SupplierStoreBrowserReading {
   const SupplierStoreBrowserReading._({
     required this.status,
     this.method,
     this.offers = const <SupplierStoreBrowserOffer>[],
+    this.accountSession,
   });
 
   /// La tienda contestó. [method] dice cómo se leyó, también cuando no hubo
@@ -225,6 +246,21 @@ class SupplierStoreBrowserReading {
   final SupplierStoreBrowserStatus status;
   final String? method;
   final List<SupplierStoreBrowserOffer> offers;
+
+  /// Con qué sesión se leyó, cuando el taller tiene cuenta con ese proveedor;
+  /// null cuando no la tiene. Ver [SupplierAccountSession].
+  final String? accountSession;
+
+  /// La misma lectura, diciendo con qué sesión se hizo.
+  SupplierStoreBrowserReading withAccountSession(String? session) {
+    assert(session == null || SupplierAccountSession.all.contains(session));
+    return SupplierStoreBrowserReading._(
+      status: status,
+      method: method,
+      offers: offers,
+      accountSession: session,
+    );
+  }
 }
 
 const Set<String> _stopWords = <String>{

@@ -184,3 +184,93 @@ test('PrestaShop: el boton de comprar vacio no es «sin stock»', () => {
   }));
   assert.equal(unavailable[0].inStock, false);
 });
+
+// ── La sesion de la cuenta del taller (2026-12-13) ─────────────────────────
+//
+// El asistente mostro los precios publicos de un proveedor donde el taller
+// compra con cuenta, sin decirlo. Lo que la pagina dice de la sesion decide
+// de quien es el precio leido.
+
+const noFacts = {
+  odooLogged: null,
+  isOdoo: false,
+  wordpressLoggedIn: false,
+  isWooCommerce: false,
+  prestashopLogged: null,
+  isPrestaShop: false,
+  shopifyCustomer: null,
+  isShopify: false,
+  hasLogoutLink: false,
+  loginLink: null,
+  accountLink: null,
+  base: BASE,
+};
+
+test('la plataforma dice si hay sesion: sin ella el precio es el publico', () => {
+  // Medido en dos tiendas reales sin iniciar sesion: Odoo escribe
+  // data-logged="false" y WooCommerce no pone la clase logged-in.
+  assert.equal(rules.sessionChoice({ ...noFacts, isOdoo: true, odooLogged: false }), 'signed_out');
+  assert.equal(rules.sessionChoice({ ...noFacts, isWooCommerce: true }), 'signed_out');
+  assert.equal(rules.sessionChoice({ ...noFacts, isPrestaShop: true, prestashopLogged: false }), 'signed_out');
+  assert.equal(rules.sessionChoice({ ...noFacts, isShopify: true, shopifyCustomer: false }), 'signed_out');
+
+  assert.equal(rules.sessionChoice({ ...noFacts, isOdoo: true, odooLogged: true }), 'signed_in');
+  assert.equal(
+    rules.sessionChoice({ ...noFacts, isWooCommerce: true, wordpressLoggedIn: true }),
+    'signed_in',
+  );
+  assert.equal(rules.sessionChoice({ ...noFacts, isPrestaShop: true, prestashopLogged: true }), 'signed_in');
+  assert.equal(rules.sessionChoice({ ...noFacts, isShopify: true, shopifyCustomer: true }), 'signed_in');
+});
+
+test('sin plataforma conocida deciden los enlaces de la pagina', () => {
+  assert.equal(rules.sessionChoice({ ...noFacts, hasLogoutLink: true }), 'signed_in');
+  assert.equal(
+    rules.sessionChoice({ ...noFacts, loginLink: `${BASE}login` }),
+    'signed_out',
+  );
+  // Las dos cosas a la vez: quien puede salir, esta adentro.
+  assert.equal(
+    rules.sessionChoice({ ...noFacts, hasLogoutLink: true, loginLink: `${BASE}login` }),
+    'signed_in',
+  );
+});
+
+test('lo que la plataforma dice manda sobre un enlace', () => {
+  // Un tema con «Cerrar sesion» escondido en el menu no cambia lo que Odoo dice.
+  assert.equal(
+    rules.sessionChoice({ ...noFacts, isOdoo: true, odooLogged: false, hasLogoutLink: true }),
+    'signed_out',
+  );
+});
+
+test('un enlace «Mi cuenta» esta con y sin sesion: no dice nada', () => {
+  assert.equal(rules.sessionChoice({ ...noFacts, accountLink: `${BASE}mi-cuenta/` }), null);
+  assert.equal(rules.sessionChoice(noFacts), null);
+  assert.equal(rules.sessionChoice(null), null);
+});
+
+test('el ingreso es el enlace de la pagina, o la direccion de su plataforma', () => {
+  assert.equal(
+    rules.loginUrlChoice({ ...noFacts, isOdoo: true, loginLink: `${BASE}web/login?redirect=x` }),
+    `${BASE}web/login?redirect=x`,
+  );
+  assert.equal(rules.loginUrlChoice({ ...noFacts, isOdoo: true }), `${BASE}web/login`);
+  assert.equal(
+    rules.loginUrlChoice({ ...noFacts, isWooCommerce: true, accountLink: `${BASE}mi-cuenta/` }),
+    `${BASE}mi-cuenta/`,
+  );
+  assert.equal(rules.loginUrlChoice({ ...noFacts, isShopify: true }), `${BASE}account/login`);
+  assert.equal(
+    rules.loginUrlChoice({ ...noFacts, isPrestaShop: true }),
+    `${BASE}index.php?controller=authentication`,
+  );
+  assert.equal(rules.loginUrlChoice(noFacts), null);
+});
+
+test('un ingreso conocido nunca sale por HTTP', () => {
+  assert.equal(
+    rules.loginUrlChoice({ ...noFacts, isOdoo: true, base: 'http://tienda.proveedor.cl/' }),
+    null,
+  );
+});

@@ -1620,6 +1620,20 @@ Belda, protegida; RBX, «pide iniciar sesión»; Derman y Comercial Ciclo, sin
 respuesta desde un equipo fuera de Chile. Medido de paso: el portal de RBX
 muestra precios netos ($2.350 contra $2.230 netos pagados) y su sonda no lo
 decía; corregido en la base (`need_search_adapter.result_schema.price_basis`).
+
+*Avance 2026-12-13, el precio dice de quién es.* Con la 1.0.102 recién
+publicada el dueño leyó precios de un proveedor donde el taller compra con
+cuenta y eran los públicos de la tienda, leídos sin la sesión, sin que la
+respuesta lo dijera: «al agente debió haberme advertido eso». Raíz: el
+camino llevaba el precio y no de quién era; nada sabía que el taller tiene
+cuenta ahí ni con qué sesión se leyó, y mi prueba en vivo comprobó que
+llegaban precios, no cuáles. Arreglo (`20261213070000`, §11.2 del documento
+de proveedores): cada lectura dice con qué sesión se hizo, la respuesta
+parte por la advertencia cuando no es la de la cuenta, y la app entra con
+la clave guardada antes de leer. La advertencia quedó en producción esa
+misma hora, para cualquier versión de la app; el ingreso va en la 1.0.103.
+Falta probar ese ingreso contra un portal real (punto 2).
+
 **Falta:**
 
 1. El ingreso de RBX sigue siendo de una persona: su formulario envía la
@@ -1627,8 +1641,10 @@ decía; corregido en la base (`need_search_adapter.result_schema.price_basis`).
    documento). Alguien entra desde el Navegador del ERP y el asistente usa
    esa sesión. Extender la excepción declarada a la página sin ventana es
    una decisión del dueño.
-2. Probar en el taller la lectura de RBX con la sesión abierta: aquí no se
-   entró a su portal.
+2. Probar en el taller la lectura de RBX con la sesión abierta y el ingreso
+   con la clave guardada en una tienda donde el taller tiene cuenta: aquí no
+   se entró a ningún portal, y ese ingreso sólo corrió con la página
+   simulada.
 3. El repaso de la mañana.
 4. Un modelo que lea la página entera cuando salga `unreadable`
    (`supplier_store_sources.browser_last_failure_status` dice en qué

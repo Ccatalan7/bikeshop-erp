@@ -25,6 +25,10 @@ typedef SupplierStoreBrowserRecord = Future<void> Function({
 /// El origen HTTPS del sitio guardado en la ficha del proveedor, o null.
 typedef SupplierRegisteredOrigin = Future<String?> Function(String supplierId);
 
+/// El origen HTTPS del portal donde el taller tiene su cuenta con ese
+/// proveedor, o null si no hay una sola o quien pregunta no puede verla.
+typedef SupplierAccountOrigin = Future<String?> Function(String supplierId);
+
 /// Lo que el servidor pide leer: una búsqueda y hasta cinco proveedores.
 @immutable
 class SupplierStoreBrowserRequest {
@@ -68,6 +72,9 @@ class SupplierStoreBrowserRequest {
           origin != raw['origin']) {
         return null;
       }
+      // Si el taller compra ahí con cuenta, y si vale la pena intentar el
+      // ingreso. Un servidor anterior no lo dice: se lee como antes.
+      final hasAccount = raw['hasAccount'] == true;
       targets.add(SupplierStoreBrowserTarget(
         supplierId: supplierId,
         supplierName: supplierName.trim(),
@@ -76,6 +83,8 @@ class SupplierStoreBrowserRequest {
             method is String && SupplierStoreBrowserMethod.all.contains(method)
                 ? method
                 : null,
+        hasAccount: hasAccount,
+        signInMayBeTried: hasAccount && raw['signIn'] == true,
       ));
     }
     return SupplierStoreBrowserRequest(
@@ -130,24 +139,35 @@ String? supplierStoreOrigin(Object? website) {
 /// portal nunca sale de la app**, y al servidor llega sólo lo leído.
 ///
 /// Sólo se navega al sitio guardado en la ficha del proveedor: lo que diga el
-/// pedido se compara con la ficha antes de abrir nada.
+/// pedido se compara con la ficha antes de abrir nada. Donde el taller compra
+/// con cuenta se lee el portal de esa cuenta, que puede ser otro sitio del
+/// mismo proveedor (su tienda mayorista), y la lectura dice con qué sesión se
+/// hizo: un precio leído sin la cuenta es el precio público.
 class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
   SupplierStoreBrowserClientTool({
     required SupplierStoreBrowserRead read,
     required SupplierStoreBrowserRecord record,
     required SupplierRegisteredOrigin registeredOrigin,
+    SupplierAccountOrigin? accountOrigin,
   })  : _read = read,
         _record = record,
-        _registeredOrigin = registeredOrigin;
+        _registeredOrigin = registeredOrigin,
+        _accountOrigin = accountOrigin;
 
   static const String toolName = 'supplier_store_browser';
+
+  /// Esta app dice con qué sesión leyó e inicia la de la cuenta del taller.
+  /// No es un pedido: es lo que el servidor necesita saber para mandar aquí
+  /// a los proveedores con cuenta en vez de leer su precio público.
+  static const String accountSessionCapability = 'supplier_account_session';
 
   final SupplierStoreBrowserRead _read;
   final SupplierStoreBrowserRecord _record;
   final SupplierRegisteredOrigin _registeredOrigin;
+  final SupplierAccountOrigin? _accountOrigin;
 
   @override
-  Set<String> get tools => const <String>{toolName};
+  Set<String> get tools => const <String>{toolName, accountSessionCapability};
 
   @override
   Future<void> run(AIAssistantClientToolRequest request) async {
@@ -168,13 +188,17 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     SupplierStoreBrowserTarget target,
   ) async {
     SupplierStoreBrowserReading reading;
+    var read = target;
     try {
       final registered = await _registeredOrigin(target.supplierId);
-      reading = registered != null && registered == target.origin
-          ? await _read(target, query)
-          : const SupplierStoreBrowserReading.failed(
-              SupplierStoreBrowserStatus.unreadable,
-            );
+      if (registered != null && registered == target.origin) {
+        read = await _withAccountPortal(target);
+        reading = await _read(read, query);
+      } else {
+        reading = const SupplierStoreBrowserReading.failed(
+          SupplierStoreBrowserStatus.unreadable,
+        );
+      }
     } catch (_) {
       reading = const SupplierStoreBrowserReading.failed(
         SupplierStoreBrowserStatus.unreadable,
@@ -183,7 +207,7 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     try {
       await _record(
         requestId: requestId,
-        target: target,
+        target: read,
         query: query,
         reading: reading,
       );
@@ -195,6 +219,35 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
             '${error.runtimeType}');
       }
     }
+  }
+
+  /// Donde el taller tiene cuenta, el sitio que se lee es el de la cuenta.
+  /// Casi siempre es el mismo de la ficha; cuando el proveedor atiende a sus
+  /// mayoristas en otro sitio, el de la ficha sólo muestra precios públicos.
+  Future<SupplierStoreBrowserTarget> _withAccountPortal(
+    SupplierStoreBrowserTarget target,
+  ) async {
+    final lookup = _accountOrigin;
+    if (!target.hasAccount || lookup == null) return target;
+    String? portal;
+    try {
+      // Sólo un origen HTTPS ya limpio, como lo guarda la credencial: nada
+      // que haya que corregir para poder navegarlo.
+      final registered = await lookup(target.supplierId);
+      portal = supplierStoreOrigin(registered);
+      if (portal != registered) portal = null;
+    } catch (_) {
+      portal = null;
+    }
+    if (portal == null || portal == target.origin) return target;
+    return SupplierStoreBrowserTarget(
+      supplierId: target.supplierId,
+      supplierName: target.supplierName,
+      origin: portal,
+      // Lo que se sabía era de la tienda pública, no de este sitio.
+      hasAccount: true,
+      signInMayBeTried: target.signInMayBeTried,
+    );
   }
 }
 
@@ -241,6 +294,25 @@ AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
   );
   return SupplierStoreBrowserClientTool(
     read: reader.read,
+    // El portal de la cuenta es dato de la credencial: lo ve sólo quien puede
+    // administrarla, sin revelar usuario ni clave. Para los demás no hay
+    // portal aparte, y tampoco habría con qué entrar.
+    accountOrigin: (supplierId) async {
+      try {
+        final status = await SupplierCredentialService(
+          profileService: profileService,
+        ).getStatus(supplierId: supplierId);
+        final portals = <String>{
+          for (final credential in status.credentials)
+            if (credential.kind == SupplierCredentialKind.portalPassword &&
+                credential.originUrl != null)
+              credential.originUrl!,
+        };
+        return portals.length == 1 ? portals.single : null;
+      } catch (_) {
+        return null;
+      }
+    },
     registeredOrigin: (supplierId) async {
       // El taller de la sesión. Sin él no se navega a ninguna parte.
       final tenantId = profileService.profile?.tenantId;
@@ -274,6 +346,8 @@ AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
           'p_read_by': 'erp_browser',
           'p_browser_method': reading.status.isGood ? reading.method : null,
           'p_request_id': requestId,
+          // Con qué sesión se leyó, donde el taller tiene cuenta.
+          'p_account_session': reading.accountSession,
         },
       );
     },
