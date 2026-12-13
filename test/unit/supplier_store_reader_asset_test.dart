@@ -1,0 +1,108 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// El lector que la app inyecta en la tienda de un proveedor
+/// (`assets/browser/supplier_store_reader.js`, R-81, 2026-12-13).
+///
+/// Si el archivo no viaja en la app, no compila o deja de exponer lo que
+/// `SupplierStoreBrowserReader` llama, ninguna lectura falla con ruido: el
+/// lector nunca lanza, y todas las tiendas pasan a decir «ilegible». Estas
+/// guardias miran el archivo y a quien lo llama.
+void main() {
+  const assetPath = 'assets/browser/supplier_store_reader.js';
+  const readerPath = 'lib/shared/services/supplier_store_browser_reader.dart';
+
+  late String asset;
+  late String reader;
+
+  setUpAll(() {
+    asset = File(assetPath).readAsStringSync();
+    reader = File(readerPath).readAsStringSync();
+  });
+
+  test('viaja en la app: está declarado en pubspec.yaml', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('- $assetPath'));
+    expect(reader, contains("'$assetPath'"));
+  });
+
+  test('es ASCII puro: un escape pegado como carácter no se ve en el diff',
+      () {
+    // El 2026-12-13 la herramienta que escribe archivos convirtió el rango
+    // de marcas combinantes de una expresión regular en los caracteres
+    // mismos. El archivo se veía igual y el rango ya no era el que decía.
+    final lines = asset.split('\n');
+    final offending = <String>[
+      for (var index = 0; index < lines.length; index++)
+        if (lines[index].codeUnits.any((unit) => unit > 0x7e || unit == 0x7f))
+          'línea ${index + 1}',
+    ];
+    expect(offending, isEmpty);
+  });
+
+  test('expone lo que el lector de la app llama', () {
+    final exposed = RegExp(
+      r'globalThis\.__vinabikeStoreReader\s*=\s*\{([^}]*)\}',
+    ).firstMatch(asset);
+    expect(exposed, isNotNull);
+    final names = exposed!
+        .group(1)!
+        .split(',')
+        .map((entry) => entry.split(':').first.trim())
+        .where((entry) => entry.isNotEmpty)
+        .toSet();
+
+    final called = <String>{
+      // `_readerCall(page, 'detect()')`.
+      for (final match
+          in RegExp(r"_readerCall\(\s*page,\s*'(\w+)\(").allMatches(reader))
+        match.group(1)!,
+      // `globalThis.__vinabikeStoreReader.readApi(kind, query)`.
+      for (final match in RegExp(
+        r'__vinabikeStoreReader\.(\w+)\(',
+      ).allMatches(reader))
+        match.group(1)!,
+    };
+
+    expect(called, isNotEmpty);
+    expect(names, containsAll(called));
+    for (final name in called) {
+      expect(
+        asset,
+        matches(RegExp('(?:async\\s+)?function\\s+$name\\s*\\(')),
+        reason: '$name no está definida en el archivo',
+      );
+    }
+  });
+
+  test('compila como JavaScript', () {
+    final ProcessResult result;
+    try {
+      result = Process.runSync('node', <String>['--check', assetPath]);
+    } on ProcessException {
+      markTestSkipped('node no está instalado en este equipo');
+      return;
+    }
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+  });
+
+  test('sus reglas que no miran la página pasan con los casos reales', () {
+    // Precio, stock, «sin resultados», el buscador de una tienda Odoo y las
+    // conexiones de WooCommerce y PrestaShop: corren en Node, sin navegador.
+    const rulesTest = 'test/scripts/supplier_store_reader_rules_test.mjs';
+    expect(File(rulesTest).existsSync(), isTrue);
+    final ProcessResult result;
+    try {
+      result = Process.runSync('node', <String>[rulesTest]);
+    } on ProcessException {
+      markTestSkipped('node no está instalado en este equipo');
+      return;
+    }
+    expect(
+      result.exitCode,
+      0,
+      reason: '${result.stdout}\n${result.stderr}',
+    );
+  });
+}

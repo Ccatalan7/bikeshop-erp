@@ -1,7 +1,12 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import type { AgentAuthority, AgentCapability, JsonObject } from "./contracts.ts";
 import type { AgentRpcClient } from "./supabase_user_data.ts";
-import { createSupabaseAgentToolExecutor } from "./tool_executor.ts";
+import {
+  type AgentToolClock,
+  type AgentToolExecutionContext,
+  createSupabaseAgentToolExecutor,
+} from "./tool_executor.ts";
+import type { AgentClientToolBridge } from "./client_tools.ts";
 import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
 import type {
   SupplierStoreReader,
@@ -70,9 +75,19 @@ function envelope(items: JsonObject[], tenant = tenantId): JsonObject {
   };
 }
 
-function setup(items: JsonObject[], tenant = tenantId) {
+interface SetupExtras {
+  /// Lo que contesta el servidor al leer una tienda.
+  serverReading?: Awaited<ReturnType<SupplierStoreReader["read"]>>;
+  /// Lo que la app lleva anotado para un pedido, en cada consulta.
+  browserReadings?: (requestId: string, poll: number) => JsonObject[];
+  browserTenant?: string;
+  clock?: AgentToolClock;
+}
+
+function setup(items: JsonObject[], tenant = tenantId, extras: SetupExtras = {}) {
   const rpcCalls: Array<{ name: string; parameters: JsonObject }> = [];
   const reads: SupplierStoreReadInput[] = [];
+  let polls = 0;
   const client: AgentRpcClient = {
     rpc(name, parameters) {
       rpcCalls.push({ name, parameters });
@@ -80,32 +95,48 @@ function setup(items: JsonObject[], tenant = tenantId) {
       if (name === "assistant_record_supplier_store_reading_v1") {
         return Promise.resolve({ recorded: true });
       }
+      if (name === "assistant_supplier_browser_readings_v1" && extras.browserReadings) {
+        polls++;
+        return Promise.resolve({
+          authorityTenantId: extras.browserTenant ?? tenantId,
+          items: extras.browserReadings(parameters.p_request_id as string, polls),
+        });
+      }
       return Promise.reject(new Error(`unexpected ${name}`));
     },
   };
   const reader: SupplierStoreReader = {
     read(input) {
       reads.push(input);
-      return Promise.resolve({
-        method: "woocommerce_store_api",
-        status: "ok",
-        offers: [{
-          name: "Motor sellado 68/118",
-          sku: "BB118",
-          price: 8990,
-          currency: "CLP",
-          inStock: true,
-          quantity: 4,
-          url: "https://droppbike.cl/p/bb118/",
-        }],
-      });
+      return Promise.resolve(
+        extras.serverReading ?? {
+          method: "woocommerce_store_api",
+          status: "ok",
+          offers: [{
+            name: "Motor sellado 68/118",
+            sku: "BB118",
+            price: 8990,
+            currency: "CLP",
+            inStock: true,
+            quantity: 4,
+            url: "https://droppbike.cl/p/bb118/",
+          }],
+        },
+      );
     },
   };
-  const executor = createSupabaseAgentToolExecutor(client, { supplierStore: reader });
+  const executor = createSupabaseAgentToolExecutor(client, {
+    supplierStore: reader,
+    ...(extras.clock ? { clock: extras.clock } : {}),
+  });
   return { executor, rpcCalls, reads };
 }
 
-function run(executor: ReturnType<typeof setup>["executor"], args: JsonObject) {
+function run(
+  executor: ReturnType<typeof setup>["executor"],
+  args: JsonObject,
+  contextExtras: Partial<AgentToolExecutionContext> = {},
+) {
   return executor.execute(
     { id: "c1", name: "check_supplier_stock", arguments: args },
     authority,
@@ -116,8 +147,76 @@ function run(executor: ReturnType<typeof setup>["executor"], args: JsonObject) {
       providerCallHash: "b".repeat(64),
       argumentsHash: "c".repeat(64),
       currentUserMessage: "dime donde lo puedo comprar mas barato, y revisa si tiene stock",
+      ...contextExtras,
     },
   );
+}
+
+/// Un reloj que avanza sólo cuando alguien espera: las esperas no tardan.
+function fakeClock(start = Date.parse("2026-12-13T15:00:00Z")) {
+  let now = start;
+  const sleeps: number[] = [];
+  const clock: AgentToolClock = {
+    now: () => now,
+    sleep(ms) {
+      sleeps.push(ms);
+      now += ms;
+      return Promise.resolve();
+    },
+  };
+  return { clock, sleeps, start };
+}
+
+function fakeBridge(tools: string[] = ["supplier_store_browser"]) {
+  const requests: Array<{ id: string; tool: string; input: Record<string, unknown> }> = [];
+  const labels: string[] = [];
+  const bridge: AgentClientToolBridge = {
+    supports: (tool) => tools.includes(tool),
+    request(tool, input) {
+      const id = `55555555-5555-4555-8555-55555555555${requests.length}`;
+      requests.push({ id, tool, input });
+      return id;
+    },
+    status: (label) => labels.push(label),
+  };
+  return { bridge, requests, labels };
+}
+
+const portalSupplier = "33333333-3333-4333-8333-333333333339";
+
+function portalItem(overrides: JsonObject = {}): JsonObject {
+  return storeItem({
+    entityId: portalSupplier,
+    supplierName: "Mayorista con clave",
+    website: "https://portal.mayorista-ejemplo.cl/",
+    method: "erp_browser",
+    detectedAt: new Date(Date.parse("2026-12-13T15:00:00Z") - 2 * 24 * 3_600_000).toISOString(),
+    lastStatus: "login_required",
+    ...overrides,
+  });
+}
+
+function browserReading(overrides: JsonObject = {}): JsonObject {
+  return {
+    entityId: portalSupplier,
+    method: "erp_browser",
+    browserMethod: "portal_table",
+    status: "ok",
+    checkedAt: "2026-12-13T15:00:04.000Z",
+    offers: [{
+      name: "EJE CENTRO SELLADO 68X118",
+      sku: "17977",
+      price: 5890,
+      currency: "CLP",
+      inStock: null,
+      quantity: null,
+      url: null,
+      brand: "NECO",
+      priceNote: "neto",
+      partial: true,
+    }],
+    ...overrides,
+  };
 }
 
 Deno.test("the supplier feed answers from the database, with how old the reading is", async () => {
@@ -342,4 +441,349 @@ Deno.test("the tool is offered only to whoever can read purchases", () => {
     [{ id: "1", name: "check_supplier_stock", arguments: { query: "motor sellado 118" } }],
     authority,
   );
+});
+
+// ---------------------------------------------------------------------------
+// El navegador del ERP (2026-12-13): lo que el servidor no puede leer —un
+// portal con clave, una tienda protegida o una que sólo contesta desde
+// Chile— lo lee la app de quien pregunta, mientras se escribe la respuesta.
+
+Deno.test("a portal with a login is read by the ERP browser while the answer is written", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, reads, rpcCalls } = setup(
+    [portalItem({ browserMethod: "portal_table" })],
+    tenantId,
+    {
+      clock: time.clock,
+      // La primera consulta todavía no trae nada; la segunda, la lectura.
+      browserReadings: (_id, poll) => poll >= 2 ? [browserReading()] : [],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 0, "the server does not knock on a portal it cannot read");
+  assertEquals(link.requests, [{
+    id: "55555555-5555-4555-8555-555555555550",
+    tool: "supplier_store_browser",
+    input: {
+      query: "motor sellado 118",
+      // 40 s de espera como máximo, menos el margen para que la app anote.
+      budgetMs: 37_500,
+      stores: [{
+        supplierId: portalSupplier,
+        supplierName: "Mayorista con clave",
+        origin: "https://portal.mayorista-ejemplo.cl",
+        browserMethod: "portal_table",
+      }],
+    },
+  }]);
+  assertEquals(link.labels, ["Revisando Mayorista con clave en el navegador del ERP…"]);
+  assertEquals(time.sleeps, [1_500, 900], "it asks again shortly, never in a tight loop");
+  assertEquals(output.items[0], {
+    supplierName: "Mayorista con clave",
+    source: "supplier_store",
+    readVia: "erp_browser",
+    status: "ok",
+    checkedAt: "2026-12-13T15:00:04.000Z",
+    reused: false,
+    offers: [{
+      name: "EJE CENTRO SELLADO 68X118",
+      sku: "17977",
+      price: 5890,
+      currency: "CLP",
+      inStock: null,
+      quantity: null,
+      url: null,
+      brand: "NECO",
+      priceNote: "neto",
+      partial: true,
+    }],
+  });
+  assertEquals(
+    rpcCalls.some((call) => call.name === "assistant_record_supplier_store_reading_v1"),
+    false,
+    "the app records what it read; the server records nothing for it",
+  );
+  assertEquals(
+    rpcCalls.filter((call) => call.name === "assistant_supplier_browser_readings_v1")
+      .map((call) => call.parameters),
+    [
+      { p_request_id: "55555555-5555-4555-8555-555555555550" },
+      { p_request_id: "55555555-5555-4555-8555-555555555550" },
+    ],
+  );
+});
+
+Deno.test("what the server could not read goes to the browser in the same answer", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, reads, rpcCalls } = setup(
+    [storeItem({ entityId: portalSupplier, supplierName: "Tienda protegida" })],
+    tenantId,
+    {
+      clock: time.clock,
+      serverReading: { method: "erp_browser", status: "blocked", offers: [] },
+      browserReadings: () => [browserReading({ browserMethod: "page_cards" })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 1, "the server tries first: it had never seen this store");
+  assertEquals(
+    rpcCalls.find((call) => call.name === "assistant_record_supplier_store_reading_v1")
+      ?.parameters.p_status,
+    "blocked",
+    "and what it found is remembered, so next time it goes straight to the browser",
+  );
+  assertEquals(link.requests.length, 1);
+  assertEquals(output.items[0].readVia, "erp_browser");
+  assertEquals(output.items[0].status, "ok");
+});
+
+Deno.test("a store that never answered the server goes straight to the browser", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const failedAt = new Date(time.start - 20 * 60_000).toISOString();
+  const { executor, reads } = setup(
+    [storeItem({
+      entityId: portalSupplier,
+      supplierName: "Sólo desde Chile",
+      method: "none",
+      detectedAt: failedAt,
+      lastStatus: "unreachable",
+      lastFailureAt: failedAt,
+      consecutiveFailures: 2,
+    })],
+    tenantId,
+    {
+      clock: time.clock,
+      browserReadings: () => [browserReading({ status: "no_matches", offers: [] })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(
+    reads.length,
+    0,
+    "waiting again for the server's timeout would eat the answer's time",
+  );
+  assertEquals(output.items[0].status, "no_matches");
+  assertEquals(output.items[0].readVia, "erp_browser");
+});
+
+Deno.test("a public store that failed once is still the server's to retry", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const failedAt = new Date(time.start - 20 * 60_000).toISOString();
+  const { executor, reads } = setup(
+    [storeItem({
+      method: "woocommerce_store_api",
+      detectedAt: failedAt,
+      lastStatus: "unreachable",
+      lastFailureAt: failedAt,
+      consecutiveFailures: 1,
+    })],
+    tenantId,
+    { clock: time.clock },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 1);
+  assertEquals(link.requests.length, 0);
+  assertEquals(output.items[0].readVia, "woocommerce_store_api");
+});
+
+Deno.test("a reading that does not arrive in time is said as still being read, never as no stock", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, rpcCalls } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    browserReadings: () => [],
+  });
+  const execution = await run(executor, { query: "motor sellado 118", suppliers: null }, {
+    clientTools: link.bridge,
+    deadlineAt: time.start + 80_000,
+  });
+  const output = JSON.parse(execution.outputText);
+  assertEquals(execution.succeeded, true);
+  assertEquals(output.items[0].status, "reading");
+  assertEquals(output.items[0].readVia, "erp_browser");
+  assertEquals(output.items[0].offers, []);
+  assertEquals(
+    time.sleeps.reduce((total, ms) => total + ms, 0),
+    40_000,
+    "it waits its whole allowance and not a millisecond more",
+  );
+  const polls = rpcCalls.filter((call) => call.name === "assistant_supplier_browser_readings_v1");
+  assertEquals(polls.length <= 45, true, `${polls.length} polls`);
+});
+
+Deno.test("the wait leaves time to write the answer", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    browserReadings: () => [],
+  });
+  // Quedan 50 s de respuesta: 30 son para escribirla, 20 para el navegador.
+  await run(executor, { query: "motor sellado 118", suppliers: null }, {
+    clientTools: link.bridge,
+    deadlineAt: time.start + 50_000,
+  });
+  assertEquals(link.requests[0].input.budgetMs, 17_500);
+  assertEquals(time.sleeps.reduce((total, ms) => total + ms, 0), 20_000);
+
+  // Con menos de 8 s para el navegador no se le pide nada: se dice dónde se lee.
+  const late = fakeBridge();
+  const short = setup([portalItem()], tenantId, { clock: fakeClock().clock });
+  const output = JSON.parse(
+    (await run(short.executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: late.bridge,
+      deadlineAt: time.start + 35_000,
+    })).outputText,
+  );
+  assertEquals(late.requests.length, 0);
+  assertEquals(output.items[0].status, "login_required");
+  assertEquals(output.items[0].browser, "no_time_left");
+});
+
+Deno.test("a store the browser could not read three times rests, saying what it last found", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const failedAt = new Date(time.start - 30 * 60_000).toISOString();
+  const resting = portalItem({
+    lastStatus: "no_public_catalog",
+    browserLastStatus: "unreadable",
+    browserLastFailureAt: failedAt,
+    browserConsecutiveFailures: 3,
+  });
+  const { executor, reads } = setup([resting], tenantId, { clock: time.clock });
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(link.requests.length, 0, "no browser is opened to find the same thing");
+  assertEquals(reads.length, 0);
+  assertEquals(output.items[0].status, "unreadable");
+  assertEquals(output.items[0].readVia, "erp_browser");
+  assertEquals(output.items[0].reused, true);
+  assertEquals(output.items[0].checkedAt, failedAt);
+
+  // Un ingreso pendiente no descansa: la persona puede entrar cuando quiera.
+  const waiting = fakeBridge();
+  const login = setup(
+    [portalItem({
+      browserLastStatus: "login_required",
+      browserLastFailureAt: failedAt,
+      browserConsecutiveFailures: 9,
+    })],
+    tenantId,
+    { clock: fakeClock().clock, browserReadings: () => [browserReading()] },
+  );
+  await run(login.executor, { query: "motor sellado 118", suppliers: null }, {
+    clientTools: waiting.bridge,
+    deadlineAt: time.start + 80_000,
+  });
+  assertEquals(waiting.requests.length, 1);
+
+  // Pasadas las horas de descanso se vuelve a intentar.
+  const again = fakeBridge();
+  const later = setup(
+    [portalItem({
+      lastStatus: "no_public_catalog",
+      browserLastStatus: "unreadable",
+      browserLastFailureAt: new Date(time.start - 7 * 3_600_000).toISOString(),
+      browserConsecutiveFailures: 3,
+    })],
+    tenantId,
+    { clock: fakeClock().clock, browserReadings: () => [browserReading()] },
+  );
+  await run(later.executor, { query: "motor sellado 118", suppliers: null }, {
+    clientTools: again.bridge,
+    deadlineAt: time.start + 80_000,
+  });
+  assertEquals(again.requests.length, 1);
+});
+
+Deno.test("from a device without the ERP browser the answer says where that supplier is read", async () => {
+  const { executor, reads } = setup([
+    portalItem({ lastStatus: "unreachable", browserMethod: "page_cards" }),
+  ]);
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null })).outputText,
+  );
+  assertEquals(reads.length, 0, "the browser read it last time: the server still cannot");
+  assertEquals(output.items[0].readVia, "erp_browser");
+  assertEquals(output.items[0].status, "no_public_catalog");
+  assertEquals(output.items[0].browser, "not_on_this_device");
+});
+
+Deno.test("what the browser could not do is told as it is", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    browserReadings: () => [
+      browserReading({ status: "login_required", browserMethod: null, offers: [] }),
+    ],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].status, "login_required");
+  assertEquals(output.items[0].reused, false);
+  assertEquals(output.items[0].browser, undefined);
+});
+
+Deno.test("another taller's browser readings are never used", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    browserTenant: "99999999-9999-4999-8999-999999999999",
+    browserReadings: () => [browserReading()],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].status, "reading");
+  assertEquals(output.items[0].offers, []);
+});
+
+Deno.test("an app that cannot read portals is never asked to", async () => {
+  const link = fakeBridge(["otra_cosa"]);
+  const { executor } = setup([portalItem()]);
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: Date.now() + 80_000,
+    })).outputText,
+  );
+  assertEquals(link.requests.length, 0);
+  assertEquals(output.items[0].browser, "not_on_this_device");
 });

@@ -86,17 +86,48 @@ class SupplierAvailabilityService {
   Future<SupplierPortalProbe?> enabledProbe(String supplierId) async {
     final rows = await _client
         .from('supplier_portal_probes')
-        .select(
-          'search_url_template,logged_out_pattern,not_found_pattern,'
-          'price_pattern,stock_pattern,out_of_stock_pattern,'
-          'need_search_url_template,need_search_term_limit,'
-          'need_search_adapter,session_login_url',
-        )
+        .select(_probeColumns)
         .eq('supplier_id', supplierId)
         .eq('is_enabled', true)
         .limit(1);
     if (rows.isEmpty) return null;
+    return _probeFromRow(
+      Map<String, dynamic>.from(rows.first),
+      catalogTaxonomy: await _catalogTaxonomy(supplierId),
+    );
+  }
+
+  /// Lo que el asistente necesita para leer la tienda de un proveedor en el
+  /// navegador del ERP, en un solo viaje.
+  ///
+  /// Con la sonda habilitada vuelve entera, sin la taxonomía: buscar una
+  /// frase no recorre categorías. Con la sonda apagada vuelve sólo cómo se
+  /// busca en ese sitio (`search_url_template`): es la dirección de su
+  /// buscador, no un permiso para leerlo con patrones que nadie comprobó.
+  Future<SupplierPortalProbe?> storeReadingProbe(String supplierId) async {
+    final rows = await _client
+        .from('supplier_portal_probes')
+        .select('$_probeColumns,is_enabled')
+        .eq('supplier_id', supplierId)
+        .limit(1);
+    if (rows.isEmpty) return null;
     final row = Map<String, dynamic>.from(rows.first);
+    if (row['is_enabled'] == true) return _probeFromRow(row);
+    final template = row['search_url_template']?.toString().trim();
+    if (template == null || !template.contains('{code}')) return null;
+    return SupplierPortalProbe(searchUrlTemplate: template);
+  }
+
+  static const String _probeColumns =
+      'search_url_template,logged_out_pattern,not_found_pattern,'
+      'price_pattern,stock_pattern,out_of_stock_pattern,'
+      'need_search_url_template,need_search_term_limit,'
+      'need_search_adapter,session_login_url';
+
+  SupplierPortalProbe? _probeFromRow(
+    Map<String, dynamic> row, {
+    SupplierPortalCatalogTaxonomy? catalogTaxonomy,
+  }) {
     final template = row['search_url_template']?.toString();
     if (template == null || !template.contains('{code}')) return null;
     String? pattern(String key) {
@@ -136,7 +167,7 @@ class SupplierAvailabilityService {
       needSearchTermLimit:
           (row['need_search_term_limit'] as num?)?.round() ?? 40,
       needSearchAdapter: needSearchAdapter,
-      catalogTaxonomy: await _catalogTaxonomy(supplierId),
+      catalogTaxonomy: catalogTaxonomy,
       loggedOutPattern: pattern('logged_out_pattern'),
       notFoundPattern: pattern('not_found_pattern'),
       pricePattern: pattern('price_pattern'),

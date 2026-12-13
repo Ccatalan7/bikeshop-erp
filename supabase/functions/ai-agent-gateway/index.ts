@@ -34,6 +34,7 @@ import {
 } from "../_shared/ai_agent/providers/provider.ts";
 import { AgentRuntimeError, executeAgentRun } from "../_shared/ai_agent/runtime.ts";
 import type { AgentRunEvents } from "../_shared/ai_agent/run_events.ts";
+import { parseClientToolsHeader } from "../_shared/ai_agent/client_tools.ts";
 import { type AgentRunStore, createSupabaseAgentRunStore } from "../_shared/ai_agent/run_store.ts";
 import {
   type AgentToolExecutor,
@@ -65,6 +66,10 @@ const STREAM_CAPABILITY_HEADER = "x-vinabike-ai-stream";
 /// este encabezado (20261213010000). Sin él, el turno es el de siempre: sin
 /// imágenes y con el tope de 32 KB.
 const SCREENSHOTS_CAPABILITY_HEADER = "x-vinabike-ai-screenshots";
+/// Lo que la app sabe hacer por su cuenta y el servidor no (2026-12-13): leer
+/// el portal de un proveedor en el navegador del ERP. Viene como una lista de
+/// nombres; sólo vale con la respuesta por partes, que es por donde se le pide.
+const CLIENT_TOOLS_CAPABILITY_HEADER = "x-vinabike-ai-client-tools";
 /// Cuatro imágenes de hasta 1 MiB en base64, más el resto del turno.
 const SCREENSHOTS_MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 const MAX_TURN_IMAGES = 4;
@@ -164,6 +169,7 @@ export async function handler(
         "Assistant request was cancelled",
       );
     }
+    const deadlineAt = Date.now() + timeoutMs;
     timeoutId = setTimeout(() => {
       controller.abort(
         new DOMException("AI gateway deadline exceeded", "TimeoutError"),
@@ -175,6 +181,7 @@ export async function handler(
       request,
       options,
       controller.signal,
+      deadlineAt,
     );
     if (prepared.kind === "done") {
       return json(
@@ -226,6 +233,8 @@ type PreparedGatewayTurn =
 /// - `status` `{label}`: qué está haciendo, en palabras del taller.
 /// - `text` `{delta}`: un trozo del texto que se está escribiendo.
 /// - `reset` `{}`: el texto mandado hasta ahí ya no sirve.
+/// - `client_tool` `{id, tool, input}`: un pedido a la app (leer un portal en
+///   el navegador del ERP). La app deja el resultado en la base con ese id.
 /// - `result`: la respuesta final, idéntica al JSON de la forma entera.
 /// - `error` `{error, code, status}`: lo mismo que la forma entera habría
 ///   devuelto con ese estado HTTP.
@@ -259,6 +268,7 @@ function streamGatewayRun(
         status: (label) => send("status", { label }),
         text: (delta) => send("text", { delta }),
         reset: () => send("reset", {}),
+        clientTool: (clientRequest) => send("client_tool", clientRequest),
       }).then(
         (result) => send("result", result),
         (error) => {
@@ -306,6 +316,7 @@ async function prepareGatewayTurn(
   request: Request,
   options: AgentGatewayOptions,
   signal: AbortSignal,
+  deadlineAt: number,
 ): Promise<PreparedGatewayTurn> {
   // Validate the caller session before constructing any request-scoped
   // transport. The production transport intentionally rejects a missing
@@ -361,7 +372,8 @@ async function prepareGatewayTurn(
   const digested = await digestGatewayImages(parsed);
   return {
     kind: "run",
-    run: (events) => runAgent(digested, authority, services, request, options, signal, events),
+    run: (events) =>
+      runAgent(digested, authority, services, request, options, signal, events, deadlineAt),
   };
 }
 
@@ -373,6 +385,7 @@ function runAgent(
   options: AgentGatewayOptions,
   signal: AbortSignal,
   events: AgentRunEvents | undefined,
+  deadlineAt: number,
 ): Promise<AgentGatewayResponse> {
   return executeAgentRun(parsed, authority, {
     providerRouter: options.providerRouter,
@@ -387,6 +400,8 @@ function runAgent(
     supportsStructuredClarifications:
       request.headers.get(STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER) === "1",
     events,
+    clientTools: parseClientToolsHeader(request.headers.get(CLIENT_TOOLS_CAPABILITY_HEADER)),
+    deadlineAt,
   }, signal);
 }
 
@@ -1000,7 +1015,7 @@ function corsHeaders(
 ): HeadersInit {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}`,
+      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}, ${CLIENT_TOOLS_CAPABILITY_HEADER}`,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

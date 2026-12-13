@@ -7,6 +7,7 @@ import type {
   JsonValue,
 } from "./contracts.ts";
 import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
+import { type AgentClientToolBridge, SUPPLIER_STORE_BROWSER_TOOL } from "./client_tools.ts";
 import {
   type AgentPublicResearchClient,
   createPublicResearchRequest,
@@ -18,6 +19,7 @@ import {
 } from "./public_research.ts";
 import {
   canonicalStoreOrigin,
+  cleanStoreText,
   isPublicStoreMethod,
   type SupplierStoreOffer,
   type SupplierStoreReader,
@@ -713,13 +715,45 @@ export interface AgentToolExecutionContext {
   /// Dónde estaba quien reporta (modo «Reportar un problema»). Lo pone el
   /// servidor con lo que dijo la app; el modelo no lo escribe.
   reportContext?: AgentReportContext;
+  /// Por dónde pedirle algo a la app (leer un portal en el navegador del
+  /// ERP). Falta cuando la app no lo sabe hacer o no hay respuesta por partes.
+  clientTools?: AgentClientToolBridge;
+  /// Hasta cuándo puede durar la respuesta entera (reloj, en milisegundos).
+  deadlineAt?: number;
 }
+
+/// El reloj de las esperas, para probarlas sin esperar.
+export interface AgentToolClock {
+  now(): number;
+  sleep(ms: number, signal: AbortSignal): Promise<void>;
+}
+
+const systemToolClock: AgentToolClock = {
+  now: () => Date.now(),
+  sleep: (ms, signal) =>
+    new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, Math.max(0, ms));
+      signal.addEventListener("abort", onAbort, { once: true });
+    }),
+};
 
 export function createSupabaseAgentToolExecutor(
   client: AgentRpcClient,
   options: {
     publicResearch?: AgentPublicResearchClient;
     supplierStore?: SupplierStoreReader;
+    clock?: AgentToolClock;
   } = {},
 ): AgentToolExecutor {
   return {
@@ -732,6 +766,7 @@ export function createSupabaseAgentToolExecutor(
           options.supplierStore,
           signal,
           context,
+          options.clock ?? systemToolClock,
         );
       }
       if (call.name === "research_public_web") {
@@ -957,6 +992,26 @@ const SUPPLIER_STORE_DETECTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SUPPLIER_STORE_FAILURES_BEFORE_REST = 3;
 const SUPPLIER_STORE_FAILURE_REST_MS = 6 * 60 * 60 * 1000;
 const SUPPLIER_STORE_READ_TIMEOUT_MS = 12_000;
+/// Cuánto espera el servidor la lectura del navegador del ERP y cuánto deja
+/// para escribir la respuesta: la respuesta entera tiene un plazo. Una
+/// lectura que no alcanza se dice («se está leyendo») y queda anotada para la
+/// pregunta siguiente; nunca se cuenta como sin stock.
+const SUPPLIER_BROWSER_MAX_WAIT_MS = 40_000;
+const SUPPLIER_BROWSER_ANSWER_RESERVE_MS = 30_000;
+const SUPPLIER_BROWSER_MIN_WAIT_MS = 8_000;
+/// La app deja de leer un poco antes de que el servidor deje de esperar,
+/// para alcanzar a anotar lo que vio.
+const SUPPLIER_BROWSER_APP_MARGIN_MS = 2_500;
+const SUPPLIER_BROWSER_FIRST_POLL_MS = 1_500;
+const SUPPLIER_BROWSER_POLL_MS = 900;
+const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
+  "ok",
+  "no_matches",
+  "login_required",
+  "blocked",
+  "unreachable",
+  "unreadable",
+]);
 
 async function executeSupplierStock(
   call: AgentToolCall,
@@ -965,6 +1020,7 @@ async function executeSupplierStock(
   reader: SupplierStoreReader | undefined,
   signal: AbortSignal,
   context: AgentToolExecutionContext | undefined,
+  clock: AgentToolClock,
 ): Promise<AgentToolExecution> {
   const args = call.arguments as Record<string, unknown>;
   const names = args.suppliers;
@@ -1000,19 +1056,89 @@ async function executeSupplierStock(
     return unavailable(authority.tenantId, "tool_source_unavailable");
   }
 
-  const now = Date.now();
+  const now = clock.now();
   // 5 archivos + 5 tiendas: el tope de 10 del recibo en la base
   // (assistant_tool_receipt_contract_internal_v1).
   const feeds = targets
     .filter((target) => target.source === "feed")
     .slice(0, 5)
     .map((target) => visibleFeedStock(target, now));
-  const stores = await Promise.all(
-    targets
-      .filter((target) => target.source === "store")
-      .slice(0, 5)
-      .map((target) => readSupplierStore(target, query, client, reader, signal, context, now)),
+
+  // El navegador del ERP, si la app de quien pregunta lo tiene y queda tiempo.
+  const bridge = context?.clientTools?.supports(SUPPLIER_STORE_BROWSER_TOOL)
+    ? context.clientTools
+    : undefined;
+  const browserEndsAt = Math.min(
+    now + SUPPLIER_BROWSER_MAX_WAIT_MS,
+    (context?.deadlineAt ??
+      now + SUPPLIER_BROWSER_MAX_WAIT_MS + SUPPLIER_BROWSER_ANSWER_RESERVE_MS) -
+      SUPPLIER_BROWSER_ANSWER_RESERVE_MS,
   );
+  const browser = bridge && browserEndsAt - now >= SUPPLIER_BROWSER_MIN_WAIT_MS
+    ? new SupplierBrowserReadings(
+      bridge,
+      client,
+      authority.tenantId,
+      query,
+      signal,
+      browserEndsAt,
+      clock,
+    )
+    : undefined;
+
+  // Por qué no hay navegador en esta llamada, si no lo hay: la app no lo
+  // tiene, o lo tiene y no queda tiempo para esperarlo.
+  const withoutBrowser = bridge ? "no_time_left" : "not_on_this_device";
+  const plans = targets
+    .filter((target) => target.source === "store")
+    .slice(0, 5)
+    .map((target) => planStoreRead(target, now, browser !== undefined, withoutBrowser));
+  // Lo que ya se sabe que es del navegador sale al tiro, mientras el servidor
+  // lee las demás tiendas.
+  browser?.request(plans.filter((plan) => plan.kind === "browser"));
+  const serverItems = await Promise.all(
+    plans.map((plan) =>
+      plan.kind === "server"
+        ? readStoreFromServer(plan, query, client, reader, signal, context)
+        : Promise.resolve(null)
+    ),
+  );
+  // Y lo que el servidor no pudo leer (clave, protección, no contestó) pasa
+  // al navegador en la misma respuesta.
+  const escalated = new Set<number>();
+  if (browser) {
+    const second: BrowserStorePlan[] = [];
+    plans.forEach((plan, index) => {
+      const read = serverItems[index];
+      if (plan.kind === "server" && read && !read.good && !browserIsResting(plan.target, now)) {
+        escalated.add(index);
+        second.push({ kind: "browser", target: plan.target, origin: plan.origin });
+      }
+    });
+    browser.request(second);
+  }
+  const browserReadings = browser ? await browser.collect() : new Map<string, JsonObject>();
+
+  const stores = plans.map((plan, index) => {
+    if (plan.kind === "final") return plan.item;
+    const supplierId = plan.target.entityId as string;
+    const wentToBrowser = plan.kind === "browser" || escalated.has(index);
+    if (wentToBrowser && browser?.asked(supplierId)) {
+      const reading = browserReadings.get(supplierId);
+      return reading
+        ? visibleBrowserReading(plan.target.supplierName, reading)
+        : visibleStoreReading(
+          plan.target.supplierName,
+          { method: "erp_browser", status: "reading", offers: [] },
+          null,
+          false,
+        );
+    }
+    const read = serverItems[index];
+    if (read) return read.item;
+    // Era del navegador y no alcanzó el tiempo para pedírselo.
+    return browserOnlyReading(plan.target, "no_time_left");
+  });
   const items = [...feeds, ...stores];
   const asOf = new Date(now).toISOString();
   const result: AgentToolResultEnvelope = Object.freeze({
@@ -1105,6 +1231,12 @@ function visibleStoreOffers(offers: readonly SupplierStoreOffer[] | JsonValue): 
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
     const offer = raw as Record<string, unknown>;
     if (typeof offer.name !== "string") return [];
+    // Lo que sólo trae el navegador del ERP: la marca de la fila, cómo dice el
+    // portal su precio, si a la fila le falta alguna palabra de la búsqueda y
+    // lo que la página dice del stock cuando no se pudo clasificar.
+    const brand = cleanStoreText(offer.brand, 60);
+    const priceNote = cleanStoreText(offer.priceNote, 40);
+    const stockText = cleanStoreText(offer.stockText, 80);
     return [{
       name: offer.name,
       sku: typeof offer.sku === "string" ? offer.sku : null,
@@ -1113,6 +1245,10 @@ function visibleStoreOffers(offers: readonly SupplierStoreOffer[] | JsonValue): 
       inStock: typeof offer.inStock === "boolean" ? offer.inStock : null,
       quantity: typeof offer.quantity === "number" ? offer.quantity : null,
       url: typeof offer.url === "string" ? offer.url : null,
+      ...(brand ? { brand } : {}),
+      ...(priceNote ? { priceNote } : {}),
+      ...(stockText ? { stockText } : {}),
+      ...(offer.partial === true ? { partial: true } : {}),
     }];
   });
 }
@@ -1134,56 +1270,154 @@ function visibleStoreReading(
   };
 }
 
-async function readSupplierStore(
+/// Lo que anotó el navegador del ERP para este pedido.
+function visibleBrowserReading(
+  supplierName: JsonValue | undefined,
+  reading: JsonObject,
+): JsonObject {
+  const status = typeof reading.status === "string" &&
+      SUPPLIER_BROWSER_STATUSES.has(reading.status)
+    ? reading.status
+    : "unreadable";
+  return visibleStoreReading(
+    supplierName,
+    { method: "erp_browser", status, offers: reading.offers ?? [] },
+    typeof reading.checkedAt === "string" ? reading.checkedAt : null,
+    false,
+  );
+}
+
+/// Un proveedor que se lee por el navegador del ERP, preguntado desde un
+/// dispositivo que no lo tiene (la web) o sin tiempo para pedírselo.
+function browserOnlyReading(
   target: JsonObject,
-  query: string,
-  client: AgentRpcClient,
-  reader: SupplierStoreReader | undefined,
-  signal: AbortSignal,
-  context: AgentToolExecutionContext | undefined,
+  why: "not_on_this_device" | "no_time_left",
+): JsonObject {
+  const lastStatus = target.lastStatus;
+  return {
+    ...visibleStoreReading(
+      target.supplierName,
+      {
+        method: "erp_browser",
+        status: lastStatus === "login_required" || lastStatus === "blocked"
+          ? lastStatus
+          : "no_public_catalog",
+        offers: [],
+      },
+      typeof target.detectedAt === "string" ? target.detectedAt : null,
+      true,
+    ),
+    browser: why,
+  };
+}
+
+/// Tres lecturas seguidas que el navegador del ERP no pudo hacer (la página
+/// no se entiende, no carga o está protegida) descansan unas horas: abrir un
+/// navegador en cada pregunta para llegar a lo mismo gasta el tiempo de la
+/// respuesta. Un ingreso pendiente no descansa: la persona puede entrar en
+/// cualquier momento.
+function browserIsResting(target: JsonObject, now: number): boolean {
+  const status = target.browserLastStatus;
+  const failedAt = typeof target.browserLastFailureAt === "string"
+    ? Date.parse(target.browserLastFailureAt)
+    : NaN;
+  return (status === "unreadable" || status === "unreachable" || status === "blocked") &&
+    typeof target.browserConsecutiveFailures === "number" &&
+    target.browserConsecutiveFailures >= SUPPLIER_STORE_FAILURES_BEFORE_REST &&
+    Number.isFinite(failedAt) && now - failedAt < SUPPLIER_STORE_FAILURE_REST_MS;
+}
+
+/// Lo último que el navegador no pudo hacer, dicho sin volver a abrirlo.
+function restingBrowserReading(target: JsonObject): JsonObject {
+  return visibleStoreReading(
+    target.supplierName,
+    { method: "erp_browser", status: target.browserLastStatus as string, offers: [] },
+    target.browserLastFailureAt as string,
+    true,
+  );
+}
+
+interface ServerStorePlan {
+  kind: "server";
+  target: JsonObject;
+  origin: string;
+  knownMethod: string | null;
+}
+interface BrowserStorePlan {
+  kind: "browser";
+  target: JsonObject;
+  origin: string;
+}
+type StorePlan = { kind: "final"; item: JsonObject } | ServerStorePlan | BrowserStorePlan;
+
+/// Por dónde se lee cada tienda en esta pregunta: lo leído hace poco se
+/// reutiliza; lo que se sabe del navegador va al navegador; lo demás lo
+/// intenta el servidor.
+function planStoreRead(
+  target: JsonObject,
   now: number,
-): Promise<JsonObject> {
+  browserAvailable: boolean,
+  withoutBrowser: "not_on_this_device" | "no_time_left",
+): StorePlan {
   const recent = target.recentReading;
   if (recent !== null && typeof recent === "object" && !Array.isArray(recent)) {
     const reading = recent as JsonObject;
     if (typeof reading.method === "string" && typeof reading.status === "string") {
-      return visibleStoreReading(
-        target.supplierName,
-        { method: reading.method, status: reading.status, offers: reading.offers ?? [] },
-        typeof reading.checkedAt === "string" ? reading.checkedAt : null,
-        true,
-      );
+      return {
+        kind: "final",
+        item: visibleStoreReading(
+          target.supplierName,
+          { method: reading.method, status: reading.status, offers: reading.offers ?? [] },
+          typeof reading.checkedAt === "string" ? reading.checkedAt : null,
+          true,
+        ),
+      };
     }
   }
   const origin = canonicalStoreOrigin(target.website);
   if (!origin) {
-    return visibleStoreReading(
-      target.supplierName,
-      { method: "none", status: "no_public_catalog", offers: [] },
-      null,
-      false,
-    );
+    return {
+      kind: "final",
+      item: visibleStoreReading(
+        target.supplierName,
+        { method: "none", status: "no_public_catalog", offers: [] },
+        null,
+        false,
+      ),
+    };
   }
   const knownMethod = typeof target.method === "string" ? target.method : null;
   const lastStatus = target.lastStatus;
-  // Lo que se DETECTÓ de un portal —pide clave, está protegido o no tiene una
-  // conexión que el servidor sepa leer— vale una semana sin volver a
-  // golpearlo. Una tienda que sólo no contestó no es eso: el 2026-12-13 la
-  // tienda de un proveedor estaba en mantención a las 00:06 y a las 00:26 el
-  // asistente dijo «no publica el catálogo», y lo habría dicho una semana.
+  // Lo que se DETECTÓ de un portal —pide clave, está protegido, no tiene una
+  // conexión que el servidor sepa leer, o lo leyó el navegador del ERP— vale
+  // una semana sin volver a golpearlo desde el servidor. Una tienda que sólo
+  // no contestó no es eso: el 2026-12-13 la tienda de un proveedor estaba en
+  // mantención a las 00:06 y a las 00:26 el asistente dijo «no publica el
+  // catálogo», y lo habría dicho una semana.
   const detectedAt = typeof target.detectedAt === "string" ? Date.parse(target.detectedAt) : NaN;
-  if (
-    knownMethod === "erp_browser" &&
-    (lastStatus === "login_required" || lastStatus === "blocked" ||
-      lastStatus === "no_public_catalog") &&
-    Number.isFinite(detectedAt) && now - detectedAt < SUPPLIER_STORE_DETECTION_TTL_MS
-  ) {
-    return visibleStoreReading(
-      target.supplierName,
-      { method: knownMethod, status: lastStatus, offers: [] },
-      target.detectedAt as string,
-      true,
-    );
+  const detectionIsFresh = Number.isFinite(detectedAt) &&
+    now - detectedAt < SUPPLIER_STORE_DETECTION_TTL_MS;
+  // El navegador, cuando lo hay; y si viene fallando, lo que dijo la última vez.
+  const toBrowser = (): StorePlan =>
+    browserIsResting(target, now)
+      ? { kind: "final", item: restingBrowserReading(target) }
+      : { kind: "browser", target, origin };
+  if (knownMethod === "erp_browser" && detectionIsFresh) {
+    if (browserAvailable) return toBrowser();
+    if (
+      lastStatus === "login_required" || lastStatus === "blocked" ||
+      lastStatus === "no_public_catalog" || typeof target.browserMethod === "string"
+    ) {
+      return { kind: "final", item: browserOnlyReading(target, withoutBrowser) };
+    }
+  }
+  const serverIsFailing = (lastStatus === "unreachable" || lastStatus === "unreadable") &&
+    typeof target.consecutiveFailures === "number" && target.consecutiveFailures >= 1;
+  // Una tienda que al servidor nunca le contestó (en mantención, o que sólo
+  // contesta desde Chile) va derecho al navegador: esperar otra vez el corte
+  // del servidor gasta el tiempo de la respuesta.
+  if (browserAvailable && serverIsFailing && !isPublicStoreMethod(knownMethod)) {
+    return toBrowser();
   }
   // Tres veces seguidas sin contestar: descansa unas horas en vez de esperar
   // el corte en cada pregunta. Se sigue diciendo que no contestó.
@@ -1191,25 +1425,47 @@ async function readSupplierStore(
     ? Date.parse(target.lastFailureAt)
     : NaN;
   if (
-    (lastStatus === "unreachable" || lastStatus === "unreadable") &&
-    typeof target.consecutiveFailures === "number" &&
-    target.consecutiveFailures >= SUPPLIER_STORE_FAILURES_BEFORE_REST &&
+    serverIsFailing &&
+    (target.consecutiveFailures as number) >= SUPPLIER_STORE_FAILURES_BEFORE_REST &&
     Number.isFinite(lastFailureAt) && now - lastFailureAt < SUPPLIER_STORE_FAILURE_REST_MS
   ) {
-    return visibleStoreReading(
-      target.supplierName,
-      { method: knownMethod ?? "none", status: lastStatus, offers: [] },
-      target.lastFailureAt as string,
-      true,
-    );
+    if (browserAvailable && !browserIsResting(target, now)) {
+      return { kind: "browser", target, origin };
+    }
+    return {
+      kind: "final",
+      item: visibleStoreReading(
+        target.supplierName,
+        { method: knownMethod ?? "none", status: lastStatus as string, offers: [] },
+        target.lastFailureAt as string,
+        true,
+      ),
+    };
   }
+  return { kind: "server", target, origin, knownMethod };
+}
+
+/// La tienda leída por el servidor. `good` dice si contestó (con o sin
+/// resultados); lo demás puede pasar al navegador del ERP.
+async function readStoreFromServer(
+  plan: ServerStorePlan,
+  query: string,
+  client: AgentRpcClient,
+  reader: SupplierStoreReader | undefined,
+  signal: AbortSignal,
+  context: AgentToolExecutionContext | undefined,
+): Promise<{ item: JsonObject; good: boolean }> {
+  const { target, origin, knownMethod } = plan;
   if (!reader) {
-    return visibleStoreReading(
-      target.supplierName,
-      { method: knownMethod ?? "none", status: "unreadable", offers: [] },
-      null,
-      false,
-    );
+    return {
+      item: visibleStoreReading(
+        target.supplierName,
+        { method: knownMethod ?? "none", status: "unreadable", offers: [] },
+        null,
+        false,
+      ),
+      good: false,
+    };
   }
   let reading: SupplierStoreReading;
   try {
@@ -1248,7 +1504,105 @@ async function readSupplierStore(
   } catch (_) {
     // La lectura no quedó anotada; se contesta igual con lo leído.
   }
-  return visibleStoreReading(target.supplierName, reading, checkedAt, false);
+  return {
+    item: visibleStoreReading(target.supplierName, reading, checkedAt, false),
+    good: reading.status === "ok" || reading.status === "no_matches",
+  };
+}
+
+/// Los pedidos al navegador del ERP de una llamada, y la espera de lo que la
+/// app va anotando. La app lee en un navegador sin ventana con la sesión del
+/// taller; la clave del portal nunca pasa por aquí.
+class SupplierBrowserReadings {
+  private readonly pending = new Map<string, Set<string>>();
+  private readonly everAsked = new Set<string>();
+  private readonly found = new Map<string, JsonObject>();
+
+  constructor(
+    private readonly bridge: AgentClientToolBridge,
+    private readonly client: AgentRpcClient,
+    private readonly tenantId: string,
+    private readonly query: string,
+    private readonly signal: AbortSignal,
+    private readonly endsAt: number,
+    private readonly clock: AgentToolClock,
+  ) {}
+
+  asked(supplierId: string): boolean {
+    return this.everAsked.has(supplierId);
+  }
+
+  request(plans: readonly StorePlan[]): void {
+    const stores = plans.flatMap((plan) =>
+      plan.kind === "browser"
+        ? [{
+          supplierId: plan.target.entityId as string,
+          supplierName: plan.target.supplierName as string,
+          origin: plan.origin,
+          browserMethod: typeof plan.target.browserMethod === "string"
+            ? plan.target.browserMethod
+            : null,
+        }]
+        : []
+    );
+    const remaining = this.endsAt - this.clock.now();
+    if (stores.length === 0 || remaining < SUPPLIER_BROWSER_MIN_WAIT_MS) return;
+    const id = this.bridge.request(SUPPLIER_STORE_BROWSER_TOOL, {
+      query: this.query,
+      budgetMs: remaining - SUPPLIER_BROWSER_APP_MARGIN_MS,
+      stores,
+    });
+    if (!id) return;
+    this.pending.set(id, new Set(stores.map((store) => store.supplierId)));
+    for (const store of stores) this.everAsked.add(store.supplierId);
+    const names = stores.map((store) => store.supplierName).join(", ");
+    this.bridge.status(`Revisando ${names} en el navegador del ERP…`);
+  }
+
+  async collect(): Promise<Map<string, JsonObject>> {
+    let wait = SUPPLIER_BROWSER_FIRST_POLL_MS;
+    while (this.pending.size > 0) {
+      const remaining = this.endsAt - this.clock.now();
+      if (remaining <= 0) break;
+      await this.clock.sleep(Math.min(wait, remaining), this.signal);
+      wait = SUPPLIER_BROWSER_POLL_MS;
+      for (const [requestId, waiting] of [...this.pending]) {
+        for (const reading of await this.read(requestId)) {
+          const supplierId = reading.entityId as string;
+          if (!waiting.delete(supplierId)) continue;
+          this.found.set(supplierId, reading);
+        }
+        if (waiting.size === 0) this.pending.delete(requestId);
+      }
+    }
+    return this.found;
+  }
+
+  /// Lo anotado hasta ahora para un pedido. Una consulta que falla no corta
+  /// la espera: se vuelve a preguntar en la vuelta siguiente.
+  private async read(requestId: string): Promise<JsonObject[]> {
+    try {
+      const value = await this.client.rpc(
+        "assistant_supplier_browser_readings_v1",
+        { p_request_id: requestId },
+        AbortSignal.any([this.signal, AbortSignal.timeout(3_000)]),
+      ) as Record<string, unknown> | null;
+      if (
+        !value || typeof value !== "object" || value.authorityTenantId !== this.tenantId ||
+        !Array.isArray(value.items)
+      ) {
+        return [];
+      }
+      return (value.items as unknown[]).filter((item): item is JsonObject =>
+        item !== null && typeof item === "object" && !Array.isArray(item) &&
+        typeof (item as JsonObject).entityId === "string" &&
+        typeof (item as JsonObject).status === "string"
+      );
+    } catch (_) {
+      if (this.signal.aborted) throw this.signal.reason;
+      return [];
+    }
+  }
 }
 
 function modelVisiblePublicResearchSources(

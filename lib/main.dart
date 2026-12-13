@@ -102,6 +102,7 @@ import 'shared/services/backup_service.dart';
 import 'modules/spreadsheets/services/spreadsheet_service.dart';
 import 'modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'modules/ai_assistant/services/ai_assistant_session_service.dart';
+import 'modules/ai_assistant/services/ai_supplier_store_browser_tool.dart';
 import 'shared/services/window_zoom_service.dart';
 import 'shared/services/window_chrome_layout_region_service.dart';
 import 'shared/services/right_toolbar_service.dart';
@@ -546,7 +547,16 @@ class VinabikeApp extends StatelessWidget {
         // disagreement between them leaves the session fail-closed.
         ChangeNotifierProxyProvider3<AuthService, TenantService,
             CurrentUserProfileService, AIAssistantSessionService>(
-          create: (_) => AIAssistantSessionService(),
+          create: (context) {
+            // Lo que la app sabe hacer cuando el servidor del asistente se lo
+            // pide: leer la tienda de un proveedor en el navegador del ERP.
+            final profileService = context.read<CurrentUserProfileService>();
+            return AIAssistantSessionService(
+              clientTools: () => buildSupplierStoreBrowserClientTool(
+                profileService: profileService,
+              ),
+            );
+          },
           update: (_, authService, tenantService, currentUserProfile, session) {
             final service = session ?? AIAssistantSessionService();
             unawaited(

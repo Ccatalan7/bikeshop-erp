@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "id": "assistant-supplier-stock-through-erp-browser",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "general",
+  "title": "Asistente: revisa el stock de los proveedores",
+  "summary": "Al preguntarle al Asistente IA si un proveedor tiene un producto y a cuánto, ahora también revisa su tienda o su portal desde este equipo, dentro de la misma respuesta.",
+  "items": [
+    "Lee las tiendas que no publican una conexión para programas: abre su buscador sin mostrar ventana y trae nombre, precio y, si la página lo dice, el stock.",
+    "Si el portal pide iniciar sesión, lo dice: se abre el sitio desde la ficha del proveedor, se inicia sesión y se le vuelve a preguntar.",
+    "Cuando una tienda está protegida o no responde, dice eso en vez de darla por sin stock."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
+      "sha256": "279fd9a19aa1be774be53a57810e8348c1d937bd9c95a384560616fa0b6b3e1c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_client_tool.dart",
+      "sha256": "51b424b051342049a3307a1ee2505bcf25f545eaca18da674475b35c9006f446"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "16c6e4e67884362ecf485427e1ba7187a0f4ba770f826c257dc8e44bf397ee77"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "bae85b2f88044862b5620c797350f227c6e6cf692ef740b3de3d1459d658f06e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "b553c12fda10a59fd3c9bd66263e989c9e946e8957b0124f41b1cac510cb39ac"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "3ac975d4446e36fadfbf5809a3a3339b1df4b1ebaae42838780fa5453987cf7d"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "4058eddb5da1b801ce5f3807c116ac57ed1d3b133a510fbf87e9b4db9dafae93"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "a117cad713789ff8d049cb2295bd17dd137c76f5f701074b118c62f69c2d0afc"
+    },
+    {
+      "path": "lib/shared/services/supplier_availability_service.dart",
+      "sha256": "15559934fce89d11ff984ffd0786abfb7506d645247f8f11c4cd4b21606ef7ac"
+    },
+    {
+      "path": "lib/shared/services/supplier_need_portal_search.dart",
+      "sha256": "201c985c04908910b6e581f8743b0c637cba8007c71a6d431bd153a3a2db6310"
+    }
+  ]
+}

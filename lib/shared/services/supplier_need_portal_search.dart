@@ -190,18 +190,26 @@ class SupplierNeedPortalResultSchema {
     this.columnAliases = const <String, List<String>>{},
     this.factColumnAliases = const <String, List<String>>{},
     this.noResultPhrases = const <String>[],
+    this.priceBasis,
   });
 
   final Map<String, List<String>> columnAliases;
   final Map<String, List<String>> factColumnAliases;
   final List<String> noResultPhrases;
 
+  /// Cómo viene el precio de la columna: `net` (sin IVA) o `gross` (con IVA).
+  /// Es un dato del portal, comprobado contra lo que se le pagó; sin él, el
+  /// precio viaja sin decir cómo viene.
+  final String? priceBasis;
+
   factory SupplierNeedPortalResultSchema.fromJson(Object? raw) {
     final json = _jsonMap(raw);
+    final basis = _text(json['price_basis']);
     return SupplierNeedPortalResultSchema(
       columnAliases: _stringListMap(json['columns']),
       factColumnAliases: _stringListMap(json['fact_columns']),
       noResultPhrases: _strings(json['no_result_phrases']),
+      priceBasis: basis == 'net' || basis == 'gross' ? basis : null,
     );
   }
 

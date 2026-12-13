@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/config/supabase_config.dart';
 import '../../../shared/services/supabase_functions_region.dart';
 import '../models/ai_agent_gateway_contracts.dart';
+import '../models/ai_assistant_client_tool.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
 
@@ -57,8 +58,22 @@ abstract interface class AIAgentGatewayStreamingTransport
   });
 }
 
-class SupabaseAIAgentGatewayTransport
+/// A streaming transport that can also carry the server's requests to the app
+/// (2026-12-13): it declares what the app can do on its own and hands over
+/// each `client_tool` event while the answer is still being written.
+abstract interface class AIAgentGatewayClientToolTransport
     implements AIAgentGatewayStreamingTransport {
+  Future<Object?> sendStreamingWithClientTools(
+    Map<String, Object?> body, {
+    required Future<void> abortTrigger,
+    required void Function(AIAssistantTurnProgress progress) onProgress,
+    required Set<String> clientTools,
+    required void Function(AIAssistantClientToolRequest request) onClientTool,
+  });
+}
+
+class SupabaseAIAgentGatewayTransport
+    implements AIAgentGatewayClientToolTransport {
   SupabaseAIAgentGatewayTransport({
     String supabaseUrl = SupabaseConfig.url,
     String publishableKey = SupabaseConfig.publishableKey,
@@ -92,10 +107,28 @@ class SupabaseAIAgentGatewayTransport
   }) =>
       _post(body, abortTrigger: abortTrigger, onProgress: onProgress);
 
+  @override
+  Future<Object?> sendStreamingWithClientTools(
+    Map<String, Object?> body, {
+    required Future<void> abortTrigger,
+    required void Function(AIAssistantTurnProgress progress) onProgress,
+    required Set<String> clientTools,
+    required void Function(AIAssistantClientToolRequest request) onClientTool,
+  }) =>
+      _post(
+        body,
+        abortTrigger: abortTrigger,
+        onProgress: onProgress,
+        clientTools: clientTools,
+        onClientTool: onClientTool,
+      );
+
   Future<Object?> _post(
     Map<String, Object?> body, {
     required Future<void> abortTrigger,
     void Function(AIAssistantTurnProgress progress)? onProgress,
+    Set<String> clientTools = const <String>{},
+    void Function(AIAssistantClientToolRequest request)? onClientTool,
   }) async {
     final token = (await _accessTokenProvider())?.trim();
     if (token == null || token.isEmpty) {
@@ -131,6 +164,13 @@ class SupabaseAIAgentGatewayTransport
         // al modelo ese cierre.
         'x-vinabike-ai-screenshots': '1',
         if (onProgress != null) 'x-vinabike-ai-stream': '1',
+        // Lo que esta app sabe hacer por su cuenta (leer el portal de un
+        // proveedor en el navegador del ERP). Sólo vale con la respuesta por
+        // partes: por ahí llega el pedido.
+        if (onProgress != null &&
+            onClientTool != null &&
+            clientTools.isNotEmpty)
+          'x-vinabike-ai-client-tools': (clientTools.toList()..sort()).join(','),
       })
       ..body = jsonEncode(body);
 
@@ -142,7 +182,7 @@ class SupabaseAIAgentGatewayTransport
       if (onProgress != null &&
           response.statusCode == 200 &&
           _isEventStream(response)) {
-        return await _readEventStream(response, onProgress);
+        return await _readEventStream(response, onProgress, onClientTool);
       }
       final bytes = await _readBoundedResponse(response);
       final decoded = _decodeJson(bytes);
@@ -200,16 +240,40 @@ class AIAgentGatewayClient {
     AIAgentGatewayRequest request, {
     required Future<void> abortTrigger,
     void Function(AIAssistantTurnProgress progress)? onProgress,
+    AIAssistantClientToolRunner? clientToolRunner,
   }) async {
     final transport = _transport;
-    final raw = onProgress != null &&
-            transport is AIAgentGatewayStreamingTransport
-        ? await transport.sendStreaming(
-            request.toJson(),
-            abortTrigger: abortTrigger,
-            onProgress: onProgress,
-          )
-        : await transport.send(request.toJson(), abortTrigger: abortTrigger);
+    final tools = clientToolRunner?.tools ?? const <String>{};
+    final Object? raw;
+    if (clientToolRunner != null &&
+        tools.isNotEmpty &&
+        transport is AIAgentGatewayClientToolTransport) {
+      // Con algo que la app sabe hacer, la respuesta va siempre por partes:
+      // por ahí llega el pedido, haya o no un panel mirando.
+      raw = await transport.sendStreamingWithClientTools(
+        request.toJson(),
+        abortTrigger: abortTrigger,
+        onProgress: onProgress ?? (_) {},
+        clientTools: tools,
+        onClientTool: (clientRequest) {
+          if (!tools.contains(clientRequest.tool)) return;
+          // No se espera: la respuesta sigue escribiéndose mientras la app
+          // trabaja, y el servidor recoge el resultado de la base.
+          unawaited(
+            clientToolRunner.run(clientRequest).catchError((Object _) {}),
+          );
+        },
+      );
+    } else if (onProgress != null &&
+        transport is AIAgentGatewayStreamingTransport) {
+      raw = await transport.sendStreaming(
+        request.toJson(),
+        abortTrigger: abortTrigger,
+        onProgress: onProgress,
+      );
+    } else {
+      raw = await transport.send(request.toJson(), abortTrigger: abortTrigger);
+    }
     if (raw is! Map) throw const AIAgentGatewayContractException();
     return AIAgentGatewayResponse.fromJson(
       raw.map((key, value) => MapEntry(key.toString(), value)),
@@ -252,6 +316,7 @@ bool _isEventStream(http.StreamedResponse response) =>
 Future<Object?> _readEventStream(
   http.StreamedResponse response,
   void Function(AIAssistantTurnProgress progress) onProgress,
+  void Function(AIAssistantClientToolRequest request)? onClientTool,
 ) async {
   var total = 0;
   String? event;
@@ -279,7 +344,12 @@ Future<Object?> _readEventStream(
       final complete = hasData;
       hasData = false;
       if (name == null || !complete) continue;
-      final result = _dispatchStreamEvent(name, payload, onProgress);
+      final result = _dispatchStreamEvent(
+        name,
+        payload,
+        onProgress,
+        onClientTool,
+      );
       if (result != null) return result;
       continue;
     }
@@ -310,6 +380,7 @@ Object? _dispatchStreamEvent(
   String name,
   String payload,
   void Function(AIAssistantTurnProgress progress) onProgress,
+  void Function(AIAssistantClientToolRequest request)? onClientTool,
 ) {
   final Object? decoded;
   try {
@@ -350,6 +421,18 @@ Object? _dispatchStreamEvent(
       return null;
     case 'reset':
       _notify(onProgress, const AIAssistantTurnTextReset());
+      return null;
+    case 'client_tool':
+      // Un pedido a la app. Correrlo nunca puede romper la respuesta: lo
+      // lanza quien escucha y aquí sólo se entrega.
+      final request = AIAssistantClientToolRequest.fromJson(decoded);
+      if (request != null && onClientTool != null) {
+        try {
+          onClientTool(request);
+        } catch (_) {
+          // La respuesta sigue; el servidor dirá que esa lectura no llegó.
+        }
+      }
       return null;
     default:
       // Un evento nuevo del servidor no rompe a una app que no lo conoce.

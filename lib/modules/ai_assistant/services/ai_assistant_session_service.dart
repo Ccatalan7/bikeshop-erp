@@ -19,6 +19,7 @@ import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_session_state.dart';
 import '../models/ai_agent_tool.dart';
+import '../models/ai_assistant_client_tool.dart';
 import '../models/ai_assistant_usage.dart';
 import 'ai_agent_gateway_client.dart';
 import 'gateway_ai_assistant_turn_engine.dart';
@@ -76,18 +77,23 @@ const String _approvalFailureNotice =
 /// panel emptied what the operator saw while the model kept answering from the
 /// previous search. One owner removes that class of defect by construction.
 class AIAssistantSessionService extends ChangeNotifier {
+  /// [clientTools] arma lo que esta app sabe hacer cuando el servidor se lo
+  /// pide en medio de una respuesta (leer el portal de un proveedor en el
+  /// navegador del ERP). Lo entrega quien conoce la plataforma y la sesión;
+  /// sin él, o donde devuelve null, el asistente es el de siempre.
   AIAssistantSessionService({
     AIAssistantTurnEngine Function()? engineFactory,
     AIAssistantUsageRepository Function()? usageRepositoryFactory,
-  })  : _engineFactory = engineFactory ?? _defaultEngineFactory,
+    AIAssistantClientToolRunner? Function()? clientTools,
+  })  : _engineFactory = engineFactory ??
+            (() => buildEngineForRuntime(
+                  gatewayEnabled: AIAssistantRuntimeConfig.serverGatewayEnabled,
+                  gatewayFactory: () => GatewayAIAssistantTurnEngine(
+                    clientToolRunner: clientTools?.call(),
+                  ),
+                )),
         _usageRepositoryFactory =
             usageRepositoryFactory ?? SupabaseAIAssistantUsageRepository.new;
-
-  static AIAssistantTurnEngine _defaultEngineFactory() {
-    return buildEngineForRuntime(
-      gatewayEnabled: AIAssistantRuntimeConfig.serverGatewayEnabled,
-    );
-  }
 
   /// One runtime is selected when an authority first sends a turn. There is no
   /// per-turn fallback: replaying a request in another runtime can duplicate a

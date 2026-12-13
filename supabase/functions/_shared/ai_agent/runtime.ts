@@ -51,6 +51,7 @@ import {
   safeRunEvents,
   THINKING_STATUS,
 } from "./run_events.ts";
+import { createClientToolBridge } from "./client_tools.ts";
 import {
   type PublicResearchEvidenceCompleteness,
   type PublicResearchEvidencePosition,
@@ -195,6 +196,12 @@ export interface AgentRuntimeOptions {
   /// Quien quiere ver la respuesta armarse (la app con el texto por partes).
   /// Sin esto la corrida es exactamente la de antes.
   events?: AgentRunEvents;
+  /// Lo que la app dijo que sabe hacer por su cuenta (leer un portal en el
+  /// navegador del ERP). Sólo sirve con `events`: por ahí viaja el pedido.
+  clientTools?: ReadonlySet<string>;
+  /// Hasta cuándo puede durar la respuesta entera, en milisegundos de reloj.
+  /// Una herramienta que espera a la app lo usa para dejar tiempo de contestar.
+  deadlineAt?: number;
 }
 
 export async function executeAgentRun(
@@ -206,6 +213,7 @@ export async function executeAgentRun(
   const hasher = await AgentRuntimeHasher.create(options.auditHmacKey);
   const requestHash = await hasher.hashJson(requestForHash(request));
   const events = safeRunEvents(options.events);
+  const clientTools = createClientToolBridge(options.clientTools, events);
   let lease: AgentRunLease | null = null;
   let finalized = false;
   try {
@@ -1027,6 +1035,8 @@ export async function executeAgentRun(
                 argumentsHash,
                 currentUserMessage: request.message,
                 ...(reportContext ? { reportContext } : {}),
+                ...(clientTools ? { clientTools } : {}),
+                ...(options.deadlineAt !== undefined ? { deadlineAt: options.deadlineAt } : {}),
               },
             );
             if (call.name === PUBLIC_RESEARCH_TOOL_NAME) {

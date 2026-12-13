@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_client_tool.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_turn_contracts.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_agent_gateway_client.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
@@ -375,4 +376,166 @@ void main() {
     expect(session.turnDraft, isEmpty);
     expect(session.transcript.last.text, 'Hay 2 cadenas disponibles.');
   });
+
+  // -------------------------------------------------------------------------
+  // Un pedido del servidor a la app en medio de la respuesta (2026-12-13).
+
+  const clientRequestId = '55555555-5555-4555-8555-555555555550';
+  Map<String, Object?> clientToolEvent(
+          {String tool = 'supplier_store_browser'}) =>
+      <String, Object?>{
+        'id': clientRequestId,
+        'tool': tool,
+        'input': <String, Object?>{'query': 'motor sellado 118'},
+      };
+
+  test('el transporte declara lo que la app sabe hacer y entrega el pedido',
+      () async {
+    late http.BaseRequest captured;
+    final transport = _transport((request) async {
+      captured = request;
+      return _streamed(
+        '${_event('status', {'label': 'Pensando…'})}'
+        '${_event('client_tool', clientToolEvent())}'
+        // Un pedido mal formado se ignora entero, sin romper la respuesta.
+        '${_event('client_tool', {'id': 'no-es-un-id', 'tool': 'x'})}'
+        '${_event('result', _response())}',
+      );
+    });
+    final asked = <AIAssistantClientToolRequest>[];
+
+    final result = await transport.sendStreamingWithClientTools(
+      <String, Object?>{'version': 1},
+      abortTrigger: Completer<void>().future,
+      onProgress: (_) {},
+      clientTools: const <String>{'supplier_store_browser', 'a_otra_cosa'},
+      onClientTool: asked.add,
+    );
+
+    expect(result, _response());
+    expect(
+      captured.headers['x-vinabike-ai-client-tools'],
+      'a_otra_cosa,supplier_store_browser',
+    );
+    expect(captured.headers['x-vinabike-ai-stream'], '1');
+    expect(asked, hasLength(1));
+    expect(asked.single.id, clientRequestId);
+    expect(asked.single.tool, 'supplier_store_browser');
+    expect(asked.single.input, <String, Object?>{'query': 'motor sellado 118'});
+  });
+
+  test('sin nada que declarar, el encabezado no viaja', () async {
+    late http.BaseRequest captured;
+    final transport = _transport((request) async {
+      captured = request;
+      return _streamed(
+        '${_event('client_tool', clientToolEvent())}'
+        '${_event('result', _response())}',
+      );
+    });
+
+    final result = await transport.sendStreaming(
+      <String, Object?>{'version': 1},
+      abortTrigger: Completer<void>().future,
+      onProgress: (_) {},
+    );
+
+    // Una app que no declaró nada ignora el pedido, como cualquier evento
+    // que no conoce.
+    expect(result, _response());
+    expect(captured.headers, isNot(contains('x-vinabike-ai-client-tools')));
+  });
+
+  test('si correr el pedido falla, la respuesta llega igual', () async {
+    final transport = _transport(
+      (_) async => _streamed(
+        '${_event('client_tool', clientToolEvent())}'
+        '${_event('result', _response())}',
+      ),
+    );
+
+    final result = await transport.sendStreamingWithClientTools(
+      <String, Object?>{'version': 1},
+      abortTrigger: Completer<void>().future,
+      onProgress: (_) {},
+      clientTools: const <String>{'supplier_store_browser'},
+      onClientTool: (_) => throw StateError('la herramienta se cayó'),
+    );
+
+    expect(result, _response());
+  });
+
+  test('el motor corre lo que la app declaró, haya o no un panel mirando',
+      () async {
+    final transport = _transport(
+      (_) async => _streamed(
+        '${_event('client_tool', clientToolEvent())}'
+        '${_event('client_tool', clientToolEvent(tool: 'no_declarada'))}'
+        '${_event('result', _response())}',
+      ),
+    );
+    final runner = _RecordingRunner();
+    final engine = GatewayAIAssistantTurnEngine(
+      client: AIAgentGatewayClient(transport: transport),
+      clientToolRunner: runner,
+    );
+
+    // Nadie escucha el avance: igual va por partes, porque por ahí llega el
+    // pedido.
+    final response = await engine.sendMessage(
+      '¿RBX tiene motores sellados?',
+      authority: const AIAssistantTurnAuthority(
+        ErpAuthorityScopeKey(userId: 'user-test', tenantId: 'tenant-test'),
+        role: 'owner',
+      ),
+    );
+
+    expect(response.text, 'Respuesta verificada');
+    expect(runner.ran.map((request) => request.tool), <String>[
+      'supplier_store_browser',
+    ]);
+    expect(runner.ran.single.id, clientRequestId);
+  });
+
+  test('una herramienta que lanza no rompe el turno', () async {
+    final transport = _transport(
+      (_) async => _streamed(
+        '${_event('client_tool', clientToolEvent())}'
+        '${_event('result', _response())}',
+      ),
+    );
+    final engine = GatewayAIAssistantTurnEngine(
+      client: AIAgentGatewayClient(transport: transport),
+      clientToolRunner: _RecordingRunner(fails: true),
+    );
+
+    final response = await engine.sendMessage(
+      '¿RBX tiene motores sellados?',
+      authority: const AIAssistantTurnAuthority(
+        ErpAuthorityScopeKey(userId: 'user-test', tenantId: 'tenant-test'),
+        role: 'owner',
+      ),
+    );
+
+    expect(response.text, 'Respuesta verificada');
+    // Deja pasar el error asíncrono de la herramienta: no llega a la zona.
+    await Future<void>.delayed(Duration.zero);
+  });
+}
+
+class _RecordingRunner implements AIAssistantClientToolRunner {
+  _RecordingRunner({this.fails = false});
+
+  final bool fails;
+  final List<AIAssistantClientToolRequest> ran =
+      <AIAssistantClientToolRequest>[];
+
+  @override
+  Set<String> get tools => const <String>{'supplier_store_browser'};
+
+  @override
+  Future<void> run(AIAssistantClientToolRequest request) async {
+    ran.add(request);
+    if (fails) throw StateError('la herramienta se cayó');
+  }
 }

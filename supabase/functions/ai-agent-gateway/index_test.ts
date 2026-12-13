@@ -1522,3 +1522,120 @@ Deno.test("si la app cierra la respuesta por partes, la corrida se cancela", asy
   assert(providerAborted, "the provider call is aborted");
   assertEquals(completions, ["cancelled"], "the run is closed as cancelled");
 });
+
+// ---------------------------------------------------------------------------
+// Un pedido a la app en medio de la respuesta (2026-12-13).
+
+function clientToolTurns(): AgentModelProvider["generate"] {
+  let round = 0;
+  return () => {
+    round++;
+    return Promise.resolve(
+      round === 1
+        ? {
+          text: "",
+          toolCalls: [{
+            id: "call-1",
+            name: "check_supplier_stock",
+            arguments: { query: "motor sellado 118", suppliers: null },
+          }],
+          usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+          finishReason: "tool_calls" as const,
+          continuationToken: "continuation-1",
+        }
+        : {
+          text: "Respuesta verificada",
+          toolCalls: [],
+          usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+          finishReason: "stop" as const,
+        },
+    );
+  };
+}
+
+function clientToolSetup() {
+  const setup = options();
+  setup.value.providerRouter = streamingRouter(clientToolTurns());
+  const seen: Array<{ asked: string | null; deadlineAt: number | undefined }> = [];
+  const services = setup.value.requestServices;
+  setup.value.requestServices = (request: Request) => ({
+    ...services(request),
+    toolExecutor: {
+      execute: (_call, _authority, _signal, context) => {
+        const asked = context?.clientTools?.supports("supplier_store_browser")
+          ? context.clientTools.request("supplier_store_browser", { query: "motor sellado 118" })
+          : null;
+        seen.push({ asked, deadlineAt: context?.deadlineAt });
+        const outputText = JSON.stringify({ status: "verifiedEmpty", items: [] });
+        return Promise.resolve({
+          result: {
+            authorityTenantId: tenantId,
+            asOf: new Date().toISOString(),
+            status: "verifiedEmpty" as const,
+            items: [],
+            resultCount: 0,
+            hasMore: false,
+            totalMatches: 0,
+          },
+          outputText,
+          outputBytes: outputText.length,
+          succeeded: true,
+        });
+      },
+      workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+    },
+  });
+  return { setup, seen };
+}
+
+Deno.test("la app que sabe leer portales recibe el pedido por la respuesta abierta", async () => {
+  const { setup, seen } = clientToolSetup();
+  const request = streamingRequest(body());
+  request.headers.set("x-vinabike-ai-client-tools", "supplier_store_browser, otra_cosa");
+  const before = Date.now();
+  const response = await handler(request, setup.value);
+  const events = parseServerSentEvents(await response.text());
+  const asked = events.filter((event) => event.event === "client_tool");
+  assertEquals(asked.length, 1, "one request to the app");
+  const data = asked[0].data as { id: string; tool: string; input: unknown };
+  assertEquals(data.tool, "supplier_store_browser", "the tool the app declared");
+  assertEquals(data.input, { query: "motor sellado 118" }, "its input travels as is");
+  assert(/^[0-9a-f-]{36}$/.test(data.id), "each request has its own id");
+  assertEquals(seen[0].asked, data.id, "whoever asked knows the id to collect by");
+  assert(
+    seen[0].deadlineAt !== undefined && seen[0].deadlineAt >= before + 89_000 &&
+      seen[0].deadlineAt <= Date.now() + 90_000,
+    "the tool knows until when the whole answer may last",
+  );
+  assertEquals(events[events.length - 1].event, "result", "the answer still ends with its result");
+});
+
+Deno.test("sin declararlo, o sin la respuesta por partes, a la app no se le pide nada", async () => {
+  const silent = clientToolSetup();
+  const response = await handler(streamingRequest(body()), silent.setup.value);
+  const events = parseServerSentEvents(await response.text());
+  assertEquals(
+    events.some((event) => event.event === "client_tool"),
+    false,
+    "an app that did not declare the tool is never asked",
+  );
+  assertEquals(silent.seen[0].asked, null, "the tool sees no bridge");
+
+  const whole = clientToolSetup();
+  const request = httpRequest(body());
+  request.headers.set("x-vinabike-ai-client-tools", "supplier_store_browser");
+  const entire = await handler(request, whole.setup.value);
+  assertEquals(entire.status, 200, "the whole answer still works");
+  assertEquals(whole.seen[0].asked, null, "without the stream there is nowhere to ask");
+});
+
+Deno.test("CORS preflight permits declaring the app tools", async () => {
+  const response = await handler(
+    new Request(endpoint, { method: "OPTIONS", headers: { origin } }),
+    options().value,
+  );
+  assert(
+    response.headers.get("access-control-allow-headers")?.includes("x-vinabike-ai-client-tools"),
+    "a client may declare what it can do",
+  );
+});

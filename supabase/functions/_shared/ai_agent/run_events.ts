@@ -14,6 +14,16 @@ export interface AgentRunEvents {
   /// El texto mandado hasta aquí ya no sirve: un reintento, o un turno que
   /// terminó pidiendo herramientas en vez de contestar.
   reset(): void;
+  /// Un pedido a la app (2026-12-13): algo que sólo ella puede hacer, como
+  /// leer el portal de un proveedor en el navegador del ERP. No espera
+  /// respuesta: quien pide recoge el resultado donde la app lo deja.
+  clientTool?(request: AgentClientToolRequest): void;
+}
+
+export interface AgentClientToolRequest {
+  id: string;
+  tool: string;
+  input: Record<string, unknown>;
 }
 
 export const THINKING_STATUS = "Pensando…";
@@ -70,9 +80,11 @@ export function safeRunEvents(events: AgentRunEvents | undefined): AgentRunEvent
       broken = true;
     }
   };
+  const clientTool = events.clientTool?.bind(events);
   return {
     status: (label) => guard(() => events.status(label)),
     text: (delta) => guard(() => events.text(delta)),
     reset: () => guard(() => events.reset()),
+    ...(clientTool ? { clientTool: (request) => guard(() => clientTool(request)) } : {}),
   };
 }

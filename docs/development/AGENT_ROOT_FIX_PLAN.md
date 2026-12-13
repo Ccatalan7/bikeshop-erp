@@ -1572,10 +1572,39 @@ detectado descansa una semana, y tres fallas seguidas descansan 6 horas.
 Medido esa noche con los tres proveedores a los que se les compran motores:
 RBX pide clave, la tienda de Derman estaba en mantención (503 a todo) y la de
 Comercial Ciclo no contestó ni al servidor ni a un equipo fuera de Chile. Los
-tres son del navegador del ERP. **Falta:** ese camino (portal con clave,
-protegido o que el servidor no alcanza) con lectura estructurada y el modelo
-como último recurso; el repaso de la mañana; y retirar los patrones de
-`readSupplierPortal` cuando ese camino los reemplace.
+tres son del navegador del ERP.
+
+*Avance 2026-12-13, el camino por el navegador del ERP, en la 1.0.102.* Lo
+que el servidor no puede leer lo lee la app de quien pregunta, sin ventana y
+con la sesión del Navegador del ERP, dentro de la misma respuesta
+(`20261213060000`, `lib/shared/services/supplier_store_browser_reader.dart`,
+`assets/browser/supplier_store_reader.js`; el puente entre el gateway y la
+app y sus reglas están en `docs/architecture/supplier-relationship-domain.md`
+§11.1). Lee la tabla del portal por sus encabezados, la conexión de la tienda
+desde adentro de la página y, si no, la página de resultados (los datos que
+publica para Google, una tabla o las tarjetas), con la identidad del producto
+antes que el stock. La salud del navegador se cuenta aparte por proveedor, y
+una tienda que al servidor nunca le contestó va derecho al navegador. Probado
+en la app contra producción: Outside Sports, 8 llantas con precio en 25 s;
+Belda, protegida; RBX, «pide iniciar sesión»; Derman y Comercial Ciclo, sin
+respuesta desde un equipo fuera de Chile. Medido de paso: el portal de RBX
+muestra precios netos ($2.350 contra $2.230 netos pagados) y su sonda no lo
+decía; corregido en la base (`need_search_adapter.result_schema.price_basis`).
+**Falta:**
+
+1. El ingreso de RBX sigue siendo de una persona: su formulario envía la
+   clave por HTTP y nada desatendido la manda así (§5.1 del mismo
+   documento). Alguien entra desde el Navegador del ERP y el asistente usa
+   esa sesión. Extender la excepción declarada a la página sin ventana es
+   una decisión del dueño.
+2. Probar en el taller la lectura de RBX con la sesión abierta: aquí no se
+   entró a su portal.
+3. El repaso de la mañana.
+4. Un modelo que lea la página entera cuando salga `unreadable`
+   (`supplier_store_sources.browser_last_failure_status` dice en qué
+   proveedores).
+5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
+   exacto todavía usa.
 
 ### Cerrado
 

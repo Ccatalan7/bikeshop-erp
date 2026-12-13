@@ -234,6 +234,16 @@ authority transition, ambiguous credential binding, or stale live URL fails
 closed. Login pages, credentials, cookies, and authenticated body text never
 become purchasing evidence.
 
+The assistant's supplier-stock reader (§11.1, 2026-12-13) is a third consumer
+and adds no path of its own. It recovers a session only through
+`recoverSupplierPortalSession`, navigates only to the origin stored on the
+supplier's sheet — never to one that arrives in the request — and answers
+`login_required` wherever that function fails closed. Its headless page
+shares the cookie store of the visible ERP browser, so the session it reads
+with is one a person opened there, including one opened through a declared
+legacy transport (§5.1). The legacy exception itself stays with the visible
+browser: nothing unattended posts a secret over HTTP.
+
 The cutover is deliberately staged and may not be collapsed into one migration:
 
 1. release a transition client in which every supplier read and mutation uses
@@ -612,21 +622,23 @@ confiable a lo menos:
    leídos de la base. Viaja con cuántos minutos tiene la lectura y con el
    descuento de la cuenta aparte.
 2. **La conexión pública de su tienda**, leída por el servidor: WooCommerce
-   (`/wp-json/wc/store/v1/products`), Shopify (`/search/suggest.json`) y VTEX
-   (`/api/catalog_system/pub/products/search`). Cuál contesta se detecta sola
+   (`/wp-json/wc/store/v1/products`), Shopify (`/search/suggest.json`), VTEX
+   (`/api/catalog_system/pub/products/search`) y PrestaShop
+   (`/index.php?controller=search&s=…&ajax=1`). Cuál contesta se detecta sola
    y se recuerda.
 3. **El navegador del ERP**, para un portal con clave, una tienda protegida
-   (Cloudflare) o una que el servidor no alcanza. *Sin construir todavía:* la
-   herramienta dice `readVia: erp_browser` y el asistente lo dice así, nunca
-   como «sin stock».
+   (Cloudflare) o una que el servidor no alcanza: lo lee la app de quien
+   pregunta, sin ventana y con la sesión del Navegador del ERP, dentro de la
+   misma respuesta (§11.1).
 
-Piezas (`20261213030000`, `20261213040000`, `20261213050000`):
+Piezas (`20261213030000` a `20261213060000`):
 
 - `supplier_store_sources`: una fila por proveedor con cómo se lee
   (`method`), desde cuándo se sabe (`detected_at`), la última falla y cuántas
   van seguidas. Es la salud del proveedor.
 - `supplier_store_readings`: cada lectura con su búsqueda, estado y hasta 10
-  ofertas. La misma búsqueda se reutiliza 15 minutos.
+  ofertas. La misma búsqueda se reutiliza 15 minutos si la tienda contestó y
+  2 si falló.
 - `assistant_supplier_stock_v1`: busca en los archivos (todas las palabras de
   la búsqueda en nombre, marca o código; lo que tiene stock primero) y dice
   qué tiendas leer: las nombradas, o las cuatro a las que más se les compra
@@ -662,3 +674,145 @@ Pruebas: `supabase/tests/supplier_stock_for_the_assistant.sql`,
 `_shared/ai_agent/supplier_stock_test.ts`. Read-back en producción del
 2026-12-13: MKR E215, 1.226 unidades, lista $7.549 y oferta $5.285 netos,
 igual que `supplier_catalog_feed_items`.
+
+### 11.1 El camino por el navegador del ERP (2026-12-13)
+
+Medido la noche anterior con los tres proveedores a los que se les compran
+motores: RBX pide clave, la tienda de Derman contestaba 503 y la de Comercial
+Ciclo no le contestó a un servidor fuera de Chile. Ninguno es del servidor.
+La app de quien pregunta sí llega: está en el taller, tiene la sesión del
+portal y es un navegador de verdad.
+
+**El puente es genérico** (`_shared/ai_agent/client_tools.ts`,
+`lib/modules/ai_assistant/models/ai_assistant_client_tool.dart`): cualquier
+trabajo que sólo la app puede hacer viaja igual.
+
+1. La app declara lo que sabe hacer en el encabezado
+   `x-vinabike-ai-client-tools` (hoy `supplier_store_browser`; nunca en la
+   web del ERP), y sólo con la respuesta transmitida.
+2. El gateway le pide el trabajo por la respuesta que ya está abierta: un
+   evento `client_tool` con `{id, tool, input}`.
+3. La app lo corre y **deja el resultado en la base** con ese `id`
+   (`supplier_store_readings.request_id`). No hay otro viaje de vuelta al
+   servidor, y la clave del portal no sale de la app.
+4. El gateway lo recoge con `assistant_supplier_browser_readings_v1`, que
+   sólo entrega lo del mismo taller y la misma persona.
+
+**A quién le toca cada tienda** (`planStoreRead` en `tool_executor.ts`):
+
+| Lo que se sabe de la tienda | Quién la lee |
+|---|---|
+| Se leyó hace poco (15 min si contestó, 2 si falló) | Nadie: se reutiliza |
+| El navegador la leyó o la detectó en la última semana | El navegador |
+| Al servidor nunca le contestó (`method none`, una falla o más) | El navegador, sin esperar otra vez el corte del servidor |
+| Tiene conexión pública, o no se sabe nada | El servidor; lo que no pudo leer pasa al navegador en una segunda vuelta de la misma respuesta |
+| El navegador falló tres veces seguidas (ilegible, sin respuesta o protegida) | Descansa 6 horas y se dice lo de la última vez; «pide iniciar sesión» no descansa nunca |
+
+**El tiempo es de la respuesta.** El gateway le pasa su plazo (90 s) a la
+herramienta. La espera del navegador es lo que quede menos 30 s para
+contestar, con tope de 40 s; con menos de 8 s no se pide
+(`browser: "no_time_left"`). La app recibe ese presupuesto menos 2,5 s. Una
+lectura que no alcanzó a llegar viaja como `status: "reading"`, y una app sin
+la capacidad como `browser: "not_on_this_device"`; ninguna de las dos es «sin
+stock».
+
+**Cómo lee la app** (`lib/shared/services/supplier_store_browser_reader.dart`
+y `assets/browser/supplier_store_reader.js`), en una página sin ventana que
+comparte las cookies del Navegador del ERP, de lo más confiable a lo menos:
+
+1. **La tabla del portal configurado**, por los encabezados de sus columnas
+   (`supplier_portal_probes.need_search_adapter`). Es RBX: su buscador corta
+   a 15 letras, así que se prueban hasta tres términos
+   (`supplierPortalSearchTerms`). El precio viaja con su base
+   (`result_schema.price_basis`: RBX muestra neto).
+2. **La conexión de la tienda pedida desde adentro de la página**, que pasa
+   donde el servidor no: WooCommerce, Shopify, VTEX y PrestaShop.
+3. **La página de resultados de su buscador**: los datos `schema.org` que
+   publica para Google, una tabla reconocida por sus encabezados, o las
+   tarjetas de producto.
+
+Lo que sale de la página (3) no lo filtró la tienda, así que pasa por la
+identidad (`rankSupplierStoreOffers`, las mismas palabras que
+`supplier_stock_query_tokens_internal_v1`): una oferta se queda si trae todas
+las palabras de la búsqueda; con todas las medidas y la mitad de las palabras
+se queda marcada `partial`; el resto se bota.
+
+**La clave sigue en su frontera (§5).** El lector no tiene un camino propio
+al secreto: recupera la sesión con `recoverSupplierPortalSession`, que sólo
+entrega la clave al origen HTTPS registrado y a un formulario corriente. El
+formulario de RBX envía por HTTP (§5.1), así que ahí no hay ingreso
+desatendido: la lectura vuelve `login_required`, la persona entra desde el
+Navegador del ERP —que tiene la excepción declarada— y el lector usa esa
+sesión. Además la app sólo navega al origen que la ficha del proveedor tiene
+guardado, no al que venga en el pedido.
+
+**La salud del navegador se cuenta aparte.** `supplier_store_sources` lleva
+`browser_method`, `browser_last_ok_at`, `browser_last_failure_at`,
+`browser_last_failure_status` y `browser_consecutive_failures`; cada lectura
+dice quién la hizo (`supplier_store_readings.read_by`) y cómo
+(`browser_method`: `portal_table`, `woocommerce_store_api`,
+`shopify_storefront`, `vtex_catalog`, `prestashop_search`, `page_data`,
+`page_table`, `page_cards`). Una lectura buena del navegador deja
+`method = 'erp_browser'` y renueva la detección.
+
+Reglas que salieron de tiendas reales:
+
+- **Un 403 no es «pide clave».** Una tienda contesta 403 a la ruta de una
+  plataforma que no usa. Sólo un formulario con campo de clave es ingreso.
+- **Una página de protección se reconoce porque casi no trae texto**, además
+  de su marca: las tiendas normales también cargan el script de Cloudflare.
+- **El precio se busca por elemento, no por texto.** «$» y «53.910» llegan en
+  nodos distintos; se sube hasta el elemento más chico cuyo texto es un
+  precio. Y una tarjeta puede ser el enlace mismo.
+- **PrestaShop deja `add_to_cart_url` vacío en productos con stock.** No es
+  «agotado».
+- **«0 resultados» pide el cero suelto.** Una tienda con filtro de precio
+  escribe «$ 285.630,00 Resultados de búsqueda» sobre 16 productos, y eso se
+  leía como «sin resultados». La frase verdadera de esa tienda, «No hay
+  resultados», no estaba en la lista: su página vacía se reconocía por el
+  mismo accidente.
+- **En una tienda Odoo se busca en `/shop?search=`**, no en el buscador de la
+  portada (`/website/search`), que busca en todo el sitio: para «camara 29x»
+  devolvió una página de contenido y ningún producto, y la lectura quedó
+  `unreadable` cuando era `no_matches`.
+- **La página sin ventana no pasa el desafío de Cloudflare** (Belda:
+  `blocked`). Queda dicho así; no se intenta saltarlo.
+- **Una tienda deja de contestar si se la consulta en fila**: una rechazó las
+  conexiones después de una docena de cargas en pocos minutos de prueba. El
+  asistente no lo hace (reutiliza lo leído hace poco); quien prueba, sí.
+
+Pruebas: las tres de arriba más `_shared/ai_agent/client_tools_test.ts`,
+`ai-agent-gateway/index_test.ts`,
+`test/unit/supplier_store_browser_reading_test.dart`,
+`test/unit/supplier_store_browser_reader_test.dart`,
+`test/unit/ai_supplier_store_browser_tool_test.dart` y
+`test/unit/ai_agent_gateway_streaming_test.dart`; read-back
+`supabase/manual_checks/verify_supplier_stock_through_the_erp_browser.sql`.
+El archivo que se inyecta tiene dos guardias propias, porque el lector nunca
+lanza y un archivo roto dejaría todas las tiendas en `unreadable` sin ruido:
+`test/unit/supplier_store_reader_asset_test.dart` (viaja en la app, compila,
+es ASCII puro y expone lo que la app llama) y
+`test/scripts/supplier_store_reader_rules_test.mjs` (precio, stock, «sin
+resultados», el buscador de Odoo y las conexiones, en Node). Lo que sí mira
+la página —tarjetas, tablas, el formulario del buscador— se prueba contra
+una tienda real con `scripts/dev/try_supplier_store_reader.mjs`.
+
+Probado en la app contra producción el 2026-12-13, con tres preguntas reales:
+Outside Sports devolvió 8 llantas con precio por las tarjetas de su página
+(`page_cards`), 7 s después de que el servidor no pudiera leerla; Belda,
+`blocked`; RBX, `login_required` sin usar la clave, y el asistente dijo el
+camino para entrar («abre la ficha de RBX, el menú de los tres puntos,
+«Abrir sitio web»»); Derman (503) y Comercial Ciclo, `unreachable` desde un
+equipo fuera de Chile. Los tres últimos fueron derecho al navegador, sin
+golpear antes desde el servidor. Para «cámara aro 29», Outside Sports
+devolvió ocho llantas por parecido y la identidad las botó todas:
+`no_matches`, que es la respuesta correcta. **Sin probar en vivo:** la
+lectura de RBX después de un ingreso y el ingreso automático por HTTPS con la
+clave guardada. Los cubre la prueba con la página simulada, y la primera
+corrida real es de quien pregunte desde el taller.
+
+Falta: el repaso de la mañana; leer la página entera con un modelo como
+último recurso (la salud por proveedor dice dónde sale `unreadable`); saber
+si pasar el desafío de Cloudflare una vez en el Navegador del ERP le abre la
+puerta a la página sin ventana; y retirar los patrones de
+`readSupplierPortal`, que la revisión por código exacto todavía usa.

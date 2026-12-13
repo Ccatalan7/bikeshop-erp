@@ -1,4 +1,4 @@
--- El stock del proveedor, para el asistente (20261213030000).
+-- El stock del proveedor, para el asistente (20261213030000 a 20261213060000).
 begin;
 
 select no_plan();
@@ -21,12 +21,12 @@ select ok(not exists (
 select ok(has_function_privilege('authenticated',
   'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
   and has_function_privilege('authenticated',
-  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid)', 'EXECUTE'),
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid)', 'EXECUTE'),
   'the assistant door is open to a signed-in caller');
 select ok(not has_function_privilege('anon',
   'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
   and not has_function_privilege('anon',
-  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid)', 'EXECUTE'),
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid)', 'EXECUTE'),
   'the public key reaches nothing');
 select ok(not has_function_privilege('authenticated',
   'public.supplier_stock_query_tokens_internal_v1(text)', 'EXECUTE'),
@@ -213,6 +213,91 @@ select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
   'a1910000-0000-4000-8000-000000000103', 'cadena', 'woocommerce_store_api', 'ok', '[]'::jsonb,
   'https://feed.example.invalid', null)$$,
   '42501', null, 'a supplier of another taller is refused');
+
+-- 20261213060000. El navegador del ERP lee lo que el servidor no alcanza, y
+-- lo anota con el id del pedido que le hizo el gateway.
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'erp_browser', 'ok',
+  '[{"name":"Cadena 12v"}]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000f1')$$,
+  '22023', null, 'a browser reading that read something says how it read');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'erp_browser', 'no_public_catalog',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000f1')$$,
+  '22023', null, 'the browser never concludes that a store has no public catalog');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'woocommerce_store_api', 'ok',
+  '[{"name":"Cadena 12v"}]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', 'woocommerce_store_api', 'a1910000-0000-4000-8000-0000000000f1')$$,
+  '22023', null, 'what the browser read is filed as read by the browser');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'woocommerce_store_api', 'ok',
+  '[{"name":"Cadena 12v"}]'::jsonb, 'https://tienda.example.invalid', null,
+  'server', null, 'a1910000-0000-4000-8000-0000000000f1')$$,
+  '22023', null, 'a server reading answers no browser request');
+
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 12v', 'erp_browser', 'login_required',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000f1');
+select is((select concat_ws(':', method, browser_last_failure_status,
+    browser_consecutive_failures, consecutive_failures)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'erp_browser:login_required:1:0',
+  'a browser failure is counted on its own, apart from the server');
+select is((select public.assistant_supplier_browser_readings_v1(
+    'a1910000-0000-4000-8000-0000000000f1') #>> '{items,0,status}'),
+  'login_required', 'the gateway finds the reading by its request');
+select is((select jsonb_array_length(public.assistant_supplier_browser_readings_v1(
+    'a1910000-0000-4000-8000-0000000000f9') -> 'items')), 0,
+  'a request nobody answered yet has no readings');
+
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'Motor sellado 118', 'erp_browser', 'ok',
+  '[{"name":"Motor sellado 68x118","price":8990,"inStock":true}]'::jsonb,
+  'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f2');
+select is((select concat_ws(':', method, browser_method, browser_consecutive_failures,
+    last_failure_status, consecutive_failures)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000104'),
+  'erp_browser:page_cards:0:unreachable:1',
+  'a store the browser read is read by the browser from then on');
+select ok((select browser_last_ok_at > clock_timestamp() - interval '1 minute'
+    and detected_at > clock_timestamp() - interval '1 minute'
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000104'),
+  'and each good reading renews the week without server knocks');
+create temp table browser_answer as
+select public.assistant_supplier_stock_v1('motor  SELLADO 118', array['tienda en mantencion'], 8) as payload;
+select is((select concat_ws(':', payload #>> '{items,0,method}',
+    payload #>> '{items,0,browserMethod}',
+    payload #>> '{items,0,recentReading,readBy}',
+    payload #>> '{items,0,recentReading,browserMethod}',
+    payload #>> '{items,0,recentReading,status}')
+  from browser_answer), 'erp_browser:page_cards:erp_browser:page_cards:ok',
+  'the door hands back what the browser read, and how');
+
+-- Lo leído sirve 15 minutos; lo que falló, 2.
+reset role;
+update public.supplier_store_readings
+set checked_at = checked_at - interval '3 minutes'
+where supplier_id in ('a1910000-0000-4000-8000-000000000102',
+                      'a1910000-0000-4000-8000-000000000104');
+set local role authenticated;
+select ok((select public.assistant_supplier_stock_v1('cadena 12v', array['Tienda Pública'], 8)
+    #> '{items,0,recentReading}' = 'null'::jsonb),
+  'a failure is not handed back three minutes later');
+select is((select public.assistant_supplier_stock_v1('motor sellado 118', array['tienda en mantencion'], 8)
+    #>> '{items,0,recentReading,status}'), 'ok',
+  'a good reading still is');
+
+select is(public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 10v', 'prestashop_search', 'ok',
+  '[{"name":"Cadena 10v"}]'::jsonb, 'https://tienda.example.invalid', null) ->> 'recorded',
+  'true', 'PrestaShop is a public connection too');
 reset role;
 
 -- El otro taller no ve las lecturas del primero.
@@ -222,6 +307,9 @@ select set_config('request.jwt.claim.sub', 'a1910000-0000-4000-8000-000000000013
 set local role authenticated;
 select is((select count(*)::integer from public.supplier_store_readings), 0,
   'readings stay in their taller');
+select is((select jsonb_array_length(public.assistant_supplier_browser_readings_v1(
+    'a1910000-0000-4000-8000-0000000000f1') -> 'items')), 0,
+  'and so does what the browser read for a request');
 select is((select payload #>> '{items,0,offers,0,sku}'
   from (select public.assistant_supplier_stock_v1('motor sellado 118', null, 8) payload) b),
   'B118', 'each taller reads its own feed');

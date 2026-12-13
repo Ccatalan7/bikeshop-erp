@@ -167,6 +167,7 @@ flutter:
     # aliexpress_asset_mirror_test.dart exige que las copias no deriven.
     - assets/browser/aliexpress_invoice_content.js
     - assets/browser/supplier_portal_probe.js
+    - assets/browser/supplier_store_reader.js
     - assets/browser/aliexpress_invoice.css
     - assets/browser/aliexpress_invoice.js
 

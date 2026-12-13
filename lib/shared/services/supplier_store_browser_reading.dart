@@ -1,0 +1,395 @@
+/// Lo que el navegador del ERP leyó de la tienda o el portal de un proveedor.
+///
+/// Vive aparte del navegador a propósito: son reglas de negocio y se prueban
+/// sin una pantalla. El navegador entrega hechos (filas de una tabla, tarjetas
+/// de una página, la respuesta de la conexión de la tienda) y aquí se decide
+/// qué de eso responde la pregunta.
+///
+/// La regla que gobierna todo: **lo que no se pudo leer nunca es «sin
+/// stock»**. Un ingreso pedido, una protección, una tienda en mantención y una
+/// página ilegible son estados propios, y el asistente los dice como son.
+library;
+
+/// Cómo terminó una lectura. Los nombres de cable son los de
+/// `supplier_store_readings.status` (20261213060000).
+enum SupplierStoreBrowserStatus {
+  /// Leyó y hay ofertas.
+  ok,
+
+  /// Leyó, y la tienda no tiene nada con esas palabras.
+  noMatches,
+
+  /// El portal pide iniciar sesión y no se pudo entrar solo.
+  loginRequired,
+
+  /// Una protección que el navegador no pudo pasar.
+  blocked,
+
+  /// No cargó, o está en mantención.
+  unreachable,
+
+  /// Cargó, pero no se pudo leer.
+  unreadable,
+}
+
+extension SupplierStoreBrowserStatusWire on SupplierStoreBrowserStatus {
+  String get wireName => switch (this) {
+        SupplierStoreBrowserStatus.ok => 'ok',
+        SupplierStoreBrowserStatus.noMatches => 'no_matches',
+        SupplierStoreBrowserStatus.loginRequired => 'login_required',
+        SupplierStoreBrowserStatus.blocked => 'blocked',
+        SupplierStoreBrowserStatus.unreachable => 'unreachable',
+        SupplierStoreBrowserStatus.unreadable => 'unreadable',
+      };
+
+  /// La tienda contestó: con ofertas o sin ellas.
+  bool get isGood =>
+      this == SupplierStoreBrowserStatus.ok ||
+      this == SupplierStoreBrowserStatus.noMatches;
+}
+
+/// Cómo leyó el navegador. Son los valores de
+/// `supplier_store_readings.browser_method`.
+abstract final class SupplierStoreBrowserMethod {
+  /// La conexión oficial de la plataforma, pedida desde la página.
+  static const String wooCommerce = 'woocommerce_store_api';
+  static const String shopify = 'shopify_storefront';
+  static const String vtex = 'vtex_catalog';
+  static const String prestaShop = 'prestashop_search';
+
+  /// La tabla de resultados de un portal configurado (RBX).
+  static const String portalTable = 'portal_table';
+
+  /// La ficha que la tienda publica para Google.
+  static const String pageData = 'page_data';
+
+  /// Una tabla de resultados reconocida por sus encabezados.
+  static const String pageTable = 'page_table';
+
+  /// Las tarjetas de producto de la página de resultados.
+  static const String pageCards = 'page_cards';
+
+  static const List<String> platformApis = <String>[
+    wooCommerce,
+    shopify,
+    vtex,
+    prestaShop,
+  ];
+
+  static const Set<String> all = <String>{
+    wooCommerce,
+    shopify,
+    vtex,
+    prestaShop,
+    portalTable,
+    pageData,
+    pageTable,
+    pageCards,
+  };
+}
+
+/// Una oferta leída. Lo que no se leyó va nulo: nulo no es cero.
+class SupplierStoreBrowserOffer {
+  const SupplierStoreBrowserOffer({
+    required this.name,
+    this.sku,
+    this.price,
+    this.currency,
+    this.inStock,
+    this.quantity,
+    this.url,
+    this.brand,
+    this.priceNote,
+    this.stockText,
+    this.partial = false,
+  });
+
+  final String name;
+  final String? sku;
+  final double? price;
+  final String? currency;
+  final bool? inStock;
+  final int? quantity;
+  final String? url;
+  final String? brand;
+
+  /// Cómo dice la página su precio: «neto», «+ IVA», «IVA incluido».
+  final String? priceNote;
+
+  /// Lo que la página dice del stock cuando no se pudo clasificar.
+  final String? stockText;
+
+  /// Le falta alguna palabra de la búsqueda: es la más cercana, no
+  /// necesariamente el producto.
+  final bool partial;
+
+  SupplierStoreBrowserOffer copyWith({bool? partial}) =>
+      SupplierStoreBrowserOffer(
+        name: name,
+        sku: sku,
+        price: price,
+        currency: currency,
+        inStock: inStock,
+        quantity: quantity,
+        url: url,
+        brand: brand,
+        priceNote: priceNote,
+        stockText: stockText,
+        partial: partial ?? this.partial,
+      );
+
+  /// Lo que el lector de la página devolvió para una oferta. Devuelve null si
+  /// no trae un nombre: una fila sin nombre no es un producto.
+  static SupplierStoreBrowserOffer? fromReader(Object? raw) {
+    if (raw is! Map) return null;
+    final name = _text(raw['name'], 140);
+    if (name == null) return null;
+    final price = raw['price'];
+    final quantity = raw['quantity'];
+    final url = _text(raw['url'], 300);
+    final currency = _text(raw['currency'], 3);
+    return SupplierStoreBrowserOffer(
+      name: name,
+      sku: _text(raw['sku'], 64),
+      price: price is num && price.isFinite && price >= 0 && price < 1e9
+          ? price.toDouble()
+          : null,
+      currency: currency != null && RegExp(r'^[A-Z]{3}$').hasMatch(currency)
+          ? currency
+          : null,
+      inStock: raw['inStock'] is bool ? raw['inStock'] as bool : null,
+      quantity: quantity is num &&
+              quantity.isFinite &&
+              quantity >= 0 &&
+              quantity < 1e6 &&
+              quantity == quantity.roundToDouble()
+          ? quantity.round()
+          : null,
+      // Sólo enlaces seguros: es lo que la respuesta puede terminar mostrando.
+      url: url != null && url.startsWith('https://') ? url : null,
+      brand: _text(raw['brand'], 60),
+      priceNote: _text(raw['priceNote'], 40),
+      stockText: _text(raw['stockText'], 80),
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'name': name,
+        'sku': sku,
+        'price': price,
+        'currency': currency,
+        'inStock': inStock,
+        'quantity': quantity,
+        'url': url,
+        if (brand != null) 'brand': brand,
+        if (priceNote != null) 'priceNote': priceNote,
+        if (stockText != null) 'stockText': stockText,
+        if (partial) 'partial': true,
+      };
+}
+
+/// El resultado de leer UN proveedor.
+class SupplierStoreBrowserReading {
+  const SupplierStoreBrowserReading._({
+    required this.status,
+    this.method,
+    this.offers = const <SupplierStoreBrowserOffer>[],
+  });
+
+  /// La tienda contestó. [method] dice cómo se leyó, también cuando no hubo
+  /// ofertas: «no tiene» sólo vale si se sabe quién lo dijo.
+  factory SupplierStoreBrowserReading.read({
+    required String method,
+    required List<SupplierStoreBrowserOffer> offers,
+  }) {
+    assert(SupplierStoreBrowserMethod.all.contains(method));
+    final kept = offers.length > maxOffers
+        ? offers.sublist(0, maxOffers)
+        : List<SupplierStoreBrowserOffer>.of(offers);
+    return SupplierStoreBrowserReading._(
+      status: kept.isEmpty
+          ? SupplierStoreBrowserStatus.noMatches
+          : SupplierStoreBrowserStatus.ok,
+      method: method,
+      offers: List<SupplierStoreBrowserOffer>.unmodifiable(kept),
+    );
+  }
+
+  /// No se pudo leer, y por qué.
+  const SupplierStoreBrowserReading.failed(SupplierStoreBrowserStatus status)
+      : this._(status: status);
+
+  /// El tope de la base: `supplier_store_readings.offers` guarda hasta 10.
+  static const int maxOffers = 8;
+
+  final SupplierStoreBrowserStatus status;
+  final String? method;
+  final List<SupplierStoreBrowserOffer> offers;
+}
+
+const Set<String> _stopWords = <String>{
+  'de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'unos', 'para', 'con',
+  'sin', 'y', 'o', 'en', 'mm', 'cm', 'v', 'x', 'pulgadas', //
+};
+
+const Map<String, String> _accents = <String, String>{
+  'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'è': 'e',
+  'ë': 'e', 'ê': 'e', 'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i', 'ó': 'o',
+  'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ù': 'u', 'ü': 'u',
+  'û': 'u', 'ñ': 'n', 'ç': 'c', //
+};
+
+/// Sin tildes, en minúsculas y con un espacio entre palabras: la misma forma
+/// con que la base reconoce una búsqueda
+/// (`supplier_stock_query_key_internal_v1`).
+String supplierStockNormalized(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.toLowerCase().runes) {
+    final char = String.fromCharCode(rune);
+    buffer.write(_accents[char] ?? char);
+  }
+  return buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// Las palabras que identifican lo buscado, igual que en la base
+/// (`supplier_stock_query_tokens_internal_v1`): una unidad suelta («mm», «v»)
+/// o un artículo no identifican nada.
+List<String> supplierStockQueryTokens(String query) {
+  final normalized = supplierStockNormalized(query).replaceAllMapped(
+    RegExp(r'([0-9]),([0-9])'),
+    (match) => '${match[1]}.${match[2]}',
+  );
+  final tokens = <String>[];
+  for (final token in normalized.split(RegExp(r'[^a-z0-9.]+'))) {
+    if (token.isEmpty || _stopWords.contains(token)) continue;
+    if (token.length == 1 && !RegExp(r'^[0-9]$').hasMatch(token)) continue;
+    tokens.add(token);
+    if (tokens.length == 8) break;
+  }
+  return tokens;
+}
+
+bool _hasDigit(String token) => RegExp(r'[0-9]').hasMatch(token);
+
+/// «cadenas» y «cadena», «motores» y «motor»: la misma palabra.
+String _singular(String word) {
+  if (word.length < 5 || !word.endsWith('s')) return word;
+  if (word.endsWith('es') &&
+      !RegExp(r'[aeiou]').hasMatch(word[word.length - 3])) {
+    return word.substring(0, word.length - 2);
+  }
+  return word.substring(0, word.length - 1);
+}
+
+/// Ordena y filtra lo leído de una PÁGINA contra lo buscado.
+///
+/// El buscador de una página trae de más —«cámara 29» devuelve llantas 29— y
+/// un portal con el buscador corto se consulta por una sola palabra. Por eso
+/// lo que vuelve se compara con todas las palabras:
+///
+///  * trae todas → es una oferta;
+///  * trae las medidas y al menos la mitad de las palabras → es la más
+///    cercana, y viaja marcada `partial`;
+///  * lo demás no responde la pregunta y se descarta.
+///
+/// Lo que contesta la conexión de la tienda no pasa por acá: esa búsqueda la
+/// hizo la tienda, y la identidad la juzga el asistente.
+List<SupplierStoreBrowserOffer> rankSupplierStoreOffers(
+  List<SupplierStoreBrowserOffer> offers,
+  String query, {
+  int limit = SupplierStoreBrowserReading.maxOffers,
+}) {
+  final tokens = supplierStockQueryTokens(query);
+  if (tokens.isEmpty) return const <SupplierStoreBrowserOffer>[];
+  final measures = tokens.where(_hasDigit).toList(growable: false);
+  final words = tokens
+      .where((token) => !_hasDigit(token))
+      .map(_singular)
+      .toList(growable: false);
+  final full = <SupplierStoreBrowserOffer>[];
+  final near = <SupplierStoreBrowserOffer>[];
+  final seen = <String>{};
+  for (final offer in offers) {
+    final haystack = supplierStockNormalized(
+      <String?>[offer.name, offer.brand, offer.sku]
+          .whereType<String>()
+          .join(' '),
+    );
+    final key = '$haystack|${offer.price}';
+    if (!seen.add(key)) continue;
+    final hasMeasures = measures.every(haystack.contains);
+    if (!hasMeasures) continue;
+    final wordHits = words.where(haystack.contains).length;
+    if (wordHits == words.length) {
+      full.add(offer.copyWith(partial: false));
+    } else if (wordHits * 2 >= words.length &&
+        (wordHits > 0 || words.isEmpty)) {
+      near.add(offer.copyWith(partial: true));
+    }
+  }
+  final ranked = <SupplierStoreBrowserOffer>[...full, ...near];
+  return ranked.length > limit ? ranked.sublist(0, limit) : ranked;
+}
+
+/// Qué escribir en el buscador de un portal que acepta pocas letras.
+///
+/// El de RBX corta en 15 y busca la frase tal cual: «motor sellado 118» no
+/// cabe. Se prueba la frase entera si cabe, después su comienzo más largo que
+/// quepa, y al final sus palabras de la más larga a la más corta. Lo que
+/// vuelve de una búsqueda más ancha se filtra con [rankSupplierStoreOffers].
+List<String> supplierPortalSearchTerms(
+  String query, {
+  required int termLimit,
+  int maxTerms = 3,
+}) {
+  final limit = termLimit < 2 ? 2 : termLimit;
+  final cleaned = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final words = cleaned.split(' ').where((word) => word.isNotEmpty).toList();
+  final terms = <String>[];
+  void add(String term) {
+    final value = term.trim();
+    if (value.length < 2 || value.length > limit) return;
+    if (terms.any((known) => known.toLowerCase() == value.toLowerCase())) {
+      return;
+    }
+    terms.add(value);
+  }
+
+  add(cleaned);
+  for (var count = words.length - 1; count >= 2; count -= 1) {
+    add(words.sublist(0, count).join(' '));
+  }
+  final single = words
+      .where((word) => !_stopWords.contains(supplierStockNormalized(word)))
+      .where((word) => !_hasDigit(word))
+      .toList()
+    ..sort((left, right) => right.length.compareTo(left.length));
+  single.forEach(add);
+  // Una medida sola («118») trae el catálogo entero de esa medida; sólo sirve
+  // cuando no hay ninguna palabra con que buscar.
+  if (terms.isEmpty) {
+    words.where(_hasDigit).forEach(add);
+  }
+  return terms.length > maxTerms ? terms.sublist(0, maxTerms) : terms;
+}
+
+/// La búsqueda de una tienda suele no calzar «68/118mm» con «118»: si la
+/// frase entera no trae nada, se prueba una vez sin las palabras con números.
+String? supplierStoreRelaxedQuery(String query) {
+  final words = query
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty && !_hasDigit(word));
+  final relaxed = words.join(' ').trim();
+  return relaxed.length >= 2 && relaxed != query.trim() ? relaxed : null;
+}
+
+String? _text(Object? raw, int max) {
+  if (raw is! String) return null;
+  final value = raw
+      .replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (value.isEmpty) return null;
+  return value.length > max ? value.substring(0, max) : value;
+}

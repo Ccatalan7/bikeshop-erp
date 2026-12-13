@@ -3,6 +3,7 @@ import {
   canonicalStoreOrigin,
   cleanStoreText,
   createSupplierStoreReader,
+  parsePrestaShopSearch,
   parseShopifySuggest,
   parseVtexSearch,
   parseWooCommerceProducts,
@@ -243,6 +244,7 @@ Deno.test("a store with no public connection says so", async () => {
       "/wp-json/wc/store/v1/products?search=lubricante%20cadena&per_page=10",
       "/search/suggest.json?q=lubricante%20cadena&resources%5Btype%5D=product&resources%5Blimit%5D=10",
       "/api/catalog_system/pub/products/search?ft=lubricante%20cadena&_from=0&_to=9",
+      "/index.php?controller=search&s=lubricante%20cadena&ajax=1&resultsPerPage=10",
       "/",
     ],
     "each public connection once, then the front page",
@@ -346,4 +348,97 @@ Deno.test("an oversized answer is unreadable, not parsed", async () => {
     new AbortController().signal,
   );
   assertEquals(reading.status, "unreadable");
+});
+
+// La búsqueda de PrestaShop contestando datos: la forma de una tienda en
+// marcha el 2026-12-13, recortada. Derman publica así su catálogo.
+const prestaShopAnswer = {
+  rendered_products: "<div>…</div>",
+  products: [
+    {
+      id_product: "6875",
+      name: "CAMARA ARO 700X25/35C F/V 60MM PANARACER",
+      reference: "PANARACER-70025/35",
+      price: "$7.900",
+      price_amount: 7900,
+      category_name: "Ciclismo",
+      link: "https://derman.cl/ciclismo/6875-camara-aro-700.html",
+      canonical_url: "https://derman.cl/ciclismo/6875-camara-aro-700.html",
+      add_to_cart_url: "https://derman.cl/carrito?add=1&id_product=6875",
+    },
+    {
+      id_product: "6876",
+      name: "CAMARA ARO 700X18/25C",
+      reference: "",
+      price_amount: "6500",
+      availability: "unavailable",
+      add_to_cart_url: null,
+    },
+    { id_product: "6877", name: "CAMARA SIN SEÑAL", price_amount: 5000, add_to_cart_url: null },
+    { id_product: "6878", name: "CAMARA CON CANTIDAD", price_amount: 5000, quantity: 3 },
+  ],
+  pagination: { total_items: "4", pages_count: 1 },
+};
+
+Deno.test("prestashop answers its search as data", () => {
+  const offers = parsePrestaShopSearch(prestaShopAnswer, "https://derman.cl");
+  assertEquals(offers?.[0], {
+    name: "CAMARA ARO 700X25/35C F/V 60MM PANARACER",
+    sku: "PANARACER-70025/35",
+    price: 7900,
+    currency: null,
+    inStock: true,
+    quantity: null,
+    url: "https://derman.cl/ciclismo/6875-camara-aro-700.html",
+  });
+  assertEquals(offers?.[1].inStock, false, "the store itself says it is unavailable");
+  assertEquals(offers?.[1].price, 6500);
+  assertEquals(offers?.[1].sku, null);
+  // Un mayorista en modo catálogo deja vacío el botón de comprar en todo:
+  // eso no es «sin stock».
+  assertEquals(offers?.[2].inStock, null);
+  assertEquals(offers?.[3].quantity, 3);
+  assertEquals(offers?.[3].inStock, true);
+  assertEquals(parsePrestaShopSearch({ products: "x" }, "https://derman.cl"), null);
+  assertEquals(parsePrestaShopSearch([wooProduct], "https://derman.cl"), null);
+});
+
+Deno.test("the reader detects prestashop after the other connections are absent", async () => {
+  const calls: string[] = [];
+  const reading = await read(
+    (url) =>
+      url.pathname === "/index.php" && url.searchParams.get("controller") === "search" &&
+        url.searchParams.get("ajax") === "1"
+        ? json(prestaShopAnswer)
+        : new Response("", { status: 404 }),
+    null,
+    calls,
+  );
+  assertEquals(reading.method, "prestashop_search");
+  assertEquals(reading.status, "ok");
+  assertEquals(reading.offers.length, 4);
+  assertEquals(calls.length, 4, "woocommerce, shopify and vtex were asked first");
+  assertEquals(calls[3].startsWith("/index.php?controller=search&s=lubricante%20cadena"), true);
+
+  const known: string[] = [];
+  await read(
+    (url) =>
+      url.pathname === "/index.php" ? json(prestaShopAnswer) : new Response("", { status: 404 }),
+    "prestashop_search",
+    known,
+  );
+  assertEquals(known.length, 1, "once known, it is the only door knocked");
+});
+
+Deno.test("a prestashop store in maintenance did not answer: it is not a store without catalog", async () => {
+  const reading = await read(
+    () =>
+      new Response("<html><body id='maintenance-page'>En mantenimiento</body></html>", {
+        status: 503,
+        headers: { "content-type": "text/html" },
+      }),
+    "prestashop_search",
+  );
+  assertEquals(reading.status, "unreachable");
+  assertEquals(reading.method, "prestashop_search");
 });

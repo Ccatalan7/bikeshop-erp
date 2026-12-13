@@ -865,6 +865,57 @@ Format the new files; in the big ones, read `git diff` afterwards and put the
 foreign lines back. `deno fmt --check -` and `deno lint -` over stdin answer
 «ok» for a file that is not clean, so they cannot tell whether `HEAD` was.
 
+### Un trabajo que sólo la app puede hacer viaja por el puente (2026-12-13)
+
+El gateway corre lejos del taller: no tiene la sesión del portal de un
+proveedor, no es un navegador y no sale desde Chile. Cuando una herramienta
+del asistente necesita algo así, no se le inventa un camino: usa el puente de
+`supabase/functions/_shared/ai_agent/client_tools.ts` y
+`lib/modules/ai_assistant/models/ai_assistant_client_tool.dart`. Su primer
+uso es el stock del proveedor por el navegador del ERP
+(`docs/architecture/supplier-relationship-domain.md` §11.1). Cuatro reglas:
+
+- **La app declara lo que sabe hacer** (`x-vinabike-ai-client-tools`). Una
+  versión anterior y la web del ERP no declaran nada, y la herramienta tiene
+  que contestar igual: dice que desde ese equipo no se pudo, nunca «no hay».
+- **El resultado vuelve por la base**, con el `id` del pedido, y el gateway
+  lo recoge con una función que filtra por taller y por persona. La app no
+  necesita un segundo canal y una respuesta cortada no pierde lo leído.
+- **El plazo es el de la respuesta.** La herramienta recibe `deadlineAt`,
+  deja tiempo para contestar y dice lo que no alcanzó a llegar; no lo espera.
+- **En una prueba del gateway, el turno del proveedor falso que llama una
+  herramienta lleva `continuationToken`.** Sin él la corrida muere en
+  `agent_budget_exhausted` y parece una falla del puente.
+
+### Un script que se inyecta en una página se prueba en Chrome (2026-12-13)
+
+`assets/browser/supplier_store_reader.js` corre dentro de la página del
+proveedor. Probarlo sólo en la app cuesta una compilación por intento (un
+asset no entra por reload). `scripts/dev/try_supplier_store_reader.mjs` carga
+el mismo archivo en una tienda real con el Chrome del sistema, sin ventana, y
+muestra en segundos lo que la app leería. Así salieron siete fallas que un
+HTML escrito a mano no muestra (la lista está en §11.1 del documento de
+proveedores). Las tiendas se eligen por plataforma —WooCommerce, Shopify,
+PrestaShop, Odoo, Magento, Wix—, no por proveedor. Una falla encontrada así
+se vuelve caso en `test/scripts/supplier_store_reader_rules_test.mjs` si la
+regla no mira la página. Tres trampas:
+
+- **Pocas consultas.** Una tienda rechazó las conexiones de este equipo
+  después de una docena de cargas en pocos minutos, y la prueba siguiente no
+  se pudo hacer. Una búsqueda por vez; no se repite en fila contra el mismo
+  sitio.
+- **La herramienta que escribe archivos convierte `\u0300` en el carácter
+  mismo**, también en este documento: esta línea hubo que escribirla con un
+  script. Un rango de marcas combinantes pegado crudo en una expresión
+  regular no se ve en el diff y ya no es el rango que decía. Lo ataja
+  `test/unit/supplier_store_reader_asset_test.dart` (ASCII puro, que compile
+  y que exponga lo que la app llama); a mano,
+  `perl -ne 'print "$.\n" if /[^\x00-\x7F]/' <archivo>` no debe imprimir
+  nada, y lo que imprima se reescribe como escape con un script.
+- **Un heredoc de shell con JavaScript adentro es rechazado** por la revisión
+  de comandos aunque no borre nada. El script se escribe como archivo en el
+  scratchpad y se corre con `node` aparte.
+
 # Agent Autonomy And End-To-End Ownership (CRITICAL)
 
 Agents own the complete technical outcome of an implementation. A finished task

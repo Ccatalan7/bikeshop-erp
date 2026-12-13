@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "supplier-store-reader-try-script",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/try_supplier_store_reader.mjs",
+      "sha256": "b80467d36649918104b9a770e506743e8e4f09062e2b372695d2e9736cb1ce63"
+    }
+  ]
+}

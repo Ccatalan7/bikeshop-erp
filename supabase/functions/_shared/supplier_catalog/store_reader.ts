@@ -1,9 +1,9 @@
 /// El stock que un proveedor publica en su propia tienda (R-81, 2026-12-13).
 ///
 /// Lee los DATOS de la tienda, no el texto de la pantalla: la conexión pública
-/// oficial de WooCommerce, Shopify o VTEX, que es lo que la tienda misma usa
-/// para dibujar su página y mantiene correcto porque vende con eso. Droppbike
-/// publica así «25 disponibles» y el precio exacto, sin clave.
+/// oficial de WooCommerce, Shopify, VTEX o PrestaShop, que es lo que la tienda
+/// misma usa para dibujar su página y mantiene correcto porque vende con eso.
+/// Droppbike publica así «25 disponibles» y el precio exacto, sin clave.
 ///
 /// Lo que no se puede leer desde un servidor se dice, no se adivina:
 /// - un portal con clave es `login_required`;
@@ -20,6 +20,7 @@ export const publicStoreMethods = [
   "woocommerce_store_api",
   "shopify_storefront",
   "vtex_catalog",
+  "prestashop_search",
 ] as const;
 export type PublicStoreMethod = (typeof publicStoreMethods)[number];
 export type SupplierStoreMethod = PublicStoreMethod | "erp_browser" | "none";
@@ -463,6 +464,57 @@ export function parseVtexSearch(value: unknown, origin: string): SupplierStoreOf
   return offers;
 }
 
+/// La búsqueda de PrestaShop contestando datos (`ajax=1`): es la misma que
+/// usa su página para dibujar los resultados. Derman la publica así; la forma
+/// se comprobó además con una tienda PrestaShop en marcha el 2026-12-13.
+///
+/// No trae cuántas unidades hay. `add_to_cart_url` vacío NO se lee como «sin
+/// stock»: un mayorista en modo catálogo lo deja vacío en todo.
+export function parsePrestaShopSearch(value: unknown, origin: string): SupplierStoreOffer[] | null {
+  const products = record(value)?.products;
+  if (!Array.isArray(products)) return null;
+  const offers: SupplierStoreOffer[] = [];
+  for (const raw of products) {
+    const product = record(raw);
+    if (!product) continue;
+    const name = cleanStoreText(product.name);
+    if (!name) continue;
+    const amount = typeof product.price_amount === "number"
+      ? product.price_amount
+      : typeof product.price_amount === "string"
+      ? Number(product.price_amount)
+      : NaN;
+    const availability = typeof product.availability === "string" ? product.availability : null;
+    const rawQuantity = product.quantity;
+    const quantity = typeof rawQuantity === "number" && Number.isSafeInteger(rawQuantity) &&
+        rawQuantity >= 0 && rawQuantity < 100_000
+      ? rawQuantity
+      : null;
+    const canBeAdded = typeof product.add_to_cart_url === "string" &&
+      product.add_to_cart_url.trim().length > 0;
+    offers.push({
+      name,
+      sku: cleanCode(product.reference),
+      price: Number.isFinite(amount) ? finitePrice(amount) : null,
+      currency: null,
+      inStock: availability === "unavailable"
+        ? false
+        : availability === "available" || availability === "last_remaining_items"
+        ? true
+        : quantity !== null
+        ? quantity > 0
+        : canBeAdded
+        ? true
+        : null,
+      quantity,
+      url: storeUrl(product.canonical_url, origin) ?? storeUrl(product.link, origin) ??
+        storeUrl(product.url, origin),
+    });
+    if (offers.length >= MAX_STORE_OFFERS) break;
+  }
+  return offers;
+}
+
 async function readWithMethod(
   context: ReaderContext,
   method: PublicStoreMethod,
@@ -473,14 +525,18 @@ async function readWithMethod(
     ? `/wp-json/wc/store/v1/products?search=${q}&per_page=10`
     : method === "shopify_storefront"
     ? `/search/suggest.json?q=${q}&resources%5Btype%5D=product&resources%5Blimit%5D=10`
-    : `/api/catalog_system/pub/products/search?ft=${q}&_from=0&_to=9`;
+    : method === "vtex_catalog"
+    ? `/api/catalog_system/pub/products/search?ft=${q}&_from=0&_to=9`
+    : `/index.php?controller=search&s=${q}&ajax=1&resultsPerPage=10`;
   const outcome = await fetchStoreJson(context, path);
   if (outcome.kind !== "json") return outcome;
   const offers = method === "woocommerce_store_api"
     ? parseWooCommerceProducts(outcome.value, context.origin)
     : method === "shopify_storefront"
     ? parseShopifySuggest(outcome.value, context.origin)
-    : parseVtexSearch(outcome.value, context.origin);
+    : method === "vtex_catalog"
+    ? parseVtexSearch(outcome.value, context.origin)
+    : parsePrestaShopSearch(outcome.value, context.origin);
   // JSON que no tiene la forma de esa tienda: no es esa plataforma.
   return offers === null ? { kind: "absent" } : { kind: "read", offers };
 }

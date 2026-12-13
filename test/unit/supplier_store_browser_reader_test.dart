@@ -1,0 +1,750 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/shared/services/browser_supplier_credential_resolver.dart';
+import 'package:vinabike_erp/shared/services/supplier_need_portal_search.dart';
+import 'package:vinabike_erp/shared/services/supplier_portal_navigation_queue.dart';
+import 'package:vinabike_erp/shared/services/supplier_portal_reading.dart';
+import 'package:vinabike_erp/shared/services/supplier_store_browser_reader.dart';
+import 'package:vinabike_erp/shared/services/supplier_store_browser_reading.dart';
+
+/// El recorrido del navegador sin ventana por la tienda o el portal de un
+/// proveedor (R-81, 2026-12-13), con una página simulada: qué se carga, en
+/// qué orden y qué estado sale de cada situación.
+
+const _supplierId = '33333333-3333-4333-8333-333333333339';
+const _origin = 'https://tienda.proveedor.cl';
+
+const _target = SupplierStoreBrowserTarget(
+  supplierId: _supplierId,
+  supplierName: 'Proveedor',
+  origin: _origin,
+);
+
+/// Una página que contesta lo que el guion diga para la dirección cargada.
+class _FakePage implements SupplierStorePage {
+  _FakePage({
+    this.detect = const <String, Object?>{},
+    this.api = const <String, Map<String, Object?>>{},
+    this.pages = const <String, Map<String, Object?>>{},
+    this.portal = const <String, Map<String, Object?>>{},
+    this.httpStatus = const <String, int>{},
+    this.loginCapability = 'no-login-form',
+    this.loadFails = false,
+  });
+
+  /// Lo que `detect()` dice de la portada. Con una lista, una respuesta por
+  /// vez que se pregunta.
+  Object detect;
+  Map<String, Map<String, Object?>> api;
+  Map<String, Map<String, Object?>> pages;
+  Map<String, Map<String, Object?>> portal;
+  Map<String, int> httpStatus;
+  String loginCapability;
+  bool loadFails;
+
+  final List<String> loads = <String>[];
+  final List<String> apiCalls = <String>[];
+  final List<String> submitted = <String>[];
+  String? alert;
+
+  /// El aviso que el portal muestra al cargar (`alert`).
+  String? alertOnLoad;
+  String _url = 'about:blank';
+  int _detects = 0;
+  bool closed = false;
+
+  /// Lo que pasa después de enviar el ingreso.
+  void Function(_FakePage page)? afterLogin;
+
+  @override
+  int? get lastHttpStatus => httpStatus[_url];
+
+  @override
+  Future<void> load(String url) async {
+    loads.add(url);
+    if (loadFails) throw TimeoutException('no cargó');
+    _url = url;
+    alert = alertOnLoad;
+  }
+
+  @override
+  Future<String?> currentUrl() async => _url;
+
+  @override
+  Future<Object?> evaluate(String source) async {
+    if (source.contains('__vinabikeStoreReader.detect()')) {
+      final value = detect;
+      final answer = value is List
+          ? value[_detects < value.length ? _detects : value.length - 1]
+          : value;
+      _detects += 1;
+      return jsonEncode(answer);
+    }
+    if (source.contains('__vinabikeStoreReader.readPage()')) {
+      return jsonEncode(pages[_url] ?? const <String, Object?>{});
+    }
+    if (source.contains('__vinabikeSupplierProbe.search(')) {
+      final report = portal[_url];
+      return report == null ? 'null' : jsonEncode(report);
+    }
+    if (source.contains("return 'insecure-action'")) return loginCapability;
+    return null;
+  }
+
+  @override
+  Future<Object?> call(String body, Map<String, Object?> arguments) async {
+    final kind = arguments['kind']! as String;
+    apiCalls.add('$kind:${arguments['query']}');
+    return jsonEncode(
+      api['$kind:${arguments['query']}'] ??
+          api[kind] ??
+          const <String, Object?>{'outcome': 'absent', 'offers': <Object?>[]},
+    );
+  }
+
+  @override
+  Future<Object?> submit(String source) async {
+    submitted.add(source);
+    afterLogin?.call(this);
+    return 'filled-and-submitted';
+  }
+
+  @override
+  Future<void> settle(Duration duration) async {}
+
+  @override
+  String? takeAlert() {
+    final value = alert;
+    alert = null;
+    return value;
+  }
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
+Map<String, Object?> _detected({
+  bool challenge = false,
+  bool maintenance = false,
+  bool hasLoginForm = false,
+  List<String> platforms = const <String>[],
+  Map<String, Object?>? search,
+}) =>
+    <String, Object?>{
+      'version': '1.0.0',
+      'url': '$_origin/',
+      'challenge': challenge,
+      'maintenance': maintenance,
+      'hasLoginForm': hasLoginForm,
+      'platforms': platforms,
+      'search': search,
+    };
+
+Map<String, Object?> _offer(String name, {num? price, bool? inStock}) =>
+    <String, Object?>{
+      'name': name,
+      'sku': null,
+      'price': price,
+      'currency': price == null ? null : 'CLP',
+      'inStock': inStock,
+      'quantity': null,
+      'url': null,
+    };
+
+const _searchForm = <String, Object?>{
+  'action': '$_origin/buscar',
+  'param': 'q',
+  'extra': <String, Object?>{'tipo': 'producto'},
+};
+
+BrowserSupplierCredential _credential() => BrowserSupplierCredential(
+      tenantId: 'tenant-1',
+      supplierId: _supplierId,
+      credentialKey: 'default',
+      origin: _origin,
+      username: 'comprador@example.com',
+      password: 'clave-de-prueba',
+      updatedAt: DateTime.utc(2026, 12, 13),
+    );
+
+SupplierStoreBrowserReader _reader(
+  _FakePage page, {
+  SupplierPortalProbe? probe,
+  bool withCredential = false,
+  List<String>? keptAlive,
+  List<String>? credentialAsks,
+}) =>
+    SupplierStoreBrowserReader(
+      openPage: () async => page,
+      portalProbe: (_) async => probe,
+      credentialResolver: withCredential
+          ? ({required supplierId, required origin}) async {
+              credentialAsks?.add('$supplierId|$origin');
+              return _credential();
+            }
+          : null,
+      navigationQueue: SupplierPortalNavigationQueue(),
+      keepSessionAlive: (supplierId, url) => keptAlive?.add(url),
+      loadAsset: (asset) async => '/* $asset */',
+      portalSettle: Duration.zero,
+      pageSettle: Duration.zero,
+    );
+
+/// La sonda de un portal mayorista con su tabla de resultados, como la de RBX:
+/// buscador de 15 letras y sin conexión de plataforma.
+SupplierPortalProbe _portalProbe() => SupplierPortalProbe(
+      searchUrlTemplate: 'http://portal.cl/cod.asp?c={code}',
+      sessionLoginUrl: '$_origin/login/',
+      needSearchUrlTemplate: 'http://portal.cl/catalogo.asp?q={query}',
+      needSearchTermLimit: 15,
+      loggedOutPattern: 'INGRESA CON TUS DATOS',
+      needSearchAdapter: SupplierNeedPortalAdapter.fromJson(<String, dynamic>{
+        'version': 1,
+        'generic_family_search': true,
+        'result_schema': <String, dynamic>{
+          'columns': <String, dynamic>{
+            'code': <String>['Código'],
+            'name': <String>['Descripción'],
+            'brand': <String>['Marca'],
+            'price': <String>['Valor'],
+          },
+          'no_result_phrases': <String>['No hay ningún producto que mostrar'],
+          // Comprobado contra lo pagado: el portal muestra precios netos.
+          'price_basis': 'net',
+        },
+      }),
+    );
+
+Map<String, Object?> _portalReport(
+  List<Map<String, Object?>> rows, {
+  bool loggedOut = false,
+  bool noResults = false,
+}) =>
+    <String, Object?>{
+      'url': 'http://portal.cl/catalogo.asp',
+      'session': <String, Object?>{
+        'hasPasswordField': loggedOut,
+        'hasEmptySessionLabel': false,
+        'phrases': <String>[],
+      },
+      'results': rows,
+      'noResults': noResults,
+      'bodySample': '',
+    };
+
+Map<String, Object?> _row(String code, String name, {num? price}) =>
+    <String, Object?>{
+      'code': code,
+      'name': name,
+      'brand': 'NECO',
+      'priceNet': price,
+      'rowText': '$code $name',
+    };
+
+void main() {
+  group('una tienda con la conexión de su plataforma', () {
+    test('se lee por esa conexión, desde su propia página', () async {
+      final page = _FakePage(
+        detect: _detected(platforms: <String>['woocommerce_store_api']),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[
+              _offer('CAMARA 29X1.75', price: 2877, inStock: true),
+            ],
+          },
+        },
+      );
+      final keptAlive = <String>[];
+      final reading =
+          await _reader(page, keptAlive: keptAlive).read(_target, 'camara 29');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.method, 'woocommerce_store_api');
+      expect(reading.offers.single.name, 'CAMARA 29X1.75');
+      expect(page.loads, <String>['$_origin/']);
+      expect(page.apiCalls, <String>['woocommerce_store_api:camara 29']);
+      expect(page.closed, isTrue);
+      // Una tienda pública no tiene sesión que cuidar.
+      expect(keptAlive, isEmpty);
+    });
+
+    test('si la frase entera no trae nada, prueba sin las medidas', () async {
+      final page = _FakePage(
+        detect: _detected(platforms: <String>['shopify_storefront']),
+        api: <String, Map<String, Object?>>{
+          'shopify_storefront:motor sellado 118': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+          'shopify_storefront:motor sellado': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[_offer('Motor sellado 68/118mm', price: 8990)],
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'motor sellado 118');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(page.apiCalls, hasLength(2));
+    });
+
+    test('contestó y no tiene nada: es «no tiene», y se sabe quién lo dijo',
+        () async {
+      final page = _FakePage(
+        detect: _detected(platforms: <String>['prestashop_search']),
+        api: <String, Map<String, Object?>>{
+          'prestashop_search': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.method, 'prestashop_search');
+    });
+
+    test('la que ya sirvió se prueba primero; sin pistas, todas', () async {
+      final known = _FakePage(detect: _detected(search: _searchForm));
+      await _reader(known).read(
+        const SupplierStoreBrowserTarget(
+          supplierId: _supplierId,
+          supplierName: 'Proveedor',
+          origin: _origin,
+          knownMethod: 'vtex_catalog',
+        ),
+        'cadena',
+      );
+      expect(known.apiCalls, <String>['vtex_catalog:cadena']);
+
+      final blind = _FakePage(detect: _detected(search: _searchForm));
+      await _reader(blind).read(_target, 'cadena');
+      expect(blind.apiCalls, <String>[
+        'woocommerce_store_api:cadena',
+        'shopify_storefront:cadena',
+        'vtex_catalog:cadena',
+        'prestashop_search:cadena',
+      ]);
+    });
+  });
+
+  group('una tienda sin conexión de plataforma', () {
+    test('se lee su página de resultados, con el buscador que ella muestra',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=camara+29': <String, Object?>{
+            'method': 'page_cards',
+            'offers': <Object?>[
+              _offer('Llanta EMC30 29', price: 53910),
+              _offer('Cámara 29x2.10 presta', price: 3990, inStock: true),
+            ],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'camara 29');
+      expect(page.loads.last, '$_origin/buscar?tipo=producto&q=camara+29');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.method, 'page_cards');
+      // El buscador trajo una llanta de más: no responde la pregunta.
+      expect(reading.offers.single.name, 'Cámara 29x2.10 presta');
+    });
+
+    test('la plantilla configurada del proveedor manda sobre el formulario',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/Buscar?txtBuscar=cadena+11v': <String, Object?>{
+            'method': 'page_table',
+            'offers': <Object?>[_offer('CADENA 11V KMC', price: 19990)],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(
+        page,
+        // Una sonda apagada entrega sólo cómo se busca en ese sitio.
+        probe: const SupplierPortalProbe(
+          searchUrlTemplate: '$_origin/Buscar?txtBuscar={code}',
+        ),
+      ).read(_target, 'cadena 11v');
+      expect(reading.method, 'page_table');
+      expect(reading.offers.single.price, 19990);
+    });
+
+    test('una plantilla de otro sitio no se navega', () async {
+      final page = _FakePage(detect: _detected());
+      final reading = await _reader(
+        page,
+        probe: const SupplierPortalProbe(
+          searchUrlTemplate: 'https://otro-sitio.cl/buscar?q={code}',
+        ),
+      ).read(_target, 'cadena');
+      expect(page.loads, <String>['$_origin/']);
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('la página dijo que no hay resultados: es «no tiene»', () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=cadena': <String, Object?>{
+            'method': null,
+            'offers': <Object?>[],
+            'noResults': true,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.method, 'page_cards');
+    });
+
+    test('trajo productos y ninguno calza: también es «no tiene»', () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=camara+29': <String, Object?>{
+            'method': 'page_cards',
+            'offers': <Object?>[_offer('Llanta EMC30 29', price: 53910)],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'camara 29');
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.method, 'page_cards');
+    });
+
+    test('sin buscador ni conexión no se inventa nada: ilegible', () async {
+      final page = _FakePage(detect: _detected());
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('resultados que no se entienden: ilegible, nunca «no tiene»',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=cadena': <String, Object?>{
+            'method': null,
+            'offers': <Object?>[],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+  });
+
+  group('lo que no deja leer', () {
+    test('una protección que no se va es «protegido»', () async {
+      final page = _FakePage(detect: _detected(challenge: true));
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.blocked);
+      expect(page.apiCalls, isEmpty);
+    });
+
+    test('una protección que se resuelve sola deja leer', () async {
+      final page = _FakePage(
+        detect: <Object?>[
+          _detected(challenge: true),
+          _detected(challenge: true),
+          _detected(platforms: <String>['woocommerce_store_api']),
+        ],
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[_offer('Cadena 11v', price: 19990)],
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cadena 11v');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+    });
+
+    test('una tienda en mantención no contestó: no es «no tiene»', () async {
+      // Medido el 2026-12-13: la tienda de un proveedor contestaba 503 a todo.
+      final byStatus = _FakePage(
+        detect: _detected(),
+        httpStatus: <String, int>{'$_origin/': 503},
+      );
+      expect(
+        (await _reader(byStatus).read(_target, 'cadena')).status,
+        SupplierStoreBrowserStatus.unreachable,
+      );
+      final byPage = _FakePage(detect: _detected(maintenance: true));
+      expect(
+        (await _reader(byPage).read(_target, 'cadena')).status,
+        SupplierStoreBrowserStatus.unreachable,
+      );
+    });
+
+    test('una página que no carga es «no contestó»', () async {
+      final page = _FakePage(loadFails: true);
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.unreachable);
+      expect(page.closed, isTrue);
+    });
+
+    test('sin navegador no hay lectura, y tampoco excepción', () async {
+      final reader = SupplierStoreBrowserReader(
+        openPage: () async => null,
+        portalProbe: (_) async => throw StateError('sin red'),
+        navigationQueue: SupplierPortalNavigationQueue(),
+        loadAsset: (asset) async => '',
+      );
+      expect(
+        (await reader.read(_target, 'cadena')).status,
+        SupplierStoreBrowserStatus.unreadable,
+      );
+    });
+
+    test('sólo se navega un origen HTTPS', () async {
+      final page = _FakePage(detect: _detected());
+      final reading = await _reader(page).read(
+        const SupplierStoreBrowserTarget(
+          supplierId: _supplierId,
+          supplierName: 'Proveedor',
+          origin: 'http://tienda.proveedor.cl',
+        ),
+        'cadena',
+      );
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+      expect(page.loads, isEmpty);
+    });
+  });
+
+  group('un portal que pide iniciar sesión', () {
+    test('entra con la clave guardada por un formulario seguro y vuelve a leer',
+        () async {
+      final page = _FakePage(
+        detect: _detected(
+          hasLoginForm: true,
+          platforms: <String>['woocommerce_store_api'],
+        ),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api': <String, Object?>{
+            'outcome': 'login',
+            'offers': <Object?>[],
+          },
+        },
+        loginCapability: 'safe-to-submit',
+      )..afterLogin = (page) {
+          page.api = <String, Map<String, Object?>>{
+            'woocommerce_store_api': <String, Object?>{
+              'outcome': 'read',
+              'offers': <Object?>[_offer('Cadena 11v', price: 15990)],
+            },
+          };
+        };
+      final keptAlive = <String>[];
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        keptAlive: keptAlive,
+        credentialAsks: asks,
+      ).read(_target, 'cadena 11v');
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.price, 15990);
+      // La clave se pidió para el origen exacto, después de ver el formulario.
+      expect(asks, <String>['$_supplierId|$_origin']);
+      expect(page.submitted, hasLength(1));
+      // Una sesión recién abierta se mantiene viva mientras la app esté.
+      expect(keptAlive, hasLength(1));
+    });
+
+    test('un ingreso que necesita a una persona no recibe la clave', () async {
+      // RBX: su formulario envía sin cifrar. El lector no manda la clave, y la
+      // persona entra desde el Navegador del ERP.
+      final page = _FakePage(
+        detect: _detected(hasLoginForm: true),
+        loginCapability: 'insecure-action',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(asks, isEmpty);
+      expect(page.submitted, isEmpty);
+    });
+
+    test('sin clave guardada es «pide iniciar sesión»', () async {
+      final page = _FakePage(
+        detect: _detected(hasLoginForm: true),
+        loginCapability: 'safe-to-submit',
+      );
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+    });
+
+    test('si después de entrar sigue pidiendo clave, no insiste', () async {
+      final page = _FakePage(
+        detect: _detected(hasLoginForm: true),
+        loginCapability: 'safe-to-submit',
+      );
+      final reading =
+          await _reader(page, withCredential: true).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(page.submitted, hasLength(1));
+    });
+  });
+
+  group('un portal mayorista con su tabla', () {
+    const full = 'http://portal.cl/catalogo.asp?q=motor+sellado';
+    const second = 'http://portal.cl/catalogo.asp?q=sellado';
+    const third = 'http://portal.cl/catalogo.asp?q=motor';
+
+    test('busca la frase que cabe y filtra por todas las palabras', () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(<Map<String, Object?>>[
+            _row('17977', 'MOTOR SELLADO 68X118', price: 5890),
+            _row('17978', 'MOTOR SELLADO 68X113', price: 5890),
+          ]),
+        },
+      );
+      final keptAlive = <String>[];
+      final reading = await _reader(
+        page,
+        probe: _portalProbe(),
+        keptAlive: keptAlive,
+      ).read(_target, 'motor sellado 118');
+      expect(page.loads, <String>[full]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.method, 'portal_table');
+      final offer = reading.offers.single;
+      expect(offer.name, 'MOTOR SELLADO 68X118');
+      expect(offer.sku, '17977');
+      expect(offer.price, 5890);
+      expect(offer.priceNote, 'neto');
+      expect(offer.brand, 'NECO');
+      // El portal no publica cantidades: nulo no es cero.
+      expect(offer.quantity, isNull);
+      expect(offer.inStock, isNull);
+      // Contestó con sesión: se mantiene viva.
+      expect(keptAlive, <String>[full]);
+    });
+
+    test('si la frase no trae el producto, prueba sus palabras', () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(const <Map<String, Object?>>[], noResults: true),
+          second: _portalReport(<Map<String, Object?>>[
+            _row('200', 'EJE CENTRO SELLADO 68X118', price: 6100),
+            _row('201', 'RODAMIENTO SELLADO 6001'),
+          ]),
+          third: _portalReport(const <Map<String, Object?>>[], noResults: true),
+        },
+      );
+      final reading = await _reader(page, probe: _portalProbe())
+          .read(_target, 'motor sellado 118');
+      expect(page.loads, <String>[full, second, third]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      // El proveedor lo llama de otra forma: es la más cercana, y lo dice.
+      expect(reading.offers.single.name, 'EJE CENTRO SELLADO 68X118');
+      expect(reading.offers.single.partial, isTrue);
+    });
+
+    test('contestó a todo y nada calza: «no tiene»', () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(const <Map<String, Object?>>[], noResults: true),
+          second: _portalReport(<Map<String, Object?>>[
+            _row('201', 'RODAMIENTO SELLADO 6001'),
+          ]),
+          third: _portalReport(const <Map<String, Object?>>[]),
+        },
+      );
+      final reading = await _reader(page, probe: _portalProbe())
+          .read(_target, 'motor sellado 118');
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.method, 'portal_table');
+    });
+
+    test('el aviso «no hay productos» de un portal viejo cuenta como respuesta',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(const <Map<String, Object?>>[]),
+          second: _portalReport(const <Map<String, Object?>>[]),
+          third: _portalReport(const <Map<String, Object?>>[]),
+        },
+      )..alertOnLoad = 'No hay ningún producto que mostrar';
+      final reading = await _reader(page, probe: _portalProbe())
+          .read(_target, 'motor sellado 118');
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+    });
+
+    test('una tabla que no se reconoce es ilegible, no «no tiene»', () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(const <Map<String, Object?>>[]),
+          second: _portalReport(const <Map<String, Object?>>[]),
+          third: _portalReport(const <Map<String, Object?>>[]),
+        },
+      );
+      final reading = await _reader(page, probe: _portalProbe())
+          .read(_target, 'motor sellado 118');
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('con la sesión caída y un ingreso que pide a una persona, lo dice',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(const <Map<String, Object?>>[], loggedOut: true),
+        },
+        loginCapability: 'insecure-action',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        probe: _portalProbe(),
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_target, 'motor sellado 118');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(page.loads, <String>[full, '$_origin/login/']);
+      expect(asks, isEmpty);
+    });
+
+    test('con la sesión caída y un ingreso seguro, entra y repite la búsqueda',
+        () async {
+      final page = _FakePage(
+        portal: <String, Map<String, Object?>>{
+          full: _portalReport(const <Map<String, Object?>>[], loggedOut: true),
+        },
+        loginCapability: 'safe-to-submit',
+      )..afterLogin = (page) {
+          page.portal = <String, Map<String, Object?>>{
+            full: _portalReport(<Map<String, Object?>>[
+              _row('17977', 'MOTOR SELLADO 68X118', price: 5890),
+            ]),
+          };
+        };
+      final reading = await _reader(
+        page,
+        probe: _portalProbe(),
+        withCredential: true,
+      ).read(_target, 'motor sellado 118');
+      expect(page.loads, <String>[full, '$_origin/login/', full]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+    });
+  });
+}

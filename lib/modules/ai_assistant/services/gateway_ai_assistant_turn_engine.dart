@@ -12,6 +12,7 @@ import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/ai_agent_gateway_contracts.dart';
+import '../models/ai_assistant_client_tool.dart';
 import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
@@ -28,11 +29,18 @@ class GatewayAIAssistantTurnEngine
   GatewayAIAssistantTurnEngine({
     AIAgentGatewayClient? client,
     String Function()? idFactory,
+    AIAssistantClientToolRunner? clientToolRunner,
   })  : _client = client ?? AIAgentGatewayClient(),
-        _idFactory = idFactory ?? const Uuid().v4;
+        _idFactory = idFactory ?? const Uuid().v4,
+        _clientToolRunner = clientToolRunner;
 
   final AIAgentGatewayClient _client;
   final String Function() _idFactory;
+
+  /// Lo que esta app sabe hacer cuando el servidor se lo pide en medio de una
+  /// respuesta (leer el portal de un proveedor en el navegador del ERP). Sin
+  /// esto no se declara nada y el turno es el de siempre.
+  final AIAssistantClientToolRunner? _clientToolRunner;
 
   String? _threadId;
   ErpAuthorityScopeKey? _authorityScope;
@@ -191,6 +199,7 @@ class GatewayAIAssistantTurnEngine
                 }
               }
             : null,
+        clientToolRunner: _clientToolRunner,
       );
       if (generation != _generation) {
         throw const AIAgentGatewayException(code: 'request_aborted');
