@@ -160,6 +160,34 @@ void main() {
     expect(automatic, contains('missingExtraRequiredField'));
   });
 
+  test('el envío automático lleva el botón del formulario', () {
+    // Medido el 2026-12-13 en una tienda WooCommerce: `requestSubmit()` sin
+    // botón manda el formulario sin el nombre del botón (`login`), y la
+    // tienda recarga la página sin entrar y sin error. El asistente decía
+    // «la clave no entró» con una clave buena.
+    final automatic = browserCredentialFillScript(
+      expectedOrigin: 'https://supplier.example',
+      username: 'user',
+      password: 'secret',
+      autoSubmit: true,
+      allowInsecureSupplierOrigin: false,
+    );
+    expect(
+      automatic,
+      contains(
+          'button[type="submit"], input[type="submit"], button:not([type])'),
+    );
+    final withButton = automatic.indexOf('form.requestSubmit(submit);');
+    final bare = automatic.indexOf('form.requestSubmit();');
+    expect(withButton, greaterThan(0));
+    // Sin botón sólo cuando el formulario no tiene ninguno.
+    expect(bare, greaterThan(withButton));
+    expect(
+      automatic.substring(withButton - 40, withButton),
+      contains('if (submit) {'),
+    );
+  });
+
   test('automatic login capability probe fails closed before credentials', () {
     final script = browserAutomaticLoginCapabilityScript(
       expectedOrigin: 'https://supplier.example',

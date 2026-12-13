@@ -940,6 +940,16 @@ hora cuatro fallas que ninguna prueba simulada mostraba (están en R-81 y en
   descanso del navegador sumaba «pide iniciar sesión» y miraba sólo el
   último estado: cuatro pedidos de sesión y una lectura ilegible dejaron al
   portal seis horas sin leerse.
+- **Un «falló» que el sistema le dice al dueño se comprueba antes de
+  publicarlo.** La primera prueba real en una tienda WooCommerce terminó en
+  «la clave no entró: revisa el acceso con el proveedor», con una clave
+  buena: el script enviaba el formulario sin su botón
+  (`form.requestSubmit()` sin argumento no manda el nombre del botón) y la
+  tienda lo ignoraba sin error. Publicado así, lo habría mandado a cambiar
+  una clave que servía.
+- **Una defensa se mide antes de dejarla.** Para esa misma falla agregué
+  primero «pedir la página sin caché», por una sospecha. Medido con y sin
+  ella, no hacía falta: se sacó. La causa era otra.
 - Para probar una pieza que sólo vive dentro de la app sin pasar por el
   asistente: `scripts/dev/app_eval.mjs`
   (`docs/development/AGENT_MACOS_APP_CONTROL.md`, «Evaluar una expresión

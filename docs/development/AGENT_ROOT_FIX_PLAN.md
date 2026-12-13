@@ -1659,17 +1659,23 @@ Probado contra producción con la sesión del portal borrada antes: el
 asistente entró solo y contestó piñones de 8 velocidades y pastillas para
 Shimano con los precios de la cuenta, en 39 s.
 
+La misma prueba en una tienda con formulario corriente (Droppbike) mostró
+la quinta: el ingreso automático nunca había funcionado en WooCommerce. El
+script enviaba el formulario sin su botón, la tienda lo ignoraba sin error,
+y el asistente decía «la clave no entró: revisa el acceso con el proveedor»
+con una clave buena (§11.2). Corregido y probado desde una sesión borrada.
+
 **Falta:**
 
 1. Un catálogo ancho no se alcanza a leer entero en una respuesta («rayo
    262»: más de 140 rayos, se leen 110 y sale `unreadable`). El arreglo es
    pedir sólo el marco de resultados desde adentro de la página, no la
    página con sus siete marcos, y decirle al asistente que fue por ancho.
-2. Probar en vivo el ingreso por un formulario HTTPS corriente (Droppbike,
-   Andes, Derman al por mayor): sólo corrió con la página simulada. La
-   búsqueda de necesidades de agosto (`supplier_portal_headless_runner`) no
-   usa la declaración legacy; con la sesión que el asistente deja abierta ya
-   lee, pero sola sigue pidiendo a una persona.
+2. Probar en vivo el ingreso en las otras tiendas con cuenta (Andes, Derman
+   al por mayor): sólo se entró a RBX y a Droppbike. La búsqueda de
+   necesidades de agosto (`supplier_portal_headless_runner`) no usa la
+   declaración legacy; con la sesión que el asistente deja abierta ya lee,
+   pero sola sigue pidiendo a una persona.
 3. El repaso de la mañana.
 4. Un modelo que lea la página entera cuando salga `unreadable`
    (`supplier_store_sources.browser_last_failure_status` dice en qué

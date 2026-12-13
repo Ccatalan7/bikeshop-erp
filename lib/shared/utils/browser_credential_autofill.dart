@@ -357,13 +357,26 @@ String browserCredentialFillScript({
         !hasChallenge && !missingExtraRequiredField) {
       window.setTimeout(() => {
         if (!form.isConnected) return;
-        if (typeof form.requestSubmit === 'function') {
-          form.requestSubmit();
-          return;
-        }
+        // El botón viaja con el envío, como cuando una persona lo aprieta.
+        // `requestSubmit()` sin botón manda el formulario sin el nombre del
+        // botón, y WooCommerce sólo procesa un ingreso que trae `login`:
+        // medido el 2026-12-13, ese envío recargaba la página sin entrar y
+        // sin ningún error.
         const submit = form.querySelector(
-          'button[type="submit"], input[type="submit"]',
+          'button[type="submit"], input[type="submit"], button:not([type])',
         );
+        if (typeof form.requestSubmit === 'function') {
+          try {
+            if (submit) {
+              form.requestSubmit(submit);
+            } else {
+              form.requestSubmit();
+            }
+            return;
+          } catch (_) {
+            // Un botón que el formulario no reconoce como suyo: se aprieta.
+          }
+        }
         if (submit) submit.click();
       }, 80);
       // El destino va después del separador: la página que responde a ese

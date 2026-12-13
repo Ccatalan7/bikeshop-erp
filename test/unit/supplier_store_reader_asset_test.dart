@@ -76,6 +76,15 @@ void main() {
     }
   });
 
+  test('lo que pide a la tienda nunca sale de la caché del navegador', () {
+    // «Revisa ahora» no puede contestar con una respuesta guardada, y la
+    // misma dirección contesta otro precio según la sesión.
+    final fetches = RegExp(r'\bfetch\(').allMatches(asset).length;
+    final uncached = RegExp(r"cache: 'no-store'").allMatches(asset).length;
+    expect(fetches, greaterThan(0));
+    expect(uncached, fetches);
+  });
+
   test('compila como JavaScript', () {
     final ProcessResult result;
     try {

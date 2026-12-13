@@ -14,9 +14,13 @@
   "items": [
     "Entra solo a RBX con la clave guardada y trae los precios de la cuenta: busca con el nombre que usa el portal y recorre sus páginas de resultados.",
     "La respuesta parte por la advertencia cuando los precios no son los de la cuenta del taller, antes de mostrar cualquier precio.",
-    "Si el ingreso no resulta lo dice, para revisar el acceso, y no repite la clave en cada pregunta. Lee el sitio donde está la cuenta, no la tienda pública."
+    "Si el ingreso no resulta lo dice, para revisar el acceso, y no repite la clave en cada pregunta. El ingreso automático ahora sí entra en tiendas WooCommerce."
   ],
   "evidence": [
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "00fc3bbc4ae742253c91226cebd2bcea30fa27fa933165cd8aa223908fbde14b"
+    },
     {
       "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
       "sha256": "37054eed434ff288115d17b052a73e4997f882868b74e4412fa71bbe9534aa94"
@@ -40,6 +44,10 @@
     {
       "path": "lib/shared/services/supplier_store_browser_reading.dart",
       "sha256": "9eb6188fb635b23db60f812ed7053575b647d6f432db41b83fe581926e45a174"
+    },
+    {
+      "path": "lib/shared/utils/browser_credential_autofill.dart",
+      "sha256": "5cd8db6d4b3adb775cabe0b7482a4253d59ed323698aad4f47c1c9c8ea80345f"
     }
   ]
 }

@@ -27,7 +27,7 @@
   // Los textos con tilde van con escapes: este archivo viaja como asset y se
   // inyecta como texto.
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
   const MAX_OFFERS = 30;
   const FETCH_TIMEOUT_MS = 9000;
   const HIDDEN_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
@@ -626,6 +626,9 @@
       const response = await fetch(api.path(wanted), {
         method: 'GET',
         credentials: 'include',
+        // Sin cache: "revisa ahora" no contesta con una respuesta guardada,
+        // y la misma direccion contesta otro precio segun la sesion.
+        cache: 'no-store',
         headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.1' },
         signal: controller.signal,
       });

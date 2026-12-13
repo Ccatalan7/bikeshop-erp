@@ -851,11 +851,10 @@ golpear antes desde el servidor. Para «cámara aro 29», Outside Sports
 devolvió ocho llantas por parecido y la identidad las botó todas:
 `no_matches`, que es la respuesta correcta. Con el buscador de la tienda
 (`/shop?search=`), «llantas 29» trajo 16 tarjetas y la respuesta nombró las
-siete que son 29" con su precio, en 20 s. El ingreso automático de RBX y
-la lectura de su tabla se probaron después, el mismo día (§11.3). **Sin
-probar en vivo:** el ingreso automático por un formulario HTTPS corriente con
-la clave guardada (Droppbike, Andes, Derman al por mayor). Lo cubre la prueba
-con la página simulada.
+siete que son 29" con su precio, en 20 s. El ingreso automático se probó
+después, el mismo día: el de RBX con la lectura de su tabla (§11.3) y el de
+un formulario HTTPS corriente en Droppbike (§11.2). **Sin probar en vivo:**
+ese ingreso en las otras tiendas con cuenta (Andes, Derman al por mayor).
 
 Falta: el repaso de la mañana; leer la página entera con un modelo como
 último recurso (la salud por proveedor dice dónde sale `unreadable`); saber
@@ -930,7 +929,27 @@ con qué cuenta se leyó la tienda… estos son precios públicos y no los de la
 cuenta del taller», y después los precios. El lector reconoce `signed_out`
 y el ingreso de dos tiendas reales sin entrar a ninguna (una Odoo y una
 WooCommerce). El ingreso con la clave guardada se probó contra un portal
-real el mismo día, con RBX (§11.3).
+real el mismo día, con RBX (§11.3) y con Droppbike.
+
+**El envío del ingreso lleva el botón del formulario.** La primera prueba
+real en Droppbike (WooCommerce) terminó con el asistente diciendo «la clave
+no entró: revisa el acceso con el proveedor», con una clave buena. El script
+que rellena enviaba con `form.requestSubmit()` sin botón; así el formulario
+viaja sin el nombre del botón, y WooCommerce sólo procesa un ingreso que trae
+`login`: recarga la página sin entrar y sin ningún error. Medido sin enviar
+nada: con ese formulario, `requestSubmit()` no lleva `login` y
+`requestSubmit(botón)` sí. Estaba así desde agosto, también para el ingreso
+automático del navegador visible. Con el botón, desde una sesión borrada: la
+portada pasa de `signed_out` a `signed_in` y la lectura queda
+`woocommerce_store_api`, `ok`, `signed_in`. Los precios de esa tienda
+resultaron iguales con la cuenta y sin ella. Guardia:
+`test/unit/browser_credential_autofill_test.dart` («el envío automático
+lleva el botón del formulario»).
+
+Lo que se le pide a la conexión de la tienda no sale de la caché del
+navegador (`cache: 'no-store'` en el lector inyectado): «revisa ahora» no
+contesta con una respuesta guardada, y la misma dirección contesta otro
+precio según la sesión.
 
 ### 11.3 Un portal que sólo encuentra el comienzo del nombre (2026-12-13)
 
