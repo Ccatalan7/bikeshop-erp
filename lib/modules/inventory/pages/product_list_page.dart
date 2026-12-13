@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/models/supplier.dart';
+import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/supplier_availability_service.dart';
 import '../../../shared/services/supplier_portal_reading.dart';
 import '../../../shared/services/workspace_manager.dart';
@@ -5049,6 +5050,7 @@ class _ProductListPageState extends State<ProductListPage> {
     try {
       final template = await SupplierAvailabilityService(
         Supabase.instance.client,
+        tenantId: context.read<CurrentUserProfileService>().profile?.tenantId,
       ).productUrlTemplate(supplierId);
       if (!mounted) return;
       setState(() {

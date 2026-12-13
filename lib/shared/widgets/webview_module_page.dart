@@ -911,7 +911,10 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     final controller = _controller;
     if (controller == null || _runningAvailabilityCheck) return;
     final origin = _currentUrl;
-    final service = SupplierAvailabilityService(Supabase.instance.client);
+    final service = SupplierAvailabilityService(
+      Supabase.instance.client,
+      tenantId: context.read<CurrentUserProfileService>().profile?.tenantId,
+    );
     setState(() {
       _runningAvailabilityCheck = true;
       _availabilityProgress = 'Buscando qué confirmar…';

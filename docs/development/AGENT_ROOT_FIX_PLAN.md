@@ -1751,6 +1751,15 @@ vacía. Arreglo: no cotizar sin región. Chico; viaja con la tienda.
 
 ### Cerrado
 
+- 2026-12-13 · Las cuatro lecturas de `supplier_portal_probes` en
+  `SupplierAvailabilityService` filtraban sólo por `supplier_id`: la base
+  aislaba igual (la política `supplier_portal_probes_tenant` compara con
+  `user_tenant_id()`), pero faltaba la segunda capa que el repo exige. Visto
+  al tocar `storeReadingProbe`. Raíz: el servicio se construía sólo con el
+  cliente de Supabase y no sabía de qué taller era. → Recibe el taller al
+  construirse (sus 8 llamadores lo pasan desde el perfil), cada lectura lo
+  filtra y sin taller no lee; `supplier_availability_tenant_filter_test.dart`
+  lee el archivo para que una consulta nueva no lo olvide.
 - 2026-12-13 · Una herramienta nueva del asistente salía al gateway sin su
   fila en la lista de recibos de la base, y el turno moría después de
   correrla: `check_supplier_stock`, en un turno real del dueño («No pude

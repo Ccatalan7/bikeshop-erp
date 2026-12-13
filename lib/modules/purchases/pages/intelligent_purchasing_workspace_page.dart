@@ -6104,12 +6104,19 @@ class _IntelligentPurchasingWorkspacePageState
   /// Trae la última respuesta de cada portal a ESTA necesidad y, por separado,
   /// si el proveedor tiene un buscador automático reconocido. Un portal que
   /// sólo sabe resolver códigos no recibe una orden que no puede cumplir.
+  /// Los portales del proveedor, leídos con el taller de quien usa la página.
+  SupplierAvailabilityService _availabilityService() =>
+      SupplierAvailabilityService(
+        Supabase.instance.client,
+        tenantId: context.read<CurrentUserProfileService>().profile?.tenantId,
+      );
+
   Future<void> _loadNeedPortalSearches(
     SupplierConcentrationReport report,
     SupplyNeed need,
   ) async {
     if (report.isEmpty) return;
-    final service = SupplierAvailabilityService(Supabase.instance.client);
+    final service = _availabilityService();
     final supported = <String, bool>{};
     final snapshots = <String, SupplierNeedPortalSearchSnapshot>{};
     // **Con la ficha vigente, no con la pintada.** Este camino corre sin await
@@ -6313,7 +6320,7 @@ class _IntelligentPurchasingWorkspacePageState
       return;
     }
 
-    final service = SupplierAvailabilityService(Supabase.instance.client);
+    final service = _availabilityService();
     setState(() {
       _checkingSupplierId = supplierId;
       _checkProgress = 'Consultando ${product.name}…';
@@ -6379,7 +6386,7 @@ class _IntelligentPurchasingWorkspacePageState
     if (_checkingSupplierId != null) return null;
     final need = _selectedNeed;
     if (need == null) return null;
-    final service = SupplierAvailabilityService(Supabase.instance.client);
+    final service = _availabilityService();
     setState(() {
       _checkingSupplierId = supplierId;
       _checkProgress = 'Preparando la búsqueda…';
@@ -6557,7 +6564,7 @@ class _IntelligentPurchasingWorkspacePageState
     // bucle si al final sigue siendo la misma.
     final inicial = _unsavedReceipts[key]?.snapshot.operationKey;
     try {
-      final service = SupplierAvailabilityService(Supabase.instance.client);
+      final service = _availabilityService();
       for (final espera in esperas) {
         await Future<void>.delayed(Duration(seconds: espera));
         final pendiente = _unsavedReceipts[key];
@@ -6703,9 +6710,8 @@ class _IntelligentPurchasingWorkspacePageState
 
     String? loginUrl;
     try {
-      final probe = await SupplierAvailabilityService(
-        Supabase.instance.client,
-      ).enabledProbe(supplier.supplierId);
+      final probe =
+          await _availabilityService().enabledProbe(supplier.supplierId);
       loginUrl = probe?.sessionLoginUrl;
     } catch (_) {
       // La ruta visible conserva el fallback público del proveedor; nunca

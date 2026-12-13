@@ -59,9 +59,15 @@ class SupplierNeedSearchRejected implements Exception {
 /// página ilegible: saber que el chequeo no pudo concluir es información, y
 /// borrarla haría que el mismo problema se descubra otra vez mañana.
 class SupplierAvailabilityService {
-  SupplierAvailabilityService(this._client);
+  SupplierAvailabilityService(this._client, {required String? tenantId})
+      : _tenantId = tenantId?.trim() ?? '';
 
   final SupabaseClient _client;
+
+  /// El taller de quien pregunta. Toda lectura de una tabla del taller lo
+  /// filtra, además de la política de la base (R-85, 2026-12-13); sin taller
+  /// conocido no se lee nada.
+  final String _tenantId;
 
   /// La plantilla de URL por código del portal, esté o no habilitada la sonda.
   ///
@@ -70,9 +76,11 @@ class SupplierAvailabilityService {
   /// un código ahí. Por eso un proveedor puede tener plantilla sin tener la
   /// lectura automática habilitada. `null` cuando no hay plantilla usable.
   Future<String?> productUrlTemplate(String supplierId) async {
+    if (_tenantId.isEmpty) return null;
     final rows = await _client
         .from('supplier_portal_probes')
         .select('search_url_template')
+        .eq('tenant_id', _tenantId)
         .eq('supplier_id', supplierId)
         .limit(1);
     if (rows.isEmpty) return null;
@@ -84,9 +92,11 @@ class SupplierAvailabilityService {
   /// La sonda del proveedor, sólo si está habilitada. Configurar un portal no
   /// autoriza a consultarlo: son dos decisiones distintas.
   Future<SupplierPortalProbe?> enabledProbe(String supplierId) async {
+    if (_tenantId.isEmpty) return null;
     final rows = await _client
         .from('supplier_portal_probes')
         .select(_probeColumns)
+        .eq('tenant_id', _tenantId)
         .eq('supplier_id', supplierId)
         .eq('is_enabled', true)
         .limit(1);
@@ -111,9 +121,11 @@ class SupplierAvailabilityService {
   /// `store_reading` se pide sólo aquí, para que una base sin esa columna no
   /// apague las demás lecturas de la sonda.
   Future<SupplierPortalProbe?> storeReadingProbe(String supplierId) async {
+    if (_tenantId.isEmpty) return null;
     final rows = await _client
         .from('supplier_portal_probes')
         .select('$_probeColumns,is_enabled,store_reading')
+        .eq('tenant_id', _tenantId)
         .eq('supplier_id', supplierId)
         .limit(1);
     if (rows.isEmpty) return null;
@@ -214,10 +226,12 @@ class SupplierAvailabilityService {
   Future<SupplierPortalCatalogTaxonomy?> _catalogTaxonomy(
     String supplierId,
   ) async {
+    if (_tenantId.isEmpty) return null;
     try {
       final rows = await _client
           .from('supplier_portal_probes')
           .select('catalog_taxonomy,catalog_taxonomy_discovered_at')
+          .eq('tenant_id', _tenantId)
           .eq('supplier_id', supplierId)
           .eq('is_enabled', true)
           .limit(1);

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "supplier-probes-tenant-filter",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/supplier_availability_service.dart",
+      "sha256": "b4c951bc230faa0d4b3f65cbbf4d17918526b07be00788962d7af94d1b6f16cb"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_workspace_page.dart",
+      "sha256": "19f17fadaafb7da60097f05bf3c7e576be226ae7f8eabc8892cc14b1c98759cd"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "f1029fa7f39afd0d4325bb06c94e573579df4038ff4fffce303cfbb24e9ff49b"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "e17ea8c66c7e7c5005de456617c374def3f000112043e613c8f60b1fe67bfa45"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
+      "sha256": "a706ee07528d7748a5b64a522f1edf7cedbb82aa8ce8f83f0d6b91260ea291f2"
+    }
+  ]
+}

@@ -272,8 +272,10 @@ AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
   SupabaseClient supabase() => client ?? Supabase.instance.client;
   final reader = SupplierStoreBrowserReader(
     openPage: HeadlessSupplierStorePage.open,
-    portalProbe: (supplierId) =>
-        SupplierAvailabilityService(supabase()).storeReadingProbe(supplierId),
+    portalProbe: (supplierId) => SupplierAvailabilityService(
+      supabase(),
+      tenantId: profileService.profile?.tenantId,
+    ).storeReadingProbe(supplierId),
     // El transporte legacy que el dueño declaró para un portal: la misma
     // declaración, leída por la misma puerta, que usa el navegador visible.
     // El formulario de RBX envía por HTTP; sin esto el lector lo dejaba
