@@ -680,6 +680,16 @@ al fallar (`version-<x>.json` y `pubspec.yaml`) se deshace sin
 `git restore --staged`, que el hook niega: `git rm --cached -q <registro>` y
 `git show HEAD:pubspec.yaml > pubspec.yaml && git add pubspec.yaml`.
 
+**Un registro que cita `pubspec.yaml` falla en la preparación (2026-12-12).**
+La 1.0.101 traía una dependencia nueva (`super_clipboard`) y su registro
+citaba `pubspec.yaml` con la huella del commit. `prepare_erp_update.sh` sube
+la versión en ese mismo archivo antes de validar, y se negó con «Change record
+… needs review after its source changed: pubspec.yaml». No hace falta deshacer
+nada: el `pubspec.yaml` ya subido queda en el árbol, se pone su huella en el
+registro y se vuelve a correr la preparación, que conserva la versión (un
+reintento del mismo commit no la sube otra vez). Costó una corrida de unos dos
+minutos.
+
 **El candidato juntado se mide entero antes de decir «lista» (2026-12-10).**
 La suite verde no mira los registros. La 1.0.94 se dio por lista con la suite
 pasada, y al medirla traía cinco fallas que habrían parado

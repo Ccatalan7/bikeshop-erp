@@ -1534,6 +1534,30 @@ anulación debe seguir a la ficha que quedó o a las piezas, como ya hacen
 `restore_purchase_invoice_inventory` y `restore_sales_invoice_inventory`
 desde `20261212200000`.
 
+**R-81 · El stock del proveedor se lee del texto de la pantalla con patrones
+escritos a mano (2026-12-12).** Medido ese día: sólo RBX se usó (63
+revisiones y 16 búsquedas, hasta el 31 de agosto). Una de cada cinco
+revisiones salió «ilegible», 24 salieron «no encontrado» sin saber cuántas
+eran fallas de lectura, y 2 búsquedas encontraron la sesión caída. Derman,
+Droppbike y MKR están habilitados y nunca corrieron, y el chat del asistente
+no lo usa: contesta stock del proveedor «no verificado». Raíz:
+`readSupplierPortal` aplica patrones (`stock_pattern`, `in_stock_pattern`…)
+al texto visible tras una espera fija de 2,6 s, y un rediseño del proveedor
+lo rompe sin aviso; lo que la tienda misma publica no se lee: Droppbike
+entrega por su conexión WooCommerce pública «25 disponibles» y el precio
+exacto, sin clave. Arreglo: leer datos estructurados (la conexión oficial de
+la tienda, el JSON que su página pide tras el ingreso, la ficha schema.org
+que publica para Google), por el servidor cuando la conexión es pública y por
+el navegador del ERP cuando hay clave o Cloudflare (Belda bloquea todo lo que
+no es un navegador); un modelo sólo como último recurso y con la cita
+comprobada contra la página; la identidad del producto antes que el stock;
+salud por proveedor con detección automática del método; y una herramienta
+del asistente que reutiliza lo leído hace pocos minutos. Dónde:
+`lib/shared/services/supplier_portal_reading.dart`,
+`supplier_portal_headless_runner.dart`, `supplier_availability_service.dart`
+y `supabase/functions/_shared/ai_agent/`. No toca plata ni el taller; se
+empieza el 2026-12-12 con la lectura por el servidor.
+
 ### Cerrado
 
 - 2026-12-12 · Confirmar un reporte decía «No pude confirmar este cambio»
