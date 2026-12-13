@@ -191,6 +191,13 @@ void main() {
       };
 
       final service = matcher();
+      // Una vuelta sin medir: la primera llamada paga la compilación y las
+      // cachés en frío, y con siete líneas el «p95» es la más lenta. El
+      // 2026-12-13 eso dio 151 ms en un corredor cargado de GitHub (~7 ms en
+      // local) y frenó una versión sin que nada se hubiera vuelto lento.
+      for (final probe in expected.values) {
+        await service.findCandidates(probe: probe, products: catalog);
+      }
       final elapsed = <int>[];
       var top1 = 0;
       var top3 = 0;

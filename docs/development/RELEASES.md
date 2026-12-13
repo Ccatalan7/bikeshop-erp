@@ -59,6 +59,18 @@ instala `unzip` antes si falta. Esa revisión no publica nada: Windows se
 publica sólo a mano (`publish_release`), así que la versión llegó igual a
 Mac, Android y la web.
 
+**Una prueba de tiempo que mide la primera llamada frena una versión
+(2026-12-13, 1.0.104).** La parte 0 del «ERP Integrity Gate» falló en
+`ocr_product_identity_matcher_test.dart`: su «p95 por línea bajo 150 ms» con
+siete líneas es la más lenta de las siete, y la primera paga la compilación
+y las cachés en frío. En un corredor cargado de GitHub dio 151 ms (en local,
+~7 ms) y los dos publicadores se negaron, sin que nada se hubiera vuelto
+lento. Se siguió el camino de abajo (`gh run rerun <run> --failed`,
+`qualify_erp_update.mjs --prepared-state auto --dispatch-only` al intento 2 y
+los dos publicadores otra vez) y la prueba ahora hace una vuelta sin medir
+antes de medir; el límite sigue igual. Una prueba de tiempo mide en
+caliente: el límite cuida el algoritmo, no el arranque de la máquina.
+
 **Una parte de la revisión cortada por tiempo frena Mac y Android aunque
 ninguna prueba falle (2026-12-05, 1.0.76).** La parte 0 del «ERP Integrity
 Gate» al que se ató la versión pasó de su límite de 45 minutos (las otras
