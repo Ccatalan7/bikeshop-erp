@@ -472,6 +472,116 @@ select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
   '22023', null, 'only the three known sessions are accepted');
 reset role;
 
+-- Lo medido de cada proveedor (20261213104700, 20261213112000): «se cotiza»
+-- o «es un mercado» y cómo se lee su sitio con la cuenta del taller.
+insert into public.suppliers(id, tenant_id, name, website, is_active) values
+('a1910000-0000-4000-8000-000000000105', 'a1910000-0000-4000-8000-000000000001',
+ 'Distribuidor Cotiza', 'https://cotiza.example.invalid/', true),
+('a1910000-0000-4000-8000-000000000106', 'a1910000-0000-4000-8000-000000000001',
+ 'Mercado Grande', 'https://mercado.example.invalid/', true);
+insert into public.supplier_store_sources(tenant_id, supplier_id, method, origin,
+  detected_at, catalog_note, catalog_note_at) values
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000105', 'none',
+ 'https://cotiza.example.invalid', clock_timestamp(), 'quote_only',
+ clock_timestamp() - interval '40 days'),
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000106', 'none',
+ 'https://mercado.example.invalid', clock_timestamp(), 'marketplace',
+ clock_timestamp() - interval '40 days');
+select throws_ok($$update public.supplier_store_sources set catalog_note = 'closed'
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'$$, '23514', null,
+  'only the two measured notes exist');
+select throws_ok($$update public.supplier_store_sources set catalog_note_at = null
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'$$, '23514', null,
+  'a note says when it was measured');
+
+insert into public.supplier_portal_probes(tenant_id, supplier_id, search_url_template,
+  store_reading) values
+('a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000105',
+ 'https://cotiza.example.invalid/buscar/{code}',
+ '{"site":"https://mayorista.example.invalid","session":{"local_storage_key":"token"},"account_price_basis":"net"}');
+select is((select store_reading #>> '{session,local_storage_key}'
+  from public.supplier_portal_probes
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'), 'token',
+  'what was measured of a site is kept as data');
+select throws_ok($$update public.supplier_portal_probes
+  set store_reading = '{"account_price_basis":"with_vat"}'
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'$$, '23514', null,
+  'the price basis is net or gross');
+select throws_ok($$update public.supplier_portal_probes
+  set store_reading = '{"session":{"local_storage_key":"bad key"}}'
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'$$, '23514', null,
+  'a storage key is a plain name');
+select throws_ok($$update public.supplier_portal_probes
+  set store_reading = '{"site":"https://mayorista.example.invalid/mi-cuenta","account_price_basis":"net"}'
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'$$, '23514', null,
+  'the site is only the site');
+select throws_ok($$update public.supplier_portal_probes
+  set store_reading = '{"script":"x"}'
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'$$, '23514', null,
+  'nothing else rides with what was measured');
+
+set local session_replication_role = replica;
+insert into public.supplier_credentials (
+  tenant_id, supplier_id, credential_kind, credential_key, origin_url, label,
+  vault_secret_id, updated_at
+) values (
+  'a1910000-0000-4000-8000-000000000001', 'a1910000-0000-4000-8000-000000000105',
+  'portal_password', 'default', 'https://mayorista.example.invalid', 'Mayorista',
+  'a1910000-0000-4000-8000-0000000000c2', clock_timestamp() - interval '1 day'
+);
+set local session_replication_role = origin;
+set local role authenticated;
+
+create temp table noted_answer as
+select item
+from jsonb_array_elements(public.assistant_supplier_stock_v1(
+  'neumatico 29', array['Distribuidor Cotiza', 'Mercado Grande', 'Tienda Pública'], 8)
+  -> 'items') item;
+select is((select item ->> 'catalogNote' from noted_answer
+    where item ->> 'supplierName' = 'Distribuidor Cotiza'), 'quote_only',
+  'the stock answer carries the measured note');
+select ok((select (item ->> 'catalogNoteAt')::timestamptz < clock_timestamp() - interval '30 days'
+    from noted_answer where item ->> 'supplierName' = 'Distribuidor Cotiza'),
+  'with when it was measured');
+select ok((select item ->> 'hasAccount' = 'true' and not item ? 'accountSite'
+    from noted_answer where item ->> 'supplierName' = 'Distribuidor Cotiza'),
+  'the site of the taller account stays in its boundary: the app looks it up');
+select ok((select item -> 'catalogNote' = 'null'::jsonb
+    from noted_answer where item ->> 'supplierName' = 'Tienda Pública'),
+  'a supplier without a note has none');
+
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000105', 'neumatico 29', 'erp_browser', 'no_matches',
+  '[]'::jsonb, 'https://mayorista.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f8', 'signed_in');
+select ok((select catalog_note = 'quote_only'
+    and catalog_note_at > clock_timestamp() - interval '1 minute'
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'),
+  'an answer without prices confirms «quotes only» and renews it');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000105', 'neumatico 29', 'erp_browser', 'ok',
+  '[{"name":"Neumatico 29x2.25","price":24990}]'::jsonb,
+  'https://mayorista.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000f9', 'signed_in');
+select ok((select catalog_note is null and catalog_note_at is null
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000105'),
+  'published prices end «quotes only»');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000106', 'camara 29', 'woocommerce_store_api', 'ok',
+  '[{"name":"Camara 29","price":1990}]'::jsonb, 'https://mercado.example.invalid', null);
+select ok((select catalog_note = 'marketplace'
+    and catalog_note_at > clock_timestamp() - interval '1 minute'
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000106'),
+  'a marketplace stays one even when it can be read');
+select ok((select catalog_note is null and catalog_note_at is null
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'a reading never invents a note');
+reset role;
+
 -- El otro taller no ve las lecturas del primero.
 select set_config('request.jwt.claims', jsonb_build_object('sub',
   'a1910000-0000-4000-8000-000000000013', 'role', 'authenticated')::text, true);

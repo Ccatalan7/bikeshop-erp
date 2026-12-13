@@ -257,10 +257,17 @@ class SupplierStoreBrowserReader {
       } else {
         reading = await _readStore(page, target, probe, query, account);
       }
-      // Con cuenta del taller, el precio viaja con de quién es.
-      return target.hasAccount
-          ? reading.withAccountSession(account.session)
-          : reading;
+      // Con cuenta del taller, el precio viaja con de quién es. Y si se leyó
+      // con la sesión, con la base medida para ese portal (neto o con IVA)
+      // donde la página no la dice.
+      if (!target.hasAccount) return reading;
+      final withSession = reading.withAccountSession(account.session);
+      final note = probe?.storeReading?.accountPriceNote;
+      return note != null &&
+              account.session == SupplierAccountSession.signedIn &&
+              _probeSiteIs(probe!, target.origin)
+          ? withSession.withDefaultPriceNote(note)
+          : withSession;
     } on TimeoutException {
       return const SupplierStoreBrowserReading.failed(
         SupplierStoreBrowserStatus.unreachable,
@@ -767,7 +774,9 @@ class SupplierStoreBrowserReader {
       // sesión la tienda muestra el precio público. Una vez, con la clave
       // guardada y en el ingreso del mismo sitio.
       if (target.hasAccount) {
-        account.see(detected['session']);
+        account.see(
+          await _declaredSession(page, target, probe) ?? detected['session'],
+        );
         if (account.session != SupplierAccountSession.signedIn &&
             !recoveryTried &&
             target.signInMayBeTried) {
@@ -790,13 +799,24 @@ class SupplierStoreBrowserReader {
         final outcome = answer?['outcome'];
         _trace('  conexión $kind: $outcome');
         if (outcome == 'read') {
+          // Lo que la tienda encontró con la frase tal cual: esa búsqueda la
+          // hizo ella, y la identidad la juzga el asistente.
           var offers = _offers(answer?['offers']);
-          final relaxed =
-              offers.isEmpty ? supplierStoreRelaxedQuery(query) : null;
-          if (relaxed != null) {
-            final second = await _readApi(page, kind, relaxed);
-            if (second?['outcome'] == 'read') {
-              offers = _offers(second?['offers']);
+          if (offers.isEmpty) {
+            // Otras formas de pedirlo. Lo que vuelve de ellas se filtra por la
+            // frase pedida: una búsqueda más ancha trae de todo.
+            for (final variant in supplierStoreQueryVariants(query)) {
+              final more = await _readApi(page, kind, variant);
+              _trace('  conexión $kind con «$variant»: ${more?['outcome']}');
+              if (more?['outcome'] != 'read') continue;
+              final ranked = rankSupplierStoreOffers(
+                _offers(more?['offers']),
+                query,
+              );
+              if (ranked.isNotEmpty) {
+                offers = ranked;
+                break;
+              }
             }
           }
           await _keepAliveAfterLogin(
@@ -825,24 +845,25 @@ class SupplierStoreBrowserReader {
           }
           needsLogin = true;
         } else {
-          await page.load(searchUrl);
+          var pageUrl = searchUrl;
+          var read = await _lookAtResults(page, pageUrl);
+          // Un buscador que no entiende las tildes contesta una página sin
+          // nada que leer (o un error): se pregunta una vez como la escribe
+          // quien teclea sin ellas.
+          final plain = supplierStorePlainQuery(query);
+          if (plain != null && _saidNothing(read)) {
+            final plainUrl = _searchUrl(target, probe, detected, plain);
+            if (plainUrl != null && plainUrl != pageUrl) {
+              _trace('  página ${_tracePlace(pageUrl)} sin nada que leer: '
+                  'sin tildes');
+              pageUrl = plainUrl;
+              read = await _lookAtResults(page, pageUrl);
+            }
+          }
           if ((page.lastHttpStatus ?? 200) >= 500) {
             return const SupplierStoreBrowserReading.failed(
               SupplierStoreBrowserStatus.unreachable,
             );
-          }
-          Map<String, dynamic>? read;
-          // Una tienda que se dibuja con JavaScript tarda en mostrar sus
-          // resultados: se mira hasta cuatro veces.
-          for (var look = 0; look < 4; look += 1) {
-            await page.settle(_pageSettle);
-            read = await _readerCall(page, 'readPage()');
-            if (read == null) continue;
-            if (_offers(read['offers']).isNotEmpty ||
-                read['noResults'] == true ||
-                read['hasLoginForm'] == true) {
-              break;
-            }
           }
           if (read == null) {
             return const SupplierStoreBrowserReading.failed(
@@ -850,10 +871,14 @@ class SupplierStoreBrowserReader {
             );
           }
           // La sesión que vale es la de la página de donde salen los precios.
-          if (target.hasAccount) account.see(read['session']);
+          if (target.hasAccount) {
+            account.see(
+              await _declaredSession(page, target, probe) ?? read['session'],
+            );
+          }
           final offers = _offers(read['offers']);
           final method = read['method'];
-          _trace('  página ${_tracePlace(searchUrl)}: $method · '
+          _trace('  página ${_tracePlace(pageUrl)}: $method · '
               '${offers.length} ofertas · sesión ${read['session']} · '
               'sin resultados ${read['noResults'] == true} · '
               'pide ingreso ${read['hasLoginForm'] == true}');
@@ -898,6 +923,73 @@ class SupplierStoreBrowserReader {
       SupplierStoreBrowserStatus.loginRequired,
     );
   }
+
+  /// Carga una página de resultados y la mira hasta cuatro veces: una tienda
+  /// que se dibuja con JavaScript tarda en mostrarlos. Null si no contestó
+  /// (un error del servidor) o no se pudo mirar.
+  Future<Map<String, dynamic>?> _lookAtResults(
+    SupplierStorePage page,
+    String url,
+  ) async {
+    await page.load(url);
+    if ((page.lastHttpStatus ?? 200) >= 500) return null;
+    Map<String, dynamic>? read;
+    for (var look = 0; look < 4; look += 1) {
+      await page.settle(_pageSettle);
+      read = await _readerCall(page, 'readPage()');
+      if (read == null) continue;
+      if (_offers(read['offers']).isNotEmpty ||
+          read['noResults'] == true ||
+          read['hasLoginForm'] == true) {
+        break;
+      }
+    }
+    return read;
+  }
+
+  /// Una página de resultados que no dijo nada: ni ofertas, ni «no hay», ni
+  /// un muro de ingreso.
+  bool _saidNothing(Map<String, dynamic>? read) =>
+      read == null ||
+      (_offers(read['offers']).isEmpty &&
+          read['noResults'] != true &&
+          read['hasLoginForm'] != true);
+
+  /// Lo que dice de su sesión un sitio que la guarda en el almacenamiento
+  /// local de la página (lo medido en su sonda, `store_reading.session`). Se
+  /// pregunta sólo si la clave existe: su valor no sale de la página. Null
+  /// cuando no hay nada medido para este sitio o la página no contesta.
+  Future<String?> _declaredSession(
+    SupplierStorePage page,
+    SupplierStoreBrowserTarget target,
+    SupplierPortalProbe? probe,
+  ) async {
+    final key = probe?.storeReading?.sessionLocalStorageKey;
+    if (key == null || !_probeSiteIs(probe!, target.origin)) return null;
+    final Object? answer;
+    try {
+      answer = await page.evaluate(
+        '(function(){try{return window.localStorage.getItem('
+        '${jsonEncode(key)})?"signed_in":"signed_out";}'
+        'catch(e){return null;}})()',
+      );
+    } catch (_) {
+      return null;
+    }
+    return answer == SupplierAccountSession.signedIn ||
+            answer == SupplierAccountSession.signedOut
+        ? answer as String
+        : null;
+  }
+
+  /// Lo medido vale para el sitio donde se midió: el que dice la medición o,
+  /// si no lo dice, el del buscador de la sonda. Otro sitio del mismo
+  /// proveedor puede guardar la sesión de otra forma y mostrar otros precios.
+  bool _probeSiteIs(SupplierPortalProbe probe, String origin) => _sameSite(
+        probe.storeReading?.site ??
+            probe.searchUrlTemplate.replaceAll('{code}', 'x'),
+        origin,
+      );
 
   /// Una dirección que dio la página, sólo si es del mismo sitio y HTTPS.
   String? _sameSiteHttps(Object? url, String origin) {
@@ -1085,6 +1177,14 @@ class HeadlessSupplierStorePage implements SupplierStorePage {
   HeadlessSupplierStorePage._(this._webView);
 
   static const Duration _loadTimeout = Duration(seconds: 25);
+
+  /// Cuánto se espera la carga completa antes de mirar si el documento ya
+  /// sirve. Un sitio que nunca termina de cargar (un recurso de terceros que
+  /// no contesta, un sitio Wix que espera dibujarse) igual puede tener su
+  /// documento listo: medido el 2026-12-13, una tienda Wix contestaba en
+  /// 0,2 s y su carga completa no terminaba nunca, y la lectura salía «no
+  /// contestó» a los 25 s.
+  static const Duration _loadSoftTimeout = Duration(seconds: 10);
   static const Duration _callTimeout = Duration(seconds: 14);
 
   final HeadlessInAppWebView _webView;
@@ -1177,7 +1277,36 @@ class HeadlessSupplierStorePage implements SupplierStorePage {
     _loaded = pending;
     _httpStatus = null;
     await _controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
-    await pending.future.timeout(_loadTimeout);
+    try {
+      await pending.future.timeout(_loadSoftTimeout);
+      return;
+    } on TimeoutException {
+      if (await _documentReady(url)) return;
+    }
+    try {
+      await pending.future.timeout(_loadTimeout - _loadSoftTimeout);
+    } on TimeoutException {
+      if (await _documentReady(url)) return;
+      rethrow;
+    }
+  }
+
+  /// El documento pedido ya está armado (aunque falte algún recurso): el
+  /// sitio pedido, y su HTML leído hasta el final.
+  Future<bool> _documentReady(String requested) async {
+    try {
+      final state = await _controller
+          .evaluateJavascript(source: 'document.readyState')
+          .timeout(const Duration(seconds: 3));
+      final current = Uri.tryParse((await currentUrl()) ?? '');
+      final wanted = Uri.tryParse(requested);
+      return (state == 'interactive' || state == 'complete') &&
+          current != null &&
+          wanted != null &&
+          current.host == wanted.host;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

@@ -402,7 +402,18 @@ Deno.test("three failures in a row rest a few hours, still saying it did not ans
 });
 
 Deno.test("a supplier without a website is said, not fetched", async () => {
+  // Sin sitio en la ficha se dice eso, no que su tienda no tenga una conexión
+  // legible (2026-12-13: Vittal, que trae Kenda, no tiene tienda en línea).
   const { executor, reads } = setup([storeItem({ website: null })]);
+  const output = JSON.parse(
+    (await run(executor, { query: "cadena 11v", suppliers: null })).outputText,
+  );
+  assertEquals(reads.length, 0);
+  assertEquals(output.items[0].status, "no_website");
+});
+
+Deno.test("a website that cannot be opened is still «no connection»", async () => {
+  const { executor, reads } = setup([storeItem({ website: "ftp://catalogo" })]);
   const output = JSON.parse(
     (await run(executor, { query: "cadena 11v", suppliers: null })).outputText,
   );
@@ -1032,4 +1043,116 @@ Deno.test("a session the app invents is not repeated to the model", async () => 
     })).outputText,
   );
   assertEquals(output.items[0].account, "unknown");
+});
+
+// Lo medido de un proveedor que no vende en línea, o que es un mercado
+// (2026-12-13). Antes el asistente decía de ellos «no contestó» o «no se pudo
+// leer».
+Deno.test("a supplier measured as quoting only is said so, without opening its site", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, reads } = setup(
+    [storeItem({
+      supplierName: "Distribuidor que cotiza",
+      catalogNote: "quote_only",
+      catalogNoteAt: new Date(time.start - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    })],
+    tenantId,
+    { clock: time.clock },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "neumatico 29", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 0, "the server does not read it");
+  assertEquals(link.requests.length, 0, "nor does the browser");
+  assertEquals(output.items[0].status, "no_public_catalog");
+  assertEquals(output.items[0].catalogNote, "quote_only");
+});
+
+Deno.test("a month later it is read again, and what cannot be read is still said with the note", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, reads } = setup(
+    [storeItem({
+      entityId: portalSupplier,
+      supplierName: "Mercado",
+      catalogNote: "marketplace",
+      catalogNoteAt: new Date(time.start - 40 * 24 * 60 * 60 * 1000).toISOString(),
+    })],
+    tenantId,
+    {
+      clock: time.clock,
+      serverReading: { method: "none", status: "no_public_catalog", offers: [] },
+      browserReadings: () => [browserReading({
+        status: "unreadable",
+        browserMethod: null,
+        offers: [],
+      })],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(reads.length, 1, "an old note does not stop a new reading");
+  assertEquals(output.items[0].status, "unreadable");
+  assertEquals(output.items[0].catalogNote, "marketplace");
+});
+
+Deno.test("a supplier that starts selling online is read and the note is not repeated", async () => {
+  const { executor, reads } = setup([storeItem({
+    catalogNote: "quote_only",
+    catalogNoteAt: "2026-10-01T00:00:00Z",
+  })]);
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null })).outputText,
+  );
+  assertEquals(reads.length, 1);
+  assertEquals(output.items[0].status, "ok");
+  assertEquals(output.items[0].catalogNote, undefined);
+});
+
+Deno.test("a quoting supplier that answers «nothing» is still said to quote", async () => {
+  const { executor } = setup(
+    [storeItem({
+      catalogNote: "quote_only",
+      catalogNoteAt: "2026-10-01T00:00:00Z",
+    })],
+    tenantId,
+    {
+      serverReading: { method: "woocommerce_store_api", status: "no_matches", offers: [] },
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "neumatico 29", suppliers: null })).outputText,
+  );
+  assertEquals(output.items[0].status, "no_matches");
+  assertEquals(output.items[0].catalogNote, "quote_only");
+});
+
+Deno.test("a marketplace stays a marketplace even when it can be read", async () => {
+  const { executor } = setup([storeItem({
+    catalogNote: "marketplace",
+    catalogNoteAt: "2026-10-01T00:00:00Z",
+  })]);
+  const output = JSON.parse(
+    (await run(executor, { query: "motor sellado 118", suppliers: null })).outputText,
+  );
+  assertEquals(output.items[0].status, "ok");
+  assertEquals(output.items[0].catalogNote, "marketplace");
+});
+
+Deno.test("the model is told what a measured note means", () => {
+  const tool = createDefaultAgentToolRegistry()
+    .advertisedFor(authority)
+    .find((entry) => entry.name === "check_supplier_stock");
+  const description = JSON.stringify(tool ?? null);
+  assertEquals(description.includes("`quote_only`"), true);
+  assertEquals(description.includes("`marketplace`"), true);
+  assertEquals(description.includes("`no_website`"), true);
 });

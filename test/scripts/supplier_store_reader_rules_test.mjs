@@ -151,7 +151,21 @@ test('WooCommerce: el precio viene en unidades menores y el stock bajo es cantid
   assert.equal(offers[0].inStock, true);
   assert.equal(offers[0].quantity, 3);
   assert.equal(offers[0].url, `${BASE}producto/camara-29`);
+  assert.equal(offers[0].priceNote, null);
   assert.equal(rules.wooOffers({ message: 'no es una lista' }), null);
+});
+
+test('WooCommerce: la base del precio sale de como lo escribe la tienda', () => {
+  // Un mayorista escribe "(+ IVA)" junto al precio (medido el 2026-12-13).
+  const offers = plain(rules.wooOffers([{
+    name: 'Camara 700x28c butyl valvula francesa 60mm',
+    sku: 'IM09125',
+    prices: { price: '2491', currency_minor_unit: 0, currency_code: 'CLP' },
+    price_html: '<span class="woocommerce-Price-amount amount">&#36;&nbsp;2.491</span> <small class="woocommerce-price-suffix">(+ IVA)</small>',
+    is_in_stock: true,
+  }]));
+  assert.equal(offers[0].price, 2491);
+  assert.equal(offers[0].priceNote, '+ IVA');
 });
 
 test('PrestaShop: el boton de comprar vacio no es «sin stock»', () => {

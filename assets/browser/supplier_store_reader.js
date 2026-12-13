@@ -27,7 +27,7 @@
   // Los textos con tilde van con escapes: este archivo viaja como asset y se
   // inyecta como texto.
 
-  const VERSION = '1.1.1';
+  const VERSION = '1.1.2';
   const MAX_OFFERS = 30;
   const FETCH_TIMEOUT_MS = 9000;
   const HIDDEN_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
@@ -493,6 +493,9 @@
         inStock: typeof product.is_in_stock === 'boolean' ? product.is_in_stock : stock.inStock,
         quantity: typeof low === 'number' ? low : stock.quantity,
         url: product.permalink,
+        // El precio como lo escribe la tienda: un mayorista pone "(+ IVA)" al
+        // lado (medido el 2026-12-13). Sin eso, el precio viaja sin su base.
+        priceNote: priceNoteIn(String(product.price_html || '').replace(/<[^>]*>/g, ' ')),
       });
       if (item) offers.push(item);
       if (offers.length >= MAX_OFFERS) break;

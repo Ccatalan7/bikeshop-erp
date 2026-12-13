@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "assistant-suppliers-measured",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "Asistente: más proveedores con precios de tu cuenta",
+  "summary": "El Asistente IA entra solo a Andes Industrial con la cuenta del taller y dice si cada precio es neto o más IVA. Encuentra «cámara 29» aunque el proveedor la escriba de otra forma, y de los que sólo cotizan lo dice en vez de «no contestó».",
+  "items": [
+    "Entra solo a Andes Industrial con la clave guardada y trae sus precios netos; en Derman y Droppbike dice si el precio es neto o más IVA.",
+    "Si «cámara 29» no trae nada, la busca como «cámara aro 29» o sin tildes, y no muestra lo que no es lo pedido.",
+    "De TeknoBike, RaceLub y Betta Bikes dice que se cotizan, de AliExpress que es un mercado y de un proveedor sin sitio en su ficha, que no hay dónde revisarlo."
+  ],
+  "evidence": [
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "0edc811a68dfab8ebcb1fef6c67f2cd2d644c2b21b8a4fb9cf66379df88f35e3"
+    },
+    {
+      "path": "lib/shared/services/supplier_availability_service.dart",
+      "sha256": "24d6eda28316bd3bd292440278990dfc7ae445e01342526fe2f57ea5fe12dee6"
+    },
+    {
+      "path": "lib/shared/services/supplier_portal_reading.dart",
+      "sha256": "21505f0c374c6b824ce00cab2284f7850114e09b64aea4453c83584f55157e3b"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "2ef9be688498babf80dbb20128383128b8d84a1721ee51646cc09138b1bc5ad3"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "beca6c233d98d8e7469a56200f7557ddb08757258a002e7533987f0748888aab"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "1f51cdea9db2900eb89fb887ec2d7746f99c4592c2ad5861fcc3778d9973fcde"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "66f3d1ea6b6bcb5d88c69a9fae47a8b4cb3f00ff7a9141e5b666a1d09db38308"
+    }
+  ]
+}

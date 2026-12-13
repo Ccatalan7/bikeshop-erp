@@ -993,6 +993,10 @@ const SUPPLIER_STOCK_TOOL_NAME = "check_supplier_stock";
 /// Un portal con clave o una tienda sin conexión pública no cambian de un día
 /// para otro: se vuelven a probar a la semana, no en cada pregunta.
 const SUPPLIER_STORE_DETECTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Lo medido de un proveedor que no vende en línea vale un mes sin volver a
+// abrir su sitio. Después se vuelve a leer: lo que no la contradice la
+// renueva otro mes, y la respuesta lleva la nota igual (`withCatalogNote`).
+const SUPPLIER_CATALOG_NOTE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SUPPLIER_STORE_FAILURES_BEFORE_REST = 3;
 const SUPPLIER_STORE_FAILURE_REST_MS = 6 * 60 * 60 * 1000;
 const SUPPLIER_STORE_READ_TIMEOUT_MS = 12_000;
@@ -1105,12 +1109,12 @@ async function executeSupplierStock(
   // proveedores con cuenta: el precio que importa es el de la cuenta.
   const accountBrowser = browser !== undefined &&
     bridge?.supports(SUPPLIER_ACCOUNT_SESSION_CAPABILITY) === true;
-  const plans = targets
+  const storeTargets = targets
     .filter((target) => target.source === "store")
-    .slice(0, 5)
-    .map((target) =>
-      planStoreRead(target, now, browser !== undefined, withoutBrowser, accountBrowser)
-    );
+    .slice(0, 5);
+  const plans = storeTargets.map((target) =>
+    planStoreRead(target, now, browser !== undefined, withoutBrowser, accountBrowser)
+  );
   // Lo que ya se sabe que es del navegador sale al tiro, mientras el servidor
   // lee las demás tiendas.
   browser?.request(plans.filter((plan) => plan.kind === "browser"));
@@ -1138,22 +1142,25 @@ async function executeSupplierStock(
   const browserReadings = browser ? await browser.collect() : new Map<string, JsonObject>();
 
   const stores = plans.map((plan, index) => {
-    if (plan.kind === "final") return plan.item;
-    const supplierId = plan.target.entityId as string;
-    const wentToBrowser = plan.kind === "browser" || escalated.has(index);
-    if (wentToBrowser && browser?.asked(supplierId)) {
-      const reading = browserReadings.get(supplierId);
-      return reading ? visibleBrowserReading(plan.target, reading, now) : visibleStoreReading(
-        plan.target.supplierName,
-        { method: "erp_browser", status: "reading", offers: [] },
-        null,
-        false,
-      );
-    }
-    const read = serverItems[index];
-    if (read) return read.item;
-    // Era del navegador y no alcanzó el tiempo para pedírselo.
-    return browserOnlyReading(plan.target, "no_time_left");
+    const item = ((): JsonObject => {
+      if (plan.kind === "final") return plan.item;
+      const supplierId = plan.target.entityId as string;
+      const wentToBrowser = plan.kind === "browser" || escalated.has(index);
+      if (wentToBrowser && browser?.asked(supplierId)) {
+        const reading = browserReadings.get(supplierId);
+        return reading ? visibleBrowserReading(plan.target, reading, now) : visibleStoreReading(
+          plan.target.supplierName,
+          { method: "erp_browser", status: "reading", offers: [] },
+          null,
+          false,
+        );
+      }
+      const read = serverItems[index];
+      if (read) return read.item;
+      // Era del navegador y no alcanzó el tiempo para pedírselo.
+      return browserOnlyReading(plan.target, "no_time_left");
+    })();
+    return withCatalogNote(item, storeTargets[index]);
   });
   const items = [...feeds, ...stores];
   const asOf = new Date(now).toISOString();
@@ -1284,6 +1291,41 @@ function visibleStoreReading(
     reused,
     offers: visibleStoreOffers(reading.offers),
   };
+}
+
+/// Lo medido de un proveedor que no vende en línea (`quote_only`) o que es un
+/// mercado de muchos vendedores (`marketplace`), o null.
+function catalogNoteOf(target: JsonObject): "quote_only" | "marketplace" | null {
+  return target.catalogNote === "quote_only" || target.catalogNote === "marketplace"
+    ? target.catalogNote
+    : null;
+}
+
+/// Si la nota está al día, el sitio no se vuelve a abrir: la respuesta es la
+/// nota misma.
+function catalogNoteIsFresh(target: JsonObject, now: number): boolean {
+  const at = typeof target.catalogNoteAt === "string" ? Date.parse(target.catalogNoteAt) : NaN;
+  return catalogNoteOf(target) !== null && Number.isFinite(at) &&
+    now - at < SUPPLIER_CATALOG_NOTE_TTL_MS;
+}
+
+/// Lo que se lea de un proveedor con nota viaja con la nota: «no vende en
+/// línea» y no «no contestó» ni «no lo tiene». Sólo precios publicados
+/// contradicen «se cotiza» (y con esa lectura la base borra la nota); un
+/// mercado sigue siendo un mercado aunque se deje leer.
+function withCatalogNote(item: JsonObject, target: JsonObject | undefined): JsonObject {
+  const note = target ? catalogNoteOf(target) : null;
+  if (note === null) return item;
+  if (note === "quote_only" && item.status === "ok" && hasPublishedPrice(item)) return item;
+  return { ...item, catalogNote: note };
+}
+
+function hasPublishedPrice(item: JsonObject): boolean {
+  return Array.isArray(item.offers) &&
+    item.offers.some((offer) =>
+      offer !== null && typeof offer === "object" && !Array.isArray(offer) &&
+      typeof (offer as JsonObject).price === "number"
+    );
 }
 
 /// Lo que anotó el navegador del ERP para este pedido.
@@ -1436,6 +1478,19 @@ function planStoreRead(
   withoutBrowser: "not_on_this_device" | "no_time_left",
   accountBrowser = false,
 ): StorePlan {
+  // Un proveedor que no vende en línea, o un mercado, medido hace menos de un
+  // mes: no hay qué abrir.
+  if (catalogNoteIsFresh(target, now)) {
+    return {
+      kind: "final",
+      item: visibleStoreReading(
+        target.supplierName,
+        { method: "none", status: "no_public_catalog", offers: [] },
+        target.catalogNoteAt as string,
+        true,
+      ),
+    };
+  }
   // Con cuenta del taller y una app que inicia su sesión, se lee por el
   // navegador aunque la tienda tenga una conexión pública: el servidor sólo
   // ve el precio público.
@@ -1472,11 +1527,14 @@ function planStoreRead(
   }
   const origin = canonicalStoreOrigin(target.website);
   if (!origin) {
+    // Sin sitio en la ficha no hay nada que abrir: es eso lo que se dice, no
+    // que su tienda no tenga una conexión legible.
+    const hasWebsite = typeof target.website === "string" && target.website.trim() !== "";
     return {
       kind: "final",
       item: visibleStoreReading(
         target.supplierName,
-        { method: "none", status: "no_public_catalog", offers: [] },
+        { method: "none", status: hasWebsite ? "no_public_catalog" : "no_website", offers: [] },
         null,
         false,
       ),

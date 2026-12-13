@@ -8,6 +8,13 @@ SupplierStoreBrowserOffer _offer(String name, {String? brand, double? price}) =>
     SupplierStoreBrowserOffer(name: name, brand: brand, price: price);
 
 void main() {
+  test('la frase sin tildes ni eñes, como la teclea quien no las pone', () {
+    expect(supplierStorePlainQuery('Cámara 29'), 'Camara 29');
+    expect(supplierStorePlainQuery('PIÑÓN 8v'), 'PINON 8v');
+    expect(supplierStorePlainQuery('pastílla de freno '), 'pastilla de freno');
+    expect(supplierStorePlainQuery('camara 29'), isNull);
+  });
+
   group('las palabras de la búsqueda', () {
     test('son las mismas que usa la base', () {
       expect(
@@ -147,6 +154,52 @@ void main() {
           termLimit: 15,
         ),
         hasLength(3),
+      );
+    });
+  });
+
+  group('otras formas de pedirle lo mismo a una tienda', () {
+    test('primero como lo escriben los catálogos chilenos, después sin medidas',
+        () {
+      // «camara 29» no trae nada en un WooCommerce mayorista; «camara aro 29»
+      // trae sus ocho cámaras 29 (medido el 2026-12-13).
+      expect(
+        supplierStoreQueryVariants('camara 29'),
+        <String>['camara aro 29', 'camara'],
+      );
+      expect(
+        supplierStoreQueryVariants('Neumático 27.5 x 2.25'),
+        <String>['Neumático aro 27.5 x 2.25', 'Neumático x'],
+      );
+    });
+
+    test('si ya dice «aro», o no hay medida de aro, no se inventa', () {
+      expect(
+          supplierStoreQueryVariants('camara aro 29'), <String>['camara aro']);
+      expect(supplierStoreQueryVariants('cadena 11v'), <String>['cadena']);
+      expect(supplierStoreQueryVariants('cadena'), isEmpty);
+    });
+  });
+
+  group('la base medida del precio con la cuenta', () {
+    test('llena sólo lo que la página no dijo, y sólo donde hay precio', () {
+      final reading = SupplierStoreBrowserReading.read(
+        method: 'page_cards',
+        offers: <SupplierStoreBrowserOffer>[
+          SupplierStoreBrowserOffer.fromReader(
+              <String, Object?>{'name': 'Cámara 29', 'price': 2390})!,
+          SupplierStoreBrowserOffer.fromReader(<String, Object?>{
+            'name': 'Cámara 29 TPU',
+            'price': 6828,
+            'priceNote': '+ IVA',
+          })!,
+          SupplierStoreBrowserOffer.fromReader(
+              <String, Object?>{'name': 'Cámara 29 sin precio'})!,
+        ],
+      ).withDefaultPriceNote('neto');
+      expect(
+        reading.offers.map((offer) => offer.priceNote),
+        <String?>['neto', '+ IVA', null],
       );
     });
   });

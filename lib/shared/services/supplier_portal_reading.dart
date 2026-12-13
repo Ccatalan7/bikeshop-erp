@@ -29,6 +29,66 @@ class SupplierPortalObservation {
   final bool hasPasswordField;
 }
 
+/// Lo medido de cómo se lee un sitio con la cuenta del taller
+/// (`supplier_portal_probes.store_reading`, 2026-12-13). Es dato del
+/// proveedor, no código: el lector no pregunta de quién es.
+class SupplierStoreReadingFacts {
+  const SupplierStoreReadingFacts({
+    this.site,
+    this.sessionLocalStorageKey,
+    this.accountPriceBasis,
+  });
+
+  /// El sitio donde se midió (`https://host`). Sin él, el del buscador de la
+  /// sonda. Un proveedor puede tener dos: Derman vende al detalle en
+  /// derman.cl (su sonda) y al taller en dermanalmayor.cl (su cuenta).
+  final String? site;
+
+  /// Una clave del almacenamiento local de la página que existe sólo con la
+  /// sesión iniciada. Andes Industrial guarda ahí su sesión y no muestra
+  /// ningún enlace para salir en la portada. Sólo se pregunta si existe.
+  final String? sessionLocalStorageKey;
+
+  /// Cómo viene el precio con la cuenta: `net` (sin IVA) o `gross` (con
+  /// IVA), comprobado contra lo que se le pagó.
+  final String? accountPriceBasis;
+
+  static SupplierStoreReadingFacts? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final session = raw['session'];
+    final key =
+        session is Map ? session['local_storage_key']?.toString() : null;
+    final basis = raw['account_price_basis']?.toString();
+    final site = raw['site']?.toString();
+    final facts = SupplierStoreReadingFacts(
+      site: site != null && _siteShape.hasMatch(site) ? site : null,
+      sessionLocalStorageKey:
+          key != null && RegExp(r'^[A-Za-z0-9_.:-]{1,80}$').hasMatch(key)
+              ? key
+              : null,
+      accountPriceBasis: basis == 'net' || basis == 'gross' ? basis : null,
+    );
+    return facts.sessionLocalStorageKey == null &&
+            facts.accountPriceBasis == null
+        ? null
+        : facts;
+  }
+
+  /// La misma forma que acepta la base: `https://` y un nombre de sitio, sin
+  /// ruta, puerto ni usuario.
+  static final RegExp _siteShape = RegExp(
+    r'^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$',
+  );
+
+  /// La nota que lleva un precio leído con la cuenta: la misma que escribe una
+  /// página cuando lo dice.
+  String? get accountPriceNote => switch (accountPriceBasis) {
+        'net' => 'neto',
+        'gross' => 'IVA incluido',
+        _ => null,
+      };
+}
+
 /// Cómo consultar e interpretar UN portal. Es la fila de configuración.
 class SupplierPortalProbe {
   const SupplierPortalProbe({
@@ -43,9 +103,13 @@ class SupplierPortalProbe {
     this.pricePattern,
     this.stockPattern,
     this.outOfStockPattern,
+    this.storeReading,
   });
 
   final String searchUrlTemplate;
+
+  /// Lo medido de cómo se lee este sitio con la cuenta, si se midió.
+  final SupplierStoreReadingFacts? storeReading;
   final String? sessionLoginUrl;
   final String? needSearchUrlTemplate;
   final int needSearchTermLimit;
@@ -68,8 +132,20 @@ class SupplierPortalProbe {
   /// La misma sustitución para quien tiene sólo la plantilla (por ejemplo, el
   /// enlace del código de proveedor en Inventario, que no necesita la sonda
   /// completa ni que esté habilitada).
-  static String fillCodeTemplate(String template, String code) =>
-      template.replaceAll('{code}', Uri.encodeQueryComponent(code.trim()));
+  ///
+  /// Donde el código va en la ruta («/products/buscar/{code}») se codifica
+  /// como parte de una ruta: un espacio es `%20`, porque un `+` en la ruta es
+  /// un más. En la consulta, como siempre.
+  static String fillCodeTemplate(String template, String code) {
+    final query = template.indexOf('?');
+    final marker = template.indexOf('{code}');
+    final inPath = marker >= 0 && (query < 0 || marker < query);
+    final value = code.trim();
+    return template.replaceAll(
+      '{code}',
+      inPath ? Uri.encodeComponent(value) : Uri.encodeQueryComponent(value),
+    );
+  }
 
   /// **Una tienda con API no necesita una URL de buscador.** El requisito de
   /// `{query}` describe el camino por navegador: abrir el buscador del portal

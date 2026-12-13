@@ -59,6 +59,12 @@ class _FakePage implements SupplierStorePage {
   /// Lo que pasa después de enviar el ingreso.
   void Function(_FakePage page)? afterLogin;
 
+  /// Lo que la página guarda en su almacenamiento local.
+  final Map<String, String> localStorage = <String, String>{};
+
+  /// Las claves del almacenamiento local por las que se preguntó.
+  final List<String> storageAsks = <String>[];
+
   @override
   int? get lastHttpStatus => httpStatus[_url];
 
@@ -91,6 +97,13 @@ class _FakePage implements SupplierStorePage {
       return report == null ? 'null' : jsonEncode(report);
     }
     if (source.contains("return 'insecure-action'")) return loginCapability;
+    final storage =
+        RegExp(r'localStorage\.getItem\(("[^"]*")\)').firstMatch(source);
+    if (storage != null) {
+      final key = jsonDecode(storage.group(1)!) as String;
+      storageAsks.add(key);
+      return localStorage.containsKey(key) ? 'signed_in' : 'signed_out';
+    }
     return null;
   }
 
@@ -320,6 +333,63 @@ void main() {
       expect(page.apiCalls, hasLength(2));
     });
 
+    test('«camara 29» sin nada se pide como la escriben: «camara aro 29»',
+        () async {
+      // Medido en un portal WooCommerce: la frase tal cual no trae nada y
+      // con «aro» trae las cámaras 29 que tiene.
+      final page = _FakePage(
+        detect: _detected(platforms: <String>['woocommerce_store_api']),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api:camara 29': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+          'woocommerce_store_api:camara aro 29': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[
+              _offer('CAMARA ARO 29X2.10 VALVULA PRESTA', price: 2877),
+            ],
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'camara 29');
+      expect(page.apiCalls, <String>[
+        'woocommerce_store_api:camara 29',
+        'woocommerce_store_api:camara aro 29',
+      ]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.name, 'CAMARA ARO 29X2.10 VALVULA PRESTA');
+    });
+
+    test('lo que trae una búsqueda más ancha y no es lo pedido no se entrega',
+        () async {
+      // «camara» sola trae cámaras de cualquier aro: ninguna es una 29.
+      final page = _FakePage(
+        detect: _detected(platforms: <String>['woocommerce_store_api']),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api:camara 29': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+          'woocommerce_store_api:camara aro 29': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+          'woocommerce_store_api:camara': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[
+              _offer('CAMARA 26X1.95 VALVULA AUTO', price: 2490),
+              _offer('CAMARA 20X1.75 VALVULA AUTO', price: 2290),
+            ],
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'camara 29');
+      expect(page.apiCalls, hasLength(3));
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.offers, isEmpty);
+    });
+
     test('contestó y no tiene nada: es «no tiene», y se sabe quién lo dijo',
         () async {
       final page = _FakePage(
@@ -419,6 +489,54 @@ void main() {
       ).read(_target, 'cadena');
       expect(page.loads, <String>['$_origin/']);
       expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('un buscador que no entiende tildes se pregunta sin ellas', () async {
+      // Medido en Andes Industrial: «cámara 29» trae una página vacía y
+      // «camara 29», las cámaras.
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=c%C3%A1mara+29': <String, Object?>{
+            'method': null,
+            'offers': <Object?>[],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+          '$_origin/buscar?tipo=producto&q=camara+29': <String, Object?>{
+            'method': 'page_cards',
+            'offers': <Object?>[_offer('CÁMARA 29X1.95 AV 48MM', price: 2390)],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cámara 29');
+      expect(page.loads, <String>[
+        '$_origin/',
+        '$_origin/buscar?tipo=producto&q=c%C3%A1mara+29',
+        '$_origin/buscar?tipo=producto&q=camara+29',
+      ]);
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.name, 'CÁMARA 29X1.95 AV 48MM');
+    });
+
+    test('si contestó «no hay» con las tildes, no se vuelve a preguntar',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=c%C3%A1mara+29': <String, Object?>{
+            'method': null,
+            'offers': <Object?>[],
+            'noResults': true,
+            'hasLoginForm': false,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cámara 29');
+      expect(page.loads, hasLength(2));
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
     });
 
     test('la página dijo que no hay resultados: es «no tiene»', () async {
@@ -924,6 +1042,131 @@ void main() {
       expect(asks, isEmpty);
       expect(page.submitted, isEmpty);
       expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+  });
+
+  group('un sitio que guarda la sesión en su almacenamiento local', () {
+    // Como Andes Industrial: la portada no muestra si hay sesión, y con la
+    // cuenta el precio es neto (comprobado contra lo pagado).
+    SupplierPortalProbe storageProbe({String site = _origin}) =>
+        SupplierPortalProbe(
+          searchUrlTemplate: '$site/products/buscar/{code}',
+          sessionLoginUrl: '$site/loginpage/login_page',
+          storeReading: const SupplierStoreReadingFacts(
+            sessionLocalStorageKey: 'token',
+            accountPriceBasis: 'net',
+          ),
+        );
+    const search = '$_origin/products/buscar/cadena%209v';
+    Map<String, Map<String, Object?>> results(Map<String, Object?> offer) =>
+        <String, Map<String, Object?>>{
+          search: <String, Object?>{
+            'method': 'page_cards',
+            'offers': <Object?>[offer],
+            'noResults': false,
+            'hasLoginForm': false,
+          },
+        };
+
+    test('sin la clave guardada en la página, entra; con ella, precios netos',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: results(_offer('Cadena 9v KMC', price: 5990)),
+        loginCapability: 'safe-to-submit',
+      )..afterLogin = (page) => page.localStorage['token'] = 'sesión';
+      final reading = await _reader(
+        page,
+        probe: storageProbe(),
+        withCredential: true,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.loads, <String>[
+        '$_origin/',
+        '$_origin/loginpage/login_page',
+        '$_origin/',
+        search,
+      ]);
+      expect(page.submitted, hasLength(1));
+      expect(page.storageAsks, everyElement('token'));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(reading.offers.single.priceNote, 'neto');
+    });
+
+    test('si la sesión no queda, la clave no entró y el precio no es neto',
+        () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: results(_offer('Cadena 9v KMC', price: 6990)),
+        loginCapability: 'safe-to-submit',
+      );
+      final reading = await _reader(
+        page,
+        probe: storageProbe(),
+        withCredential: true,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.submitted, hasLength(1));
+      expect(reading.accountSession, SupplierAccountSession.signInFailed);
+      expect(reading.offers.single.priceNote, isNull);
+    });
+
+    test('lo que la página dice del precio manda sobre lo medido', () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        pages: results(<String, Object?>{
+          ..._offer('Cadena 9v KMC', price: 5990),
+          'priceNote': '+ IVA',
+        }),
+      )..localStorage['token'] = 'sesión';
+      final reading = await _reader(
+        page,
+        probe: storageProbe(),
+        withCredential: true,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.submitted, isEmpty);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(reading.offers.single.priceNote, '+ IVA');
+    });
+
+    test(
+        'lo medido en el sitio de la cuenta vale ahí, aunque la sonda sea de '
+        'otro sitio', () async {
+      // Derman: su sonda busca en derman.cl (al detalle) y la cuenta está en
+      // dermanalmayor.cl, donde se midió el precio neto.
+      final page = _FakePage(
+        detect: _detected(search: _searchForm, session: 'signed_in'),
+        pages: _chainPage(7990, session: 'signed_in'),
+      );
+      final reading = await _reader(
+        page,
+        probe: const SupplierPortalProbe(
+          searchUrlTemplate: 'https://detalle.otro.cl/buscar?q={code}',
+          storeReading: SupplierStoreReadingFacts(
+            site: _origin,
+            accountPriceBasis: 'net',
+          ),
+        ),
+        withCredential: true,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.loads.last, _chainSearch);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(reading.offers.single.priceNote, 'neto');
+    });
+
+    test('lo medido en otro sitio del proveedor no vale aquí', () async {
+      final page = _FakePage(
+        detect: _detected(search: _searchForm, session: 'signed_in'),
+        pages: _chainPage(7990, session: 'signed_in'),
+      )..localStorage['token'] = 'sesión';
+      final reading = await _reader(
+        page,
+        probe: storageProbe(site: 'https://mayorista.otro.cl'),
+        withCredential: true,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.storageAsks, isEmpty);
+      expect(page.loads.last, _chainSearch);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(reading.offers.single.priceNote, isNull);
     });
   });
 

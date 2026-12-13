@@ -104,18 +104,45 @@ class SupplierAvailabilityService {
   /// frase no recorre categorías. Con la sonda apagada vuelve sólo cómo se
   /// busca en ese sitio (`search_url_template`): es la dirección de su
   /// buscador, no un permiso para leerlo con patrones que nadie comprobó.
+  ///
+  /// Trae además lo medido de cómo se lee el sitio con la cuenta
+  /// (`store_reading`) y su ingreso, también con la sonda apagada: dicen cómo
+  /// entrar y cómo saber si se entró, no autorizan las revisiones por código.
+  /// `store_reading` se pide sólo aquí, para que una base sin esa columna no
+  /// apague las demás lecturas de la sonda.
   Future<SupplierPortalProbe?> storeReadingProbe(String supplierId) async {
     final rows = await _client
         .from('supplier_portal_probes')
-        .select('$_probeColumns,is_enabled')
+        .select('$_probeColumns,is_enabled,store_reading')
         .eq('supplier_id', supplierId)
         .limit(1);
     if (rows.isEmpty) return null;
     final row = Map<String, dynamic>.from(rows.first);
-    if (row['is_enabled'] == true) return _probeFromRow(row);
+    final facts = SupplierStoreReadingFacts.fromJson(row['store_reading']);
+    if (row['is_enabled'] == true) {
+      return _probeFromRow(row, storeReading: facts);
+    }
     final template = row['search_url_template']?.toString().trim();
     if (template == null || !template.contains('{code}')) return null;
-    return SupplierPortalProbe(searchUrlTemplate: template);
+    return SupplierPortalProbe(
+      searchUrlTemplate: template,
+      sessionLoginUrl: _httpsUrl(row['session_login_url']),
+      storeReading: facts,
+    );
+  }
+
+  static String? _httpsUrl(Object? raw) {
+    final value = raw?.toString().trim();
+    final parsed = Uri.tryParse(value ?? '');
+    if (value == null ||
+        value.isEmpty ||
+        parsed == null ||
+        parsed.scheme.toLowerCase() != 'https' ||
+        parsed.host.isEmpty ||
+        parsed.userInfo.isNotEmpty) {
+      return null;
+    }
+    return parsed.toString();
   }
 
   static const String _probeColumns =
@@ -127,6 +154,7 @@ class SupplierAvailabilityService {
   SupplierPortalProbe? _probeFromRow(
     Map<String, dynamic> row, {
     SupplierPortalCatalogTaxonomy? catalogTaxonomy,
+    SupplierStoreReadingFacts? storeReading,
   }) {
     final template = row['search_url_template']?.toString();
     if (template == null || !template.contains('{code}')) return null;
@@ -173,6 +201,7 @@ class SupplierAvailabilityService {
       pricePattern: pattern('price_pattern'),
       stockPattern: pattern('stock_pattern'),
       outOfStockPattern: pattern('out_of_stock_pattern'),
+      storeReading: storeReading,
     );
   }
 
@@ -511,8 +540,7 @@ class SupplierAvailabilityService {
   static bool _isDefinitiveRejection(PostgrestException error) {
     final code = (error.code ?? '').trim().toUpperCase();
     if (code == 'P0001') return true;
-    return code.length == 5 &&
-        (code.startsWith('22') || code.startsWith('23'));
+    return code.length == 5 && (code.startsWith('22') || code.startsWith('23'));
   }
 
   /// Códigos en los que el resultado de la escritura no se puede afirmar.

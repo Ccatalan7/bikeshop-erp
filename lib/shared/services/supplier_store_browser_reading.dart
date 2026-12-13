@@ -123,7 +123,7 @@ class SupplierStoreBrowserOffer {
   /// necesariamente el producto.
   final bool partial;
 
-  SupplierStoreBrowserOffer copyWith({bool? partial}) =>
+  SupplierStoreBrowserOffer copyWith({bool? partial, String? priceNote}) =>
       SupplierStoreBrowserOffer(
         name: name,
         sku: sku,
@@ -133,7 +133,7 @@ class SupplierStoreBrowserOffer {
         quantity: quantity,
         url: url,
         brand: brand,
-        priceNote: priceNote,
+        priceNote: priceNote ?? this.priceNote,
         stockText: stockText,
         partial: partial ?? this.partial,
       );
@@ -250,6 +250,22 @@ class SupplierStoreBrowserReading {
   /// Con qué sesión se leyó, cuando el taller tiene cuenta con ese proveedor;
   /// null cuando no la tiene. Ver [SupplierAccountSession].
   final String? accountSession;
+
+  /// La misma lectura, con la base del precio que se midió para ese portal
+  /// en las ofertas que no la dicen. Lo que la página dice manda.
+  SupplierStoreBrowserReading withDefaultPriceNote(String note) =>
+      SupplierStoreBrowserReading._(
+        status: status,
+        method: method,
+        offers: List<
+            SupplierStoreBrowserOffer>.unmodifiable(<SupplierStoreBrowserOffer>[
+          for (final offer in offers)
+            offer.priceNote == null && offer.price != null
+                ? offer.copyWith(priceNote: note)
+                : offer,
+        ]),
+        accountSession: accountSession,
+      );
 
   /// La misma lectura, diciendo con qué sesión se hizo.
   SupplierStoreBrowserReading withAccountSession(String? session) {
@@ -536,6 +552,65 @@ List<({String term, String rankQuery})> supplierPortalConfiguredNames(
     }
   }
   return names;
+}
+
+/// Las medidas de aro que los catálogos chilenos escriben con la palabra
+/// «aro» delante: «CAMARA ARO 29X2.10», «NEUMATICO ARO 27.5».
+const Set<String> _wheelSizes = <String>{
+  '12', '14', '16', '18', '20', '24', '26', '27.5', '27,5', '28', '29', //
+};
+
+/// Otras formas de pedirle lo mismo a la búsqueda de una tienda, cuando la
+/// frase tal cual no trajo nada, en orden: como la escriben los catálogos
+/// chilenos («cámara aro 29») y sin las palabras con números.
+///
+/// Medido el 2026-12-13 en el portal mayorista de un proveedor (WooCommerce):
+/// «camara 29» no trae nada y «camara aro 29» trae las ocho cámaras 29 que
+/// tiene. Antes se probaba sólo «camara», que trae las primeras veinte cámaras
+/// de cualquier aro, y esas viajaban como respuesta. Lo que vuelve de una de
+/// estas búsquedas se filtra con [rankSupplierStoreOffers] contra la frase
+/// pedida.
+List<String> supplierStoreQueryVariants(String query) {
+  final words = query
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty)
+      .toList(growable: false);
+  final normalized = words.map(supplierStockNormalized).toList(growable: false);
+  final variants = <String>[];
+  if (!normalized.contains('aro')) {
+    final index = normalized.indexWhere(_wheelSizes.contains);
+    if (index > 0) {
+      variants.add(<String>[
+        ...words.sublist(0, index),
+        'aro',
+        ...words.sublist(index),
+      ].join(' '));
+    }
+  }
+  final relaxed = supplierStoreRelaxedQuery(query);
+  if (relaxed != null && !variants.contains(relaxed)) variants.add(relaxed);
+  return variants;
+}
+
+/// La misma frase sin tildes ni eñes, como la escribe quien teclea sin
+/// ellas, o null si no tenía ninguna. Medido el 2026-12-13: el buscador de
+/// Andes Industrial (por ruta) contesta una página vacía a «cámara 29» y trae
+/// ocho cámaras a «camara 29», aunque sus nombres digan «CÁMARA».
+String? supplierStorePlainQuery(String query) {
+  final buffer = StringBuffer();
+  for (final rune in query.trim().runes) {
+    final char = String.fromCharCode(rune);
+    final lower = char.toLowerCase();
+    final plain = _accents[lower];
+    if (plain == null) {
+      buffer.write(char);
+    } else {
+      buffer.write(char == lower ? plain : plain.toUpperCase());
+    }
+  }
+  final plain = buffer.toString();
+  return plain == query.trim() ? null : plain;
 }
 
 /// La búsqueda de una tienda suele no calzar «68/118mm» con «118»: si la

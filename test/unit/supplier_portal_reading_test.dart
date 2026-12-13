@@ -4,8 +4,7 @@ import 'package:vinabike_erp/shared/services/supplier_portal_reading.dart';
 /// Las sondas reales, tal como quedaron configuradas tras reconocer los dos
 /// portales el 2026-08-23. Las pruebas usan páginas reales abreviadas.
 const rbx = SupplierPortalProbe(
-  searchUrlTemplate:
-      'http://www.rburgos.cl/sitio/aplicaciones/cat_cod_cf.asp'
+  searchUrlTemplate: 'http://www.rburgos.cl/sitio/aplicaciones/cat_cod_cf.asp'
       '?url=cat_cod_cf.asp&url1=cat_cod_sf.asp'
       '&Clasificacion2={code}&folio=0&paginaabsoluta=1',
   loggedOutPattern: 'INGRESA CON TUS DATOS|RUT CLIENTE|valida_ingreso',
@@ -42,6 +41,77 @@ void main() {
       mkr.urlForCode('P 2341&x'),
       'https://mkr.cl/store/category/todos?q=P+2341%26x&stock=1',
     );
+  });
+
+  test('un código en la ruta se codifica como ruta: el espacio es %20', () {
+    // Andes Industrial busca por ruta (/products/buscar/<frase>), medido el
+    // 2026-12-13. En una ruta, un `+` es un más y no un espacio.
+    expect(
+      SupplierPortalProbe.fillCodeTemplate(
+        'https://www.andesindustrial.cl/products/buscar/{code}',
+        'camara 29',
+      ),
+      'https://www.andesindustrial.cl/products/buscar/camara%2029',
+    );
+    expect(
+      SupplierPortalProbe.fillCodeTemplate(
+        'https://tienda.cl/buscar?q={code}&x=1',
+        'camara 29',
+      ),
+      'https://tienda.cl/buscar?q=camara+29&x=1',
+    );
+  });
+
+  test(
+      'lo medido de un sitio con la cuenta se lee como dato, y lo raro se bota',
+      () {
+    final facts = SupplierStoreReadingFacts.fromJson(<String, dynamic>{
+      'session': <String, dynamic>{'local_storage_key': 'token'},
+      'account_price_basis': 'net',
+    })!;
+    expect(facts.sessionLocalStorageKey, 'token');
+    expect(facts.accountPriceNote, 'neto');
+    expect(
+      SupplierStoreReadingFacts.fromJson(<String, dynamic>{
+        'account_price_basis': 'gross',
+      })!
+          .accountPriceNote,
+      'IVA incluido',
+    );
+    // Una clave que no es un nombre simple no se usa en un script.
+    expect(
+      SupplierStoreReadingFacts.fromJson(<String, dynamic>{
+        'session': <String, dynamic>{'local_storage_key': "x');alert(1);//"},
+      }),
+      isNull,
+    );
+    expect(SupplierStoreReadingFacts.fromJson(null), isNull);
+    expect(SupplierStoreReadingFacts.fromJson(<String, dynamic>{}), isNull);
+    // El sitio donde se midió: sólo `https://` y un nombre de sitio.
+    expect(
+      SupplierStoreReadingFacts.fromJson(<String, dynamic>{
+        'site': 'https://dermanalmayor.cl',
+        'account_price_basis': 'net',
+      })!
+          .site,
+      'https://dermanalmayor.cl',
+    );
+    for (final odd in <String>[
+      'http://dermanalmayor.cl',
+      'https://dermanalmayor.cl/mi-cuenta',
+      'https://usuario@dermanalmayor.cl',
+      'https://DERMANALMAYOR.cl',
+    ]) {
+      expect(
+        SupplierStoreReadingFacts.fromJson(<String, dynamic>{
+          'site': odd,
+          'account_price_basis': 'net',
+        })!
+            .site,
+        isNull,
+        reason: odd,
+      );
+    }
   });
 
   test('sin sesión nunca se informa un cero', () {
