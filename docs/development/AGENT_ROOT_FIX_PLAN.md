@@ -1768,6 +1768,17 @@ queda un error en la consola; la página se ve bien y el total espera la
 región. Raíz: `checkout_page_script.dart` cotiza al cargar con la región
 vacía. Arreglo: no cotizar sin región. Chico; viaja con la tienda.
 
+**R-86 · El chat del asistente no dibuja tablas (2026-12-13).** El dueño
+pidió dos veces «una tabla comparativa» de proveedores y el asistente
+contestó «como aquí no se ven bien las tablas, te lo dejo en lista». Raíz:
+el globo usa `MarkdownBody` (que sí entiende tablas) dentro de una columna
+de 460 puntos, y una tabla ancha apretaba cada celda a una letra por línea
+(2026-08-23); en vez de arreglar el dibujo se le prohibió al modelo usarlas
+(`runtime.ts`, «NUNCA uses tablas Markdown»). Arreglo: tablas con su propio
+desplazamiento horizontal y columnas a su ancho natural, primero en un
+lienzo de Claude Design con una comparación real, y después sacar la
+prohibición del prompt. Visible; no toca datos.
+
 ### Cerrado
 
 - 2026-12-13 · Las cuatro lecturas de `supplier_portal_probes` en
