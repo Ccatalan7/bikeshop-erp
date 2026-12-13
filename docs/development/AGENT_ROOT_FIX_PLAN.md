@@ -1713,7 +1713,12 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    (`rankSupplierStoreOffers` compara por texto contenido). En la respuesta
    real el modelo la apartó («es 700c, no la conté»), pero la regla debe
    estar antes: una medida vale cuando no tiene un dígito al lado, sin botar
-   «2.1» frente a «2.10».
+   «2.1» frente a «2.10». Medido otra vez el 2026-12-13 en Andes: su buscador
+   no encuentra «cadena 9v» (escribe «9 VELOCIDADES») y pedirle «cadena»
+   trajo como «lo pedido» un grupo completo 2x9v y una cadena de 11
+   velocidades. Por eso una búsqueda de página que no trae nada todavía no
+   prueba otras formas (sí la conexión de una plataforma): primero esta
+   regla; con ella, la misma vuelta que ya existe para las conexiones.
 7. La identidad no distingue bicicleta de moto: Andes también vende
    repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha
    R15 entre las de bicicleta.
