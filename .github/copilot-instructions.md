@@ -858,6 +858,13 @@ runs `scripts/db/check_assistant_tool_receipts.sh` first and refuses the
 deploy when the *installed* contract cannot record one of them. So the order
 is: the migration with the row, `deploy_migration.sh`, then the gateway.
 
+**2026-12-13, `deno fmt` on the gateway's big files.** `tool_executor.ts` and
+`runtime.ts` carry lines the formatter wants to rewrite that are not part of
+the change at hand, so `deno fmt <file>` leaves foreign hunks in the commit.
+Format the new files; in the big ones, read `git diff` afterwards and put the
+foreign lines back. `deno fmt --check -` and `deno lint -` over stdin answer
+«ok» for a file that is not clean, so they cannot tell whether `HEAD` was.
+
 # Agent Autonomy And End-To-End Ownership (CRITICAL)
 
 Agents own the complete technical outcome of an implementation. A finished task
