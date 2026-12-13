@@ -1329,6 +1329,53 @@ void main() {
       expect(reading.status, SupplierStoreBrowserStatus.unreadable);
     });
 
+    test(
+        'con sólo parecidos sigue buscando lo pedido en las páginas siguientes',
+        () async {
+      // Lo pedido está en la página 7: los parecidos de las primeras no
+      // detienen la búsqueda.
+      final portal = <String, Map<String, Object?>>{
+        url('pastilla freno shimano'): nothing,
+        url('pastillas freno shimano'): nothing,
+        for (var pageNo = 1; pageNo <= 6; pageNo += 1)
+          url('pastilla freno', pageNo): _portalReport(<Map<String, Object?>>[
+            _row('a$pageNo', 'PASTILLA FRENO DISCO TEKTRO A$pageNo'),
+            _row('b$pageNo', 'PASTILLA FRENO DISCO MAGURA B$pageNo'),
+          ]),
+        url('pastilla freno', 7): _portalReport(<Map<String, Object?>>[
+          _row('s7', 'PASTILLA FRENO DISCO SHIMANO B01S', price: 4990),
+        ]),
+      };
+      final page = _FakePage(portal: portal);
+      final reading = await _reader(page, probe: prefixProbe())
+          .read(_target, 'pastillas de freno shimano');
+      expect(page.loads.last, url('pastilla freno', 7));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.first.sku, 's7');
+      expect(reading.offers.first.partial, isFalse);
+    });
+
+    test('una página siguiente que no se pudo leer no deja decir «no tiene»',
+        () async {
+      final portal = <String, Map<String, Object?>>{
+        url('rayo 262'): nothing,
+        url('rayo'): _portalReport(<Map<String, Object?>>[
+          _row('a1', 'RAYO DE ACERO 201MM 14G'),
+          _row('b1', 'RAYO DE TITANIO 201MM 14G'),
+        ]),
+        // La página 2 no carga nada que la sonda pueda informar.
+      };
+      final page = _FakePage(portal: portal);
+      final reading =
+          await _reader(page, probe: prefixProbe()).read(_target, 'rayo 262');
+      expect(page.loads, <String>[
+        url('rayo 262'),
+        url('rayo'),
+        url('rayo', 2),
+      ]);
+      expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
     test('con algo que mostrar, lee unas pocas páginas y no todo el catálogo',
         () async {
       final portal = <String, Map<String, Object?>>{

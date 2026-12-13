@@ -343,6 +343,9 @@ class SupplierStoreBrowserReader {
         );
         if (answer == null) {
           _trace('portal «${search.term}»: la página no entregó informe');
+          // Una página siguiente que no se pudo leer deja la búsqueda a
+          // medias: lo leído antes no alcanza para decir «no tiene».
+          unread = pageNo > 1;
           break;
         }
         final report = answer.report;
@@ -398,9 +401,12 @@ class SupplierStoreBrowserReader {
             found.length < pageSize) {
           break;
         }
-        // Con algo que mostrar, unas pocas páginas bastan; sin nada todavía,
-        // se sigue mientras queden cargas.
-        if (ranked.isNotEmpty && pageNo >= _portalPagesWithAnAnswer) break;
+        // Con lo pedido ya encontrado, unas pocas páginas bastan; mientras
+        // sólo haya parecidos o nada, se sigue hasta agotar las cargas.
+        if (ranked.any((offer) => !offer.partial) &&
+            pageNo >= _portalPagesWithAnAnswer) {
+          break;
+        }
         pageNo += 1;
       }
       if (rows.isEmpty) continue;
@@ -492,8 +498,8 @@ class SupplierStoreBrowserReader {
   /// asistente espera.
   static const int _portalMaxLoads = 12;
 
-  /// Cuántas páginas se recorren de una búsqueda que ya trajo algo que
-  /// mostrar. Sin nada todavía, se sigue hasta agotar las cargas.
+  /// Cuántas páginas se recorren de una búsqueda que ya trajo lo pedido. Con
+  /// sólo parecidos, o nada todavía, se sigue hasta agotar las cargas.
   static const int _portalPagesWithAnAnswer = 5;
 
   /// Qué buscar en el portal y contra qué comparar lo que vuelva.

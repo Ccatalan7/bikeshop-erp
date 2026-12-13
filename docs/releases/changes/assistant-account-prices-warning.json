@@ -35,7 +35,7 @@
     },
     {
       "path": "lib/shared/services/supplier_store_browser_reader.dart",
-      "sha256": "76325b3400d1dbb00b67c996a141ae4f7e4bd3c436b5f150ca5718a7d52d26d7"
+      "sha256": "59f6948d013ae3fb0ca14a1e1c1ddd1fa2575bc0e769c565111f2d399ae2876c"
     },
     {
       "path": "lib/shared/services/supplier_store_browser_reading.dart",

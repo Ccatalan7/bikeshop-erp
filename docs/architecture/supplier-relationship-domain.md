@@ -984,8 +984,9 @@ Con esa declaración el lector (`_readPortalTable`) busca así:
    artículos, con la eñe primero y después sin ella; al final otras palabras
    como comienzo, por si la frase partía con la marca.
 3. **Recorre las páginas** de la primera búsqueda que trae filas: cinco si ya
-   hay algo que mostrar, y mientras no lo haya, hasta agotar las doce cargas
-   de la lectura.
+   encontró lo pedido, y mientras sólo haya parecidos o nada, hasta agotar
+   las doce cargas de la lectura. Una página siguiente que no se pudo leer
+   deja la búsqueda a medias.
 4. **Una palabra que siempre trae filas** (`control_term`) separa «nada
    empieza así» de «el portal está fallando», que se ven igual. Sólo se
    carga cuando ninguna búsqueda trajo filas.
