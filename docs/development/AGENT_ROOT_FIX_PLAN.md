@@ -147,6 +147,11 @@ guardó con la 1.0.79 todo el lunes 12-07 y el martes 12-08 fue feriado; en la
 semana llegaron los 103 comandos del taller (27 guardados de líneas) y el
 único corte, del 12-03, entró al segundo intento. La medida del guardado con
 la 1.0.79 se hace sobre ese lunes: falta medir.
+Revisión del 2026-12-13 (siete días, el Mac del taller de la 1.0.79 a la
+1.0.97): 26 guardados de líneas, todos a la primera; el comando tardó 381 ms
+de mediana, 675 ms el percentil 90 y 1,0 s el más lento, medido en el equipo.
+Los 85 comandos de la semana llegaron: 84 entraron y uno fue rechazado por
+una regla (garantía cubierta con pago, el 12-09, antes del arreglo de R-65).
 
 **R-03 · El tablero baja las listas enteras y las vence cada 5 minutos.**
 Medido 2026-12-04: 664 trabajos, 575 bicis y 614 bicis de trabajos, 2,3 MB,
@@ -170,6 +175,7 @@ bota la lista. Las garantías la siguen botando a propósito, ante un recibo
 perdido. Queda: vencer por reloj aunque haya avisos vivos, y paginar la
 historia antes del tope de 1.000 (683 trabajos el 2026-12-06 y unos 78 nuevos
 al mes: llega hacia abril de 2027).
+Revisión del 2026-12-13: 694 trabajos, 10 nuevos en siete días.
 
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
@@ -192,6 +198,11 @@ la 1.0.79: 287 veces, más 279 de `mechanic_job_supply_attention_v1`.
   minuto. Falta publicarla, medir las llamadas en un día de taller y borrar
   `get_mechanic_job_time_metrics` cuando Mac, Windows y Android tengan la
   versión. Lo de insumos (`mechanic_job_supply_attention_v1`) sigue igual.
+- 2026-12-13: publicada (el taller iba en la 1.0.95 el viernes 12-11). Ese
+  día, en horario del taller, `get_mechanic_job_time_metrics` ya no está entre
+  los 40 pedidos más frecuentes; en su lugar, `workshop_job_tramos_v1` 65
+  veces y el detalle 84. Insumos, 153 (eran 279). Queda borrar la función
+  vieja cuando ningún equipo use una versión anterior.
 
 **R-05 · Un comando escribe la misma fila seis veces.** Medido 2026-12-04:
 un guardado mandaba seis avisos del trabajo y cuatro de su bici. La base ya
@@ -255,6 +266,9 @@ Detalle y cifras en `AGENT_DATABASE_CONTRACT.md` (R-08).
   promedio son la sesión nueva que abre `pg_cron` en cada corrida: la raíz
   es sumarlo como trabajador a la pasada de cada minuto, con su reloj de
   Zoho y el aviso de Gmail, y sacar su tarea propia.
+- Revisión del 2026-12-13: la app salió en la 1.0.94. El viernes 12-11, en
+  horario del taller, el número de «Correo» se pidió 122 veces (eran unas
+  1.700 al día). El aviso de Gmail sigue pendiente.
 
 **R-09 · La mitad de los avisos de WhatsApp de Meta se procesan lejos de la
 base.** Arreglo: `?forceFunctionRegion=sa-east-1` en la dirección del
@@ -274,6 +288,16 @@ Revisión del 2026-12-09: en siete días `work_runs` no tuvo errores y hubo
 una sola pasada `unannounced` (`workshop_notices`); las fallas de pg_cron de
 la semana son todas del atasco del 12-03 («job startup timeout») y ninguna
 después; la API respondió 0 errores 5xx en 24 horas.
+Revisión del 2026-12-13: en siete días, 624 pasadas de `work_runs` sin
+error y una sola `unannounced` (`transactional_email`, el 12-13); ninguna
+falla de pg_cron; la API, 0 errores 5xx en 84.757 pedidos de 24 horas.
+GitHub Actions en verde, «Secret Scan» incluido. La máquina de la base: 337
+de 904 MB disponibles y 457 de 1.024 MB de intercambio en uso, sin estar
+exigida a las 04:00. En `pg_stat_statements` (acumulado desde el 12-03): la
+ficha de producto de la tienda 18,8 %, el sondeo de Realtime 10,0 %, las
+facetas 4,8 %, el número de «Correo» 4,7 % (casi todo anterior a la 1.0.94)
+y la pasada de cada minuto 4,5 %. Falta medir: `get_public_sold_out_offers_v1`
+se llamó 36.350 veces, más que la ficha (33.926), a 11 ms: el 2,6 %.
 
 **P-01 · El asistente del ERP pasa a Claude y recibe los reportes de
 problemas (pedido del dueño, 2026-12-04).** Todo lo que llamaba a Gemini ya
@@ -453,6 +477,12 @@ confirmarlo en la app. Juntas, la bandeja y el precalentado son el 47 % de
 lo que pidió el ERP ese día. Arreglo, con el de arriba: calentar una
 conversación una vez por sesión, o cuando un aviso dice que cambió, nunca
 por relectura de la lista.
+
+Revisión del 2026-12-13, viernes 12-11 en horario del taller (unos 9.000
+pedidos del ERP): igual. `messages` 2.558, `inbox_latest_messages_v1` 898,
+`inbox_conversations_v1` 585, `conversation_unread_counts` 584 y
+`message_reactions` 235: el 54 % de lo que pidió el ERP (era el 47 %, porque
+lo demás bajó con R-04 y R-08). Es hoy el desperdicio más grande del ERP.
 
 **R-21 · Una venta se guarda en varios pedidos sin transacción
 (2026-12-06).** La venta rápida (`quick_sale_panel.dart`) guarda la factura,
@@ -1606,6 +1636,34 @@ decía; corregido en la base (`need_search_adapter.result_schema.price_basis`).
 5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
    exacto todavía usa.
 
+**R-82 · «Diagnóstico de Google» de la ficha de producto falla siempre
+(2026-12-13).** Medido en los registros: el sábado 12-12, entre las 13:01 y
+las 19:28 de Chile, `google-product-diagnostics` respondió 500 las 15 veces
+que se pidió; en tres días anteriores de la misma semana nadie la llamó.
+Causa: la función exige la variable `GOOGLE_SEARCH_CONSOLE_SITE_TENANT_ID`
+cuando existe `GOOGLE_SEARCH_CONSOLE_SITE_URL`, y en el servidor está la
+segunda y no la primera (lista de nombres leída ese día). Raíz: la misma de
+R-37; el dueño de la propiedad de Search Console quedó a medio pasar de «un
+solo taller» a «por taller», y la regla vive en una variable que nadie creó.
+`google-oauth-callback` tiene la misma condición. Arreglo: que el dueño de la
+propiedad se lea de la base (o crear la variable, si se queda como defensa) y
+una prueba que llame la función con la configuración de producción. Liviano;
+no toca el guardado.
+
+**R-83 · Las notificaciones del ERP se releen unas 900 veces al día
+(2026-12-13).** Viernes 12-11 en horario del taller: `GET erp_notifications`
+926 veces, el 10,3 % de lo que pidió el ERP y el segundo pedido más frecuente
+después de los mensajes. Sin entrada hasta hoy. Falta medir qué lo gatilla
+(`notification_service.dart` tiene nueve lecturas de esa tabla); lo probable
+es una relectura de la lista por cada aviso, el vicio de R-20.
+
+**R-84 · El pago de la tienda pide el costo de despacho antes de saber la
+región (2026-12-13).** Visto en el navegador, escritorio y teléfono: al abrir
+`/checkout` con un producto, `quote_public_online_shipping` responde 400 y
+queda un error en la consola; la página se ve bien y el total espera la
+región. Raíz: `checkout_page_script.dart` cotiza al cargar con la región
+vacía. Arreglo: no cotizar sin región. Chico; viaja con la tienda.
+
 ### Cerrado
 
 - 2026-12-13 · Una herramienta nueva del asistente salía al gateway sin su
@@ -2229,6 +2287,12 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
    del mismo trabajo en el día, el motivo tiene sentido) y una cancelación
    desde «Retiro sin servicio», donde el estado anterior ya dice el motivo:
    candidata a no preguntarse antes de encenderla.
+   Revisión del 2026-12-13 (siete días): 5 de 7 presupuestos entraron al
+   taller sin aprobación registrada. En sombra, tres cambios de 51 habrían
+   pedido motivo: los dos del 12-07 ya leídos y un Terminado → Esperando
+   Aprobación del 12-12, el trabajo que no se dejaba facturar (cerrado ese
+   día): el motivo tiene sentido. Sigue en sombra: antes de encenderla, la
+   cancelación desde «Retiro sin servicio» deja de pedir motivo.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
 6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).
