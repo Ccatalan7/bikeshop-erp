@@ -4,6 +4,7 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-14 — marca — [marca-y-tema](paginas/marca-y-tema.md#la-serie-de-historias-en-stock-2026-12-11): dos historias para las mazas SRAM 716 y 746 Boost en «Lo más buscado», más una alternativa con las dos (lienzo, versión 120, sin veredicto); la medida va en grande porque decide la compra. La categoría «Mazas» abre con 11 ejes y deja las SRAM en la página 2 `[Prod 2026-12-14]`.
 - 2026-12-11 — ingesta — [catálogo](paginas/catalogo-y-fichas.md#ocultos-a-propósito-410-parecidos-y-su-mapa-2026-12-11):
   en el ERP, apagar «Vender en la web» con stock pregunta por qué; «Stock mal contado» es un conteo con su asiento que
   deja el producto a la venta y en Google, y «Ocultos» pasa a ser «Ocultos con stock». Base aplicada; la app espera su

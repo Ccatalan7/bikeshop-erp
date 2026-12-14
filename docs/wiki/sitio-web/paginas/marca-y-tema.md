@@ -4,7 +4,7 @@ resumen: de dónde salen los colores, fuentes y logo del sitio, quién decide el
 fuentes: [repositorio, referentes, instagram-y-meta]
 archivos: [scripts/dev/gpt_cut_out.mjs, scripts/dev/cut_out_product.swift, lib/public_store/theme/public_store_theme.dart, lib/public_store/theme/public_store_surface_theme.dart, packages/vinabike_public_core/lib/modules/website/models/website_font_registry.dart, packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart, CLAUDE.md]
 tablas: [website_settings, tenants]
-revisado: 2026-12-11
+revisado: 2026-12-14
 ---
 
 # Marca, tema y aspecto
@@ -1020,6 +1020,24 @@ la serie al cierre del día; sí sobre los recortes (abajo).
   par equivocado se rechaza solo (101). La foto se manda rellena de blanco
   a las proporciones de la API, para que los dos marcos coincidan, y
   `--restore` lo aplica a un recorte hecho antes sin pagar otro.
+- **Mazas SRAM Boost, dos historias que son pareja** (2026-12-14, versión
+  120, sin veredicto). El dueño pidió promocionar las mazas «que más sean
+  buscadas por los clientes», no las más caras: la 716 delantera y la 746
+  trasera, en la línea «Lo más buscado».
+  - **Lo que decide la compra va en grande, detrás del producto:** la medida
+    (15×110, 12×148), como la edad en las bicicletas de niño. Bajo «LO MÁS
+    BUSCADO» se lee de corrido «lo más buscado, 15×110», y eso es lo cierto:
+    se vende más la medida, no ese modelo. El producto tapa la cifra sólo en
+    el borde, para que se lea entera.
+  - Un producto negro va sobre un claro o medio: aluminio arriba y, abajo, un
+    vino oscuro en vez de negro, con el rojo de SRAM en la franja y la placa.
+  - Con «núcleo XD» en la segunda línea del nombre, la tilde de la Ú tocaba la
+    línea de arriba aun con interlineado 1,05: quedó «746 Boost XD».
+  - Una historia con varios productos no enlaza a la categoría: «Mazas» abre
+    con 11 ejes y deja las SRAM en la página 2 `[Prod 2026-12-14]`. Va a una
+    búsqueda que muestre sólo ésos (`/productos?q=sram%20boost`).
+  - SRAM no tiene ficha de esos modelos con fotos más grandes que las de
+    1.000 px; a 732 y 960 px en la historia alcanzan.
 - **Cómo se arma:** con el mismo marcado, un guion arma el tablero y cada
   historia suelta en tres formas: completa, sin la placa (la que se sube) y
   la placa sola, transparente (el sticker de foto). Las curvas de nivel salen
