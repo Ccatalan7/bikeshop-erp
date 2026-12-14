@@ -34,6 +34,7 @@ class _FakePage implements SupplierStorePage {
     this.portal = const <String, Map<String, Object?>>{},
     this.httpStatus = const <String, int>{},
     this.loginCapability = 'no-login-form',
+    this.capabilityAt = const <String, String>{},
     this.loadFails = false,
   });
 
@@ -45,10 +46,16 @@ class _FakePage implements SupplierStorePage {
   Map<String, Map<String, Object?>> portal;
   Map<String, int> httpStatus;
   String loginCapability;
+
+  /// Lo mismo, en la página que traiga otra cosa que [loginCapability].
+  Map<String, String> capabilityAt;
   bool loadFails;
 
   final List<String> loads = <String>[];
   final List<String> apiCalls = <String>[];
+
+  /// Cuántos productos se le pidieron a la conexión en cada llamada.
+  final List<Object?> apiMost = <Object?>[];
   final List<String> submitted = <String>[];
   String? alert;
 
@@ -126,7 +133,9 @@ class _FakePage implements SupplierStorePage {
       final report = portal[_url];
       return report == null ? 'null' : jsonEncode(report);
     }
-    if (source.contains("return 'insecure-action'")) return loginCapability;
+    if (source.contains("return 'insecure-action'")) {
+      return capabilityAt[_url] ?? loginCapability;
+    }
     final storage =
         RegExp(r'localStorage\.getItem\(("[^"]*")\)').firstMatch(source);
     if (storage != null) {
@@ -141,6 +150,7 @@ class _FakePage implements SupplierStorePage {
   Future<Object?> call(String body, Map<String, Object?> arguments) async {
     final kind = arguments['kind']! as String;
     apiCalls.add('$kind:${arguments['query']}');
+    apiMost.add(arguments['most']);
     return jsonEncode(
       api['$kind:${arguments['query']}'] ??
           api[kind] ??
@@ -176,7 +186,9 @@ Map<String, Object?> _detected({
   List<String> platforms = const <String>[],
   Map<String, Object?>? search,
   String? session,
+  bool sessionIsGuess = false,
   String? loginUrl,
+  bool revealed = true,
 }) =>
     <String, Object?>{
       'version': '1.1.0',
@@ -187,7 +199,9 @@ Map<String, Object?> _detected({
       'platforms': platforms,
       'search': search,
       'session': session,
+      'sessionIsGuess': sessionIsGuess,
       'loginUrl': loginUrl,
+      'revealed': revealed,
     };
 
 /// El mismo proveedor, donde el taller compra con cuenta.
@@ -360,7 +374,44 @@ void main() {
       );
       final reading = await _reader(page).read(_target, 'motor sellado 118');
       expect(reading.status, SupplierStoreBrowserStatus.ok);
-      expect(page.apiCalls, hasLength(2));
+      expect(page.apiCalls, <String>[
+        'shopify_storefront:motor sellado 118',
+        'shopify_storefront:motor 118',
+        'shopify_storefront:motor sellado',
+      ]);
+      // La frase tal cual pide los primeros; lo más ancho, la lista entera.
+      expect(page.apiMost, <Object?>[null, 100, 100]);
+    });
+
+    test('un parecido no termina la búsqueda: lo pedido viene más ancho',
+        () async {
+      // «camara aro 29 presta» trae sólo un parche; las cámaras salen con
+      // «camara aro 29», sin la palabra que el catálogo escribe «F/V».
+      final page = _FakePage(
+        detect: _detected(platforms: <String>['woocommerce_store_api']),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api:camara aro 29 presta': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[
+              _offer('PARCHE PARA CAMARA 29 PRESTA', price: 990),
+            ],
+          },
+          'woocommerce_store_api:camara aro 29': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[
+              _offer('CAMARA ARO 29X1.95 A/V 48MM', price: 2690),
+              _offer('CAMARA ARO 29X2.20/2.25 F/V 60MM', price: 2590),
+            ],
+          },
+          'woocommerce_store_api': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'camara 29 presta');
+      expect(reading.offers.first.name, 'CAMARA ARO 29X2.20/2.25 F/V 60MM');
+      expect(reading.offers.first.partial, isFalse);
     });
 
     test('«camara 29» sin nada se pide como la escriben: «camara aro 29»',
@@ -434,6 +485,126 @@ void main() {
       final reading = await _reader(page).read(_target, 'cadena');
       expect(reading.status, SupplierStoreBrowserStatus.noMatches);
       expect(reading.method, 'prestashop_search');
+    });
+
+    group('con los otros nombres de la pieza', () {
+      Map<String, Object?> listed(List<Object?> offers) =>
+          <String, Object?>{'outcome': 'read', 'offers': offers};
+
+      test('si con el suyo no está, se pregunta como lo llama el catálogo',
+          () async {
+        // Medido el 2026-12-14: tres de cinco mayoristas «no tenían»
+        // «cassette 11v»; en sus nombres es «PIÑÓN».
+        final page = _FakePage(
+          detect: _detected(platforms: <String>['woocommerce_store_api']),
+          api: <String, Map<String, Object?>>{
+            'woocommerce_store_api:piñón 11v': listed(<Object?>[
+              _offer('PIÑÓN 11S CS-G680 11-52', price: 29990),
+            ]),
+            'woocommerce_store_api': listed(<Object?>[]),
+          },
+        );
+        final reading = await _reader(page).read(
+          _target,
+          'cassette 11v',
+          otherNames: const <String>['piñón 11v', 'freewheel 11v'],
+        );
+        expect(reading.status, SupplierStoreBrowserStatus.ok);
+        expect(reading.offers.single.name, 'PIÑÓN 11S CS-G680 11-52');
+        expect(
+          page.apiCalls.where((call) => call.contains('freewheel')),
+          isEmpty,
+          reason: 'ya se encontró',
+        );
+      });
+
+      test('si con el suyo está, no se pregunta de nuevo', () async {
+        final page = _FakePage(
+          detect: _detected(platforms: <String>['woocommerce_store_api']),
+          api: <String, Map<String, Object?>>{
+            'woocommerce_store_api': listed(<Object?>[
+              _offer('PIÑON CASSETTE 11V 11-34T', price: 48944),
+            ]),
+          },
+        );
+        await _reader(page).read(
+          _target,
+          'cassette 11v',
+          otherNames: const <String>['piñón 11v'],
+        );
+        expect(page.apiCalls, <String>['woocommerce_store_api:cassette 11v']);
+      });
+
+      test('sin ninguno que calce, queda lo más cercano del primero', () async {
+        final page = _FakePage(
+          detect: _detected(platforms: <String>['woocommerce_store_api']),
+          api: <String, Map<String, Object?>>{
+            'woocommerce_store_api:cable': listed(<Object?>[
+              _offer('GUIA CABLE FRENO', price: 1102),
+            ]),
+            'woocommerce_store_api': listed(<Object?>[]),
+          },
+        );
+        final reading = await _reader(page).read(
+          _target,
+          'cable freno',
+          otherNames: const <String>['piola freno'],
+        );
+        expect(reading.offers.single.name, 'GUIA CABLE FRENO');
+        expect(reading.offers.single.partial, isTrue);
+        expect(page.apiCalls, contains('woocommerce_store_api:piola freno'));
+      });
+
+      test('ni con uno ni con otro: ahí sí «no tiene»', () async {
+        final page = _FakePage(
+          detect: _detected(platforms: <String>['woocommerce_store_api']),
+          api: <String, Map<String, Object?>>{
+            'woocommerce_store_api': listed(<Object?>[]),
+          },
+        );
+        final reading = await _reader(page).read(
+          _target,
+          'cassette 13v',
+          otherNames: const <String>['piñón 13v'],
+        );
+        expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+        expect(page.apiCalls, contains('woocommerce_store_api:piñón 13v'));
+      });
+
+      test('si con el otro no dejó leer, no se sabe: nunca «no tiene»',
+          () async {
+        // Un sitio frenó la segunda pregunta y salía «no tiene rotores».
+        final page = _FakePage(
+          detect: <Object?>[
+            _detected(platforms: <String>['woocommerce_store_api']),
+            _detected(challenge: true),
+          ],
+          api: <String, Map<String, Object?>>{
+            'woocommerce_store_api': listed(<Object?>[]),
+          },
+        );
+        final reading = await _reader(page).read(
+          _target,
+          'rotor 160',
+          otherNames: const <String>['disco 160'],
+        );
+        expect(reading.status, SupplierStoreBrowserStatus.blocked);
+      });
+
+      test('un sitio caído o protegido contesta lo mismo a cualquier nombre',
+          () async {
+        final page = _FakePage(
+          detect: _detected(),
+          httpStatus: <String, int>{'$_origin/': 503},
+        );
+        final reading = await _reader(page).read(
+          _target,
+          'cassette 11v',
+          otherNames: const <String>['piñón 11v'],
+        );
+        expect(reading.status, SupplierStoreBrowserStatus.siteDown);
+        expect(page.loads, hasLength(1));
+      });
     });
 
     test('la que ya sirvió se prueba primero; sin pistas, todas', () async {
@@ -856,21 +1027,49 @@ void main() {
       expect(reading.method, 'page_cards');
     });
 
-    test('trajo productos y ninguno calza: también es «no tiene»', () async {
-      final page = _FakePage(
-        detect: _detected(search: _searchForm),
-        pages: <String, Map<String, Object?>>{
-          '$_origin/buscar?tipo=producto&q=camara+29': <String, Object?>{
+    group('trajo productos y ninguno calza', () {
+      // Una tienda real, 2026-12-14: su página para «pastilla freno» no traía
+      // resultados, y lo que el lector vio eran el carro y la cuenta. Salía
+      // «no tiene» con 124 pastillas en su catálogo.
+      const asked = '$_origin/buscar?tipo=producto&q=pastilla+freno';
+      const wide = '$_origin/buscar?tipo=producto&q=pastilla';
+      Map<String, Object?> cards(List<String> names) => <String, Object?>{
             'method': 'page_cards',
-            'offers': <Object?>[_offer('Llanta EMC30 29', price: 53910)],
+            'offers': <Object?>[
+              for (final name in names) _offer(name, price: 9990),
+            ],
             'noResults': false,
             'hasLoginForm': false,
-          },
-        },
-      );
-      final reading = await _reader(page).read(_target, 'camara 29');
-      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
-      expect(reading.method, 'page_cards');
+          };
+      Future<SupplierStoreBrowserReading> ask(Map<String, Object?>? list) =>
+          _reader(
+            _FakePage(
+              detect: _detected(search: _searchForm),
+              pages: <String, Map<String, Object?>>{
+                asked: cards(<String>['Antiparra Forge gris']),
+                if (list != null) wide: list,
+              },
+            ),
+          ).read(_target, 'pastilla freno');
+
+      test('se pregunta más ancho, y ahí estaba', () async {
+        final reading = await ask(
+          cards(<String>['Antiparra Forge gris', 'Pastillas Freno Maven']),
+        );
+        expect(reading.status, SupplierStoreBrowserStatus.ok);
+        expect(reading.offers.single.name, 'Pastillas Freno Maven');
+      });
+
+      test('con la lista ancha completa y sin lo pedido, «no tiene»', () async {
+        final reading = await ask(cards(<String>['Llanta EMC30 29']));
+        expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+        expect(reading.method, 'page_cards');
+      });
+
+      test('si la ancha no se entiende, no se sabe', () async {
+        final reading = await ask(null);
+        expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+      });
     });
 
     test('sin buscador ni conexión no se inventa nada: ilegible', () async {
@@ -1245,6 +1444,33 @@ void main() {
       expect(keptAlive, isEmpty, reason: 'no hay sesión que mantener');
     });
 
+    test('la clave se prueba una vez aunque se pregunte con varios nombres',
+        () async {
+      final page = _FakePage(
+        detect: _detected(
+          platforms: <String>['woocommerce_store_api'],
+          session: 'signed_out',
+          loginUrl: '$_origin/mi-cuenta/',
+        ),
+        api: <String, Map<String, Object?>>{
+          'woocommerce_store_api': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[],
+          },
+        },
+        loginCapability: 'safe-to-submit',
+      );
+      final reading = await _reader(page, withCredential: true).read(
+        _accountTarget,
+        'cassette 13v',
+        otherNames: const <String>['piñón 13v', 'freewheel 13v'],
+      );
+      expect(page.apiCalls, contains('woocommerce_store_api:freewheel 13v'));
+      expect(page.submitted, hasLength(1));
+      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      expect(reading.accountSession, SupplierAccountSession.signInFailed);
+    });
+
     test('un ingreso que falló hace poco no se repite: se lee sin sesión',
         () async {
       final page = _FakePage(
@@ -1450,6 +1676,197 @@ void main() {
       expect(asks, isEmpty);
       expect(page.submitted, isEmpty);
       expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+  });
+
+  // Medido el 2026-12-14 en un mayorista que el ERP del taller lee por otro
+  // equipo: su portada es el ingreso, con sesión y sin ella, y su buscador
+  // sin sesión contesta «no está autenticado» en una página sin formulario.
+  group('un portal cuya portada es el ingreso', () {
+    const wall = <String, Map<String, Object?>>{
+      _chainSearch: <String, Object?>{
+        'method': null,
+        'offers': <Object?>[],
+        'noResults': false,
+        'hasLoginForm': false,
+        'asksToSignIn': true,
+      },
+    };
+    Map<String, Object?> home({bool revealed = true, bool form = true}) =>
+        _detected(
+          search: _searchForm,
+          hasLoginForm: form,
+          session: form ? 'signed_out' : null,
+          sessionIsGuess: form,
+          loginUrl: form ? '$_origin/' : null,
+          revealed: revealed,
+        );
+
+    test('con la sesión viva no se entra de nuevo', () async {
+      // Entraba en cada lectura: 18 ingresos en cinco minutos.
+      final page = _FakePage(
+        detect: home(),
+        pages: _chainPage(7990, session: 'signed_in'),
+        loginCapability: 'safe-to-submit',
+      );
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.loads, <String>['$_origin/', _chainSearch]);
+      expect(asks, isEmpty);
+      expect(page.submitted, isEmpty);
+      expect(reading.offers.single.price, 7990);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('sin sesión lo dice el buscador, y se entra por la portada', () async {
+      final page = _FakePage(
+        detect: home(),
+        pages: wall,
+        capabilityAt: <String, String>{'$_origin/': 'safe-to-submit'},
+      )..afterLogin =
+          (page) => page.pages = _chainPage(7990, session: 'signed_in');
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(page.loads, <String>[
+        '$_origin/', _chainSearch, // «no está autenticado»
+        '$_origin/', // el ingreso
+        '$_origin/', _chainSearch,
+      ]);
+      expect(asks, hasLength(1));
+      expect(page.submitted, hasLength(1));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('también si el lector no alcanzó a ver el formulario', () async {
+      // El tema del portal escondía la página: ni sesión, ni ingreso. La
+      // lectura quedaba en «hay que iniciar sesión» con la clave guardada.
+      final page = _FakePage(
+        detect: home(form: false, revealed: false),
+        pages: wall,
+        capabilityAt: <String, String>{'$_origin/': 'safe-to-submit'},
+      )..afterLogin =
+          (page) => page.pages = _chainPage(7990, session: 'signed_in');
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(page.submitted, hasLength(1));
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('resultados que no muestran la cuenta se leen de nuevo tras entrar',
+        () async {
+      // Un precio público no se da por el de la cuenta.
+      final page = _FakePage(
+        detect: home(),
+        pages: _chainPage(12990),
+        loginCapability: 'safe-to-submit',
+      )..afterLogin =
+          (page) => page.pages = _chainPage(7990, session: 'signed_in');
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(page.submitted, hasLength(1));
+      expect(reading.offers.single.price, 7990);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('y si no se puede entrar, se leen como precio sin la cuenta',
+        () async {
+      final page = _FakePage(
+        detect: home(),
+        pages: _chainPage(12990),
+        loginCapability: 'interaction-required',
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(page.submitted, isEmpty);
+      expect(reading.offers.single.price, 12990);
+      expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+
+    test('una portada escondida por su tema se vuelve a mirar', () async {
+      final page = _FakePage(
+        detect: <Object?>[
+          home(form: false, revealed: false),
+          home(form: false, revealed: false),
+          home(),
+        ],
+        pages: _chainPage(7990, session: 'signed_in'),
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(page._detects, 3);
+      expect(page.loads, <String>['$_origin/', _chainSearch]);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+    });
+
+    test('sin formulario en ninguna parte, queda la muestra de la página',
+        () async {
+      final page = _FakePage(detect: home(form: false), pages: wall);
+      final asks = <String>[];
+      final reading = await _reader(
+        page,
+        withCredential: true,
+        credentialAsks: asks,
+      ).read(_accountTarget, 'cadena 9v');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(asks, isEmpty);
+      expect(reading.pageSample, isNotNull);
+    });
+
+    test('un ingreso que pide a una persona no se busca en otra página',
+        () async {
+      final page = _FakePage(
+        detect: home(),
+        pages: wall,
+        capabilityAt: <String, String>{'$_origin/': 'interaction-required'},
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(page.loads, <String>['$_origin/', _chainSearch, '$_origin/']);
+      expect(page.submitted, isEmpty);
+      expect(reading.pageSample, isNull);
+    });
+
+    test('en una tienda conocida el formulario sí dice que falta la sesión',
+        () async {
+      // Su plataforma contesta precios públicos a quien no entró.
+      final page = _FakePage(
+        detect: <Object?>[
+          _detected(
+            platforms: <String>['prestashop_search'],
+            hasLoginForm: true,
+            session: 'signed_out',
+            sessionIsGuess: true,
+            loginUrl: '$_origin/ingreso',
+          ),
+          _detected(
+            platforms: <String>['prestashop_search'],
+            session: 'signed_in',
+          ),
+        ],
+        api: <String, Map<String, Object?>>{
+          'prestashop_search': <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[_offer('Cadena 9v', price: 7990)],
+          },
+        },
+        loginCapability: 'safe-to-submit',
+      );
+      final reading = await _reader(page, withCredential: true)
+          .read(_accountTarget, 'cadena 9v');
+      expect(
+          page.loads, <String>['$_origin/', '$_origin/ingreso', '$_origin/']);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
     });
   });
 

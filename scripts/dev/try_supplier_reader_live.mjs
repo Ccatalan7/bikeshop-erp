@@ -15,6 +15,9 @@
 // tiene otro). No usa ni pide la clave: si la sesion vencio, dice que falta
 // iniciar sesion. No anota nada en la base ni gasta modelo.
 //
+// Los otros nombres de la pieza van despues de un «=», como los manda el
+// servidor: "cassette 11v=piñon 11v,pinon 11v".
+//
 // Una busqueda por vez y sin repetir en fila contra el mismo sitio.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -40,7 +43,15 @@ function literal(asset) {
   return `r'''${text.replaceAll('\n', NEWLINE)}'''.replaceAll('${NEWLINE}', '\\n')`;
 }
 
-const mark = `LECTOR-${Date.now().toString(36)}`;
+// «cassette 11v=piñon 11v» → ('cassette 11v', <String>['piñon 11v'])
+function asked(argument) {
+  const [query, names = ''] = argument.split('=');
+  const others = names.split(',').map((name) => name.trim()).filter(Boolean);
+  return `('${query.trim()}', <String>[${others.map((name) => `'${name}'`).join(', ')}])`;
+}
+
+// Con el proceso: dos corridas a la vez no comparten la marca.
+const mark = `LECTOR-${Date.now().toString(36)}-${process.pid.toString(36)}`;
 const expression = `(() async {
   final sources = <String, String>{
     'supplier_store_reader.js': ${literal('supplier_store_reader.js')},
@@ -53,9 +64,9 @@ const expression = `(() async {
       portalProbe: (id) => SupplierAvailabilityService(Supabase.instance.client, tenantId: supplier['tenant_id'] as String).storeReadingProbe(id),
       loadAsset: (asset) async => sources[asset.split('/').last]!,
     );
-    for (final query in const [${queries.map((query) => `'${query}'`).join(', ')}]) {
+    for (final (query, otherNames) in const <(String, List<String>)>[${queries.map(asked).join(', ')}]) {
       final started = DateTime.now();
-      final reading = await reader.read(SupplierStoreBrowserTarget(supplierId: '${supplierId}', supplierName: supplier['name'] as String, origin: '${origin}', hasAccount: true), query);
+      final reading = await reader.read(SupplierStoreBrowserTarget(supplierId: '${supplierId}', supplierName: supplier['name'] as String, origin: '${origin}', hasAccount: true), query, otherNames: otherNames);
       final seconds = DateTime.now().difference(started).inMilliseconds / 1000;
       debugPrint('${mark} \${supplier['name']} "$query" \${seconds.toStringAsFixed(1)} s: \${reading.status.name}, \${reading.method}, sesion \${reading.accountSession}, \${reading.offers.length} ofertas');
       for (final offer in reading.offers) {

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "supplier-portal-sign-in-found",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "Proveedores con cuenta: el ingreso automático ya no se pierde",
+  "summary": "Después de reiniciar el ERP, la lectura de un proveedor con cuenta podía quedar en «hay que iniciar sesión» aunque la clave estuviera guardada. Ahora encuentra el ingreso y entra solo.",
+  "items": [
+    "Si la sesión sigue abierta la usa, en vez de volver a ingresar en cada pregunta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "8810bdf3577542e39dca4e56357d2f45a46792603d16b8aa7542719ebdf7261e"
+    },
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "49cbec3234465a138cd5111dd83b3dcbd88e7cfdef5bbc8d4eabbf1d089d5aad"
+    }
+  ]
+}

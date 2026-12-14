@@ -315,6 +315,26 @@ test('un portal cuya portada es el ingreso no tiene que enlazarlo', () => {
   assert.equal(rules.loginUrlChoice({ ...home, base: 'http://tienda.proveedor.cl/' }), null);
 });
 
+test('un formulario en la portada no prueba que no haya sesion', () => {
+  // El mismo portal lo muestra tambien con la sesion iniciada: entrar de nuevo
+  // en cada lectura fueron 18 ingresos en cinco minutos (2026-12-14).
+  const home = { ...noFacts, hasLoginForm: true };
+  assert.equal(rules.sessionIsGuess(home), true);
+  for (
+    const proof of [
+      { loginLink: `${BASE}login` },
+      { hasLogoutLink: true },
+      { isOdoo: true, odooLogged: false },
+      { isWooCommerce: true },
+      { isPrestaShop: true, prestashopLogged: true },
+    ]
+  ) {
+    assert.equal(rules.sessionIsGuess({ ...home, ...proof }), false, JSON.stringify(proof));
+  }
+  assert.equal(rules.sessionIsGuess(noFacts), false);
+  assert.equal(rules.sessionIsGuess(null), false);
+});
+
 test('una pagina que pide la sesion lo dice, aunque no traiga el formulario', () => {
   for (
     const text of [

@@ -60,6 +60,9 @@ class _AccountTrack {
   /// [SupplierAccountSession]; null mientras ninguna página lo diga.
   String? session;
 
+  /// Se buscó dónde iniciar sesión y ninguna página traía el formulario.
+  bool loginFormMissing = false;
+
   /// Lo que dice una página, cruzado con lo que se intentó: sin sesión
   /// después de un ingreso enviado es un ingreso que no resultó.
   void see(Object? pageSession) {
@@ -187,13 +190,18 @@ class SupplierStoreBrowserReader {
   ///
   /// Comparte la cola del proveedor con las demás navegaciones sin ventana:
   /// dos recorridos sobre la misma cookie se pisan sin avisar.
+  ///
+  /// [otherNames] es la misma pregunta con los otros nombres de la pieza
+  /// («cassette 11v» → «piñón 11v»), para cuando con el suyo no está.
   Future<SupplierStoreBrowserReading> read(
     SupplierStoreBrowserTarget target,
-    String query,
-  ) =>
+    String query, {
+    List<String> otherNames = const <String>[],
+  }) =>
       _queue.run(target.supplierId, () async {
         try {
-          return await _read(target, query.trim()).timeout(_hardLimit);
+          return await _read(target, query.trim(), otherNames)
+              .timeout(_hardLimit);
         } on TimeoutException {
           return const SupplierStoreBrowserReading.failed(
             SupplierStoreBrowserStatus.unreachable,
@@ -212,6 +220,7 @@ class SupplierStoreBrowserReader {
   Future<SupplierStoreBrowserReading> _read(
     SupplierStoreBrowserTarget target,
     String query,
+    List<String> otherNames,
   ) async {
     final origin = Uri.tryParse(target.origin);
     if (query.length < 2 ||
@@ -243,23 +252,45 @@ class SupplierStoreBrowserReader {
     try {
       final account = _AccountTrack();
       final adapter = probe?.needSearchAdapter;
-      final SupplierStoreBrowserReading reading;
-      if (probe != null &&
+      final known = probe;
+      final isPortalTable = known != null &&
           adapter != null &&
-          probe.urlForNeedQuery('x') != null &&
+          known.urlForNeedQuery('x') != null &&
           adapter.resultSchema.columnAliases['name']?.isNotEmpty == true &&
           adapter.resultSchema.columnAliases['code']?.isNotEmpty == true &&
-          !adapter.canReadCatalogApi) {
-        reading = await _readPortalTable(
-          page,
-          target,
-          probe,
-          adapter,
-          query,
-          account,
-        );
-      } else {
-        reading = await _readStore(page, target, probe, query, account);
+          !adapter.canReadCatalogApi;
+      Future<SupplierStoreBrowserReading> ask(String phrase) => isPortalTable
+          ? _readPortalTable(page, target, known, adapter, phrase, account)
+          : _readStore(page, target, probe, phrase, account);
+      final spent = Stopwatch()..start();
+      var reading = await ask(query);
+      // Con un nombre que no se alcanzó a preguntar, o que el sitio no dejó
+      // leer, no se sabe si lo tiene: «no tiene» pide haberle preguntado por
+      // cada uno. Medido el 2026-12-14: un sitio frenó la segunda pregunta y
+      // la lectura decía «no tiene rotores».
+      SupplierStoreBrowserReading? unsure;
+      for (final name in otherNames) {
+        if (!_mayHaveAnotherName(reading)) break;
+        if (spent.elapsed > _otherNamesUntil) {
+          unsure ??= const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.unreadable,
+          );
+          break;
+        }
+        _trace('  con otro nombre: «$name»');
+        final other = await ask(name);
+        _trace('  con «$name»: ${other.status.name}');
+        if (other.offers.any((offer) => !offer.partial) ||
+            (reading.offers.isEmpty && other.offers.isNotEmpty)) {
+          reading = other;
+        } else if (other.status != SupplierStoreBrowserStatus.ok &&
+            other.status != SupplierStoreBrowserStatus.noMatches) {
+          unsure ??= other;
+        }
+      }
+      if (reading.status == SupplierStoreBrowserStatus.noMatches &&
+          unsure != null) {
+        reading = unsure;
       }
       // Con cuenta del taller, el precio viaja con de quién es. Y si se leyó
       // con la sesión, con la base medida para ese portal (neto o con IVA)
@@ -280,6 +311,22 @@ class SupplierStoreBrowserReader {
       await page.close();
     }
   }
+
+  /// Hasta cuándo se empieza a preguntar con otro nombre: cada uno es otra
+  /// vuelta por la tienda, y el asistente espera 40 segundos.
+  static const Duration _otherNamesUntil = Duration(seconds: 20);
+
+  /// Lo pedido no está con ese nombre, o sólo hay parecidos. Un ingreso, una
+  /// protección o un sitio caído contestan lo mismo con cualquiera.
+  static bool _mayHaveAnotherName(SupplierStoreBrowserReading reading) =>
+      switch (reading.status) {
+        SupplierStoreBrowserStatus.noMatches ||
+        SupplierStoreBrowserStatus.unreadable =>
+          true,
+        SupplierStoreBrowserStatus.ok =>
+          reading.offers.every((offer) => offer.partial),
+        _ => false,
+      };
 
   // ── 1. El portal configurado: su tabla de resultados ────────────────────
 
@@ -317,7 +364,9 @@ class SupplierStoreBrowserReader {
     var answered = false;
     var sawRows = false;
     var cutShort = false;
-    var recoveryTried = false;
+    // Una vez por lectura, aunque se pregunte con varios nombres: insistir con
+    // una clave que no entra puede bloquear la cuenta.
+    var recoveryTried = account.signInTried;
     var keptAlive = false;
     var loads = 0;
 
@@ -370,7 +419,9 @@ class SupplierStoreBrowserReader {
           // Una recuperación, una vez. La misma página se pide de nuevo.
           if (!recoveryTried && target.mayRecoverSession) {
             recoveryTried = true;
-            if (await _recoverSession(page, target, probe.sessionLoginUrl)) {
+            final recovered =
+                await _recoverSession(page, target, probe.sessionLoginUrl);
+            if (recovered.submitted) {
               account.signInTried = true;
               loads -= 1;
               continue;
@@ -734,7 +785,9 @@ class SupplierStoreBrowserReader {
     String query,
     _AccountTrack account,
   ) async {
-    var recoveryTried = false;
+    // Una vez por lectura, aunque se pregunte con varios nombres: insistir con
+    // una clave que no entra puede bloquear la cuenta.
+    var recoveryTried = account.signInTried;
     // Dos vueltas como máximo: la segunda sólo después de un ingreso.
     for (var attempt = 0; attempt < 2; attempt += 1) {
       await page.load('${target.origin}/');
@@ -755,6 +808,16 @@ class SupplierStoreBrowserReader {
           detected?['challenge'] == true && wait < 4;
           wait += 1) {
         await page.settle(const Duration(seconds: 2));
+        detected = await _readerCall(page, 'detect()');
+      }
+      // Una página que su tema todavía esconde se vuelve a mirar: en una
+      // ventana que nadie mira puede tardar en mostrarse.
+      for (var wait = 0;
+          detected?['revealed'] == false &&
+              detected?['challenge'] != true &&
+              wait < _hiddenPageLooks;
+          wait += 1) {
+        await page.settle(_pageSettle);
         detected = await _readerCall(page, 'detect()');
       }
       if (detected == null) {
@@ -781,22 +844,31 @@ class SupplierStoreBrowserReader {
       _trace('tienda ${_tracePlace(target.origin)} · vuelta $attempt · '
           'sesión ${detected['session']} · '
           'plataformas ${detected['platforms']} · '
-          'ingreso ${_tracePlace(detected['loginUrl'])}');
+          'ingreso ${_tracePlace(detected['loginUrl'])} · '
+          'a la vista ${detected['revealed'] != false}');
 
       // Donde el taller compra con cuenta, se entra antes de leer: sin la
       // sesión la tienda muestra el precio público. Una vez, con la clave
       // guardada y en el ingreso del mismo sitio.
+      //
+      // Salvo donde la portada es el ingreso y lo muestra con sesión y sin
+      // ella: ahí no se sabe todavía, y lo dice la página de resultados.
+      var sessionUnknown = false;
       if (target.hasAccount) {
-        account.see(
-          await _declaredSession(page, target, probe) ?? detected['session'],
-        );
+        final declared = await _declaredSession(page, target, probe);
+        final platforms = detected['platforms'];
+        sessionUnknown = declared == null &&
+            detected['sessionIsGuess'] == true &&
+            (platforms is! List || platforms.isEmpty);
+        if (!sessionUnknown) account.see(declared ?? detected['session']);
         if (account.session != SupplierAccountSession.signedIn &&
+            !sessionUnknown &&
             !recoveryTried &&
             target.signInMayBeTried) {
           final loginUrl = probe?.sessionLoginUrl ??
               _sameSiteHttps(detected['loginUrl'], target.origin);
           if (loginUrl != null &&
-              await _recoverSession(page, target, loginUrl)) {
+              (await _recoverSession(page, target, loginUrl)).submitted) {
             recoveryTried = true;
             account.signInTried = true;
             // Sólo la portada, cargada de nuevo, dice si la sesión quedó.
@@ -805,6 +877,7 @@ class SupplierStoreBrowserReader {
           }
         }
       }
+      var wallHasForm = false;
 
       var needsLogin = false;
       for (final kind in _apiOrder(target, probe, detected)) {
@@ -818,19 +891,22 @@ class SupplierStoreBrowserReader {
           if (offers.isEmpty) {
             // Otras formas de pedirlo. Lo que vuelve de ellas se filtra por la
             // frase pedida: una búsqueda más ancha trae de todo.
+            var nearest = const <SupplierStoreBrowserOffer>[];
             for (final variant in supplierStoreQueryVariants(query)) {
-              final more = await _readApi(page, kind, variant);
-              _trace('  conexión $kind con «$variant»: ${more?['outcome']}');
+              final more =
+                  await _readApi(page, kind, variant, most: _wholeApiList);
+              final listed = _offers(more?['offers']);
+              _trace('  conexión $kind con «$variant»: ${more?['outcome']} · '
+                  '${listed.length} ofertas');
               if (more?['outcome'] != 'read') continue;
-              final ranked = rankSupplierStoreOffers(
-                _offers(more?['offers']),
-                query,
-              );
-              if (ranked.isNotEmpty) {
+              final ranked = rankSupplierStoreOffers(listed, query);
+              if (ranked.any((offer) => !offer.partial)) {
                 offers = ranked;
                 break;
               }
+              if (nearest.isEmpty) nearest = ranked;
             }
+            if (offers.isEmpty) offers = nearest;
           }
           await _keepAliveAfterLogin(
             page,
@@ -891,7 +967,24 @@ class SupplierStoreBrowserReader {
               '${offers.length} ofertas · sesión ${read['session']} · '
               'sin resultados ${read['noResults'] == true} · '
               'pide ingreso ${_asksToSignIn(read)}');
-          if (offers.isNotEmpty &&
+          // La portada no lo decía y los resultados tampoco muestran la
+          // cuenta: se entra y se leen de nuevo, para no dar por suyo un
+          // precio público.
+          if (sessionUnknown &&
+              account.session != SupplierAccountSession.signedIn &&
+              !_asksToSignIn(read) &&
+              !recoveryTried &&
+              target.signInMayBeTried) {
+            recoveryTried = true;
+            if (await _signIn(page, target, probe, detected, account)) {
+              account.signInTried = true;
+              account.session = null;
+              continue;
+            }
+            account.session ??= SupplierAccountSession.signedOut;
+          }
+          final ranked = rankSupplierStoreOffers(offers, query);
+          if (ranked.isNotEmpty &&
               method is String &&
               SupplierStoreBrowserMethod.all.contains(method)) {
             await _keepAliveAfterLogin(
@@ -902,15 +995,22 @@ class SupplierStoreBrowserReader {
             );
             return SupplierStoreBrowserReading.read(
               method: method,
-              offers: rankSupplierStoreOffers(offers, query),
+              offers: ranked,
             );
           }
-          if (read['noResults'] == true || !_asksToSignIn(read)) {
+          // Trajo cosas y ninguna es lo pedido: puede que el buscador haya
+          // contestado con otra cosa, o que lo visto no sean los resultados
+          // sino el carro y la cabecera. Medido el 2026-12-14 en una tienda
+          // con 124 pastillas: «pastilla freno» salía «no tiene». Se pregunta
+          // más ancho antes de decirlo.
+          if (offers.isNotEmpty ||
+              read['noResults'] == true ||
+              !_asksToSignIn(read)) {
             final wider = await _askOtherWays(
               page,
               query,
               asked: pageUrl,
-              saidNone: read['noResults'] == true,
+              saidNone: offers.isNotEmpty || read['noResults'] == true,
               urlFor: (words) => _searchUrl(target, probe, detected!, words),
             );
             if (wider.status != SupplierStoreBrowserStatus.unreadable) {
@@ -924,20 +1024,71 @@ class SupplierStoreBrowserReader {
             return wider;
           }
           needsLogin = true;
+          wallHasForm = read['hasLoginForm'] == true;
         }
       }
 
       // Pide iniciar sesión: una recuperación, una vez, y se vuelve a leer.
       if (recoveryTried || !target.mayRecoverSession) break;
       recoveryTried = true;
-      final loginUrl = probe?.sessionLoginUrl ?? await _httpsUrl(page);
-      if (!await _recoverSession(page, target, loginUrl)) break;
+      if (!await _signIn(
+        page,
+        target,
+        probe,
+        detected,
+        account,
+        wallHasForm: wallHasForm,
+      )) {
+        break;
+      }
       account.signInTried = true;
     }
     account.sawLoginWall();
-    return const SupplierStoreBrowserReading.failed(
+    return SupplierStoreBrowserReading.failed(
       SupplierStoreBrowserStatus.loginRequired,
+      // Con la clave guardada y sin encontrar dónde usarla, queda la muestra
+      // de la página: de otra forma no se sabe qué vio ese computador.
+      pageSample: account.loginFormMissing ? await _pageSample(page) : null,
     );
+  }
+
+  /// Cuántas veces más se mira una página que su tema todavía esconde.
+  static const int _hiddenPageLooks = 2;
+
+  /// Inicia sesión con la clave guardada, donde este sitio tenga el
+  /// formulario: el ingreso configurado, la página que lo pide si lo trae, el
+  /// que delata la portada, y la portada misma.
+  ///
+  /// Un muro no siempre trae el formulario. Medido el 2026-12-14: el buscador
+  /// de un portal contesta «Usuario no está autenticado» y el ingreso está
+  /// sólo en la portada; la lectura terminaba en «hay que iniciar sesión» con
+  /// la clave guardada y sin usarla.
+  Future<bool> _signIn(
+    SupplierStorePage page,
+    SupplierStoreBrowserTarget target,
+    SupplierPortalProbe? probe,
+    Map<String, dynamic> detected,
+    _AccountTrack account, {
+    bool wallHasForm = false,
+  }) async {
+    final places = <String?>{
+      probe?.sessionLoginUrl,
+      if (wallHasForm) await _httpsUrl(page),
+      _sameSiteHttps(detected['loginUrl'], target.origin),
+      '${target.origin}/',
+    };
+    for (final place in places.whereType<String>()) {
+      final result = await _recoverSession(page, target, place);
+      if (result.submitted) return true;
+      // Sólo se sigue buscando donde no había formulario: uno que pide un
+      // código, o una clave que no está, no cambia en otra página.
+      if (result.status !=
+          SupplierPortalSessionRecoveryStatus.loginPageUnavailable) {
+        return false;
+      }
+    }
+    account.loginFormMissing = true;
+    return false;
   }
 
   /// La portada no ofrece por dónde leer.
@@ -965,7 +1116,9 @@ class SupplierStoreBrowserReader {
       if (read == null) continue;
       if (_offers(read['offers']).isNotEmpty ||
           read['noResults'] == true ||
-          _asksToSignIn(read)) {
+          read['asksToSignIn'] == true ||
+          // Mientras el tema la esconde no se sabe cuál formulario se ve.
+          (read['revealed'] != false && _asksToSignIn(read))) {
         break;
       }
     }
@@ -1109,16 +1262,18 @@ class SupplierStoreBrowserReader {
   Future<SupplierStoreBrowserReading> _unreadablePage(
     SupplierStorePage page,
   ) async {
-    Map<String, Object?>? sample;
-    try {
-      sample = await _readerCall(page, 'samplePage()');
-    } catch (_) {
-      sample = null;
-    }
     return SupplierStoreBrowserReading.failed(
       SupplierStoreBrowserStatus.unreadable,
-      pageSample: sample,
+      pageSample: await _pageSample(page),
     );
+  }
+
+  Future<Map<String, Object?>?> _pageSample(SupplierStorePage page) async {
+    try {
+      return await _readerCall(page, 'samplePage()');
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Una página de resultados que no dijo nada: ni ofertas, ni «no hay», ni
@@ -1290,17 +1445,22 @@ class SupplierStoreBrowserReader {
     );
   }
 
+  /// Lo más que se le pide a la conexión de una tienda por búsqueda: una
+  /// palabra sola («camara») tiene que traer la lista entera.
+  static const int _wholeApiList = 100;
+
   Future<Map<String, dynamic>?> _readApi(
     SupplierStorePage page,
     String kind,
-    String query,
-  ) async {
+    String query, {
+    int? most,
+  }) async {
     await _injectReader(page);
     return SupplierPortalProbeService.decodeReport(
       await page.call(
         'return JSON.stringify('
-        'await globalThis.__vinabikeStoreReader.readApi(kind, query));',
-        <String, Object?>{'kind': kind, 'query': query},
+        'await globalThis.__vinabikeStoreReader.readApi(kind, query, most));',
+        <String, Object?>{'kind': kind, 'query': query, 'most': most},
       ),
     );
   }
@@ -1321,7 +1481,7 @@ class SupplierStoreBrowserReader {
   /// La misma recuperación de sesión del navegador visible: el secreto sólo
   /// se pide después de que una página HTTPS del origen exacto registrado
   /// demuestra un formulario ordinario, sin CAPTCHA ni código.
-  Future<bool> _recoverSession(
+  Future<SupplierPortalSessionRecoveryResult> _recoverSession(
     SupplierStorePage page,
     SupplierStoreBrowserTarget target,
     String? loginUrl,
@@ -1340,7 +1500,7 @@ class SupplierStoreBrowserReader {
       declaredLegacyTransport: _legacyTransport,
     );
     _trace('ingreso en ${_tracePlace(loginUrl)}: ${result.status.name}');
-    return result.submitted;
+    return result;
   }
 }
 

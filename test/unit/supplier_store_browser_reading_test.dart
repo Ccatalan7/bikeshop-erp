@@ -193,6 +193,54 @@ void main() {
       expect(found('cadena 12v'), isEmpty);
     });
 
+    test('un repuesto de moto queda al final, como parecido', () {
+      // Nombres de un mayorista que vende los dos, 2026-12-14.
+      final ranked = rankSupplierStoreOffers(
+        <SupplierStoreBrowserOffer>[
+          _offer('PASTILLA FRENO TRASERA YAMAHA R15'),
+          _offer('PASTILLAS DE FRENO KTM SX-200/250'),
+          _offer('PASTILLA DE FRENO ALLEN P/YBR-125 (313-008-08)'),
+          _offer('PASTILLAS DE FRENO EUROMOT HJ125-7'),
+          _offer('PASTILLA FRENO ALLIGATOR ORGANICA HK-VX039'),
+        ],
+        'pastilla freno',
+      );
+      expect(ranked.first.name, 'PASTILLA FRENO ALLIGATOR ORGANICA HK-VX039');
+      expect(ranked.first.partial, isFalse);
+      expect(ranked.skip(1), hasLength(4));
+      expect(ranked.skip(1).every((offer) => offer.partial), isTrue);
+      // A quien lo pide, se le entrega.
+      expect(
+        rankSupplierStoreOffers(
+          <SupplierStoreBrowserOffer>[
+            _offer('PASTILLA FRENO TRASERA YAMAHA R15'),
+          ],
+          'pastilla freno yamaha',
+        ).single.partial,
+        isFalse,
+      );
+    });
+
+    test('un código de bicicleta que parece de moto no lo es', () {
+      for (final (name, query) in const <(String, String)>[
+        ('Candado OnGuard Llave Espiral NS 120cmX8mm', 'candado'),
+        ('Neumatico Vuelta USA 26 X 2.10 CB-961', 'neumatico 26'),
+        ('HERRADURA FRENO V-BRAKE ALUMINIO HJ-612AD7', 'herradura freno'),
+        ('Bicicleta Radical Predator SX-12S 29', 'bicicleta 29'),
+        ('LIQUIDO DE FRENO MINERAL 100cc TEKTRO', 'liquido freno'),
+        ('Horquilla KTM Life 29', 'horquilla 29'),
+      ]) {
+        expect(
+          rankSupplierStoreOffers(
+            <SupplierStoreBrowserOffer>[_offer(name)],
+            query,
+          ).single.partial,
+          isFalse,
+          reason: name,
+        );
+      }
+    });
+
     test('lo que es para la pieza no es la pieza: queda como lo cercano', () {
       List<String> ranked(String query, List<String> names) =>
           rankSupplierStoreOffers(
@@ -370,15 +418,140 @@ void main() {
       );
       expect(
         supplierStoreQueryVariants('Neumático 27.5 x 2.25'),
-        <String>['Neumático aro 27.5 x 2.25', 'Neumático x'],
+        <String>[
+          'Neumático aro 27.5 x 2.25',
+          'Neumático aro 27.5',
+          'Neumático 27.5',
+          'Neumático',
+        ],
+      );
+    });
+
+    test('la rueda sola, cuando viene pegada a su ancho', () {
+      // «700x25» no calza con «700 X 25/38C» ni con «700X18 25»: las cinco
+      // cámaras 700 de una tienda salen con «camara 700».
+      expect(
+        supplierStoreQueryVariants('camara 700x25'),
+        <String>['camara 700', 'camara'],
+      );
+      expect(
+        supplierStoreQueryVariants('neumatico 29x2.25'),
+        <String>['neumatico aro 29', 'neumatico 29', 'neumatico'],
+      );
+      // Un rango de dientes no es una rueda con su ancho.
+      expect(supplierStoreQueryVariants('piñon 11-42'), <String>['piñon']);
+    });
+
+    test('la pieza con sus medidas, sin las palabras que pueden sobrar', () {
+      // Esas tiendas piden todas las palabras: «schrader» deja en cero una
+      // búsqueda donde el nombre dice «A/V».
+      expect(
+        supplierStoreQueryVariants('camaras 29 schrader'),
+        <String>[
+          'camaras aro 29 schrader',
+          'camara 29 schrader',
+          'camara aro 29',
+          'camara 29',
+          'camaras schrader',
+          'camara',
+        ],
+      );
+      expect(
+        supplierStoreQueryVariants('pastillas freno shimano'),
+        <String>['pastilla freno shimano', 'pastilla'],
       );
     });
 
     test('si ya dice «aro», o no hay medida de aro, no se inventa', () {
       expect(
-          supplierStoreQueryVariants('camara aro 29'), <String>['camara aro']);
+        supplierStoreQueryVariants('camara aro 29'),
+        <String>['camara 29', 'camara aro', 'camara'],
+      );
       expect(supplierStoreQueryVariants('cadena 11v'), <String>['cadena']);
       expect(supplierStoreQueryVariants('cadena'), isEmpty);
+    });
+  });
+
+  group(
+      'una cámara sirve para un rango, y su válvula se escribe de muchas formas',
+      () {
+    List<String> full(String query, List<String> names) => <String>[
+          for (final offer in rankSupplierStoreOffers(
+            <SupplierStoreBrowserOffer>[
+              for (final name in names)
+                SupplierStoreBrowserOffer(name: name, price: 1990),
+            ],
+            query,
+          ))
+            if (!offer.partial) offer.name,
+        ];
+
+    // Nombres medidos en cuatro mayoristas el 2026-12-14.
+    const road = <String>[
+      'CAMARA 700X18 25 BUTYL VAL. FRANCESA 60MM. RITECH',
+      'CAMARA 700X18/23C 48MM V/FRANCESA BUTYL F/V 48',
+      'CAMARA 700X28 38C BUTYL VAL. AUTO 48MM. RITECH',
+      'CAMARA 700X28C BUTYL VAL. FRANCESA 60MM. RITECH',
+      'CAMARA 700 X 25/38C V/DUNLOP 35MM AUTOMATICA',
+      'CAMARA ARO 700X35/38C F/V 60MM',
+    ];
+
+    test('el ancho pedido cabe entre los dos que dice el nombre', () {
+      expect(full('camara 700x25', road), <String>[road[0], road[4]]);
+      expect(full('camara 700x32', road), <String>[road[2], road[4]]);
+      expect(full('camara 700x28', road), <String>[road[2], road[3], road[4]]);
+      expect(full('camara 700x45', road), isEmpty);
+      expect(
+        full('cámara 29 x 2.10', <String>[
+          'CÁMARA VITTORIA STANDARD 29X1.95/2.50 AV SCHRADER 48MM',
+          'Cámara Veloce Butyl 29x1.95-2.125 F/V Presta 48mm',
+          'CAMARA ARO 29X2.30/2.50 A/V 48MM',
+          'CAMARA ARO 26X1.95/2.125 A/V 48MM',
+        ]),
+        <String>[
+          'CÁMARA VITTORIA STANDARD 29X1.95/2.50 AV SCHRADER 48MM',
+          'Cámara Veloce Butyl 29x1.95-2.125 F/V Presta 48mm',
+        ],
+      );
+    });
+
+    test('el largo de la válvula no es un ancho', () {
+      // «29X1.95 48MM» no va de 1.95 a 48.
+      expect(
+          full('camara 29x2.10', <String>['CAMARA 29X1.95 48MM A/V']), isEmpty);
+    });
+
+    test('un neumático sí es de un solo ancho', () {
+      expect(
+        full('neumatico 29x2.25', <String>[
+          'NEUMATICO 29 X 2.25 H5162 30tpi',
+          'NEUMATICO 29X2.10/2.30 DOBLE USO',
+        ]),
+        <String>['NEUMATICO 29 X 2.25 H5162 30tpi'],
+      );
+    });
+
+    test('la válvula, en cualquiera de sus formas', () {
+      const tubes = <String>[
+        'CAMARA 29 X 1.75/2.20 V/AUTO 48mm EN CAJA',
+        'CAMARA ARO 29X1.95 A/V 48MM',
+        'CÁMARA BEST BUTILO 29X2,0/2,60 VALV AUTO 48 MM',
+        'CAMARA ARO 29X2.20C/2.25C F/V 60MM',
+        'CAMARA 29 X 1.75/2.35 V/FRANCESA 48mm EN CAJA',
+      ];
+      for (final query in const <String>[
+        'camara 29 schrader',
+        'camara 29 valvula auto',
+        'camara 29 americana',
+      ]) {
+        expect(full(query, tubes), tubes.sublist(0, 3), reason: query);
+      }
+      for (final query in const <String>[
+        'camara 29 presta',
+        'camara 29 válvula francesa',
+      ]) {
+        expect(full(query, tubes), tubes.sublist(3), reason: query);
+      }
     });
   });
 

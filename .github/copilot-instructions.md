@@ -997,7 +997,7 @@ regla no mira la página, y en `supplier_store_reader_page_test.mjs` si la mira
 (con la forma de la página real: la muestra de una lectura `unreadable` se
 puede volver a armar como HTML y leerla con Chrome sin salir a la red). Una
 tienda que sólo se ve con la cuenta del taller se prueba con
-`scripts/dev/try_supplier_reader_live.mjs`, desde la app de prueba abierta. Tres trampas:
+`scripts/dev/try_supplier_reader_live.mjs`, desde la app de prueba abierta. Las trampas:
 
 - **Pocas consultas.** El 2026-12-13 una tienda empezó a rechazar las
   conexiones minutos después de una docena de cargas de prueba, desde este
@@ -1016,6 +1016,18 @@ tienda que sólo se ve con la cuenta del taller se prueba con
 - **Un heredoc de shell con JavaScript adentro es rechazado** por la revisión
   de comandos aunque no borre nada. El script se escribe como archivo en el
   scratchpad y se corre con `node` aparte.
+- **Lo que no se ve no es lo que no está (2026-12-14).** Un tema puede esconder
+  la página entera hasta que termina de cargar, y en una ventana que nadie mira
+  eso tarda: un portal «sin formulario de ingreso» lo tenía, y una lista «sin
+  página siguiente» también. Antes de concluir que algo falta, se mira si la
+  página ya se mostró.
+- **«Trajo productos» no es «trajo resultados» (2026-12-14).** El carro y la
+  cabecera también son tarjetas con precio. Un «no tiene» pide que lo leído haya
+  sido la lista pedida, y que se haya preguntado por cada nombre de la pieza.
+- **Lo que ve otro equipo se pregunta, no se deduce (2026-12-14).** Dije «el ERP
+  del taller ya se actualizó» porque se había reiniciado; la muestra de su página
+  decía otra versión del lector. Cómo mirar lo que ve, sin publicar: §11.5 del
+  documento de proveedores.
 
 # Agent Autonomy And End-To-End Ownership (CRITICAL)
 

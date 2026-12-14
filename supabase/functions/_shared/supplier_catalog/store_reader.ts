@@ -54,6 +54,9 @@ export interface SupplierStoreReadInput {
   origin: string;
   query: string;
   knownMethod: SupplierStoreMethod | null;
+  /// La misma pregunta con los otros nombres de la pieza, para cuando con el
+  /// suyo no hay nada: «cassette» es «piñón» en casi todos los catálogos.
+  otherNames?: readonly string[];
 }
 
 export interface SupplierStoreReader {
@@ -577,10 +580,11 @@ export function createSupplierStoreReader(
         const outcome = await readWithMethod(context, method, query);
         if (outcome.kind === "read") {
           let offers = outcome.offers;
-          const relaxed = offers.length === 0 ? relaxedQuery(query) : null;
-          if (relaxed) {
-            const second = await readWithMethod(context, method, relaxed);
-            if (second.kind === "read") offers = second.offers;
+          const relaxed = relaxedQuery(query);
+          for (const phrase of [...(input.otherNames ?? []), ...(relaxed ? [relaxed] : [])]) {
+            if (offers.length > 0) break;
+            const next = await readWithMethod(context, method, phrase);
+            if (next.kind === "read") offers = next.offers;
           }
           return { method, status: offers.length > 0 ? "ok" : "no_matches", offers };
         }

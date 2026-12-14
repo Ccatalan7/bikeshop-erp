@@ -335,6 +335,36 @@ Deno.test("when the whole phrase finds nothing, the words without numbers are tr
   assertEquals(calls.length, 2);
 });
 
+Deno.test("a part is asked by its other names before giving up", async () => {
+  // Los catálogos escriben «PIÑÓN» y el taller pregunta «cassette».
+  const asked: string[] = [];
+  const reader = createSupplierStoreReader({
+    fetchImpl: fakeFetch((url) => {
+      const search = url.searchParams.get("search") ?? "";
+      asked.push(search);
+      return json(search === "piñón 11v" ? [{ ...wooProduct, name: "PIÑÓN 11V 11-42" }] : []);
+    }),
+  });
+  const input = {
+    origin: "https://tienda.example.com",
+    knownMethod: "woocommerce_store_api" as const,
+    otherNames: ["piñón 11v", "freewheel 11v"],
+  };
+  const signal = new AbortController().signal;
+  const found = await reader.read({ ...input, query: "cassette 11v" }, signal);
+  assertEquals(found.status, "ok");
+  assertEquals(found.offers[0].name, "PIÑÓN 11V 11-42");
+  assertEquals(asked, ["cassette 11v", "piñón 11v"], "the next names were not needed");
+
+  asked.length = 0;
+  const none = await reader.read(
+    { ...input, query: "cassette 13v", otherNames: ["piñón 13v"] },
+    signal,
+  );
+  assertEquals(none.status, "no_matches");
+  assertEquals(asked, ["cassette 13v", "piñón 13v", "cassette"], "numbers go last");
+});
+
 Deno.test("an oversized answer is unreadable, not parsed", async () => {
   const reading = await createSupplierStoreReader({
     maxBytes: 100,

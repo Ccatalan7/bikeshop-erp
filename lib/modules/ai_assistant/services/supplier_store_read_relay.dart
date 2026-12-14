@@ -18,10 +18,14 @@ class SupplierReadForAnotherDevice {
     required this.requestId,
     required this.query,
     required this.target,
+    this.otherNames = const <String>[],
   });
 
   final String requestId;
   final String query;
+
+  /// La misma pregunta con los otros nombres de la pieza.
+  final List<String> otherNames;
   final SupplierStoreBrowserTarget target;
 
   /// Lo que contestó la base (`assistant_supplier_read_request_v1`), o null si
@@ -54,6 +58,7 @@ class SupplierReadForAnotherDevice {
     return SupplierReadForAnotherDevice(
       requestId: requestId,
       query: query.trim(),
+      otherNames: supplierOtherNames(request['otherNames']),
       target: SupplierStoreBrowserTarget(
         supplierId: supplierId,
         supplierName: supplierName.trim(),
@@ -147,6 +152,7 @@ class SupplierStoreReadRelay {
     await _tool.readForAnotherDevice(
       requestId: offered.requestId,
       query: offered.query,
+      otherNames: offered.otherNames,
       target: offered.target,
       claim: () async =>
           !_closed &&

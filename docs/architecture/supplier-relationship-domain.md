@@ -1124,7 +1124,7 @@ con su causa real, nunca «no contestó».
 | RaceLub (2) | nota `quote_only` | se cotiza | es una página para cotizar, sólo para negocios y talleres |
 | AliExpress (27) | nota `marketplace` | de cada vendedor | mercado de miles de vendedores |
 | Belda Cycles (1) | `blocked`: una protección de Cloudflare que no se rodea | — | pedirles un archivo como el de MKR es del dueño |
-| Comercial Ciclo (14) | su página, con la cuenta; desde fuera de Chile lo lee el ERP del taller (§11.5) | «+ IVA», lo dice la página | filtra por país: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España. Desde el taller, el 2026-12-14: toma el pedido en 1 s, la sesión queda iniciada y la página llega en 11 a 20 s |
+| Comercial Ciclo (14) | su página, con la cuenta; desde fuera de Chile lo lee el ERP del taller (§11.5) | «+ IVA», lo dice la página | filtra por país: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España. Desde el taller, el 2026-12-14: toma el pedido en 1 s, la sesión queda iniciada y la página llega en 11 a 20 s; «29x» trae sus cámaras aro 29 con precio, sin stock |
 | Outside Sports | su página, sin sesión: la cuenta se perdió | público, con la advertencia | el dueño lo ve con ellos |
 | Vittal | `no_website`: su ficha no tiene sitio y no tiene tienda en línea | se cotiza | — |
 
@@ -1199,9 +1199,9 @@ pregunta siguiente, trajo siete cámaras 29 netas, la más barata a $1.790.
 De Vittal dijo que su ficha no tiene sitio y que se le cotiza. Cada
 respuesta costó US$0,16.
 
-Falta: que la identidad sepa de bicicleta y de moto (Andes también vende
-repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha R15
-entre las de bicicleta).
+Andes también vende repuestos de moto: «pastilla de freno» traía la de una
+Yamaha R15 entre las de bicicleta. Desde el 2026-12-14 quedan al final, como
+parecido, salvo que se pregunte por una moto.
 
 ### 11.5 El sitio que no abre desde aquí lo lee otro equipo (2026-12-14)
 
@@ -1296,4 +1296,62 @@ que no se entiende o una protección.
 sólo abre desde el taller no se puede mirar desde otra parte, así que una
 lectura `unreadable` guarda el armazón de esa página en
 `supplier_store_sources.unreadable_page` (ruta, título, etiquetas y textos
-cortados; sin campos, guiones ni correos). Con eso se arregla el lector.
+cortados; sin guiones, correos ni lo escrito en un campo). Con eso se arregla
+el lector. Desde el 2026-12-14 dice además qué campos pide la página y si se
+ven, y también la deja un portal que pide la sesión sin mostrar dónde.
+
+**La portada puede ser el ingreso y no verse (2026-12-14).** El computador del
+taller leía ese portal con la cuenta y, después de reiniciar el ERP, quedó en
+«hay que iniciar sesión» con la clave guardada y sin usarla. Dos causas, las dos
+del lector:
+
+- El tema del sitio esconde la página **entera** (`visibility: hidden`) hasta
+  que termina de cargar, y el lector sólo contaba un formulario a la vista. Lo
+  veía o no según cuánto tardara. Ahora una página que su tema todavía esconde
+  se vuelve a mirar, y mientras dure lo escondido no se toma por ausente
+  (`stillHidden` en el lector). Lo mismo valía para el paginador: una lista
+  escondida parecía completa, y lo de la página 2 «no estaba».
+- Ese portal muestra el ingreso en su portada **con sesión y sin ella**, y el
+  lector entraba de nuevo en cada lectura (18 ingresos en cinco minutos, medido
+  en `supplier_credential_access_events`). Un formulario sin otra evidencia no
+  prueba que falte la sesión (`sessionIsGuess`): primero se lee con la que haya,
+  y si el buscador pide ingresar, o los resultados no muestran la cuenta, se
+  entra una vez. El formulario se busca donde el portal lo pide, donde lo delata
+  la portada y en la portada misma (`_signIn`).
+
+**Cómo mirar lo que ve un equipo que no está a mano.** Sin publicar nada: los
+datos de la sonda del proveedor se leen en cada lectura, así que por un minuto
+se cambia `supplier_portal_probes.search_url_template` a la página que interesa,
+se le pide la lectura a ese equipo, queda la muestra en `unreadable_page` y se
+devuelve el valor (con `where` sobre el valor anterior, y la vuelta puesta antes
+de partir). Así se vio la portada, y con `session_login_url` ese equipo volvió a
+entrar solo, con la versión del ERP que ya tenía. `supplier_credential_access_events`
+dice si llegó a pedir la clave, y `scripts/db/hosted_logs.sh` qué le pidió al
+servidor y en qué orden.
+
+**Con la clave adentro, lo que tenía:** ocho cámaras aro 29 entre $2.200 y
+$4.990 + IVA, sin stock en la lista. El equipo del taller las va a contestar
+solo cuando tenga el lector que pregunta por la palabra sola.
+
+### 11.6 A cada proveedor se le pregunta con sus palabras (2026-12-14)
+
+Probados los cinco proveedores con cuenta con diez repuestos comunes, el
+asistente decía «no tiene» a lo que sí tenían: «cassette 11v» y «rotor 160» en
+los que escriben «PIÑON CASSETTE 11 VEL.» y «DISCO 160mm», «cable freno» en el
+que dice «PIOLA FRENO», «líquido frenos mineral» en el que vende «ACEITE
+MINERAL». La tienda ya sabía esos nombres (`catalog_search_terms`, medidos en
+los pedidos del taller); la lectura de proveedores no los miraba.
+
+- **Un solo dueño de los nombres:** `private.supplier_query_other_names_v1`
+  (`20261214200000`) devuelve la misma pregunta con los otros nombres de la
+  pieza, hasta dos, los que de verdad se usan en el catálogo del taller. Los usan
+  el archivo del proveedor, la conexión pública de su tienda y el lector de la
+  app, también cuando lee para otro equipo.
+- **Se preguntan sólo si con el suyo no está**, en la misma lectura y con 20
+  segundos de plazo. Si no se alcanzó a preguntar por el otro nombre, no es «no
+  tiene»: es `unreadable`.
+- El asistente recibe con qué nombre lo encontró (`searchedAs`) o con cuáles se
+  preguntó (`alsoSearchedAs`), y lo dice.
+- **La medida se compara como rango.** «700x25» calza con «700x18/25C», y
+  «29x2.25» no calza con «29x1.75/2.125» (`_tubeFits`). La válvula escrita «V/A»,
+  «A/V» o «AMERICANA» es la misma.

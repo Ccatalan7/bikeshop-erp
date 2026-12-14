@@ -166,6 +166,7 @@ select is((select (public.assistant_supplier_read_request_v1(id, false) -> 'requ
     'website', 'https://solochile.example.invalid/',
     'browserMethod', null,
     'query', 'camara 29',
+    'otherNames', '[]'::jsonb,
     'hasAccount', true,
     'accountSignInMayBeTried', true),
   'the device of the shop sees what to read, and no address it did not know');

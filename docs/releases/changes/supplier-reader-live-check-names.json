@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "supplier-reader-live-check-names",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/try_supplier_reader_live.mjs",
+      "sha256": "be3091e633a485a8fb2d97e1e7d05f294f9c7018ef191fb9da0b37f0ff5d28c6"
+    }
+  ]
+}

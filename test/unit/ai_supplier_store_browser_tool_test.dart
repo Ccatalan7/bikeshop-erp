@@ -60,6 +60,24 @@ void main() {
       expect(parsed.stores.first.knownMethod, 'portal_table');
       // Un método que esta app no conoce no se usa: se descubre de nuevo.
       expect(parsed.stores.last.knownMethod, isNull);
+      // Un servidor anterior no manda otros nombres de la pieza.
+      expect(parsed.otherNames, isEmpty);
+    });
+
+    test('los otros nombres de la pieza no botan el pedido si vienen mal', () {
+      List<String> names(Object? raw) =>
+          SupplierStoreBrowserRequest.parse(<String, Object?>{
+            'query': 'cassette 11v',
+            'stores': <Object?>[_storeInput(_portal)],
+            'otherNames': raw,
+          })!
+              .otherNames;
+      expect(names(<Object?>[' piñón 11v ', 'freewheel 11v', 'corona 11v']),
+          <String>['piñón 11v', 'freewheel 11v']);
+      expect(names(<Object?>[7, 'x', 'p' * 121, 'piñón 11v']),
+          <String>['piñón 11v']);
+      expect(names('piñón 11v'), isEmpty);
+      expect(names(null), isEmpty);
     });
 
     test('rechaza lo que no es un origen HTTPS limpio', () {
@@ -184,8 +202,11 @@ void main() {
                   if (accountLookupFails) throw StateError('sin permiso');
                   return accountPortals![supplierId];
                 },
-          read: (target, query) async {
-            reads.add('${target.supplierId}|$query');
+          read: (target, query, {otherNames = const <String>[]}) async {
+            reads.add(<String>[
+              '${target.supplierId}|$query',
+              ...otherNames,
+            ].join(' / '));
             readTargets.add(target);
             return (read ??
                 (_) => SupplierStoreBrowserReading.read(
@@ -236,9 +257,20 @@ void main() {
       expect(recorded, hasLength(2));
       for (final entry in recorded) {
         expect(entry.requestId, _request);
+        // Con el nombre que se preguntó: así la encuentra la pregunta igual.
         expect(entry.query, 'motor sellado 118');
         expect(entry.reading.status, SupplierStoreBrowserStatus.ok);
       }
+    });
+
+    test('cada proveedor se lee también con los otros nombres', () async {
+      await tool().run(_clientRequest(<String, Object?>{
+        'query': 'cassette 11v',
+        'otherNames': <Object?>['piñón 11v'],
+        'stores': <Object?>[_storeInput(_portal)],
+      }));
+      expect(reads, <String>['$_portal|cassette 11v / piñón 11v']);
+      expect(recorded.single.query, 'cassette 11v');
     });
 
     test('sólo navega al sitio guardado en la ficha del proveedor', () async {

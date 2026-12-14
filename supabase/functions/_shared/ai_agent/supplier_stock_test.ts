@@ -76,6 +76,8 @@ function envelope(items: JsonObject[], tenant = tenantId): JsonObject {
 }
 
 interface SetupExtras {
+  /// La misma pregunta con los otros nombres de la pieza, como la da la base.
+  otherNames?: JsonObject[string];
   /// Lo que contesta el servidor al leer una tienda.
   serverReading?: Awaited<ReturnType<SupplierStoreReader["read"]>>;
   /// Lo que la app lleva anotado para un pedido, en cada consulta.
@@ -94,7 +96,12 @@ function setup(items: JsonObject[], tenant = tenantId, extras: SetupExtras = {})
   const client: AgentRpcClient = {
     rpc(name, parameters) {
       rpcCalls.push({ name, parameters });
-      if (name === "assistant_supplier_stock_v1") return Promise.resolve(envelope(items, tenant));
+      if (name === "assistant_supplier_stock_v1") {
+        return Promise.resolve({
+          ...envelope(items, tenant),
+          ...(extras.otherNames === undefined ? {} : { otherNames: extras.otherNames }),
+        });
+      }
       if (name === "assistant_record_supplier_store_reading_v1") {
         return Promise.resolve({ recorded: true });
       }
@@ -329,6 +336,44 @@ Deno.test("a store is read live and the reading is recorded", async () => {
   assertEquals(record?.parameters.p_origin, "https://droppbike.cl");
   assertEquals(record?.parameters.p_run_id, "44444444-4444-4444-8444-444444444444");
   assertEquals(rpcCalls[0].parameters.p_supplier_names, ["Droppbike"]);
+});
+
+Deno.test("suppliers are asked with the other names the shop gives a part", async () => {
+  // 2026-12-14: tres de cinco proveedores «no tenían» cassette 11v; en sus
+  // catálogos es «PIÑÓN CASSETTE 11 VEL.».
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, reads } = setup(
+    [
+      { ...feedItem("2026-12-13T14:50:00.000Z"), searchedAs: "piñón 11v" },
+      storeItem(),
+      portalItem({ hasAccount: true }),
+    ],
+    tenantId,
+    {
+      clock: time.clock,
+      otherNames: ["piñón 11v", "freewheel 11v", "corona 11v", 7, " "],
+      browserReadings: () => [browserReading()],
+    },
+  );
+  const output = JSON.parse(
+    (await run(executor, { query: "cassette 11v", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  const names = ["piñón 11v", "freewheel 11v"];
+  assertEquals(output.alsoSearchedAs, names, "the model knows what was already tried");
+  assertEquals(output.items[0].searchedAs, "piñón 11v");
+  assertEquals(reads.map((input) => input.otherNames), [names]);
+  assertEquals(link.requests.map((request) => request.input.otherNames), [names]);
+
+  const plain = setup([storeItem()]);
+  const without = JSON.parse(
+    (await run(plain.executor, { query: "casco", suppliers: null })).outputText,
+  );
+  assertEquals(without.alsoSearchedAs, undefined);
+  assertEquals(plain.reads[0].otherNames, undefined);
 });
 
 Deno.test("a fresh reading of the same search is reused without going out", async () => {
@@ -891,7 +936,7 @@ Deno.test("a site that answers with its own error is down for everyone", async (
 Deno.test("«it has none» counts only from a reader that checks it", async () => {
   // 2026-12-14: el computador del taller corría la versión anterior del ERP y
   // el asistente dijo que el proveedor «no tiene cámaras 29». Tiene siete.
-  const said = async (readerVersion: string | null, recent: boolean) => {
+  const said = async (readerVersion: string | null, recent: boolean, otherNames?: string[]) => {
     const time = fakeClock();
     const reading = browserReading({
       status: "no_matches",
@@ -906,7 +951,7 @@ Deno.test("«it has none» counts only from a reader that checks it", async () =
         recentReading: recent ? { ...reading, readBy: "erp_browser" } : null,
       })],
       tenantId,
-      { clock: time.clock, browserReadings: () => [reading] },
+      { clock: time.clock, otherNames, browserReadings: () => [reading] },
     );
     const output = JSON.parse(
       (await run(executor, { query: "camara 29", suppliers: null }, {
@@ -923,6 +968,9 @@ Deno.test("«it has none» counts only from a reader that checks it", async () =
     assertEquals(await said("1.3.0", recent), "no_matches");
     assertEquals(await said("1.10.0", recent), "no_matches");
     assertEquals(await said("2.0.0", recent), "no_matches");
+    // Con otros nombres que preguntar, vale el de un lector que los usa.
+    assertEquals(await said("1.3.0", recent, ["piñón 29"]), "not_confirmed");
+    assertEquals(await said("1.4.0", recent, ["piñón 29"]), "no_matches");
   }
 });
 

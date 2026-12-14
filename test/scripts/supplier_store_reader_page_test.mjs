@@ -188,3 +188,93 @@ test('con signo manda el signo: el impuesto compartido no elige el tachado', asy
     'Neumático modelo 3 |  | 12990 | + IVA',
   ]);
 });
+
+// La hoja de estilos de un mayorista real esconde la pagina entera hasta que
+// termina de cargar (medido el 2026-12-14): su formulario de ingreso estaba y
+// el lector no lo veia, o si, segun cuanto tardara.
+const CURTAIN = `<style>body:not(.loaded)>:not(.loading-overlay),
+  body:not(.loaded)>:not(.loading-overlay) *{visibility:hidden!important}</style>
+  <div class="loading-overlay">Cargando</div>`;
+const LOGIN = `<form action="INC_check.php" method="POST">
+  <label>Ingrese Email</label><input type="email" name="Email_TXT" value="alguien@ejemplo.cl">
+  <label>Ingrese Contraseña</label><input type="password" name="Clave_TXT" value="no-sale-de-aqui">
+  <button>INGRESAR</button></form>`;
+const BRANDS = '<main><h2>Nuestras marcas</h2><p>Bicicletas, accesorios y repuestos a nivel nacional.</p></main>';
+const detect = () => {
+  const seen = globalThis.__vinabikeStoreReader.detect();
+  return [seen.revealed, seen.hasLoginForm, seen.session, seen.sessionIsGuess];
+};
+
+test('una pagina que su tema todavia esconde no pierde su ingreso', async () => {
+  const home = `${CURTAIN}<div class="page-wrapper"><nav>${LOGIN}</nav>${BRANDS}</div>`;
+  assert.deepEqual(await read(home, '/', detect), [false, true, 'signed_out', true]);
+  assert.deepEqual(
+    await read(`${home}<script>document.body.classList.add('loaded')</script>`, '/', detect),
+    [true, true, 'signed_out', true],
+  );
+});
+
+test('un ingreso escondido en una pagina a la vista no pide la sesion', async () => {
+  for (const hide of ['visibility:hidden', 'display:none']) {
+    const page = `<div class="page-wrapper">${BRANDS}<div style="${hide}">${LOGIN}</div></div>`;
+    assert.deepEqual(await read(page, '/', detect), [true, false, null, false], hide);
+  }
+});
+
+test('una lista que su tema todavia esconde tambien dice que sigue', async () => {
+  // Sin esto la lista parecia completa, y lo que iba en la pagina 2 no estaba.
+  const reading = await read(`${CURTAIN}<div class="page-wrapper">
+    <div id="grilla">${PRODUCTS.map(gridCard).join('')}</div>
+    <nav class="pagination"><a href="/Buscar?palabra=cadena&pagina=2">Siguiente</a></nav></div>`);
+  assert.deepEqual([reading.revealed, reading.offers.length, reading.more], [false, 3, true]);
+});
+
+test('la muestra dice que campos pide la pagina, nunca lo escrito en ellos', async () => {
+  const sample = await read(
+    `<div class="page-wrapper"><nav>${LOGIN}</nav>${BRANDS}<input type="hidden" name="token" value="secreto"></div>`,
+    '/', () => globalThis.__vinabikeStoreReader.samplePage(),
+  );
+  assert.deepEqual(sample.fields, ['email Email_TXT', 'password Clave_TXT']);
+  assert.doesNotMatch(JSON.stringify(sample), /alguien@|no-sale-de-aqui|secreto/);
+});
+
+test('a la conexion de una tienda se le pide la lista corta o la completa', async () => {
+  // Con 20 productos la lista de una palabra ancha quedaba a medias: «cámara»
+  // traia 20 de 63 y las de aro 29 iban despues.
+  const page = await browser.newPage();
+  try {
+    const asked = [];
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/') {
+        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>Tienda</body>' });
+      }
+      if (url.pathname !== '/wp-json/wc/store/v1/products') return route.abort();
+      asked.push(url.searchParams.get('per_page'));
+      const count = Math.min(Number(url.searchParams.get('per_page')), 63);
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(Array.from({ length: count }, (_, index) => ({
+          name: `Cámara ${index + 1}`, sku: String(index), is_in_stock: true,
+          prices: { price: '1990', currency_minor_unit: 0, currency_code: 'CLP' },
+          permalink: `${SITE}/producto/${index}`,
+        }))),
+      });
+    });
+    await page.goto(`${SITE}/`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(source);
+    const counts = [];
+    for (const most of [undefined, 100, 5000, 0]) {
+      const answer = await page.evaluate(
+        (value) => globalThis.__vinabikeStoreReader.readApi('woocommerce_store_api', 'camara', value),
+        most,
+      );
+      assert.equal(answer.outcome, 'read');
+      counts.push(answer.offers.length);
+    }
+    assert.deepEqual(asked, ['20', '100', '100', '1']);
+    assert.deepEqual(counts, [20, 63, 63, 1]);
+  } finally {
+    await page.close();
+  }
+});

@@ -18,6 +18,7 @@ Map<String, Object?> _answer(
   String? requestId, {
   String tenant = _tenant,
   String? website = 'https://www.solochile.cl/',
+  Object? otherNames,
 }) =>
     <String, Object?>{
       'authorityTenantId': tenant,
@@ -30,6 +31,7 @@ Map<String, Object?> _answer(
               'website': website,
               'browserMethod': null,
               'query': ' camara 29 ',
+              'otherNames': otherNames,
               'hasAccount': true,
               'accountSignInMayBeTried': true,
             },
@@ -44,6 +46,7 @@ void main() {
       )!;
       expect(parsed.requestId, _first);
       expect(parsed.query, 'camara 29');
+      expect(parsed.otherNames, isEmpty);
       expect(parsed.target.supplierId, _supplier);
       expect(parsed.target.origin, 'https://www.solochile.cl');
       expect(parsed.target.hasAccount, isTrue);
@@ -83,8 +86,8 @@ void main() {
           tool: SupplierStoreBrowserClientTool(
             opensFromHere: (_) async => opens,
             registeredOrigin: (_) async => 'https://www.solochile.cl',
-            read: (target, query) async {
-              reads.add(query);
+            read: (target, query, {otherNames = const <String>[]}) async {
+              reads.add(<String>[query, ...otherNames].join(' / '));
               await hold?.future;
               return SupplierStoreBrowserReading.read(
                 method: SupplierStoreBrowserMethod.pageCards,
@@ -122,6 +125,14 @@ void main() {
       expect(asks, <String>['mira $_first', 'toma $_first']);
       expect(reads, <String>['camara 29']);
       expect(recorded, <String>['$_first|ok']);
+    });
+
+    test('lee también con los otros nombres de la pieza', () async {
+      await relay(
+        door: (requestId, claim) =>
+            _answer(_first, otherNames: <Object?>['cámara aro 29', 7]),
+      ).announced(_first);
+      expect(reads, <String>['camara 29 / cámara aro 29']);
     });
 
     test('un equipo que tampoco alcanza el sitio no lo toma', () async {

@@ -14,8 +14,21 @@ import '../../purchases/services/supplier_credential_service.dart';
 import '../models/ai_agent_gateway_contracts.dart';
 import '../models/ai_assistant_client_tool.dart';
 
+/// Lee una tienda. `otherNames` es la misma pregunta con los otros nombres de
+/// la pieza.
 typedef SupplierStoreBrowserRead = Future<SupplierStoreBrowserReading> Function(
-    SupplierStoreBrowserTarget target, String query);
+  SupplierStoreBrowserTarget target,
+  String query, {
+  List<String> otherNames,
+});
+
+/// Los otros nombres de la pieza que manda el servidor, limpios. Lo que no
+/// tenga esa forma se ignora: la pregunta tal cual alcanza para leer.
+List<String> supplierOtherNames(Object? raw) => <String>[
+      if (raw is List)
+        for (final name in raw.whereType<String>())
+          if (name.trim().length >= 2 && name.trim().length <= 120) name.trim(),
+    ].take(2).toList(growable: false);
 
 typedef SupplierStoreBrowserRecord = Future<void> Function({
   required String requestId,
@@ -46,9 +59,11 @@ class SupplierStoreBrowserRequest {
   const SupplierStoreBrowserRequest({
     required this.query,
     required this.stores,
+    this.otherNames = const <String>[],
   });
 
   final String query;
+  final List<String> otherNames;
   final List<SupplierStoreBrowserTarget> stores;
 
   static const int maxStores = 5;
@@ -100,6 +115,7 @@ class SupplierStoreBrowserRequest {
     }
     return SupplierStoreBrowserRequest(
       query: query.trim(),
+      otherNames: supplierOtherNames(input['otherNames']),
       stores: List<SupplierStoreBrowserTarget>.unmodifiable(targets),
     );
   }
@@ -195,13 +211,14 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     // proveedor, y esperar uno no puede atrasar a otro.
     await Future.wait(<Future<void>>[
       for (final target in input.stores)
-        _readOne(request.id, input.query, target),
+        _readOne(request.id, input.query, input.otherNames, target),
     ]);
   }
 
   Future<void> _readOne(
     String requestId,
     String query,
+    List<String> otherNames,
     SupplierStoreBrowserTarget target,
   ) async {
     SupplierStoreBrowserReading reading;
@@ -217,7 +234,7 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
         // Un sitio que no abre desde aquí se dice en segundos: el servidor se
         // lo pide a otro equipo de la tienda con lo que queda del plazo.
         reading = await _opensFromHere(read.origin)
-            ? await _read(read, query)
+            ? await _read(read, query, otherNames: otherNames)
             : const SupplierStoreBrowserReading.failed(
                 SupplierStoreBrowserStatus.unreachable,
               );
@@ -250,11 +267,12 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     required String query,
     required SupplierStoreBrowserTarget target,
     required Future<bool> Function() claim,
+    List<String> otherNames = const <String>[],
   }) async {
     final site = await _siteToRead(target);
     if (site == null || !await _opensFromHere(site.origin)) return;
     if (!await claim()) return;
-    final reading = await _read(site, query);
+    final reading = await _read(site, query, otherNames: otherNames);
     await _write(requestId, site, query, reading);
   }
 

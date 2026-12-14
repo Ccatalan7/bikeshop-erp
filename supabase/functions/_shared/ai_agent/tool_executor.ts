@@ -1026,6 +1026,9 @@ const SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST = 5;
 /// desde el de quien pregunta. Lo toma el que sí lo alcanza, en uno o dos
 /// segundos; si nadie lo tomó, no hay otro equipo abierto que pueda.
 const SUPPLIER_ELSEWHERE_CLAIM_WAIT_MS = 9_000;
+/// Con cuántos otros nombres se vuelve a preguntar: cada uno es otra vuelta
+/// completa en la tienda de cada proveedor.
+const SUPPLIER_OTHER_NAMES = 2;
 const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
   "ok",
   "no_matches",
@@ -1041,6 +1044,9 @@ const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
 /// cámaras le compra el taller «no tiene cámaras 29» por la lectura de un
 /// computador que todavía corría la versión anterior.
 const SUPPLIER_READER_THAT_CHECKS = [1, 3, 0] as const;
+/// Y desde cuál pregunta también con los otros nombres de la pieza: con una
+/// anterior, el «no tiene» de «cassette» no dice nada de «piñón».
+const SUPPLIER_READER_WITH_OTHER_NAMES = [1, 4, 0] as const;
 /// Con qué sesión leyó la app la tienda de un proveedor donde el taller
 /// tiene cuenta: con la de la cuenta, sin ninguna, o tras un ingreso que no
 /// resultó.
@@ -1077,6 +1083,7 @@ async function executeSupplierStock(
   }
   const query = args.query.trim();
   let targets: JsonObject[];
+  let otherNames: readonly string[];
   try {
     throwIfAborted(signal);
     const value = await client.rpc(
@@ -1089,6 +1096,7 @@ async function executeSupplierStock(
       AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
     );
     targets = supplierStockTargets(value, authority.tenantId);
+    otherNames = supplierOtherNames(value);
   } catch (_) {
     return unavailable(authority.tenantId, "tool_source_unavailable");
   }
@@ -1123,6 +1131,7 @@ async function executeSupplierStock(
       browserEndsAt,
       clock,
       context?.runId ?? null,
+      otherNames,
     )
     : undefined;
 
@@ -1136,8 +1145,16 @@ async function executeSupplierStock(
   const storeTargets = targets
     .filter((target) => target.source === "store")
     .slice(0, SUPPLIER_STOCK_MAX_ANSWERS - feeds.length);
+  const hasOtherNames = otherNames.length > 0;
   const plans = storeTargets.map((target) =>
-    planStoreRead(target, now, browser !== undefined, withoutBrowser, accountBrowser)
+    planStoreRead(
+      target,
+      now,
+      browser !== undefined,
+      withoutBrowser,
+      accountBrowser,
+      hasOtherNames,
+    )
   );
   // Lo que ya se sabe que es del navegador sale al tiro, mientras el servidor
   // lee las demás tiendas.
@@ -1145,7 +1162,7 @@ async function executeSupplierStock(
   const serverItems = await Promise.all(
     plans.map((plan) =>
       plan.kind === "server"
-        ? readStoreFromServer(plan, query, client, reader, signal, context, now)
+        ? readStoreFromServer(plan, query, otherNames, client, reader, signal, context, now)
         : Promise.resolve(null)
     ),
   );
@@ -1172,7 +1189,7 @@ async function executeSupplierStock(
       const wentToBrowser = plan.kind === "browser" || escalated.has(index);
       if (wentToBrowser && browser?.asked(supplierId)) {
         const reading = browserReadings.get(supplierId);
-        return reading ? visibleBrowserReading(plan.target, reading, now) : visibleStoreReading(
+        return reading ? visibleBrowserReading(plan.target, reading, now, hasOtherNames) : visibleStoreReading(
           plan.target.supplierName,
           { method: "erp_browser", status: "reading", offers: [] },
           null,
@@ -1201,6 +1218,7 @@ async function executeSupplierStock(
     asOf,
     status: result.status,
     query,
+    ...(otherNames.length > 0 ? { alsoSearchedAs: otherNames } : {}),
     items,
   });
   const outputBytes = new TextEncoder().encode(outputText).byteLength;
@@ -1208,6 +1226,20 @@ async function executeSupplierStock(
     return unavailable(authority.tenantId, "tool_output_too_large");
   }
   return { result, outputText, outputBytes, succeeded: true };
+}
+
+/// La misma pregunta con los otros nombres de la pieza, del vocabulario del
+/// taller (`private.supplier_query_other_names_v1`). Probados el 2026-12-14 los
+/// cinco proveedores con cuenta, tres decían «no tiene» a «cassette 11v»: en
+/// sus catálogos es «piñón».
+function supplierOtherNames(value: unknown): readonly string[] {
+  const names = (value as Record<string, unknown> | null)?.otherNames;
+  if (!Array.isArray(names)) return [];
+  return names
+    .filter((name): name is string =>
+      typeof name === "string" && name.trim().length >= 2 && utf8Bytes(name) <= 120
+    )
+    .slice(0, SUPPLIER_OTHER_NAMES);
 }
 
 /// Lo que contestó la base, comprobado: el taller de quien pregunta y filas
@@ -1256,6 +1288,7 @@ function visibleFeedStock(target: JsonObject, now: number): JsonObject {
     minutesSinceRead: minutesSince(target.readAt, now),
     accountDiscountPercent: finiteNumberOrNull(target.accountDiscountPercent),
     totalMatches: finiteNumberOrNull(target.totalMatches) ?? offers.length,
+    ...(typeof target.searchedAs === "string" ? { searchedAs: target.searchedAs } : {}),
     offers: offers.slice(0, 8).flatMap((raw) => {
       if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return [];
       const offer = raw as JsonObject;
@@ -1302,18 +1335,25 @@ function visibleStoreOffers(offers: readonly SupplierStoreOffer[] | JsonValue): 
 
 /// Si el lector que hizo una lectura comprueba lo que no encuentra: mira la
 /// lista completa y prueba otras formas de nombrarlo antes de decir que no hay.
-function readerChecksAbsence(version: JsonValue | undefined): boolean {
+function readerChecksAbsence(version: JsonValue | undefined, hasOtherNames: boolean): boolean {
   if (typeof version !== "string") return false;
   const parts = version.split(".").map(Number);
   if (parts.length !== 3 || !parts.every(Number.isInteger)) return false;
-  const differs = parts.findIndex((part, index) => part !== SUPPLIER_READER_THAT_CHECKS[index]);
-  return differs === -1 || parts[differs] > SUPPLIER_READER_THAT_CHECKS[differs];
+  const least = hasOtherNames ? SUPPLIER_READER_WITH_OTHER_NAMES : SUPPLIER_READER_THAT_CHECKS;
+  const differs = parts.findIndex((part, index) => part !== least[index]);
+  return differs === -1 || parts[differs] > least[differs];
 }
 
 /// El estado de una lectura del navegador, como se le dice al modelo: un «no
 /// tiene» que nadie comprobó no es un «no tiene».
-function provenBrowserStatus(status: string, readerVersion: JsonValue | undefined): string {
-  return status === "no_matches" && !readerChecksAbsence(readerVersion) ? "not_confirmed" : status;
+function provenBrowserStatus(
+  status: string,
+  readerVersion: JsonValue | undefined,
+  hasOtherNames: boolean,
+): string {
+  return status === "no_matches" && !readerChecksAbsence(readerVersion, hasOtherNames)
+    ? "not_confirmed"
+    : status;
 }
 
 function visibleStoreReading(
@@ -1373,6 +1413,7 @@ function visibleBrowserReading(
   target: JsonObject,
   reading: JsonObject,
   now: number,
+  hasOtherNames: boolean,
 ): JsonObject {
   const status = typeof reading.status === "string" &&
       SUPPLIER_BROWSER_STATUSES.has(reading.status)
@@ -1383,7 +1424,7 @@ function visibleBrowserReading(
       target.supplierName,
       {
         method: "erp_browser",
-        status: provenBrowserStatus(status, reading.readerVersion),
+        status: provenBrowserStatus(status, reading.readerVersion, hasOtherNames),
         offers: reading.offers ?? [],
       },
       typeof reading.checkedAt === "string" ? reading.checkedAt : null,
@@ -1527,7 +1568,8 @@ function planStoreRead(
   now: number,
   browserAvailable: boolean,
   withoutBrowser: "not_on_this_device" | "no_time_left",
-  accountBrowser = false,
+  accountBrowser: boolean,
+  hasOtherNames: boolean,
 ): StorePlan {
   // Un proveedor que no vende en línea, o un mercado, medido hace menos de un
   // mes: no hay qué abrir.
@@ -1565,7 +1607,7 @@ function planStoreRead(
             {
               method: reading.method,
               status: fromBrowser
-                ? provenBrowserStatus(reading.status, reading.readerVersion)
+                ? provenBrowserStatus(reading.status, reading.readerVersion, hasOtherNames)
                 : reading.status,
               offers: reading.offers ?? [],
             },
@@ -1662,6 +1704,7 @@ function planStoreRead(
 async function readStoreFromServer(
   plan: ServerStorePlan,
   query: string,
+  otherNames: readonly string[],
   client: AgentRpcClient,
   reader: SupplierStoreReader | undefined,
   signal: AbortSignal,
@@ -1687,6 +1730,7 @@ async function readStoreFromServer(
         origin,
         query,
         knownMethod: isPublicStoreMethod(knownMethod) ? knownMethod : null,
+        ...(otherNames.length > 0 ? { otherNames } : {}),
       },
       AbortSignal.any([signal, AbortSignal.timeout(SUPPLIER_STORE_READ_TIMEOUT_MS)]),
     );
@@ -1752,6 +1796,7 @@ class SupplierBrowserReadings {
     private readonly endsAt: number,
     private readonly clock: AgentToolClock,
     private readonly runId: string | null,
+    private readonly otherNames: readonly string[],
   ) {}
 
   asked(supplierId: string): boolean {
@@ -1787,6 +1832,8 @@ class SupplierBrowserReadings {
       const part = stores.slice(start, start + SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST);
       const id = this.bridge.request(SUPPLIER_STORE_BROWSER_TOOL, {
         query: this.query,
+        // Una app anterior no los mira y pregunta como siempre.
+        ...(this.otherNames.length > 0 ? { otherNames: this.otherNames } : {}),
         budgetMs: remaining - SUPPLIER_BROWSER_APP_MARGIN_MS,
         stores: part,
       });

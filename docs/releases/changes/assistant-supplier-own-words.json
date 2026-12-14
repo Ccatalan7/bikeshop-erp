@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "assistant-supplier-own-words",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "Asistente: busca como lo llama cada proveedor",
+  "summary": "El Asistente IA podía decir que un proveedor no tenía un repuesto porque en su catálogo se llama de otra forma. Ahora pregunta también con los otros nombres de la pieza: cassette y piñón, rotor y disco, cable y piola.",
+  "items": [
+    "Las medidas de cámaras se comparan como rango: «700x25» encuentra también una cámara «700x18/25».",
+    "Si algo quedó sin preguntar o sin leer, dice que no se sabe en vez de «no tiene»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
+      "sha256": "c7093e2b45c9129784e6ea8a3f780f8e1c3659ea9b201632ba69856e47493c53"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/supplier_store_read_relay.dart",
+      "sha256": "60faf048c75fa57dfba630acb1c9e7af991eaeac3972e1c594a2952d6e118cc2"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "8810bdf3577542e39dca4e56357d2f45a46792603d16b8aa7542719ebdf7261e"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "78be36799eb6385632ef04427d18fdc345f5caeea2de9ef7339161a5b59bfb25"
+    },
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "49cbec3234465a138cd5111dd83b3dcbd88e7cfdef5bbc8d4eabbf1d089d5aad"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "d31410dab71e15c7bbe5e20d040439ca16350e9d0a30fba72fe7d0985b8b7519"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "d9a0e98e5ee5cd9f91141b13e287d4921dcf169dbb9c3802920f1dd6ff349ab2"
+    },
+    {
+      "path": "supabase/functions/_shared/supplier_catalog/store_reader.ts",
+      "sha256": "b84487df8a0456edfe665193243954ecff33e3efad4d0dc79690f981bc88f599"
+    },
+    {
+      "path": "supabase/migrations/20261214200000_suppliers_are_asked_in_the_shop_words.sql",
+      "sha256": "4e67fe92407a2c617bbb95e4543f19e12a06a377fbd9e311e8347e91df2f7e6c"
+    }
+  ]
+}

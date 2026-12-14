@@ -14,7 +14,7 @@ library;
 /// `assets/browser/supplier_store_reader.js`. Viaja con cada una: un «no
 /// tiene» vale según quién lo leyó, y en una tienda puede haber computadores
 /// con versiones distintas del ERP (2026-12-14).
-const String supplierStoreReaderVersion = '1.3.0';
+const String supplierStoreReaderVersion = '1.4.0';
 
 /// Cómo terminó una lectura. Los nombres de cable son los de
 /// `supplier_store_readings.status` (20261214170000).
@@ -433,6 +433,57 @@ bool _hasMeasure(String measureText, String measure) {
   return false;
 }
 
+/// Una cámara se vende para un rango de anchos: «700X25/38C» le sirve a un
+/// neumático de 32, y «700X18 25» a uno de 25. Medido el 2026-12-14: a «camara
+/// 700x25» un proveedor «no tenía» la 700x18/25.
+///
+/// Null si no se pregunta por una cámara con su rueda y su ancho.
+({String wheel, double width})? _tubeAsked(String query) {
+  final normalized = supplierStockNormalized(query);
+  if (!RegExp(r'(?:^| )camaras?(?: |$)').hasMatch(normalized)) return null;
+  final match = RegExp(r'([0-9]{2,3}(?:\.5)?)x([0-9]{1,2}(?:\.[0-9]{1,3})?)')
+      .firstMatch(_measureText(normalized));
+  final width = double.tryParse(match?.group(2) ?? '');
+  return match == null || width == null
+      ? null
+      : (wheel: match.group(1)!, width: width);
+}
+
+bool _tubeFits(String measureText, ({String wheel, double width}) asked) {
+  // «48mm» después del ancho es el largo de la válvula, no otro ancho.
+  final ranges = RegExp(
+    '(?:^|[^0-9.])${RegExp.escape(asked.wheel)}x'
+    r'([0-9]{1,2}(?:\.[0-9]{1,3})?)c?\s*[-/ ]\s*'
+    r'([0-9]{1,2}(?:\.[0-9]{1,3})?)(?![0-9.])(?!\s*mm)',
+  );
+  for (final range in ranges.allMatches(measureText)) {
+    final from = double.parse(range.group(1)!);
+    final to = double.parse(range.group(2)!);
+    if (from < to && from <= asked.width && asked.width <= to) return true;
+  }
+  return false;
+}
+
+/// Las válvulas como las escriben los catálogos: «A/V», «V/AUTO», «F/V».
+final Map<String, RegExp> _valves = <String, RegExp>{
+  for (final word in const <String>['auto', 'schrader', 'americana', 'av'])
+    word: RegExp(r'(?:^|[^a-z])(?:a/?v|v/?a(?:uto)?|auto|schrader|americana)'
+        r'(?![a-z])'),
+  for (final word in const <String>['presta', 'francesa', 'fv'])
+    word: RegExp(r'(?:^|[^a-z])(?:f/?v|v/?f(?:rancesa)?|presta|francesa)'
+        r'(?![a-z])'),
+};
+
+/// Si el nombre dice [word]. De una válvula, en cualquiera de sus formas; y
+/// «válvula» está dicha en un nombre que ya dice cuál es.
+bool _says(String haystack, String word) {
+  final valve = _valves[word];
+  if (valve != null) return valve.hasMatch(haystack);
+  if (haystack.contains(word)) return true;
+  return word == 'valvula' &&
+      _valves.values.any((pattern) => pattern.hasMatch(haystack));
+}
+
 /// Un envase o una cantidad delante del nombre: «JUEGO DE DIRECCIÓN» es la
 /// dirección.
 const Set<String> _containers = <String>{
@@ -516,8 +567,11 @@ List<SupplierStoreBrowserOffer> rankSupplierStoreOffers(
       .where((token) => !_hasDigit(token))
       .map(_singular)
       .toList(growable: false);
+  final tube = _tubeAsked(query);
+  final asksMotorcycle = _motorcycle.hasMatch(supplierStockNormalized(query));
   final full = <SupplierStoreBrowserOffer>[];
   final near = <SupplierStoreBrowserOffer>[];
+  final motorcycle = <SupplierStoreBrowserOffer>[];
   final seen = <String>{};
   for (final offer in offers) {
     final haystack = supplierStockNormalized(
@@ -528,21 +582,51 @@ List<SupplierStoreBrowserOffer> rankSupplierStoreOffers(
     final key = '$haystack|${offer.price}';
     if (!seen.add(key)) continue;
     final measureText = _measureText(haystack);
-    final hasMeasures =
-        measures.every((measure) => _hasMeasure(measureText, measure));
+    final fits = tube != null && _tubeFits(measureText, tube);
+    final hasMeasures = measures.every((measure) =>
+        _hasMeasure(measureText, measure) ||
+        (fits && _isTubeMeasure(measure, tube)));
     if (!hasMeasures) continue;
-    final wordHits = words.where(haystack.contains).length;
+    final wordHits = words.where((word) => _says(haystack, word)).length;
     if (wordHits == words.length &&
         (words.isEmpty ||
             _namesThePart(supplierStockNormalized(offer.name), words.first))) {
-      full.add(offer.copyWith(partial: false));
+      if (!asksMotorcycle && _motorcycle.hasMatch(haystack)) {
+        motorcycle.add(offer.copyWith(partial: true));
+      } else {
+        full.add(offer.copyWith(partial: false));
+      }
     } else if (wordHits * 2 >= words.length &&
         (wordHits > 0 || words.isEmpty)) {
       near.add(offer.copyWith(partial: true));
     }
   }
-  final ranked = <SupplierStoreBrowserOffer>[...full, ...near];
+  final ranked = <SupplierStoreBrowserOffer>[...full, ...near, ...motorcycle];
   return ranked.length > limit ? ranked.sublist(0, limit) : ranked;
+}
+
+/// Un repuesto de moto, por lo que su nombre dice. Un mayorista vende los dos,
+/// y «pastilla de freno» traía la de una Yamaha entre las de bicicleta
+/// (2026-12-14). No se esconde: queda al final, como parecido.
+///
+/// Sólo marcas y modelos que ninguna pieza de bicicleta lleva en el nombre,
+/// comprobado contra el catálogo del taller y el archivo de un mayorista: un
+/// código suelto como «NS 180», «CB-531», «HJ-612» o «SX-12» es un candado, un
+/// neumático, una herradura o una bicicleta; y «100 cc» es líquido de frenos.
+final RegExp _motorcycle = RegExp(
+  r'(?:^|[^a-z])(?:yamaha|honda|suzuki|kawasaki|bajaj|zongshen|keeway|lifan|'
+  r'loncin|euromot[a-z]*|haojue|takasaki|motocicletas?|motos?|ybr|xtz|'
+  r'ktm (?:sx|exc|duke|adventure))(?![a-z])',
+);
+
+/// Si una medida de la pregunta es la rueda o el ancho de la cámara pedida:
+/// «700x25», o el «2.10» de «29 x 2.10».
+bool _isTubeMeasure(String measure, ({String wheel, double width}) tube) {
+  final text = _measureText(measure).replaceFirst(RegExp(r'c$'), '');
+  final sides = text.split('x');
+  return sides.length == 2
+      ? sides[0] == tube.wheel && double.tryParse(sides[1]) == tube.width
+      : text == tube.wheel || double.tryParse(text) == tube.width;
 }
 
 /// Qué escribir en el buscador de un portal que acepta pocas letras.
@@ -704,22 +788,74 @@ const Set<String> _wheelSizes = <String>{
 };
 
 /// Otras formas de pedirle lo mismo a la búsqueda de una tienda, cuando la
-/// frase tal cual no trajo nada, en orden: como la escriben los catálogos
-/// chilenos («cámara aro 29») y sin las palabras con números.
+/// frase tal cual no trajo nada, de la más angosta a la más ancha: como la
+/// escriben los catálogos chilenos («cámara aro 29»), con la rueda sola
+/// («camara 700x25» → «camara 700»), la pieza con sus medidas y la pieza sola.
 ///
 /// Medido el 2026-12-13 en el portal mayorista de un proveedor (WooCommerce):
 /// «camara 29» no trae nada y «camara aro 29» trae las ocho cámaras 29 que
-/// tiene. Antes se probaba sólo «camara», que trae las primeras veinte cámaras
-/// de cualquier aro, y esas viajaban como respuesta. Lo que vuelve de una de
-/// estas búsquedas se filtra con [rankSupplierStoreOffers] contra la frase
-/// pedida.
+/// tiene. Al día siguiente, «camara 29 schrader» tampoco traía nada: en sus
+/// nombres es «A/V». Esas búsquedas piden todas las palabras, y una que el
+/// catálogo escribe de otra forma las deja en cero.
+///
+/// Lo que vuelve se filtra con [rankSupplierStoreOffers] contra la frase
+/// pedida: antes «camara» sola entregaba las primeras veinte cámaras de
+/// cualquier aro como respuesta.
 List<String> supplierStoreQueryVariants(String query) {
-  final withWheel = _withWheelWord(query);
-  final relaxed = supplierStoreRelaxedQuery(query);
-  return <String>[
-    if (withWheel != null) withWheel,
-    if (relaxed != null && relaxed != withWheel) relaxed,
-  ];
+  final asked = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final words = asked.split(' ');
+  final part = _partWord(asked);
+  final wheelAlone = _withWheelAlone(asked);
+  final narrowed = part == null
+      ? null
+      : <String>[part, ...(wheelAlone ?? asked).split(' ').where(_hasDigit)]
+          .join(' ');
+  final variants = <String>{
+    if (_withWheelWord(asked) case final phrase?) phrase,
+    <String>[
+      for (final word in words) _hasDigit(word) ? word : _singular(word),
+    ].join(' '),
+    if (wheelAlone != null) ...<String>{
+      if (_withWheelWord(wheelAlone) case final phrase?) phrase,
+      wheelAlone,
+    },
+    if (narrowed != null) ...<String>{
+      if (_withWheelWord(narrowed) case final phrase?) phrase,
+      narrowed,
+    },
+    if (supplierStoreRelaxedQuery(asked) case final phrase?) phrase,
+    if (part != null) part,
+  }..removeWhere((phrase) =>
+      phrase.length < 2 || phrase.toLowerCase() == asked.toLowerCase());
+  return variants.toList(growable: false);
+}
+
+/// La palabra que nombra la pieza, en singular: en español va primero, salvo
+/// un envase («juego de dirección»). Null si la frase no nombra ninguna.
+String? _partWord(String query) {
+  for (final word in query.split(RegExp(r'\s+'))) {
+    final normalized = supplierStockNormalized(word);
+    if (normalized.length < 2 ||
+        _hasDigit(word) ||
+        _stopWords.contains(normalized) ||
+        _containers.contains(normalized)) {
+      continue;
+    }
+    return _singular(word);
+  }
+  return null;
+}
+
+/// «camara 700x25» como «camara 700»: la búsqueda de una tienda no calza
+/// «700x25» con «700 X 25/38C» ni con «700X18 25», y la rueda sola trae todas.
+/// Null si no trae la rueda pegada a su ancho.
+String? _withWheelAlone(String query) {
+  final alone = query.replaceFirstMapped(
+    RegExp(r'\b([0-9]{2,3}(?:[.,]5)?)\s*[xX×]\s*[0-9]{1,2}(?:[.,][0-9]+)?[cC]?'
+        r'(?![0-9])'),
+    (match) => match[1]!,
+  );
+  return alone == query ? null : alone;
 }
 
 /// «camara 29» como la escriben los catálogos chilenos, «camara aro 29». Null
@@ -788,9 +924,12 @@ String? _withWheelWord(String query) {
     supplierStockNormalized(words.first),
     _singular(typed.first),
   }..removeWhere((term) => term.length < 2 || term == asked);
-  final withWheel = _withWheelWord(supplierStorePlainQuery(asked) ?? asked);
+  final plain = supplierStorePlainQuery(asked) ?? asked;
+  final withWheel = _withWheelWord(plain);
+  final wheelAlone = _withWheelAlone(plain);
   final narrower = <String>{
     if (withWheel != null) withWheel,
+    if (wheelAlone != null) wheelAlone,
     if (words.length > 1) '${words[0]} ${words[1]}',
   }..removeWhere((phrase) => phrase == asked);
   final others = words.skip(1).where((other) => other.length >= 4).toList()
@@ -825,10 +964,8 @@ String? supplierStorePlainQuery(String query) {
 /// La búsqueda de una tienda suele no calzar «68/118mm» con «118»: si la
 /// frase entera no trae nada, se prueba una vez sin las palabras con números.
 String? supplierStoreRelaxedQuery(String query) {
-  final words = query
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((word) => word.isNotEmpty && !_hasDigit(word));
+  final words = query.trim().split(RegExp(r'\s+')).where((word) =>
+      word.isNotEmpty && !_hasDigit(word) && word.toLowerCase() != 'x');
   final relaxed = words.join(' ').trim();
   return relaxed.length >= 2 && relaxed != query.trim() ? relaxed : null;
 }

@@ -28,8 +28,11 @@
   // Los textos con tilde van con escapes: este archivo viaja como asset y se
   // inyecta como texto.
 
-  const VERSION = '1.3.0';
-  const MAX_OFFERS = 30;
+  const VERSION = '1.4.0';
+  // Cuanto se pide a la conexion de una tienda: con la frase tal cual, los
+  // primeros; con una palabra sola, la lista entera.
+  const API_OFFERS = 20;
+  const MAX_API_OFFERS = 100;
   // Una pagina de resultados se lee mas entera que una conexion: el ERP la
   // compara despues con lo pedido, y lo que calza puede ir al final.
   const MAX_PAGE_OFFERS = 200;
@@ -105,7 +108,27 @@
     } catch (_) {
       return true;
     }
-    return style.visibility !== 'hidden' && style.display !== 'none';
+    if (style.display === 'none') return false;
+    return style.visibility !== 'hidden' || stillHidden();
+  }
+
+  // Un tema puede esconder la pagina entera hasta que termina de cargar, y en
+  // una ventana que nadie mira puede tardar mucho en mostrarla. Mientras dure,
+  // "visibility" no dice nada de un control en particular. Medido el
+  // 2026-12-14: un portal con el formulario de ingreso en su portada se leia
+  // como si no lo tuviera, y la clave guardada no se llegaba a usar.
+  function stillHidden() {
+    const body = document.body;
+    if (!body) return false;
+    let hidden = false;
+    for (const block of body.children) {
+      if (HIDDEN_TAGS.has(block.tagName) || block.getClientRects().length === 0) continue;
+      // La cortina misma, con o sin su "Cargando...", no es la pagina.
+      if (String(block.textContent || '').trim().length < 60) continue;
+      if (window.getComputedStyle(block).visibility !== 'hidden') return false;
+      hidden = true;
+    }
+    return hidden;
   }
 
   // Un precio chileno: $12.990, $ 12.990, CLP 12.990, 12.990 CLP. El punto
@@ -422,6 +445,15 @@
     return null;
   }
 
+  // La portada de algunos portales es el ingreso, con sesion y sin ella: que
+  // traiga el formulario no prueba que no haya una. Lo dice su pagina de
+  // resultados. Entrar de nuevo en cada lectura es lento y gasta la clave
+  // (medido el 2026-12-14: 18 ingresos en cinco minutos a un mismo portal).
+  function sessionIsGuess(facts) {
+    return sessionChoice(facts) === 'signed_out' &&
+      sessionChoice({ ...facts, hasLoginForm: false }) === null;
+  }
+
   // Donde se inicia sesion en este sitio: su propio enlace, o la direccion
   // conocida de la plataforma. Siempre en el mismo sitio y por HTTPS.
   function loginUrlChoice(facts) {
@@ -454,7 +486,7 @@
   }
 
   // La muestra de una pagina que no se entendio: su armazon, para arreglar el
-  // lector de un portal que solo se ve con la clave del taller. Sin campos,
+  // lector de un portal que solo se ve con la clave del taller. Sin valores,
   // sin guiones, con los correos tapados y los textos cortados.
   const SAMPLE_SKIP = new Set([
     'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'IFRAME', 'HEADER',
@@ -534,8 +566,19 @@
       version: VERSION,
       path: String(location.pathname).slice(0, 200),
       title: clean(document.title, 120),
+      revealed: !stillHidden(),
       tables: document.querySelectorAll('table').length,
       forms: document.querySelectorAll('form').length,
+      // Que campos pide la pagina y si se ven, nunca lo que tengan escrito: un
+      // ingreso que el lector no reconoce se arregla sabiendo esto.
+      fields: [...document.querySelectorAll('input, select, textarea')]
+        .filter((field) => field.type !== 'hidden')
+        .slice(0, 12)
+        .map((field) => [
+          field.type || field.tagName.toLowerCase(),
+          clean(field.name || field.id, 40),
+          visible(field) ? null : '(no se ve)',
+        ].filter(Boolean).join(' ')),
       textLength: document.body ? textOf(document.body).length : 0,
       html: parts.join(''),
     };
@@ -568,7 +611,9 @@
       platforms: platformHints(),
       search: searchForm(),
       session: sessionChoice(facts),
+      sessionIsGuess: sessionIsGuess(facts),
       loginUrl: loginUrlChoice(facts),
+      revealed: !stillHidden(),
       textLength: bodyText.length,
     };
   }
@@ -606,7 +651,7 @@
         priceNote: priceNoteIn(String(product.price_html || '').replace(/<[^>]*>/g, ' ')),
       });
       if (item) offers.push(item);
-      if (offers.length >= MAX_OFFERS) break;
+      if (offers.length >= MAX_API_OFFERS) break;
     }
     return offers;
   }
@@ -630,7 +675,7 @@
         brand: product.vendor,
       });
       if (item) offers.push(item);
-      if (offers.length >= MAX_OFFERS) break;
+      if (offers.length >= MAX_API_OFFERS) break;
     }
     return offers;
   }
@@ -660,7 +705,7 @@
         brand: product.brand,
       });
       if (item) offers.push(item);
-      if (offers.length >= MAX_OFFERS) break;
+      if (offers.length >= MAX_API_OFFERS) break;
     }
     return offers;
   }
@@ -697,14 +742,14 @@
         stockText: product.availability_message,
       });
       if (item) offers.push(item);
-      if (offers.length >= MAX_OFFERS) break;
+      if (offers.length >= MAX_API_OFFERS) break;
     }
     return offers;
   }
 
   const API = {
     woocommerce_store_api: {
-      path: (query) => `/wp-json/wc/store/v1/products?search=${encodeURIComponent(query)}&per_page=20`,
+      path: (query, most) => `/wp-json/wc/store/v1/products?search=${encodeURIComponent(query)}&per_page=${most}`,
       parse: wooOffers,
     },
     shopify_storefront: {
@@ -712,11 +757,12 @@
       parse: shopifyOffers,
     },
     vtex_catalog: {
-      path: (query) => `/api/catalog_system/pub/products/search?ft=${encodeURIComponent(query)}&_from=0&_to=19`,
+      // VTEX corta en 50.
+      path: (query, most) => `/api/catalog_system/pub/products/search?ft=${encodeURIComponent(query)}&_from=0&_to=${Math.min(most, 50) - 1}`,
       parse: vtexOffers,
     },
     prestashop_search: {
-      path: (query) => `/index.php?controller=search&s=${encodeURIComponent(query)}&ajax=1&resultsPerPage=20`,
+      path: (query, most) => `/index.php?controller=search&s=${encodeURIComponent(query)}&ajax=1&resultsPerPage=${most}`,
       parse: prestaShopOffers,
     },
   };
@@ -727,14 +773,17 @@
   //   absent  esa plataforma no es la de esta tienda
   //   login   pide iniciar sesion
   //   failed  no contesto o contesto algo ilegible
-  async function readApi(kind, query) {
+  async function readApi(kind, query, most) {
     const api = API[kind];
     const wanted = clean(query, 120);
+    const count = Number.isInteger(most)
+      ? Math.min(Math.max(most, 1), MAX_API_OFFERS)
+      : API_OFFERS;
     if (!api || wanted.length < 2) return { outcome: 'absent', kind, offers: [] };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(api.path(wanted), {
+      const response = await fetch(api.path(wanted, count), {
         method: 'GET',
         credentials: 'include',
         // Sin cache: "revisa ahora" no contesta con una respuesta guardada,
@@ -1234,6 +1283,7 @@
       asksToSignIn: offers.length === 0 && asksToSignIn(bodyText),
       // La sesion vista en la misma pagina de donde salen los precios.
       session: sessionChoice(sessionFacts()),
+      revealed: !stillHidden(),
       textLength: bodyText.length,
     };
   }
@@ -1247,6 +1297,7 @@
     saysNoResults,
     odooShopChoice,
     sessionChoice,
+    sessionIsGuess,
     loginUrlChoice,
     asksToSignIn,
     wooOffers,
