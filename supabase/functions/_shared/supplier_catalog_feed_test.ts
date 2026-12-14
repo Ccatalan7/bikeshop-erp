@@ -3,6 +3,7 @@ import {
   contentFingerprint,
   parseDelimited,
   parseMkrCsvV1,
+  parseVariantsCsvV1,
   retryAfterSeconds,
   ROWS_PER_CALL,
   runSupplierFeedSync,
@@ -177,6 +178,113 @@ Deno.test("a reading only goes to the supplier's own host", () => {
   assertEquals(supplierFeedUrl("mkr_csv_v1", "https://mkr.cl/api?token=fijo", TOKEN), null);
   assertEquals(supplierFeedUrl("otro_formato", "https://mkr.cl/api?token={token}", TOKEN), null);
   assertEquals(supplierFeedUrl("mkr_csv_v1", "https://mkr.cl/api?token={token}", ""), null);
+});
+
+const VARIANTS_HEADER =
+  "sku,handle,titulo,tipo,marca,opcion1_nombre,opcion1_valor,opcion2_nombre,opcion2_valor,opcion3_nombre,opcion3_valor,stock,disponible,precio_mayorista,precio_mayorista_neto,pvp_sugerido,plazo_entrega,peso_kg,codigo_barras,componentes,imagen_1,imagen_2,imagen_3,imagen_4,descripcion_html,url,actualizado";
+const FRAME_S1 =
+  'C-01,cuadro-trail,Cuadro Trail 29,Cuadro,Marca Uno,Talla,S1,,,,,10,si,119000,100000,178500,Inmediato,2.4,7801234567897,C-01,https://fotos.example/a.jpg,https://fotos.example/a.jpg,http://fotos.example/b.jpg,,"<p>Aluminio, tubos ""hidroformados""</p>",https://tienda.example/c,2026-12-14 16:41';
+const FRAME_S2 =
+  "C-02,cuadro-trail,Cuadro Trail 29,Cuadro,Marca Uno,Talla,S2,,,,,7,no,119000,100000,178500,Inmediato,,0,C-02,,,,,,,2026-12-14 16:41";
+const WHEEL =
+  "R-01,rueda-trasera,Rueda trasera 29,Rueda armada,Marca Uno,Llanta,Enduro 32H,Maza,Trail,Núcleo,XD,5,si,190000,159663.87,261800,48 horas hábiles,2.1,,LL + MZ,https://fotos.example/r.jpg,,,,,,2026-12-14 13:20";
+
+Deno.test("a file of variants becomes one row per size, net of tax, with what describes it", () => {
+  const parsed = parseVariantsCsvV1(`${VARIANTS_HEADER}\n${FRAME_S1}\n${FRAME_S2}\n${WHEEL}\n`);
+  if (!parsed.ok) throw new Error(parsed.error);
+  assertEquals(parsed.rows.length, 3);
+  const [first, second, wheel] = parsed.rows;
+  assertEquals(
+    {
+      sku: first.sku,
+      model: first.productCode,
+      barcode: first.barcode,
+      stock: first.stock,
+      price: first.price,
+      suggested: first.suggestedRetail,
+      name: first.name,
+      photos: first.photos,
+      description: first.description,
+    },
+    {
+      sku: "C-01",
+      model: "cuadro-trail",
+      barcode: "7801234567897",
+      stock: 10,
+      price: "100000",
+      suggested: "150000.00",
+      name: "Cuadro Trail 29 · S1",
+      photos: ["https://fotos.example/a.jpg"],
+      description: '<p>Aluminio, tubos "hidroformados"</p>',
+    },
+  );
+  assertEquals(first.attributes, {
+    model: "cuadro-trail",
+    title: "Cuadro Trail 29",
+    kind: "Cuadro",
+    options: [["Talla", "S1"]],
+    lead_time: "Inmediato",
+    weight_kg: 2.4,
+    parts: "C-01",
+  });
+  // What the supplier marks as not available is not stock, whatever it says.
+  assertEquals(second.stock, 0);
+  assertEquals(second.barcode, null);
+  assertEquals(wheel.name, "Rueda trasera 29 · Enduro 32H · Trail · XD");
+  assertEquals(wheel.price, "159663.87");
+  // The file is as fresh as its stalest row.
+  assertEquals(parsed.writtenAt, "2026-12-14 13:20");
+});
+
+Deno.test("a file of variants without its header, its rows or its hour is refused", () => {
+  assertEquals(parseVariantsCsvV1("sku,titulo\nA,B"), { ok: false, error: "unexpected_header" });
+  assertEquals(parseVariantsCsvV1(VARIANTS_HEADER), { ok: false, error: "empty_file" });
+  assertEquals(
+    parseVariantsCsvV1(`${VARIANTS_HEADER}\n${FRAME_S1.replace("2026-12-14 16:41", "ayer")}`),
+    { ok: false, error: "no_written_time" },
+  );
+});
+
+Deno.test("a change of option, weight or lead time is a change of content", () => {
+  const hash = (row: string) => {
+    const parsed = parseVariantsCsvV1(`${VARIANTS_HEADER}\n${row}`);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.rows[0].contentHash;
+  };
+  assertEquals(hash(FRAME_S1) === hash(FRAME_S1.replace("16:41", "19:41")), true);
+  assertEquals(hash(FRAME_S1) === hash(FRAME_S1.replace("Inmediato,2.4", "Inmediato,2.6")), false);
+  assertEquals(hash(FRAME_S1) === hash(FRAME_S1.replace("Inmediato", "5 días")), false);
+});
+
+Deno.test("the path of an unlisted file is a token that never climbs nor leaves its host", () => {
+  const template = "https://gist.githubusercontent.com/{token}";
+  assertEquals(
+    supplierFeedUrl("variants_csv_v1", template, "cuenta/0a1b/raw/stock.csv"),
+    "https://gist.githubusercontent.com/cuenta/0a1b/raw/stock.csv",
+  );
+  for (
+    const token of [
+      "",
+      "suelto",
+      "/cuenta/raw",
+      "cuenta//raw",
+      "cuenta/../otra",
+      "cuenta/.git/x",
+      "cuenta/raw?x=1",
+      "cuenta/raw#x",
+      "cuenta@otro.example/raw",
+      "cuenta/raw ",
+      "cuenta/%2e%2e/x",
+    ]
+  ) {
+    assertEquals(supplierFeedUrl("variants_csv_v1", template, token), null, token);
+  }
+  assertEquals(
+    supplierFeedUrl("variants_csv_v1", "https://otro.example/{token}", "cuenta/raw/x.csv"),
+    null,
+  );
+  // A format that is only a property of every object is not a format.
+  assertEquals(supplierFeedUrl("constructor", template, "cuenta/raw/x.csv"), null);
 });
 
 type Call = { name: string; args: Record<string, unknown> };
@@ -357,6 +465,48 @@ Deno.test("a reading stores every row, sends only the content asked for and clos
   // Neither the address nor the token leaves in the answer.
   assertEquals(JSON.stringify(answer).includes(TOKEN), false);
   assertEquals(JSON.stringify(answer).includes("mkr.cl"), false);
+});
+
+Deno.test("a reading of variants sends their attributes and when the file was written", async () => {
+  const { client, calls } = fakeClient({
+    redeem_supplier_catalog_feed_sync: [{
+      run_id: RUN_ID,
+      format: "variants_csv_v1",
+      endpoint_template: "https://gist.githubusercontent.com/{token}",
+      token: "cuenta/0a1b/raw/stock.csv",
+    }],
+    apply_supplier_catalog_feed_rows_v1: [{
+      new: 2,
+      stock_changes: 0,
+      price_changes: 0,
+      need_content: ["C-01", "R-01"],
+    }],
+    apply_supplier_catalog_feed_content_v1: [2],
+    finish_supplier_catalog_feed_run_v1: [{ status: "ok", in_stock: 2, delisted: 0 }],
+  });
+  const { urls, fetchFn } = fakeFetch(`${VARIANTS_HEADER}\n${FRAME_S1}\n${WHEEL}\n`);
+  const answer = await runSupplierFeedSync({
+    client,
+    payload: { run_id: RUN_ID, token: TICKET },
+    fetchFn,
+  });
+  assertEquals(urls, ["https://gist.githubusercontent.com/cuenta/0a1b/raw/stock.csv"]);
+  assertEquals(answer.body.ok, true);
+  const content = calls.find((call) => call.name === "apply_supplier_catalog_feed_content_v1");
+  const rows = content?.args.p_rows as unknown[][];
+  assertEquals(rows.map((row) => row.length), [7, 7]);
+  assertEquals((rows[1][6] as { options: unknown }).options, [
+    ["Llanta", "Enduro 32H"],
+    ["Maza", "Trail"],
+    ["Núcleo", "XD"],
+  ]);
+  const finish = calls.find((call) => call.name === "finish_supplier_catalog_feed_run_v1");
+  assertEquals(
+    (finish?.args.p_stats as { written_at_local: string }).written_at_local,
+    "2026-12-14 13:20",
+  );
+  // Neither the address nor the supplier's path comes back in the answer.
+  assertEquals(JSON.stringify(answer.body).includes("cuenta"), false);
 });
 
 Deno.test("an unchanged catalogue sends no content", async () => {

@@ -58,6 +58,19 @@ lo que arregló.
 - **Avisa al teléfono del dueño** con dos o tres líneas: qué encontró, qué
   arregló y la única decisión que necesite su palabra.
 
+## Todas las noches, antes del área: los archivos de los proveedores al día
+
+Lo que se vende a pedido sale de la lectura del archivo del proveedor
+(`docs/architecture/supplier-relationship-domain.md` §9). Si el archivo deja de
+renovarse, todo lo suyo sale de la venta sin que ninguna pantalla lo diga. Se
+corre `scripts/db/query.sh production --file supabase/manual_checks/diagnostics/supplier_feeds_are_fresh.sql`:
+
+- `vende` en `false` o `fallas_seguidas` sobre 3: se anota y se le avisa al
+  dueño con el proveedor y las horas. El archivo lo arregla el proveedor; nunca
+  se sube el tope para que siga vendiendo con un stock viejo.
+- `listados` o `con_stock` a menos de la mitad de la noche anterior: se mira qué
+  falta antes de creerlo.
+
 ## Todas las noches, antes del área: los precios de lo que se vende a pedido
 
 El proveedor cambia sus precios y sus ofertas sin avisar (65 productos en los

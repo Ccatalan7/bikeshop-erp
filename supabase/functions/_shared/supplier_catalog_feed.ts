@@ -45,10 +45,21 @@ export type SupplierFeedRow = {
   description: string | null;
   photos: string[];
   contentHash: string;
+  /** What describes the row and has no column of its own: its options, its
+   * kind, its weight, how long the supplier takes. Null when the format has
+   * nothing of the sort. */
+  attributes: JsonRecord | null;
 };
 
 export type SupplierFeedParse =
-  | { ok: true; rows: SupplierFeedRow[]; skipped: number }
+  | {
+    ok: true;
+    rows: SupplierFeedRow[];
+    skipped: number;
+    /** When the supplier wrote the file, in the shop's local time
+     * (`YYYY-MM-DD HH:MM`). Null when the format does not say it. */
+    writtenAt: string | null;
+  }
   | { ok: false; error: string };
 
 export type SupplierFeedAnswer = {
@@ -61,10 +72,19 @@ const RUN_TICKET = /^[0-9a-f]{64}$/;
 const DECIMAL = /^\d{1,11}(\.\d{1,4})?$/;
 const BARCODE = /^[0-9A-Za-z-]{4,32}$/;
 
-/** The only host each format may be read from. */
-const FORMAT_HOSTS: Record<string, string> = {
-  mkr_csv_v1: "mkr.cl",
+/** The only host each format may be read from, and what its token is: a value
+ * inside the address, or the path of an unlisted file. The path names the
+ * supplier and opens its wholesale prices, so it is kept as the credential and
+ * never as the address. */
+const FORMATS: Record<string, { host: string; token: "value" | "path" }> = {
+  mkr_csv_v1: { host: "mkr.cl", token: "value" },
+  variants_csv_v1: { host: "gist.githubusercontent.com", token: "path" },
 };
+/** Path segments without a leading dot: nothing climbs out of the path. */
+const TOKEN_PATH = /^[\w-][\w.-]*(\/[\w-][\w.-]*)+$/;
+const WRITTEN_AT = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/;
+/** Chilean VAT: a feed that says prices with it is stored net, as the rest. */
+const VAT = 1.19;
 
 /** Rows of stock and prices per call: about 300 KB of JSON. */
 export const ROWS_PER_CALL = 3000;
@@ -159,8 +179,10 @@ export function contentFingerprint(
   brand: string,
   description: string | null,
   photos: string[],
+  attributes: JsonRecord | null = null,
 ): string {
-  const text = `${name}\u0001${brand}\u0001${description ?? ""}\u0001${photos.join("\u0002")}`;
+  const text = `${name}\u0001${brand}\u0001${description ?? ""}\u0001${photos.join("\u0002")}` +
+    (attributes ? `\u0001${JSON.stringify(attributes)}` : "");
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let index = 0; index < text.length; index += 1) {
@@ -244,10 +266,99 @@ export function parseMkrCsvV1(text: string): SupplierFeedParse {
       description: rowDescription || null,
       photos,
       contentHash: contentFingerprint(rowName, rowBrand, rowDescription || null, photos),
+      attributes: null,
     });
   }
   if (rows.size === 0) return { ok: false, error: "empty_file" };
-  return { ok: true, rows: [...rows.values()], skipped };
+  return { ok: true, rows: [...rows.values()], skipped, writtenAt: null };
+}
+
+/** A file with one row per variant: `,` separated, one header line, prices in
+ * pesos with and without tax. Rows that share `handle` are sizes or finishes
+ * of one model. The stock is cut at a ceiling (10, or 5 for what is built to
+ * order), a code that disappears is sold out, and `actualizado` says when the
+ * file was written: the address answers with the last one however old it is.
+ * sku,handle,titulo,tipo,marca,opcion1_nombre,opcion1_valor…opcion3_valor,
+ * stock,disponible,precio_mayorista,precio_mayorista_neto,pvp_sugerido,
+ * plazo_entrega,peso_kg,codigo_barras,componentes,imagen_1…imagen_4,
+ * descripcion_html,url,actualizado */
+export function parseVariantsCsvV1(text: string): SupplierFeedParse {
+  const records = parseDelimited(text, ",");
+  if (records.length < 2) return { ok: false, error: "empty_file" };
+  const columns = new Map<string, number>();
+  records[0].forEach((name, position) => {
+    const key = headerKey(name);
+    if (key && !columns.has(key)) columns.set(key, position);
+  });
+  const required = ["sku", "titulo", "marca", "stock", "precio_mayorista_neto", "actualizado"];
+  if (required.some((key) => !columns.has(key))) {
+    return { ok: false, error: "unexpected_header" };
+  }
+  const rows = new Map<string, SupplierFeedRow>();
+  let skipped = 0;
+  let writtenAt: string | null = null;
+  for (let line = 1; line < records.length; line += 1) {
+    const fields = records[line];
+    const at = (key: string) => (fields[columns.get(key) ?? -1] ?? "").trim();
+    const code = at("sku");
+    const title = at("titulo");
+    if (!code || code.length > 64 || !title) {
+      skipped += 1;
+      continue;
+    }
+    const written = at("actualizado").replace("T", " ");
+    // The oldest line decides: a file is as fresh as its stalest row.
+    if (WRITTEN_AT.test(written) && (writtenAt === null || written < writtenAt)) {
+      writtenAt = written;
+    }
+    const options: [string, string][] = [];
+    for (const position of [1, 2, 3]) {
+      const value = at(`opcion${position}_valor`);
+      if (value) options.push([at(`opcion${position}_nombre`), value]);
+    }
+    const photos: string[] = [];
+    for (const position of [1, 2, 3, 4]) {
+      const url = at(`imagen_${position}`);
+      if (url.startsWith("https://") && !/\s/.test(url) && !photos.includes(url)) photos.push(url);
+    }
+    const quantity = Number(at("stock"));
+    const sold = at("disponible").toLowerCase() === "no";
+    const retail = Number(at("pvp_sugerido"));
+    const weight = Number(at("peso_kg"));
+    const barcode = at("codigo_barras");
+    const handle = at("handle");
+    const brand = at("marca");
+    const description = at("descripcion_html") || null;
+    const name = [title, ...options.map(([, value]) => value)].join(" · ");
+    const attributes: JsonRecord = {
+      model: handle || null,
+      title,
+      kind: at("tipo") || null,
+      options,
+      lead_time: at("plazo_entrega") || null,
+      weight_kg: Number.isFinite(weight) && weight > 0 ? weight : null,
+      parts: at("componentes") || null,
+    };
+    rows.set(code, {
+      sku: code,
+      productCode: handle ? handle.slice(0, 64) : null,
+      barcode: BARCODE.test(barcode) && !/^0+$/.test(barcode) ? barcode : null,
+      stock: sold || !Number.isFinite(quantity) ? 0 : Math.trunc(quantity),
+      price: decimal(at("precio_mayorista_neto")),
+      priceBefore: null,
+      priceOffer: null,
+      suggestedRetail: Number.isFinite(retail) && retail > 0 ? (retail / VAT).toFixed(2) : null,
+      name,
+      brand,
+      description,
+      photos,
+      contentHash: contentFingerprint(name, brand, description, photos, attributes),
+      attributes,
+    });
+  }
+  if (rows.size === 0) return { ok: false, error: "empty_file" };
+  if (writtenAt === null) return { ok: false, error: "no_written_time" };
+  return { ok: true, rows: [...rows.values()], skipped, writtenAt };
 }
 
 /** The address a reading goes to, or null when it is not the supplier's. */
@@ -256,15 +367,21 @@ export function supplierFeedUrl(
   endpointTemplate: string,
   token: string,
 ): string | null {
-  const host = FORMAT_HOSTS[format];
-  if (!host || !token || !endpointTemplate.includes("{token}")) return null;
+  const known = Object.hasOwn(FORMATS, format) ? FORMATS[format] : null;
+  if (!known || !token || !endpointTemplate.includes("{token}")) return null;
+  if (known.token === "path" && !TOKEN_PATH.test(token)) return null;
   let url: URL;
   try {
-    url = new URL(endpointTemplate.replace("{token}", encodeURIComponent(token)));
+    url = new URL(
+      endpointTemplate.replace(
+        "{token}",
+        () => known.token === "path" ? token : encodeURIComponent(token),
+      ),
+    );
   } catch (_) {
     return null;
   }
-  if (url.protocol !== "https:" || url.hostname !== host || url.port || url.username) {
+  if (url.protocol !== "https:" || url.hostname !== known.host || url.port || url.username) {
     return null;
   }
   return url.toString();
@@ -289,6 +406,7 @@ export function retryAfterSeconds(header: string | null, nowMs: number): number 
 
 function parseFeed(format: string, text: string): SupplierFeedParse {
   if (format === "mkr_csv_v1") return parseMkrCsvV1(text);
+  if (format === "variants_csv_v1") return parseVariantsCsvV1(text);
   return { ok: false, error: "unknown_format" };
 }
 
@@ -426,14 +544,23 @@ export async function runSupplierFeedSync(params: {
     };
     for (const row of rows) {
       if (!needContent.has(row.sku)) continue;
-      const size = row.name.length + (row.description?.length ?? 0) + 400;
+      const size = row.name.length + (row.description?.length ?? 0) +
+        (row.attributes ? JSON.stringify(row.attributes).length : 0) + 400;
       if (
         batch.length >= CONTENT_ROWS_PER_CALL ||
         (batch.length > 0 && batchChars + size > CONTENT_CHARS_PER_CALL)
       ) {
         if (!(await flush())) return await fail("apply_content_failed", response.status);
       }
-      batch.push([row.sku, row.name, row.brand, row.description, row.photos, row.contentHash]);
+      batch.push([
+        row.sku,
+        row.name,
+        row.brand,
+        row.description,
+        row.photos,
+        row.contentHash,
+        ...(row.attributes ? [row.attributes] : []),
+      ]);
       batchChars += size;
     }
     if (!(await flush())) return await fail("apply_content_failed", response.status);
@@ -445,6 +572,7 @@ export async function runSupplierFeedSync(params: {
         http_status: response.status,
         bytes,
         duration_ms: Math.max(0, Math.round(now() - started)),
+        ...(parsed.writtenAt ? { written_at_local: parsed.writtenAt } : {}),
       },
     });
     if (finished.error) return await fail("finish_failed", response.status);

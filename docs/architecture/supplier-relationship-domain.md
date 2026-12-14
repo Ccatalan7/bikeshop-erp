@@ -574,6 +574,60 @@ tiene de sobra; y la publicación de la selección («Selección MKR a pedido»)
 con sus reglas de margen, tope por compra y precio. Nada de eso se publica sin
 que el dueño lo diga.
 
+### 9.1 El segundo feed: un archivo con variantes (2026-12-14)
+
+El segundo proveedor que entregó su catálogo mandó la dirección de un archivo
+CSV sin listar: una fila por variante (talla, hoyos, núcleo), con mayorista con
+y sin IVA, precio sugerido, peso, plazo, fotos y descripción. Es el formato
+`variants_csv_v1` del mismo lector; la tabla, el horario, el cruce y el costo
+son los de siempre (`20261214220000_supplier_feed_tells_its_age`).
+
+Lo que no calzaba con el primero:
+
+- **La dirección es la credencial.** Cualquiera que la tenga ve los precios
+  mayoristas, y su ruta nombra al proveedor. `endpoint_template` guarda sólo el
+  host (`https://gist.githubusercontent.com/{token}`) y la ruta va en Vault como
+  los demás tokens (`api_token` / `catalog_feed`). Cada formato declara si su
+  token es un valor o una ruta (`FORMATS` en `supplier_catalog_feed.ts`); una
+  ruta no acepta segmentos que empiecen con punto. Este repositorio es público:
+  ni el nombre del proveedor ni la dirección van en la migración, las pruebas ni
+  el commit.
+- **La lectura nuestra no dice la edad del stock.** La dirección contesta 200
+  igual con un archivo viejo. El proveedor prometió uno nuevo cada 3 horas; en
+  las 37 versiones de 19 días la mediana fue de 11 horas y la más larga, 26.
+  El archivo trae `actualizado` en cada fila: la más vieja es la hora del
+  archivo, se guarda en `source_written_at` (en la hora del taller; una hora del
+  futuro se corta en la de la lectura) y el feed dice cuánto se le aguanta
+  (`max_source_age_hours`, 30). Pasado eso no se vende a pedido, aunque la
+  lectura tenga un minuto. Un archivo sin esa hora no se lee
+  (`no_written_time`).
+- **El stock viene cortado en un tope:** 10 por código y 5 en lo que se arma por
+  encargo. Con la regla de dejarle 5 al proveedor, una rueda armada no se
+  vendería nunca. `reserve_units` es la reserva propia de un feed (aquí 2: se
+  vende con 3 o más); vacío, rige la de siempre por precio. Se eligió midiendo:
+  entre versiones seguidas ningún código con 2 o más unidades cayó a 0, y con 1
+  cayó el 3,6 %.
+- **Un código que desaparece está agotado**, como en el primero: se deslista.
+- **Lo que no tiene columna queda en `attributes`:** `model` (lo que comparten
+  las variantes), `title`, `kind`, `options`, `lead_time`, `weight_kg` y
+  `parts`. Con `model` y `options` se arma un modelo con sus variantes al
+  publicar, sin leer el nombre.
+- **El asistente dice de cuándo es el stock, no cuándo lo leímos**
+  (`20261214223000`): `readAt` es la hora del archivo cuando el archivo la dice.
+
+**Estado al 2026-12-14: en producción.** Primera lectura del horario a las
+19:49: 229 filas (82 con stock) en 2 segundos, con el archivo escrito a las
+16:41, y en el mismo minuto las 10.856 del primero, sin cambios. Lo que se vende
+a pedido quedó idéntico antes y después (146 productos, 620 unidades, la misma
+huella). Todavía no hay ningún producto de este proveedor en la tienda: eso lo
+elige el dueño.
+
+Antes de publicar algo de un archivo así se miran dos cosas. El sugerido es el
+precio al público de la propia tienda del proveedor, que además despacha gratis
+sobre cierto monto: al mismo precio y con el despacho aparte, al cliente de otra
+ciudad le conviene comprarle a él. Y un sugerido puede bajar por una oferta sin
+que baje el mayorista: esa línea deja casi nada.
+
 ## 10. Cómo se saluda a un contacto (2026-11-19)
 
 Cada persona de `supplier_contacts` guarda cómo la saludan los mensajes:
@@ -656,7 +710,7 @@ una de cada cinco veces. Desde ese día el asistente tiene
 `check_supplier_stock`, que lee lo que el proveedor mismo publica, de lo más
 confiable a lo menos:
 
-1. **El archivo del proveedor** (§9, hoy MKR): stock exacto y precios netos,
+1. **El archivo del proveedor** (§9, hoy dos): stock y precios netos,
    leídos de la base. Viaja con cuántos minutos tiene la lectura y con el
    descuento de la cuenta aparte.
 2. **La conexión pública de su tienda**, leída por el servidor: WooCommerce
