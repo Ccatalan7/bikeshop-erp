@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "purchases",
+  "id": "supplier-reader-live-check",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/try_supplier_reader_live.mjs",
+      "sha256": "7b995a1100ab2a539077a1f411e1484a1a2767c299ac0bd049035be6343b98bb"
+    }
+  ]
+}

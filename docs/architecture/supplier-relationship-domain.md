@@ -889,7 +889,12 @@ resultados», el buscador de Odoo y las conexiones, en Node). Lo que sí mira
 la página tiene dos: `test/scripts/supplier_store_reader_page_test.mjs`
 (tarjetas y páginas siguientes, en un Chrome sin ventana y con la forma de
 páginas reales; sin Chrome se salta) y, contra una tienda de verdad,
-`scripts/dev/try_supplier_store_reader.mjs`.
+`scripts/dev/try_supplier_store_reader.mjs`. **Antes de publicar un cambio del
+lector se prueba contra todos los proveedores con cuenta** con
+`scripts/dev/try_supplier_reader_live.mjs`: usa la sesión del taller desde la
+app de prueba abierta y el lector de este checkout, sin reiniciarla, sin
+anotar nada y sin gastar modelo. El 2026-12-14 los cinco que se alcanzan desde
+el Mac del dueño salieron en unos dos minutos.
 
 Probado en la app contra producción el 2026-12-13, con cinco preguntas reales:
 Outside Sports devolvió 8 llantas con precio por las tarjetas de su página

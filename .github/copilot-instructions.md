@@ -995,7 +995,9 @@ PrestaShop, Odoo, Magento, Wix—, no por proveedor. Una falla encontrada así
 se vuelve caso en `test/scripts/supplier_store_reader_rules_test.mjs` si la
 regla no mira la página, y en `supplier_store_reader_page_test.mjs` si la mira
 (con la forma de la página real: la muestra de una lectura `unreadable` se
-puede volver a armar como HTML y leerla con Chrome sin salir a la red). Tres trampas:
+puede volver a armar como HTML y leerla con Chrome sin salir a la red). Una
+tienda que sólo se ve con la cuenta del taller se prueba con
+`scripts/dev/try_supplier_reader_live.mjs`, desde la app de prueba abierta. Tres trampas:
 
 - **Pocas consultas.** El 2026-12-13 una tienda empezó a rechazar las
   conexiones minutos después de una docena de cargas de prueba, desde este
