@@ -619,8 +619,10 @@ Lo que no calzaba con el primero:
 19:49: 229 filas (82 con stock) en 2 segundos, con el archivo escrito a las
 16:41, y en el mismo minuto las 10.856 del primero, sin cambios. Lo que se vende
 a pedido quedó idéntico antes y después (146 productos, 620 unidades, la misma
-huella). Todavía no hay ningún producto de este proveedor en la tienda: eso lo
-elige el dueño.
+huella). Esa noche salieron a la tienda las primeras cinco publicaciones (17
+fichas), elegidas por el dueño como prueba: sin hora de envío en el proveedor
+(`order_send_time` vacío), el pedido queda en borrador ligado a la venta y lo
+manda una persona.
 
 Antes de publicar algo de un archivo así se miran dos cosas. El sugerido es el
 precio al público de la propia tienda del proveedor, que además despacha gratis

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "store-shipping-says-its-price",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "web",
+    "macos",
+    "android"
+  ],
+  "module": "website",
+  "title": "La ficha dice el despacho que de verdad se paga",
+  "summary": "En la tienda, la ficha de un producto muestra el despacho que paga una unidad a ese precio, por región, en vez del tramo más barato.",
+  "items": [
+    "Un cuadro de $249.990 decía «despacho desde $6.490» y en el pago eran $12.990: ahora la ficha dice $12.990, el mismo monto del pago."
+  ],
+  "evidence": [
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/public_shipping_promise.dart",
+      "sha256": "a6f2a04fcba1ca001c1439e82a2c6736dea70a839f0c1c3f693002509ae12ef0"
+    },
+    {
+      "path": "services/storefront_html/lib/src/product_page_view.dart",
+      "sha256": "c8b8303f7f250d1bac22ea1231635c44a36973c27a9736d46b42c155b9efcd85"
+    },
+    {
+      "path": "lib/public_store/pages/product_detail_page.dart",
+      "sha256": "34ede6905e7978b042d7849fcbad02c8c880f9125f108826ffec4683e871ff90"
+    }
+  ]
+}

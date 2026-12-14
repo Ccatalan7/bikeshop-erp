@@ -1403,6 +1403,44 @@ void main() {
     expect(checkoutHtml, isNot(contains('3 a 12')));
   });
 
+  test('a product page says what its own price pays (2026-12-14)', () async {
+    // A \$ 249.990 frame said «desde \$ 6.490» and paid \$ 12.990.
+    final shell = _shell()
+      ..['shipping_tiers'] = [
+        for (final (zone, order, from, below, price) in const [
+          ('Región de Valparaíso', 1, 0, 150000, 6490),
+          ('Región de Valparaíso', 1, 150000, null, 12990),
+          ('Santiago', 2, 0, 150000, 7490),
+          ('Santiago', 2, 150000, null, 15490),
+        ])
+          {
+            'zone_name': zone,
+            'zone_sort_order': order,
+            'min_order_gross': from,
+            'max_order_gross': below,
+            'shipping_gross': price,
+            'estimated_min_business_days': order,
+            'estimated_max_business_days': order + 2,
+          },
+      ];
+    final fork = _product(); // $ 550.000
+    final html = await (await _get(
+      _FakeReads(
+        page: _page(product: fork),
+        shell: shell,
+      ),
+      _canonical(fork),
+    )).readAsString();
+    expect(
+      html,
+      contains(
+        'Región de Valparaíso \$ 12.990, 1 a 3 días hábiles. '
+        'Resto de Chile continental desde \$ 15.490, hasta 4 días.',
+      ),
+    );
+    expect(html, isNot(contains('desde \$ 6.490')));
+  });
+
   test('a bicycle\'s buy box says its own shipping (20261121120000)', () async {
     // A bicycle ships in its own box: the parcel promise «desde \$ 6.490»
     // would be a lie on its page.

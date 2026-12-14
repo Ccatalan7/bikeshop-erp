@@ -556,6 +556,14 @@ automática «Al guardar · /envios») como la cuenta del taller; los montos en 
 texto de una página quedan viejos apenas alguien cambia una tarifa en «Envíos»
 `[Prod 2026-10-14]`.
 
+**La ficha dice lo que paga una unidad de ese producto** (2026-12-14,
+`PublicShippingPromise.buyBoxDetailFor`): «Región de Valparaíso $ 12.990, 1 a 3
+días hábiles. Resto de Chile continental desde $ 15.490, hasta 10 días.» Lo saca
+del mismo tramo que cobra el checkout (desde / hasta, sin incluir el tope).
+Antes toda ficha decía el tramo más barato («desde $ 6.490»), y un cuadro de
+$249.990 pagaba $12.990 en el pago. Sin precio, o sin un tramo para ese monto,
+vuelve al «desde».
+
 ### Despacho de bicicletas (2026-11-21)
 
 Una bicicleta va en una caja de un metro o más y no cabe en el tramo por

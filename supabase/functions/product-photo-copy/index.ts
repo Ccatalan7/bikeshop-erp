@@ -11,6 +11,7 @@ import {
   MagickColors,
   MagickFormat,
   MagickGeometry,
+  MagickReadSettings,
 } from "npm:@imagemagick/magick-wasm@0.0.35";
 import {
   MAX_REQUEST_BYTES,
@@ -34,7 +35,13 @@ const wasmBytes = await Deno.readFile(
 await initializeImageMagick(wasmBytes);
 
 function optimizeForLists(bytes: Uint8Array): Uint8Array {
-  return ImageMagick.read(bytes, (image) => {
+  // A JPEG is decoded at the smallest scale that still covers the target, not
+  // at full size: a 17-megapixel photo took 1.4 s of CPU and takes 0.24
+  // (2026-12-14). At full size the runtime cut the function before it could
+  // say how it ended. Other formats ignore the hint.
+  const settings = new MagickReadSettings();
+  settings.setDefine(MagickFormat.Jpeg, "size", `${MAX_LONG_EDGE}x${MAX_LONG_EDGE}`);
+  return ImageMagick.read(bytes, settings, (image) => {
     image.autoOrient();
     if (image.width > MAX_LONG_EDGE || image.height > MAX_LONG_EDGE) {
       const geometry = new MagickGeometry(MAX_LONG_EDGE, MAX_LONG_EDGE);

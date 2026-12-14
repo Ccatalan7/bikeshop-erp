@@ -3781,6 +3781,12 @@ en frío de una tarea se conoce **antes** de desplegarla.
     trabajador: su rama en `work_run_internal`, su reloj, sus avisos, y su
     nombre en `work_workers_internal`. El read-back exige que
     `vinabike_due_work` sea la única tarea con horario `* * * * *`.
+  - **Ya son once** (2026-12-14): se sumaron `mail_states`,
+    `problem_reports_cloud`, `chat_after_hours` y `product_photos` (las copias
+    de fotos que quedaron a medias, `20261214234000`). `work_wakeups.sql` los
+    contaba a mano y llevaba seis días en rojo sin que nadie lo viera: ahora
+    cuenta con `work_workers_internal()`, y trae la tabla `net._http_response`
+    que la copia de la forma de producción no tiene.
   - **Un trabajador con reloj diario deja su aviso después de la defensa
     (2026-12-09).** `mail_states` (el estado guardado del correo,
     `20261209234100`) revisa todo a las 05:00 de Chile: después de cada

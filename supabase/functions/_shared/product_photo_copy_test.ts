@@ -291,6 +291,35 @@ Deno.test("if the optimized version fails, the original serves both", async () =
   assertEquals(finish.args.p_copied_optimized_url, null);
 });
 
+Deno.test("a photo that cut the function twice is copied without its light version", async () => {
+  const shrunk: number[] = [];
+  for (const attempts of [1, 2, 3]) {
+    const { client, recorded } = fakeClient({
+      redeem: {
+        job_id: JOB_ID,
+        tenant_id: TENANT_ID,
+        product_id: PRODUCT_ID,
+        source_url: THUMBNAIL,
+        attempts,
+      },
+    });
+    const { fetchFn } = fetchFrom({ [ORIGINAL]: () => photoResponse(JPEG) });
+    const answer = await runProductPhotoCopy({
+      client,
+      payload: { job_id: JOB_ID, token: TOKEN },
+      fetchFn,
+      optimize: (bytes) => {
+        shrunk.push(attempts);
+        return smaller(bytes);
+      },
+    });
+    assertEquals(answer.body.ok, true);
+    const finish = recorded.rpc.find((call) => call.fn === "finish_product_photo_copy_v1")!;
+    assertEquals(finish.args.p_copied_optimized_url === null, attempts === 3);
+  }
+  assertEquals(shrunk, [1, 2]);
+});
+
 Deno.test("a storage failure leaves the product as it was", async () => {
   const { client, recorded } = fakeClient({ uploadError: () => ({ message: "down" }) });
   const { fetchFn } = fetchFrom({ [ORIGINAL]: () => photoResponse(JPEG) });

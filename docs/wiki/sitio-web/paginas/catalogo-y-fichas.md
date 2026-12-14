@@ -208,10 +208,16 @@ Todo desde la pantalla, como lo haría una persona `[Prod 2026-10-10]`:
   nombrada por su contenido, y pone la copia donde estaba la dirección
   ajena. La dirección original queda en `products.image_source_url`, que ningún
   cliente lee: el buscador de duplicados del ERP la usa para reconocer el
-  producto en la próxima factura. Sin reloj: si la copia falla, el próximo
-  guardado la vuelve a pedir, como mucho una vez por hora por foto. Las 25
-  quedaron copiadas en 2 s (23 JPEG originales, 2 que en origen eran WebP) y
-  la portada ya no carga nada de AliExpress `[Prod 2026-12-05]`. Sus copias
+  producto en la próxima factura. Las 25 quedaron copiadas en 2 s (23 JPEG
+  originales, 2 que en origen eran WebP) y la portada ya no carga nada de
+  AliExpress `[Prod 2026-12-05]`. **Desde el 2026-12-14 hacen fila**
+  (`20261214234000`): salen de a dos, la principal primero; la misma foto en
+  varias tallas se baja una sola vez; la que se cortó la recoge la pasada de
+  cada minuto (trabajador `product_photos`) y la que falló porque el otro
+  servidor no respondió se reintenta a los 5 minutos, 30, 2 horas y 12. La
+  copia de la foto principal llena también `image_url_optimized`: sin ella, la
+  tarjeta baja la original (3,5 MB) hasta que exista su copia chica. Antes de
+  eso, 48 de 61 fotos de una publicación quedaron a medias (R-92). Sus copias
   de 400 y 800 px (`public_image_thumbnails`) se rehacen en la próxima
   pasada del flujo de la tienda, que ve la firma nueva.
 

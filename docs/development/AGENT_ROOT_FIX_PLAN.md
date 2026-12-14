@@ -1849,6 +1849,26 @@ Productos para contarlas: un filtro «Bajo cero», con lienzo.
 
 ### Cerrado
 
+- 2026-12-14 · **R-92 · Las fotos copiadas en ráfaga quedaban a medias, con la
+  dirección ajena a la vista.** Al publicar 17 fichas con 61 fotos grandes, el
+  servidor de funciones cortó 48 por falta de recursos (código 546) antes de que
+  pudieran decir cómo terminaron. Quedaron «copiando» para siempre: sólo el
+  próximo guardado de cada producto las volvía a pedir, y mientras tanto el
+  cliente veía de qué tienda era la foto. Tres causas: cada foto se leía entera
+  (17 megapíxeles, 1,4 s de procesador contra un límite de 2) para achicarla;
+  salían todas a la vez; y nadie reintentaba. → `product-photo-copy` lee el JPEG
+  a la escala que necesita (`jpeg:size`: 0,24 s y la misma imagen, 42,6 dB) y
+  `20261214234000` las pone en fila: dos a la vez, la que termina llama a la que
+  sigue, la misma foto en varias tallas se baja una vez, lo que se cortó lo
+  recoge la pasada de cada minuto (`product_photos`) y lo que no respondió
+  espera 5 minutos, 30, 2 horas y 12. Probado en producción: 14 de una vez sin un
+  solo 546, y la fila entera de 6 en 5,7 s. De paso: la copia hacía la versión
+  liviana y no la anotaba si la ficha venía sin ella, y la tienda bajaba la
+  original de 3,5 MB en cada tarjeta; ahora la anota. La tienda además decía
+  «despacho desde $6.490» en un cuadro de $249.990 que paga $12.990: la ficha
+  dice ahora lo que paga una unidad a ese precio. **Antes de poner una fila o un
+  reintento, se mira cuánto cuesta cada pieza:** con la foto leída a escala, la
+  ráfaga de 14 pasó sola; la fila es para la próxima de 200.
 - 2026-12-14 · **R-91 · La portada mostró tres días una bicicleta rota y nada
   avisó.** Lo vio el dueño. La foto estaba sana; la copia liviana que sirve la
   tienda, no: `package:image` lee mal la transparencia de algunos WebP sin

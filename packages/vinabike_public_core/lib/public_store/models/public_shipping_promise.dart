@@ -1,5 +1,9 @@
 import '../../shared/utils/chilean_utils.dart';
 
+/// What a zone charges for a purchase from [from] up to, not including,
+/// [below] (null: no upper end).
+typedef PublicShippingBand = ({double from, double? below, double price});
+
 /// One delivery zone as the buyer reads it: its name, the cheapest rate of
 /// its bands and its delivery window.
 class PublicShippingZoneOffer {
@@ -8,12 +12,26 @@ class PublicShippingZoneOffer {
     required this.price,
     required this.minDays,
     required this.maxDays,
+    this.bands = const [],
   });
 
   final String name;
   final double price;
   final int minDays;
   final int maxDays;
+  final List<PublicShippingBand> bands;
+
+  /// What the checkout charges a purchase of [gross] to this zone; null when
+  /// no band takes it.
+  double? priceFor(double gross) {
+    for (final band in bands) {
+      final below = band.below;
+      if (gross >= band.from && (below == null || gross < below)) {
+        return band.price;
+      }
+    }
+    return null;
+  }
 }
 
 /// What the store promises about home delivery, read from its zones
@@ -29,6 +47,7 @@ class PublicShippingPromise {
     required this.elsewhere,
     required this.minDays,
     required this.maxDays,
+    this.others = const [],
     this.bikeHere,
     this.bikeElsewhere,
     this.bikeCategoryIds = const <String>{},
@@ -39,6 +58,9 @@ class PublicShippingPromise {
 
   /// The cheapest of the other zones, null when there is only one.
   final PublicShippingZoneOffer? elsewhere;
+
+  /// Every zone but the first, by the store's order.
+  final List<PublicShippingZoneOffer> others;
 
   /// The window over every zone.
   final int minDays;
@@ -87,6 +109,15 @@ class PublicShippingPromise {
         order: order,
         offer: PublicShippingZoneOffer(
           name: name,
+          bands: [
+            ...?known?.offer.bands,
+            if (_number(raw['min_order_gross']) case final from?)
+              (
+                from: from,
+                below: _number(raw['max_order_gross']),
+                price: price,
+              ),
+          ],
           price: known == null || price < known.offer.price
               ? price
               : known.offer.price,
@@ -117,6 +148,7 @@ class PublicShippingPromise {
     return PublicShippingPromise(
       nearest: nearest,
       elsewhere: elsewhere,
+      others: [for (final zone in ordered.skip(1)) zone.value.offer],
       minDays: ordered.map((z) => z.value.offer.minDays).reduce(_min),
       maxDays: ordered.map((z) => z.value.offer.maxDays).reduce(_max),
       bikeHere: bikes[ordered.first.key],
@@ -136,6 +168,26 @@ class PublicShippingPromise {
     if (rest == null) return first;
     return '$first Resto de Chile continental desde '
         '${ChileanUtils.formatCurrency(rest.price)}, hasta $maxDays días.';
+  }
+
+  /// The buy box of a product of [gross]: what one unit pays at the
+  /// checkout, «Región de Valparaíso $ 12.990, 1 a 3 días hábiles. Resto de
+  /// Chile continental desde $ 15.490, hasta 10 días.»
+  ///
+  /// Until 2026-12-14 every page said the cheapest band («desde $ 6.490»),
+  /// and a $ 249.990 frame paid $ 12.990 at the checkout.
+  String buyBoxDetailFor(double? gross) {
+    final here = gross == null || gross <= 0 ? null : nearest.priceFor(gross);
+    if (here == null) return buyBoxDetail;
+    final to = nearest.name.isEmpty ? 'Despacho' : nearest.name;
+    final first =
+        '$to ${ChileanUtils.formatCurrency(here)}, '
+        '${_window(nearest.minDays, nearest.maxDays)}.';
+    final rest = [for (final zone in others) ?zone.priceFor(gross!)];
+    if (rest.isEmpty) return first;
+    return '$first Resto de Chile continental desde '
+        '${ChileanUtils.formatCurrency(rest.reduce((a, b) => a < b ? a : b))}, '
+        'hasta $maxDays días.';
   }
 
   /// The buy box of a bicycle: «Despacho de la bicicleta a Región de

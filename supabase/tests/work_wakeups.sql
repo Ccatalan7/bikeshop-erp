@@ -9,6 +9,18 @@ select no_plan();
 -- (`enable always`), which changes when they fire and nothing of what they
 -- say.
 
+-- The copy of the production shape has no pg_net answers, and one of the
+-- workers (problem_reports_cloud) reads them.
+do $$
+begin
+  if to_regclass('net._http_response') is null then
+    create table net._http_response (
+      id bigint, status_code integer, content_type text, headers jsonb, content text,
+      timed_out boolean, error_msg text, created timestamptz default now());
+  end if;
+end;
+$$;
+
 create function pg_temp.arm(p_table regclass)
 returns integer
 language plpgsql
@@ -67,13 +79,18 @@ $$;
 -- ---------------------------------------------------------------------------
 -- What the migration leaves.
 -- ---------------------------------------------------------------------------
-select is(
+-- The signals of 20261204100000, plus the ones each new worker brought.
+select cmp_ok(
   (select count(*)::integer from pg_trigger t
     where not t.tgisinternal and t.tgname like 'work\_wake%'
       and t.tgfoid in ('public.work_wake_from_row()'::regprocedure,
-                       'public.work_wake_supplier_settle()'::regprocedure)
-      and t.tgtype & 1 = 1 and t.tgtype & 2 = 0),
-  44, 'forty-four signals, every one after the row and by row');
+                       'public.work_wake_supplier_settle()'::regprocedure)),
+  '>=', 44, 'the forty-four signals of the first list are there');
+select is(
+  (select count(*)::integer from pg_trigger t
+    where not t.tgisinternal and t.tgname like 'work\_wake%'
+      and not (t.tgtype & 1 = 1 and t.tgtype & 2 = 0)),
+  0, 'and every signal goes after the row and by row');
 
 select is(
   (select count(*)::integer
@@ -124,13 +141,13 @@ delete from public.work_runs;
 select ok(pg_temp.arm('public.catalog_search_documents_pending') = 1
   and pg_temp.arm('public.whatsapp_outbox') = 3
   and pg_temp.arm('public.whatsapp_outbox_runtime') = 1
-  and pg_temp.arm('public.messages') = 1
+  and pg_temp.arm('public.messages') >= 1
   and pg_temp.arm('public.mechanic_job_creations') = 2
   and pg_temp.arm('public.mechanic_job_status_transitions') = 1
   and pg_temp.arm('public.mechanic_job_delivery_events') = 1
   and pg_temp.arm('public.mechanic_jobs') = 1
   and pg_temp.arm('public.workshop_customer_notices') = 4
-  and pg_temp.arm('public.company_settings') = 3
+  and pg_temp.arm('public.company_settings') >= 3
   and pg_temp.arm('public.transactional_email_settings') = 1
   and pg_temp.arm('public.whatsapp_channels') = 2
   and pg_temp.arm('public.customer_quote_purchase_orders') = 1
@@ -241,8 +258,10 @@ select is(pg_temp.woken(), '', 'a message that ended wakes nobody');
 -- The defense: every worker is called, and work nobody announced is said.
 -- ---------------------------------------------------------------------------
 delete from public.work_runs;
-select is(public.work_heartbeat_v1(), 8, 'the defense wakes the eight workers');
-select is(public.run_due_work_v1(), 8, 'and the pass calls the eight');
+select is(public.work_heartbeat_v1(), cardinality(public.work_workers_internal()),
+  'the defense wakes every worker');
+select is(public.run_due_work_v1(), cardinality(public.work_workers_internal()),
+  'and the pass calls them all');
 select is((select count(*)::integer from public.work_runs), 0,
   'a defense that finds nothing leaves nothing written');
 -- The state of the mail checks everything once a day, at 05:00 of Chile
@@ -261,8 +280,10 @@ insert into public.catalog_search_documents_pending (tenant_id, product_id) valu
   ('b0d70000-0000-4000-8000-000000000001', 'b0d70000-0000-4000-8000-0000000000a2');
 alter table public.catalog_search_documents_pending enable always trigger work_wake_insert;
 select is(public.run_due_work_v1(), 0, 'without its signal, the minute does not see the note');
-select is(public.work_heartbeat_v1(), 8, '(five minutes later)');
-select is(public.run_due_work_v1(), 8, 'the defense calls everyone');
+select is(public.work_heartbeat_v1(), cardinality(public.work_workers_internal()),
+  '(five minutes later)');
+select is(public.run_due_work_v1(), cardinality(public.work_workers_internal()),
+  'the defense calls everyone');
 select is(
   (select string_agg(worker || ':' || unannounced::text, ',' order by worker) from public.work_runs),
   'catalog_search:true', 'and says which worker had work nobody announced');

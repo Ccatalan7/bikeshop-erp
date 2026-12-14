@@ -10,6 +10,10 @@ const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 20_000;
 // A ticket is a job id and 64 hex characters.
 export const MAX_REQUEST_BYTES = 512;
+// Cut twice while shrinking the photo (the runtime ends the function without
+// telling it): from the third try the original serves both, so no photo keeps
+// another server's address because it is too heavy to shrink.
+export const ORIGINAL_ONLY_FROM_ATTEMPT = 3;
 
 export type PhotoFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -48,6 +52,7 @@ interface RedeemedJob {
   tenant_id: string;
   product_id: string;
   source_url: string;
+  attempts: number;
 }
 
 interface PhotoType {
@@ -245,6 +250,7 @@ function redeemedJob(data: unknown): RedeemedJob | null {
     tenant_id: String(record.tenant_id ?? ""),
     product_id: String(record.product_id ?? ""),
     source_url: String(record.source_url ?? ""),
+    attempts: Number(record.attempts ?? 1),
   };
   if (!UUID.test(job.job_id) || !UUID.test(job.tenant_id) || !job.source_url) {
     return null;
@@ -322,10 +328,12 @@ export async function runProductPhotoCopy(options: {
   // cannot be made, the original serves both, as the ERP does.
   let optimizedUrl: string | null = null;
   let optimized: Uint8Array | null = null;
-  try {
-    optimized = optimize(photo.bytes);
-  } catch (_) {
-    optimized = null;
+  if (!(job.attempts >= ORIGINAL_ONLY_FROM_ATTEMPT)) {
+    try {
+      optimized = optimize(photo.bytes);
+    } catch (_) {
+      optimized = null;
+    }
   }
   if (optimized && optimized.length > 0) {
     const optimizedPath = `inventory/products/optimized/${job.tenant_id}/${name}_optimized.jpg`;

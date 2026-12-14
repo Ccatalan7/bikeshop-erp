@@ -670,7 +670,11 @@ class _Availability extends StatelessComponent {
           null,
         ));
       } else if (shipping != null) {
-        lines.add((mdLocalShippingOutlined, shipping.buyBoxDetail, null));
+        lines.add((
+          mdLocalShippingOutlined,
+          shipping.buyBoxDetailFor(page.commerce.price),
+          null,
+        ));
       }
       if (pickup.isNotEmpty) {
         lines.add((mdStorefrontOutlined, 'Retiro en tienda: $pickup', null));

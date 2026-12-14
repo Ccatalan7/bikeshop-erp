@@ -2812,7 +2812,12 @@ class _ProductDetailPageState extends State<ProductDetailPage>
         (
           icon: Icons.local_shipping_outlined,
           title: 'Despacho a domicilio',
-          subtitle: shipping.buyBoxDetail,
+          subtitle: shipping.buyBoxDetailFor(
+            switch (_product) {
+              final product? => _commerceProjection(product).price,
+              null => null,
+            },
+          ),
         ),
       if (pickupDetail.isNotEmpty)
         (

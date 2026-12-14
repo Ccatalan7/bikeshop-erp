@@ -167,7 +167,7 @@ select is((select image_url from public.products where id = 'f0700000-0000-4000-
 update public.products
 set image_url = 'https://cdn.example.com/kf/S1.jpg_220x220.jpg'
 where id = 'f0700000-0000-4000-8000-000000000101';
-select is((pg_temp.job('f0700000-0000-4000-8000-000000000101')).attempts, 2,
+select is((pg_temp.job('f0700000-0000-4000-8000-000000000101')).status, 'pending',
   'a foreign photo written back is copied again');
 select is(pg_temp.calls_since_start(), 3::bigint, 'with a new call');
 
@@ -227,7 +227,7 @@ select lives_ok(
   'a product saves even when the copy cannot be asked');
 select is((select status from private.product_photo_copies
            where product_id = 'f0700000-0000-4000-8000-000000000106'), 'pending',
-  'and its copy stays pending for the next save');
+  'and its copy stays in line for the pass of each minute');
 
 -- Who can do what.
 select ok(has_column_privilege('authenticated', 'public.products', 'image_source_url', 'select'),

@@ -4,6 +4,12 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-14 — corrección — [catálogo](paginas/catalogo-y-fichas.md) y [checkout](paginas/checkout-y-pedidos.md#despacho-por-zona):
+  las copias de fotos hacen fila y se reintentan (`20261214234000`), la versión liviana queda siempre anotada, y la ficha
+  dice el despacho que paga ese precio en vez del tramo más barato.
+- 2026-12-14 — ingesta — [catálogo](paginas/catalogo-y-fichas.md): categoría nueva «Cuadros» bajo Componentes y las primeras
+  cinco publicaciones del segundo catálogo a pedido (un cuadro en 3 colores y 3 tallas, una rueda armada y una maza en dos
+  núcleos, una tee y un asiento): 17 fichas, plazo propio de cada una `[Prod 2026-12-14]`.
 - 2026-12-14 — corrección — [rendimiento](paginas/rendimiento.md#imágenes): la portada mostró tres días una copia rota de una
   foto sana; cada copia se compara con su foto antes de publicarse, y cómo saber qué copia usa una ventana.
 - 2026-12-14 — ingesta — [catálogo](paginas/catalogo-y-fichas.md): tres mazas nuevas (SRAM 716 y 746 Boost, que se compran
