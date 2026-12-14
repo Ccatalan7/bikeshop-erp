@@ -1733,8 +1733,15 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    sólo se puede probar desde el taller. Medido el 2026-12-13: el nombre
    resuelve a un servidor en Chile y la conexión ni siquiera se abre desde
    el Mac del dueño, que sale a internet sin VPN fuera de Chile; es un
-   filtro por país. Desde Chile, o con una VPN con salida en Chile para la
-   app del ERP, se lee como los demás. La búsqueda de necesidades de
+   filtro por país. Comprobado el 2026-12-14 con Globalping
+   (`api.globalping.io`, gratis y sin cuenta, sólo se le da el nombre público
+   del sitio): es la forma de saber si un sitio bloquea por país o está
+   caído, sin moverse de lugar. Para leerlo desde fuera sirve una VPN con
+   salida en Chile. En WireGuard, `AllowedIPs` con sólo la red de ese
+   proveedor deja todo lo demás por la conexión normal, y entonces se quita
+   la línea `DNS`: si queda, el Mac manda todos los nombres a un servidor
+   que el túnel no deja alcanzar y se queda sin internet. Instalarla es del
+   dueño. Falta probar el ingreso: su búsqueda sin sesión no muestra nada. La búsqueda de necesidades de
    agosto (`supplier_portal_headless_runner`) no usa la declaración legacy;
    con la sesión que el asistente deja abierta ya lee, pero sola sigue
    pidiendo a una persona.

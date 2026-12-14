@@ -1099,7 +1099,7 @@ con su causa real, nunca «no contestó».
 | RaceLub (2) | nota `quote_only` | se cotiza | es una página para cotizar, sólo para negocios y talleres |
 | AliExpress (27) | nota `marketplace` | de cada vendedor | mercado de miles de vendedores |
 | Belda Cycles (1) | `blocked`: una protección de Cloudflare que no se rodea | — | pedirles un archivo como el de MKR es del dueño |
-| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | su servidor (en Chile) no abre la conexión desde fuera de Chile; desde Chile, o con una VPN con salida en Chile, se lee como los demás |
+| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | filtra por país, medido el 2026-12-14: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España; sin sesión, su búsqueda manda a una página de error. Falta probar el ingreso desde Chile o con una VPN con salida en Chile |
 | Outside Sports | su página, sin sesión: la cuenta se perdió | público, con la advertencia | el dueño lo ve con ellos |
 | Vittal | `no_website`: su ficha no tiene sitio y no tiene tienda en línea | se cotiza | — |
 
