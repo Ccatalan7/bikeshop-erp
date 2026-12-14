@@ -1734,7 +1734,9 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    El mismo día el taller la leyó con la cuenta y dejó la muestra de su página:
    precios sin signo y un buscador de frase tal cual. El lector ya los
    entiende; falta repetir «camara 29» cuando el equipo del taller tenga esa
-   versión, y saber su stock, que la lista no dice. La búsqueda de necesidades
+   versión, y saber su stock, que la lista no dice. Tampoco lo dicen Andes ni
+   RBX: muestran el botón de agregar en todos los productos que se miraron (48
+   y 10), así que el botón no prueba que haya. La búsqueda de necesidades
    (`supplier_portal_headless_runner`) no usa la declaración legacy; con la
    sesión que el asistente deja abierta ya lee, pero sola sigue pidiendo a
    una persona.
