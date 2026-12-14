@@ -100,7 +100,7 @@ class _FakePage implements SupplierStorePage {
     if (source.contains('__vinabikeStoreReader.samplePage()')) {
       if (sampleFails) throw StateError('página cerrada');
       return jsonEncode(<String, Object?>{
-        'path': Uri.parse(_url!).path,
+        'path': Uri.parse(_url).path,
         'html': '<main>',
       });
     }
