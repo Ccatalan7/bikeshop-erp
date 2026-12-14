@@ -805,7 +805,15 @@ Lo que sale de la página (3) no lo filtró la tienda, así que pasa por la
 identidad (`rankSupplierStoreOffers`, las mismas palabras que
 `supplier_stock_query_tokens_internal_v1`): una oferta se queda si trae todas
 las palabras de la búsqueda; con todas las medidas y la mitad de las palabras
-se queda marcada `partial`; el resto se bota.
+se queda marcada `partial`; el resto se bota. Dos reglas desde el 2026-12-14:
+
+- **Un número se compara entero.** «29» no está en el código «25329» ni en
+  «M3629HL»; «27» no es «27.5»; «29 x 2,10» y «29X2.1» son la misma medida; la
+  rueda «700c» se escribe «700x25c»; y «5/6/7 Velocidades» sirve para 6v.
+- **Nombrar la pieza no es serla.** «LIMPIADOR DE CADENA», «CUBRE CÁMARA» y un
+  grupo completo («PIÑÓN/CAMBIO/CADENA») quedan `partial`, detrás de las
+  cadenas y las cámaras. Viajan ocho ofertas: en una lista de «cadena», tres de
+  las primeras siete eran para limpiarla.
 
 **La clave sigue en su frontera (§5).** El lector no tiene un camino propio
 al secreto: recupera la sesión con `recoverSupplierPortalSession`, que sólo
@@ -878,8 +886,10 @@ lanza y un archivo roto dejaría todas las tiendas en `unreadable` sin ruido:
 es ASCII puro y expone lo que la app llama) y
 `test/scripts/supplier_store_reader_rules_test.mjs` (precio, stock, «sin
 resultados», el buscador de Odoo y las conexiones, en Node). Lo que sí mira
-la página —tarjetas, tablas, el formulario del buscador— se prueba contra
-una tienda real con `scripts/dev/try_supplier_store_reader.mjs`.
+la página tiene dos: `test/scripts/supplier_store_reader_page_test.mjs`
+(tarjetas y páginas siguientes, en un Chrome sin ventana y con la forma de
+páginas reales; sin Chrome se salta) y, contra una tienda de verdad,
+`scripts/dev/try_supplier_store_reader.mjs`.
 
 Probado en la app contra producción el 2026-12-13, con cinco preguntas reales:
 Outside Sports devolvió 8 llantas con precio por las tarjetas de su página
@@ -1102,14 +1112,14 @@ con su causa real, nunca «no contestó».
 |---|---|---|---|
 | MKR Imports (6) | su archivo, cada 30 minutos (§9) | neto de lista | exacto, con stock |
 | RBX (9) | su portal, con la cuenta; entra solo por el transporte declarado (§5.1, §11.3) | neto | piñones, pastillas, ejes, cadenas |
-| Andes Industrial (7) | su página, con la cuenta: buscador por ruta, sesión en el almacenamiento local | neto, comprobado contra lo pagado | «cadena shimano» 6 en 7 s; «cámara 29» 9 en 10 s |
+| Andes Industrial (7) | su página, con la cuenta: buscador por ruta, sesión en el almacenamiento local; resultados de a 12, en páginas que no cambian la dirección | neto, comprobado contra lo pagado | «cadena shimano» 6 en 7 s; «cámara 29» 9 en 5 s; «cadena 9v», que su buscador no encuentra, sale de sus 43 «cadena» en 16 s (2026-12-14) |
 | Derman (6) | su sitio mayorista, con la cuenta, por WooCommerce | neto, comprobado contra lo pagado | «camara 29» 8 cámaras aro 29 en 14 s |
 | Droppbike (2) | WooCommerce, con la cuenta | «+ IVA», lo dice la página | 3 cámaras 29 con cantidades en 16 s |
 | TeknoBike (9) | nota `quote_only`: no vende en línea | se cotiza | su tienda Wix tiene doce productos de muestra |
 | RaceLub (2) | nota `quote_only` | se cotiza | es una página para cotizar, sólo para negocios y talleres |
 | AliExpress (27) | nota `marketplace` | de cada vendedor | mercado de miles de vendedores |
 | Belda Cycles (1) | `blocked`: una protección de Cloudflare que no se rodea | — | pedirles un archivo como el de MKR es del dueño |
-| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | filtra por país, medido el 2026-12-14: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España; sin sesión, su búsqueda manda a una página de error. desde fuera lo lee el ERP del taller (§11.5). Falta ver su página de resultados con la sesión |
+| Comercial Ciclo (14) | su página, con la cuenta; desde fuera de Chile lo lee el ERP del taller (§11.5) | «+ IVA», lo dice la página | filtra por país: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España. Desde el taller, el 2026-12-14: toma el pedido en 1 s, la sesión queda iniciada y la página llega en 11 a 20 s |
 | Outside Sports | su página, sin sesión: la cuenta se perdió | público, con la advertencia | el dueño lo ve con ellos |
 | Vittal | `no_website`: su ficha no tiene sitio y no tiene tienda en línea | se cotiza | — |
 
@@ -1186,7 +1196,7 @@ respuesta costó US$0,16.
 
 Falta: que la identidad sepa de bicicleta y de moto (Andes también vende
 repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha R15
-entre las de bicicleta); y probar Comercial Ciclo desde el taller (§11.5).
+entre las de bicicleta).
 
 ### 11.5 El sitio que no abre desde aquí lo lee otro equipo (2026-12-14)
 
@@ -1226,8 +1236,27 @@ Ahora se le pregunta al documento (`supplierStoreDocumentIsReady`).
 **Lo medido de su portal, desde Chile y sin sesión:** la portada es el ingreso
 (correo y contraseña, sin CAPTCHA) y no enlaza ninguno; su búsqueda sin sesión
 salta a «Usuario no está autenticado, favor re-ingresar». El lector ya entiende
-las dos cosas (`loginUrlChoice` y `asksToSignIn`). Su página de resultados con
-la sesión todavía no se ha visto.
+las dos cosas (`loginUrlChoice` y `asksToSignIn`).
+
+**Lo medido con la sesión, leído por el taller el 2026-12-14:**
+
+- Su buscador encuentra sólo la **frase tal cual** dentro del nombre, y también
+  el código. «camara 29», «camara aro 29» y «cadena 11» no traen nada; «camara»
+  trae 88 productos, «neumatico» 94 y «cadena» 59, todos en una página.
+- Escribe los precios **sin signo** («2.250+ IVA»), trae la misma lista dos
+  veces (en grilla y escondida en lista, esa sí con «$») y cada tarjeta enlaza
+  además a los favoritos. Por eso el lector no veía ninguna tarjeta.
+- La lista no dice el stock.
+
+**Lo que no está con la frase se busca con la palabra sola.** Si una página no
+trae nada, el lector pide la palabra que nombra la pieza («camara»), recorre
+hasta cinco páginas de esa lista y la filtra con la frase pedida
+(`supplierStorePageVariants`). Sólo si la lista es más larga prueba frases más
+angostas, y si no hay ninguna, otra palabra de la frase. **«No tiene» pide una
+prueba:** la lista completa de la palabra sola, leída y sin lo pedido, o que la
+tienda lo diga con palabras. Una página callada o una lista a medias es
+`unreadable`. Probado en vivo el mismo día en Andes, cuyo buscador calla:
+«cámara 700c», «piñón 8v» y «cadena 9v» pasaron de ilegibles a lo que hay.
 
 **La página que no se entiende deja una muestra.** Un portal con clave que
 sólo abre desde el taller no se puede mirar desde otra parte, así que una

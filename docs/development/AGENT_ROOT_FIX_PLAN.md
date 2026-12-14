@@ -1731,8 +1731,10 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    caído, sin moverse de lugar. El dueño no va a pagar una VPN y no hace
    falta: el ERP del taller, abierto allá día y noche, lo lee para quien
    pregunta desde fuera (`20261214070000`, documento de proveedores §11.5).
-   Falta ver su página de resultados con la sesión: la primera lectura del
-   taller la trae o deja su muestra. La búsqueda de necesidades de agosto
+   El mismo día el taller la leyó con la cuenta y dejó la muestra de su página:
+   precios sin signo y un buscador de frase tal cual. El lector ya los
+   entiende; falta repetir «camara 29» cuando el equipo del taller tenga esa
+   versión, y saber su stock, que la lista no dice. La búsqueda de necesidades
    (`supplier_portal_headless_runner`) no usa la declaración legacy; con la
    sesión que el asistente deja abierta ya lee, pero sola sigue pidiendo a
    una persona.
@@ -1742,17 +1744,11 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    proveedores, y `unreadable_page` guarda el armazón de la última).
 5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
    exacto todavía usa.
-6. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó
-   pasar una «M3629HL 700c», porque «29» está dentro de su código
-   (`rankSupplierStoreOffers` compara por texto contenido). En la respuesta
-   real el modelo la apartó («es 700c, no la conté»), pero la regla debe
-   estar antes: una medida vale cuando no tiene un dígito al lado, sin botar
-   «2.1» frente a «2.10». Medido otra vez el 2026-12-13 en Andes: su buscador
-   no encuentra «cadena 9v» (escribe «9 VELOCIDADES») y pedirle «cadena»
-   trajo como «lo pedido» un grupo completo 2x9v y una cadena de 11
-   velocidades. Por eso una búsqueda de página que no trae nada todavía no
-   prueba otras formas (sí la conexión de una plataforma): primero esta
-   regla; con ella, la misma vuelta que ya existe para las conexiones.
+6. Cerrado el 2026-12-14: la identidad compara los números enteros (la «M3629HL
+   700c» ya no sale en «llanta 29»), lo que es para la pieza queda detrás de
+   la pieza, y con eso una búsqueda de página que no trae nada se repite con la
+   palabra sola, por todas sus páginas. Probado en vivo: «cadena 9v» en Andes
+   pasó de ilegible a la única de 9 velocidades entre sus 43 «cadena».
 7. La identidad no distingue bicicleta de moto: Andes también vende
    repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha
    R15 entre las de bicicleta.

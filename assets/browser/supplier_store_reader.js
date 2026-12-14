@@ -17,6 +17,7 @@
   //             tienda publica para Google (JSON-LD), una tabla de resultados
   //             reconocida por sus encabezados, y al final las tarjetas de
   //             producto.
+  //   nextPage  la pagina que sigue en esa lista.
   //   detect    que pagina es esta: una proteccion, una mantencion, un
   //             ingreso, y donde esta su buscador.
   //
@@ -27,8 +28,11 @@
   // Los textos con tilde van con escapes: este archivo viaja como asset y se
   // inyecta como texto.
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const MAX_OFFERS = 30;
+  // Una pagina de resultados se lee mas entera que una conexion: el ERP la
+  // compara despues con lo pedido, y lo que calza puede ir al final.
+  const MAX_PAGE_OFFERS = 200;
   const FETCH_TIMEOUT_MS = 9000;
   const HIDDEN_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
 
@@ -105,13 +109,16 @@
   }
 
   // Un precio chileno: $12.990, $ 12.990, CLP 12.990, 12.990 CLP. El punto
-  // agrupa miles. Una cifra suelta no es un precio.
-  const PRICE = /(?:\$|CLP)\s*([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]{3,8})(?![0-9])|([0-9]{1,3}(?:\.[0-9]{3})+)\s*CLP/i;
+  // agrupa miles. Una cifra suelta no es un precio, salvo que el impuesto
+  // este escrito a su lado: un mayorista muestra "2.250+ IVA", sin signo.
+  const PRICE = /(?:\$|CLP)\s*([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]{3,8})(?![0-9])|([0-9]{1,3}(?:\.[0-9]{3})+)\s*CLP|(?:^|[^0-9a-z.,\/-])([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{3,8})\s*(?:\+\s*IVA|m[a\u00e1]s\s+IVA|\(?IVA\s+incl)/i;
+  const PRICE_SIGN = /\$|CLP/i;
+  const PRICE_TAX = /\bIVA\b/i;
 
   function priceIn(text) {
     const match = PRICE.exec(String(text || ''));
     if (!match) return null;
-    const digits = String(match[1] || match[2]).replace(/[.,]/g, '');
+    const digits = String(match[1] || match[2] || match[3]).replace(/[.,]/g, '');
     const amount = Number(digits);
     return Number.isFinite(amount) && amount > 0 && amount < 1e9 ? amount : null;
   }
@@ -845,9 +852,9 @@
         continue;
       }
       walk(data, 0);
-      if (offers.length >= MAX_OFFERS) break;
+      if (offers.length >= MAX_PAGE_OFFERS) break;
     }
-    return offers.slice(0, MAX_OFFERS);
+    return offers.slice(0, MAX_PAGE_OFFERS);
   }
 
   const TABLE_ROLES = {
@@ -912,7 +919,7 @@
           stockText: stock.inStock === null && STOCK_WORD.test(norm(stockText)) ? stockText : null,
         });
         if (item) offers.push(item);
-        if (offers.length >= MAX_OFFERS) return offers;
+        if (offers.length >= MAX_PAGE_OFFERS) return offers;
       }
     }
     return offers;
@@ -939,7 +946,17 @@
     return false;
   }
 
-  function productLinks(node) {
+  // Un enlace a la misma pagina de resultados no es un producto: en muchas
+  // tiendas el boton "agregar al carro" es un <a> que apunta a la busqueda.
+  function isThisPage(url) {
+    const bare = (value) => String(value || '').replace(/\/+$/, '');
+    const here = String(location.href).split('#')[0];
+    return bare(url) === bare(here) || bare(url) === bare(here.split('?')[0]);
+  }
+
+  // Los productos a los que enlaza un pedazo de la pagina. Con [most] se deja
+  // de mirar al encontrar esa cantidad: para saber si es UNO bastan dos.
+  function productLinks(node, most) {
     const hrefs = new Set();
     // Una tarjeta puede SER el enlace: el resultado entero dentro de un <a>.
     const anchors = node.matches && node.matches('a[href]')
@@ -948,18 +965,22 @@
     for (const link of anchors) {
       const href = link.getAttribute('href') || '';
       if (!href || href.startsWith('#') || /^(javascript|mailto|tel):/i.test(href)) continue;
-      if (/add-to-cart|add_to_cart|carrito|cart|wishlist|compare|login|mi-cuenta|my-account/i.test(href)) {
+      if (/add-to-cart|add_to_cart|carrito|cart|wishlist|favorit|compare|login|mi-cuenta|my-account/i.test(href)) {
         continue;
       }
       const url = absoluteUrl(href);
-      if (url) hrefs.add(url.split('?')[0]);
+      if (!url || isThisPage(url)) continue;
+      hrefs.add(url.split('?')[0]);
+      if (most && hrefs.size >= most) break;
     }
     return hrefs;
   }
 
   // Los precios de una pagina, como elementos: el signo y la cifra suelen
   // venir en nodos distintos ("$ " y "53.910"), asi que se sube desde el nodo
-  // del signo hasta el elemento mas chico cuyo texto ya es un precio.
+  // del signo hasta el elemento mas chico cuyo texto ya es un precio. Sin
+  // signo se parte del impuesto ("2.250+ IVA"), y solo donde no hay ninguno:
+  // de un precio con signo se encargan los nodos de su signo.
   function priceElements(root) {
     const found = [];
     const seen = new Set();
@@ -970,17 +991,20 @@
           if (HIDDEN_TAGS.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
           parent = parent.parentElement;
         }
-        return /\$|CLP/i.test(String(candidate.nodeValue || ''))
+        const value = String(candidate.nodeValue || '');
+        return PRICE_SIGN.test(value) || PRICE_TAX.test(value)
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_SKIP;
       },
     });
     let node = walker.nextNode();
-    while (node && found.length < 600) {
+    while (node && found.length < MAX_PAGE_OFFERS * 6) {
+      const signed = PRICE_SIGN.test(String(node.nodeValue || ''));
       let element = node.parentElement;
       for (let hops = 0; element && hops < 3; hops++) {
         const text = textOf(element);
         if (text.length > 90) break;
+        if (!signed && PRICE_SIGN.test(text)) break;
         // El ultimo precio del texto: "Antes $8.850 Ahora $6.195".
         let amount = null;
         const all = new RegExp(PRICE.source, 'gi');
@@ -1035,25 +1059,28 @@
     for (const price of prices) {
       // El contenedor mas chico con un enlace a un producto...
       let card = price.element.closest('a[href]') || price.element;
-      let links = productLinks(card);
+      let links = productLinks(card, 2);
       while (links.size === 0 && card.parentElement && card.parentElement !== body) {
         card = card.parentElement;
-        links = productLinks(card);
+        links = productLinks(card, 2);
       }
       if (links.size !== 1) continue;
       // ...y de ahi hacia arriba mientras siga siendo un solo producto.
       while (card.parentElement && card.parentElement !== body) {
         const parent = card.parentElement;
-        if (productLinks(parent).size !== 1) break;
+        if (productLinks(parent, 2).size !== 1) break;
         if (textOf(parent).length > 900) break;
         card = parent;
       }
       if (taken.has(card)) continue;
       taken.add(card);
       cards.push(card);
-      if (cards.length >= MAX_OFFERS * 2) break;
+      if (cards.length >= MAX_PAGE_OFFERS * 2) break;
     }
     const offers = [];
+    // La misma pagina suele traer sus productos dos veces, en grilla y en
+    // lista, con una de las dos escondida.
+    const listed = new Set();
     for (const card of cards) {
       const cardText = textOf(card);
       if (cardText.length > 900) continue;
@@ -1111,10 +1138,73 @@
         priceNote: priceNoteIn(`${priceText} ${withoutName}`),
         stockText: stockSentence,
       });
-      if (item && (item.price !== null || item.inStock !== null)) offers.push(item);
-      if (offers.length >= MAX_OFFERS) break;
+      if (!item || (item.price === null && item.inStock === null)) continue;
+      const key = `${item.url}|${item.name}|${item.price}`;
+      if (item.url && listed.has(key)) continue;
+      listed.add(key);
+      offers.push(item);
+      if (offers.length >= MAX_PAGE_OFFERS) break;
     }
     return offers;
+  }
+
+  // Los controles de paginas de una lista. "pagina" es tambien el nombre que
+  // muchos sitios en espanol le dan al contenedor de todo: uno con mucho texto
+  // no es un paginador, y dentro de uno los numeros no son otro.
+  const PAGERS = ['paginat', 'paginac', 'paginad', 'pager', 'page-numbers']
+    .map((word) => `[class*="${word}" i], [id*="${word}" i]`)
+    .concat('[aria-label*="pagina" i]', '[aria-label*="p\u00e1gina" i]')
+    .join(', ');
+
+  function pagers() {
+    const small = [...document.querySelectorAll(PAGERS)]
+      .filter((node) => textOf(node).length <= 160);
+    return small.filter((node) => !small.some((other) =>
+      other !== node && other.contains(node)));
+  }
+
+  // La pagina que sigue en una lista de resultados: su direccion o, donde la
+  // tienda pagina sin cambiar de direccion, el control que la muestra. Null si
+  // la lista termina aqui.
+  function nextPageControl() {
+    const here = absoluteUrl(location.href);
+    const step = (node) => {
+      const link = node.matches('a, button') ? node : node.querySelector('a, button') || node;
+      if (link.disabled || link.getAttribute('aria-disabled') === 'true') return null;
+      const href = link.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return { element: link };
+      const url = absoluteUrl(href);
+      return url && url !== here ? { url } : null;
+    };
+    const rel = document.querySelector('link[rel~="next"][href], a[rel~="next"][href]');
+    const declared = rel ? absoluteUrl(rel.getAttribute('href')) : null;
+    if (declared && declared !== here) return { url: declared };
+    for (const list of pagers()) {
+      const items = [...list.querySelectorAll('a, button, li, span')].filter(visible);
+      // El numero que sigue al vigente; sin vigente marcado, el 2.
+      const current = items.find((node) => node.getAttribute('aria-current') ||
+        /(^|[ _-])(active|activa|activo|current|selected|actual)([ _-]|$)/i.test(String(node.className || '')));
+      const at = current ? Number(textOf(current)) : 1;
+      const wanted = String((Number.isInteger(at) && at > 0 ? at : 1) + 1);
+      const numbered = items.find((node) => textOf(node) === wanted);
+      const found = numbered ? step(numbered) : null;
+      if (found) return found;
+      const worded = items.find((node) => /^(siguiente|proxima|next)( |$)/.test(
+        norm(`${textOf(node)} ${node.getAttribute('aria-label') || ''}`)));
+      const next = worded ? step(worded) : null;
+      if (next) return next;
+    }
+    return null;
+  }
+
+  // Avanza una lista de resultados: entrega la direccion que hay que cargar, o
+  // aprieta el control y dice que lo hizo.
+  function nextPage() {
+    const next = nextPageControl();
+    if (!next) return { end: true };
+    if (next.url) return { url: next.url };
+    next.element.click();
+    return { clicked: true };
   }
 
   // "0 resultados" pide que el cero no sea el final de otro numero: una
@@ -1138,6 +1228,7 @@
       title: clean(document.title, 120),
       method: data.length ? 'page_data' : tables.length ? 'page_table' : cards.length ? 'page_cards' : null,
       offers,
+      more: offers.length >= MAX_PAGE_OFFERS || (offers.length > 0 && nextPageControl() !== null),
       noResults: saysNoResults(bodyText),
       hasLoginForm: loginForm(),
       asksToSignIn: offers.length === 0 && asksToSignIn(bodyText),
@@ -1163,6 +1254,6 @@
     vtexOffers,
     prestaShopOffers,
   };
-  globalThis.__vinabikeStoreReader = { version: VERSION, detect, readApi, readPage, samplePage, rules };
+  globalThis.__vinabikeStoreReader = { version: VERSION, detect, readApi, readPage, nextPage, samplePage, rules };
   return { ready: true, version: VERSION };
 })();

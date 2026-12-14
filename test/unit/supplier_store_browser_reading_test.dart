@@ -107,6 +107,162 @@ void main() {
       expect(ranked.single.partial, isFalse);
     });
 
+    test('un número se compara entero: el código no hace la medida', () {
+      // 2026-12-14: con códigos de cinco cifras, buscar el 29 dentro de
+      // cualquier número daba por cámara 29 una aro 26 de código 22934.
+      final offers = <SupplierStoreBrowserOffer>[
+        const SupplierStoreBrowserOffer(
+          name: 'Cámara 26x1.95/2.125 válvula auto',
+          sku: '22934',
+        ),
+        const SupplierStoreBrowserOffer(
+          name: 'Cámara 29x1.95/2.35 válvula auto',
+          sku: '22940',
+        ),
+        const SupplierStoreBrowserOffer(name: 'Cámara 129 mm', sku: '1'),
+      ];
+      expect(
+        rankSupplierStoreOffers(offers, 'camara 29').map((offer) => offer.sku),
+        <String>['22940'],
+      );
+      // El código entero sí identifica.
+      expect(
+        rankSupplierStoreOffers(offers, '22934').single.name,
+        contains('26x1.95'),
+      );
+    });
+
+    test('la misma medida escrita de otra forma es la misma', () {
+      List<String> found(String query, List<String> names) =>
+          rankSupplierStoreOffers(
+            <SupplierStoreBrowserOffer>[for (final name in names) _offer(name)],
+            query,
+          ).map((offer) => offer.name).toList();
+
+      // 27 no es 27.5, ni 2.1 es 2.125.
+      expect(
+        found('camara 27.5', <String>[
+          'Cámara 27x1.95',
+          'Cámara 27,5 x 2,25',
+          'Cámara 27.5x1.95/2.125',
+        ]),
+        <String>['Cámara 27,5 x 2,25', 'Cámara 27.5x1.95/2.125'],
+      );
+      expect(found('camara 27', <String>['Cámara 27.5x2.1']), isEmpty);
+      expect(
+        found('neumatico 29x2.1', <String>[
+          'Neumático 29 x 2.10 negro',
+          'Neumático 29X2.125',
+          'Neumático 29×2.1',
+        ]),
+        <String>['Neumático 29 x 2.10 negro', 'Neumático 29×2.1'],
+      );
+      // La rueda 700c, en un nombre, es «700x25c».
+      expect(
+        found('camara 700c', <String>['Cámara 700x25/32C', 'Cámara 27x1 1/4']),
+        <String>['Cámara 700x25/32C'],
+      );
+      // Una fracción se escribe de tres formas.
+      expect(
+        found('direccion 1 1/8', <String>[
+          'Dirección 1.1/8 ahead',
+          'Dirección 1-1/8" semi integrada',
+          'Dirección 1"',
+        ]),
+        <String>['Dirección 1.1/8 ahead', 'Dirección 1-1/8" semi integrada'],
+      );
+    });
+
+    test('una cadena para varias velocidades sirve a cada una', () {
+      List<String> found(String query) => rankSupplierStoreOffers(
+            <SupplierStoreBrowserOffer>[
+              _offer('Cadena 1 Velocidad Black. 1/2x3/32x112L'),
+              _offer('Cadena 5/6/7 Velocidades Black. 1/2X3/32X116L'),
+              _offer('Cadena 6-8 vel 116 L'),
+              _offer('Cadena 9 Velocidades Silver. 1/2X5/64X116 L'),
+              _offer('Cadena 11S HG-X'),
+            ],
+            query,
+          ).map((offer) => offer.name.split(' ')[1]).toList();
+
+      expect(found('cadena 1v'), <String>['1']);
+      expect(found('cadena 6v'), <String>['5/6/7', '6-8']);
+      expect(found('cadena 7v'), <String>['5/6/7', '6-8']);
+      expect(found('cadena 9v'), <String>['9']);
+      expect(found('cadena 11v'), <String>['11S']);
+      expect(found('cadena 12v'), isEmpty);
+    });
+
+    test('lo que es para la pieza no es la pieza: queda como lo cercano', () {
+      List<String> ranked(String query, List<String> names) =>
+          rankSupplierStoreOffers(
+            <SupplierStoreBrowserOffer>[for (final name in names) _offer(name)],
+            query,
+          ).map((offer) => '${offer.partial ? '~' : ''}${offer.name}').toList();
+
+      // Los nombres son de dos mayoristas, leídos el 2026-12-14.
+      expect(
+        ranked('cadena', <String>[
+          'Escobilla Jirafa para limpiar cadenas, piñones y rold',
+          'Limpiador de Cadena, 60ml',
+          'CORTA CADENA MODELO TB-3305',
+          'Cortacadena profesional',
+          'Cadena 6 Velocidades 116x1/2x3/32',
+          'SUPER B CADENA 8V',
+        ]),
+        <String>[
+          'Cadena 6 Velocidades 116x1/2x3/32',
+          'SUPER B CADENA 8V',
+          '~Escobilla Jirafa para limpiar cadenas, piñones y rold',
+          '~Limpiador de Cadena, 60ml',
+          '~CORTA CADENA MODELO TB-3305',
+          '~Cortacadena profesional',
+        ],
+      );
+      expect(
+        ranked('cadena 9v', <String>[
+          'TRANSMISION SET 2X9V (11-40T) PIÑON/CAMBIO/MANILLAS/CADENA/VOLANTE',
+          'CADENA 9 VELOCIDADES 116L',
+        ]),
+        <String>[
+          'CADENA 9 VELOCIDADES 116L',
+          '~TRANSMISION SET 2X9V (11-40T) PIÑON/CAMBIO/MANILLAS/CADENA/VOLANTE',
+        ],
+      );
+      expect(
+        ranked('cámara 26', <String>[
+          'SET 25PCS CUBRE CAMARA PARA ARO 26 GOMA',
+          'CÁMARA 26 X 175/2.125 V/FRANCESA C/LÍQUIDO',
+        ]),
+        <String>[
+          'CÁMARA 26 X 175/2.125 V/FRANCESA C/LÍQUIDO',
+          '~SET 25PCS CUBRE CAMARA PARA ARO 26 GOMA',
+        ],
+      );
+    });
+
+    test('un envase o la marca delante no la cambian', () {
+      for (final (query, name) in <(String, String)>[
+        ('direccion 1 1/8', 'JUEGO DE DIRECCION NO SELLADO 1-1/8" 44X44MM'),
+        ('puños', 'PAR DE PUÑOS GEL NEGRO'),
+        ('llanta 29', 'Trust Wheels Llanta M2637TL-ED 29" 32h'),
+        ('pastilla freno', 'SET DE PASTILLAS DE FRENO A10YS'),
+        ('piñon 8v', 'PIÑON/CASSETTE 8 VEL 11-32'),
+        ('cadena shimano 11v', 'Shimano Cadena HG601 11V'),
+        // Pedir la herramienta también es pedir una pieza.
+        ('limpiador cadena', 'Limpiador de Cadena, 60ml'),
+      ]) {
+        expect(
+          rankSupplierStoreOffers(
+            <SupplierStoreBrowserOffer>[_offer(name)],
+            query,
+          ).single.partial,
+          isFalse,
+          reason: '«$query» → $name',
+        );
+      }
+    });
+
     test('no repite la misma fila ni pasa del tope', () {
       final ranked = rankSupplierStoreOffers(
         <SupplierStoreBrowserOffer>[
@@ -155,6 +311,51 @@ void main() {
         ),
         hasLength(3),
       );
+    });
+  });
+
+  group('qué más pedirle a una página que no trajo nada', () {
+    (List<String>, List<String>, String?) variants(String query) {
+      final found = supplierStorePageVariants(query);
+      return (found.word, found.narrower, found.other);
+    }
+
+    test('la palabra que nombra la pieza, y después lo más angosto', () {
+      // Medido el 2026-12-14 en una tienda que busca la frase tal cual:
+      // «camara 29» y «camara aro 29» no traen nada, «camara» trae 88.
+      final (word, narrower, other) = variants('camara 29');
+      expect(word, <String>['camara']);
+      expect(narrower, <String>['camara aro 29']);
+      expect(other, isNull);
+
+      final (part, phrases, brand) = variants('cadena shimano 11v');
+      expect(part, <String>['cadena']);
+      expect(phrases, <String>['cadena shimano']);
+      expect(brand, 'shimano');
+    });
+
+    test('en singular, y también con su eñe y con su tilde', () {
+      expect(variants('Pastillas de freno').$1, <String>['pastilla']);
+      expect(variants('cámaras 29').$1, <String>['camara', 'cámara']);
+      expect(variants('Piñón 8v').$1, <String>['piñon', 'pinon', 'piñón']);
+    });
+
+    test('«juego» no nombra la pieza, salvo que no haya otra cosa', () {
+      expect(variants('juego de dirección 1 1/8').$1, <String>[
+        'direccion',
+        'dirección',
+      ]);
+      expect(variants('par puños gel').$1, <String>['puño', 'puno']);
+      expect(variants('kit 3 en 1').$1, <String>['kit']);
+    });
+
+    test('lo que ya era lo más ancho no tiene otra forma', () {
+      for (final query in <String>['camara', '25153', ' ', 'de la']) {
+        final (word, narrower, other) = variants(query);
+        expect(word, isEmpty, reason: query);
+        expect(narrower, isEmpty, reason: query);
+        expect(other, isNull, reason: query);
+      }
     });
   });
 

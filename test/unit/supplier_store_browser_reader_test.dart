@@ -64,6 +64,13 @@ class _FakePage implements SupplierStorePage {
   /// La muestra de la página no sale.
   bool sampleFails = false;
 
+  /// Qué contesta `nextPage()` en cada página: la dirección que sigue, o la
+  /// llave de [pages] que queda a la vista al apretar el control.
+  final Map<String, ({String? url, String? shown})> next =
+      <String, ({String? url, String? shown})>{};
+  String? _shown;
+  int nextAsks = 0;
+
   /// Lo que la página guarda en su almacenamiento local.
   final Map<String, String> localStorage = <String, String>{};
 
@@ -78,6 +85,7 @@ class _FakePage implements SupplierStorePage {
     loads.add(url);
     if (loadFails) throw TimeoutException('no cargó');
     _url = url;
+    _shown = null;
     alert = alertOnLoad;
   }
 
@@ -95,7 +103,17 @@ class _FakePage implements SupplierStorePage {
       return jsonEncode(answer);
     }
     if (source.contains('__vinabikeStoreReader.readPage()')) {
-      return jsonEncode(pages[_url] ?? const <String, Object?>{});
+      return jsonEncode(pages[_shown ?? _url] ?? const <String, Object?>{});
+    }
+    if (source.contains('__vinabikeStoreReader.nextPage()')) {
+      nextAsks += 1;
+      final step = next[_shown ?? _url];
+      if (step == null) return jsonEncode(<String, Object?>{'end': true});
+      if (step.url != null) {
+        return jsonEncode(<String, Object?>{'url': step.url});
+      }
+      _shown = step.shown;
+      return jsonEncode(<String, Object?>{'clicked': true});
     }
     if (source.contains('__vinabikeStoreReader.samplePage()')) {
       if (sampleFails) throw StateError('página cerrada');
@@ -533,22 +551,292 @@ void main() {
       expect(reading.offers.single.name, 'CÁMARA 29X1.95 AV 48MM');
     });
 
-    test('si contestó «no hay» con las tildes, no se vuelve a preguntar',
-        () async {
-      final page = _FakePage(
-        detect: _detected(search: _searchForm),
-        pages: <String, Map<String, Object?>>{
-          '$_origin/buscar?tipo=producto&q=c%C3%A1mara+29': <String, Object?>{
-            'method': null,
-            'offers': <Object?>[],
-            'noResults': true,
+    group('un buscador que busca la frase tal cual', () {
+      // Medido el 2026-12-14: «camara 29» no trae nada, «camara» trae 88.
+      const answers = '$_origin/buscar?tipo=producto&q=';
+      const nothing = <String, Object?>{
+        'method': null,
+        'offers': <Object?>[],
+        'noResults': true,
+        'hasLoginForm': false,
+      };
+      Map<String, Object?> found(
+        List<Object?> offers, {
+        bool more = false,
+      }) =>
+          <String, Object?>{
+            'method': 'page_cards',
+            'offers': offers,
+            'more': more,
+            'noResults': false,
             'hasLoginForm': false,
+          };
+
+      test('se le pide lo ancho y se entrega sólo lo pedido', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}camara+29': nothing,
+            '${answers}camara': found(<Object?>[
+              _offer('Cámara 26x1.95', price: 1790),
+              _offer('Cámara 29x1.95/2.35', price: 1990),
+              _offer('Cámara 27.5x2.25', price: 1890),
+            ]),
           },
-        },
-      );
-      final reading = await _reader(page).read(_target, 'cámara 29');
-      expect(page.loads, hasLength(2));
-      expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+        );
+        final reading = await _reader(page).read(_target, 'camara 29');
+        // Con la palabra sola basta: «camara aro 29» no se gasta.
+        expect(page.loads, <String>[
+          '$_origin/',
+          '${answers}camara+29',
+          '${answers}camara',
+        ]);
+        expect(reading.status, SupplierStoreBrowserStatus.ok);
+        expect(reading.method, 'page_cards');
+        expect(reading.offers.single.name, 'Cámara 29x1.95/2.35');
+        expect(reading.offers.single.partial, isFalse);
+      });
+
+      test('con la lista completa y nada que calce, es «no tiene»', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}camara+29': nothing,
+            '${answers}camara': found(<Object?>[_offer('Cámara 26x1.95')]),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'camara 29');
+        expect(reading.status, SupplierStoreBrowserStatus.noMatches);
+      });
+
+      test('con la lista a medias no se puede decir que falta', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}camara+29': nothing,
+            '${answers}camara':
+                found(<Object?>[_offer('Cámara 26x1.95')], more: true),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'camara 29');
+        expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+      });
+
+      test('si lo ancho no se entiende, es ilegible y deja su muestra',
+          () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}camara+29': nothing,
+          },
+        );
+        final reading = await _reader(page).read(_target, 'camara 29');
+        expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+        expect(reading.pageSample?['path'], '/buscar');
+      });
+
+      test('una lista en varias páginas se lee entera', () async {
+        // Medido el 2026-12-14: 43 «cadena» en cuatro páginas de doce, que se
+        // pasan sin cambiar de dirección. Otras tiendas sí la cambian.
+        Future<(SupplierStoreBrowserReading, _FakePage)> read({
+          required bool clicks,
+          bool lastArrives = true,
+        }) async {
+          final page = _FakePage(
+            detect: _detected(search: _searchForm),
+            pages: <String, Map<String, Object?>>{
+              '${answers}cadena+9v': nothing,
+              '${answers}cadena': found(
+                <Object?>[_offer('Cadena 11 VELOCIDADES')],
+                more: true,
+              ),
+              '${answers}cadena&pagina=2': found(
+                <Object?>[_offer('Cadena 8 VELOCIDADES')],
+                more: true,
+              ),
+              if (lastArrives)
+                '${answers}cadena&pagina=3': found(
+                  <Object?>[_offer('Cadena 9 VELOCIDADES', price: 9990)],
+                ),
+            },
+          );
+          for (final (from, to) in <(String, String)>[
+            ('${answers}cadena', '${answers}cadena&pagina=2'),
+            ('${answers}cadena&pagina=2', '${answers}cadena&pagina=3'),
+          ]) {
+            page.next[from] =
+                clicks ? (url: null, shown: to) : (url: to, shown: null);
+          }
+          return (await _reader(page).read(_target, 'cadena 9v'), page);
+        }
+
+        for (final clicks in <bool>[true, false]) {
+          final (reading, page) = await read(clicks: clicks);
+          expect(reading.offers.single.name, 'Cadena 9 VELOCIDADES');
+          expect(page.nextAsks, 2);
+          // Si una página no llega, lo leído es una parte: no se sabe.
+          final (half, _) = await read(clicks: clicks, lastArrives: false);
+          expect(half.status, SupplierStoreBrowserStatus.unreadable);
+        }
+      });
+
+      test('una lista sin fin se mira hasta la quinta página', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}cadena+9v': nothing,
+            '${answers}cadena': found(
+              <Object?>[_offer('Cadena modelo 0')],
+              more: true,
+            ),
+            for (var index = 1; index < 9; index += 1)
+              '${answers}cadena&pagina=$index': found(
+                <Object?>[_offer('Cadena modelo $index')],
+                more: true,
+              ),
+          },
+        );
+        page.next['${answers}cadena'] =
+            (url: '${answers}cadena&pagina=1', shown: null);
+        for (var index = 1; index < 8; index += 1) {
+          page.next['${answers}cadena&pagina=$index'] =
+              (url: '${answers}cadena&pagina=${index + 1}', shown: null);
+        }
+        final reading = await _reader(page).read(_target, 'cadena 9v');
+        expect(page.nextAsks, 4);
+        expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+      });
+
+      test('una página vacía y callada también se pide más ancho', () async {
+        // Medido el 2026-12-14 en otro mayorista: «cadena 9v» contesta una
+        // página sin productos ni aviso, y «cadena» trae sus cadenas.
+        Future<SupplierStoreBrowserReading> read(Map<String, Object?> wide) =>
+            _reader(
+              _FakePage(
+                detect: _detected(search: _searchForm),
+                pages: <String, Map<String, Object?>>{
+                  '${answers}cadena+9v': const <String, Object?>{
+                    'method': null,
+                    'offers': <Object?>[],
+                    'noResults': false,
+                    'hasLoginForm': false,
+                  },
+                  '${answers}cadena': wide,
+                },
+              ),
+            ).read(_target, 'cadena 9v');
+
+        final matched = await read(found(<Object?>[
+          _offer('Cadena 9 VELOCIDADES 116L', price: 9990),
+          _offer('Cadena 11 VELOCIDADES 118L', price: 19990),
+        ]));
+        expect(matched.offers.single.name, 'Cadena 9 VELOCIDADES 116L');
+
+        // La lista completa prueba que no está; a medias, no.
+        final without = found(<Object?>[_offer('Cadena 11 VELOCIDADES 118L')]);
+        expect(
+          (await read(without)).status,
+          SupplierStoreBrowserStatus.noMatches,
+        );
+        expect(
+          (await read(<String, Object?>{...without, 'more': true})).status,
+          SupplierStoreBrowserStatus.unreadable,
+        );
+      });
+
+      test('con una lista demasiado larga, prueba lo más angosto', () async {
+        // Lo cercano que ya apareció no detiene la búsqueda de lo pedido.
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}cadena+shimano+11v': nothing,
+            '${answers}cadena': found(
+              <Object?>[_offer('Cadena KMC 11V', price: 15990)],
+              more: true,
+            ),
+            '${answers}cadena+shimano': found(<Object?>[
+              _offer('Cadena KMC 11V', price: 15990),
+              _offer('Cadena HG601 11 Velocidades Shimano', price: 21990),
+            ]),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'cadena shimano 11v');
+        expect(
+          reading.offers.map((offer) => '${offer.name}|${offer.partial}'),
+          <String>[
+            'Cadena HG601 11 Velocidades Shimano|false',
+            'Cadena KMC 11V|true',
+          ],
+        );
+      });
+
+      test('si partía con la marca y no hay lista, prueba la pieza', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}shimano+cadena+11v': nothing,
+            '${answers}shimano': nothing,
+            '${answers}cadena': found(<Object?>[
+              _offer('Cadena HG601 11 Velocidades Shimano', price: 21990),
+            ]),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'shimano cadena 11v');
+        expect(
+          reading.offers.single.name,
+          'Cadena HG601 11 Velocidades Shimano',
+        );
+        // «shimano cadena» es más angosto que lo que ya no existe.
+        expect(page.loads, isNot(contains('${answers}shimano+cadena')));
+      });
+
+      test('si nada lo trae entero, queda lo más cercano', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}cadena+shimano+11v': nothing,
+            '${answers}cadena+shimano': nothing,
+            '${answers}cadena':
+                found(<Object?>[_offer('Cadena KMC 11V', price: 15990)]),
+            '${answers}shimano': found(<Object?>[_offer('Maza Shimano 32h')]),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'cadena shimano 11v');
+        expect(reading.status, SupplierStoreBrowserStatus.ok);
+        expect(reading.offers.single.name, 'Cadena KMC 11V');
+        expect(reading.offers.single.partial, isTrue);
+        // Con la lista entera de «cadena» leída, «shimano» no puede traer otra.
+        expect(page.loads.last, '${answers}cadena');
+      });
+
+      test('otra forma de escribir la palabra sí es otra lista', () async {
+        // El mismo catálogo tiene «PIÑON 8 VEL.» y «PINON 6 VEL.».
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}pi%C3%B1on+6v': nothing,
+            '${answers}pi%C3%B1on': found(<Object?>[_offer('PIÑON 8 VEL.')]),
+            '${answers}pinon': found(<Object?>[_offer('PINON 6 VEL.')]),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'piñon 6v');
+        expect(reading.offers.single.name, 'PINON 6 VEL.');
+      });
+
+      test('con tilde, se le pregunta sin ella y después con ella', () async {
+        final page = _FakePage(
+          detect: _detected(search: _searchForm),
+          pages: <String, Map<String, Object?>>{
+            '${answers}c%C3%A1mara+29': nothing,
+            '${answers}camara': nothing,
+            '${answers}c%C3%A1mara':
+                found(<Object?>[_offer('Cámara 29x2.10', price: 1990)]),
+          },
+        );
+        final reading = await _reader(page).read(_target, 'cámara 29');
+        expect(page.loads, hasLength(4));
+        expect(reading.offers.single.name, 'Cámara 29x2.10');
+      });
     });
 
     test('la página dijo que no hay resultados: es «no tiene»', () async {

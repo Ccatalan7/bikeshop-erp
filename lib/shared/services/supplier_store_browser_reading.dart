@@ -346,20 +346,137 @@ String _singular(String word) {
 
 final RegExp _speedsAsked = RegExp(r'^([0-9]{1,2})v$');
 
+/// Las velocidades de un nombre: «11 VEL», «11S», «5/6/7 Velocidades».
+final RegExp _speedsWritten = RegExp(
+  r'(?:^|[^0-9.,/x])((?:[0-9]{1,2}[/-])*[0-9]{1,2})[ -]?'
+  r'(?:v|vel|vels|velocidad|velocidades|s|sp|speed|speeds)(?![a-z])',
+);
+
+/// Un texto listo para buscarle medidas: «29 x 2,10» y «29X2.1» quedan
+/// iguales, con el decimal en punto, sin ceros de más y sin espacios entre
+/// las cifras de una misma medida.
+String _measureText(String normalized) => normalized
+    .replaceAll('×', 'x')
+    .replaceAllMapped(
+      RegExp(r'([0-9]),([0-9]{1,2})(?![0-9])'),
+      (match) => '${match[1]}.${match[2]}',
+    )
+    .replaceAllMapped(
+      RegExp(r'([0-9]) ?x ?(?=[0-9])'),
+      (match) => '${match[1]}x',
+    )
+    .replaceAllMapped(
+      RegExp(r'([0-9]\.[0-9])0(?![0-9])'),
+      (match) => match[1]!,
+    )
+    .replaceAllMapped(
+      RegExp(r'([0-9])\.0(?![0-9])'),
+      (match) => match[1]!,
+    );
+
 /// Si el nombre trae la medida pedida.
 ///
+/// **Los números se comparan enteros:** «29» no está en el código «25329» ni
+/// en «129», y «27» no es «27.5». Encontrado el 2026-12-14 con un proveedor
+/// de códigos de cinco cifras: buscando el 29 dentro de cualquier número, una
+/// cámara aro 26 de código 22934 salía como cámara 29.
+///
 /// Las velocidades se preguntan «11v» y un catálogo las escribe a su manera:
-/// RBX pone «CADENA … 11 VEL» y «PINON 8 VEL.», otros «11S» o «11 speed».
+/// RBX pone «CADENA … 11 VEL» y «PINON 8 VEL.», otros «11S» o «11 speed», y
+/// una cadena que sirve para varias dice «5/6/7 Velocidades».
 /// Medido el 2026-12-13: «cadena 11v» leyó las 33 cadenas del portal y
 /// contestó «no tiene» porque ninguna decía «11v» tal cual.
-bool _hasMeasure(String haystack, String measure) {
-  if (haystack.contains(measure)) return true;
-  final speeds = _speedsAsked.firstMatch(measure)?.group(1);
+bool _hasMeasure(String measureText, String measure) {
+  // «700c» es la rueda 700, que un neumático escribe «700x25c».
+  final wanted = measure == '700c' ? '700' : _measureText(measure);
+  // Una cifra sola puede ser parte de una fracción: «1 1/8» también se
+  // escribe «1.1/8». De ahí en adelante, un punto la hace otro número.
+  final single = wanted.length == 1;
+  final before = !RegExp(r'^[0-9]').hasMatch(wanted)
+      ? ''
+      : single
+          ? r'(?:^|[^0-9])'
+          : r'(?:^\.?|[^0-9.]\.?)';
+  final after = !RegExp(r'[0-9]$').hasMatch(wanted)
+      ? ''
+      : single
+          ? r'(?![0-9])'
+          : r'(?![0-9])(?!\.[0-9])';
+  if (RegExp('$before${RegExp.escape(wanted)}$after').hasMatch(measureText)) {
+    return true;
+  }
+  final speeds = int.tryParse(_speedsAsked.firstMatch(measure)?.group(1) ?? '');
   if (speeds == null) return false;
-  return RegExp(
-    '(^|[^0-9.,/x])$speeds[ -]?'
-    '(v|vel|vels|velocidad|velocidades|s|sp|speed|speeds)([^a-z]|\$)',
-  ).hasMatch(haystack);
+  for (final written in _speedsWritten.allMatches(measureText)) {
+    final text = written.group(1)!;
+    final listed = text.split(RegExp(r'[/-]')).map(int.parse).toList();
+    if (listed.contains(speeds)) return true;
+    // «6-8 velocidades» va de la 6 a la 8; «7/8» son esas dos.
+    if (listed.length == 2 &&
+        text.contains('-') &&
+        listed.first < speeds &&
+        speeds < listed.last) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Un envase o una cantidad delante del nombre: «JUEGO DE DIRECCIÓN» es la
+/// dirección.
+const Set<String> _containers = <String>{
+  'juego', 'juegos', 'set', 'kit', 'par', 'pares', 'pack', 'conjunto', //
+  'caja', 'unidad', 'unidades', 'combo', 'repuesto', 'repuestos',
+};
+
+/// Lo que, justo delante de una pieza, nombra otra cosa: una herramienta, un
+/// accesorio o un repuesto de esa pieza.
+const Set<String> _otherThing = <String>{
+  'para', 'p', 'con', 'c', 'cubre', 'corta', 'guia', 'limpia', 'limpiar', //
+  'limpiador', 'porta', 'tapa', 'saca', 'tensa', 'tensor', 'protector',
+  'soporte', 'parche', 'parches', 'herramienta', 'llave', 'extractor',
+  'medidor', 'candado', 'cable', 'piola', 'funda', 'manilla', 'maneta',
+  'mando', 'pata', 'tornillo', 'perno', 'tuerca', 'polea', 'roldana',
+  'rodamiento', 'resorte', 'adaptador', 'conector', 'union', 'eslabon',
+  'aceite', 'lubricante',
+};
+
+/// Si el nombre es el de la pieza pedida y no el de algo que la acompaña.
+///
+/// Todas las palabras están en «LIMPIADOR DE CADENA», «CUBRE CÁMARA ARO
+/// 24-26» y en un grupo completo que la trae («PIÑÓN/CAMBIO/CADENA»), y
+/// ninguno es una cadena ni una cámara. Medido el 2026-12-14: con «cadena»,
+/// tres de los primeros siete resultados de un mayorista eran para limpiarla,
+/// y entre los ocho que viajan ocupaban el lugar de las cadenas.
+///
+/// En español la pieza va primero, salvo la marca o un envase. Lo que no es la
+/// pieza no se bota: queda como lo más cercano.
+bool _namesThePart(String name, String part) {
+  // Una lista de piezas es un grupo; dos nombres con una barra, la misma.
+  for (final run in RegExp(r'[a-z]+(?:/[a-z]+){2,}').allMatches(name)) {
+    if (run.group(0)!.split('/').any((word) => word.startsWith(part))) {
+      return false;
+    }
+  }
+  final words = name
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((word) => word.isNotEmpty)
+      .toList(growable: false);
+  var at = words.indexWhere((word) => word.startsWith(part));
+  // «CORTACADENA» la lleva adentro; si no está, la nombra la marca o el
+  // código y no hay qué juzgar.
+  if (at < 0) return !name.contains(part);
+  at -= 1;
+  var joined = false;
+  while (at >= 0 &&
+      const <String>{'de', 'del', 'la', 'el', 'los', 'las'}
+          .contains(words[at])) {
+    joined = true;
+    at -= 1;
+  }
+  if (at < 0) return true;
+  if (joined) return _containers.contains(words[at]);
+  return !_otherThing.contains(words[at]);
 }
 
 /// Ordena y filtra lo leído de una PÁGINA contra lo buscado.
@@ -368,9 +485,10 @@ bool _hasMeasure(String haystack, String measure) {
 /// un portal con el buscador corto se consulta por una sola palabra. Por eso
 /// lo que vuelve se compara con todas las palabras:
 ///
-///  * trae todas → es una oferta;
-///  * trae las medidas y al menos la mitad de las palabras → es la más
-///    cercana, y viaja marcada `partial`;
+///  * trae todas, y la pieza pedida es lo que nombra → es una oferta;
+///  * trae las medidas y al menos la mitad de las palabras, o nombra la pieza
+///    sin serla ([_namesThePart]) → es la más cercana, y viaja marcada
+///    `partial`;
 ///  * lo demás no responde la pregunta y se descarta.
 ///
 /// Lo que contesta la conexión de la tienda no pasa por acá: esa búsqueda la
@@ -398,11 +516,14 @@ List<SupplierStoreBrowserOffer> rankSupplierStoreOffers(
     );
     final key = '$haystack|${offer.price}';
     if (!seen.add(key)) continue;
+    final measureText = _measureText(haystack);
     final hasMeasures =
-        measures.every((measure) => _hasMeasure(haystack, measure));
+        measures.every((measure) => _hasMeasure(measureText, measure));
     if (!hasMeasures) continue;
     final wordHits = words.where(haystack.contains).length;
-    if (wordHits == words.length) {
+    if (wordHits == words.length &&
+        (words.isEmpty ||
+            _namesThePart(supplierStockNormalized(offer.name), words.first))) {
       full.add(offer.copyWith(partial: false));
     } else if (wordHits * 2 >= words.length &&
         (wordHits > 0 || words.isEmpty)) {
@@ -582,26 +703,92 @@ const Set<String> _wheelSizes = <String>{
 /// estas búsquedas se filtra con [rankSupplierStoreOffers] contra la frase
 /// pedida.
 List<String> supplierStoreQueryVariants(String query) {
+  final withWheel = _withWheelWord(query);
+  final relaxed = supplierStoreRelaxedQuery(query);
+  return <String>[
+    if (withWheel != null) withWheel,
+    if (relaxed != null && relaxed != withWheel) relaxed,
+  ];
+}
+
+/// «camara 29» como la escriben los catálogos chilenos, «camara aro 29». Null
+/// si ya dice «aro» o no trae la medida de una rueda después del nombre.
+String? _withWheelWord(String query) {
   final words = query
       .trim()
       .split(RegExp(r'\s+'))
       .where((word) => word.isNotEmpty)
       .toList(growable: false);
   final normalized = words.map(supplierStockNormalized).toList(growable: false);
-  final variants = <String>[];
-  if (!normalized.contains('aro')) {
-    final index = normalized.indexWhere(_wheelSizes.contains);
-    if (index > 0) {
-      variants.add(<String>[
-        ...words.sublist(0, index),
-        'aro',
-        ...words.sublist(index),
-      ].join(' '));
-    }
+  if (normalized.contains('aro')) return null;
+  final index = normalized.indexWhere(_wheelSizes.contains);
+  if (index <= 0) return null;
+  return <String>[
+    ...words.sublist(0, index),
+    'aro',
+    ...words.sublist(index),
+  ].join(' ');
+}
+
+/// Qué más escribir en el buscador de una PÁGINA cuando la frase no trajo nada.
+///
+/// Muchas tiendas buscan la frase tal cual dentro del nombre. Medido el
+/// 2026-12-14 en la del proveedor al que más cámaras le compra el taller:
+/// «camara 29», «camara aro 29» y «cadena 11» no traen nada, y «camara» trae
+/// sus 88 cámaras. «No hay» ahí significa «ningún nombre dice eso seguido», no
+/// que el producto falte.
+///
+/// [word] es la primera palabra sola, que en español es la que nombra la
+/// pieza: todo lo pedido está en esa lista. En singular («pastillas» no está en
+/// «PASTILLA») y sin tildes, y además sin su eñe y con su tilde, porque hay
+/// catálogos donde «cámara» y «camara» son palabras distintas. «Juego» o «par»
+/// no nombran nada: hay quien vende la misma dirección sin decir «juego».
+///
+/// [narrower] son formas más angostas, para cuando esa lista es tan larga que
+/// no se alcanza a leer entera: con el «aro» que escriben los catálogos y el
+/// comienzo de dos palabras. [other] es otra palabra de la frase, por si partía
+/// con la marca («shimano cadena 11v»).
+///
+/// Lo que vuelve se filtra con [rankSupplierStoreOffers] contra la frase
+/// pedida.
+({List<String> word, List<String> narrower, String? other})
+    supplierStorePageVariants(String query) {
+  final asked = query.trim().toLowerCase();
+  final meaningful = <String>[
+    for (final word in asked.split(RegExp(r'\s+')))
+      if (word.isNotEmpty &&
+          !_hasDigit(word) &&
+          !_stopWords.contains(supplierStockNormalized(word)))
+        word,
+  ];
+  final parts = <String>[
+    for (final word in meaningful)
+      if (!_containers.contains(supplierStockNormalized(word))) word,
+  ];
+  final typed = parts.isEmpty ? meaningful : parts;
+  if (typed.isEmpty) {
+    return (word: const <String>[], narrower: const <String>[], other: null);
   }
-  final relaxed = supplierStoreRelaxedQuery(query);
-  if (relaxed != null && !variants.contains(relaxed)) variants.add(relaxed);
-  return variants;
+  final words = <String>[
+    for (final word in typed) _singular(_normalizedKeepingEnye(word)),
+  ];
+  final word = <String>{
+    words.first,
+    supplierStockNormalized(words.first),
+    _singular(typed.first),
+  }..removeWhere((term) => term.length < 2 || term == asked);
+  final withWheel = _withWheelWord(supplierStorePlainQuery(asked) ?? asked);
+  final narrower = <String>{
+    if (withWheel != null) withWheel,
+    if (words.length > 1) '${words[0]} ${words[1]}',
+  }..removeWhere((phrase) => phrase == asked);
+  final others = words.skip(1).where((other) => other.length >= 4).toList()
+    ..sort((left, right) => right.length.compareTo(left.length));
+  return (
+    word: word.toList(),
+    narrower: narrower.toList(),
+    other: others.isEmpty || word.contains(others.first) ? null : others.first,
+  );
 }
 
 /// La misma frase sin tildes ni eñes, como la escribe quien teclea sin

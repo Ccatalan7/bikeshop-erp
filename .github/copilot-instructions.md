@@ -993,7 +993,9 @@ HTML escrito a mano no muestra (la lista está en §11.1 del documento de
 proveedores). Las tiendas se eligen por plataforma —WooCommerce, Shopify,
 PrestaShop, Odoo, Magento, Wix—, no por proveedor. Una falla encontrada así
 se vuelve caso en `test/scripts/supplier_store_reader_rules_test.mjs` si la
-regla no mira la página. Tres trampas:
+regla no mira la página, y en `supplier_store_reader_page_test.mjs` si la mira
+(con la forma de la página real: la muestra de una lectura `unreadable` se
+puede volver a armar como HTML y leerla con Chrome sin salir a la red). Tres trampas:
 
 - **Pocas consultas.** El 2026-12-13 una tienda empezó a rechazar las
   conexiones minutos después de una docena de cargas de prueba, desde este

@@ -896,13 +896,24 @@ class SupplierStoreBrowserReader {
               offers: rankSupplierStoreOffers(offers, query),
             );
           }
-          if (read['noResults'] == true) {
-            return SupplierStoreBrowserReading.read(
-              method: SupplierStoreBrowserMethod.pageCards,
-              offers: const <SupplierStoreBrowserOffer>[],
+          if (read['noResults'] == true || !_asksToSignIn(read)) {
+            final wider = await _askOtherWays(
+              page,
+              query,
+              asked: pageUrl,
+              saidNone: read['noResults'] == true,
+              urlFor: (words) => _searchUrl(target, probe, detected!, words),
             );
+            if (wider.status != SupplierStoreBrowserStatus.unreadable) {
+              await _keepAliveAfterLogin(
+                page,
+                target,
+                loggedIn: attempt > 0 &&
+                    account.session != SupplierAccountSession.signInFailed,
+              );
+            }
+            return wider;
           }
-          if (!_asksToSignIn(read)) return _unreadablePage(page);
           needsLogin = true;
         }
       }
@@ -941,6 +952,132 @@ class SupplierStoreBrowserReader {
       }
     }
     return read;
+  }
+
+  /// Cuántas páginas de una lista se miran. Medido el 2026-12-14: un mayorista
+  /// reparte sus 43 productos de «cadena» en cuatro páginas de doce.
+  static const int _mostListPages = 5;
+
+  /// Una lista de resultados con las páginas que le siguen. Si después de
+  /// [_mostListPages] todavía continúa, o una página no llegó, `more` queda en
+  /// verdadero: lo leído es una parte.
+  Future<Map<String, dynamic>?> _lookAtWholeList(
+    SupplierStorePage page,
+    String url,
+  ) async {
+    final first = await _lookAtResults(page, url);
+    if (first == null || first['more'] != true) return first;
+    final offers = <Object?>[...?first['offers'] as List?];
+    var last = first;
+    for (var count = 1; count < _mostListPages; count += 1) {
+      final step = await _readerCall(page, 'nextPage()');
+      final nextUrl = step?['url'];
+      Map<String, dynamic>? read;
+      if (nextUrl is String && _sameSite(nextUrl, url)) {
+        read = await _lookAtResults(page, nextUrl);
+      } else if (step?['clicked'] == true) {
+        // La misma dirección con otros productos: se espera a que cambien.
+        for (var look = 0; look < 4; look += 1) {
+          await page.settle(_pageSettle);
+          read = await _readerCall(page, 'readPage()');
+          if (read != null && !_sameOffers(read, last)) break;
+          read = null;
+        }
+      }
+      if (read == null || _offers(read['offers']).isEmpty) break;
+      offers.addAll(read['offers'] as List);
+      last = read;
+      if (read['more'] != true) {
+        return <String, dynamic>{...first, 'offers': offers, 'more': false};
+      }
+    }
+    return <String, dynamic>{...first, 'offers': offers, 'more': true};
+  }
+
+  bool _sameOffers(Map<String, dynamic> left, Map<String, dynamic> right) =>
+      jsonEncode(left['offers']) == jsonEncode(right['offers']);
+
+  /// Lo que la tienda tiene cuando la frase tal cual no trajo nada.
+  ///
+  /// Se le pide la palabra sola («camara»), con todas sus páginas, y lo que
+  /// vuelve se compara con la frase pedida. Si esa lista es más larga de lo que
+  /// se mira, se prueban frases más angostas; si no hay ninguna, otra palabra
+  /// de la frase ([supplierStorePageVariants]).
+  ///
+  /// **«No tiene» pide una prueba:** la lista completa de la palabra sola,
+  /// leída y sin lo pedido; o que la tienda haya dicho con palabras que no hay
+  /// ([saidNone]) en cada forma en que se le preguntó. Una página vacía y
+  /// callada, una que no se entendió o una lista a medias no prueban nada: la
+  /// lectura es ilegible.
+  Future<SupplierStoreBrowserReading> _askOtherWays(
+    SupplierStorePage page,
+    String query, {
+    required String asked,
+    required bool saidNone,
+    required String? Function(String words) urlFor,
+  }) async {
+    final visited = <String>{asked};
+    final variants = supplierStorePageVariants(query);
+    ({String method, List<SupplierStoreBrowserOffer> offers})? nearest;
+    SupplierStoreBrowserReading? unreadable;
+    var tooLong = false;
+    // La palabra sola cuya lista completa ya se leyó. Lo pedido la lleva en el
+    // nombre, así que otra palabra no puede traerlo; otra forma de escribir la
+    // misma («piñon» y «pinon») sí.
+    String? ruledOut;
+    for (final variant in <String>[
+      ...variants.word,
+      ...variants.narrower,
+      if (variants.other case final other?) other,
+    ]) {
+      if (ruledOut != null
+          ? supplierStockNormalized(variant) != ruledOut
+          : !tooLong && variants.narrower.contains(variant)) {
+        continue;
+      }
+      final url = urlFor(variant);
+      if (url == null || !visited.add(url)) continue;
+      final read = await _lookAtWholeList(page, url);
+      final offers = _offers(read?['offers']);
+      final method = read?['method'];
+      final more = read?['more'] == true;
+      _trace('  página «$variant»: $method · ${offers.length} ofertas · '
+          'sigue $more · sin resultados ${read?['noResults'] == true}');
+      if (offers.isEmpty ||
+          method is! String ||
+          !SupplierStoreBrowserMethod.all.contains(method)) {
+        if (read?['noResults'] != true) {
+          unreadable ??= await _unreadablePage(page);
+        }
+        continue;
+      }
+      final ranked = rankSupplierStoreOffers(offers, query);
+      if (ranked.any((offer) => !offer.partial)) {
+        return SupplierStoreBrowserReading.read(method: method, offers: ranked);
+      }
+      if (ranked.isNotEmpty) nearest ??= (method: method, offers: ranked);
+      if (more) {
+        tooLong = true;
+        unreadable ??= const SupplierStoreBrowserReading.failed(
+          SupplierStoreBrowserStatus.unreadable,
+        );
+      } else if (!variant.contains(' ')) {
+        ruledOut = supplierStockNormalized(variant);
+      }
+    }
+    if (nearest != null) {
+      return SupplierStoreBrowserReading.read(
+        method: nearest.method,
+        offers: nearest.offers,
+      );
+    }
+    if (ruledOut != null || (saidNone && unreadable == null)) {
+      return SupplierStoreBrowserReading.read(
+        method: SupplierStoreBrowserMethod.pageCards,
+        offers: const <SupplierStoreBrowserOffer>[],
+      );
+    }
+    return unreadable ?? await _unreadablePage(page);
   }
 
   /// Un muro de ingreso: el formulario a la vista, o una página que en vez de

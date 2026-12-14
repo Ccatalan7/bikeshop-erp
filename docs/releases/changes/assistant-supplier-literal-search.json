@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "assistant-supplier-literal-search",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "Asistente: encuentra lo que el proveedor sí tiene",
+  "summary": "Hay proveedores cuyo buscador sólo entiende la frase exacta: «cámara 29» no traía nada aunque tuvieran varias. El Asistente IA ahora revisa su lista completa de cámaras y muestra las que son aro 29.",
+  "items": [
+    "Revisa todas las páginas de esa lista y entiende los portales que escriben el precio sin el signo «$», como «2.250 + IVA».",
+    "El número buscado ya no se confunde con el código: una cámara aro 26 de código 22934 no sale como aro 29.",
+    "Un limpiador de cadena o un cubre cámara quedan después de las cadenas y las cámaras."
+  ],
+  "evidence": [
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "5a09d9858c49f7074f69766ae09f28ccb0e8715bfd2110431ffaefb630cf3dd4"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "e93f3710e14f5380c36e1f40cf1ad023257800df4b1f248f1c1574e5adeb452d"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "39208345322832b654f189ba9d7ae2c1c5dcf6cd260a2f0cac942d10947579ec"
+    }
+  ]
+}

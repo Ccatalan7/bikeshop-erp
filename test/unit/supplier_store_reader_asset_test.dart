@@ -27,8 +27,7 @@ void main() {
     expect(reader, contains("'$assetPath'"));
   });
 
-  test('es ASCII puro: un escape pegado como carácter no se ve en el diff',
-      () {
+  test('es ASCII puro: un escape pegado como carácter no se ve en el diff', () {
     // El 2026-12-13 la herramienta que escribe archivos convirtió el rango
     // de marcas combinantes de una expresión regular en los caracteres
     // mismos. El archivo se veía igual y el rango ya no era el que decía.
@@ -106,6 +105,29 @@ void main() {
       result = Process.runSync('node', <String>[rulesTest]);
     } on ProcessException {
       markTestSkipped('node no está instalado en este equipo');
+      return;
+    }
+    expect(
+      result.exitCode,
+      0,
+      reason: '${result.stdout}\n${result.stderr}',
+    );
+  });
+
+  test('sus tarjetas se leen en un navegador de verdad', () {
+    // Precios con y sin signo, el tachado, la misma lista dos veces y la que
+    // sigue en otra página. Sin `playwright-core` o sin Chrome no se puede.
+    const pageTest = 'test/scripts/supplier_store_reader_page_test.mjs';
+    expect(File(pageTest).existsSync(), isTrue);
+    final ProcessResult result;
+    try {
+      result = Process.runSync('node', <String>[pageTest]);
+    } on ProcessException {
+      markTestSkipped('node no está instalado en este equipo');
+      return;
+    }
+    if (result.exitCode == 77) {
+      markTestSkipped('sin playwright-core o sin Google Chrome');
       return;
     }
     expect(

@@ -76,6 +76,22 @@ test('un precio chileno se lee con su signo; una medida no es un precio', () => 
   assert.equal(rules.priceIn(''), null);
 });
 
+test('sin signo, una cifra es un precio sólo con el impuesto al lado', () => {
+  // Un portal mayorista, medido el 2026-12-14 con la cuenta del taller.
+  assert.equal(rules.priceIn('2.250+ IVA'), 2250);
+  assert.equal(rules.priceIn('1.990 + IVA'), 1990);
+  assert.equal(rules.priceIn('990+IVA'), 990);
+  assert.equal(rules.priceIn('12.990 más IVA'), 12990);
+  assert.equal(rules.priceIn('12.990 IVA incluido'), 12990);
+  assert.equal(rules.priceIn('1.193.277 (IVA incl.)'), 1193277);
+  // Un código, una medida y el porcentaje del impuesto no son precios.
+  assert.equal(rules.priceIn('Código: 25153'), null);
+  assert.equal(rules.priceIn('2.250'), null);
+  assert.equal(rules.priceIn('19% IVA'), null);
+  assert.equal(rules.priceIn('1/2x3/32x112L + IVA'), null);
+  assert.equal(rules.priceIn('Incluye 19 + IVA'), null);
+});
+
 test('la base del precio sale de lo que dice la pagina', () => {
   assert.equal(rules.priceNoteIn('$ 2.350 + IVA'), '+ IVA');
   assert.equal(rules.priceNoteIn('Precio neto'), 'neto');
