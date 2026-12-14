@@ -54,6 +54,16 @@ purchase_pay_je as (
     on l.entry_id = e.id and l.tenant_id = e.tenant_id and l.account_code = '2101'
   group by 1, 2
 ),
+-- La bodega (tarjeta de costo promedio) contra la cuenta 1105, documento por
+-- documento (20261214130000). Lo que es sólo costo lo lleva solo el cierre de
+-- la madrugada; aquí queda lo que no pudo explicar, si de verdad las separa.
+inventory_gap as (
+  select tenant.tenant_id, gaps.document_type, gaps.document_id, gaps.gap,
+         sum(gaps.gap) over (partition by tenant.tenant_id) as apart
+  from (select distinct tenant_id from public.inventory_cost_settlements) tenant
+  cross join lateral private.inventory_account_gaps_v1(tenant.tenant_id) gaps
+  where not gaps.settles_alone
+),
 finding(check_name, tenant_id, document) as (
   select 'asiento descuadrado', e.tenant_id, e.entry_number
   from public.journal_entries e
@@ -130,6 +140,19 @@ finding(check_name, tenant_id, document) as (
     and not exists (select 1 from public.journal_entries e where e.tenant_id = x.tenant_id
       and e.source_module = 'expenses'
       and (e.source_document_id = x.id or e.source_reference in (x.id::text, x.expense_number)))
+  union all
+  select 'Inventarios (1105) separada de la bodega', gap.tenant_id,
+         coalesce(sale.invoice_number, purchase.invoice_number, adjustment.reference,
+                  gap.document_type || ' ' || left(gap.document_id::text, 8))
+           || ' ' || replace(to_char(gap.gap, 'FMSG999,999,990'), ',', '.')
+  from inventory_gap gap
+  left join public.sales_invoices sale on gap.document_type = 'sales_invoice'
+    and sale.tenant_id = gap.tenant_id and sale.id = gap.document_id
+  left join public.purchase_invoices purchase on gap.document_type = 'purchase_invoice'
+    and purchase.tenant_id = gap.tenant_id and purchase.id = gap.document_id
+  left join public.stock_adjustments adjustment on gap.document_type = 'stock_adjustment'
+    and adjustment.tenant_id = gap.tenant_id and adjustment.id = gap.document_id
+  where abs(gap.apart) >= 5 and abs(gap.gap) >= 5
 )
 select check_name as descuadre, left(tenant_id::text, 8) as taller, count(*) as casos,
        string_agg(document, ', ' order by document) filter (where document is not null) as documentos
