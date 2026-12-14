@@ -1829,6 +1829,25 @@ WhatsApp. El 2026-12-14 sólo se corrigió la cuenta de la pantalla
 
 ### Cerrado
 
+- 2026-12-14 · El costo de lo que se vende a pedido quedaba en el del día en
+  que se publicó. El archivo del proveedor llega cada 30 minutos con el precio
+  de hoy, pero nadie lo llevaba a la ficha: de 169 productos a pedido, 97
+  tenían el costo atrasado (28 hoy cuestan más) y dos se vendían bajo el costo
+  desde el 9 de diciembre, cuando se le acabó la oferta al proveedor: un motor
+  a $31.990 que costaba $41.033 con IVA y unas pastillas a $24.990 que
+  costaban $27.352. Nadie alcanzó a comprarlos. La regla que no deja vender
+  bajo el costo (`below_cost`) existía, pero comparaba con un costo viejo. →
+  Al cerrar cada lectura, `private.on_order_cost_follows_feed_v1` deja en
+  `products.cost` lo que el proveedor cobra hoy, sólo en lo que nunca ha
+  entrado a la bodega (`20261214100000`); los dos precios se corrigieron ese
+  día contra la competencia. Poner el precio nuevo lo hace la inspección
+  nocturna (`INSPECCION_DEL_ERP.md`, «Todas las noches»).
+- 2026-12-14 · Una categoría de la tienda mezclaba por nombre lo propio con lo
+  de sus subcategorías: «Mazas» abría con 11 ejes y dejaba en la segunda página
+  las mazas que se quería promocionar. Raíz: el listado recibe la lista de
+  categorías aplanada y ordenaba todo junto. → `get_public_products_faceted_v2`
+  pone primero lo de la categoría abierta y después lo de abajo, sólo en el
+  orden de siempre (`20261214110000`).
 - 2026-12-13 · Las cuatro lecturas de `supplier_portal_probes` en
   `SupplierAvailabilityService` filtraban sólo por `supplier_id`: la base
   aislaba igual (la política `supplier_portal_probes_tenant` compara con

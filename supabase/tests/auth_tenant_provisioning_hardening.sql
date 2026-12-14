@@ -1000,6 +1000,12 @@ select ok(
         'public.get_public_showcase_products_v1(uuid,text,uuid[],integer)'::regprocedure,
         'public.get_public_sold_out_offers_v1(uuid,uuid[])'::regprocedure,
         'public.get_public_storefront_change_stamp_v1(uuid)'::regprocedure,
+        -- La huella del armazón (R-40) y la ficha de un producto oculto a
+        -- propósito (20261211201500): se abrieron a la tienda sin anotarlas
+        -- aquí; revisadas el 2026-12-14, una responde un md5 y la otra sólo lo
+        -- que la tienda ya muestra de los parecidos.
+        'public.get_public_storefront_shell_stamp_v1(uuid)'::regprocedure,
+        'public.get_public_retired_product_v1(uuid,text)'::regprocedure,
         'public.catalog_search_miss_record_v1(uuid,text)'::regprocedure,
         -- Cotizaciones por enlace con token.
         'public.get_public_customer_quote_v1(text)'::regprocedure,
