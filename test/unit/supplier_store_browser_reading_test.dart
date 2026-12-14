@@ -640,6 +640,7 @@ void main() {
         SupplierStoreBrowserStatus.loginRequired,
         SupplierStoreBrowserStatus.blocked,
         SupplierStoreBrowserStatus.unreachable,
+        SupplierStoreBrowserStatus.siteDown,
         SupplierStoreBrowserStatus.unreadable,
       ]) {
         final reading = SupplierStoreBrowserReading.failed(status);
@@ -655,6 +656,7 @@ void main() {
           'login_required',
           'blocked',
           'unreachable',
+          'site_down',
           'unreadable',
         ],
       );

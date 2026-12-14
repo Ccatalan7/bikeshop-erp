@@ -974,7 +974,8 @@ void main() {
       expect(reading.status, SupplierStoreBrowserStatus.ok);
     });
 
-    test('una tienda en mantención no contestó: no es «no tiene»', () async {
+    test('una tienda caída o en mantención lo dice: no es «no tiene»',
+        () async {
       // Medido el 2026-12-13: la tienda de un proveedor contestaba 503 a todo.
       final byStatus = _FakePage(
         detect: _detected(),
@@ -982,12 +983,45 @@ void main() {
       );
       expect(
         (await _reader(byStatus).read(_target, 'cadena')).status,
-        SupplierStoreBrowserStatus.unreachable,
+        SupplierStoreBrowserStatus.siteDown,
       );
       final byPage = _FakePage(detect: _detected(maintenance: true));
       expect(
         (await _reader(byPage).read(_target, 'cadena')).status,
-        SupplierStoreBrowserStatus.unreachable,
+        SupplierStoreBrowserStatus.siteDown,
+      );
+    });
+
+    test('una portada que contesta «prohibido» sin nada que leer está caída',
+        () async {
+      // Medido el 2026-12-14: 403 a todos, en Chile y fuera. Insistir con las
+      // conexiones y el buscador tardaba 50 segundos en decir «ilegible».
+      final page = _FakePage(
+        detect: _detected(),
+        httpStatus: <String, int>{'$_origin/': 403},
+      );
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.siteDown);
+      expect(page.loads, <String>['$_origin/']);
+
+      // Un desafío también contesta 403: eso es una protección, no una caída.
+      final challenge = _FakePage(
+        detect: _detected(challenge: true),
+        httpStatus: <String, int>{'$_origin/': 403},
+      );
+      expect(
+        (await _reader(challenge).read(_target, 'cadena')).status,
+        SupplierStoreBrowserStatus.blocked,
+      );
+
+      // Y un portal sin portada, que vive en su propia ruta, se sigue leyendo.
+      final noHome = _FakePage(
+        detect: _detected(search: _searchForm),
+        httpStatus: <String, int>{'$_origin/': 404},
+      );
+      expect(
+        (await _reader(noHome).read(_target, 'cadena')).status,
+        isNot(SupplierStoreBrowserStatus.siteDown),
       );
     });
 

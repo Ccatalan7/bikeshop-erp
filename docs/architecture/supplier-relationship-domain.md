@@ -1263,6 +1263,35 @@ tienda lo diga con palabras. Una página callada o una lista a medias es
 `unreadable`. Probado en vivo el mismo día en Andes, cuyo buscador calla:
 «cámara 700c», «piñón 8v» y «cadena 9v» pasaron de ilegibles a lo que hay.
 
+**Un «no tiene» vale según qué lector lo dijo** (`20261214170000`). Esa misma
+tarde, preguntado por «las cámaras 29 en todos los proveedores», el asistente
+contestó que este «no tiene»: la lectura la hizo el computador del taller, que
+todavía corría la versión anterior del ERP, con un lector que pregunta sólo la
+frase tal cual. En una tienda siempre va a haber computadores con versiones
+distintas, así que cada lectura dice con cuál se hizo (`reader_version`, la de
+`supplier_store_reader.js`). Sin ella, o con una anterior a la que comprueba
+(`SUPPLIER_READER_THAT_CHECKS` en `tool_executor.ts`), el modelo recibe
+`not_confirmed` y no `no_matches`: dice que falta comprobarlo y que el ERP de
+ese computador se tiene que actualizar, y esa lectura no se reutiliza. Quien
+cambie cómo comprueba el lector sube su versión; y si lo que decía la anterior
+deja de valer, sube también ese mínimo.
+
+**Caído no es lo mismo que «no abre desde aquí».** En la misma pregunta otra
+tienda estaba caída (503 a todos, entre 1 y 24 s por respuesta) y salió como
+«todavía se estaba revisando»: no le contestó a quien preguntaba, se le pidió a
+otro equipo y el plazo venció antes de que a ese le fallara también. Ahora
+`site_down` es lo que contestó el sitio mismo (un error suyo, una mantención, o
+una portada que dice «prohibido» sin ingreso, buscador ni tienda) y no se le
+pide a nadie más: se sabe en 2 segundos, antes eran 50. Y si el plazo vence con
+otro equipo leyendo, la respuesta lleva las dos cosas: `unreachable` desde aquí
+y `otherDevice: reading`.
+
+**Un sitio caído no descansa** (`20261214173000`). Tres lecturas seguidas que el
+navegador no pudo hacer descansan seis horas, y la cuenta sumaba los «no
+contestó»: una caída de mediodía dejaba al proveedor sin lectura hasta la noche
+aunque su sitio volviera al rato. Cuenta sólo lo que no cambia solo: una página
+que no se entiende o una protección.
+
 **La página que no se entiende deja una muestra.** Un portal con clave que
 sólo abre desde el taller no se puede mirar desde otra parte, así que una
 lectura `unreadable` guarda el armazón de esa página en

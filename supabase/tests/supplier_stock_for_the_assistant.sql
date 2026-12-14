@@ -21,12 +21,12 @@ select ok(not exists (
 select ok(has_function_privilege('authenticated',
   'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
   and has_function_privilege('authenticated',
-  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid,text)', 'EXECUTE'),
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid,text,text)', 'EXECUTE'),
   'the assistant door is open to a signed-in caller');
 select ok(not has_function_privilege('anon',
   'public.assistant_supplier_stock_v1(text,text[],integer)', 'EXECUTE')
   and not has_function_privilege('anon',
-  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid,text)', 'EXECUTE'),
+  'public.assistant_record_supplier_store_reading_v1(uuid,text,text,text,jsonb,text,uuid,text,text,uuid,text,text)', 'EXECUTE'),
   'the public key reaches nothing');
 select ok(not has_function_privilege('authenticated',
   'public.supplier_stock_query_tokens_internal_v1(text)', 'EXECUTE'),
@@ -254,22 +254,32 @@ select is((select jsonb_array_length(public.assistant_supplier_browser_readings_
     'a1910000-0000-4000-8000-0000000000f9') -> 'items')), 0,
   'a request nobody answered yet has no readings');
 
--- El navegador descansa por silencio: cuentan las lecturas seguidas sin
--- respuesta, y una que sí contestó (aunque pida iniciar sesión) las corta.
+-- 20261214173000. El navegador descansa por lo que no cambia solo: cuentan las
+-- lecturas seguidas que no se entendieron o frenó una protección, y cualquier
+-- otra las corta. Un sitio que no contestó vuelve en cualquier momento.
 select public.assistant_record_supplier_store_reading_v1(
   'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'unreadable',
   '[]'::jsonb, 'https://tienda.example.invalid', null,
   'erp_browser', null, 'a1910000-0000-4000-8000-0000000000e1');
 select public.assistant_record_supplier_store_reading_v1(
-  'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'unreachable',
+  'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'blocked',
   '[]'::jsonb, 'https://tienda.example.invalid', null,
   'erp_browser', null, 'a1910000-0000-4000-8000-0000000000e2');
 select is((select concat_ws(':', browser_last_failure_status, browser_consecutive_failures,
     consecutive_failures)
   from public.supplier_store_sources
   where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
-  'unreachable:2:0',
-  'two browser readings in a row without an answer count as two, apart from the server');
+  'blocked:2:0',
+  'two browser readings in a row that cannot be read count as two, apart from the server');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'unreachable',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000e4');
+select is((select concat_ws(':', browser_last_failure_status, browser_consecutive_failures)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000102'),
+  'unreachable:0',
+  'a site that did not answer is asked again next time');
 select public.assistant_record_supplier_store_reading_v1(
   'a1910000-0000-4000-8000-000000000102', 'cadena 7v', 'erp_browser', 'login_required',
   '[]'::jsonb, 'https://tienda.example.invalid', null,
@@ -672,6 +682,65 @@ select is((select (item ->> 'totalMatches')::integer from feed_lacks_it
 select is((select item ->> 'supplierName' from feed_lacks_it
     where item ->> 'source' = 'store'), 'Mayorista Feed',
   'so the same supplier is also read by its store');
+reset role;
+
+-- 20261214170000. Un «no tiene» vale según qué lector lo dijo: la app anterior
+-- no sabe comprobarlo y la lectura tiene que decirlo.
+set local role authenticated;
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'camara 29', 'erp_browser', 'no_matches',
+  '[]'::jsonb, 'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000a1', 'signed_in');
+select ok((select (item ? 'readerVersion') and item ->> 'readerVersion' is null
+  from jsonb_array_elements(public.assistant_supplier_browser_readings_v1(
+    'a1910000-0000-4000-8000-0000000000a1') -> 'items') item),
+  'an app installed before this keeps recording, without its version');
+reset role;
+update public.supplier_store_readings set checked_at = clock_timestamp() - interval '3 minutes'
+where request_id = 'a1910000-0000-4000-8000-0000000000a1';
+set local role authenticated;
+select ok((select payload #> '{items,0,recentReading}' = 'null'::jsonb
+  from (select public.assistant_supplier_stock_v1('camara 29', array['tienda en mantencion'], 8) payload) b),
+  'and its «it has none» is not reused: the next question reads again');
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'camara 29', 'erp_browser', 'no_matches',
+  '[]'::jsonb, 'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000a2', 'signed_in', '1.3.0');
+reset role;
+update public.supplier_store_readings set checked_at = clock_timestamp() - interval '3 minutes'
+where request_id = 'a1910000-0000-4000-8000-0000000000a2';
+set local role authenticated;
+select is((select payload #>> '{items,0,recentReading,readerVersion}'
+  from (select public.assistant_supplier_stock_v1('camara 29', array['tienda en mantencion'], 8) payload) b),
+  '1.3.0', 'a reader that says its version is reused, with the version');
+select is((select public.assistant_supplier_browser_readings_v1(
+    'a1910000-0000-4000-8000-0000000000a2') #>> '{items,0,readerVersion}'),
+  '1.3.0', 'and the gateway gets it with the reading');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'camara 29', 'erp_browser', 'no_matches',
+  '[]'::jsonb, 'https://mantencion.example.invalid', null,
+  'erp_browser', 'page_cards', 'a1910000-0000-4000-8000-0000000000a3', 'signed_in', 'nueva')$$,
+  '22023', null, 'a version is three numbers');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'camara 29', 'woocommerce_store_api', 'no_matches',
+  '[]'::jsonb, 'https://tienda.example.invalid', null,
+  'server', null, null, null, '1.3.0')$$,
+  '22023', null, 'the server has no reader version to say');
+
+-- Un sitio caído no es uno que no abre desde este equipo.
+select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000104', 'cadena 10v', 'erp_browser', 'site_down',
+  '[]'::jsonb, 'https://mantencion.example.invalid', null,
+  'erp_browser', null, 'a1910000-0000-4000-8000-0000000000a4', null, '1.3.0');
+select is((select concat_ws(':', method, browser_last_failure_status, browser_consecutive_failures)
+  from public.supplier_store_sources
+  where supplier_id = 'a1910000-0000-4000-8000-000000000104'),
+  'erp_browser:site_down:0',
+  'a site that answers with its own error says so, does not rest, and how it is read stays');
+select throws_ok($$select public.assistant_record_supplier_store_reading_v1(
+  'a1910000-0000-4000-8000-000000000102', 'cadena 10v', 'none', 'site_down',
+  '[]'::jsonb, 'https://tienda.example.invalid', null)$$,
+  '22023', null, 'only the browser, which opened the page, says a site is down');
 reset role;
 
 -- El otro taller no ve las lecturas del primero.

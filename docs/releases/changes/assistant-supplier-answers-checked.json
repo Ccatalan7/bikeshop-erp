@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "assistant-supplier-answers-checked",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "Asistente: «no tiene» sólo cuando está comprobado",
+  "summary": "Si otro computador de la tienda con una versión anterior del ERP leía a un proveedor, el Asistente IA podía decir que no tenía un producto sin haberlo comprobado. Ahora dice que falta comprobarlo y que ese computador tiene que actualizar el ERP.",
+  "items": [
+    "Cuando el sitio de un proveedor está caído lo dice en segundos, en vez de «todavía se está revisando».",
+    "Y lo vuelve a intentar en la pregunta siguiente: antes podía dejarlo sin revisar por seis horas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
+      "sha256": "304943c72f7127527d3282cf0a24a1ac9ff9d77f3d00474e18cea0b8c9683291"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "4364c6e2204dd27616c484415c7a6b4c66aa69b0d4989ab4bed23b3125b9f1b8"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "fb4e59b8b0c886a0ff93b9498d1b2532cd08b099c0bf0b4fc2882f7c112e31ad"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "7b4c2cd405b7735c9a2979792d87e877b4a02c0385f8de15e83824e9ad0e8ca3"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "4f2e00d0caeda093d482e5c3dce2e24a2cb1864e2451c9a8aa416d16a84a7024"
+    },
+    {
+      "path": "supabase/migrations/20261214170000_supplier_reading_says_its_reader.sql",
+      "sha256": "cca912fbd3db372d5fefd65a88e3f582d8ca09722d6b92d1b85abed57515dae5"
+    },
+    {
+      "path": "supabase/migrations/20261214173000_supplier_down_is_not_resting.sql",
+      "sha256": "88e1d90a55e0d129adc9cd89ae5ea9fb6c24ed45e01294c7341e1b492a3758f0"
+    }
+  ]
+}

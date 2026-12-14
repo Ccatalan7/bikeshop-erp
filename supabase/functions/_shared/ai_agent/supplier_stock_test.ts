@@ -620,7 +620,9 @@ Deno.test("a store that never answered the server goes straight to the browser",
     tenantId,
     {
       clock: time.clock,
-      browserReadings: () => [browserReading({ status: "no_matches", offers: [] })],
+      browserReadings: () => [
+        browserReading({ status: "no_matches", offers: [], readerVersion: "1.3.0" }),
+      ],
     },
   );
   const output = JSON.parse(
@@ -843,7 +845,7 @@ Deno.test("when no other device takes it, the answer says so without using up th
   assertEquals(waited >= 9_000 && waited < 14_000, true, `waited ${waited} ms`);
 });
 
-Deno.test("what another device took and has not finished is still being read", async () => {
+Deno.test("what another device took and has not finished is told with what this one saw", async () => {
   const time = fakeClock();
   const { executor } = setup([portalItem()], tenantId, {
     clock: time.clock,
@@ -856,8 +858,72 @@ Deno.test("what another device took and has not finished is still being read", a
       deadlineAt: time.start + 80_000,
     })).outputText,
   );
-  assertEquals(output.items[0].status, "reading");
+  // Una tienda caída tampoco le contestó al otro equipo: decir sólo «se está
+  // leyendo» escondía que desde aquí no abrió.
+  assertEquals(output.items[0].status, "unreachable");
+  assertEquals(output.items[0].otherDevice, "reading");
+});
+
+Deno.test("a site that answers with its own error is down for everyone", async () => {
+  const time = fakeClock();
+  const { executor, rpcCalls } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    elsewhere: { requestId: otherRequest, claimed: () => true },
+    browserReadings: () => [
+      browserReading({ status: "site_down", browserMethod: null, offers: [] }),
+    ],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: fakeBridge().bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].status, "site_down");
   assertEquals(output.items[0].otherDevice, undefined);
+  assertEquals(
+    rpcCalls.some((call) => call.name === "assistant_request_supplier_read_v1"),
+    false,
+    "another device would get the same error",
+  );
+});
+
+Deno.test("«it has none» counts only from a reader that checks it", async () => {
+  // 2026-12-14: el computador del taller corría la versión anterior del ERP y
+  // el asistente dijo que el proveedor «no tiene cámaras 29». Tiene siete.
+  const said = async (readerVersion: string | null, recent: boolean) => {
+    const time = fakeClock();
+    const reading = browserReading({
+      status: "no_matches",
+      browserMethod: "page_cards",
+      offers: [],
+      accountSession: "signed_in",
+      readerVersion,
+    });
+    const { executor } = setup(
+      [portalItem({
+        hasAccount: true,
+        recentReading: recent ? { ...reading, readBy: "erp_browser" } : null,
+      })],
+      tenantId,
+      { clock: time.clock, browserReadings: () => [reading] },
+    );
+    const output = JSON.parse(
+      (await run(executor, { query: "camara 29", suppliers: null }, {
+        clientTools: fakeBridge().bridge,
+        deadlineAt: time.start + 80_000,
+      })).outputText,
+    );
+    assertEquals(output.items[0].reused, recent);
+    return output.items[0].status;
+  };
+  for (const recent of [false, true]) {
+    assertEquals(await said(null, recent), "not_confirmed");
+    assertEquals(await said("1.2.9", recent), "not_confirmed");
+    assertEquals(await said("1.3.0", recent), "no_matches");
+    assertEquals(await said("1.10.0", recent), "no_matches");
+    assertEquals(await said("2.0.0", recent), "no_matches");
+  }
 });
 
 Deno.test("another device is asked only when the site is out of reach, and only if the base agrees", async () => {

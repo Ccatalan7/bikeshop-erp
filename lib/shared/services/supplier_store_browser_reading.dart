@@ -10,8 +10,14 @@
 /// página ilegible son estados propios, y el asistente los dice como son.
 library;
 
+/// La versión del lector que hace las lecturas, la misma de
+/// `assets/browser/supplier_store_reader.js`. Viaja con cada una: un «no
+/// tiene» vale según quién lo leyó, y en una tienda puede haber computadores
+/// con versiones distintas del ERP (2026-12-14).
+const String supplierStoreReaderVersion = '1.3.0';
+
 /// Cómo terminó una lectura. Los nombres de cable son los de
-/// `supplier_store_readings.status` (20261213060000).
+/// `supplier_store_readings.status` (20261214170000).
 enum SupplierStoreBrowserStatus {
   /// Leyó y hay ofertas.
   ok,
@@ -25,8 +31,12 @@ enum SupplierStoreBrowserStatus {
   /// Una protección que el navegador no pudo pasar.
   blocked,
 
-  /// No cargó, o está en mantención.
+  /// No cargó desde este equipo. Puede abrir desde otro.
   unreachable,
+
+  /// El sitio contestó con un error suyo, o está en mantención: está caído
+  /// para todos.
+  siteDown,
 
   /// Cargó, pero no se pudo leer.
   unreadable,
@@ -39,6 +49,7 @@ extension SupplierStoreBrowserStatusWire on SupplierStoreBrowserStatus {
         SupplierStoreBrowserStatus.loginRequired => 'login_required',
         SupplierStoreBrowserStatus.blocked => 'blocked',
         SupplierStoreBrowserStatus.unreachable => 'unreachable',
+        SupplierStoreBrowserStatus.siteDown => 'site_down',
         SupplierStoreBrowserStatus.unreadable => 'unreadable',
       };
 

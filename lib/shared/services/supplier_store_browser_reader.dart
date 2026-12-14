@@ -738,13 +738,17 @@ class SupplierStoreBrowserReader {
     // Dos vueltas como máximo: la segunda sólo después de un ingreso.
     for (var attempt = 0; attempt < 2; attempt += 1) {
       await page.load('${target.origin}/');
-      if ((page.lastHttpStatus ?? 200) >= 500) {
+      final answered = page.lastHttpStatus ?? 200;
+      if (answered >= 500) {
         return const SupplierStoreBrowserReading.failed(
-          SupplierStoreBrowserStatus.unreachable,
+          SupplierStoreBrowserStatus.siteDown,
         );
       }
       await page.settle(_pageSettle);
       var detected = await _readerCall(page, 'detect()');
+      // Un desafío también contesta «prohibido», y después deja pasar.
+      final refused =
+          answered >= 400 && answered != 404 && detected?['challenge'] != true;
       // Una protección que se resuelve sola necesita unos segundos; una que
       // pide a una persona no se va a ir.
       for (var wait = 0;
@@ -763,9 +767,14 @@ class SupplierStoreBrowserReader {
           SupplierStoreBrowserStatus.blocked,
         );
       }
-      if (detected['maintenance'] == true) {
+      // Una portada que contesta con un error y no trae ni ingreso, ni
+      // buscador, ni tienda: insistir llegaba a lo mismo 50 segundos después,
+      // cuando el asistente ya había dicho «se está revisando» (2026-12-14). Un
+      // 404 no cuenta: hay portales sin portada que viven en su propia ruta.
+      if (detected['maintenance'] == true ||
+          (refused && _nothingToRead(detected))) {
         return const SupplierStoreBrowserReading.failed(
-          SupplierStoreBrowserStatus.unreachable,
+          SupplierStoreBrowserStatus.siteDown,
         );
       }
 
@@ -866,7 +875,7 @@ class SupplierStoreBrowserReader {
           }
           if ((page.lastHttpStatus ?? 200) >= 500) {
             return const SupplierStoreBrowserReading.failed(
-              SupplierStoreBrowserStatus.unreachable,
+              SupplierStoreBrowserStatus.siteDown,
             );
           }
           if (read == null) return _unreadablePage(page);
@@ -929,6 +938,15 @@ class SupplierStoreBrowserReader {
     return const SupplierStoreBrowserReading.failed(
       SupplierStoreBrowserStatus.loginRequired,
     );
+  }
+
+  /// La portada no ofrece por dónde leer.
+  static bool _nothingToRead(Map<String, dynamic> detected) {
+    final platforms = detected['platforms'];
+    return (platforms is! List || platforms.isEmpty) &&
+        detected['search'] == null &&
+        detected['loginUrl'] == null &&
+        detected['hasLoginForm'] != true;
   }
 
   /// Carga una página de resultados y la mira hasta cuatro veces: una tienda

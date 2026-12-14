@@ -1762,6 +1762,10 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    prueba, pero cualquier otra forma que la app no acepte callaría igual.
    Falta que la app anote el descarte (o el inicio de la lectura) para que
    el servidor diga «no se leyó» en vez de «se está leyendo».
+10. Cerrado el 2026-12-14: el «no tiene» de un computador con la versión
+   anterior del ERP pasaba por cierto, y una tienda caída salía como «se está
+   revisando». La lectura dice con qué lector se hizo y el sitio caído tiene su
+   propio estado (`20261214170000`, documento de proveedores §11.5).
 
 **R-82 · «Diagnóstico de Google» de la ficha de producto falla siempre
 (2026-12-13).** Medido en los registros: el sábado 12-12, entre las 13:01 y
@@ -1791,16 +1795,20 @@ queda un error en la consola; la página se ve bien y el total espera la
 región. Raíz: `checkout_page_script.dart` cotiza al cargar con la región
 vacía. Arreglo: no cotizar sin región. Chico; viaja con la tienda.
 
-**R-86 · El chat del asistente no dibuja tablas (2026-12-13).** El dueño
-pidió dos veces «una tabla comparativa» de proveedores y el asistente
-contestó «como aquí no se ven bien las tablas, te lo dejo en lista». Raíz:
-el globo usa `MarkdownBody` (que sí entiende tablas) dentro de una columna
-de 460 puntos, y una tabla ancha apretaba cada celda a una letra por línea
-(2026-08-23); en vez de arreglar el dibujo se le prohibió al modelo usarlas
-(`runtime.ts`, «NUNCA uses tablas Markdown»). Arreglo: tablas con su propio
-desplazamiento horizontal y columnas a su ancho natural, primero en un
-lienzo de Claude Design con una comparación real, y después sacar la
-prohibición del prompt. Visible; no toca datos.
+**R-86 · El chat del asistente no dibuja tablas (2026-12-13). Cerrada el
+2026-12-14.** El dueño pidió dos veces «una tabla comparativa» de proveedores y
+el asistente contestó «como aquí no se ven bien las tablas, te lo dejo en
+lista». Raíz: el globo usa `MarkdownBody`, que reparte el ancho en partes
+iguales, y en la columna del chat dejaba una letra por línea (2026-08-23); en
+vez de arreglar el dibujo se le prohibió al modelo usarlas. *Hecho:* la
+respuesta se separa en texto y tablas antes de dibujarse
+(`ai_assistant_answer_blocks.dart`) y la tabla tiene su propio dibujo
+(`ai_assistant_answer_body.dart`): cada columna a su medida, los nombres se
+doblan y, si aun así no cabe, se desliza con la primera columna fija. Mientras
+se escribe muestra sólo filas completas. El servidor la permite sólo a la app
+que sabe dibujarla (cabecera `x-vinabike-ai-tables`): una instalada antes sigue
+recibiendo la lista. Probado con su misma pregunta en la app contra producción:
+trece cámaras de cinco proveedores con precio y stock, en 60 segundos.
 
 **R-87 · Un aviso del taller no sabe si llegó (2026-12-14).** El aviso
 queda «enviado» al entrar a la cola de salida; lo que Meta o Resend digan

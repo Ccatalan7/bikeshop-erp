@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/shared/services/supplier_store_browser_reading.dart';
 
 /// El lector que la app inyecta en la tienda de un proveedor
 /// (`assets/browser/supplier_store_reader.js`, R-81, 2026-12-13).
@@ -38,6 +39,23 @@ void main() {
           'línea ${index + 1}',
     ];
     expect(offending, isEmpty);
+  });
+
+  test('cada lectura viaja con la versión de este archivo', () {
+    // El servidor sólo da por cierto un «no tiene» de una versión que lo
+    // comprueba (`SUPPLIER_READER_THAT_CHECKS`): un número que no es el del
+    // archivo le haría creer a un lector lo que no hace, o desconfiar de uno
+    // bueno.
+    final version =
+        RegExp(r"const VERSION = '([^']+)';").firstMatch(asset)?.group(1);
+    expect(supplierStoreReaderVersion, version);
+    expect(supplierStoreReaderVersion, matches(RegExp(r'^\d+\.\d+\.\d+$')));
+    expect(
+      File('lib/modules/ai_assistant/services/'
+              'ai_supplier_store_browser_tool.dart')
+          .readAsStringSync(),
+      contains("'p_reader_version': supplierStoreReaderVersion"),
+    );
   });
 
   test('expone lo que el lector de la app llama', () {

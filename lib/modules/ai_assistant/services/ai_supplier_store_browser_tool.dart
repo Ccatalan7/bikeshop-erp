@@ -444,6 +444,9 @@ SupplierStoreBrowserClientTool? buildSupplierStoreBrowserClientTool({
           'p_request_id': requestId,
           // Con qué sesión se leyó, donde el taller tiene cuenta.
           'p_account_session': reading.accountSession,
+          // Qué lector leyó: el servidor sólo da por cierto un «no tiene» de
+          // uno que lo comprueba.
+          'p_reader_version': supplierStoreReaderVersion,
         },
       );
     },

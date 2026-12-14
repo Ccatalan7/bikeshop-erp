@@ -1033,7 +1033,14 @@ const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
   "blocked",
   "unreachable",
   "unreadable",
+  "site_down",
 ]);
+/// Desde qué versión del lector de la app un «no tiene» está comprobado. La
+/// anterior sólo preguntaba la frase tal cual, y hay buscadores que la calzan
+/// letra por letra: el 2026-12-14 el asistente dijo que el proveedor al que más
+/// cámaras le compra el taller «no tiene cámaras 29» por la lectura de un
+/// computador que todavía corría la versión anterior.
+const SUPPLIER_READER_THAT_CHECKS = [1, 3, 0] as const;
 /// Con qué sesión leyó la app la tienda de un proveedor donde el taller
 /// tiene cuenta: con la de la cuenta, sin ninguna, o tras un ingreso que no
 /// resultó.
@@ -1293,6 +1300,22 @@ function visibleStoreOffers(offers: readonly SupplierStoreOffer[] | JsonValue): 
   });
 }
 
+/// Si el lector que hizo una lectura comprueba lo que no encuentra: mira la
+/// lista completa y prueba otras formas de nombrarlo antes de decir que no hay.
+function readerChecksAbsence(version: JsonValue | undefined): boolean {
+  if (typeof version !== "string") return false;
+  const parts = version.split(".").map(Number);
+  if (parts.length !== 3 || !parts.every(Number.isInteger)) return false;
+  const differs = parts.findIndex((part, index) => part !== SUPPLIER_READER_THAT_CHECKS[index]);
+  return differs === -1 || parts[differs] > SUPPLIER_READER_THAT_CHECKS[differs];
+}
+
+/// El estado de una lectura del navegador, como se le dice al modelo: un «no
+/// tiene» que nadie comprobó no es un «no tiene».
+function provenBrowserStatus(status: string, readerVersion: JsonValue | undefined): string {
+  return status === "no_matches" && !readerChecksAbsence(readerVersion) ? "not_confirmed" : status;
+}
+
 function visibleStoreReading(
   supplierName: JsonValue | undefined,
   reading: { method: string; status: string; offers: readonly SupplierStoreOffer[] | JsonValue },
@@ -1358,7 +1381,11 @@ function visibleBrowserReading(
   return {
     ...visibleStoreReading(
       target.supplierName,
-      { method: "erp_browser", status, offers: reading.offers ?? [] },
+      {
+        method: "erp_browser",
+        status: provenBrowserStatus(status, reading.readerVersion),
+        offers: reading.offers ?? [],
+      },
       typeof reading.checkedAt === "string" ? reading.checkedAt : null,
       false,
     ),
@@ -1369,9 +1396,11 @@ function visibleBrowserReading(
       status,
     }, now),
     // El sitio no abrió desde el equipo de quien pregunta: lo leyó otro de la
-    // tienda, o no había ninguno abierto que pudiera.
+    // tienda, todavía lo está intentando, o no había ninguno que pudiera.
     ...(reading.readFrom === "other_device" ? { readFrom: "other_device" } : {}),
-    ...(reading.otherDevice === "none" ? { otherDevice: "none" } : {}),
+    ...(reading.otherDevice === "none" || reading.otherDevice === "reading"
+      ? { otherDevice: reading.otherDevice }
+      : {}),
   };
 }
 
@@ -1533,7 +1562,13 @@ function planStoreRead(
         item: {
           ...visibleStoreReading(
             target.supplierName,
-            { method: reading.method, status: reading.status, offers: reading.offers ?? [] },
+            {
+              method: reading.method,
+              status: fromBrowser
+                ? provenBrowserStatus(reading.status, reading.readerVersion)
+                : reading.status,
+              offers: reading.offers ?? [],
+            },
             typeof reading.checkedAt === "string" ? reading.checkedAt : null,
             true,
           ),
@@ -1786,10 +1821,13 @@ class SupplierBrowserReadings {
       }
       await this.collectElsewhere();
     }
-    // Se acabó el tiempo. Lo que otro equipo tomó se sigue leyendo y queda
-    // anotado para la pregunta siguiente; lo que nadie tomó no se está leyendo.
+    // Se acabó el tiempo. Desde aquí el sitio no contestó, y eso ya se sabe:
+    // se dice junto con que otro equipo lo sigue intentando (su lectura queda
+    // para la pregunta siguiente) o que nadie lo tomó. El 2026-12-14 una tienda
+    // caída, sin contestarle a ninguno de los dos, salió como «todavía se
+    // estaba revisando».
     for (const [supplierId, ask] of this.elsewhere) {
-      if (!ask.claimed) this.found.set(supplierId, { ...ask.own, otherDevice: "none" });
+      this.found.set(supplierId, { ...ask.own, otherDevice: ask.claimed ? "reading" : "none" });
     }
     return this.found;
   }
