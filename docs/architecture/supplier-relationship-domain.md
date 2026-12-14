@@ -459,7 +459,10 @@ cada 30 minutos. Vender a pedido con margen de seguridad (dueño, 2026-11-14:
 esa lectura fresca y con historia en la base, antes de publicar nada.
 
 `20261119183500_supplier_catalog_feed` sólo guarda la lectura. No publica
-productos, no cambia precios y no se ve en la tienda.
+productos, no cambia precios y no se ve en la tienda. Desde el 2026-12-14
+(`20261214100000`) sí deja el **costo** de hoy en lo que se vende a pedido; el
+precio de venta lo sigue decidiendo una persona o la inspección nocturna, que
+mira el mercado.
 
 **Estado al 2026-11-19: en producción.** Migración aplicada y sellada,
 función `supplier-feed-sync` desplegada, el token de MKR guardado como
@@ -505,6 +508,13 @@ Cómo ocurre una lectura, igual que el barrido de Meta (`20261110080000`):
    (`apply_supplier_catalog_feed_content_v1`).
 4. `finish_supplier_catalog_feed_run_v1` cierra la lectura: deslista lo que
    el archivo ya no trae y recién ahí mueve `last_ok_at`.
+5. En el mismo cierre, `private.on_order_cost_follows_feed_v1` deja en
+   `products.cost` lo que el proveedor cobra hoy por cada producto a pedido que
+   nunca ha entrado a la bodega. Uno con tarjeta de costo
+   (`product_cost_ledger`) o con stock no se toca: su promedio lo escribe la
+   tarjeta. Con el costo al día, la regla de la tienda que no vende bajo el
+   costo (`below_cost`) y el borrador de pedido al proveedor usan el número de
+   hoy. Si este paso falla, la lectura queda cerrada igual.
 
 Reglas que no se ven leyendo el esquema:
 

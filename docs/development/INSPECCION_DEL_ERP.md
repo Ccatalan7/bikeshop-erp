@@ -58,6 +58,31 @@ lo que arregló.
 - **Avisa al teléfono del dueño** con dos o tres líneas: qué encontró, qué
   arregló y la única decisión que necesite su palabra.
 
+## Todas las noches, antes del área: los precios de lo que se vende a pedido
+
+El proveedor cambia sus precios y sus ofertas sin avisar (65 productos en los
+20 días anteriores al 2026-12-14). Desde ese día el costo se actualiza solo en
+cada lectura, y un producto que queda bajo su costo con IVA sale de la venta
+solo. Lo que falta es ponerle un precio, y eso necesita mirar el mercado:
+
+1. Se corre
+   `scripts/db/query.sh production --file supabase/manual_checks/diagnostics/on_order_prices_against_cost.sql`.
+   Trae lo que se vende a pedido con menos de 15 % entre el precio y el costo
+   de hoy con IVA, lo que está bajo el costo primero. Sin filas, se sigue con
+   el área.
+2. A cada uno se le busca el precio de ese día en las otras tiendas, por su
+   código de barras: Rideshop lo muestra en `/products/<handle>.js`; después
+   Better Bike y Tienda Ride.
+3. El precio nuevo va bajo el de la competencia, termina en 990 y deja cerca de
+   20 % sobre el costo de hoy con IVA. Las tallas y colores de un mismo modelo
+   llevan un solo precio. Si el mercado no deja ni recuperar el costo, se deja
+   fuera de la venta: se puede cotizar.
+4. Se ensaya en `begin … rollback`, se escribe, se abre la ficha en la tienda y
+   se anota en el registro de esa noche: producto, precio de antes y de ahora,
+   costo y contra quién se comparó.
+5. No se toca un precio que esté en una historia o una promoción vigente sin
+   avisarle a la sesión que la lleva.
+
 ## Orden de las áreas
 
 El taller primero, porque es lo que más usa el negocio.
@@ -87,6 +112,24 @@ El taller primero, porque es lo que más usa el negocio.
 Terminada la lista, vuelve a empezar por el taller.
 
 ## Registro
+
+### 2026-12-14 · Precios de lo que se vende a pedido (a mano, la primera pasada)
+
+Salió al publicar las mazas SRAM: antes de ponerles precio se comparó todo lo
+a pedido con el costo de ese día.
+- **Dos se vendían bajo el costo** desde el 9 de diciembre: el motor SRAM GXP
+  (SR00129) pasó de $31.990 a $51.990 y las pastillas SRAM metálicas de cuatro
+  pistones (SR00314) de $24.990 a $34.990. Rideshop los tiene a $52.990 y
+  $35.990 con el mismo código de barras. No se había vendido ninguno.
+- **Cuatro dejaban entre 3 % y 12 %**: rodilleras Leatt AirFlex Pro XL y XXL de
+  $68.990 a $79.990 (Rideshop $86.990 y $81.990; Tienda Ride no las tiene en
+  esas tallas), extractor Topeak Ninja C de $28.990 a $31.990 ($32.990) y bolso
+  Topeak Aero Wedge DX de $30.990 a $33.990 ($34.990).
+- **Queda como está** la rodillera Leatt 3DF 5.0 a $65.990: la XXL deja 9,8 %,
+  pero las cuatro tallas llevan un solo precio y Rideshop vende la S/M a
+  $67.990.
+- La causa quedó cerrada ese día: el costo se actualiza en cada lectura del
+  proveedor (`20261214100000`).
 
 ### 2026-12-06 · Taller · estados y ciclo (a mano, la noche del reclamo)
 
