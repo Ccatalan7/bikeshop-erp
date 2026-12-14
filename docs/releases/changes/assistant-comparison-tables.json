@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "assistant-comparison-tables",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "general",
+  "title": "Asistente: compara en una tabla",
+  "summary": "Cuando se pedía comparar proveedores, productos o meses, el Asistente IA contestaba con una lista larga. Ahora lo muestra en una tabla dentro del chat, ordenada y con la mejor cifra destacada.",
+  "items": [
+    "Cada columna toma el ancho de lo que dice, y las cifras quedan alineadas para compararlas de un vistazo.",
+    "En el teléfono, una tabla con muchos datos se desliza hacia el lado y el nombre de cada opción se queda fijo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_answer_blocks.dart",
+      "sha256": "91d9d50bfbc348cc71d1e8d60e0c3ac626a3ee985b1b889d1f8b2f46665ad797"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "ae38f805003e3b5e49fa78214aeef4860e82456f18412b8f9ee91afaed33dbe2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "50eb895ee206130be0eeaf71eb5cb5e2919e2a4b89e3451cc03d86c223e9cf14"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "b2e5018089e8c063a570cee6e1e98b798238fe15e49bff9dbd75e48246dc75d3"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "77df2292db3cb03fce54f5f007dc6a28ad39ea1212c57ba0d7be9a11c5904477"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "c9c1f16a377dc417a59b39a89bdc4c64814401268eab78fb9ebb122f8e5ae206"
+    }
+  ]
+}

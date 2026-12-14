@@ -1639,3 +1639,64 @@ Deno.test("CORS preflight permits declaring the app tools", async () => {
     "a client may declare what it can do",
   );
 });
+
+Deno.test("sólo la app que dibuja tablas recibe una comparación en tabla", async () => {
+  // 2026-12-14: las versiones anteriores dejaban una letra por línea, así que
+  // al modelo se le prohibían; la nueva lo declara y ahí sí las usa.
+  const instructionFor = async (
+    headers: Record<string, string>,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const setup = options();
+    let instruction = "";
+    const provider: AgentModelProvider = {
+      id: "openai",
+      modelFor: () => "test-model",
+      generate: (request) => {
+        instruction = request.systemInstruction;
+        return Promise.resolve({
+          text: "Respuesta verificada",
+          toolCalls: [],
+          usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+          finishReason: "stop",
+        });
+      },
+    };
+    setup.value.providerRouter = new AgentProviderRouter({
+      providers: [provider],
+      routes: {
+        fast: { provider: "openai" },
+        deep: { provider: "openai" },
+        vision: { provider: "openai" },
+        light: { provider: "openai" },
+        frontier: { provider: "openai" },
+      },
+    });
+    const request = httpRequest(body(extra));
+    for (const [name, value] of Object.entries(headers)) request.headers.set(name, value);
+    const response = await handler(request, setup.value);
+    assertEquals(response.status, 200, "the turn completes");
+    return instruction;
+  };
+  const allows = (instruction: string) => instruction.includes("usa UNA tabla Markdown");
+  const forbids = (instruction: string) => instruction.includes("NUNCA uses tablas Markdown");
+
+  const before = await instructionFor({});
+  assert(forbids(before) && !allows(before), "an app that cannot draw one never gets one");
+  const now = await instructionFor({ "x-vinabike-ai-tables": "1" });
+  assert(allows(now) && !forbids(now), "the app that draws them may get one");
+  // El Asistente de compras dibuja su respuesta en otra parte.
+  const purchasing = await instructionFor({ "x-vinabike-ai-tables": "1" }, {
+    viewContext: { kind: "intelligent_purchasing", jobIds: [], truncated: false },
+  });
+  assert(forbids(purchasing) && !allows(purchasing), "the purchasing workspace stays in prose");
+
+  const preflight = await handler(
+    new Request(endpoint, { method: "OPTIONS", headers: { origin } }),
+    options().value,
+  );
+  assert(
+    preflight.headers.get("access-control-allow-headers")?.includes("x-vinabike-ai-tables"),
+    "the web app may say so",
+  );
+});

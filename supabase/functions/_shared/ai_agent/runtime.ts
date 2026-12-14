@@ -193,6 +193,8 @@ export interface AgentRuntimeOptions {
   pricingCatalog: AgentPricingCatalog;
   supportsResultLists?: boolean;
   supportsStructuredClarifications?: boolean;
+  /// La app dibuja una tabla Markdown en el chat (2026-12-14).
+  supportsTables?: boolean;
   /// Quien quiere ver la respuesta armarse (la app con el texto por partes).
   /// Sin esto la corrida es exactamente la de antes.
   events?: AgentRunEvents;
@@ -316,6 +318,8 @@ export async function executeAgentRun(
     const systemInstruction = buildSystemInstruction(
       options.systemInstruction,
       purchasingDraftMode,
+      // El Asistente de compras dibuja su respuesta en otra parte, sin tablas.
+      options.supportsTables === true && !purchasingDraftMode,
     ) + (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
       (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "");
     let continuationToken: string | undefined;
@@ -2504,9 +2508,35 @@ export const OWNER_VOICE_RULE = "CÓMO HABLAS: le contestas al dueño de un " +
   "por su número (PG-00744) sólo los trabajos que importan para la respuesta: " +
   "las tarjetas de abajo muestran justo esos.";
 
+/**
+ * Cuándo y cómo comparar en una tabla, para la app que la dibuja. El dueño la
+ * pidió dos veces el 2026-12-13 («una tabla comparativa» de proveedores) y el
+ * asistente contestó «como aquí no se ven bien las tablas, te lo dejo en
+ * lista».
+ */
+const ANSWER_TABLES_RULE = " Escribes para una columna angosta de chat. Cuando" +
+  " compares tres o más opciones por los mismos datos —proveedores, productos," +
+  " meses—, o te pidan una tabla, usa UNA tabla Markdown: la primera columna" +
+  " nombra la opción; cuatro columnas en total, o más sólo si te piden más" +
+  " datos; celdas de pocas palabras, con una sola cifra por celda; «—» donde" +
+  " el dato no está. La plata lleva siempre su signo en la celda («$1.790»);" +
+  " lo que vale para toda la columna, como neto o con IVA, va una sola vez en" +
+  " el encabezado («Precio neto»), sin el signo ahí. Ordénala por lo que" +
+  " preguntaron, por ejemplo del más barato al más caro, y pon en negrita sólo" +
+  " la cifra que gana. La tabla no cuenta como líneas de la respuesta, pero lo" +
+  " que ya dice no lo repitas en prosa: antes va la conclusión en una frase, y" +
+  " después sólo lo que la tabla no puede decir. Para una sola opción o para" +
+  " hechos sueltos no uses tabla. NUNCA uses HTML —ni `<br>`, ni `<td>`—.";
+
+const NO_TABLES_RULE = " Escribes para una columna angosta de chat. NUNCA uses tablas Markdown ni" +
+  " HTML —ni `|---|`, ni `<br>`, ni `<td>`—: no se renderizan y la respuesta" +
+  " sale ilegible. Para comparar, usa una lista donde cada elemento es una" +
+  " opción y sus datos van en la misma línea o en subviñetas cortas.";
+
 function buildSystemInstruction(
   configured: string | undefined,
   purchasingDraftMode = false,
+  answerTables = false,
 ): string {
   const unsupportedPurchasingFilterRule = purchasingDraftMode
     ? "Si la inspección encuentra la categoría pero no devuelve ningún kind=field pertinente para una restricción técnica explícita, no repitas el inspector ni inventes una clave: conserva la descripción literal en una línea unresolved de prepare_supply_request, sin technicalPredicates inventados. Si el operador ya expresó el requisito sin ambigüedad, usa clarificationRequired=false, clarification como advertencia del sistema y clarificationPrompts=[]; sólo pregunta cuando realmente falte una decisión humana."
@@ -2528,10 +2558,6 @@ function buildSystemInstruction(
   // prueba en la lista: el prompt tenía miles de palabras sobre herramientas
   // y ninguna sobre cómo hablarle a él.
   base = `${OWNER_VOICE_RULE} ${base}`;
-  // La respuesta se lee en una columna de chat, no en una página. Una tabla
-  // Markdown ahí no se renderiza: sale una letra por línea y con los `<br>` a
-  // la vista. Pasó con una comparación de proveedores el 2026-08-23 y la
-  // respuesta quedó ilegible pese a ser correcta.
   // El dueño, 2026-12-05: «no se siente como usar cualquier agente de IA».
   // A «¿quién es Messi?» el asistente revisó primero los clientes del ERP y
   // después ofreció buscar en vez de hacerlo.
@@ -2541,10 +2567,9 @@ function buildSystemInstruction(
     " información actual, búscala con research_public_web sin pedir permiso." +
     " Responde como cualquier asistente: sin explicar tus herramientas ni" +
     " cómo funciona la búsqueda.";
-  base += " Escribes para una columna angosta de chat. NUNCA uses tablas Markdown ni" +
-    " HTML —ni `|---|`, ni `<br>`, ni `<td>`—: no se renderizan y la respuesta" +
-    " sale ilegible. Para comparar, usa una lista donde cada elemento es una" +
-    " opción y sus datos van en la misma línea o en subviñetas cortas.";
+  // Una app que no sabe dibujar una tabla deja una letra por línea y los
+  // `<br>` a la vista: pasó con una comparación de proveedores el 2026-08-23.
+  base += answerTables ? ANSWER_TABLES_RULE : NO_TABLES_RULE;
   base +=
     " Para inventario, conserva también el orden y la cantidad pedidos. Si el operador pide los mayores, menores o una cantidad N, usa sort, limit y selectionMode=top_n; no reordenes ni recortes una lista en prosa. Para conteos o resúmenes usa presentation=answer y las métricas verificadas del conjunto completo devueltas por search_inventory; nunca calcules un total desde una página truncada. Usa presentation=open_list sólo cuando abrir la lista sea toda la respuesta pedida. Si además solicita explicar, comparar, priorizar o recomendar sobre esa misma selección, usa open_list_with_analysis y reserva la prosa final para esa explicación: el servidor agregará por separado la confirmación de apertura.";
   base +=

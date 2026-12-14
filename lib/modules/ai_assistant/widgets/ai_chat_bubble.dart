@@ -10,7 +10,6 @@ import '../../../shared/services/whatsapp_service.dart';
 import '../../../shared/widgets/whatsapp_outgoing_preview.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -33,6 +32,7 @@ import '../models/ai_assistant_turn_contracts.dart';
 import '../services/ai_assistant_context_service.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
+import 'ai_assistant_answer_body.dart';
 import 'ai_assistant_attachments.dart';
 import 'ai_assistant_compact_action_tile.dart';
 import 'ai_assistant_credit_meter.dart';
@@ -1142,7 +1142,6 @@ class _AIChatPanelState extends State<AIChatPanel> {
                                   'ai-chat-${msg.role.name}-bubble-$index'),
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 2),
-                              constraints: const BoxConstraints(maxWidth: 460),
                               child: _AssistantMessageBody(
                                 message: msg,
                                 bodyText: reply.body,
@@ -1436,16 +1435,10 @@ class _LiveAssistantTurn extends StatelessWidget {
       child: Container(
         key: const ValueKey<String>('ai-chat-live-turn'),
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-        constraints: const BoxConstraints(maxWidth: 460),
         child: writing
-            ? MarkdownBody(
-                data: AIAssistantCheckedReply.parse(draft).body,
-                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                  p: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface,
-                    height: 1.5,
-                  ),
-                ),
+            ? AIAssistantAnswerBody(
+                text: AIAssistantCheckedReply.parse(draft).body,
+                live: true,
               )
             : Semantics(
                 liveRegion: true,
@@ -1540,6 +1533,9 @@ class _WorkingDotsState extends State<_WorkingDots>
   }
 }
 
+/// Hasta dónde llega una línea de la respuesta antes de costar leerla.
+const double _readingWidth = 460;
+
 class _AssistantMessageBody extends StatelessWidget {
   const _AssistantMessageBody({
     required this.message,
@@ -1600,12 +1596,17 @@ class _AssistantMessageBody extends StatelessWidget {
     final theme = Theme.of(context);
     final isNotice = message.role == AIAssistantTranscriptRole.notice;
 
+    // Se lee en una columna angosta; sólo una tabla usa todo el ancho.
+    Widget narrow(Widget child) => ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _readingWidth),
+          child: child,
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (bodyText.trim().isNotEmpty)
           if (isNotice)
-            Row(
+            narrow(Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
@@ -1623,30 +1624,24 @@ class _AssistantMessageBody extends StatelessWidget {
                   ),
                 ),
               ],
-            )
+            ))
           else
-            MarkdownBody(
-              data: bodyText,
-              styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                p: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                  height: 1.5,
-                ),
-              ),
-              onTapLink: (_, href, __) =>
-                  _openSourceInEmbeddedBrowser(context, href),
+            AIAssistantAnswerBody(
+              text: bodyText,
+              textWidth: _readingWidth,
+              onOpenLink: (href) => _openSourceInEmbeddedBrowser(context, href),
             ),
         if (checkedRows.isNotEmpty)
-          Padding(
+          narrow(Padding(
             padding: EdgeInsets.only(top: bodyText.trim().isEmpty ? 0 : 12),
             child: AIAssistantCheckedBlock(
               rows: checkedRows,
               screenshotAt: screenshotAt,
               onOpenImage: onOpenImage,
             ),
-          ),
+          )),
         if (message.cards.isNotEmpty)
-          Padding(
+          narrow(Padding(
             padding: EdgeInsets.only(
                 top: bodyText.trim().isEmpty && checkedRows.isEmpty ? 0 : 10),
             child: Column(
@@ -1674,7 +1669,7 @@ class _AssistantMessageBody extends StatelessWidget {
                       ))
                   .toList(),
             ),
-          ),
+          )),
       ],
     );
   }

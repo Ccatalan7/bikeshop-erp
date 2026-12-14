@@ -1,0 +1,545 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../models/ai_assistant_answer_blocks.dart';
+
+/// La respuesta del asistente en el chat: texto en Markdown y, cuando compara,
+/// tablas con su propio dibujo (R-86, 2026-12-14).
+///
+/// El texto se queda en [textWidth], que es lo que se lee cómodo; una tabla
+/// puede usar todo el ancho que haya.
+class AIAssistantAnswerBody extends StatelessWidget {
+  const AIAssistantAnswerBody({
+    super.key,
+    required this.text,
+    this.live = false,
+    this.textWidth = 460,
+    this.onOpenLink,
+  });
+
+  final String text;
+
+  /// La respuesta todavía se está escribiendo.
+  final bool live;
+  final double textWidth;
+  final void Function(String? href)? onOpenLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final styleSheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
+      p: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurface,
+        height: 1.5,
+      ),
+    );
+    final open = onOpenLink;
+    final children = <Widget>[
+      for (final block in parseAIAssistantAnswer(text, live: live))
+        switch (block) {
+          AIAssistantAnswerText(:final markdown) => ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: textWidth),
+              child: MarkdownBody(
+                data: markdown,
+                styleSheet: styleSheet,
+                onTapLink: open == null ? null : (_, href, __) => open(href),
+              ),
+            ),
+          AIAssistantAnswerTable() =>
+            AIAssistantComparisonTable(table: block, onOpenLink: open),
+        },
+    ];
+    if (children.length == 1) return children.single;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final (index, child) in children.indexed) ...<Widget>[
+          if (index > 0) const SizedBox(height: 12),
+          child,
+        ],
+      ],
+    );
+  }
+}
+
+/// Una comparación en el chat: la primera columna nombra la opción, las cifras
+/// van a la derecha y la celda en negrita es la que gana.
+///
+/// Cada columna toma el ancho de lo que dice. Si no caben, las de texto se
+/// parten en líneas; si ni así, la tabla se desliza hacia el lado y la primera
+/// columna se queda, para saber de quién es cada dato.
+class AIAssistantComparisonTable extends StatelessWidget {
+  const AIAssistantComparisonTable({
+    super.key,
+    required this.table,
+    this.onOpenLink,
+  });
+
+  final AIAssistantAnswerTable table;
+  final void Function(String? href)? onOpenLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _TableLook.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final layout = _TableLayout.measure(
+          table: table,
+          look: look,
+          available: constraints.maxWidth,
+          scaler: MediaQuery.textScalerOf(context),
+          direction: Directionality.of(context),
+        );
+        final last = table.columns.length;
+        if (!layout.slides) {
+          return _TableSlice(
+            table: table,
+            look: look,
+            layout: layout,
+            from: 0,
+            to: last,
+            speaks: true,
+            onOpenLink: onOpenLink,
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(right: BorderSide(color: look.line)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(right: _gap / 2),
+                child: _TableSlice(
+                  table: table,
+                  look: look,
+                  layout: layout,
+                  from: 0,
+                  to: 1,
+                  speaks: true,
+                  onOpenLink: onOpenLink,
+                ),
+              ),
+            ),
+            Expanded(
+              child: _SlidingColumns(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: _gap / 2),
+                  child: _TableSlice(
+                    table: table,
+                    look: look,
+                    layout: layout,
+                    from: 1,
+                    to: last,
+                    // La primera columna ya dice la fila entera.
+                    speaks: false,
+                    onOpenLink: onOpenLink,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Entre columna y columna.
+const double _gap = 20;
+const double _rowPadding = 11;
+const double _minRowHeight = 42;
+
+class _TableLook {
+  const _TableLook({
+    required this.header,
+    required this.cell,
+    required this.name,
+    required this.line,
+    required this.quiet,
+    required this.winner,
+    required this.link,
+  });
+
+  factory _TableLook.of(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final roles = theme.extension<VinabikeThemeRoles>();
+    const figures = <FontFeature>[FontFeature.tabularFigures()];
+    final cell = DefaultTextStyle.of(context).style.merge(
+          theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurface,
+            height: 1.35,
+            fontFeatures: figures,
+          ),
+        );
+    return _TableLook(
+      header: cell.merge(theme.textTheme.labelMedium?.copyWith(
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w700,
+        height: 1.3,
+      )),
+      cell: cell,
+      name: cell.copyWith(fontWeight: FontWeight.w700),
+      // La tabla va directo sobre el fondo del panel, sin tarjeta: el
+      // separador tenue de las tarjetas no se ve ahí en modo claro.
+      line: scheme.outlineVariant,
+      quiet: scheme.onSurfaceVariant,
+      winner: roles?.success.accent ?? scheme.primary,
+      link: scheme.primary,
+    );
+  }
+
+  final TextStyle header;
+  final TextStyle cell;
+  final TextStyle name;
+  final Color line;
+  final Color quiet;
+  final Color winner;
+  final Color link;
+
+  TextSpan span(AIAssistantTableCell cell, {required bool names}) {
+    final base = names ? name : this.cell;
+    if (cell.isMissing) {
+      return TextSpan(text: '—', style: base.copyWith(color: quiet));
+    }
+    return TextSpan(
+      style: base,
+      children: <InlineSpan>[
+        for (final part in cell.spans)
+          TextSpan(
+            text: part.text,
+            style: part.href != null
+                ? TextStyle(
+                    color: link,
+                    decoration: TextDecoration.underline,
+                    decorationColor: link,
+                  )
+                : !part.strong
+                    ? null
+                    : TextStyle(
+                        fontWeight: FontWeight.w800,
+                        // La cifra que gana, en el color del acierto; un
+                        // nombre en negrita sólo pesa más.
+                        color: cell.isFigure && !names ? winner : null,
+                      ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Los anchos de las columnas y el alto de cada fila, medidos con el texto.
+class _TableLayout {
+  const _TableLayout({
+    required this.widths,
+    required this.headerHeight,
+    required this.rowHeights,
+    required this.slides,
+  });
+
+  /// Más ancha que esto, una celda se parte en líneas.
+  static const double _widest = 230;
+
+  /// Hasta dónde se achica una columna de texto antes de deslizar la tabla.
+  static const double _narrowest = 96;
+
+  factory _TableLayout.measure({
+    required AIAssistantAnswerTable table,
+    required _TableLook look,
+    required double available,
+    required TextScaler scaler,
+    required TextDirection direction,
+  }) {
+    Size size(InlineSpan span, {double width = double.infinity}) {
+      final painter = TextPainter(
+        text: span,
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout(maxWidth: width);
+      final measured = painter.size;
+      painter.dispose();
+      return measured;
+    }
+
+    final columns = table.columns;
+    final headers = <TextSpan>[
+      for (final column in columns)
+        TextSpan(text: column.label, style: look.header),
+    ];
+    final widths = <double>[
+      for (var column = 0; column < columns.length; column += 1)
+        // Un punto de más: el dibujo redondea distinto que la medida y una
+        // palabra justa se iba a la línea siguiente.
+        math.min(
+          _widest,
+          <double>[
+                size(headers[column]).width,
+                for (final row in table.rows)
+                  size(look.span(row[column], names: column == 0)).width,
+              ].reduce(math.max).ceilToDouble() +
+              1,
+        ),
+    ];
+    final gaps = _gap * (columns.length - 1);
+    double total() => widths.fold<double>(0, (sum, width) => sum + width);
+
+    var slides = false;
+    if (available.isFinite) {
+      final excess = total() + gaps - available;
+      if (excess > 0) {
+        // Las cifras no se parten; las columnas de texto ceden en proporción
+        // a lo que les sobra.
+        double spare(int column) => columns[column].alignEnd
+            ? 0
+            : math.max(0, widths[column] - _narrowest);
+        final spares = <double>[
+          for (var column = 0; column < columns.length; column += 1)
+            spare(column),
+        ];
+        final slack = spares.fold<double>(0, (sum, value) => sum + value);
+        if (slack >= excess) {
+          for (var column = 0; column < columns.length; column += 1) {
+            widths[column] -= excess * spares[column] / slack;
+          }
+        } else {
+          slides = columns.length > 1;
+        }
+      } else {
+        // Respira hasta un tercio más, sin llegar a separar las cifras de su
+        // fila en una pantalla ancha.
+        final room = math.min(available, (total() + gaps) * 1.35);
+        final grow = (room - gaps) / total();
+        for (var column = 0; column < columns.length; column += 1) {
+          widths[column] *= grow;
+        }
+      }
+    }
+
+    double tallest(Iterable<double> heights) =>
+        heights.fold<double>(0, math.max).ceilToDouble();
+    return _TableLayout(
+      widths: widths,
+      headerHeight: tallest(<double>[
+        for (var column = 0; column < columns.length; column += 1)
+          size(headers[column], width: widths[column]).height,
+      ]),
+      rowHeights: <double>[
+        for (final row in table.rows)
+          math.max(
+            _minRowHeight,
+            tallest(<double>[
+                  for (var column = 0; column < columns.length; column += 1)
+                    size(
+                      look.span(row[column], names: column == 0),
+                      width: widths[column],
+                    ).height,
+                ]) +
+                2 * _rowPadding,
+          ),
+      ],
+      slides: slides,
+    );
+  }
+
+  final List<double> widths;
+  final double headerHeight;
+  final List<double> rowHeights;
+
+  /// No cabe: la primera columna se queda y las demás se deslizan.
+  final bool slides;
+}
+
+/// Las columnas [from] a [to] de la tabla, con su encabezado.
+class _TableSlice extends StatelessWidget {
+  const _TableSlice({
+    required this.table,
+    required this.look,
+    required this.layout,
+    required this.from,
+    required this.to,
+    required this.speaks,
+    required this.onOpenLink,
+  });
+
+  final AIAssistantAnswerTable table;
+  final _TableLook look;
+  final _TableLayout layout;
+  final int from;
+  final int to;
+
+  /// Si un lector de pantalla lee las filas desde aquí.
+  final bool speaks;
+  final void Function(String? href)? onOpenLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final slice = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ExcludeSemantics(
+          child: _row(
+            height: layout.headerHeight + 8,
+            lined: true,
+            alignment: CrossAxisAlignment.start,
+            cell: (column) => Text(
+              table.columns[column].label,
+              style: look.header,
+              textAlign: table.columns[column].alignEnd
+                  ? TextAlign.end
+                  : TextAlign.start,
+            ),
+          ),
+        ),
+        for (final (index, row) in table.rows.indexed)
+          Semantics(
+            container: speaks,
+            label: speaks ? _spoken(row) : null,
+            link: speaks && _link(row) != null ? true : null,
+            onTap: speaks ? _link(row) : null,
+            excludeSemantics: true,
+            child: _row(
+              height: layout.rowHeights[index],
+              lined: index < table.rows.length - 1,
+              alignment: CrossAxisAlignment.center,
+              cell: (column) => _cell(row[column], column),
+            ),
+          ),
+      ],
+    );
+    return speaks ? slice : ExcludeSemantics(child: slice);
+  }
+
+  Widget _row({
+    required double height,
+    required bool lined,
+    required CrossAxisAlignment alignment,
+    required Widget Function(int column) cell,
+  }) =>
+      Container(
+        height: height,
+        decoration: lined
+            ? BoxDecoration(
+                border: Border(bottom: BorderSide(color: look.line)))
+            : null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: alignment,
+          children: <Widget>[
+            for (var column = from; column < to; column += 1) ...<Widget>[
+              if (column > from) const SizedBox(width: _gap),
+              SizedBox(width: layout.widths[column], child: cell(column)),
+            ],
+          ],
+        ),
+      );
+
+  Widget _cell(AIAssistantTableCell cell, int column) {
+    final text = Text.rich(
+      look.span(cell, names: column == 0),
+      textAlign:
+          table.columns[column].alignEnd ? TextAlign.end : TextAlign.start,
+    );
+    final open = onOpenLink;
+    final links = cell.spans.where((span) => span.href != null);
+    if (open == null || links.isEmpty) return text;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => open(links.first.href),
+        child: text,
+      ),
+    );
+  }
+
+  /// El primer enlace de la fila, para quien la escucha entera.
+  VoidCallback? _link(List<AIAssistantTableCell> row) {
+    final open = onOpenLink;
+    if (open == null) return null;
+    for (final cell in row) {
+      for (final span in cell.spans) {
+        if (span.href != null) return () => open(span.href);
+      }
+    }
+    return null;
+  }
+
+  /// «Andes. Cámara 29: Best 1.75/2.4. Precio neto: $1.790. Stock: sin dato.»
+  String _spoken(List<AIAssistantTableCell> row) {
+    final parts = <String>[
+      if (!row.first.isMissing) row.first.text.trim(),
+      for (var column = 1; column < row.length; column += 1)
+        '${table.columns[column].label}: '
+            '${row[column].isMissing ? 'sin dato' : row[column].text.trim()}',
+    ];
+    return '${parts.join('. ')}.';
+  }
+}
+
+/// Las columnas que no caben, deslizándose. El borde se desvanece mientras
+/// quede algo hacia ese lado.
+class _SlidingColumns extends StatefulWidget {
+  const _SlidingColumns({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SlidingColumns> createState() => _SlidingColumnsState();
+}
+
+class _SlidingColumnsState extends State<_SlidingColumns> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        // Antes del primer dibujo no hay medidas, y lo normal es que falte.
+        final position =
+            _controller.hasClients && _controller.position.hasContentDimensions
+                ? _controller.position
+                : null;
+        final ends =
+            position != null && position.pixels >= position.maxScrollExtent - 1;
+        return ShaderMask(
+          key: const ValueKey<String>('ai-answer-table-fade'),
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => LinearGradient(
+            colors: <Color>[
+              Colors.black,
+              Colors.black,
+              ends ? Colors.black : Colors.transparent,
+            ],
+            stops: <double>[
+              0,
+              bounds.width <= 0 ? 1 : math.max(0, 1 - 36 / bounds.width),
+              1,
+            ],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+      child: Scrollbar(
+        controller: _controller,
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}

@@ -70,6 +70,10 @@ const SCREENSHOTS_CAPABILITY_HEADER = "x-vinabike-ai-screenshots";
 /// el portal de un proveedor en el navegador del ERP. Viene como una lista de
 /// nombres; sólo vale con la respuesta por partes, que es por donde se le pide.
 const CLIENT_TOOLS_CAPABILITY_HEADER = "x-vinabike-ai-client-tools";
+/// La app que dibuja una tabla Markdown en el chat lo dice con este encabezado
+/// (2026-12-14). Sin él, el modelo no las usa: las versiones anteriores
+/// reparten el ancho en partes iguales y dejan una letra por línea.
+const TABLES_CAPABILITY_HEADER = "x-vinabike-ai-tables";
 /// Cuatro imágenes de hasta 1 MiB en base64, más el resto del turno.
 const SCREENSHOTS_MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 const MAX_TURN_IMAGES = 4;
@@ -399,6 +403,7 @@ function runAgent(
     supportsResultLists: request.headers.get(RESULT_LISTS_CAPABILITY_HEADER) === "1",
     supportsStructuredClarifications:
       request.headers.get(STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER) === "1",
+    supportsTables: request.headers.get(TABLES_CAPABILITY_HEADER) === "1",
     events,
     clientTools: parseClientToolsHeader(request.headers.get(CLIENT_TOOLS_CAPABILITY_HEADER)),
     deadlineAt,
@@ -1015,7 +1020,7 @@ function corsHeaders(
 ): HeadersInit {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}, ${CLIENT_TOOLS_CAPABILITY_HEADER}`,
+      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}, ${CLIENT_TOOLS_CAPABILITY_HEADER}, ${TABLES_CAPABILITY_HEADER}`,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

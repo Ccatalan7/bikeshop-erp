@@ -163,6 +163,9 @@ class SupabaseAIAgentGatewayTransport
         // (20261213010000): el servidor sube el tope del cuerpo y le pide
         // al modelo ese cierre.
         'x-vinabike-ai-screenshots': '1',
+        // Dibuja una tabla Markdown en el chat (2026-12-14): el servidor le
+        // permite al modelo comparar en una.
+        'x-vinabike-ai-tables': '1',
         if (onProgress != null) 'x-vinabike-ai-stream': '1',
         // Lo que esta app sabe hacer por su cuenta (leer el portal de un
         // proveedor en el navegador del ERP). Sólo vale con la respuesta por
@@ -170,7 +173,8 @@ class SupabaseAIAgentGatewayTransport
         if (onProgress != null &&
             onClientTool != null &&
             clientTools.isNotEmpty)
-          'x-vinabike-ai-client-tools': (clientTools.toList()..sort()).join(','),
+          'x-vinabike-ai-client-tools':
+              (clientTools.toList()..sort()).join(','),
       })
       ..body = jsonEncode(body);
 
