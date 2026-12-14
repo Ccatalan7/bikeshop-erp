@@ -583,3 +583,70 @@ Propuestas:
    heredada), que nadie ha usado nunca. Las tareas de un trabajo ya son las
    de la bandeja con el trabajo enlazado. Es un cambio visible: va con lienzo
    y con la palabra del dueño.
+
+### 2026-12-14 · Taller · avisos al cliente y comprobantes (tarea nocturna)
+
+Medido entre las 02:40 y las 03:03 de Chile, con 514 avisos desde el 5 de
+noviembre (218 enviados por WhatsApp, 24 por correo, el resto omitidos con su
+motivo) y 81 comprobantes de entrega.
+
+Lo que calza:
+- Los 73 trabajos entregados desde el 6 de noviembre tienen su aviso de
+  entrega, y los 78 entregados desde el 5 (sin contar ventas) tienen su
+  comprobante. Ningún comprobante es de un trabajo cancelado y todas las
+  garantías vencen a los días que dicen.
+- De los 87 trabajos creados desde el 6 de noviembre, 81 tienen su aviso de
+  recibida; los 6 sin aviso son 4 cancelados en el acto y 2 presupuestos sin
+  bici ni componente (`intake_kind` sin decir), como manda la regla.
+- Los 29 avisos omitidos por «sin celular» son de 12 clientes con el
+  teléfono vacío en su ficha: ninguno tenía un número que la regla no viera.
+- PG-00505 tiene el comprobante con la primera entrega (11-nov) y el trabajo
+  con la segunda (12-nov): se reabrió, y el comprobante conserva el suyo a
+  propósito.
+
+Encontrado:
+- **«Enviado» quería decir «entró a la cola», no «llegó».** Un aviso por
+  WhatsApp queda enviado al entrar a la cola de salida. Si después Meta lo
+  rechaza o el envío muere antes de salir, el mensaje queda fallido y el
+  aviso sigue enviado para siempre. 6 de los 218 nunca llegaron: 5 con
+  «Message undeliverable» (131026, el número no tiene WhatsApp; del 6 al 13
+  de noviembre) y la entrega de PG-00708 (27-nov), que murió porque su
+  comprobante no estaba. Taller › Avisos y garantía los contaba como
+  enviados. Otros 7 siguen sin confirmación de Meta. **Arreglado esa noche**
+  en la cuenta de la pantalla (abajo). La raíz va a R-87.
+- **Los correos de los avisos no saben si llegaron.** De los 24 enviados,
+  ninguno tiene un evento de Resend: el receptor
+  (`record_transactional_email_provider_event`) sólo reconoce los correos de
+  pedidos (`transactional_email_outbox`), que sí tienen sus 19 entregas
+  registradas. Un rebote de un aviso del taller no queda en ninguna parte.
+  R-87.
+- **Nada marca un número sin WhatsApp.** Los 5 rechazos 131026 son de
+  números que siguen en sus fichas igual; el próximo aviso a ese cliente
+  volverá a salir y a fallar, y nadie en el mesón se entera para pedirle
+  otro número.
+- La lista «Recientes» de la misma pantalla lee el estado del aviso directo
+  de la tabla, así que ahí PG-00708 sigue apareciendo como enviado. Es app;
+  va con R-87.
+
+Arreglado esa noche:
+- Base, `20261214060000_workshop_notice_overview_counts_undelivered`: la
+  cuenta de Taller › Avisos y garantía pasa a «fallido» (motivo
+  `not_delivered`) el aviso cuyo mensaje Meta dio por fallido. El estado del
+  aviso no se toca: 23 funciones leen `state = 'sent'` como «el taller lo
+  mandó» (métricas, chat, recordatorios, presupuesto en dos toques), y para
+  ellas sigue siendo cierto. Nada se reenvía ni cambia lo que recibe el
+  cliente. La prueba `workshop_notice_overview_counts_undelivered.sql` falla 2
+  de 4 sin el arreglo y pasa entera con él, junto con las suites de avisos
+  (77 y 42) en la forma de producción. Ensayada en `begin … rollback`: en la
+  ventana de 30 días sólo la entrega de PG-00708 pasa a fallida. Aplicada a
+  las 03:03 de Chile con su `--verify`.
+
+Propuestas:
+1. **Avisar en el trabajo y en la ficha cuando Meta rechaza un aviso**
+   («WhatsApp no llegó · número sin WhatsApp»), con un toque para corregir el
+   teléfono, y mandar ese mismo aviso por correo si hay. Nace de los 5
+   rechazos 131026 y de la entrega de PG-00708. Mandar por otro canal es algo
+   que recibe el cliente: pide la palabra del dueño.
+2. **Que el receptor de Resend registre también los correos de los avisos**
+   del taller, para que un rebote se vea igual que en WhatsApp. Nace de los 24
+   correos sin un solo evento. No cambia lo que recibe el cliente.

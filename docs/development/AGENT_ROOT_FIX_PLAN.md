@@ -1813,6 +1813,21 @@ desplazamiento horizontal y columnas a su ancho natural, primero en un
 lienzo de Claude Design con una comparación real, y después sacar la
 prohibición del prompt. Visible; no toca datos.
 
+**R-87 · Un aviso del taller no sabe si llegó (2026-12-14).** El aviso
+queda «enviado» al entrar a la cola de salida; lo que Meta o Resend digan
+después no vuelve a él. Medido: 6 de 218 WhatsApp «enviados» nunca llegaron
+(5 con 131026, número sin WhatsApp, y una entrega cuyo comprobante no estaba),
+y los 24 correos de avisos no tienen un solo evento de Resend, porque
+`record_transactional_email_provider_event` sólo reconoce
+`transactional_email_outbox`. Raíz: el estado de entrega vive en el mensaje
+(`messages.external_status`) o en el proveedor, y el aviso no tiene un campo
+para el resultado. Arreglo: un resultado de entrega propio del aviso
+(`delivery_outcome`: entregado, leído, rechazado, sin confirmar) que escriben
+el receptor de Meta y el de Resend, leído por la pantalla, la lista
+«Recientes» y el trabajo; y marcar la ficha cuando el número no tiene
+WhatsApp. El 2026-12-14 sólo se corrigió la cuenta de la pantalla
+(`20261214060000`). Liviano; la parte visible va con lienzo.
+
 ### Cerrado
 
 - 2026-12-13 · Las cuatro lecturas de `supplier_portal_probes` en
