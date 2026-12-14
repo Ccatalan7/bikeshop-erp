@@ -3,6 +3,8 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-14 — consulta archivada — [cadenas](paginas/cadenas.md): la KMC HV408 en 6, 7 y 8
+  piñones; la experiencia del taller y sus trabajos mandan sobre el aviso de una tienda.
 - 2026-12-14 — ingesta — [mazas, ejes y espaciado](paginas/mazas-ejes-y-espaciado.md) y [K53]: la
   hoja de armado de SRAM (716 y 746, común y Boost) y las medidas de la e*thirteen Race, al publicar
   las mazas que el dueño pidió para la tienda. Trampa: el mismo nombre con otro ancho lleva otro

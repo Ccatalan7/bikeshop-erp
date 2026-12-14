@@ -1734,7 +1734,11 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    El mismo día el taller la leyó con la cuenta y dejó la muestra de su página:
    precios sin signo y un buscador de frase tal cual. El lector ya los
    entiende; falta repetir «camara 29» cuando el equipo del taller tenga esa
-   versión, y saber su stock, que la lista no dice. Tampoco lo dicen Andes ni
+   versión, y saber su stock, que la lista no dice. Al reiniciarse el ERP del
+   taller la lectura quedó en «hay que iniciar sesión» sin usar la clave: el
+   tema del sitio esconde la página mientras carga y el lector no veía el
+   formulario. Cerrado el mismo día (documento de proveedores §11.5). Tampoco
+   dicen su stock Andes ni
    RBX: muestran el botón de agregar en todos los productos que se miraron (48
    y 10), así que el botón no prueba que haya. La búsqueda de necesidades
    (`supplier_portal_headless_runner`) no usa la declaración legacy; con la
@@ -1751,9 +1755,11 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    la pieza, y con eso una búsqueda de página que no trae nada se repite con la
    palabra sola, por todas sus páginas. Probado en vivo: «cadena 9v» en Andes
    pasó de ilegible a la única de 9 velocidades entre sus 43 «cadena».
-7. La identidad no distingue bicicleta de moto: Andes también vende
-   repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha
-   R15 entre las de bicicleta.
+7. Cerrado el 2026-12-14: un repuesto de moto queda al final, como parecido
+   (`_motorcycle` en `supplier_store_browser_reading.dart`), y no entre los de
+   bicicleta. Sólo por marcas y modelos que ninguna pieza de bicicleta lleva en
+   el nombre, comprobado contra el catálogo y el archivo de un mayorista: los
+   códigos sueltos («NS 180», «CB-531», «SX-12») y «100 cc» son de bicicleta.
 8. Belda bloquea todo lo que no es un navegador de persona (Cloudflare) y
    eso no se rodea: el camino es que entregue un archivo, como MKR, y
    pedírselo es del dueño.
@@ -1766,6 +1772,10 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    anterior del ERP pasaba por cierto, y una tienda caída salía como «se está
    revisando». La lectura dice con qué lector se hizo y el sitio caído tiene su
    propio estado (`20261214170000`, documento de proveedores §11.5).
+11. Cerrado el 2026-12-14: donde la portada es el ingreso con sesión y sin ella,
+   el lector entraba de nuevo en cada lectura (18 ingresos en cinco minutos a un
+   mismo portal). Un proveedor puede bloquear una cuenta por eso. Ahora usa la
+   sesión que haya y entra sólo si el portal la pide.
 
 **R-82 · «Diagnóstico de Google» de la ficha de producto falla siempre
 (2026-12-13).** Medido en los registros: el sábado 12-12, entre las 13:01 y
@@ -1825,18 +1835,56 @@ el receptor de Meta y el de Resend, leído por la pantalla, la lista
 WhatsApp. El 2026-12-14 sólo se corrigió la cuenta de la pantalla
 (`20261214060000`). Liviano; la parte visible va con lienzo.
 
-**R-88 · Treinta y dos fichas con stock negativo, tres de ellas archivadas
-(2026-12-14).** Una venta puede salir sin que su compra esté ingresada, y la
-ficha queda bajo cero. Medido: 29 fichas activas (−37 unidades, −$170.648 a
-costo) y 3 archivadas (−7 unidades, −$49.400) que ya nadie puede contar porque
-la lista no las muestra. Por eso «Costo inventario» de Productos dice
-$5.286.003 y la cuenta 1105, que sí las suma, $5.236.603. Arreglo: archivar
-una ficha lleva su stock a cero con un conteo (y su asiento), las tres se
-regularizan así, y las activas quedan en una lista para contar. Liviano; toca
-contabilidad: se ensaya contra producción.
+**R-88 · Veintinueve fichas activas con stock negativo (2026-12-14).** Una venta
+puede salir sin que su compra esté ingresada, y la ficha queda bajo cero:
+−37 unidades, −$170.648 a costo. Ninguna tiene una compra esperando (25 nunca
+tuvieron una), así que sólo un conteo las arregla. Las tres archivadas, que
+nadie podía contar porque la lista no las muestra, se llevaron a cero con un
+conteo y su asiento, y desde entonces archivar una ficha bajo cero hace lo mismo
+sola (`20261214190000`). Aplicada el 2026-12-14 a las 19:03 de Chile: tres
+asientos por $49.400, la cuenta Inventario de Productos pasó de $5.210.658,89 a
+$5.260.058,89 y quedó igual a «Costo inventario» (separación $0,01, la de
+antes); ninguna archivada sigue bajo cero. Falta que las activas se vean en
+Productos para contarlas: un filtro «Bajo cero», con lienzo.
 
 ### Cerrado
 
+- 2026-12-14 · **R-91 · La portada mostró tres días una bicicleta rota y nada
+  avisó.** Lo vio el dueño. La foto estaba sana; la copia liviana que sirve la
+  tienda, no: `package:image` lee mal la transparencia de algunos WebP sin
+  decirlo, en la 4.5.4 y todavía en la 4.13.1. Medido: 6 de 1.920 copias rotas,
+  las seis de esa foto; ninguna foto de producto. → Las copias leen un WebP con
+  `dwebp` y cada una se compara con su foto antes de guardarse; en la app, quien
+  abre una foto subida la pide antes con `readableImageBytes`, que la lee con el
+  motor de la pantalla, y una prueba nombra al que no lo haga. **Actualizar la
+  librería no servía:** la última todavía se equivoca, y una más nueva que la
+  4.10 no calza con el `pdf` que usamos. Queda fuera el logo de los documentos,
+  que lo lee el núcleo sin motor: el de Viñabike se lee bien.
+- 2026-12-14 · **R-90 · El costo de un insumo quedaba en el que se escribió al
+  crear la ficha.** Un insumo no lleva stock, y sin movimientos no tiene tarjeta
+  de costo. Medido: 57 insumos con alguna compra, 14 con el precio de la línea
+  antes del descuento (uno decía el triple de lo pagado) o con el de una compra
+  anterior. → Cada noche a las 04:33 `private.consumable_cost_follows_purchase_v1`
+  (`20261214210000`) lo lleva a lo pagado en la última compra, con la misma
+  cuenta de la tarjeta. **No se puede copiar la compra a ciegas:** rayos y cables
+  se compran por gruesa o por bolsa de 100 y la ficha guarda la unidad ($4.361
+  contra $32). Por eso sólo se mueve si el costo de la ficha es el de alguna de
+  sus compras: eso prueba que la unidad es la misma, y de paso respeta lo que
+  alguien escribió a mano. Aplicada el 2026-12-14 a las 19:03: cambiaron las 14
+  fichas (la suma de sus costos bajó $4.033) y ninguna cuenta se movió, porque
+  un insumo no lleva stock.
+- 2026-12-14 · **R-89 · El asistente decía «no tiene» a lo que el proveedor
+  llama de otra forma.** Diez repuestos comunes contra los cinco proveedores con
+  cuenta: «cassette 11v», «rotor 160», «cable freno», «líquido frenos mineral» y
+  «cámara 700x25» salían «no tiene» en tiendas que los venden como piñón, disco,
+  piola, aceite mineral y «700x18/25C». Raíz: la tienda propia ya sabía los otros
+  nombres (`catalog_search_terms`) y la lectura de proveedores no los miraba. →
+  Un solo dueño de los nombres (`private.supplier_query_other_names_v1`,
+  `20261214200000`) para el archivo, la conexión pública y el lector de la app, y
+  la medida se compara como rango. De paso cayeron dos «no tiene» mal dados: una
+  página que trae cosas que no calzan se pregunta más ancho (el carro y la
+  cabecera pasaban por resultados), y un nombre que el sitio no dejó leer deja
+  la respuesta en «no se sabe». Documento de proveedores §11.6.
 - 2026-12-14 · El costo promedio salió mal calculado el 12 de diciembre, y la
   cuenta cuadraba igual. La tarjeta leía el precio de la línea de la compra sin
   el descuento del documento (29 compras, $158.000 de descuento; costos entre 1

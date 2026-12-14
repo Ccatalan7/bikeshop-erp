@@ -5,7 +5,7 @@ fuentes: [sheldon-brown, park-tool, bike-matrix]
 k: [K01, K02, K03, K04, K05, K06]
 claves_bici: [drivetrainSpeeds, drivetrainConfig, chainWidthFamily, drivetrainPlatform]
 claves_producto: [chain_speeds, chain_width_family, chain_outer_width_mm, chain_pitch_mm, chain_profile_family, chain_directional, quick_link_included, chain_quick_links_supplied, chain_application_declarations, chain_connector_type, chain_connector_target, chain_link_reusable, link_count, chain_ebike_rated]
-revisado: 2026-10-02
+revisado: 2026-12-14
 ---
 
 # Cadenas y uniones
@@ -45,6 +45,12 @@ revisado: 2026-10-02
   aprueban los fabricantes [BM]; SRAM Eagle, Flattop y T-Type se distinguen
   ([K05]).
 - LINKGLIDE: cadena LINKGLIDE con cassette y cambio LINKGLIDE ([K04]).
+- La **KMC HV408** (½" × 3/32", la caja dice «6 speed») va en 6, 7 y 8 piñones:
+  el taller la pone hace años en todas, sin problemas [Taller]. Medido el
+  2026-12-14: 100 trabajos en un año y 2 volvieron dentro de 90 días por algo de
+  cambios o cadena. Algunas tiendas la anuncian «no sincro», KMC no publica su
+  ficha y en foros hay un solo relato directo, de 2017 y en 8 velocidades: no es
+  index y cambió peor. A lo más cambia algo más tosca; no es motivo para objetarla.
 
 ## Uniones
 
