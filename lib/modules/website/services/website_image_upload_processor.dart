@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:mime/mime.dart';
 
+import '../../../shared/utils/readable_image_bytes.dart';
+
 class WebsitePreparedImage {
   const WebsitePreparedImage({
     required this.bytes,
@@ -63,6 +65,7 @@ class WebsiteImageUploadProcessor {
       _prepareWebsiteImage,
       <String, Object>{
         'bytes': bytes,
+        'readable': await readableImageBytes(bytes),
         'fileName': fileName,
       },
     );
@@ -84,7 +87,7 @@ class WebsiteImageUploadProcessor {
 Map<String, Object> _prepareWebsiteImage(Map<String, Object> request) {
   final bytes = request['bytes']! as Uint8List;
   final fileName = request['fileName']! as String;
-  final decoded = img.decodeImage(bytes);
+  final decoded = img.decodeImage(request['readable']! as Uint8List);
   if (decoded == null) {
     throw const FormatException(
       'No se pudo leer la imagen. Usa JPG, PNG o WebP.',

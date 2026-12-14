@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,12 +6,14 @@ import 'package:image/image.dart' as img;
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 
 import '../../scripts/generate_public_image_thumbnails.dart' as job;
+import '../support/fading_webp.dart';
 
 const _tenant = '5443b130-cc28-45af-a420-cd500b288890';
 
 void main() {
   group('the photos the job copies', () {
-    test('are the card photo as the listing sees it and the gallery as the '
+    test(
+        'are the card photo as the listing sees it and the gallery as the '
         'page does', () {
       final photos = job.publicProductPhotos([
         {
@@ -93,8 +96,10 @@ void main() {
   });
 
   group('making the copies', () {
-    // The job writes a WebP with `cwebp`; here, what Dart can write.
+    // The job writes a WebP with `cwebp` and looks at it with `dwebp`; here,
+    // what Dart can write, and nobody looks.
     Uint8List light(img.Image copy) => img.encodeJpg(copy, quality: 60);
+    Uint8List? unseen(Uint8List bytes) => null;
 
     img.Image noise(int width, int height) {
       final photo = img.Image(width: width, height: height);
@@ -112,6 +117,7 @@ void main() {
         bytes,
         publicImageThumbnailWidths,
         encode: light,
+        lookOf: unseen,
       )!;
       expect((made.width, made.height), (1000, 500));
       expect(made.copies.map((copy) => (copy.width, copy.height)), [
@@ -130,6 +136,7 @@ void main() {
         img.encodeJpg(noise(1000, 200), quality: 100),
         const [200, 600],
         encode: light,
+        lookOf: unseen,
       )!;
       expect(made.copies.map((copy) => copy.width), [200, 600]);
     });
@@ -140,6 +147,7 @@ void main() {
         bytes,
         publicImageThumbnailWidths,
         encode: light,
+        lookOf: unseen,
       )!;
       expect(made.copies.map((copy) => copy.width), isNot(contains(1000)));
     });
@@ -150,9 +158,73 @@ void main() {
         img.encodeGif(moving),
         publicImageThumbnailWidths,
         encode: light,
+        lookOf: unseen,
       )!;
       expect(made.copies, isEmpty);
     });
+
+    test('a copy that does not look like its photo is refused', () {
+      final bytes = img.encodeJpg(noise(1000, 500), quality: 100);
+      Uint8List plain(int gray, int alpha) => Uint8List.fromList([
+            for (var i = 0; i < 32 * 32; i++) ...[gray, gray, gray, alpha],
+          ]);
+      job.PublicThumbnails? make(Uint8List copy) => job.makePublicThumbnails(
+            bytes,
+            const [400],
+            encode: light,
+            lookOf: (seen) => seen.length == bytes.length ? plain(0, 0) : copy,
+          );
+      // Black where the photo is transparent: the broken bicycle.
+      expect(() => make(plain(0, 160)), throwsStateError);
+      // The color under what is transparent shows nowhere.
+      expect(make(plain(255, 0))!.copies, hasLength(1));
+      // A little lighter, as any copy is.
+      expect(make(plain(120, 4))!.copies, hasLength(1));
+    });
+
+    test('a wrong transparency shows on a light ground or on a dark one', () {
+      Uint8List point(int gray, int alpha) =>
+          Uint8List.fromList([gray, gray, gray, alpha]);
+      expect(job.photoDistance(point(20, 255), point(20, 0)), greaterThan(200));
+      expect(
+        job.photoDistance(point(236, 255), point(236, 0)),
+        greaterThan(200),
+      );
+      expect(job.photoDistance(point(90, 70), point(90, 70)), 0);
+    });
+
+    final tools = ['cwebp', 'dwebp'].every((program) {
+      try {
+        return Process.runSync(program, ['-version']).exitCode == 0;
+      } on ProcessException {
+        return false;
+      }
+    });
+
+    test('a WebP is read as the browser does, and the check would tell', () {
+      img.Image? read;
+      final made = job.makePublicThumbnails(
+        fadingWebp,
+        const [40],
+        encode: (copy) {
+          read = copy;
+          return Uint8List(0);
+        },
+        lookOf: unseen,
+      )!;
+      expect((made.width, made.height), (40, 40));
+      expect(worstOfFading(read!), lessThanOrEqualTo(14));
+
+      final look = job.photoLook(fadingWebp)!;
+      Uint8List copyOf(img.Image photo) =>
+          job.photoLook(job.encodeWebp(photo))!;
+      expect(job.photoDistance(look, copyOf(read!)), lessThan(4));
+      expect(
+        job.photoDistance(look, copyOf(img.decodeImage(fadingWebp)!)),
+        greaterThan(10),
+        reason: 'what `image` reads from it must never be published',
+      );
+    }, skip: tools ? false : 'cwebp and dwebp are not here');
 
     test('what is not an image is reported, not copied', () {
       expect(

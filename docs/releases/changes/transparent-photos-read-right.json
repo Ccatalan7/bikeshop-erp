@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "transparent-photos-read-right",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "web",
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "website",
+  "title": "Fotos transparentes: ya no salen rotas",
+  "summary": "Algunas fotos WebP con fondo transparente se leían mal y su versión liviana salía rota, como la bicicleta de Navidad de la portada entre el 11 y el 14 de diciembre. Ahora se leen igual que como se ven en pantalla.",
+  "items": [
+    "Cada versión liviana de la tienda se compara con su foto antes de publicarse; si no se parecen, se muestra la foto original.",
+    "Vale también al subir, recortar o quitar el fondo de una foto desde el ERP."
+  ],
+  "evidence": [
+    {
+      "path": "scripts/generate_public_image_thumbnails.dart",
+      "sha256": "8c0b9c410b67def4cefdde0d109f021cd27af6f64aeee196d5e455cd6a21cc8b"
+    },
+    {
+      "path": "lib/shared/utils/readable_image_bytes.dart",
+      "sha256": "83c5ac3cc13e532611e2fd868a095a976810ab668a3505ff262f6c239cf274fd"
+    },
+    {
+      "path": "lib/modules/website/services/website_image_upload_processor.dart",
+      "sha256": "ef00fb1e52250babac74572a4a019d97cd44fbb9a1255b71ff05b481eaa4a1a6"
+    },
+    {
+      "path": "lib/modules/website/services/website_background_removal_service.dart",
+      "sha256": "2807e4696a2008f0172d52c5cfb1bdc2c3e5115ccc7e134c9282bc21b61c99be"
+    },
+    {
+      "path": "lib/shared/services/image_service.dart",
+      "sha256": "03064d3e89c0161482d17f09b21099f0953410fa745be99af375c89692f12941"
+    },
+    {
+      "path": "lib/shared/services/media_compressor.dart",
+      "sha256": "296ae4659590d985625581a52c31fd03929530c588bf37c7277fc26254ba06ae"
+    },
+    {
+      "path": "lib/modules/storage/widgets/storage_image_crop_dialog.dart",
+      "sha256": "a3fbcbc1d957572d9de846fed346dca4d7a79c837639f94bd07b6f1dfa1885ef"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_image_attachment.dart",
+      "sha256": "cb305a36226e0c2f88ca7d76bf0d8fda67fa9c679be1a52f04cd58085a819472"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "879c1dc62fed6700f09b7fe7a9a06393dd1f33ce22ba5f278959a7f0b8517d36"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "260382517df74e7117b28e7d878ef74bfe3cd33fa1667e9364a646fb86cb273f"
+    },
+    {
+      "path": ".github/workflows/firebase-hosting-store.yml",
+      "sha256": "c9bc050d8c521164fa2df30228ea0e8f8e4511d8025de97867e1dbcf22836b65"
+    }
+  ]
+}

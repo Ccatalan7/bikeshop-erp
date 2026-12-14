@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
+import '../utils/readable_image_bytes.dart';
+
 /// Un video ya comprimido, dentro de las carpetas de la app.
 class CompressedVideo {
   const CompressedVideo({required this.path, required this.sizeBytes});
@@ -115,8 +117,8 @@ class MediaCompressor {
   static Future<Uint8List?> compressImage(
     Uint8List bytes, {
     required int maxBytes,
-  }) =>
-      compute(_compressImage, (bytes, maxBytes));
+  }) async =>
+      compute(_compressImage, (await readableImageBytes(bytes), maxBytes));
 }
 
 /// Nombre del archivo ya comprimido: misma base, extensión nueva.

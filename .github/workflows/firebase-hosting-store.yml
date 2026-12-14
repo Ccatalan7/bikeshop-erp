@@ -378,7 +378,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # What writes the copies as WebP: the `image` package only reads it.
+      # `cwebp` writes the copies and `dwebp` reads a WebP: the `image` package
+      # cannot write one, and reads the transparency of some wrong (2026-12-14).
       - name: Install cwebp
         run: |
           sudo apt-get update

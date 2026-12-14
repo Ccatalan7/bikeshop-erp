@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../shared/utils/readable_image_bytes.dart';
+
 /// Un pantallazo adjunto a un mensaje del asistente (lienzo aprobado por el
 /// dueño el 2026-12-12; base 20261213010000).
 ///
@@ -52,7 +54,7 @@ class AIAssistantImageAttachment {
   /// no es una imagen o no queda bajo el tope.
   static Future<AIAssistantImageAttachment?> fromRaw(Uint8List raw) async {
     if (raw.isEmpty || raw.length > 40 * 1024 * 1024) return null;
-    final reduced = await compute(_reduce, raw);
+    final reduced = await compute(_reduce, await readableImageBytes(raw));
     if (reduced == null) return null;
     return AIAssistantImageAttachment._(
       bytes: reduced.bytes,

@@ -492,6 +492,18 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   Una copia que pesa más del 85 % de la foto no se guarda. Antes eran JPEG de
   400 y 800, sólo para las tarjetas de producto; el JPEG además aplastaba la
   transparencia.
+- **Una copia se compara con su foto antes de publicarse (2026-12-14).** Del 11
+  al 14 de diciembre la portada mostró la bicicleta de Navidad rota, en el
+  computador y en el teléfono: la foto estaba sana y la copia no, porque el
+  paquete `image` lee mal la transparencia de algunos WebP sin avisar. Ahora un
+  WebP lo lee `dwebp`, y las dos se miran a 32 × 32 sobre un fondo claro y uno
+  oscuro; si no se parecen, la copia no se guarda y la página usa la foto. Medido
+  en 1.920 copias: las sanas difieren hasta 3,1 y las seis rotas, 27 a 30; el
+  corte es 10 `[Prod 2026-12-14]`.
+- **Para ver qué copia usa una ventana** se lee `currentSrc` en esa ventana: el
+  `srcset` cambia de archivo con el ancho, y en otra puede verse bien. La tienda
+  guarda la lista de copias diez minutos, y la página ya dibujada se rehace con el
+  próximo cambio de la base: sacar una copia se nota con dos cambios `[Repo]`.
 - **Aparecen antes de llegar a ellas.** Con la página ya cargada y quieta, el
   navegador trae de a cuatro las más cercanas a lo que se ve
   (`photos_script.dart`); una que llega tarde entra con un fundido, no de

@@ -21,12 +21,14 @@
 // A photo is made again when its signature (ETag, or length and date)
 // changes; its new copies get new names, so they can be cached for a year.
 // A photo that cannot be read or decoded is reported and skipped: its card
-// keeps the large photo. The run fails when the record or the storage cannot
-// be written, or when more than a third of the photos it tried failed.
+// keeps the large photo. So is one whose copy does not look like it
+// ([photoDistance]). The run fails when the record or the storage cannot be
+// written, or when more than a third of the photos it tried failed.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -73,8 +75,13 @@ String publicThumbnailPath({
 }
 
 /// What says a photo's copies are current: the photo's own [signature] and
-/// how they are made. A change here makes them all again.
-String publicThumbnailSignature(String signature) => '$signature|webp-1';
+/// how they are made. A change here makes them all again, with new names.
+///
+/// Those of a [webp] changed on 2026-12-14, when it stopped being read by
+/// `image` ([_read]): the home had shown a bicycle broken for three days
+/// although its photo was fine.
+String publicThumbnailSignature(String signature, {required bool webp}) =>
+    '$signature|${webp ? 'webp-2' : 'webp-1'}';
 
 /// A copy is kept only this much lighter than the photo: an illustration
 /// already saved as a light WebP weighs less than its own smaller copy.
@@ -90,21 +97,21 @@ typedef PublicThumbnails = ({
 /// rotation applied; one as wide as the photo too, the same lighter: the
 /// browser keeps a copy for a year and the photo for an hour. `null` when it
 /// is not a photo; one that moves has no copies.
+///
+/// Throws when a copy does not look like the photo ([lookOf] both): nobody
+/// sees a copy before the visitors do, so none is kept on trust.
 PublicThumbnails? makePublicThumbnails(
   Uint8List bytes,
   List<int> widths, {
   Uint8List Function(img.Image copy) encode = encodeWebp,
+  Uint8List? Function(Uint8List bytes) lookOf = photoLook,
 }) {
-  img.Image? decoded;
-  try {
-    decoded = img.decodeImage(bytes);
-  } on Object {
-    // A cut or corrupt file throws inside the decoder instead of saying null.
-    decoded = null;
-  }
+  final decoded = _read(bytes);
   if (decoded == null) return null;
   final photo = img.bakeOrientation(decoded);
   final moves = decoded.numFrames > 1;
+  final turned = decoded.exif.imageIfd.hasOrientation &&
+      decoded.exif.imageIfd.orientation != 1;
   final copies = [
     for (final width in {
       for (final width in widths)
@@ -127,41 +134,128 @@ PublicThumbnails? makePublicThumbnails(
           );
         })(),
   ];
-  return (
-    width: photo.width,
-    height: photo.height,
-    copies: [
-      for (final copy in copies)
-        if (copy.bytes.length < bytes.length * _lighter) copy,
-    ],
+  final kept = [
+    for (final copy in copies)
+      if (copy.bytes.length < bytes.length * _lighter) copy,
+  ];
+  // A turned photo is compared with nothing: `cwebp` does not turn it.
+  final look = kept.isEmpty || turned ? null : lookOf(bytes);
+  if (look != null) {
+    for (final copy in kept) {
+      final its = lookOf(copy.bytes);
+      final distance = its == null ? null : photoDistance(look, its);
+      if (distance == null || distance > _alike) {
+        throw StateError(
+          'la copia de ${copy.width} px no se parece a la foto '
+          '(${distance?.toStringAsFixed(1) ?? 'no se pudo leer'})',
+        );
+      }
+    }
+  }
+  return (width: photo.width, height: photo.height, copies: kept);
+}
+
+/// The photo, or `null` when it is not one.
+///
+/// A WebP is read by `dwebp`. `image` gets the transparency of some wrong
+/// and says nothing: 4.5.4 that of 3 of the site's 63 photos, and 4.13.1
+/// still that of one with few levels (2026-12-14).
+img.Image? _read(Uint8List bytes) {
+  try {
+    if (bytes.length < 12 || String.fromCharCodes(bytes, 8, 12) != 'WEBP') {
+      return img.decodeImage(bytes);
+    }
+    final png = _through('dwebp', bytes, (from, to) => [from, '-o', to]);
+    if (png != null) return img.decodePng(png);
+    // `dwebp` does not read one that moves, and one that moves has no copies.
+    final moving = img.decodeImage(bytes);
+    return moving != null && moving.numFrames > 1 ? moving : null;
+  } on ProcessException {
+    rethrow;
+  } on Object {
+    // A cut or corrupt file throws inside the decoder instead of saying null.
+    return null;
+  }
+}
+
+/// What [program] makes of [bytes], or `null` when it refuses them.
+Uint8List? _through(
+  String program,
+  Uint8List bytes,
+  List<String> Function(String from, String to) arguments,
+) {
+  final folder = Directory.systemTemp.createTempSync('miniatura-');
+  try {
+    final from = File('${folder.path}/entra')..writeAsBytesSync(bytes);
+    final to = '${folder.path}/sale';
+    final run = Process.runSync(program, [
+      '-quiet',
+      ...arguments(from.path, to),
+    ]);
+    return run.exitCode == 0 ? File(to).readAsBytesSync() : null;
+  } finally {
+    folder.deleteSync(recursive: true);
+  }
+}
+
+/// How far a copy may be from its photo ([photoDistance]). Measured on every
+/// copy of the store on 2026-12-14: the good ones are under 4, the broken
+/// ones were at 27 to 30.
+const _alike = 10.0;
+
+const _lookSide = 32;
+
+/// How far apart two looks are ([photoLook]): the mean difference of each
+/// color (0–255), over a light ground and over a dark one, the larger. A
+/// wrong transparency shows on one of the two.
+double photoDistance(Uint8List one, Uint8List other) {
+  double over(int ground) {
+    var sum = 0;
+    for (var i = 0; i < one.length; i += 4) {
+      for (var color = 0; color < 3; color++) {
+        int drawn(Uint8List look) =>
+            (look[i + color] * look[i + 3] + ground * (255 - look[i + 3])) ~/
+            255;
+        sum += (drawn(one) - drawn(other)).abs();
+      }
+    }
+    return sum / (one.length / 4 * 3);
+  }
+
+  return math.max(over(236), over(20));
+}
+
+/// A photo drawn at 32 × 32 (RGBA), as libwebp, libjpeg and libpng read it,
+/// which is how the browser does: never through `image`, whose mistake would
+/// be in both and pass. `null` for a format `cwebp` does not read.
+Uint8List? photoLook(Uint8List bytes) {
+  const side = '$_lookSide';
+  final small = _through(
+    'cwebp',
+    bytes,
+    (from, to) =>
+        ['-lossless', '-exact', '-resize', side, side, from, '-o', to],
   );
+  final pam = small == null
+      ? null
+      : _through('dwebp', small, (from, to) => [from, '-pam', '-o', to]);
+  // A header, then the pixels.
+  return pam == null
+      ? null
+      : Uint8List.sublistView(pam, pam.length - _lookSide * _lookSide * 4);
 }
 
 /// A copy as a WebP, at a quality that looks like the photo: it weighs about
 /// half of the JPEGs made until 2026-12-10 and keeps what is transparent.
 /// The `image` package only reads the format; `cwebp` writes it.
 Uint8List encodeWebp(img.Image copy) {
-  final folder = Directory.systemTemp.createTempSync('miniatura-');
-  try {
-    final from = File('${folder.path}/copia.png')
-      ..writeAsBytesSync(img.encodePng(copy, level: 1));
-    final to = '${folder.path}/copia.webp';
-    final run = Process.runSync('cwebp', [
-      '-quiet',
-      '-q',
-      '80',
-      '-m',
-      '6',
-      '-sharp_yuv',
-      from.path,
-      '-o',
-      to,
-    ]);
-    if (run.exitCode != 0) throw StateError('cwebp: ${run.stderr}');
-    return File(to).readAsBytesSync();
-  } finally {
-    folder.deleteSync(recursive: true);
-  }
+  final webp = _through(
+    'cwebp',
+    img.encodePng(copy, level: 1),
+    (from, to) => ['-q', '80', '-m', '6', '-sharp_yuv', from, '-o', to],
+  );
+  if (webp == null) throw StateError('cwebp no pudo escribir la copia');
+  return webp;
 }
 
 /// Decoding and resizing run on another core; the closure must carry only
@@ -185,8 +279,11 @@ Future<void> main(List<String> args) async {
   }
   try {
     Process.runSync('cwebp', const ['-version']);
+    Process.runSync('dwebp', const ['-version']);
   } on ProcessException {
-    stderr.writeln('Falta cwebp (apt-get install webp, o brew install webp).');
+    stderr.writeln(
+      'Faltan cwebp y dwebp (apt-get install webp, o brew install webp).',
+    );
     exitCode = 2;
     return;
   }
@@ -243,10 +340,10 @@ Future<void> main(List<String> args) async {
         if (limit != null && attempted >= limit) return;
         final url = photos[next++];
         try {
-          final signature = switch (await api.signature(url)) {
-            final value? => publicThumbnailSignature(value),
-            null => null,
-          };
+          final (:value, :webp) = await api.signature(url);
+          final signature = value == null
+              ? null
+              : publicThumbnailSignature(value, webp: webp);
           if (signature != null && known[url] == signature) {
             current++;
             continue;
@@ -254,7 +351,10 @@ Future<void> main(List<String> args) async {
           attempted++;
           final bytes = await api.download(url);
           final finalSignature = signature ??
-              publicThumbnailSignature('sha256:${sha256.convert(bytes)}');
+              publicThumbnailSignature(
+                'sha256:${sha256.convert(bytes)}',
+                webp: webp,
+              );
           if (known[url] == finalSignature) {
             current++;
             continue;
@@ -401,9 +501,9 @@ class _Supabase {
     return text.isEmpty ? null : jsonDecode(text);
   }
 
-  /// The photo's ETag, or its length and date; `null` when the host gives
-  /// neither (the bytes' hash is used then).
-  Future<String?> signature(String photo) async {
+  /// The photo's ETag, or its length and date, `null` when the host gives
+  /// neither (the bytes' hash is used then); and whether it is a WebP.
+  Future<({String? value, bool webp})> signature(String photo) async {
     final request = await _client
         .openUrl('HEAD', Uri.parse(photo))
         .timeout(const Duration(seconds: 30));
@@ -412,11 +512,15 @@ class _Supabase {
     if (response.statusCode != 200) {
       throw HttpException('HEAD ${response.statusCode}');
     }
+    final webp = response.headers.contentType?.mimeType == 'image/webp';
     final etag = response.headers.value('etag');
-    if (etag != null && etag.isNotEmpty) return etag;
+    if (etag != null && etag.isNotEmpty) return (value: etag, webp: webp);
     final length = response.headers.value('content-length');
     final modified = response.headers.value('last-modified');
-    return length != null && modified != null ? '$length|$modified' : null;
+    return (
+      value: length != null && modified != null ? '$length|$modified' : null,
+      webp: webp,
+    );
   }
 
   Future<Uint8List> download(String photo) async {

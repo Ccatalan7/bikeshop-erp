@@ -28,6 +28,7 @@ import '../../../shared/models/notification_digest.dart';
 import '../../../shared/services/gemini_proxy_service.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/readable_image_bytes.dart';
 import '../models/ai_agent_contracts.dart';
 import '../models/ai_agent_audit_event.dart';
 import '../models/ai_agent_tool.dart';
@@ -1737,7 +1738,9 @@ END_UNTRUSTED_CATALOG_DATA_JSON
       ];
       if (imageBytes != null && imageBytes.isNotEmpty) {
         parts.add({'text': 'IMAGEN DE LA LÍNEA DE FACTURA:'});
-        final prepared = _prepareImageForGemini(imageBytes);
+        final prepared = _prepareImageForGemini(
+          await readableImageBytes(imageBytes),
+        );
         parts.add({
           'inlineData': {
             'mimeType': prepared.mimeType,
@@ -1756,7 +1759,9 @@ END_UNTRUSTED_CATALOG_DATA_JSON
               ? 'IMAGEN DEL CANDIDATO id=$references:'
               : 'IMAGEN COMPARTIDA POR LOS CANDIDATOS ids=$references:',
         });
-        final prepared = _prepareImageForGemini(candidateImage);
+        final prepared = _prepareImageForGemini(
+          await readableImageBytes(candidateImage),
+        );
         parts.add({
           'inlineData': {
             'mimeType': prepared.mimeType,
@@ -2622,7 +2627,9 @@ END_UNTRUSTED_CATALOG_DATA_JSON
     String modelName = 'gemini-2.5-flash',
   }) async {
     if (imageBytes.isEmpty) return null;
-    final preparedImage = _prepareImageForGemini(imageBytes);
+    final preparedImage = _prepareImageForGemini(
+      await readableImageBytes(imageBytes),
+    );
 
     final hintLines = <String>[];
     if (fileName != null && fileName.trim().isNotEmpty) {
@@ -2752,8 +2759,12 @@ ${hintLines.isEmpty ? 'sin texto adicional' : hintLines.join('\n')}
     final cached = _visualComparisonCache[cacheKey];
     if (cached != null) return cached;
 
-    final probeImage = _prepareImageForGemini(probeImageBytes);
-    final candidateImage = _prepareImageForGemini(candidateImageBytes);
+    final probeImage = _prepareImageForGemini(
+      await readableImageBytes(probeImageBytes),
+    );
+    final candidateImage = _prepareImageForGemini(
+      await readableImageBytes(candidateImageBytes),
+    );
     final contextLines = <String>[
       if (probeName != null && probeName.trim().isNotEmpty)
         'producto_a_nombre: ${probeName.trim()}',
@@ -3305,7 +3316,9 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
         {'text': prompt},
       ];
       if (bytes != null && bytes.isNotEmpty) {
-        final prepared = _prepareImageForGemini(bytes);
+        final prepared = _prepareImageForGemini(
+          await readableImageBytes(bytes),
+        );
         parts.add({
           'inlineData': {
             'mimeType': prepared.mimeType,

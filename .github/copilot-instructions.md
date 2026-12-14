@@ -1029,6 +1029,19 @@ tienda que sólo se ve con la cuenta del taller se prueba con
   decía otra versión del lector. Cómo mirar lo que ve, sin publicar: §11.5 del
   documento de proveedores.
 
+### Una imagen que nadie mira se compara con su original (2026-12-14)
+
+La portada mostró tres días una bicicleta rota porque `package:image` lee mal la
+transparencia de algunos WebP y no avisa (4.5.4 y 4.13.1). En la app, una foto
+subida pasa por `readableImageBytes` antes de `img.decodeImage`; en un script, un
+WebP lo lee `dwebp`. Y lo que una máquina escribe y se publica sin que nadie lo
+vea se compara con su original, leído por otro programa, antes de guardarse.
+
+- **Antes de culpar al navegador, mirar qué archivo pidió esa ventana.** Le dije
+  al dueño «es la última versión de Chrome» porque en otra ventana se veía bien.
+  El `srcset` sirve otra copia según el ancho: se lee `currentSrc` en la ventana
+  que falla, a su mismo tamaño.
+
 # Agent Autonomy And End-To-End Ownership (CRITICAL)
 
 Agents own the complete technical outcome of an implementation. A finished task

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../shared/utils/readable_image_bytes.dart';
 import '../models/app_stored_file.dart';
 import '../services/app_file_storage_service.dart';
 
@@ -34,10 +35,12 @@ class StorageImageCropDialog extends StatefulWidget {
     BuildContext context, {
     required AppStoredFile file,
     required Uint8List bytes,
-  }) {
+  }) async {
+    final readable = await readableImageBytes(bytes);
+    if (!context.mounted) return null;
     return showDialog<AppStoredFile>(
       context: context,
-      builder: (_) => StorageImageCropDialog(file: file, bytes: bytes),
+      builder: (_) => StorageImageCropDialog(file: file, bytes: readable),
     );
   }
 

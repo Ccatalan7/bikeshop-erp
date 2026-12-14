@@ -6,6 +6,7 @@ import 'package:mime/mime.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'error_reporting_service.dart';
 import '../constants/storage_constants.dart';
+import '../utils/readable_image_bytes.dart';
 
 // Conditional import: use web implementation on web, mobile on other platforms
 import 'package:file_picker/file_picker.dart';
@@ -269,7 +270,7 @@ class ImageService {
       Uint8List bytes, String fileName) async {
     try {
       // Decode the image
-      final originalImage = img.decodeImage(bytes);
+      final originalImage = img.decodeImage(await readableImageBytes(bytes));
       if (originalImage == null) {
         debugPrint('⚠️ Could not decode image for optimization');
         return null;

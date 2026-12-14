@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-14 — corrección — [rendimiento](paginas/rendimiento.md#imágenes): la portada mostró tres días una copia rota de una
+  foto sana; cada copia se compara con su foto antes de publicarse, y cómo saber qué copia usa una ventana.
 - 2026-12-14 — ingesta — [catálogo](paginas/catalogo-y-fichas.md): tres mazas nuevas (SRAM 716 y 746 Boost, que se compran
   con su plazo, y e*thirteen Race, que se cotiza); el costo de lo que se vende a pedido sigue al del proveedor en cada
   lectura (`20261214100000`), porque dos productos se vendían bajo el costo; y una categoría muestra primero lo suyo y

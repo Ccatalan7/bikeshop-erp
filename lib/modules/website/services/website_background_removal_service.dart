@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/readable_image_bytes.dart';
 import 'website_background_removal_processor.dart';
 import 'website_media_service.dart';
 import 'website_service.dart';
@@ -48,11 +49,11 @@ class WebsiteBackgroundRemovalService {
   Future<WebsiteBackgroundRemovalResult> removeUniformBackground(
     Uint8List bytes, {
     int tolerance = 34,
-  }) {
+  }) async {
     return compute(
       _processUniformBackground,
       <String, Object>{
-        'bytes': bytes,
+        'bytes': await readableImageBytes(bytes),
         'tolerance': tolerance,
       },
     );

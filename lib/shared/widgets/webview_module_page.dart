@@ -53,6 +53,7 @@ import '../services/window_zoom_service.dart';
 import '../services/workspace_manager.dart';
 import '../utils/browser_omnibox.dart';
 import '../utils/browser_user_agent.dart';
+import '../utils/readable_image_bytes.dart';
 import '../utils/responsive_viewport.dart';
 import 'browser_popup_window.dart';
 import '../services/browser_automatic_login_policy.dart';
@@ -2737,7 +2738,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         // invoice converts in ~3 s (measured on Android, 2026-09-04).
         final thumbnail = await compute(
           shrinkInvoiceThumbnail,
-          response.bodyBytes,
+          await readableImageBytes(response.bodyBytes),
         );
         if (thumbnail != null) {
           final dataUri = 'data:image/jpeg;base64,${base64Encode(thumbnail)}';
