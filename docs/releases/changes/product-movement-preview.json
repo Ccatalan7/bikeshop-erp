@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "product-movement-preview",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Inventario: cada movimiento abre su factura",
+  "summary": "En la ficha de un producto, cada fila de «Costo» y de «Movimientos» abre su compra, su venta o su conteo en un bloque al lado, sin salir de ahí.",
+  "items": [
+    "El bloque muestra la factura con sus productos, el costo, el margen de la venta y los pagos. «Abrir compra» o «Abrir venta» lleva a la página.",
+    "En el teléfono, «Movimientos y costo» está en el menú ⋮ de cada producto.",
+    "El costo promedio ahora resta el descuento de las facturas de compra: bajó en 138 productos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/models/product_cost_card.dart",
+      "sha256": "bad078db7add0ef076b94109bbfbf619b11ecfc54efcae888cfd2d2235895406"
+    },
+    {
+      "path": "lib/modules/inventory/models/stock_movement.dart",
+      "sha256": "dac14b44c0e3979c2c9e13e3cd72b6f761ba0f34e55e09f9ec44963cb01007e1"
+    },
+    {
+      "path": "lib/modules/inventory/models/stock_movement_detail.dart",
+      "sha256": "6b4722675db3755825c5171fcaca43c334efb3f01033ba25c94446ed4d8a627c"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "9a7123ef16d88eaf61e18a6be35ff8d6b8cf02b5eecccc22d50856a70135c3d9"
+    },
+    {
+      "path": "lib/modules/inventory/services/stock_movement_detail_service.dart",
+      "sha256": "69ef9773625552b1ac5b615cdab37f1566bbeddc06b7df60c547b1c1642c5270"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_cost_tab.dart",
+      "sha256": "faf67fa9fb8914480fda6200028e46a1daf50ce36edcd4a457a75c872bdb4ba5"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_pane.dart",
+      "sha256": "18c46f6d4ac73ff4db18848e1afe97093f136920d3af7c548ce833242f4b3fbd"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_sheet.dart",
+      "sha256": "77da6e90dc5e596fdec67b3257c3e76a98565b87c1b5a00441e1ff0d638bfdf0"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_list_compact_surface.dart",
+      "sha256": "981fa1d3ac6fbd18ee3708e5d13e161ee3b19874c767b3ea8a265c174b7b93b3"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_movements_tab.dart",
+      "sha256": "83d23e433aaae912c167974bfd0da4a60fb5c44fab1395621499c1651222226d"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/stock_movement_peek.dart",
+      "sha256": "661e38f51dcaa78b1c1c752e9f71728c2cfe3a3115f5087121354e6a3ba4e700"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/stock_movement_preview.dart",
+      "sha256": "4202e847d586f43e53bed9355e590e6e4eabdc93bbe9115c2f72f763b1f226e2"
+    },
+    {
+      "path": "lib/shared/widgets/record_peek.dart",
+      "sha256": "de4874f7dba1cace5a6992c71f4a8ed76c0a11a0c764702398cc6cd9212ee1f9"
+    },
+    {
+      "path": "lib/shared/widgets/record_peek_beside.dart",
+      "sha256": "264faf89fab7d53f2bbc4d57a2353b48369f6499daa4da78d92a6e8d9ba1af7b"
+    },
+    {
+      "path": "lib/shared/widgets/vb_status_badge.dart",
+      "sha256": "d1ab18bdb5b43ab60f83297e97c9280d3b7c8a1c038b67b89d71ef1c76b44af0"
+    }
+  ]
+}

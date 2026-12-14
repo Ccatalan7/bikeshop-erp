@@ -11,6 +11,7 @@ import 'package:vinabike_erp/modules/inventory/services/stock_movements_service.
 import 'package:vinabike_erp/modules/inventory/widgets/product_movements_tab.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 void main() {
   testWidgets('a failed load offers retry and a successful retry paints rows',
@@ -127,7 +128,10 @@ Widget _host({
   return ChangeNotifierProvider<StockMovementsService>.value(
     value: service,
     child: MaterialApp(
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.resolve(
+        preset: AppearancePresets.all.first,
+        brightness: Brightness.light,
+      ),
       home: Scaffold(
         body: SizedBox(
           width: 1000,

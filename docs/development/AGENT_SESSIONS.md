@@ -32,6 +32,11 @@ Nada de eso rige:
      - cada asiento cuadra (debe = haber);
      - los saldos de las cuentas tocadas cambian sólo lo esperado;
      - no quedan documentos sin su asiento ni asientos sin su documento.
+     - la comparación es **documento por documento** y pasa por el camino de
+       la app (recibir, vender, corregir una factura), no sólo por totales.
+       Dos totales que salen del mismo cálculo cuadran aunque el cálculo esté
+       mal: el 2026-12-12 la bodega y la cuenta 1105 dieron la misma cifra,
+       las dos infladas en $53.438, y se descubrió dos días después.
   3. Aplicarlo por `scripts/db/deploy_migration.sh`, con un `--verify` que
      falle antes y pase después, y releer el resultado.
      El ensayo corre con `ON_ERROR_STOP`: si el mismo archivo lleva el

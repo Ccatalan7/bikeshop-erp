@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "accounting-integrity-inventory-gap",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/accounting_integrity.sql",
+      "sha256": "1954cbfac58b2630a500ff6d96b42cbb9a9ad444a26e89f68edcbb7511be6c36"
+    }
+  ]
+}

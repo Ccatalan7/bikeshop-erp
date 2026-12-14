@@ -1483,7 +1483,9 @@ inventario hizo tres cosas:
   conteo.
 
 Read-back: 1105 = bodega a costo promedio = $5.293.836, y `just db-accounting`
-con los mismos tres descuadres de antes. La trampa del ensayo: un grupo de
+con los mismos tres descuadres de antes. **Corrección del 2026-12-14:** las dos
+cifras cuadraban y las dos estaban infladas en $53.438; la tarjeta no restaba
+el descuento de las facturas de compra (ver «Cerrado», costo promedio). La trampa del ensayo: un grupo de
 fichas unidas se arma con la ficha que quedó aunque no tenga movimientos
 propios. Su stock llegó por el traspaso de la unión, que la tarjeta no cuenta,
 y sin ella el ensayo «cuadraba» una ficha que estaba bien (S59425).
@@ -1543,16 +1545,6 @@ terminar, y la lista abierta se relee
 (`product_list_copy_after_catalog_command_test.dart`). Queda la raíz, la
 misma de R-03: que la lista busque y pagine en el servidor y se entere de un
 cambio por el aviso de la base, no por reloj ni por quién escribió.
-
-**R-79 · Las piezas de un juego comprado entran a su costo promedio, no al
-precio de la compra (2026-12-12).** La tarjeta de costo busca la línea de la
-factura con el mismo producto que el movimiento; cuando la línea es del juego
-y el stock entra a sus piezas, no la encuentra y usa el promedio (o el costo
-de apertura). Medido: 2 líneas de juego (junio de 2026) y sus 2 entradas de
-piezas quedaron `average`. Arreglo: si no hay línea de la pieza, leer la del
-juego y repartirla con `private.product_set_cost_split_v1`, la misma regla de
-«Convertir en juego». Cambia la valorización de esas entradas: se ensaya
-contra producción.
 
 **R-80 · Anular una recepción de compra exige el stock en la ficha original
 (2026-12-12).** `void_purchase_goods_receipt` frena con «Insufficient current
@@ -1827,8 +1819,37 @@ el receptor de Meta y el de Resend, leído por la pantalla, la lista
 WhatsApp. El 2026-12-14 sólo se corrigió la cuenta de la pantalla
 (`20261214060000`). Liviano; la parte visible va con lienzo.
 
+**R-88 · Treinta y dos fichas con stock negativo, tres de ellas archivadas
+(2026-12-14).** Una venta puede salir sin que su compra esté ingresada, y la
+ficha queda bajo cero. Medido: 29 fichas activas (−37 unidades, −$170.648 a
+costo) y 3 archivadas (−7 unidades, −$49.400) que ya nadie puede contar porque
+la lista no las muestra. Por eso «Costo inventario» de Productos dice
+$5.286.003 y la cuenta 1105, que sí las suma, $5.236.603. Arreglo: archivar
+una ficha lleva su stock a cero con un conteo (y su asiento), las tres se
+regularizan así, y las activas quedan en una lista para contar. Liviano; toca
+contabilidad: se ensaya contra producción.
+
 ### Cerrado
 
+- 2026-12-14 · El costo promedio salió mal calculado el 12 de diciembre, y la
+  cuenta cuadraba igual. La tarjeta leía el precio de la línea de la compra sin
+  el descuento del documento (29 compras, $158.000 de descuento; costos entre 1
+  y 17 % más altos en 138 productos), el asiento de cada venta usaba el costo
+  guardado en la línea y no lo que sale de la bodega (FV-01315 descontó $1.100
+  de un consumible que nunca estuvo en ella), y una recepción rehacía la
+  tarjeta antes de quedar unida a su factura. Nada lo mostró porque la
+  regularización del mismo día llevó la cuenta al total de la tarjeta: se
+  compararon dos totales que salían del mismo error. → Un solo dueño del costo
+  de compra (`private.purchase_movement_unit_cost_v1`, con el descuento y con
+  el reparto de los juegos, que cierra también R-79), la tarjeta se rehace con
+  la recepción y con la factura corregida, la venta toma su costo de la
+  tarjeta, y cada noche a las 04:37 `settle_inventory_cost_all_v1` compara
+  bodega y cuenta **documento por documento** y contabiliza sólo la diferencia
+  de costo (`20261214130000`). AC-04063 devolvió los $53.438 a Diferencias de
+  inventario. Lo destapó ensayar por el camino de la app (recibir, vender,
+  corregir una factura) en vez de comparar saldos. Prueba
+  `cost_card_follows_documents.sql` (30/30) y `accounting_integrity.sql`
+  avisa si 1105 se separa de la bodega.
 - 2026-12-14 · El costo de lo que se vende a pedido quedaba en el del día en
   que se publicó. El archivo del proveedor llega cada 30 minutos con el precio
   de hoy, pero nadie lo llevaba a la ficha: de 169 productos a pedido, 97

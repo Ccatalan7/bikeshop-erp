@@ -58,6 +58,7 @@ class ProductDetailPane extends StatefulWidget {
     this.onOpenSupplierProduct,
     this.movementsBuilder,
     this.costBuilder,
+    this.initialTab = ProductDetailPaneTab.details,
   });
 
   static const Key paneKey = Key('product-detail-pane');
@@ -117,12 +118,15 @@ class ProductDetailPane extends StatefulWidget {
   /// existencias); `null` la oculta (servicios y consumibles).
   final WidgetBuilder? costBuilder;
 
+  /// Con qué pestaña se abre. Si no existe para este producto, «Detalles».
+  final ProductDetailPaneTab initialTab;
+
   @override
   State<ProductDetailPane> createState() => _ProductDetailPaneState();
 }
 
 class _ProductDetailPaneState extends State<ProductDetailPane> {
-  ProductDetailPaneTab _tab = ProductDetailPaneTab.details;
+  late ProductDetailPaneTab _tab = widget.initialTab;
   int _imageIndex = 0;
   bool _showFullDescription = false;
   bool _showAllSpecs = false;

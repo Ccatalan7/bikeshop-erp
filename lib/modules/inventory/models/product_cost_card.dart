@@ -215,31 +215,42 @@ class ProductCostRow {
   /// Cantidad con signo: + entra, − sale.
   double get signedQuantity => isIn ? quantity : -quantity;
 
-  /// Nombre del movimiento como lo lee el taller.
-  String get label {
-    final number = (documentNumber ?? '').trim();
-    String withNumber(String base) => number.isEmpty ? base : '$base $number';
+  /// El número con que se nombra el documento: el de la factura, o el del
+  /// conteo. `null` si el movimiento no tiene uno.
+  String? get number {
+    final document = (documentNumber ?? '').trim();
+    if (document.isNotEmpty) return document;
+    final ref = (reference ?? '').trim();
+    final isCount = movementType == 'count_gain' || movementType == 'count_loss';
+    return isCount && ref.startsWith('AJ-') ? ref : null;
+  }
+
+  /// Qué fue el movimiento, como lo dice el taller.
+  String get kindLabel {
     switch (movementType) {
       case 'initial':
         return 'Saldo inicial';
       case 'sale':
       case 'sales_invoice':
+      case 'sales_invoice_component':
       case 'sales_invoice_legacy_repair':
-        return withNumber('Venta');
+        return 'Venta';
       case 'sales_invoice_reversal':
-        return withNumber('Venta anulada');
+        return 'Venta anulada';
       case 'purchase_invoice':
       case 'purchase_invoice_set_component_repair':
       case 'purchase_receipt':
-        return withNumber('Compra');
+      case 'purchase_receipt_component':
+        return 'Compra';
       case 'purchase_invoice_reversal':
-        return withNumber('Compra anulada');
+        return 'Compra anulada';
       case 'purchase_receipt_reversal':
-        return withNumber('Recepción anulada');
+        return 'Recepción anulada';
       case 'count_gain':
       case 'count_loss':
-        final ref = (reference ?? '').trim();
-        return ref.startsWith('AJ-') ? 'Conteo $ref' : 'Conteo';
+        return 'Conteo';
+      case 'ledger_reconciliation':
+        return 'Cuadre con bodega';
       case 'manual':
         return 'Ajuste manual';
       case 'correction':
@@ -255,6 +266,9 @@ class ProductCostRow {
         return 'Movimiento';
     }
   }
+
+  /// El movimiento con su número: «Compra 578377», «Conteo AJ-00034».
+  String get label => [kindLabel, if (number != null) number!].join(' ');
 
   factory ProductCostRow.fromJson(Map<String, dynamic> json) {
     return ProductCostRow(

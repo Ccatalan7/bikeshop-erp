@@ -38,6 +38,7 @@ import '../utils/product_set_inventory_projection.dart';
 import '../widgets/bulk_product_create_dialog.dart';
 import '../widgets/bulk_product_edit_dialog.dart';
 import '../widgets/product_detail_pane.dart';
+import '../widgets/product_detail_sheet.dart';
 import '../widgets/product_list_compact_surface.dart';
 import '../widgets/product_cost_tab.dart';
 import 'product_duplicates_page.dart';
@@ -3662,6 +3663,7 @@ class _ProductListPageState extends State<ProductListPage> {
       costLabel: ChileanUtils.formatCurrency(product.cost),
       isSet: product.isSet,
       isActive: product.isActive,
+      hasMovements: product.tracksInventory && (product.id ?? '').isNotEmpty,
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: ImageService.buildProductImage(
@@ -4536,6 +4538,16 @@ class _ProductListPageState extends State<ProductListPage> {
   Future<void> _handleProductAction(String action, Product product) async {
     if (action == 'edit') {
       _openEditor(product);
+    } else if (action == 'movements') {
+      await showProductDetailSheet(
+        context: context,
+        productId: product.id ?? '',
+        // Un juego no lleva tarjeta propia: su costo es el de sus piezas.
+        initialTab: product.isSet
+            ? ProductDetailPaneTab.movements
+            : ProductDetailPaneTab.cost,
+        onEdit: () => _openEditor(product),
+      );
     } else if (action == 'delete') {
       _confirmDelete(product);
     }

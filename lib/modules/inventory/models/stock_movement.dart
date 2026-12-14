@@ -41,6 +41,9 @@ class StockMovement {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
   );
   static final RegExp _hashReferencePattern = RegExp(r'#([A-Za-z0-9-]+)');
+  static final RegExp _internalReferencePattern = RegExp(
+    r'^[a-z_]+:[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}',
+  );
   static final RegExp _purchaseReceiptNumberPattern = RegExp(
     r'(?:^|[^A-Za-z0-9-])(REC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)\b',
     caseSensitive: false,
@@ -573,6 +576,13 @@ class StockMovement {
         return note;
       }
       return 'Conversión interna de inventario';
+    }
+
+    // `product_merge:<id>`, `product_set_conversion:<id>`…: para la base, no
+    // para leer. La nota del movimiento dice qué fichas fueron.
+    if (_internalReferencePattern.hasMatch(trimmed)) {
+      final note = notes?.trim();
+      return note != null && note.isNotEmpty ? note : _legacyReferenceFallback;
     }
 
     if (_isFriendlyReference(trimmed)) {

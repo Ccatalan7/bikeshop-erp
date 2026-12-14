@@ -218,6 +218,7 @@ class CompactInventoryProductRow extends StatelessWidget {
     this.secondaryLabel,
     this.isSet = false,
     this.isActive = true,
+    this.hasMovements = false,
   });
 
   final String name;
@@ -232,6 +233,11 @@ class CompactInventoryProductRow extends StatelessWidget {
   final String? secondaryLabel;
   final bool isSet;
   final bool isActive;
+
+  /// Lleva stock: el menú ofrece sus movimientos y su costo (`movements`). En
+  /// el escritorio son pestañas del panel; en el teléfono la fila abre el
+  /// editor, que no las tiene.
+  final bool hasMovements;
 
   @override
   Widget build(BuildContext context) {
@@ -376,6 +382,17 @@ class CompactInventoryProductRow extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            if (hasMovements)
+                              const PopupMenuItem<String>(
+                                value: 'movements',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.swap_vert_rounded, size: 18),
+                                    SizedBox(width: 10),
+                                    Flexible(child: Text('Movimientos y costo')),
+                                  ],
+                                ),
+                              ),
                             PopupMenuItem<String>(
                               value: 'delete',
                               child: Row(

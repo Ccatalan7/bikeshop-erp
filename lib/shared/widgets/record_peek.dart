@@ -14,11 +14,14 @@ import 'package:flutter/material.dart';
 /// movimientos de la ficha de un proveedor: «que uno pueda abrir esos
 /// movimientos, sin navegar afuera».
 ///
-/// [builder] recibe el contexto del host y la función que lo cierra.
+/// [builder] recibe el contexto del host y la función que lo cierra. Con
+/// [hugContent] la hoja del teléfono mide lo que mide su contenido, hasta el
+/// mismo tope: un registro de tres líneas no deja media pantalla en blanco.
 Future<void> showRecordPeek(
   BuildContext context, {
   required Widget Function(BuildContext context, VoidCallback close) builder,
   double panelWidth = 420,
+  bool hugContent = false,
 }) {
   final colorScheme = Theme.of(context).colorScheme;
   if (MediaQuery.sizeOf(context).width < 600) {
@@ -33,8 +36,17 @@ Future<void> showRecordPeek(
       ),
       builder: (sheetContext) {
         void close() => Navigator.of(sheetContext).pop();
+        const heightFactor = 0.88;
+        if (hugContent) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * heightFactor,
+            ),
+            child: builder(sheetContext, close),
+          );
+        }
         return FractionallySizedBox(
-          heightFactor: 0.88,
+          heightFactor: heightFactor,
           child: builder(sheetContext, close),
         );
       },

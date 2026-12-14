@@ -3,12 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/stock_movement.dart';
+import '../services/stock_movement_detail_service.dart';
 import '../services/stock_movements_service.dart';
+import 'stock_movement_peek.dart';
 
+/// Pestaña «Movimientos» del panel de producto: entradas y salidas con el
+/// stock antes y después. Cada fila abre su compra, su venta o su conteo al
+/// lado, igual que en «Costo».
 class ProductMovementsTab extends StatefulWidget {
   final String productId;
+  final StockMovementDetailService? detailService;
 
-  const ProductMovementsTab({super.key, required this.productId});
+  const ProductMovementsTab({
+    super.key,
+    required this.productId,
+    this.detailService,
+  });
 
   @override
   State<ProductMovementsTab> createState() => _ProductMovementsTabState();
@@ -21,6 +31,7 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
   String _storeTimezone = stockMovementsDefaultStoreTimezone;
   int _requestGeneration = 0;
   final ScrollController _horizontalController = ScrollController();
+  final RecordPeekController _peek = RecordPeekController();
 
   @override
   void initState() {
@@ -32,6 +43,7 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
   void dispose() {
     _requestGeneration++;
     _horizontalController.dispose();
+    _peek.dispose();
     super.dispose();
   }
 
@@ -43,12 +55,14 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
     }
   }
 
-  Future<void> _loadMovements() async {
+  /// Con [keepRows] lo que se ve se queda mientras se relee: al volver de un
+  /// documento la lista no pierde su lugar.
+  Future<void> _loadMovements({bool keepRows = false}) async {
     if (!mounted) return;
     final generation = ++_requestGeneration;
     final productId = widget.productId;
     setState(() {
-      _isLoading = true;
+      _isLoading = !keepRows || _movements.isEmpty;
       _error = null;
     });
 
@@ -70,7 +84,9 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
           generation == _requestGeneration &&
           productId == widget.productId) {
         setState(() {
-          _error = 'Error cargando movimientos';
+          if (!keepRows || _movements.isEmpty) {
+            _error = 'Error cargando movimientos';
+          }
           _isLoading = false;
         });
       }
@@ -124,6 +140,34 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
       );
     }
 
+    return StockMovementPeek(
+      controller: _peek,
+      service: widget.detailService,
+      onDocumentVisited: () => _loadMovements(keepRows: true),
+      movements: [
+        for (final move in _movements)
+          StockMovementSeed(
+            id: move.id,
+            kindLabel: move.movementTypeDisplay,
+            number: _documentNumber(move),
+            occurredAt: move.transactionDate,
+          ),
+      ],
+      child: _buildList(context),
+    );
+  }
+
+  static final RegExp _documentNumberPattern =
+      RegExp(r'^(?=.*\d)[A-Za-z0-9][A-Za-z0-9./-]{2,31}$');
+
+  /// El número de la factura, la recepción o el conteo; `null` si la
+  /// referencia es una frase («Stock inicial»).
+  static String? _documentNumber(StockMovement move) {
+    final reference = move.referenceDisplay.trim();
+    return _documentNumberPattern.hasMatch(reference) ? reference : null;
+  }
+
+  Widget _buildList(BuildContext context) {
     final theme = Theme.of(context);
 
     // Hybrid Layout: Horizontal Scroll but List Look
@@ -198,20 +242,15 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
                                 style: theme.textTheme.labelSmall?.copyWith(
                                     color:
                                         theme.colorScheme.onSurfaceVariant))),
+                        const SizedBox(width: RecordPeekRow.chevronExtent),
                       ],
                     ),
                   ),
 
                   // List Content
                   Expanded(
-                    child: ListView.separated(
+                    child: ListView.builder(
                       itemCount: _movements.length,
-                      separatorBuilder: (ctx, i) => Divider(
-                          height: 1,
-                          indent: 16,
-                          endIndent: 16,
-                          color: theme.colorScheme.outlineVariant
-                              .withValues(alpha: 0.2)),
                       itemBuilder: (context, index) {
                         return _buildMovementRow(context, _movements[index]);
                       },
@@ -242,9 +281,18 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
       ),
     );
 
-    return Padding(
+    return RecordPeekRow(
+      controller: _peek,
+      id: move.id,
+      semanticLabel: [
+        move.movementTypeDisplay,
+        if (_documentNumber(move) != null) _documentNumber(move)!,
+        dateStr,
+        'cambio ${isPositive ? '+' : ''}$change',
+        'stock ${move.stockBefore} a ${move.stockAfter}',
+      ].join(', '),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
+      builder: (context, _) => Row(
         children: [
           // 1. Icon (Visual Anchor)
           Container(
@@ -313,7 +361,7 @@ class _ProductMovementsTabState extends State<ProductMovementsTab> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      move.referenceNumber!,
+                      move.referenceDisplay,
                       style: theme.textTheme.labelSmall?.copyWith(
                           fontFamily: 'monospace', fontWeight: FontWeight.w500),
                       overflow: TextOverflow.ellipsis,

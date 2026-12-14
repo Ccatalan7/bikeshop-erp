@@ -19,11 +19,13 @@ import 'product_movements_tab.dart';
 /// The sheet loads the record itself from the product id: the hosts that use
 /// it hold the shared preview model, not the inventory module's, so the id is
 /// the only thing both agree on. An empty id has no page to show and opens
-/// nothing.
+/// nothing. [initialTab] opens it on the question the host is asking, such as
+/// «Movimientos y costo» from the phone list.
 Future<void> showProductDetailSheet({
   required BuildContext context,
   required String productId,
   required VoidCallback onEdit,
+  ProductDetailPaneTab initialTab = ProductDetailPaneTab.details,
 }) {
   final id = productId.trim();
   if (id.isEmpty) return Future<void>.value();
@@ -45,6 +47,7 @@ Future<void> showProductDetailSheet({
           height: double.infinity,
           child: ProductDetailSheet(
             productId: id,
+            initialTab: initialTab,
             onClose: () => Navigator.of(dialogContext).pop(),
             onEdit: () {
               Navigator.of(dialogContext).pop();
@@ -75,6 +78,7 @@ class ProductDetailSheet extends StatefulWidget {
     required this.productId,
     required this.onClose,
     required this.onEdit,
+    this.initialTab = ProductDetailPaneTab.details,
   });
 
   /// Same default width as the inventory list's detail pane.
@@ -85,6 +89,7 @@ class ProductDetailSheet extends StatefulWidget {
   final String productId;
   final VoidCallback onClose;
   final VoidCallback onEdit;
+  final ProductDetailPaneTab initialTab;
 
   @override
   State<ProductDetailSheet> createState() => _ProductDetailSheetState();
@@ -190,6 +195,7 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
         quantityInSetByComponentId: _quantityInSetByComponentId,
         onClose: widget.onClose,
         onEdit: widget.onEdit,
+        initialTab: widget.initialTab,
         movementsBuilder: record.isService || id.isEmpty
             ? null
             : (context) => ProductMovementsTab(productId: id),

@@ -34,9 +34,11 @@ class VbStatusBadge extends StatelessWidget {
     required this.label,
     this.tone = VbStatusTone.neutral,
     this.dense = false,
+    this.large = false,
     this.icon,
     this.semanticLabel,
-  }) : assert(label.length > 0, 'E-01: el texto siempre nombra el estado.');
+  })  : assert(label.length > 0, 'E-01: el texto siempre nombra el estado.'),
+        assert(!(dense && large), 'Una sola medida: densa o grande.');
 
   /// Rejects a label made only of whitespace.
   ///
@@ -52,6 +54,9 @@ class VbStatusBadge extends StatelessWidget {
   /// `E-01`: "8.5px — mismo texto" for a narrow column.
   final bool dense;
 
+  /// Al lado de un título: el número de un documento, el nombre de una ficha.
+  final bool large;
+
   /// Decorative only. Excluded from semantics.
   final IconData? icon;
 
@@ -66,10 +71,15 @@ class VbStatusBadge extends StatelessWidget {
     horizontal: 9,
     vertical: 3,
   );
+  static const EdgeInsets largePadding = EdgeInsets.symmetric(
+    horizontal: 10,
+    vertical: 4,
+  );
 
   /// `E-01` · texto 9.5/600, 8.5 en denso.
   static const double fontSize = 9.5;
   static const double denseFontSize = 8.5;
+  static const double largeFontSize = 12;
   static const FontWeight fontWeight = FontWeight.w600;
 
   /// `F-04` trazo · hairline 1.
@@ -93,10 +103,15 @@ class VbStatusBadge extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final resolved = _tone(roles);
 
+    final size = large
+        ? largeFontSize
+        : dense
+            ? denseFontSize
+            : fontSize;
     final textStyle =
         (theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: dense ? denseFontSize : fontSize,
-      fontWeight: fontWeight,
+      fontSize: size,
+      fontWeight: large ? FontWeight.w700 : fontWeight,
       // `E-01`: fondo tone.soft + borde tone.border + texto tone.fg.
       //
       // The surface is `container`, so the ink of that pair is `onContainer`.
@@ -117,7 +132,7 @@ class VbStatusBadge extends StatelessWidget {
           // No shadow: `E-01` says "sin sombra".
         ),
         child: Padding(
-          padding: padding,
+          padding: large ? largePadding : padding,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -125,7 +140,7 @@ class VbStatusBadge extends StatelessWidget {
                 ExcludeSemantics(
                   child: Icon(
                     icon,
-                    size: dense ? denseFontSize : fontSize,
+                    size: size,
                     color: resolved.onContainer,
                   ),
                 ),

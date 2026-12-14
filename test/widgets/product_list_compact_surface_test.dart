@@ -13,6 +13,7 @@ void main() {
     required double width,
     double height = 824,
     double textScale = 1.3,
+    bool hasMovements = false,
     VoidCallback? onOpen,
     ValueChanged<String>? onActionSelected,
   }) async {
@@ -62,6 +63,7 @@ void main() {
                   priceLabel: r'$124.990',
                   costLabel: r'$87.450',
                   isSet: true,
+                  hasMovements: hasMovements,
                   leading: const ColoredBox(
                     color: Color(0xFFE7EEF7),
                     child: Icon(Icons.inventory_2_outlined),
@@ -77,6 +79,30 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('con stock, el menú ofrece sus movimientos y su costo',
+      (tester) async {
+    final actions = <String>[];
+    await pumpCompactSurface(
+      tester,
+      width: 384,
+      hasMovements: true,
+      onActionSelected: actions.add,
+    );
+    await tester.tap(find.byKey(const ValueKey('inventory-compact-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Movimientos y costo'));
+    await tester.pumpAndSettle();
+    expect(actions, ['movements']);
+  });
+
+  testWidgets('sin stock propio no lo ofrece', (tester) async {
+    await pumpCompactSurface(tester, width: 384);
+    await tester.tap(find.byKey(const ValueKey('inventory-compact-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Abrir ficha'), findsOneWidget);
+    expect(find.text('Movimientos y costo'), findsNothing);
+  });
 
   for (final width in [384.0, 599.0, 600.0, 899.0]) {
     testWidgets(

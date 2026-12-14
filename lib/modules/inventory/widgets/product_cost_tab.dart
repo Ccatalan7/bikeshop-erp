@@ -3,16 +3,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/desktop_input.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/vb_skeleton.dart';
 import '../models/product_cost_card.dart';
 import '../services/product_merge_service.dart';
+import '../services/stock_movement_detail_service.dart';
+import 'stock_movement_peek.dart';
 
 /// Pestaña «Costo» del panel de producto: costo promedio ponderado, valor en
 /// bodega, margen al precio tienda, el promedio en el tiempo con sus compras y
-/// la tarjeta de existencias del producto y de las fichas unidas a él.
+/// la tarjeta de existencias del producto y de las fichas unidas a él. Cada
+/// movimiento abre su compra, su venta o su conteo al lado, sin salir de aquí.
 ///
 /// Lee `product_cost_card_v1`; no calcula costos por su cuenta.
 class ProductCostTab extends StatefulWidget {
@@ -20,10 +24,12 @@ class ProductCostTab extends StatefulWidget {
     super.key,
     required this.productId,
     this.service,
+    this.movementService,
   });
 
   final String productId;
   final ProductMergeService? service;
+  final StockMovementDetailService? movementService;
 
   @override
   State<ProductCostTab> createState() => _ProductCostTabState();
@@ -78,7 +84,11 @@ class _ProductCostTabState extends State<ProductCostTab> {
   Widget build(BuildContext context) {
     final card = _card;
     if (card != null) {
-      return ProductCostView(card: card);
+      return ProductCostView(
+        card: card,
+        movementService: widget.movementService,
+        onDocumentVisited: _load,
+      );
     }
     if (_loading) return const _CostSkeleton();
     return _CostError(
@@ -90,26 +100,62 @@ class _ProductCostTabState extends State<ProductCostTab> {
 
 /// La tarjeta ya leída. Separada del estado para probarla con datos fijos.
 class ProductCostView extends StatefulWidget {
-  const ProductCostView({super.key, required this.card});
+  const ProductCostView({
+    super.key,
+    required this.card,
+    this.movementService,
+    this.onDocumentVisited,
+  });
 
   final ProductCostCard card;
+  final StockMovementDetailService? movementService;
+
+  /// Se volvió de la página de una compra o una venta abierta desde aquí.
+  final VoidCallback? onDocumentVisited;
 
   static const Key fullCardKey = Key('product-cost-full-card');
   static const Key chartKey = Key('product-cost-chart');
 
-  /// Bajo este ancho el panel se lee como en el teléfono.
-  static const double compactWidth = 520;
+  /// Bajo este ancho el panel se lee como en el teléfono. El panel de la lista
+  /// de Productos mide 520: ahí la tarjeta de existencias se ve entera.
+  static const double compactWidth = 480;
 
   @override
   State<ProductCostView> createState() => _ProductCostViewState();
 }
 
 class _ProductCostViewState extends State<ProductCostView> {
+  final RecordPeekController _peek = RecordPeekController();
   bool _showFullCard = false;
+
+  @override
+  void dispose() {
+    _peek.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final card = widget.card;
+    return StockMovementPeek(
+      controller: _peek,
+      service: widget.movementService,
+      onDocumentVisited: widget.onDocumentVisited,
+      movements: [
+        for (final row in card.rows)
+          StockMovementSeed(
+            id: row.movementId,
+            kindLabel: row.kindLabel,
+            number: row.number,
+            occurredAt: row.occurredAt,
+            counterparty: row.counterparty,
+          ),
+      ],
+      child: _buildCard(card),
+    );
+  }
+
+  Widget _buildCard(ProductCostCard card) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < ProductCostView.compactWidth;
@@ -146,10 +192,11 @@ class _ProductCostViewState extends State<ProductCostView> {
               _RecentMovements(
                 card: card,
                 type: type,
+                peek: _peek,
                 onShowAll: () => setState(() => _showFullCard = true),
               )
             else
-              _LedgerTable(card: card, type: type, compact: compact),
+              _LedgerTable(card: card, type: type, peek: _peek),
           ]);
         }
         return SingleChildScrollView(
@@ -190,6 +237,7 @@ class _CostType {
     required this.divider,
     required this.surface,
     required this.raised,
+    required this.onSelection,
   });
 
   final TextStyle eyebrow;
@@ -213,6 +261,9 @@ class _CostType {
   final Color divider;
   final Color surface;
   final Color raised;
+
+  /// Tinta sobre la fila que tiene su bloque abierto.
+  final Color onSelection;
 
   static _CostType of(BuildContext context) {
     final theme = Theme.of(context);
@@ -255,6 +306,7 @@ class _CostType {
       divider: roles.hairline,
       surface: scheme.surface,
       raised: scheme.surfaceContainerHigh,
+      onSelection: roles.onSelectionContainer,
     );
   }
 }
@@ -480,7 +532,6 @@ class _PriceRows extends StatelessWidget {
             trailing: marginText,
             trailingStyle: type.rowLabel.copyWith(color: marginColor),
             divider: true,
-            compact: compact,
           ),
           _PriceRow(
             type: type,
@@ -491,7 +542,6 @@ class _PriceRows extends StatelessWidget {
             trailing: compact ? null : 'Método: promedio ponderado',
             trailingStyle: type.muted.copyWith(color: type.faintInk),
             divider: false,
-            compact: compact,
           ),
         ],
       ),
@@ -507,7 +557,6 @@ class _PriceRow extends StatelessWidget {
     required this.trailing,
     required this.trailingStyle,
     required this.divider,
-    required this.compact,
   });
 
   final _CostType type;
@@ -516,7 +565,6 @@ class _PriceRow extends StatelessWidget {
   final String? trailing;
   final TextStyle trailingStyle;
   final bool divider;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -531,15 +579,13 @@ class _PriceRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: compact ? 112 : 130,
+            width: 112,
             child: Text(label, style: type.rowLabel),
           ),
-          Flexible(child: Text(value, style: type.rowValue)),
+          Text(value, style: type.rowValue),
           if (trailing != null) ...[
-            const SizedBox(width: 10),
-            const Spacer(),
-            Flexible(
-              flex: 3,
+            const SizedBox(width: 12),
+            Expanded(
               child: Text(
                 trailing!,
                 style: trailingStyle,
@@ -838,155 +884,41 @@ String _fichasLabel(ProductCostCard card) {
   return count > 1 ? '$count fichas unidas' : '';
 }
 
+/// Lo que dice una fila entera, para quien la escucha en vez de verla.
+String _rowSemantics(ProductCostRow item) => [
+      item.label,
+      if (item.isPurchase && (item.counterparty ?? '').isNotEmpty)
+        item.counterparty!,
+      _date(item.occurredAt),
+      'cantidad ${_signed(item.signedQuantity)}',
+      'costo ${_money(item.unitCost)}',
+      'promedio ${_money(item.averageAfter)}',
+      'stock ${_units(item.stockAfter)}',
+    ].join(', ');
+
 class _LedgerTable extends StatelessWidget {
   const _LedgerTable({
     required this.card,
     required this.type,
-    required this.compact,
+    required this.peek,
   });
 
   final ProductCostCard card;
   final _CostType type;
-  final bool compact;
+  final RecordPeekController peek;
+
+  /// Desde este ancho la tarjeta cabe entera; más angosta se desplaza de lado.
+  static const double minWidth = 430;
+
+  static const double _inset = 10;
 
   @override
   Widget build(BuildContext context) {
-    final headerStyle = type.eyebrow.copyWith(fontSize: 10.5, letterSpacing: 0.7);
     final note = [
       _fichasLabel(card),
       if (card.stockDiffers)
         'la tarjeta suma ${_units(card.ledgerStock!)}, la bodega ${_units(card.stock)}',
     ].where((part) => part.isNotEmpty).join(' · ');
-    final last = card.rows.last;
-
-    Widget cell(String text, TextStyle style, {bool right = false}) => Text(
-          text,
-          style: style,
-          textAlign: right ? TextAlign.right : TextAlign.left,
-          maxLines: 2,
-          softWrap: text.contains(' '),
-          overflow: TextOverflow.ellipsis,
-        );
-
-    TableRow header() => TableRow(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: type.hairline)),
-          ),
-          children: [
-            for (final (label, right) in const [
-              ('FECHA', false),
-              ('MOVIMIENTO', false),
-              ('CANT.', true),
-              ('COSTO', true),
-              ('PROMEDIO', true),
-              ('STOCK', true),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-                child: cell(label, headerStyle, right: right),
-              ),
-          ],
-        );
-
-    TableRow row(ProductCostRow item) {
-      final purchase = item.isPurchase;
-      final movement = <InlineSpan>[
-        TextSpan(
-          text: item.label,
-          style: purchase ? type.bodyStrong : type.body,
-        ),
-        if ((item.fromMergedSku ?? '').isNotEmpty)
-          TextSpan(
-            text: ' · ${item.fromMergedSku}',
-            style: type.body.copyWith(color: type.faintInk),
-          ),
-        if (purchase && (item.counterparty ?? '').isNotEmpty)
-          TextSpan(
-            text: '\n${item.counterparty}',
-            style: type.faint,
-          ),
-      ];
-      return TableRow(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: type.divider)),
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-            child: cell(_date(item.occurredAt, short: compact), type.muted),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-            child: Text.rich(TextSpan(children: movement)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-            child: cell(
-              _signed(item.signedQuantity),
-              item.isIn ? type.body : type.muted,
-              right: true,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-            child: cell(
-              _money(item.unitCost),
-              purchase ? type.bodyStrong : type.body,
-              right: true,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-            child: cell(_money(item.averageAfter), type.body, right: true),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-            child: cell(_units(item.stockAfter), type.body, right: true),
-          ),
-        ],
-      );
-    }
-
-    final table = Table(
-      columnWidths: const {
-        0: FlexColumnWidth(15),
-        1: FlexColumnWidth(33),
-        2: FlexColumnWidth(9),
-        3: FlexColumnWidth(14),
-        4: FlexColumnWidth(15),
-        5: FlexColumnWidth(10),
-      },
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      children: [
-        header(),
-        for (final item in card.rows) row(item),
-        TableRow(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-              child: cell('Saldo', type.bodyStrong),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-              child: cell(
-                card.value == null ? '' : 'valor ${_money(card.value!)}',
-                type.muted.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox.shrink(),
-            const SizedBox.shrink(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-              child: cell(_money(last.averageAfter), type.bodyStrong, right: true),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-              child: cell(_units(card.stock), type.bodyStrong, right: true),
-            ),
-          ],
-        ),
-      ],
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1008,18 +940,204 @@ class _LedgerTable extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        // Cabe entera desde unos 440 de ancho; más angosta, se desplaza de lado.
         LayoutBuilder(
-          builder: (context, constraints) => constraints.maxWidth >= 440
-              ? table
+          builder: (context, constraints) => constraints.maxWidth >= minWidth
+              ? _rows(constraints.maxWidth)
               : SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: SizedBox(width: 520, child: table),
+                  child: SizedBox(width: minWidth, child: _rows(minWidth)),
                 ),
         ),
       ],
     );
   }
+
+  Widget _rows(double width) {
+    final columns = _LedgerColumns.of(width);
+    final header = type.eyebrow.copyWith(fontSize: 10.5, letterSpacing: 0.6);
+    final last = card.rows.last;
+    // Con el mouse la fila es compacta; con el dedo, un objetivo completo.
+    final rowHeight = usesDesktopPointerAndKeyboard ? 38.0 : 48.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: type.hairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              _inset,
+              8,
+              RecordPeekRow.chevronExtent,
+              8,
+            ),
+            child: columns.row(
+              date: _LedgerCell('FECHA', header),
+              movement: Text('MOVIMIENTO', style: header),
+              quantity: _LedgerCell('CANT.', header, right: true),
+              cost: _LedgerCell('COSTO', header, right: true),
+              average: _LedgerCell('PROMEDIO', header, right: true),
+              stock: _LedgerCell('STOCK', header, right: true),
+            ),
+          ),
+        ),
+        for (final item in card.rows)
+          RecordPeekRow(
+            controller: peek,
+            id: item.movementId,
+            semanticLabel: _rowSemantics(item),
+            minHeight: rowHeight,
+            padding: const EdgeInsets.only(left: _inset, top: 6, bottom: 6),
+            builder: (context, open) => _row(columns, item, open),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            _inset,
+            12,
+            RecordPeekRow.chevronExtent,
+            6,
+          ),
+          child: columns.row(
+            date: _LedgerCell('Saldo', type.bodyStrong),
+            movement: Text(
+              card.value == null ? '' : 'valor ${_money(card.value!)}',
+              style: type.muted.copyWith(fontWeight: FontWeight.w700),
+            ),
+            quantity: const SizedBox.shrink(),
+            cost: const SizedBox.shrink(),
+            average: _LedgerCell(
+              _money(last.averageAfter),
+              type.bodyStrong,
+              right: true,
+            ),
+            stock: _LedgerCell(_units(card.stock), type.bodyStrong, right: true),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(_LedgerColumns columns, ProductCostRow item, bool open) {
+    final purchase = item.isPurchase;
+    final ink = open ? type.onSelection : null;
+    // Bajo el nombre va lo que distingue a la fila: el proveedor de una
+    // compra, o la ficha unida de la que vino el movimiento.
+    final detail = [
+      if (purchase && (item.counterparty ?? '').isNotEmpty) item.counterparty!,
+      if ((item.fromMergedSku ?? '').isNotEmpty) item.fromMergedSku!,
+    ].join(' · ');
+    return columns.row(
+      date: _LedgerCell(
+        _date(item.occurredAt, short: true),
+        type.muted.copyWith(color: ink),
+      ),
+      movement: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.label,
+            style: purchase ? type.bodyStrong : type.body,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (detail.isNotEmpty)
+            Text(
+              detail,
+              style: type.faint.copyWith(color: ink),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      ),
+      quantity: _LedgerCell(
+        _signed(item.signedQuantity),
+        item.isIn ? type.body : type.muted.copyWith(color: ink),
+        right: true,
+      ),
+      cost: _LedgerCell(
+        _money(item.unitCost),
+        purchase ? type.bodyStrong : type.body,
+        right: true,
+      ),
+      average: _LedgerCell(_money(item.averageAfter), type.body, right: true),
+      stock: _LedgerCell(_units(item.stockAfter), type.body, right: true),
+    );
+  }
+}
+
+/// Las columnas de la tarjeta: las cifras tienen su ancho y el movimiento se
+/// lleva el resto.
+class _LedgerColumns {
+  const _LedgerColumns._({
+    required this.date,
+    required this.quantity,
+    required this.cost,
+    required this.average,
+    required this.stock,
+  });
+
+  factory _LedgerColumns.of(double width) => width >= 620
+      ? const _LedgerColumns._(
+          date: 78,
+          quantity: 58,
+          cost: 92,
+          average: 96,
+          stock: 60,
+        )
+      : const _LedgerColumns._(
+          date: 68,
+          quantity: 40,
+          cost: 64,
+          average: 78,
+          stock: 50,
+        );
+
+  final double date;
+  final double quantity;
+  final double cost;
+  final double average;
+  final double stock;
+
+  Widget row({
+    required Widget date,
+    required Widget movement,
+    required Widget quantity,
+    required Widget cost,
+    required Widget average,
+    required Widget stock,
+  }) =>
+      Row(
+        children: [
+          SizedBox(width: this.date, child: date),
+          Expanded(child: movement),
+          SizedBox(width: this.quantity, child: quantity),
+          SizedBox(width: this.cost, child: cost),
+          SizedBox(width: this.average, child: average),
+          SizedBox(width: this.stock, child: stock),
+        ],
+      );
+}
+
+/// Una cifra de la tarjeta. Nunca se corta con «…»: si no cabe, se achica.
+class _LedgerCell extends StatelessWidget {
+  const _LedgerCell(this.text, this.style, {this.right = false});
+
+  final String text;
+  final TextStyle style;
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(left: right ? 8 : 0, right: right ? 0 : 8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+          child: Text(text, style: style, maxLines: 1),
+        ),
+      );
 }
 
 /// En el teléfono: los últimos movimientos primero y la tarjeta completa a un
@@ -1028,11 +1146,13 @@ class _RecentMovements extends StatelessWidget {
   const _RecentMovements({
     required this.card,
     required this.type,
+    required this.peek,
     required this.onShowAll,
   });
 
   final ProductCostCard card;
   final _CostType type;
+  final RecordPeekController peek;
   final VoidCallback onShowAll;
 
   static const int visible = 4;
@@ -1054,13 +1174,13 @@ class _RecentMovements extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         for (final item in recent)
-          Container(
-            constraints: const BoxConstraints(minHeight: 56),
+          RecordPeekRow(
+            controller: peek,
+            id: item.movementId,
+            semanticLabel: _rowSemantics(item),
+            minHeight: 56,
             padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: type.divider)),
-            ),
-            child: Row(
+            builder: (context, open) => Row(
               children: [
                 Expanded(
                   child: Column(
@@ -1080,7 +1200,9 @@ class _RecentMovements extends StatelessWidget {
                         item.isPurchase
                             ? '${_shortDate(item.occurredAt)} · a ${_money(item.unitCost)} · promedio ${_money(item.averageAfter)}'
                             : '${_shortDate(item.occurredAt)} · a ${_money(item.unitCost)} · stock ${_units(item.stockAfter)}',
-                        style: type.faint,
+                        style: type.faint.copyWith(
+                          color: open ? type.onSelection : null,
+                        ),
                       ),
                     ],
                   ),
@@ -1092,6 +1214,7 @@ class _RecentMovements extends StatelessWidget {
                     color: item.isIn ? type.ink : type.mutedInk,
                   ),
                 ),
+                const SizedBox(width: 4),
               ],
             ),
           ),
