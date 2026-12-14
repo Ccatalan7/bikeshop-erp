@@ -12,7 +12,7 @@
   "title": "Asistente: encuentra lo que el proveedor sí tiene",
   "summary": "Hay proveedores cuyo buscador sólo entiende la frase exacta: «cámara 29» no traía nada aunque tuvieran varias. El Asistente IA ahora revisa su lista completa de cámaras y muestra las que son aro 29.",
   "items": [
-    "Revisa todas las páginas de esa lista y entiende los portales que escriben el precio sin el signo «$», como «2.250 + IVA».",
+    "Revisa todas las páginas de esa lista y entiende los portales que escriben el precio sin el signo «$», como «2.250+ IVA».",
     "El número buscado ya no se confunde con el código: una cámara aro 26 de código 22934 no sale como aro 29.",
     "Un limpiador de cadena o un cubre cámara quedan después de las cadenas y las cámaras."
   ],
