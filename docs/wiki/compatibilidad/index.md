@@ -71,5 +71,5 @@ guarda y lo juzga Vinabike. Cómo se mantiene: [README.md](README.md). Qué camb
 
 - [Sheldon Brown](fuentes/sheldon-brown.md) · [Park Tool](fuentes/park-tool.md) ·
   [Bike Matrix](fuentes/bike-matrix.md) · [Fabricantes](fuentes/fabricantes.md)
-- Registro de evidencia K01–K52:
+- Registro de evidencia K01–K53:
   [`docs/architecture/bicycle-compatibility-knowledge.md`](../../architecture/bicycle-compatibility-knowledge.md)

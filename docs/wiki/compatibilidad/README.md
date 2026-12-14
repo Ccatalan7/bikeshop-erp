@@ -22,7 +22,7 @@ matrix es más simple de lo que queremos aplicar en nuestro caso».
 
 Hay además dos registros que ya existían y que este wiki **no reemplaza**:
 
-- **Registro de evidencia K01–K52** en
+- **Registro de evidencia K01–K53** en
   [`docs/architecture/bicycle-compatibility-knowledge.md`](../../architecture/bicycle-compatibility-knowledge.md):
   afirmaciones acotadas con su fuente exacta (modelo, mercado, fecha). Las
   páginas las citan como `[K14]`. Una afirmación nueva con evidencia de un

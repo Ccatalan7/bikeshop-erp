@@ -23,7 +23,8 @@ nombre pueden decir cosas distintas ([K02]).
 | Shimano productinfo (`productinfo.shimano.com`) | cassettes, núcleos, bielas y pedalier recomendado, mandos | registro K y tablas de fichas (`freehub_bodies_accepted`, `bottom_bracket_required`) |
 | Shimano catálogos PDF (`si.shimano.com`) | LINKGLIDE, e-bike | [K04] |
 | KMC (`kmcchain.eu`, `kmcchain.us`) | cadenas y uniones | [K02], [K03], [K04] |
-| SRAM | Eagle, Flattop, T-Type, UDH, DB8 | [K05] |
+| SRAM | Eagle, Flattop, T-Type, UDH, DB8; hoja de armado de mazas 2018 (716, 746) | [K05], [K53] |
+| e*thirteen (`ethirteen.com`) | mazas Race: medidas por variante y peso | [K53] |
 | NECO, VP | pedaliers roscados (rosca y anchos) | tablas `bb_shell_ports`, `bb_installation_claims` |
 
 Las fuentes de cada dato de la tanda de investigación de fichas están en

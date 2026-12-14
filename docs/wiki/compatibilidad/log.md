@@ -3,6 +3,10 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-14 — ingesta — [mazas, ejes y espaciado](paginas/mazas-ejes-y-espaciado.md) y [K53]: la
+  hoja de armado de SRAM (716 y 746, común y Boost) y las medidas de la e*thirteen Race, al publicar
+  las mazas que el dueño pidió para la tienda. Trampa: el mismo nombre con otro ancho lleva otro
+  largo de rayo, y el peso de la descripción era de otra variante.
 - 2026-12-09 — corrección — [modelo de Vinabike](paginas/modelo-vinabike.md): un trabajo
   borrado deja de figurar en la memoria de la bici (intervenciones, parte instalada, estado de
   cada sistema; `20261209093000`); la ficha técnica que ya tomó lo instalado no cambia.

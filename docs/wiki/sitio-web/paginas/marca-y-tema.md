@@ -1033,9 +1033,11 @@ la serie al cierre del día; sí sobre los recortes (abajo).
     vino oscuro en vez de negro, con el rojo de SRAM en la franja y la placa.
   - Con «núcleo XD» en la segunda línea del nombre, la tilde de la Ú tocaba la
     línea de arriba aun con interlineado 1,05: quedó «746 Boost XD».
-  - Una historia con varios productos no enlaza a la categoría: «Mazas» abre
-    con 11 ejes y deja las SRAM en la página 2 `[Prod 2026-12-14]`. Va a una
-    búsqueda que muestre sólo ésos (`/productos?q=sram%20boost`).
+  - Una historia con varios productos no enlaza a la categoría, que muestra
+    todo lo demás: va a una búsqueda que muestre sólo ésos
+    (`/productos?q=sram%20boost`). Esa mañana «Mazas» además abría con 11 ejes
+    y dejaba las SRAM en la página 2; quedó arreglado ese día
+    ([catálogo](catalogo-y-fichas.md)).
   - SRAM no tiene ficha de esos modelos con fotos más grandes que las de
     1.000 px; a 732 y 960 px en la historia alcanzan.
 - **Cómo se arma:** con el mismo marcado, un guion arma el tablero y cada

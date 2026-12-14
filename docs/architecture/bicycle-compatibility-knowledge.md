@@ -788,3 +788,29 @@ y presentaciones enteras o de cartucho; la clave genérica «pastilla» no descr
 esas interfaces. [Guía de reemplazo](https://www.parktool.com/en-us/blog/repair-help/brake-pad-replacement-rim-brakes).
 El contenido de una caja no prueba que una zapata ajuste a cualquier freno de
 llanta, ni que su espárrago sea equivalente al de una pastilla de disco.
+
+## K53 — Una maza Boost no se reconoce por el eje, sino por el ancho y las pestañas (2026-12-14)
+
+La hoja de armado de SRAM de 2018
+([MTB and Road Hubs Build Specifications](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/gen.0000000005566-2018-rev-a-mtb-road-hubs-build-specifications.pdf))
+da las medidas de la misma familia, MTH 716 (delantera) y 746 (trasera), en los
+dos anchos. Todas llevan 32 hoyos de 2,5 mm en un círculo de 58 mm; lo que
+cambia es la distancia del centro a cada pestaña:
+
+| Maza | Lado del disco | Otro lado |
+|---|---|---|
+| 716, 15 × 100 | 22,3 mm | 32,3 mm |
+| 716, 15 × 110 Boost | 25,5 mm | 35,5 mm |
+| 746, 12 × 142 | 34,0 mm | 20,4 mm |
+| 746, 12 × 148 Boost | 35,6 mm | 21,6 mm |
+
+El largo de rayo se calcula con la fila exacta: 716 y 716 Boost llevan el mismo
+nombre y otro rayo. La hoja dice que ninguna se convierte a otro ancho de eje;
+SRAM vende aparte unas tapas para la 716 (`AC-CCAP-716-A1`) y su página no dice
+qué cambian, así que no se promete nada de ellas.
+
+La e*thirteen Race de 12 × 157 trae sus medidas impresas en la pestaña: 39 y
+25,8 mm del centro, en círculos de 61 mm. Pesa 377 g según
+[el fabricante](https://www.ethirteen.com/products/race-alloy-rear-hub); los
+329 g que repiten distribuidores son los de la versión de 148. Un peso o una
+medida se toma de la fila de la variante exacta, no del nombre del modelo.

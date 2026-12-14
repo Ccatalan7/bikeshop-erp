@@ -1,11 +1,11 @@
 ---
 titulo: Mazas, ejes y espaciado
 resumen: ancho entre tuercas (OLD), tipos de eje, Boost, rayos y lo que una maza debe calzar con el cuadro y la llanta
-fuentes: [sheldon-brown, park-tool]
-k: [K17, K42]
+fuentes: [sheldon-brown, park-tool, fabricantes]
+k: [K17, K42, K53]
 claves_bici: [frontHubSpacingMm, rearHubSpacingMm, frontAxleInterface, rearAxleInterface, frontSpokeHoles, rearSpokeHoles, frontHubSpokeHoles, rearHubSpokeHoles]
 claves_producto: [hub_old_mm, front_hub_old_mm, rear_hub_old_mm, axle_type, front_axle_type, rear_axle_type, hub_axle_diameter_mm, hub_axle_length_datum, spoke_hole_count, hub_flange_to_flange_mm, hub_brake_attachment_interfaces, freehub_type, dropout_hub_acceptance_configurations]
-revisado: 2026-10-02
+revisado: 2026-12-14
 ---
 
 # Mazas, ejes y espaciado
@@ -84,6 +84,11 @@ línea de cadena unos 3 mm, por eso los platos «Boost» tienen otro desplazamie
 - Ensanchar a la fuerza un cuadro de acero de 126 a 130 («cold setting») es un
   trabajo de taller con su riesgo; en aluminio y carbono no se hace [SB][Taller].
 - Confundir 12 × 142 con 12 × 148 porque los dos son «12 mm».
+- Una misma maza existe en ancho común y Boost con el mismo nombre (SRAM 716 y
+  746): cambian las pestañas y por eso el largo de rayo. Se confirma el ancho, no
+  el modelo ([K53]).
+- Copiar el peso o las medidas de la descripción del distribuidor: suelen ser los
+  de otra variante del mismo modelo ([K53]).
 - Ofrecer una maza Centerlock para un rotor de 6 pernos sin el adaptador (o al
   revés, que no existe) [PT].
 
@@ -109,3 +114,4 @@ línea de cadena unos 3 mm, por eso los platos «Boost» tienen otro desplazamie
 
 - Sheldon Brown, «Spacing» (crib sheet) y «Frame spacing».
 - Park Tool, «Determining Spoke Length for Wheel Building» y «Hub Overhaul».
+- SRAM, hoja de armado de mazas de 2018, y e*thirteen, ficha de las Race: [K53].

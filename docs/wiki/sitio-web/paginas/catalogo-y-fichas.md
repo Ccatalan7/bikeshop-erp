@@ -4,7 +4,7 @@ resumen: qué producto sale en la tienda y por qué, cómo se arman categorías,
 fuentes: [repositorio, google-search-central]
 archivos: [lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [products, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-12-11
+revisado: 2026-12-14
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -301,6 +301,32 @@ Ahora:
   que la ficha llegó sola y se llenó con nueve datos (tanda
   `sram-xs1270-mkr-2026-11-27`): núcleo HG, 12 coronas de 10 a 52, cambio
   T-Type y anillo de cierre incluido `[Prod 2026-11-27]`.
+- **Mazas SRAM y e*thirteen (2026-12-14).** El dueño, para potenciar las mazas:
+  «revisen las masas que son las SRAM y las E13… quiero que las publiques en la
+  página» `[Dueño]`. De todas las que trae el archivo del proveedor, tres
+  tenían stock: la delantera SRAM 716 Boost 15×110 (`SR01637`, 10), la trasera SRAM 746
+  Boost 12×148 XD (`SR01639`, 8) y la trasera e*thirteen Race 12×157 XD
+  (`ETH00002`, 1). Precios $82.990, $144.990 y $227.990: de $3.000 a $5.000
+  bajo Rideshop, que vende las tres con el mismo código de barras, y 20 a 21 %
+  sobre el costo del día. Las SRAM se compran con su plazo, hasta 3; la
+  e*thirteen sólo se cotiza, porque la regla le deja 1 al proveedor. Van en
+  «Mazas», que sí tiene plantilla por categoría (`hub`); 50 datos, tanda
+  `mazas-sram-e13-2026-12-14`, con las medidas de la hoja de armado de SRAM y
+  las que la e*thirteen trae impresas `[Prod 2026-12-14]`.
+  - **Las fotos del archivo pueden ser muy chicas** (300 px las dos SRAM). Se
+    buscó la misma foto de estudio en grande y se comprobó que era la misma por
+    la posición de las pestañas.
+  - **La descripción del proveedor puede ser de otra versión:** decía 329 g para
+    la e*thirteen de 157, que es el peso de la de 148; el fabricante da 377 g.
+    Un dato de la descripción se cruza con la página del fabricante.
+- **El costo de lo que se vende a pedido es el de la última lectura**
+  (`20261214100000`, 2026-12-14). Antes quedaba en el del día en que se
+  publicó, y la regla que no vende bajo el costo comparaba con ese número
+  viejo: dos productos se vendían bajo el costo desde que al proveedor se le
+  acabó la oferta. Ahora, si el costo de hoy pasa al precio, el producto sale de
+  la venta solo (`below_cost`) hasta que alguien le ponga precio. Eso lo hace
+  la inspección nocturna (`docs/development/INSPECCION_DEL_ERP.md`, «Todas las
+  noches») `[Prod 2026-12-14]`.
 - **En la tienda se ve como lo que hay:** la tarjeta y el buscador sin
   etiqueta; la ficha con «● Despacho en 3 a 5 días hábiles» (en verde, como
   «En stock»), cantidad, «Agregar al carrito» y «Comprar ahora» hasta el tope;
@@ -348,7 +374,15 @@ en una búsqueda ampliada, agotado); «Disponibles» del visitante sigue
 mostrando sólo lo que hay. `get_public_products` (carrito, destacados, ficha,
 Merchant) no cambió. Los primeros fueron 25 productos de MKR y dos del local
 (eje VP 68/118, llanta U32 27.5), a 3–5 días; en vivo, «Protectores» lista
-las rodilleras Leatt a pedido al final `[Prod 2026-11-20]`. La misma migración
+las rodilleras Leatt a pedido al final `[Prod 2026-11-20]`. **Desde el
+2026-12-14 una categoría muestra primero lo suyo** (`20261214110000`): lo que
+hay, después lo que llega con plazo, y recién después lo de sus subcategorías
+en ese mismo orden. Antes iba todo por nombre y «Mazas» abría con 11 ejes
+(«Eje» va antes que «Maza»), con las mazas SRAM en la segunda página. Una
+subcategoría que el menú no muestra («Mazas / Maza») cuenta como la categoría
+misma. Sólo en el orden de siempre: una búsqueda va por relevancia, y por
+precio o recientes manda lo que el cliente eligió. Ese día eran 9 categorías
+con productos propios y de abajo `[Prod 2026-12-14]`. La misma migración
 saca de la lista de compras lo a pedido que nunca se compró para tener: un
 producto nuevo en cero entraba solo a `smart_purchase_list` con prioridad 75
 `[Prod 2026-11-20]`.
