@@ -1099,7 +1099,7 @@ con su causa real, nunca «no contestó».
 | RaceLub (2) | nota `quote_only` | se cotiza | es una página para cotizar, sólo para negocios y talleres |
 | AliExpress (27) | nota `marketplace` | de cada vendedor | mercado de miles de vendedores |
 | Belda Cycles (1) | `blocked`: una protección de Cloudflare que no se rodea | — | pedirles un archivo como el de MKR es del dueño |
-| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | filtra por país, medido el 2026-12-14: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España; sin sesión, su búsqueda manda a una página de error. Falta probar el ingreso desde Chile o con una VPN con salida en Chile |
+| Comercial Ciclo (14) | su sonda existe; el sitio no contesta fuera de Chile | — | filtra por país, medido el 2026-12-14: abre desde 9 de 10 equipos en Chile y desde ninguno de 5 en Argentina, Brasil, EE. UU. y España; sin sesión, su búsqueda manda a una página de error. desde fuera lo lee el ERP del taller (§11.5). Falta ver su página de resultados con la sesión |
 | Outside Sports | su página, sin sesión: la cuenta se perdió | público, con la advertencia | el dueño lo ve con ellos |
 | Vittal | `no_website`: su ficha no tiene sitio y no tiene tienda en línea | se cotiza | — |
 
@@ -1176,4 +1176,51 @@ respuesta costó US$0,16.
 
 Falta: que la identidad sepa de bicicleta y de moto (Andes también vende
 repuestos de moto, y «pastilla de freno» trae pastillas para una Yamaha R15
-entre las de bicicleta); y probar Comercial Ciclo desde el taller.
+entre las de bicicleta); y probar Comercial Ciclo desde el taller (§11.5).
+
+### 11.5 El sitio que no abre desde aquí lo lee otro equipo (2026-12-14)
+
+Comercial Ciclo, a quien más cámaras le compra el taller, sólo contesta desde
+Chile. El dueño pregunta desde fuera, y ante una VPN dijo «no voy a pagar
+nada». No hacía falta: el ERP del taller está abierto allá día y noche (renovó
+su sesión las 24 horas del domingo 13). Ahora ese equipo lee por él
+(`20261214070000`):
+
+1. La app de quien pregunta prueba primero si el sitio abre, con una conexión
+   de 4 segundos como máximo (`supplierSiteOpensFromHere`). Si no, anota
+   `unreachable` sin abrir el navegador; antes eran 25 s de espera.
+2. El gateway, con lo que queda del plazo, deja un pedido en
+   `supplier_store_read_requests` (`assistant_request_supplier_read_v1`): el
+   proveedor y la búsqueda, nunca una dirección.
+3. Las apps de la tienda abiertas en un computador lo oyen por el tema de
+   cambios que ya escuchan (`table-changes:<tenant_id>`, sólo el id). Cada una
+   comprueba si el sitio abre desde su red y, si abre, lo toma
+   (`assistant_supplier_read_request_v1` con `p_claim`): sólo una lo consigue,
+   y la que tampoco lo alcanza no se lo queda. No hay que decirle al sistema
+   dónde está cada equipo.
+4. Lee como siempre (`SupplierStoreReadRelay` usa la misma herramienta: sitio
+   de la ficha, portal de la cuenta, clave guardada) y la lectura vuelve a
+   quien preguntó por `assistant_supplier_browser_readings_v1`, que en un
+   pedido a otro equipo entrega sólo la del que lo tomó.
+
+El asistente recibe `readFrom: other_device`; o `unreachable` con
+`otherDevice: none` si en 9 s nadie lo tomó, y entonces dice que no había otro
+computador abierto que pudiera. Un teléfono no lee para otros: no gasta datos
+del trabajador. Hasta 40 pedidos cada diez minutos por tienda.
+
+**Un sitio que no abría pasaba por leído.** El navegador sin ventana dice la
+dirección que está pidiendo aunque no haya contestado, y con la página en
+blanco de antes el lector decía «no se pudo leer» en vez de «no contesta».
+Ahora se le pregunta al documento (`supplierStoreDocumentIsReady`).
+
+**Lo medido de su portal, desde Chile y sin sesión:** la portada es el ingreso
+(correo y contraseña, sin CAPTCHA) y no enlaza ninguno; su búsqueda sin sesión
+salta a «Usuario no está autenticado, favor re-ingresar». El lector ya entiende
+las dos cosas (`loginUrlChoice` y `asksToSignIn`). Su página de resultados con
+la sesión todavía no se ha visto.
+
+**La página que no se entiende deja una muestra.** Un portal con clave que
+sólo abre desde el taller no se puede mirar desde otra parte, así que una
+lectura `unreadable` guarda el armazón de esa página en
+`supplier_store_sources.unreadable_page` (ruta, título, etiquetas y textos
+cortados; sin campos, guiones ni correos). Con eso se arregla el lector.

@@ -152,6 +152,8 @@ void main() {
     late List<String> reads;
     late List<SupplierStoreBrowserTarget> readTargets;
     late List<String> accountLookups;
+    late List<String> probed;
+    late List<String> notes;
 
     SupplierStoreBrowserClientTool tool({
       Map<String, String?> registered = const <String, String?>{
@@ -163,8 +165,18 @@ void main() {
       bool recordFails = false,
       Map<String, String?>? accountPortals,
       bool accountLookupFails = false,
+      Set<String> outOfReach = const <String>{},
+      bool noteFails = false,
     }) =>
         SupplierStoreBrowserClientTool(
+          opensFromHere: (origin) async {
+            probed.add(origin);
+            return !outOfReach.contains(origin);
+          },
+          notePage: ({required supplierId, required page}) async {
+            if (noteFails) throw StateError('sin red');
+            notes.add('$supplierId|${page['path']}');
+          },
           accountOrigin: accountPortals == null && !accountLookupFails
               ? null
               : (supplierId) async {
@@ -203,6 +215,8 @@ void main() {
       reads = <String>[];
       readTargets = <SupplierStoreBrowserTarget>[];
       accountLookups = <String>[];
+      probed = <String>[];
+      notes = <String>[];
     });
 
     test('lee cada proveedor y deja lo leído con el id del pedido', () async {
@@ -415,6 +429,125 @@ void main() {
       );
       expect(readTargets.single.origin, 'https://tienda.cl');
       expect(recorded.single.reading.status, SupplierStoreBrowserStatus.ok);
+    });
+
+    test('un sitio que no abre desde aquí se dice sin abrir el navegador',
+        () async {
+      // 2026-12-14: Comercial Ciclo sólo contesta desde Chile. El navegador
+      // tardaba 25 s en darse por vencido y no quedaba tiempo para pedírselo
+      // a otro equipo.
+      await tool(outOfReach: const <String>{'https://portal.proveedor.cl'})
+          .run(_clientRequest(<String, Object?>{
+        'query': 'camara 29',
+        'stores': <Object?>[
+          _storeInput(_portal),
+          _storeInput(_store, origin: 'https://tienda.cl'),
+        ],
+      }));
+      expect(reads, <String>['$_store|camara 29']);
+      final byStore = <String, SupplierStoreBrowserStatus>{
+        for (final entry in recorded)
+          entry.target.supplierId: entry.reading.status,
+      };
+      expect(byStore, <String, SupplierStoreBrowserStatus>{
+        _portal: SupplierStoreBrowserStatus.unreachable,
+        _store: SupplierStoreBrowserStatus.ok,
+      });
+    });
+
+    test('se comprueba el sitio que se va a leer: el de la cuenta', () async {
+      await tool(
+        accountPortals: const <String, String?>{
+          _store: 'https://mayoristas.tienda.cl',
+        },
+        outOfReach: const <String>{'https://mayoristas.tienda.cl'},
+      ).run(_clientRequest(<String, Object?>{
+        'query': 'cadena 9v',
+        'stores': <Object?>[
+          _storeInput(_store,
+              origin: 'https://tienda.cl', hasAccount: true, signIn: true),
+        ],
+      }));
+      expect(probed, <String>['https://mayoristas.tienda.cl']);
+      expect(recorded.single.reading.status,
+          SupplierStoreBrowserStatus.unreachable);
+    });
+
+    test('la página que no se entendió deja su muestra', () async {
+      SupplierStoreBrowserReading unread(SupplierStoreBrowserTarget _) =>
+          const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.unreadable,
+            pageSample: <String, Object?>{'path': '/Buscar'},
+          );
+      final request = _clientRequest(<String, Object?>{
+        'query': 'cadena',
+        'stores': <Object?>[_storeInput(_portal)],
+      });
+      await tool(read: unread).run(request);
+      expect(notes, <String>['$_portal|/Buscar']);
+      // Sin la muestra, la lectura queda anotada igual.
+      await tool(read: unread, noteFails: true).run(request);
+      expect(recorded, hasLength(2));
+      // Y sin la lectura no hay muestra: explica una falla que se anotó.
+      notes.clear();
+      await tool(read: unread, recordFails: true).run(request);
+      expect(notes, isEmpty);
+    });
+
+    group('para otro equipo de la tienda', () {
+      const target = SupplierStoreBrowserTarget(
+        supplierId: _store,
+        supplierName: 'Sólo Chile',
+        origin: 'https://tienda.cl',
+        hasAccount: true,
+        signInMayBeTried: true,
+      );
+      late int claims;
+      setUp(() => claims = 0);
+
+      Future<void> serve(
+        SupplierStoreBrowserClientTool tool, {
+        bool mine = true,
+      }) =>
+          tool.readForAnotherDevice(
+            requestId: _request,
+            query: 'camara 29',
+            target: target,
+            claim: () async {
+              claims += 1;
+              return mine;
+            },
+          );
+
+      test('lo toma, lo lee y lo anota con el id del pedido', () async {
+        await serve(tool());
+        expect(claims, 1);
+        expect(reads, <String>['$_store|camara 29']);
+        expect(recorded.single.requestId, _request);
+        expect(recorded.single.reading.status, SupplierStoreBrowserStatus.ok);
+      });
+
+      test('si tampoco lo alcanza, no se lo queda', () async {
+        await serve(tool(outOfReach: const <String>{'https://tienda.cl'}));
+        expect(claims, 0);
+        expect(reads, isEmpty);
+        expect(recorded, isEmpty);
+      });
+
+      test('si otro equipo lo tomó antes, no lo lee dos veces', () async {
+        await serve(tool(), mine: false);
+        expect(claims, 1);
+        expect(reads, isEmpty);
+        expect(recorded, isEmpty);
+      });
+
+      test('sólo el sitio guardado en la ficha del proveedor', () async {
+        await serve(tool(
+          registered: const <String, String?>{_store: 'https://otro.cl'},
+        ));
+        expect(probed, isEmpty);
+        expect(claims, 0);
+      });
     });
   });
 

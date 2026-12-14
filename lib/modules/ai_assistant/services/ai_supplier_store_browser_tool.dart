@@ -7,6 +7,7 @@ import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/browser_supplier_credential_resolver.dart';
 import '../../../shared/services/supplier_availability_service.dart';
 import '../../../shared/services/supplier_legacy_login_policy.dart';
+import '../../../shared/services/supplier_site_reachability.dart';
 import '../../../shared/services/supplier_store_browser_reader.dart';
 import '../../../shared/services/supplier_store_browser_reading.dart';
 import '../../purchases/services/supplier_credential_service.dart';
@@ -29,6 +30,15 @@ typedef SupplierRegisteredOrigin = Future<String?> Function(String supplierId);
 /// El origen HTTPS del portal donde el taller tiene su cuenta con ese
 /// proveedor, o null si no hay una sola o quien pregunta no puede verla.
 typedef SupplierAccountOrigin = Future<String?> Function(String supplierId);
+
+/// Si un sitio abre desde este equipo. Ver [supplierSiteOpensFromHere].
+typedef SupplierSiteProbe = Future<bool> Function(String origin);
+
+/// Guarda el armazón de la página que el lector no entendió.
+typedef SupplierUnreadablePageNote = Future<void> Function({
+  required String supplierId,
+  required Map<String, Object?> page,
+});
 
 /// Lo que el servidor pide leer: una búsqueda y hasta cinco proveedores.
 @immutable
@@ -150,10 +160,14 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     required SupplierStoreBrowserRecord record,
     required SupplierRegisteredOrigin registeredOrigin,
     SupplierAccountOrigin? accountOrigin,
+    SupplierSiteProbe? opensFromHere,
+    SupplierUnreadablePageNote? notePage,
   })  : _read = read,
         _record = record,
         _registeredOrigin = registeredOrigin,
-        _accountOrigin = accountOrigin;
+        _accountOrigin = accountOrigin,
+        _opensFromHere = opensFromHere ?? supplierSiteOpensFromHere,
+        _notePage = notePage;
 
   static const String toolName = 'supplier_store_browser';
 
@@ -166,6 +180,8 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
   final SupplierStoreBrowserRecord _record;
   final SupplierRegisteredOrigin _registeredOrigin;
   final SupplierAccountOrigin? _accountOrigin;
+  final SupplierSiteProbe _opensFromHere;
+  final SupplierUnreadablePageNote? _notePage;
 
   @override
   Set<String> get tools => const <String>{toolName, accountSessionCapability};
@@ -191,20 +207,63 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     SupplierStoreBrowserReading reading;
     var read = target;
     try {
-      final registered = await _registeredOrigin(target.supplierId);
-      if (registered != null && registered == target.origin) {
-        read = await _withAccountPortal(target);
-        reading = await _read(read, query);
-      } else {
+      final site = await _siteToRead(target);
+      if (site == null) {
         reading = const SupplierStoreBrowserReading.failed(
           SupplierStoreBrowserStatus.unreadable,
         );
+      } else {
+        read = site;
+        // Un sitio que no abre desde aquí se dice en segundos: el servidor se
+        // lo pide a otro equipo de la tienda con lo que queda del plazo.
+        reading = await _opensFromHere(read.origin)
+            ? await _read(read, query)
+            : const SupplierStoreBrowserReading.failed(
+                SupplierStoreBrowserStatus.unreachable,
+              );
       }
     } catch (_) {
       reading = const SupplierStoreBrowserReading.failed(
         SupplierStoreBrowserStatus.unreadable,
       );
     }
+    await _write(requestId, read, query, reading);
+  }
+
+  /// El sitio que se abre para [target]: el de su ficha, comprobado aquí, o
+  /// el de la cuenta del taller. Null si el pedido no calza con la ficha.
+  Future<SupplierStoreBrowserTarget?> _siteToRead(
+    SupplierStoreBrowserTarget target,
+  ) async {
+    final registered = await _registeredOrigin(target.supplierId);
+    if (registered == null || registered != target.origin) return null;
+    return _withAccountPortal(target);
+  }
+
+  /// Lee un sitio que no abre desde el equipo que preguntó (2026-12-14).
+  ///
+  /// [claim] toma el pedido, y sólo un equipo de la tienda lo consigue: se
+  /// llama después de comprobar que el sitio abre desde aquí, para que no se
+  /// lo quede uno que tampoco lo alcanza.
+  Future<void> readForAnotherDevice({
+    required String requestId,
+    required String query,
+    required SupplierStoreBrowserTarget target,
+    required Future<bool> Function() claim,
+  }) async {
+    final site = await _siteToRead(target);
+    if (site == null || !await _opensFromHere(site.origin)) return;
+    if (!await claim()) return;
+    final reading = await _read(site, query);
+    await _write(requestId, site, query, reading);
+  }
+
+  Future<void> _write(
+    String requestId,
+    SupplierStoreBrowserTarget read,
+    String query,
+    SupplierStoreBrowserReading reading,
+  ) async {
     try {
       await _record(
         requestId: requestId,
@@ -219,6 +278,15 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
         debugPrint('🛒 No se pudo anotar la lectura del navegador: '
             '${error.runtimeType}');
       }
+      return;
+    }
+    final page = reading.pageSample;
+    final note = _notePage;
+    if (page == null || note == null) return;
+    try {
+      await note(supplierId: read.supplierId, page: page);
+    } catch (_) {
+      // La muestra es para arreglar el lector; la lectura ya quedó anotada.
     }
   }
 
@@ -254,7 +322,7 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
 
 /// La herramienta armada con el navegador sin ventana y la base de verdad, o
 /// null donde no hay navegador (la web del ERP).
-AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
+SupplierStoreBrowserClientTool? buildSupplierStoreBrowserClientTool({
   required CurrentUserProfileService profileService,
   SupabaseClient? client,
 }) {
@@ -334,6 +402,12 @@ AIAssistantClientToolRunner? buildSupplierStoreBrowserClientTool({
       } catch (_) {
         return null;
       }
+    },
+    notePage: ({required supplierId, required page}) async {
+      await supabase().rpc(
+        'assistant_note_unreadable_supplier_page_v1',
+        params: <String, dynamic>{'p_supplier_id': supplierId, 'p_page': page},
+      );
     },
     registeredOrigin: (supplierId) async {
       // El taller de la sesión. Sin él no se navega a ninguna parte.

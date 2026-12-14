@@ -1022,6 +1022,10 @@ const SUPPLIER_BROWSER_POLL_MS = 900;
 /// lecturas que nunca empezaron. `supplier_browser_request_limit_test.dart`
 /// compara los dos números.
 const SUPPLIER_BROWSER_MAX_STORES_PER_REQUEST = 5;
+/// Cuánto se espera a que otro equipo de la tienda tome un sitio que no abre
+/// desde el de quien pregunta. Lo toma el que sí lo alcanza, en uno o dos
+/// segundos; si nadie lo tomó, no hay otro equipo abierto que pueda.
+const SUPPLIER_ELSEWHERE_CLAIM_WAIT_MS = 9_000;
 const SUPPLIER_BROWSER_STATUSES: ReadonlySet<string> = new Set([
   "ok",
   "no_matches",
@@ -1111,6 +1115,7 @@ async function executeSupplierStock(
       signal,
       browserEndsAt,
       clock,
+      context?.runId ?? null,
     )
     : undefined;
 
@@ -1363,6 +1368,10 @@ function visibleBrowserReading(
       accountSession: reading.accountSession,
       status,
     }, now),
+    // El sitio no abrió desde el equipo de quien pregunta: lo leyó otro de la
+    // tienda, o no había ninguno abierto que pudiera.
+    ...(reading.readFrom === "other_device" ? { readFrom: "other_device" } : {}),
+    ...(reading.otherDevice === "none" ? { otherDevice: "none" } : {}),
   };
 }
 
@@ -1442,16 +1451,17 @@ function browserOnlyReading(
 }
 
 /// Tres lecturas seguidas que el navegador del ERP no pudo hacer (la página
-/// no se entiende, no carga o está protegida) descansan unas horas: abrir un
-/// navegador en cada pregunta para llegar a lo mismo gasta el tiempo de la
-/// respuesta. Un ingreso pendiente no descansa: la persona puede entrar en
-/// cualquier momento.
+/// no se entiende o está protegida) descansan unas horas: abrir un navegador
+/// en cada pregunta para llegar a lo mismo gasta el tiempo de la respuesta.
+/// Un ingreso pendiente no descansa: la persona puede entrar en cualquier
+/// momento. Un sitio que no abre desde aquí tampoco (2026-12-14): la app lo
+/// dice en segundos, sin abrir el navegador, y lo lee otro equipo.
 function browserIsResting(target: JsonObject, now: number): boolean {
   const status = target.browserLastStatus;
   const failedAt = typeof target.browserLastFailureAt === "string"
     ? Date.parse(target.browserLastFailureAt)
     : NaN;
-  return (status === "unreadable" || status === "unreachable" || status === "blocked") &&
+  return (status === "unreadable" || status === "blocked") &&
     typeof target.browserConsecutiveFailures === "number" &&
     target.browserConsecutiveFailures >= SUPPLIER_STORE_FAILURES_BEFORE_REST &&
     Number.isFinite(failedAt) && now - failedAt < SUPPLIER_STORE_FAILURE_REST_MS;
@@ -1684,10 +1694,19 @@ async function readStoreFromServer(
 /// Los pedidos al navegador del ERP de una llamada, y la espera de lo que la
 /// app va anotando. La app lee en un navegador sin ventana con la sesión del
 /// taller; la clave del portal nunca pasa por aquí.
+///
+/// Un sitio que no abre desde ese equipo (Comercial Ciclo sólo contesta desde
+/// Chile) se le pide a otro de la misma tienda con el ERP abierto: el pedido
+/// queda en la base, lo toma el que sí lo alcanza y su lectura vuelve por la
+/// misma puerta (`20261214070000`).
 class SupplierBrowserReadings {
   private readonly pending = new Map<string, Set<string>>();
-  private readonly everAsked = new Set<string>();
+  private readonly everAsked = new Map<string, string>();
   private readonly found = new Map<string, JsonObject>();
+  private readonly elsewhere = new Map<
+    string,
+    { requestId: string; askedAt: number; claimed: boolean; own: JsonObject }
+  >();
 
   constructor(
     private readonly bridge: AgentClientToolBridge,
@@ -1697,6 +1716,7 @@ class SupplierBrowserReadings {
     private readonly signal: AbortSignal,
     private readonly endsAt: number,
     private readonly clock: AgentToolClock,
+    private readonly runId: string | null,
   ) {}
 
   asked(supplierId: string): boolean {
@@ -1738,7 +1758,7 @@ class SupplierBrowserReadings {
       if (!id) continue;
       this.pending.set(id, new Set(part.map((store) => store.supplierId)));
       for (const store of part) {
-        this.everAsked.add(store.supplierId);
+        this.everAsked.set(store.supplierId, store.supplierName);
         sent.push(store.supplierName);
       }
     }
@@ -1748,26 +1768,82 @@ class SupplierBrowserReadings {
 
   async collect(): Promise<Map<string, JsonObject>> {
     let wait = SUPPLIER_BROWSER_FIRST_POLL_MS;
-    while (this.pending.size > 0) {
+    while (this.pending.size > 0 || this.elsewhere.size > 0) {
       const remaining = this.endsAt - this.clock.now();
       if (remaining <= 0) break;
       await this.clock.sleep(Math.min(wait, remaining), this.signal);
       wait = SUPPLIER_BROWSER_POLL_MS;
       for (const [requestId, waiting] of [...this.pending]) {
-        for (const reading of await this.read(requestId)) {
+        for (const reading of (await this.read(requestId)).items) {
           const supplierId = reading.entityId as string;
           if (!waiting.delete(supplierId)) continue;
+          if (
+            reading.status === "unreachable" && await this.askElsewhere(supplierId, reading)
+          ) continue;
           this.found.set(supplierId, reading);
         }
         if (waiting.size === 0) this.pending.delete(requestId);
       }
+      await this.collectElsewhere();
+    }
+    // Se acabó el tiempo. Lo que otro equipo tomó se sigue leyendo y queda
+    // anotado para la pregunta siguiente; lo que nadie tomó no se está leyendo.
+    for (const [supplierId, ask] of this.elsewhere) {
+      if (!ask.claimed) this.found.set(supplierId, { ...ask.own, otherDevice: "none" });
     }
     return this.found;
   }
 
-  /// Lo anotado hasta ahora para un pedido. Una consulta que falla no corta
-  /// la espera: se vuelve a preguntar en la vuelta siguiente.
-  private async read(requestId: string): Promise<JsonObject[]> {
+  /// Le pide a otro equipo de la tienda el sitio que el de quien pregunta no
+  /// alcanzó. Falso si no queda tiempo o la base no lo aceptó: vale lo que
+  /// dijo el equipo propio.
+  private async askElsewhere(supplierId: string, own: JsonObject): Promise<boolean> {
+    if (this.endsAt - this.clock.now() < SUPPLIER_BROWSER_MIN_WAIT_MS) return false;
+    try {
+      const value = await this.client.rpc(
+        "assistant_request_supplier_read_v1",
+        { p_supplier_id: supplierId, p_query: this.query, p_run_id: this.runId },
+        AbortSignal.any([this.signal, AbortSignal.timeout(4_000)]),
+      ) as Record<string, unknown> | null;
+      if (
+        !value || typeof value !== "object" || value.authorityTenantId !== this.tenantId ||
+        typeof value.requestId !== "string"
+      ) return false;
+      this.elsewhere.set(supplierId, {
+        requestId: value.requestId,
+        askedAt: this.clock.now(),
+        claimed: false,
+        own,
+      });
+    } catch (_) {
+      if (this.signal.aborted) throw this.signal.reason;
+      return false;
+    }
+    this.bridge.status(`Leyendo ${this.everAsked.get(supplierId)} desde otro equipo…`);
+    return true;
+  }
+
+  private async collectElsewhere(): Promise<void> {
+    for (const [supplierId, ask] of [...this.elsewhere]) {
+      const answer = await this.read(ask.requestId);
+      const reading = answer.items.find((item) => item.entityId === supplierId);
+      ask.claimed ||= answer.claimed;
+      if (reading) {
+        this.elsewhere.delete(supplierId);
+        this.found.set(supplierId, { ...reading, readFrom: "other_device" });
+      } else if (
+        !ask.claimed && this.clock.now() - ask.askedAt >= SUPPLIER_ELSEWHERE_CLAIM_WAIT_MS
+      ) {
+        this.elsewhere.delete(supplierId);
+        this.found.set(supplierId, { ...ask.own, otherDevice: "none" });
+      }
+    }
+  }
+
+  /// Lo anotado hasta ahora para un pedido, y si otro equipo lo tomó. Una
+  /// consulta que falla no corta la espera: se vuelve a preguntar en la vuelta
+  /// siguiente.
+  private async read(requestId: string): Promise<{ items: JsonObject[]; claimed: boolean }> {
     try {
       const value = await this.client.rpc(
         "assistant_supplier_browser_readings_v1",
@@ -1778,16 +1854,17 @@ class SupplierBrowserReadings {
         !value || typeof value !== "object" || value.authorityTenantId !== this.tenantId ||
         !Array.isArray(value.items)
       ) {
-        return [];
+        return { items: [], claimed: false };
       }
-      return (value.items as unknown[]).filter((item): item is JsonObject =>
+      const items = (value.items as unknown[]).filter((item): item is JsonObject =>
         item !== null && typeof item === "object" && !Array.isArray(item) &&
         typeof (item as JsonObject).entityId === "string" &&
         typeof (item as JsonObject).status === "string"
       );
+      return { items, claimed: value.claimed === true };
     } catch (_) {
       if (this.signal.aborted) throw this.signal.reason;
-      return [];
+      return { items: [], claimed: false };
     }
   }
 }

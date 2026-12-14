@@ -217,6 +217,7 @@ const noFacts = {
   hasLogoutLink: false,
   loginLink: null,
   accountLink: null,
+  hasLoginForm: false,
   base: BASE,
 };
 
@@ -280,6 +281,48 @@ test('el ingreso es el enlace de la pagina, o la direccion de su plataforma', ()
     `${BASE}index.php?controller=authentication`,
   );
   assert.equal(rules.loginUrlChoice(noFacts), null);
+});
+
+test('un portal cuya portada es el ingreso no tiene que enlazarlo', () => {
+  // Comercial Ciclo, medido desde Chile el 2026-12-14: correo y contrasena en
+  // la portada, y ningun enlace a «ingresar».
+  const home = { ...noFacts, hasLoginForm: true };
+  assert.equal(rules.sessionChoice(home), 'signed_out');
+  assert.equal(rules.loginUrlChoice(home), BASE);
+  // Un enlace de salida manda: un formulario escondido en el menu no cambia
+  // que hay sesion. Y un enlace al ingreso, si existe, es el ingreso.
+  assert.equal(rules.sessionChoice({ ...home, hasLogoutLink: true }), 'signed_in');
+  assert.equal(
+    rules.loginUrlChoice({ ...home, loginLink: `${BASE}login` }),
+    `${BASE}login`,
+  );
+  assert.equal(rules.loginUrlChoice({ ...home, base: 'http://tienda.proveedor.cl/' }), null);
+});
+
+test('una pagina que pide la sesion lo dice, aunque no traiga el formulario', () => {
+  for (
+    const text of [
+      'ATENCION: Usuario no esta autenticado, favor re-ingresar. Continuar',
+      'Debe iniciar sesión para ver los precios',
+      'Su sesión ha expirado',
+      'Sesión caducada, vuelva a entrar',
+      'You must be logged in to view this page',
+    ]
+  ) {
+    assert.equal(rules.asksToSignIn(text), true, text);
+  }
+  for (
+    const text of [
+      'Cámara CST 29x1.90/2.35 $ 2.345',
+      'Iniciar sesión Mi cuenta Carro de compras Cámaras 29',
+      'No se encontraron productos',
+      '',
+      // Una pagina larga que lo nombra al pasar no es un muro.
+      `Debe iniciar sesión para comentar. ${'Cámara 29 para MTB. '.repeat(400)}`,
+    ]
+  ) {
+    assert.equal(rules.asksToSignIn(text), false, text.slice(0, 40));
+  }
 });
 
 test('un ingreso conocido nunca sale por HTTP', () => {

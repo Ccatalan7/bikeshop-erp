@@ -56,7 +56,13 @@ if (addresses.length === 0) {
   process.exit(2);
 }
 const socketUrl = `${addresses.at(-1)[1].replace(/^http/, 'ws')}ws`;
-const expression = readFileSync(expressionFile, 'utf8').trim();
+// En una sola linea: el compilador de la sesion lee la expresion hasta el
+// primer salto de linea y lo demas lo da por perdido («Can't find '}'»).
+const expression = readFileSync(expressionFile, 'utf8')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith('//'))
+  .join(' ');
 
 const socket = new WebSocket(socketUrl);
 const pending = new Map();

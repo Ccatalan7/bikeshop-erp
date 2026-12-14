@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_inappwebview/flutter_inappwebview.dart'
+    show WebResourceErrorType;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/services/browser_supplier_credential_resolver.dart';
 import 'package:vinabike_erp/shared/services/supplier_legacy_login_policy.dart';
@@ -59,6 +61,9 @@ class _FakePage implements SupplierStorePage {
   /// Lo que pasa después de enviar el ingreso.
   void Function(_FakePage page)? afterLogin;
 
+  /// La muestra de la página no sale.
+  bool sampleFails = false;
+
   /// Lo que la página guarda en su almacenamiento local.
   final Map<String, String> localStorage = <String, String>{};
 
@@ -91,6 +96,13 @@ class _FakePage implements SupplierStorePage {
     }
     if (source.contains('__vinabikeStoreReader.readPage()')) {
       return jsonEncode(pages[_url] ?? const <String, Object?>{});
+    }
+    if (source.contains('__vinabikeStoreReader.samplePage()')) {
+      if (sampleFails) throw StateError('página cerrada');
+      return jsonEncode(<String, Object?>{
+        'path': Uri.parse(_url!).path,
+        'html': '<main>',
+      });
     }
     if (source.contains('__vinabikeSupplierProbe.search(')) {
       final report = portal[_url];
@@ -594,6 +606,57 @@ void main() {
       );
       final reading = await _reader(page).read(_target, 'cadena');
       expect(reading.status, SupplierStoreBrowserStatus.unreadable);
+      // Con el armazón de la página, para arreglar el lector desde lejos.
+      expect(reading.pageSample?['path'], '/buscar');
+      page.sampleFails = true;
+      final bare = await _reader(page).read(_target, 'cadena');
+      expect(bare.status, SupplierStoreBrowserStatus.unreadable);
+      expect(bare.pageSample, isNull);
+    });
+  });
+
+  group('si el documento pedido está de verdad en la página', () {
+    test('un sitio que no abrió deja la página en blanco, y no está listo', () {
+      // 2026-12-14: el navegador decía la dirección que estaba pidiendo, y una
+      // página en blanco pasaba por el sitio de Comercial Ciclo.
+      const site = 'https://www.proveedor.cl/';
+      expect(supplierStoreDocumentIsReady('complete ', site), isFalse);
+      expect(supplierStoreDocumentIsReady('complete otro.cl', site), isFalse);
+      expect(supplierStoreDocumentIsReady('loading www.proveedor.cl', site),
+          isFalse);
+      expect(supplierStoreDocumentIsReady(null, site), isFalse);
+    });
+
+    test('una carga que la página reemplazó por otra no es una falla', () {
+      expect(
+        supplierStoreLoadWasReplaced(WebResourceErrorType.CANCELLED, ''),
+        isTrue,
+      );
+      // Así lo dice Android, sin un tipo propio.
+      expect(
+        supplierStoreLoadWasReplaced(
+            WebResourceErrorType.UNKNOWN, 'net::ERR_ABORTED'),
+        isTrue,
+      );
+      expect(
+        supplierStoreLoadWasReplaced(
+            WebResourceErrorType.TIMEOUT, 'The request timed out.'),
+        isFalse,
+      );
+    });
+
+    test('con su documento armado sí, con o sin www', () {
+      for (final answer in <String>[
+        'complete www.proveedor.cl',
+        'interactive www.proveedor.cl',
+        'complete proveedor.cl',
+      ]) {
+        expect(
+          supplierStoreDocumentIsReady(answer, 'https://www.proveedor.cl/x'),
+          isTrue,
+          reason: answer,
+        );
+      }
     });
   });
 
@@ -731,6 +794,29 @@ void main() {
       expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
       expect(asks, isEmpty);
       expect(page.submitted, isEmpty);
+    });
+
+    test('una página que dice «no está autenticado» pide la sesión', () async {
+      // Comercial Ciclo, medido el 2026-12-14: su búsqueda sin sesión salta a
+      // una página de error sin formulario. Salía «no se pudo leer».
+      const error = 'Usuario no esta autenticado, favor re-ingresar.';
+      final page = _FakePage(
+        detect: _detected(search: _searchForm),
+        loginCapability: 'safe-to-submit',
+        pages: <String, Map<String, Object?>>{
+          '$_origin/buscar?tipo=producto&q=cadena': <String, Object?>{
+            'method': null,
+            'offers': <Object?>[],
+            'noResults': false,
+            'hasLoginForm': false,
+            'asksToSignIn': true,
+          },
+        },
+      );
+      final reading = await _reader(page).read(_target, 'cadena');
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired,
+          reason: error);
+      expect(reading.pageSample, isNull);
     });
 
     test('sin clave guardada es «pide iniciar sesión»', () async {

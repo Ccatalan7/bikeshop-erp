@@ -869,11 +869,7 @@ class SupplierStoreBrowserReader {
               SupplierStoreBrowserStatus.unreachable,
             );
           }
-          if (read == null) {
-            return const SupplierStoreBrowserReading.failed(
-              SupplierStoreBrowserStatus.unreadable,
-            );
-          }
+          if (read == null) return _unreadablePage(page);
           // La sesión que vale es la de la página de donde salen los precios.
           if (target.hasAccount) {
             account.see(
@@ -885,7 +881,7 @@ class SupplierStoreBrowserReader {
           _trace('  página ${_tracePlace(pageUrl)}: $method · '
               '${offers.length} ofertas · sesión ${read['session']} · '
               'sin resultados ${read['noResults'] == true} · '
-              'pide ingreso ${read['hasLoginForm'] == true}');
+              'pide ingreso ${_asksToSignIn(read)}');
           if (offers.isNotEmpty &&
               method is String &&
               SupplierStoreBrowserMethod.all.contains(method)) {
@@ -906,11 +902,7 @@ class SupplierStoreBrowserReader {
               offers: const <SupplierStoreBrowserOffer>[],
             );
           }
-          if (read['hasLoginForm'] != true) {
-            return const SupplierStoreBrowserReading.failed(
-              SupplierStoreBrowserStatus.unreadable,
-            );
-          }
+          if (!_asksToSignIn(read)) return _unreadablePage(page);
           needsLogin = true;
         }
       }
@@ -944,11 +936,34 @@ class SupplierStoreBrowserReader {
       if (read == null) continue;
       if (_offers(read['offers']).isNotEmpty ||
           read['noResults'] == true ||
-          read['hasLoginForm'] == true) {
+          _asksToSignIn(read)) {
         break;
       }
     }
     return read;
+  }
+
+  /// Un muro de ingreso: el formulario a la vista, o una página que en vez de
+  /// resultados dice que no hay sesión («Usuario no está autenticado»).
+  bool _asksToSignIn(Map<String, dynamic> read) =>
+      read['hasLoginForm'] == true || read['asksToSignIn'] == true;
+
+  /// Una página de resultados que el lector no entendió, con la muestra de su
+  /// armazón. La muestra es para arreglar el lector: si no sale, la lectura
+  /// dice lo mismo.
+  Future<SupplierStoreBrowserReading> _unreadablePage(
+    SupplierStorePage page,
+  ) async {
+    Map<String, Object?>? sample;
+    try {
+      sample = await _readerCall(page, 'samplePage()');
+    } catch (_) {
+      sample = null;
+    }
+    return SupplierStoreBrowserReading.failed(
+      SupplierStoreBrowserStatus.unreadable,
+      pageSample: sample,
+    );
   }
 
   /// Una página de resultados que no dijo nada: ni ofertas, ni «no hay», ni
@@ -957,7 +972,7 @@ class SupplierStoreBrowserReader {
       read == null ||
       (_offers(read['offers']).isEmpty &&
           read['noResults'] != true &&
-          read['hasLoginForm'] != true);
+          !_asksToSignIn(read));
 
   /// Lo que dice de su sesión un sitio que la guarda en el almacenamiento
   /// local de la página (lo medido en su sonda, `store_reading.session`). Se
@@ -1174,6 +1189,36 @@ class SupplierStoreBrowserReader {
   }
 }
 
+/// El estado y el sitio del documento que está de verdad en la página.
+@visibleForTesting
+const String supplierStoreDocumentStateScript =
+    'document.readyState+" "+location.hostname';
+
+/// Si lo que contestó [supplierStoreDocumentStateScript] es el documento de
+/// [requested], leído hasta el final.
+@visibleForTesting
+bool supplierStoreDocumentIsReady(Object? answer, String requested) {
+  // Con o sin «www.» es el mismo sitio: muchos saltan de uno al otro.
+  String bare(String host) =>
+      host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+  final parts = answer?.toString().split(' ') ?? const <String>[];
+  final wanted = bare(Uri.tryParse(requested)?.host ?? '');
+  return parts.length == 2 &&
+      (parts.first == 'interactive' || parts.first == 'complete') &&
+      wanted.isNotEmpty &&
+      bare(parts.last) == wanted;
+}
+
+/// Una carga que la página misma reemplazó por otra (un salto con JavaScript)
+/// no es una falla. WebKit la dice «cancelada»; el de Android, «abortada».
+@visibleForTesting
+bool supplierStoreLoadWasReplaced(
+  WebResourceErrorType type,
+  String description,
+) =>
+    type == WebResourceErrorType.CANCELLED ||
+    description.contains('ERR_ABORTED');
+
 /// La página de verdad: un `HeadlessInAppWebView` con la misma sesión y las
 /// mismas cookies que la pestaña visible —el almacén de datos del webview es
 /// del proceso, y la app no usa modo incógnito—, sin ocupar pantalla.
@@ -1194,6 +1239,7 @@ class HeadlessSupplierStorePage implements SupplierStorePage {
   final HeadlessInAppWebView _webView;
   Completer<void>? _loaded;
   int? _httpStatus;
+  bool _loadFailed = false;
   String? _alert;
   bool _closed = false;
 
@@ -1229,8 +1275,12 @@ class HeadlessSupplierStorePage implements SupplierStorePage {
             : null,
       ),
       onLoadStop: (_, __) => finish(),
-      onReceivedError: (_, request, __) {
-        if (request.isForMainFrame ?? true) finish();
+      onReceivedError: (_, request, error) {
+        if (!(request.isForMainFrame ?? true)) return;
+        if (!supplierStoreLoadWasReplaced(error.type, error.description)) {
+          page._loadFailed = true;
+        }
+        finish();
       },
       onReceivedHttpError: (_, request, response) {
         if (request.isForMainFrame ?? true) {
@@ -1280,34 +1330,43 @@ class HeadlessSupplierStorePage implements SupplierStorePage {
     final pending = Completer<void>();
     _loaded = pending;
     _httpStatus = null;
+    _loadFailed = false;
     await _controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
     try {
       await pending.future.timeout(_loadSoftTimeout);
+      // Una carga que falló deja a la vista la página anterior: leerla sería
+      // contestar con otra cosa.
+      if (_loadFailed && !await _documentReady(url)) {
+        throw TimeoutException('El sitio no abrió');
+      }
       return;
     } on TimeoutException {
+      if (_loadFailed) rethrow;
       if (await _documentReady(url)) return;
     }
     try {
       await pending.future.timeout(_loadTimeout - _loadSoftTimeout);
+      if (_loadFailed && !await _documentReady(url)) {
+        throw TimeoutException('El sitio no abrió');
+      }
     } on TimeoutException {
+      if (_loadFailed) rethrow;
       if (await _documentReady(url)) return;
       rethrow;
     }
   }
 
   /// El documento pedido ya está armado (aunque falte algún recurso): el
-  /// sitio pedido, y su HTML leído hasta el final.
+  /// sitio pedido, y su HTML leído hasta el final. Se le pregunta al
+  /// documento: `getUrl()` dice la dirección que se está pidiendo aunque
+  /// todavía no haya contestado, y un sitio que no abría pasaba por listo con
+  /// la página en blanco de antes (2026-12-14).
   Future<bool> _documentReady(String requested) async {
     try {
-      final state = await _controller
-          .evaluateJavascript(source: 'document.readyState')
+      final answer = await _controller
+          .evaluateJavascript(source: supplierStoreDocumentStateScript)
           .timeout(const Duration(seconds: 3));
-      final current = Uri.tryParse((await currentUrl()) ?? '');
-      final wanted = Uri.tryParse(requested);
-      return (state == 'interactive' || state == 'complete') &&
-          current != null &&
-          wanted != null &&
-          current.host == wanted.host;
+      return supplierStoreDocumentIsReady(answer, requested);
     } catch (_) {
       return false;
     }

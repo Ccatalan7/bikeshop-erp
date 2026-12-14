@@ -80,6 +80,9 @@ interface SetupExtras {
   serverReading?: Awaited<ReturnType<SupplierStoreReader["read"]>>;
   /// Lo que la app lleva anotado para un pedido, en cada consulta.
   browserReadings?: (requestId: string, poll: number) => JsonObject[];
+  /// El otro equipo de la tienda: qué id recibe el pedido (null si la base lo
+  /// rechaza) y si alguien lo tomó.
+  elsewhere?: { requestId: string | null; claimed: (poll: number) => boolean };
   browserTenant?: string;
   clock?: AgentToolClock;
 }
@@ -97,9 +100,19 @@ function setup(items: JsonObject[], tenant = tenantId, extras: SetupExtras = {})
       }
       if (name === "assistant_supplier_browser_readings_v1" && extras.browserReadings) {
         polls++;
+        const requestId = parameters.p_request_id as string;
         return Promise.resolve({
           authorityTenantId: extras.browserTenant ?? tenantId,
-          items: extras.browserReadings(parameters.p_request_id as string, polls),
+          items: extras.browserReadings(requestId, polls),
+          ...(extras.elsewhere && requestId === extras.elsewhere.requestId
+            ? { claimed: extras.elsewhere.claimed(polls) }
+            : {}),
+        });
+      }
+      if (name === "assistant_request_supplier_read_v1" && extras.elsewhere) {
+        return Promise.resolve({
+          authorityTenantId: tenantId,
+          requestId: extras.elsewhere.requestId,
         });
       }
       return Promise.reject(new Error(`unexpected ${name}`));
@@ -289,6 +302,8 @@ Deno.test("the model is told to name no one when asked for every option", () => 
   assertEquals(description.includes("todas las opciones"), true);
   assertEquals(description.includes("aunque la conversación ya haya nombrado proveedores"), true);
   assertEquals(description.includes("Un archivo no es todo el catálogo"), true);
+  assertEquals(description.includes("otherDevice: none"), true);
+  assertEquals(description.includes("readFrom: other_device"), true);
 });
 
 Deno.test("a store is read live and the reading is recorded", async () => {
@@ -761,6 +776,142 @@ Deno.test("a store the browser could not read three times rests, saying what it 
     deadlineAt: time.start + 80_000,
   });
   assertEquals(again.requests.length, 1);
+});
+
+const otherRequest = "66666666-6666-4666-8666-666666666666";
+const unreachableReading = () =>
+  browserReading({ status: "unreachable", browserMethod: null, offers: [] });
+
+Deno.test("a site out of reach from here is read by another open device of the shop", async () => {
+  // 2026-12-14: Comercial Ciclo sólo contesta desde Chile y el dueño pregunta
+  // desde fuera; el ERP del taller está abierto allá día y noche.
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor, rpcCalls } = setup([portalItem({ hasAccount: true })], tenantId, {
+    clock: time.clock,
+    elsewhere: { requestId: otherRequest, claimed: () => true },
+    browserReadings: (requestId, poll) =>
+      requestId !== otherRequest
+        ? [unreachableReading()]
+        : poll >= 5
+        ? [browserReading({ accountSession: "signed_in" })]
+        : [],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: link.bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(
+    rpcCalls.filter((call) => call.name === "assistant_request_supplier_read_v1")
+      .map((call) => call.parameters),
+    [{
+      p_supplier_id: portalSupplier,
+      p_query: "camara 29",
+      p_run_id: "44444444-4444-4444-8444-444444444444",
+    }],
+    "asked once, by supplier: never by address",
+  );
+  assertEquals(output.items[0].status, "ok");
+  assertEquals(output.items[0].readFrom, "other_device");
+  assertEquals(output.items[0].account, "signed_in");
+  assertEquals(output.items[0].offers.length, 1);
+  assertEquals(output.items[0].otherDevice, undefined);
+  assertEquals(link.labels, [
+    "Revisando Mayorista con clave en el navegador del ERP…",
+    "Leyendo Mayorista con clave desde otro equipo…",
+  ]);
+});
+
+Deno.test("when no other device takes it, the answer says so without using up the time", async () => {
+  const time = fakeClock();
+  const { executor } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    elsewhere: { requestId: otherRequest, claimed: () => false },
+    browserReadings: (requestId) => requestId === otherRequest ? [] : [unreachableReading()],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: fakeBridge().bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].status, "unreachable");
+  assertEquals(output.items[0].otherDevice, "none");
+  const waited = time.clock.now() - time.start;
+  assertEquals(waited >= 9_000 && waited < 14_000, true, `waited ${waited} ms`);
+});
+
+Deno.test("what another device took and has not finished is still being read", async () => {
+  const time = fakeClock();
+  const { executor } = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    elsewhere: { requestId: otherRequest, claimed: () => true },
+    browserReadings: (requestId) => requestId === otherRequest ? [] : [unreachableReading()],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: fakeBridge().bridge,
+      deadlineAt: time.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].status, "reading");
+  assertEquals(output.items[0].otherDevice, undefined);
+});
+
+Deno.test("another device is asked only when the site is out of reach, and only if the base agrees", async () => {
+  const time = fakeClock();
+  const asked = setup([portalItem()], tenantId, {
+    clock: time.clock,
+    elsewhere: { requestId: otherRequest, claimed: () => true },
+    browserReadings: () => [
+      browserReading({ status: "login_required", browserMethod: null, offers: [] }),
+    ],
+  });
+  await run(asked.executor, { query: "camara 29", suppliers: null }, {
+    clientTools: fakeBridge().bridge,
+    deadlineAt: time.start + 80_000,
+  });
+  assertEquals(
+    asked.rpcCalls.some((call) => call.name === "assistant_request_supplier_read_v1"),
+    false,
+    "a site that answered is not another device's business",
+  );
+
+  const refused = fakeClock();
+  const { executor } = setup([portalItem()], tenantId, {
+    clock: refused.clock,
+    elsewhere: { requestId: null, claimed: () => false },
+    browserReadings: () => [unreachableReading()],
+  });
+  const output = JSON.parse(
+    (await run(executor, { query: "camara 29", suppliers: null }, {
+      clientTools: fakeBridge().bridge,
+      deadlineAt: refused.start + 80_000,
+    })).outputText,
+  );
+  assertEquals(output.items[0].status, "unreachable");
+  assertEquals(refused.clock.now() - refused.start, 1_500, "nothing else to wait for");
+});
+
+Deno.test("a site out of reach from here does not rest: the other device may reach it", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const { executor } = setup(
+    [portalItem({
+      browserLastStatus: "unreachable",
+      browserLastFailureAt: new Date(time.start - 60_000).toISOString(),
+      browserConsecutiveFailures: 9,
+    })],
+    tenantId,
+    { clock: time.clock, browserReadings: () => [browserReading()] },
+  );
+  await run(executor, { query: "camara 29", suppliers: null }, {
+    clientTools: link.bridge,
+    deadlineAt: time.start + 80_000,
+  });
+  assertEquals(link.requests.length, 1);
 });
 
 Deno.test("from a device without the ERP browser the answer says where that supplier is read", async () => {

@@ -15,7 +15,11 @@
   "evidence": [
     {
       "path": "lib/shared/services/supplier_store_browser_reader.dart",
-      "sha256": "12152735674e8b5d6ae1941e1e509eb8da21646f6720f1c3551cf5dc7532c9cf"
+      "sha256": "dea775722925e9d21837f57d9a033ea98ad2381a66be202b8c55e15f805ae312"
+    },
+    {
+      "path": "scripts/dev/app_eval.mjs",
+      "sha256": "15b1b312f229c7efa5c81588fc70e48c4ac7ef1fc657655a1cde2ff6bf773208"
     }
   ]
 }

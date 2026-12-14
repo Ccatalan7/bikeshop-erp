@@ -103,6 +103,7 @@ import 'modules/spreadsheets/services/spreadsheet_service.dart';
 import 'modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'modules/ai_assistant/services/ai_supplier_store_browser_tool.dart';
+import 'modules/ai_assistant/services/supplier_store_read_relay.dart';
 import 'shared/services/window_zoom_service.dart';
 import 'shared/services/window_chrome_layout_region_service.dart';
 import 'shared/services/right_toolbar_service.dart';
@@ -571,6 +572,22 @@ class VinabikeApp extends StatelessWidget {
             );
             return service;
           },
+        ),
+        // El ERP abierto en un computador lee, para otro equipo de la tienda,
+        // la página de un proveedor que desde allá no abre. Escucha desde que
+        // hay sesión, sin esperar a que una pantalla lo pida.
+        ProxyProvider2<AuthService, CurrentUserProfileService,
+            SupplierStoreReadRelayService>(
+          lazy: false,
+          create: (context) => SupplierStoreReadRelayService(
+            profileService: context.read<CurrentUserProfileService>(),
+          ),
+          update: (_, authService, currentUserProfile, relay) => relay!
+            ..synchronize(
+              authUserId: authService.currentUser?.id,
+              tenantId: currentUserProfile.profile?.tenantId,
+            ),
+          dispose: (_, relay) => unawaited(relay.dispose()),
         ),
         ChangeNotifierProvider(create: (_) => OcrFileHandoffService()),
         ChangeNotifierProvider(create: (_) => SmartScreenshotService()),

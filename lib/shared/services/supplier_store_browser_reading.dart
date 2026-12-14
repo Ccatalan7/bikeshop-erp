@@ -215,6 +215,7 @@ class SupplierStoreBrowserReading {
     this.method,
     this.offers = const <SupplierStoreBrowserOffer>[],
     this.accountSession,
+    this.pageSample,
   });
 
   /// La tienda contestó. [method] dice cómo se leyó, también cuando no hubo
@@ -236,9 +237,12 @@ class SupplierStoreBrowserReading {
     );
   }
 
-  /// No se pudo leer, y por qué.
-  const SupplierStoreBrowserReading.failed(SupplierStoreBrowserStatus status)
-      : this._(status: status);
+  /// No se pudo leer, y por qué. Con [pageSample], el armazón de la página
+  /// que el lector no entendió.
+  const SupplierStoreBrowserReading.failed(
+    SupplierStoreBrowserStatus status, {
+    Map<String, Object?>? pageSample,
+  }) : this._(status: status, pageSample: pageSample);
 
   /// El tope de la base: `supplier_store_readings.offers` guarda hasta 10.
   static const int maxOffers = 8;
@@ -250,6 +254,11 @@ class SupplierStoreBrowserReading {
   /// Con qué sesión se leyó, cuando el taller tiene cuenta con ese proveedor;
   /// null cuando no la tiene. Ver [SupplierAccountSession].
   final String? accountSession;
+
+  /// El armazón de una página de resultados que no se entendió (`samplePage`
+  /// del lector): con él se arregla el lector de un portal que sólo se ve
+  /// desde el equipo que tiene la sesión. No viaja al asistente.
+  final Map<String, Object?>? pageSample;
 
   /// La misma lectura, con la base del precio que se midió para ese portal
   /// en las ofertas que no la dicen. Lo que la página dice manda.
@@ -265,6 +274,7 @@ class SupplierStoreBrowserReading {
                 : offer,
         ]),
         accountSession: accountSession,
+        pageSample: pageSample,
       );
 
   /// La misma lectura, diciendo con qué sesión se hizo.
@@ -275,6 +285,7 @@ class SupplierStoreBrowserReading {
       method: method,
       offers: offers,
       accountSession: session,
+      pageSample: pageSample,
     );
   }
 }

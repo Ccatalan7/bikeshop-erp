@@ -1736,19 +1736,18 @@ volvió atrás y el dato se sacó de la base (`20261213112000`).
    filtro por país. Comprobado el 2026-12-14 con Globalping
    (`api.globalping.io`, gratis y sin cuenta, sólo se le da el nombre público
    del sitio): es la forma de saber si un sitio bloquea por país o está
-   caído, sin moverse de lugar. Para leerlo desde fuera sirve una VPN con
-   salida en Chile. En WireGuard, `AllowedIPs` con sólo la red de ese
-   proveedor deja todo lo demás por la conexión normal, y entonces se quita
-   la línea `DNS`: si queda, el Mac manda todos los nombres a un servidor
-   que el túnel no deja alcanzar y se queda sin internet. Instalarla es del
-   dueño. Falta probar el ingreso: su búsqueda sin sesión no muestra nada. La búsqueda de necesidades de
-   agosto (`supplier_portal_headless_runner`) no usa la declaración legacy;
-   con la sesión que el asistente deja abierta ya lee, pero sola sigue
-   pidiendo a una persona.
+   caído, sin moverse de lugar. El dueño no va a pagar una VPN y no hace
+   falta: el ERP del taller, abierto allá día y noche, lo lee para quien
+   pregunta desde fuera (`20261214070000`, documento de proveedores §11.5).
+   Falta ver su página de resultados con la sesión: la primera lectura del
+   taller la trae o deja su muestra. La búsqueda de necesidades de agosto
+   (`supplier_portal_headless_runner`) no usa la declaración legacy; con la
+   sesión que el asistente deja abierta ya lee, pero sola sigue pidiendo a
+   una persona.
 3. El repaso de la mañana.
 4. Un modelo que lea la página entera cuando salga `unreadable`
    (`supplier_store_sources.browser_last_failure_status` dice en qué
-   proveedores).
+   proveedores, y `unreadable_page` guarda el armazón de la última).
 5. Retirar los patrones de `readSupplierPortal`, que la revisión por código
    exacto todavía usa.
 6. La identidad acepta una medida pegada a otro número: para «llanta 29» dejó

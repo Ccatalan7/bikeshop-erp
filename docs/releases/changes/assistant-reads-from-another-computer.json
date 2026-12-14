@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "assistant-reads-from-another-computer",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "purchases",
+  "title": "Asistente: proveedores que no abren desde tu equipo",
+  "summary": "Si el sitio de un proveedor no abre desde tu equipo, lo revisa otro computador del taller que tenga el ERP abierto y la respuesta te llega igual. «Todas las opciones» ahora revisa a todos los proveedores donde el taller tiene cuenta.",
+  "items": [
+    "Un sitio que no abre desde tu equipo lo lee otro computador del taller con el ERP abierto y la cuenta guardada. Si no hay ninguno, lo dice.",
+    "«Todas las opciones» revisa a todos los proveedores con cuenta. Si el archivo de MKR no trae lo buscado, revisa también su tienda.",
+    "Que un proveedor no contesta se sabe en 4 segundos en vez de 25, y ya no se confunde con una página que no se pudo leer."
+  ],
+  "evidence": [
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "be7644d1d15fd5f7cea3fd7e5cc912263ab982eedb1ff8dc7659a3ae3f737180"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "568d89e429047b9d22996966a083fe98d6c4bffa688488c981cc8a49a2175c02"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
+      "sha256": "3492d684d9cd661575f515921b3bfc062a1a200cb03a464589cdd38223ae3b6e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/supplier_store_read_relay.dart",
+      "sha256": "a9decfad14d043453bc791cdaa92c1836fb65ea3848c67a3b048732b76d2915a"
+    },
+    {
+      "path": "lib/shared/services/supplier_site_reachability.dart",
+      "sha256": "4dbbd6cdd2351650552c419c42cbad1c966406c21d9456a9a27a211164cae04c"
+    },
+    {
+      "path": "lib/shared/services/supplier_site_reachability_io.dart",
+      "sha256": "232567347c2962e5383e6202ac02a7c2ff50e7e3c869ea07687cbc33c9e5b9d4"
+    },
+    {
+      "path": "lib/shared/services/supplier_site_reachability_stub.dart",
+      "sha256": "c8855b3a456c6e82e389c936e9d56df15bfbcc3de68220f72f1bc4267f661ad6"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "dea775722925e9d21837f57d9a033ea98ad2381a66be202b8c55e15f805ae312"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "6731365675a97edc15fddb6bbf519d1456eb4af0188a8f091a379597c3807153"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "ab3fbde98599d67b724a96d7c9bf6ed55c208864687b32739e1455b42a2a28c0"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "1ceab1809126dd018b730d613381ba0e814d71de603c0e8fda84bd4092aac9a5"
+    }
+  ]
+}

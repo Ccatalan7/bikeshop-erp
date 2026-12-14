@@ -27,7 +27,7 @@
   // Los textos con tilde van con escapes: este archivo viaja como asset y se
   // inyecta como texto.
 
-  const VERSION = '1.1.2';
+  const VERSION = '1.2.0';
   const MAX_OFFERS = 30;
   const FETCH_TIMEOUT_MS = 9000;
   const HIDDEN_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
@@ -388,6 +388,7 @@
       hasLogoutLink,
       loginLink,
       accountLink,
+      hasLoginForm: loginForm(),
       base: String(location.href),
     };
   }
@@ -409,7 +410,8 @@
       return 'signed_out';
     }
     if (facts.hasLogoutLink === true) return 'signed_in';
-    if (facts.loginLink) return 'signed_out';
+    // Un portal cuya portada es el ingreso no enlaza ninguno: lo tiene puesto.
+    if (facts.loginLink || facts.hasLoginForm === true) return 'signed_out';
     return null;
   }
 
@@ -430,7 +432,106 @@
     if (facts.accountLink) return facts.accountLink;
     if (facts.isShopify) return known('/account/login');
     if (facts.isPrestaShop) return known('/index.php?controller=authentication');
+    // La pagina misma es el ingreso (Comercial Ciclo, 2026-12-14).
+    if (facts.hasLoginForm === true) return known('');
     return null;
+  }
+
+  // Un portal que en vez de resultados muestra "no esta autenticado" contesto
+  // pidiendo la sesion, aunque esa pagina no traiga el formulario.
+  const ASKS_TO_SIGN_IN = /no (?:esta|se encuentra) (?:autenticad|identificad|registrad|logead)|(?:debe|debes|necesita|necesitas|tiene que|favor(?: de)?) (?:re-?ingresar|iniciar (?:su |tu |la )?sesion|identificarse|autenticarse|loguearse|logearse)|(?:su |tu |la )?sesion (?:ha |a )?(?:expir|caduc|vencid|terminad|finalizad)|inicie (?:su )?sesion para|must (?:be logged|log|sign) in|session (?:has )?expired/;
+
+  function asksToSignIn(text) {
+    const value = norm(String(text || ''));
+    return value.length < 6000 && ASKS_TO_SIGN_IN.test(value);
+  }
+
+  // La muestra de una pagina que no se entendio: su armazon, para arreglar el
+  // lector de un portal que solo se ve con la clave del taller. Sin campos,
+  // sin guiones, con los correos tapados y los textos cortados.
+  const SAMPLE_SKIP = new Set([
+    'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'IFRAME', 'HEADER',
+    'FOOTER', 'NAV', 'INPUT', 'TEXTAREA', 'SELECT', 'LINK', 'META',
+  ]);
+  const SAMPLE_CHARS = 9000;
+  const SAMPLE_CHILDREN = 8;
+
+  function sampleText(value) {
+    return clean(String(value || '').replace(/[^\s@<>]+@[^\s@<>]+/g, '(correo)'), 60) || '';
+  }
+
+  // Donde estan los precios, si hay: lo demas de la pagina no ayuda.
+  function sampleRoot() {
+    const body = document.body;
+    if (!body) return null;
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    let first = null;
+    let last = null;
+    let node = walker.nextNode();
+    for (let seen = 0; node && seen < 20000; seen += 1) {
+      if (priceIn(node.nodeValue) !== null) {
+        if (!first) first = node;
+        last = node;
+      }
+      node = walker.nextNode();
+    }
+    if (first && last && first !== last) {
+      const range = document.createRange();
+      range.setStart(first, 0);
+      range.setEnd(last, 0);
+      const common = range.commonAncestorContainer;
+      const element = common.nodeType === 1 ? common : common.parentElement;
+      if (element) return element;
+    }
+    return document.querySelector('main, [role="main"], #main, #content, #contenido') || body;
+  }
+
+  function samplePage() {
+    const root = sampleRoot();
+    const parts = [];
+    let left = SAMPLE_CHARS;
+    const add = (text) => {
+      if (left <= 0 || !text) return;
+      parts.push(text.slice(0, left));
+      left -= text.length;
+    };
+    const walk = (node, depth) => {
+      if (left <= 0 || depth > 16) return;
+      if (node.nodeType === 3) {
+        add(sampleText(node.nodeValue));
+        return;
+      }
+      if (node.nodeType !== 1 || SAMPLE_SKIP.has(node.tagName.toUpperCase())) return;
+      const tag = node.tagName.toLowerCase();
+      const classes = String(node.getAttribute('class') || '').trim().split(/\s+/)
+        .filter(Boolean).slice(0, 4).map((name) => `.${name}`).join('');
+      let link = '';
+      if (tag === 'a') {
+        const url = absoluteUrl(node.getAttribute('href'));
+        if (url) link = ` ${new URL(url).pathname.slice(0, 60)}`;
+      }
+      add(`<${tag}${node.id ? `#${node.id}` : ''}${classes}${link}>`);
+      let elements = 0;
+      for (const child of node.childNodes) {
+        if (child.nodeType === 1) {
+          elements += 1;
+          if (elements > SAMPLE_CHILDREN) continue;
+        }
+        walk(child, depth + 1);
+      }
+      if (elements > SAMPLE_CHILDREN) add(`(+${elements - SAMPLE_CHILDREN})`);
+      add('</>');
+    };
+    if (root) walk(root, 0);
+    return {
+      version: VERSION,
+      path: String(location.pathname).slice(0, 200),
+      title: clean(document.title, 120),
+      tables: document.querySelectorAll('table').length,
+      forms: document.querySelectorAll('form').length,
+      textLength: document.body ? textOf(document.body).length : 0,
+      html: parts.join(''),
+    };
   }
 
   function detect() {
@@ -1039,6 +1140,7 @@
       offers,
       noResults: saysNoResults(bodyText),
       hasLoginForm: loginForm(),
+      asksToSignIn: offers.length === 0 && asksToSignIn(bodyText),
       // La sesion vista en la misma pagina de donde salen los precios.
       session: sessionChoice(sessionFacts()),
       textLength: bodyText.length,
@@ -1055,11 +1157,12 @@
     odooShopChoice,
     sessionChoice,
     loginUrlChoice,
+    asksToSignIn,
     wooOffers,
     shopifyOffers,
     vtexOffers,
     prestaShopOffers,
   };
-  globalThis.__vinabikeStoreReader = { version: VERSION, detect, readApi, readPage, rules };
+  globalThis.__vinabikeStoreReader = { version: VERSION, detect, readApi, readPage, samplePage, rules };
   return { ready: true, version: VERSION };
 })();
