@@ -2110,7 +2110,10 @@ Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
   forma propia (inclinado, con esquinas suyas) sale tal cual, sin caja ni
   sombra. A una imagen opaca la app le redondea las esquinas (radio 9,33 %
   del ancho). Entra a 540 px de ancho. Tocarlo le cambia la forma: se
-  arrastra, no se toca.
+  arrastra, no se toca. Si entró redondeado, un toque le devuelve la forma del
+  PNG; los siguientes lo recortan en cuadrado y en círculo, y el ciclo vuelve a
+  empezar (2026-12-15: un botón con margen transparente de 4 px también entró
+  redondeado y así recuperó su corte).
 - **Agrandar o achicar:** `phone_touch.sh pinch`; el `input` de Android no
   hace el gesto de dos dedos. Escala `D1 / (D0 + 16)` al abrir y
   `D1 / (D0 − 15)` al cerrar, en pasos de cerca de 1 %. Los dos dedos parten
