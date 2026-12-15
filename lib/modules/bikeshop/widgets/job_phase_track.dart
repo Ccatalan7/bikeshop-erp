@@ -6,10 +6,11 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/job_phase.dart';
 import '../models/workshop_operation_metrics.dart';
 
-/// La línea de las fases (lienzo «Fases del trabajo», 2026-12-15): la fase
-/// del trabajo abierta en sus tres pasos, con el botón entre lo hecho y lo que
-/// sigue, y las otras dos plegadas. El mismo ancho en todas las filas: de
-/// arriba abajo se lee en qué fase va cada trabajo.
+/// Las tres etapas de la fase del trabajo: tres líneas iguales, cada una con su
+/// nombre debajo, y el botón siempre a la derecha (dueño, 2026-12-15: «todas
+/// las fases deberían mostrar 3 líneas… con las mismas dimensiones»). Las otras
+/// dos fases se ven al abrir el panel. El mismo ancho en todas las filas: las
+/// líneas y el botón caen en la misma columna de arriba abajo.
 class JobPhaseTrack extends StatelessWidget {
   const JobPhaseTrack({
     super.key,
@@ -21,7 +22,7 @@ class JobPhaseTrack extends StatelessWidget {
 
   final JobPhaseBoard board;
 
-  /// El ancho disponible; los pasos se encogen con él, el botón no.
+  /// El ancho disponible; las líneas se encogen con él, el botón no.
   final double width;
 
   /// Señalada con el mouse, o con su panel abierto.
@@ -31,107 +32,94 @@ class JobPhaseTrack extends StatelessWidget {
   final bool busy;
 
   static const double fullWidth = 288;
-
-  /// Lo mínimo en que caben el botón y los pasos.
-  static const double minWidth = 140;
   static const double height = 22;
   static const double _bar = 5;
+  static const double _gap = 6;
   static const double _knob = 22;
-  static const double _slot = 30;
+  static const double _knobGap = 10;
+
+  /// Bajo este ancho el nombre no se lee: quedan las líneas solas.
+  static const double _minLabelWidth = 54;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final roles = VinabikeThemeRoles.of(context);
-    final off = scheme.outlineVariant.withValues(alpha: 0.7);
-    // 3 pasos de 50, 2 fases plegadas de 25 y 2 separaciones de 14, a escala
-    // de lo que deje libre el par de huecos del botón.
-    final scale = (math.max(width, minWidth) - 2 * _slot) / 228;
-    final stepWidth = 50 * scale;
-    final foldWidth = 25 * scale;
-    final gapWidth = 14 * scale;
+    final lineWidth = math.max(0.0, (width - _knob - _knobGap - 2 * _gap) / 3);
+    final labels = board.stepLabels;
+    final showLabels = labels.isNotEmpty && lineWidth >= _minLabelWidth;
 
-    Widget bar(double barWidth, {double fill = 0, Color? color}) => SizedBox(
-          width: barWidth,
-          height: _bar,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(_bar / 2),
-            child: ColoredBox(
-              color: off,
-              child: fill <= 0
-                  ? null
-                  : Align(
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: math.min(fill, 1),
-                        heightFactor: 1,
-                        child: ColoredBox(color: color ?? scheme.primary),
-                      ),
-                    ),
-            ),
+    Widget step(int index) {
+      final state = board.stepStates[index];
+      final (line, text) = switch (state) {
+        JobPhaseStepState.done => (scheme.primary, scheme.onSurfaceVariant),
+        JobPhaseStepState.next => (
+            scheme.primary.withValues(alpha: 0.35),
+            scheme.onSurface
           ),
-        );
-
-    Widget slot(int index) {
-      final isKnob = board.knob != JobPhaseKnob.none && board.knobSlot == index;
-      if (isKnob) {
-        return SizedBox(
-          width: _slot,
-          child: Center(child: _Knob(kind: board.knob, hot: hot, busy: busy)),
-        );
-      }
-      final passed = board.doneSteps[index] && board.doneSteps[index + 1];
+        JobPhaseStepState.waiting => (roles.warning.accent, scheme.onSurface),
+        JobPhaseStepState.missing => (roles.danger.accent, scheme.onSurface),
+        JobPhaseStepState.pending => (
+            scheme.outlineVariant,
+            scheme.onSurfaceVariant
+          ),
+      };
+      final current =
+          state != JobPhaseStepState.done && state != JobPhaseStepState.pending;
       return SizedBox(
-        width: _slot,
-        child: Center(
-          child: Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: passed ? scheme.primary : scheme.outlineVariant,
-              shape: BoxShape.circle,
+        width: lineWidth,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: line,
+                borderRadius: BorderRadius.circular(_bar / 2),
+              ),
+              child: SizedBox(width: lineWidth, height: _bar),
             ),
-          ),
+            if (showLabels) ...[
+              const SizedBox(height: 3),
+              Text(
+                labels[index],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textScaler:
+                    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.2,
+                  fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                  color: text,
+                ),
+              ),
+            ],
+          ],
         ),
       );
     }
 
-    final children = <Widget>[];
-    for (final phase in JobPhase.values) {
-      if (children.isNotEmpty) children.add(SizedBox(width: gapWidth));
-      // Cancelado, o un estado sin etapa: las tres plegadas, sin avanzar.
-      final open = board.phase == null
-          ? phase == JobPhase.reception
-          : phase == board.phase;
-      if (open) {
-        for (var step = 0; step < 3; step++) {
-          if (step > 0) children.add(slot(step - 1));
-          children.add(bar(stepWidth, fill: board.doneSteps[step] ? 1 : 0));
-        }
-        continue;
-      }
-      final fold = board.folds[phase];
-      children.add(bar(
-        foldWidth,
-        fill: (fold?.done ?? 0) / 3,
-        color: fold?.alert == true ? roles.danger.accent : null,
-      ));
-    }
-    final line = SizedBox(
-      height: height,
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
-    );
     return ExcludeSemantics(
-      child: width >= minWidth
-          ? line
-          : SizedBox(
-              width: width,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: line,
-              ),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Row(
+          children: [
+            for (var index = 0; index < 3; index++) ...[
+              if (index > 0) const SizedBox(width: _gap),
+              step(index),
+            ],
+            const SizedBox(width: _knobGap),
+            SizedBox(
+              width: _knob,
+              child: board.knob == JobPhaseKnob.none
+                  ? null
+                  : _Knob(kind: board.knob, hot: hot, busy: busy),
             ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -203,7 +191,8 @@ class _Knob extends StatelessWidget {
   }
 }
 
-/// La línea con lo que dice debajo: «**Taller**  En cola · 10,7 h».
+/// Lo que dice la fase, con sus tres líneas debajo: «**Taller**  En cola ·
+/// 10,7 h».
 class JobPhaseSummary extends StatelessWidget {
   const JobPhaseSummary({
     super.key,
@@ -266,13 +255,20 @@ class JobPhaseSummary extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          JobPhaseTrack(board: board, width: width, hot: hot, busy: busy),
-          const SizedBox(height: 4),
           SizedBox(
             width: width,
             // Si falta ancho se corta lo que se dice, nunca las horas.
             child: Row(
               children: [
+                // Falta la aprobación de una fase que ya pasó.
+                if (board.alert) ...[
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 14,
+                    color: VinabikeThemeRoles.of(context).danger.accent,
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Flexible(
                   child: Text.rich(
                     TextSpan(
@@ -302,6 +298,8 @@ class JobPhaseSummary extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 4),
+          JobPhaseTrack(board: board, width: width, hot: hot, busy: busy),
         ],
       ),
     );

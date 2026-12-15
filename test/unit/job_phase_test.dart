@@ -45,7 +45,6 @@ void main() {
       expect(board.situation, 'Diagnóstico');
       expect(board.doneSteps, [true, false, false]);
       expect(board.knob, JobPhaseKnob.go);
-      expect(board.knobSlot, 0);
       expect(_states(board, JobPhase.reception), [
         JobPhaseStepState.done,
         JobPhaseStepState.next,
@@ -61,7 +60,6 @@ void main() {
       final board = _board(waitingJson());
       expect(board.situation, 'Esperando aprobación');
       expect(board.knob, JobPhaseKnob.customer);
-      expect(board.knobSlot, 1);
       final steps = board.view(JobPhase.reception).steps;
       expect(steps[1].note, '\$110.000 · v2 · 12-12');
       expect(steps[2].state, JobPhaseStepState.waiting);

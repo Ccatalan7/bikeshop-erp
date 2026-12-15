@@ -167,12 +167,35 @@ class JobPhaseBoard {
   JobPhaseView view(JobPhase phase) =>
       views.firstWhere((view) => view.phase == phase);
 
-  /// Entre qué pasos va el botón: después del último hecho de corrido, y
-  /// nunca fuera de los dos huecos entre los tres pasos.
-  int get knobSlot {
-    final firstPending = doneSteps.indexOf(false);
-    final reached = firstPending < 0 ? doneSteps.length : firstPending;
-    return reached <= 1 ? 0 : 1;
+  /// Cómo se llaman las tres etapas de la fase del trabajo. Vacía: cancelado.
+  List<String> get stepLabels {
+    final current = phase;
+    if (current == null) return const [];
+    if (views.isNotEmpty) {
+      return [for (final step in view(current).steps) step.label];
+    }
+    return switch (current) {
+      JobPhase.reception => const ['Diagnóstico', 'Presupuesto', 'Aprobación'],
+      JobPhase.workshop => const ['Comenzar', 'En curso', 'Terminado'],
+      JobPhase.handover => const ['Factura', 'Pago', 'Entrega'],
+    };
+  }
+
+  /// Cómo va cada una de las tres. Siempre hay a lo más una «la que sigue».
+  List<JobPhaseStepState> get stepStates {
+    final current = phase;
+    if (current != null && views.isNotEmpty) {
+      return [for (final step in view(current).steps) step.state];
+    }
+    final next = current == null ? -1 : doneSteps.indexOf(false);
+    return [
+      for (var i = 0; i < 3; i++)
+        doneSteps[i]
+            ? JobPhaseStepState.done
+            : i == next
+                ? JobPhaseStepState.next
+                : JobPhaseStepState.pending,
+    ];
   }
 
   /// Sin la lectura de la base (recién abierta la pantalla, o el interruptor

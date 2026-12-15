@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "job-phase-three-equal-lines",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Etapa: tres líneas iguales",
+  "summary": "La columna «Etapa» muestra tres líneas iguales en cada fila, una por cada paso de la fase del trabajo, con su nombre debajo y la flecha siempre en el mismo lugar. Antes eran cinco líneas de largos distintos.",
+  "items": [
+    "El paso que sigue va en negrita; un aviso rojo marca el trabajo que avanzó sin su aprobación."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_phase_track.dart",
+      "sha256": "605e85760ac8caf6e5a5b1acc469172bf9c9608bf52ecc2093de9ba7bdc5d7f5"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_phase.dart",
+      "sha256": "afc60b3fd663036f34e6df9182222137f5fe09dc566be03acb070cf5780fc037"
+    }
+  ]
+}
