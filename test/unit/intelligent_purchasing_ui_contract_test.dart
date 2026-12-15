@@ -207,7 +207,7 @@ void main() {
     expect(jobs, contains('final succeeded = await widget.onStatusSelected'));
     final selectStatus = jobs.substring(
       jobs.indexOf('Future<void> _selectStatus'),
-      jobs.indexOf('void _openStatusSettings'),
+      jobs.indexOf('Widget _buildSupplyTraceEntry('),
     );
     expect(
       selectStatus.indexOf('final succeeded = await widget.onStatusSelected'),

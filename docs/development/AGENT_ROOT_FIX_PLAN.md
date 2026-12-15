@@ -1944,8 +1944,28 @@ camino para proponerlos solo. Dónde: `payment_terminal_settlements` y la
 conciliación. Se toma con el área 13 de la inspección. Es contabilidad: se
 prueba como R-21.
 
+**R-99 · El manual que abre el «?» de Trabajos describe la tabla de julio
+(2026-12-15).** Habla de la columna «Flujo», que no existe desde el 7 de
+diciembre, y manda a registrar la aprobación desde el chip de la propuesta y a
+facturar con «Facturar presupuesto». Raíz: es un PDF armado a mano con
+`scripts/generate_user_manual_pdfs.py`, que pide una biblioteca (`reportlab`)
+que no está en el Mac ni en ningún entorno del repositorio; el texto
+(`docs/user-guides/JOBS_TABLE_USER_GUIDE.md`) y el PDF se mueven aparte de la
+pantalla, y su prueba sólo mira que existan ciertas frases. El del sitio web
+sale del mismo camino. Arreglo: que la app muestre el texto mismo, como
+documento dentro del ERP, y que una prueba compare los nombres de columnas,
+fases y botones que cita con los del código; reescribir el de Trabajos con las
+tres fases. Dónde: `_openJobsTableManual` de `pegas_table_page.dart` y
+`asset_pdf_preview_dialog.dart`. Liviano.
+
 ### Cerrado
 
+- 2026-12-15 · La búsqueda de Trabajos se recordaba sin mostrarse: en
+  escritorio el campo no tenía controlador, así que al volver a la tabla la
+  lista seguía filtrada con el campo vacío, y la ✕ quitaba el filtro y dejaba
+  el texto. → Un solo controlador para los tres campos (escritorio, tableta y
+  teléfono). Encontrado mirando la tabla con las fases, junto con el estado de
+  cada bici desbordado 4 px en un trabajo de varias (alto fijo de 60).
 - 2026-12-15 · El asistente contaba dos veces lo que sale de bodega. La línea
   de un trabajo facturado es la misma línea de su factura, y la demanda sumaba
   las dos, más los presupuestos anulados o sin facturar (1.180 unidades contra

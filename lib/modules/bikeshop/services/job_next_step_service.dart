@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/job_next_step.dart';
+import '../models/job_phase.dart';
+import '../models/job_phase_facts.dart';
 
 /// Lo que sigue en cada trabajo, leído de la base
 /// (`mechanic_job_next_steps_v1`, 20261215003000). Uno para toda la app: la
@@ -20,6 +22,11 @@ class JobNextStepService extends ChangeNotifier {
 
   JobNextStepMode _mode = JobNextStepMode.shadow;
   final Map<String, JobNextPlan> _plans = {};
+  Map<JobStepCode, JobStepTarget> _targets = const {};
+
+  /// Las fases ya armadas: la tabla las pide por columna y por fila, y sólo
+  /// cambian con una lectura.
+  final Map<String, ({String? statusName, JobPhaseBoard board})> _boards = {};
   Future<void>? _openRead;
 
   JobNextStepMode get mode => _mode;
@@ -29,6 +36,23 @@ class JobNextStepService extends ChangeNotifier {
   JobNextPlan? planFor(String? jobId) {
     if (!enabled || jobId == null) return null;
     return _plans[jobId];
+  }
+
+  /// Las fases de un trabajo con lo que se puede hacer en cada una. Nulo sin
+  /// la lectura, o si no trae los hechos de cada paso: la pantalla dibuja la
+  /// fase desde el estado, sin acciones.
+  JobPhaseBoard? boardFor(String? jobId, {String? statusName}) {
+    final plan = planFor(jobId);
+    if (plan == null || identical(plan.facts, JobPhaseFacts.none)) return null;
+    final built = _boards[plan.jobId];
+    if (built != null && built.statusName == statusName) return built.board;
+    final board = JobPhaseBoard.fromPlan(
+      plan,
+      targets: _targets,
+      statusName: statusName,
+    );
+    _boards[plan.jobId] = (statusName: statusName, board: board);
+    return board;
   }
 
   /// Los trabajos abiertos del taller y los entregados que todavía deben, en
@@ -66,9 +90,15 @@ class JobNextStepService extends ChangeNotifier {
 
   void clear() {
     _plans.clear();
+    _boards.clear();
+    _targets = const {};
     _mode = JobNextStepMode.shadow;
     notifyListeners();
   }
+
+  /// Sólo para pruebas: deja una lectura puesta sin ir a la base.
+  @visibleForTesting
+  void debugApply(JobNextStepsRead read) => _apply(read, requested: null);
 
   Future<void> _read(List<String>? jobIds) async {
     try {
@@ -86,7 +116,9 @@ class JobNextStepService extends ChangeNotifier {
   }
 
   void _apply(JobNextStepsRead read, {required List<String>? requested}) {
+    _boards.clear();
     _mode = read.mode;
+    if (read.targets.isNotEmpty) _targets = read.targets;
     if (requested == null) {
       _plans
         ..clear()

@@ -367,7 +367,7 @@ void main() {
     final jobsHeader = _section(
       table,
       'MainLayoutCompactHeader _buildMobileMainLayoutHeader()',
-      'void _updateMobileSearch',
+      'void _updateSearch',
     );
     expect(jobsHeader, contains('if (_isSearchExpanded)'));
     expect(
@@ -384,8 +384,8 @@ void main() {
     expect(jobsHeader, contains("tooltip: 'Cambiar vista del taller'"));
     expect(jobsHeader, contains('search: MainLayoutCompactSearch('));
     expect(jobsHeader, contains("ValueKey('workshop-mobile-search-field')"));
-    expect(jobsHeader, contains('controller: _mobileSearchController'));
-    expect(jobsHeader, contains('onChanged: _updateMobileSearch'));
+    expect(jobsHeader, contains('controller: _searchController'));
+    expect(jobsHeader, contains('onChanged: _updateSearch'));
     expect(jobsHeader, contains("ValueKey('workshop-mobile-search-close')"));
     expect(jobsHeader, contains("tooltip: 'Cerrar búsqueda'"));
     expect(
@@ -398,13 +398,19 @@ void main() {
 
     final clearSearch = _section(
       table,
-      'void _clearMobileSearch()',
+      'void _clearSearch()',
       'Widget _buildMobileFilterTabs',
     );
-    expect(clearSearch, contains('_mobileSearchController.clear();'));
-    expect(clearSearch, contains("_updateMobileSearch('');"));
-    expect(table, contains('_mobileSearchController.text = _searchTerm;'));
-    expect(table, contains('_mobileSearchController.dispose();'));
+    expect(clearSearch, contains('_searchController.clear();'));
+    expect(clearSearch, contains("_updateSearch('');"));
+    expect(table, contains('_searchController.text = _searchTerm;'));
+    expect(table, contains('_searchController.dispose();'));
+    expect(
+      'controller: _searchController,'.allMatches(table).length,
+      3,
+      reason: 'Los tres campos muestran la búsqueda que filtra la lista: se '
+          'recuerda al salir, y la ✕ borra el texto junto con el filtro.',
+    );
   });
 
   test('mobile job cards enter the inline canonical workspace', () {
@@ -1060,8 +1066,7 @@ void main() {
     }
 
     final actionStart = table.indexOf('Widget _buildMobileCardAction');
-    final actionEnd =
-        table.indexOf('String _jobStageVersion', actionStart);
+    final actionEnd = table.indexOf('String _jobStageVersion', actionStart);
     expect(actionStart, greaterThanOrEqualTo(0));
     expect(actionEnd, greaterThan(actionStart));
     expect(
@@ -1097,28 +1102,16 @@ void main() {
     expect(expanded, contains('required String? diagnosis'));
   });
 
-  // Desde B4.2 el menú sólo elige, agrupado por etapa: crear, editar,
-  // ordenar y borrar estados es de «Estados personalizados», a un toque.
+  // El menú sólo elige, por fase y con filas de 48 en el teléfono
+  // (`test/widgets/job_status_phase_list_test.dart`): crear, editar, ordenar
+  // y borrar estados es de «Estados personalizados», en el menú lateral.
   test('mobile status selector selects; management lives in its page', () {
-    final statusList = _section(
+    expect(statusMenu, contains('JobStatusPhaseList('));
+    expect(
       statusMenu,
-      'Widget _buildStatusList(',
-      'Widget _buildStageHeader(',
+      contains('touch: ResponsiveViewport.usesCompactShell(context)'),
     );
-    final compactOption = _section(
-      statusMenu,
-      'Widget _buildStatusChip(',
-      'Widget _buildStatusSettingsLink(',
-    );
-
-    expect(statusList, contains("ValueKey('workshop-status-compact-list')"));
-    _expectLiteralTouchHeight(
-      compactOption,
-      owner: 'compact status selection',
-    );
-    expect(compactOption, contains("'Cambiar estado a \${status.name}'"));
-    expect(statusMenu, contains("router.go('/taller/estados')"));
-    expect(statusMenu, contains("label: const Text('Editar estados')"));
+    expect(mainLayout, contains("route: '/taller/estados'"));
     expect(statusMenu, isNot(contains("'Eliminar estado'")));
     expect(statusMenu, isNot(contains('ReorderableListView')));
   });

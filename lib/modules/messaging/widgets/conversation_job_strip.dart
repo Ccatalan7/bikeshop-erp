@@ -8,9 +8,9 @@ import '../../bikeshop/models/job_quote_version.dart';
 import '../services/conversation_jobs_service.dart';
 
 /// La franja del trabajo, arriba del chat (B2.2, R-27): el número y la bici,
-/// el estado con su etapa y el mismo menú de la tabla, lo aprobado y el saldo,
-/// y una acción según la etapa. Con más de un trabajo, el número abre la
-/// lista para elegir de cuál se habla.
+/// el estado con el mismo menú de la tabla, lo aprobado y el saldo, y las
+/// fases del trabajo con lo que se puede hacer. Con más de un trabajo, el
+/// número abre la lista para elegir de cuál se habla.
 class ConversationJobStrip extends StatelessWidget {
   const ConversationJobStrip({
     super.key,
@@ -24,7 +24,7 @@ class ConversationJobStrip extends StatelessWidget {
     this.onOpenJob,
     this.onStatusTap,
     this.onAction,
-    this.nextStep,
+    this.phases,
     this.quote,
   });
 
@@ -44,11 +44,13 @@ class ConversationJobStrip extends StatelessWidget {
 
   /// Recibe el contexto del estado, para anclar el menú a él.
   final void Function(BuildContext anchorContext)? onStatusTap;
+
+  /// La acción de la franja según la etapa. Nula con las fases leídas de la
+  /// base: ahí está todo lo que se puede hacer.
   final ValueChanged<ConversationJobAction>? onAction;
 
-  /// El botón del siguiente paso (flujo del trabajo, bloque 1): con el botón
-  /// encendido en el taller, reemplaza a la acción de la franja.
-  final Widget? nextStep;
+  /// Las fases del trabajo, las mismas de la tabla.
+  final Widget? phases;
 
   /// Las versiones del presupuesto del trabajo (flujo del trabajo, bloque 2).
   final JobQuoteHistory? quote;
@@ -79,16 +81,15 @@ class ConversationJobStrip extends StatelessWidget {
       onTap: onStatusTap,
     );
     final moneyText = money.isEmpty ? null : _MoneyLine(text: money);
-    final actionButton = nextStep ??
-        (action == null || onAction == null
-            ? null
-            : VbButton(
-                key: ValueKey('conversation-job-action-${action.name}'),
-                label: action.label,
-                busy: actionBusy,
-                density: compact ? VbDensity.touch : VbDensity.comfortable,
-                onPressed: () => onAction!(action),
-              ));
+    final actionButton = action == null || onAction == null
+        ? null
+        : VbButton(
+            key: ValueKey('conversation-job-action-${action.name}'),
+            label: action.label,
+            busy: actionBusy,
+            density: compact ? VbDensity.touch : VbDensity.comfortable,
+            onPressed: () => onAction!(action),
+          );
 
     Widget twoRows() => Column(
           mainAxisSize: MainAxisSize.min,
@@ -101,26 +102,21 @@ class ConversationJobStrip extends StatelessWidget {
                 status,
               ],
             ),
-            if (moneyText != null || (actionButton != null && nextStep == null))
+            if (moneyText != null || actionButton != null)
               Padding(
                 padding: EdgeInsets.only(top: compact ? 0 : 4),
                 child: Row(
                   children: [
                     Expanded(child: moneyText ?? const SizedBox.shrink()),
-                    if (actionButton != null && nextStep == null) ...[
+                    if (actionButton != null) ...[
                       const SizedBox(width: 8),
                       actionButton,
                     ],
                   ],
                 ),
               ),
-            // El siguiente paso va en su fila, a lo ancho: el monto no se
-            // aprieta y las salidas bajan si no caben.
-            if (nextStep != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: Align(alignment: Alignment.centerLeft, child: nextStep),
-              ),
+            if (phases != null)
+              Align(alignment: Alignment.centerLeft, child: phases),
           ],
         );
 
@@ -134,6 +130,7 @@ class ConversationJobStrip extends StatelessWidget {
               Flexible(child: moneyText),
             ],
             const Spacer(),
+            if (phases != null) ...[const SizedBox(width: 12), phases!],
             if (actionButton != null) ...[
               const SizedBox(width: 12),
               actionButton,
@@ -155,10 +152,12 @@ class ConversationJobStrip extends StatelessWidget {
           border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
         ),
         // En una franja angosta (el chat al lado de la lista, el teléfono)
-        // el monto y la acción bajan a una segunda fila: nada se corta.
+        // el monto y las fases bajan a su fila: nada se corta.
         child: LayoutBuilder(
           builder: (context, constraints) =>
-              compact || constraints.maxWidth < 760 ? twoRows() : oneRow(),
+              compact || constraints.maxWidth < (phases == null ? 760 : 1040)
+                  ? twoRows()
+                  : oneRow(),
         ),
       ),
     );
@@ -343,7 +342,7 @@ class _CountBadge extends StatelessWidget {
   }
 }
 
-/// El estado con su etapa, en el chip de la tabla.
+/// El estado, en el chip de la tabla.
 class _JobStatus extends StatelessWidget {
   const _JobStatus({
     required this.job,
@@ -366,8 +365,6 @@ class _JobStatus extends StatelessWidget {
           key: const ValueKey('conversation-job-status'),
           label: job.statusName ?? job.statusCode ?? 'Sin estado',
           accentColor: jobStatusColorFromHex(job.statusColor),
-          metaText: job.stage?.label,
-          metaIcon: Icons.timeline_rounded,
           maxWidth: compact ? 168 : 200,
           compact: compact,
           tooltip: tap == null ? null : 'Cambiar estado',

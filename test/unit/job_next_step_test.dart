@@ -1,80 +1,50 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
-import 'package:vinabike_erp/modules/bikeshop/widgets/job_next_step_bar.dart';
-import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
-import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_phase_facts.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_next_step_service.dart';
 
-// El siguiente paso de un trabajo (flujo del trabajo, bloque 1,
-// 20261215003000): la forma en que la app lee el plan de la base y lo que
-// muestra el botón. Qué paso sigue lo decide la base
-// (`mechanic_job_next_step_codes`, probada en supabase/tests/job_next_step.sql).
+import '../support/job_phase_fixtures.dart';
 
-Map<String, dynamic> _plan({
-  String code = 'DIAGNOSTICO',
-  List<Map<String, dynamic>>? steps,
-  Object? total = 55000,
-  Object? approvedTotal,
-}) =>
-    {
-      'job_id': 'job-1',
-      'status_id': 'status-diagnostico',
-      'status_code': code,
-      'stage': 'recepcion',
-      'steps': steps ??
-          [
-            {
-              'code': 'send_quote',
-              'target_status_id': 'status-espera',
-              'target_code': 'ESPERANDO_APROBACION',
-              'target_name': 'Esperando Aprobación',
-            },
-            {
-              'code': 'approve',
-              'target_status_id': 'status-comenzar',
-              'target_code': 'COMENZAR',
-              'target_name': 'COMENZAR',
-            },
-            {
-              'code': 'finish',
-              'target_status_id': 'status-terminado',
-              'target_code': 'FINALIZADO',
-              'target_name': 'Terminado',
-            },
-          ],
-      'needs_approval': true,
-      'total': total,
-      if (approvedTotal != null) 'approved_total': approvedTotal,
-      'balance': 55000,
-      'can_message': true,
-    };
+// El siguiente paso de un trabajo (flujo del trabajo, bloque 1, y las fases,
+// 20261215100000): la forma en que la app lee el plan de la base. Qué paso
+// sigue lo decide la base (`mechanic_job_next_step_codes`, probada en
+// supabase/tests/job_next_step.sql); cómo se ve, `job_phase.dart`.
+
+JobNextPlan _plan(Map<String, dynamic> json) => JobNextPlan.fromMap(json)!;
 
 void main() {
   group('el plan de la base', () {
-    test('el primero es el botón y los otros, las salidas', () {
-      final plan = JobNextPlan.fromMap(_plan())!;
-      expect(plan.primary!.step, JobStepCode.sendQuote);
-      expect(plan.exits.map((option) => option.step),
-          [JobStepCode.approve, JobStepCode.finish]);
-      expect(plan.primary!.targetStatusId, 'status-espera');
-      expect(plan.statusId, 'status-diagnostico');
+    test('el primero es el que sigue, y cada uno trae su estado', () {
+      final plan = _plan(queuedWithoutApprovalJson());
+      expect(plan.primary!.step, JobStepCode.approve);
+      expect(plan.steps.map((option) => option.step),
+          [JobStepCode.approve, JobStepCode.start, JobStepCode.finish]);
+      expect(plan.optionFor(JobStepCode.start)!.targetStatusId, 's-cur');
+      expect(plan.optionFor(JobStepCode.deliver), isNull);
+      expect(plan.statusId, 'status-COMENZAR');
       expect(plan.needsApproval, isTrue);
       expect(plan.canMessage, isTrue);
-      expect(plan.total, 55000);
+      expect(plan.total, 47000);
     });
 
     test('un paso que esta app no conoce no se muestra', () {
-      final plan = JobNextPlan.fromMap(_plan(steps: [
-        {'code': 'teleport'},
-        {'code': 'finish', 'target_status_id': 'status-terminado'},
-      ]))!;
+      final plan = _plan({
+        ...diagnosedJson(),
+        'steps': [
+          {'code': 'teleport'},
+          {'code': 'finish', 'target_status_id': 's-ter'},
+        ],
+      });
       expect(plan.steps.map((option) => option.step), [JobStepCode.finish]);
     });
 
     test('el monto llega como número o como texto', () {
-      final plan = JobNextPlan.fromMap(
-          _plan(total: '161000.00', approvedTotal: '149000.00'))!;
+      final plan = _plan({
+        ...inProgressJson(),
+        'total': '161000.00',
+        'approved_total': '149000.00',
+      });
       expect(plan.total, 161000);
       expect(plan.changeAmount, 12000);
     });
@@ -83,34 +53,100 @@ void main() {
       final read = JobNextStepsRead.fromMap({'mode': 'raro'})!;
       expect(read.mode, JobNextStepMode.shadow);
       expect(read.plans, isEmpty);
-      expect(
-        JobNextStepsRead.fromMap({
-          'mode': 'on',
-          'jobs': [_plan()],
-        })!
-            .plans
-            .keys,
-        ['job-1'],
-      );
+      expect(read.targets, isEmpty);
+      expect(jobPhaseRead([diagnosedJson()]).plans.keys, ['job-1']);
     });
 
-    test('cada código de la base tiene su paso en la app', () {
+    test('trae a qué estado lleva cada paso, también los de otra fase', () {
+      final targets = jobPhaseRead(const []).targets;
+      expect(targets[JobStepCode.deliver]!.code, 'ENTREGADO');
+      expect(targets[JobStepCode.toWorkshop]!.statusId, 's-com');
+      // Sin estado en el catálogo del taller, no se ofrece.
+      expect(
+          JobStepTarget.mapFrom({
+            'start': {'code': 'EN_CURSO'}
+          }),
+          isEmpty);
+    });
+
+    test('cada código que propone la base tiene su paso en la app', () {
       const codes = [
         'diagnose', 'prepare_quote', 'send_quote', 'resend_quote', //
-        'approve', 'approve_phone', 'decline', 'release', 'picked_up',
+        'approve', 'decline', 'release', 'picked_up', 'to_workshop',
         'start', 'missing_part', 'pause', 'finish', 'part_arrived',
         'continue_without', 'contacted', 'resume', 'ask_change',
         'notify_change', 'approve_change', 'back_to_workshop', 'deliver',
-        'collect_deliver', 'collect',
+        'collect',
       ];
       for (final code in codes) {
         expect(JobStepCode.fromCode(code), isNotNull, reason: code);
       }
-      expect(JobStepCode.values.length, codes.length);
+      // Deshacer la aprobación es sólo de la pantalla.
+      expect(JobStepCode.values.length, codes.length + 1);
+    });
+
+    test('cobrar y entregar son dos pasos', () {
+      final plan = _plan(readyJson());
+      expect(plan.primary!.step, JobStepCode.collect);
+      expect(plan.optionFor(JobStepCode.deliver), isNotNull);
+      expect(JobStepCode.fromCode('collect_deliver'), isNull);
     });
   });
 
-  group('lo que dice el botón', () {
+  group('los hechos de cada paso', () {
+    test('la aprobación, la factura y las fechas', () {
+      final facts = _plan(readyJson(paid: 73000)).facts;
+      expect(facts.approval!.channel, 'workshop');
+      expect(facts.invoice!.number, 'FV-00002');
+      expect(facts.invoice!.paid, 73000);
+      expect(facts.invoice!.paidAt, DateTime.utc(2026, 12, 13, 18));
+      expect(facts.finishedAt, DateTime.utc(2026, 12, 12, 18));
+      expect(facts.isQuotation, isFalse);
+      expect(facts.isInShop, isTrue);
+    });
+
+    test('un borrador se distingue de una factura confirmada', () {
+      JobPhaseInvoice invoice(String status) =>
+          JobPhaseInvoice.fromMap({'number': 'FV', 'status': status})!;
+      expect(invoice('draft').isDraft, isTrue);
+      expect(invoice('borrador').isDraft, isTrue);
+      expect(invoice('confirmed').isDraft, isFalse);
+    });
+  });
+
+  group('la lectura compartida', () {
+    tearDown(JobNextStepService.shared.clear);
+
+    test('las fases se arman una vez por lectura', () {
+      final service = JobNextStepService.shared
+        ..debugApply(jobPhaseRead([waitingJson()]));
+      final first = service.boardFor('job-1', statusName: 'Diagnóstico');
+      expect(first, isNotNull);
+      expect(service.boardFor('job-1', statusName: 'Diagnóstico'), same(first));
+      service.debugApply(jobPhaseRead([waitingJson()]));
+      expect(service.boardFor('job-1', statusName: 'Diagnóstico'),
+          isNot(same(first)));
+    });
+
+    test('una base sin los hechos de cada paso no ofrece acciones', () {
+      final service = JobNextStepService.shared
+        ..debugApply(jobPhaseRead([waitingJson()..remove('facts')]));
+      expect(service.planFor('job-1'), isNotNull);
+      expect(service.boardFor('job-1'), isNull);
+    });
+
+    test('en sombra no hay plan', () {
+      final service = JobNextStepService.shared
+        ..debugApply(JobNextStepsRead.fromMap({
+          'mode': 'shadow',
+          'jobs': [waitingJson()],
+        })!);
+      expect(service.planFor('job-1'), isNull);
+      expect(service.boardFor('job-1'), isNull);
+    });
+  });
+
+  group('lo que dice cada paso', () {
     test('el que le escribe al cliente lo dice con el avión', () {
       expect(JobStepCode.sendQuote.messagesCustomer, isTrue);
       expect(JobStepCode.resendQuote.messagesCustomer, isTrue);
@@ -119,93 +155,10 @@ void main() {
       expect(JobStepCode.finish.messagesCustomer, isFalse);
     });
 
-    test('pedir la aprobación de un cambio lleva la diferencia', () {
-      final plan = JobNextPlan.fromMap(_plan(
-        code: 'EN_CURSO',
-        total: 161000,
-        approvedTotal: 149000,
-        steps: [
-          {'code': 'ask_change'},
-          {'code': 'notify_change'},
-          {'code': 'approve_change'},
-        ],
-      ))!;
-      expect(jobStepButtonLabel(plan.primary!, plan),
-          'Pedir aprobación +\$12.000');
-      expect(jobStepButtonLabel(plan.exits.last, plan, asExit: true), 'Aprobó');
-    });
-
-    test('al lado de «Aprobó en persona», «Por teléfono»', () {
-      final plan = JobNextPlan.fromMap(_plan(steps: [
-        {'code': 'approve', 'target_status_id': 'status-comenzar'},
-        {'code': 'approve_phone', 'target_status_id': 'status-comenzar'},
-      ]))!;
-      expect(jobStepButtonLabel(plan.primary!, plan), 'Aprobó en persona');
-      expect(jobStepButtonLabel(plan.exits.single, plan, asExit: true),
-          'Por teléfono');
-    });
-
     test('el monto va con punto de miles y sin decimales', () {
       expect(jobStepMoney(1234567.4), '\$1.234.567');
       expect(jobStepMoney(900), '\$900');
-    });
-  });
-
-  group('el botón en pantalla', () {
-    Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.resolve(
-                preset: AppearancePresets.vinabike,
-                brightness: Brightness.light),
-            home: Scaffold(body: Center(child: child)),
-          ),
-        );
-
-    testWidgets('un botón lleno y sus salidas, y el toque dice cuál fue',
-        (tester) async {
-      final plan = JobNextPlan.fromMap(_plan())!;
-      JobStepOption? tapped;
-      await pump(
-        tester,
-        JobNextStepBar(
-          plan: plan,
-          onStep: (option, _) => tapped = option,
-        ),
-      );
-      expect(find.text('Enviar presupuesto'), findsOneWidget);
-      expect(find.text('Aprobó en persona'), findsOneWidget);
-      expect(find.text('Terminar'), findsOneWidget);
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('job-next-step-exit-finish')));
-      expect(tapped?.step, JobStepCode.finish);
-    });
-
-    testWidgets('mientras un paso corre, los demás quedan quietos',
-        (tester) async {
-      final plan = JobNextPlan.fromMap(_plan())!;
-      var taps = 0;
-      await pump(
-        tester,
-        JobNextStepBar(
-          plan: plan,
-          busyStep: JobStepCode.sendQuote,
-          onStep: (_, __) => taps++,
-        ),
-      );
-      await tester.tap(find.byKey(const ValueKey('job-next-step-exit-finish')));
-      expect(taps, 0);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    });
-
-    testWidgets('sin pasos no muestra nada', (tester) async {
-      final plan = JobNextPlan.fromMap(_plan(steps: const []))!;
-      await pump(
-        tester,
-        JobNextStepBar(plan: plan, onStep: (_, __) {}),
-      );
-      expect(find.byType(ElevatedButton), findsNothing);
-      expect(find.text('Enviar presupuesto'), findsNothing);
+      expect(jobStepMoney(-12000), '-\$12.000');
     });
   });
 }

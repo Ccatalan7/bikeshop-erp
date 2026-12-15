@@ -45,9 +45,9 @@ void main() {
     expect(table, contains('_operationalStatusColor(job)'));
     expect(
       statusMenu,
-      contains("? 'Estado operativo y presupuesto'"),
+      contains('widget.job.isStandaloneQuotation ||'),
       reason:
-          'The same status dialog must expose both independent axes for a bike-backed budget.',
+          'Con bici, el presupuesto se aprueba desde las fases; el menú de estado sólo lo ofrece en una cotización sin bici o con las fases apagadas.',
     );
     expect(
       statusMenu,
@@ -57,12 +57,11 @@ void main() {
     );
     expect(
       form,
-      contains(
-        'El estado operativo y las decisiones de presupuesto o garantía se cambian desde el chip Estado de la tabla.',
-      ),
+      contains('JobPhaseCell('),
       reason:
-          'The form must explain the single lifecycle owner instead of rendering a second status editor.',
+          'El formulario usa las mismas fases y el mismo menú de la tabla, no otro editor de estado.',
     );
+    expect(form, contains('JobStatusManager('));
     expect(table, contains('OperationalStatusBadge('));
     expect(
       operationalBadge,
@@ -147,7 +146,8 @@ void main() {
     ).readAsStringSync();
     expect(
       block,
-      contains('final expired = job.quotationStatus == QuotationStatus.expired;'),
+      contains(
+          'final expired = job.quotationStatus == QuotationStatus.expired;'),
     );
     expect(block, isNot(contains('effectiveQuotationStatus')));
     expect(statusMenu, contains('JobApprovalBlock('));

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_anchored_popover.dart';
@@ -11,28 +10,33 @@ import '../widgets/job_approval_block.dart';
 import '../services/job_status_service.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_stage.dart';
-import '../models/job_status_stage_groups.dart';
+import '../models/job_status_phases.dart';
+import '../services/job_next_step_service.dart';
 import '../widgets/job_stage_move_reason_panel.dart';
+import '../widgets/job_status_phase_list.dart';
 import '../widgets/warranty_decision_pending_notice.dart';
 import '../widgets/job_supply_needs_panel.dart';
 import '../../purchases/models/intelligent_purchasing_models.dart';
 
-// El menú de estado de un trabajo: elegir un estado, la aprobación del
-// cliente (B1.4), los repuestos que faltan y la decisión de garantía. Era
-// privado de la tabla del taller (`pegas_table_page.dart`); vive aquí desde
-// B2.2 para que el chat de WhatsApp abra el mismo menú (R-27). Desde B4.2 los
-// estados van agrupados por las cinco etapas y el menú sólo elige: crearlos,
-// editarlos, ordenarlos o borrarlos es de «Estados personalizados»
-// (`/taller/estados`), a un toque desde el pie. Quien lo abre decide qué
-// hace cada acción con los callbacks: el menú no guarda nada por su cuenta.
-// Con la regla de las etapas encendida (`on`), volver atrás entre etapas,
-// cancelar o reabrir pide antes el motivo, en el mismo menú (B4.2).
+// El menú de estado de un trabajo, el mismo en la tabla, el formulario, el
+// calendario y el chat (R-27): los estados de la fase en que va, los repuestos
+// que faltan y la decisión de garantía. La aprobación y los pasos del trabajo
+// se hacen desde las fases («Etapa»); aquí queda sólo la de una cotización sin
+// bici, que no las tiene. El menú sólo elige: crear, editar, ordenar o borrar
+// estados es de «Estados personalizados» (`/taller/estados`). Quien lo abre
+// decide qué hace cada acción: el menú no guarda nada por su cuenta. Con la
+// regla de las etapas encendida (`on`), volver atrás entre etapas, cancelar o
+// reabrir pide antes el motivo, en el mismo menú (B4.2).
 
 class JobStatusManager extends StatefulWidget {
   final MechanicJob job;
   final List<MechanicJobBike> jobBikes;
   final JobSupplyAttention? supplyAttention;
   final JobStatusService jobStatusService;
+
+  /// El estado que se está cambiando cuando no es el del trabajo: el de una
+  /// bici en un trabajo de varias.
+  final String? currentStatusId;
 
   /// Cambia el estado. [JobStageMoveReason] viene cuando la regla de las
   /// etapas pidió el motivo; si no, es nulo.
@@ -71,6 +75,7 @@ class JobStatusManager extends StatefulWidget {
     this.jobBikes = const <MechanicJobBike>[],
     this.supplyAttention,
     required this.jobStatusService,
+    this.currentStatusId,
     required this.onStatusSelected,
     this.asksStageMoveReason = true,
     this.onSupplyNeedResolve,
@@ -232,13 +237,6 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     Navigator.pop(context);
   }
 
-  /// «Editar estados»: la lista del taller se edita en su página.
-  void _openStatusSettings() {
-    final router = GoRouter.of(context);
-    Navigator.of(context).pop();
-    router.go('/taller/estados');
-  }
-
   Widget _buildSupplyTraceEntry(BuildContext context) {
     final attention = _localSupplyAttention;
     final active = attention?.activeNeedCount ?? 0;
@@ -282,11 +280,14 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     return ListenableBuilder(
       listenable: widget.jobStatusService,
       builder: (context, _) {
-        final currentStatusId =
-            widget.job.statusId ?? widget.job.customStatus?.id;
-        final stageGroups = groupJobStatusesByStage(
+        final currentStatusId = widget.currentStatusId ??
+            widget.job.statusId ??
+            widget.job.customStatus?.id;
+        final isWarranty = widget.job.jobType == JobType.warranty;
+        final statusMenu = jobStatusesByPhase(
           widget.jobStatusService.statuses,
           currentStatusId: currentStatusId,
+          isWarranty: isWarranty,
         );
         final usesCompactLayout = ResponsiveViewport.usesCompactShell(context);
         final activeSupplyNeedCount =
@@ -346,13 +347,15 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                       },
                     ),
                   Expanded(
-                    child: Text(_isCapturingSupplyNeed
-                        ? 'Repuestos del trabajo'
-                        : widget.job.isStandaloneQuotation
-                            ? 'Gestionar ${widget.job.proposalDocumentLabelLower}'
-                            : widget.job.isServiceBudget
-                                ? 'Estado operativo y presupuesto'
-                                : 'Cambiar Estado'),
+                    child: Text([
+                      _isCapturingSupplyNeed
+                          ? 'Repuestos del trabajo'
+                          : widget.job.isStandaloneQuotation
+                              ? widget.job.proposalDocumentLabel
+                              : 'Estado',
+                      if (!_isCapturingSupplyNeed && jobNumber.isNotEmpty)
+                        jobNumber,
+                    ].join(' · ')),
                   ),
                   if (_isCapturingSupplyNeed)
                     IconButton(
@@ -364,15 +367,20 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                 ],
               );
 
+        // La aprobación se registra desde las fases. Aquí, sólo en una
+        // cotización sin bici, o con las fases apagadas en el taller.
+        final showsApproval = (widget.job.isStandaloneQuotation ||
+                !JobNextStepService.shared.enabled) &&
+            (widget.job.isQuotationWorkflow || widget.approval != null);
+        final showsSupply =
+            showsSupplyTrace && !widget.job.isStandaloneQuotation;
+        final showsHeadSections = isWarranty || showsApproval || showsSupply;
         final statusContent = Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.job.jobType == JobType.warranty)
-              _buildWarrantyOutcomeSection(),
-            // La aprobación arriba del menú (B1.4): el estado y su
-            // acción en un solo lugar, sin congelar nada.
-            if (widget.job.isQuotationWorkflow || widget.approval != null)
+            if (isWarranty) _buildWarrantyOutcomeSection(),
+            if (showsApproval)
               JobApprovalBlock(
                 job: widget.job,
                 approval: widget.approval,
@@ -396,16 +404,12 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                           QuotationStatus.pending,
                         ),
               ),
-            if (widget.job.jobType == JobType.warranty ||
-                widget.job.isServiceBudget)
+            if (showsSupply) _buildSupplyTraceEntry(context),
+            if (showsHeadSections && !widget.job.isStandaloneQuotation)
               const Divider(height: 16),
-            if (showsSupplyTrace && !widget.job.isStandaloneQuotation) ...[
-              _buildSupplyTraceEntry(context),
-              const Divider(height: 16),
-            ],
             if (!widget.job.isStandaloneQuotation)
               Flexible(
-                child: _buildStatusList(stageGroups, currentStatusId),
+                child: _buildStatusList(statusMenu, currentStatusId),
               ),
           ],
         );
@@ -446,8 +450,18 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                       ),
                     ],
                   ));
+        // Sólo los estados: el ancho de la lista. Con algo más que leer, o en
+        // los repuestos y el motivo, el de siempre.
+        final listOnly = !_isCapturingSupplyNeed &&
+            !asksReason &&
+            !showsHeadSections &&
+            !widget.job.isStandaloneQuotation;
         final dialogContent = SizedBox(
-          width: usesCompactLayout ? double.maxFinite : 360,
+          width: usesCompactLayout
+              ? double.maxFinite
+              : listOnly
+                  ? 280
+                  : 360,
           child: activeContent,
         );
 
@@ -464,41 +478,36 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                     child: const Text('Cerrar')),
               ];
 
-        // Guide S-05: a select opens as a popover anchored to its trigger, and
-        // "jamás un modal centrado". The centred AlertDialog stays only for the
-        // paths that have no anchor to attach to (bulk toolbar, compact shell,
-        // where the guide asks for a sheet instead).
+        // Anclado al estado que lo abrió. El diálogo queda para lo que no
+        // tiene dónde anclarse (varios trabajos a la vez) y el teléfono.
         if (widget.asPopover) {
           return VbPopoverSurface(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                  child: DefaultTextStyle(
-                    style: Theme.of(context).textTheme.titleSmall ??
-                        const TextStyle(fontWeight: FontWeight.w600),
-                    child: dialogTitle,
+            width: listOnly ? 268 : 360,
+            child: listOnly
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(6),
+                    child: statusContent,
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                        child: DefaultTextStyle(
+                          style: Theme.of(context).textTheme.titleSmall ??
+                              const TextStyle(fontWeight: FontWeight.w600),
+                          child: dialogTitle,
+                        ),
+                      ),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: dialogContent,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: dialogContent,
-                  ),
-                ),
-                if (dialogActions.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: dialogActions,
-                    ),
-                  ),
-              ],
-            ),
           );
         }
 
@@ -656,210 +665,18 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     );
   }
 
-  /// Los estados por etapa. En escritorio, una fila por estado; en
-  /// teléfono, los estados de cada etapa como botones de 48 que se acomodan
-  /// en filas (lienzo «La misma tabla, con cinco cambios», el menú en el
-  /// teléfono). Al pie, «Editar estados».
-  Widget _buildStatusList(
-    List<JobStatusStageGroup> groups,
-    String? currentStatusId,
-  ) {
-    final usesCompactLayout = ResponsiveViewport.usesCompactShell(context);
-    final children = <Widget>[
-      for (final group in groups) ...[
-        _buildStageHeader(group),
-        if (usesCompactLayout)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final status in group.statuses)
-                _buildStatusChip(status, currentStatusId),
-            ],
-          )
-        else
-          for (final status in group.statuses)
-            _buildStatusRow(status, currentStatusId),
-      ],
-      const SizedBox(height: 8),
-      _buildStatusSettingsLink(usesCompactLayout),
-    ];
-
-    if (usesCompactLayout) {
-      return ListView(
-        key: const ValueKey('workshop-status-compact-list'),
-        shrinkWrap: true,
-        children: children,
-      );
-    }
-    // El diálogo centrado de escritorio (el menú por bici, un formulario sin
-    // ancla) le da a la lista una altura fija: se desplaza ella. El menú
-    // anclado se desplaza entero, y ahí la lista es una columna.
-    if (!widget.asPopover) {
-      return ListView(
-        key: const ValueKey('workshop-status-stage-list'),
-        shrinkWrap: true,
-        children: children,
-      );
-    }
-    return Column(
-      key: const ValueKey('workshop-status-stage-list'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+  /// Los estados por fase. El diálogo le da una altura fija y se desplaza la
+  /// lista; el menú anclado se desplaza entero.
+  Widget _buildStatusList(JobStatusPhaseMenu menu, String? currentStatusId) {
+    final list = JobStatusPhaseList(
+      key: const ValueKey('workshop-status-phase-list'),
+      menu: menu,
+      currentStatusId: currentStatusId,
+      touch: ResponsiveViewport.usesCompactShell(context),
+      onSelected: _isChangingStatus
+          ? null
+          : (status) => unawaited(_selectStatus(status)),
     );
-  }
-
-  Widget _buildStageHeader(JobStatusStageGroup group) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      header: true,
-      child: Padding(
-        key: ValueKey('workshop-status-stage-${group.stage?.code ?? 'none'}'),
-        padding: const EdgeInsets.only(top: 12, bottom: 6),
-        child: Text(
-          group.label.toUpperCase(),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-        ),
-      ),
-    );
-  }
-
-  Widget _statusDot(JobStatusCustom status, {required bool selected}) {
-    final color = status.colorValue;
-    return Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? color : color.withValues(alpha: 0.5),
-          width: selected ? 3 : 1,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusRow(JobStatusCustom status, String? currentStatusId) {
-    final isSelected = currentStatusId == status.id;
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: 'Cambiar estado a ${status.name}',
-      excludeSemantics: true,
-      child: Material(
-        color: isSelected
-            ? scheme.secondaryContainer.withValues(alpha: 0.55)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          key: ValueKey('workshop-status-option-${status.id}'),
-          onTap: _isChangingStatus ? null : () => _selectStatus(status),
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                children: [
-                  _statusDot(status, selected: isSelected),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      status.name,
-                      style: TextStyle(
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                  if (isSelected)
-                    Icon(Icons.check_rounded,
-                        size: 18, color: scheme.onSecondaryContainer),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusChip(JobStatusCustom status, String? currentStatusId) {
-    final isSelected = currentStatusId == status.id;
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: 'Cambiar estado a ${status.name}',
-      excludeSemantics: true,
-      child: Material(
-        color: isSelected
-            ? scheme.secondaryContainer
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: isSelected ? scheme.secondary : scheme.outlineVariant,
-          ),
-        ),
-        child: InkWell(
-          key: ValueKey('workshop-status-option-${status.id}'),
-          onTap: _isChangingStatus ? null : () => _selectStatus(status),
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _statusDot(status, selected: isSelected),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      status.name,
-                      style: TextStyle(
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        fontSize: 14,
-                        color: isSelected ? scheme.onSecondaryContainer : null,
-                      ),
-                    ),
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: 6),
-                    Icon(Icons.check_rounded,
-                        size: 18, color: scheme.onSecondaryContainer),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusSettingsLink(bool usesCompactLayout) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        key: const ValueKey('workshop-status-settings-link'),
-        onPressed: _openStatusSettings,
-        style: TextButton.styleFrom(
-          minimumSize: Size(0, usesCompactLayout ? 48 : 36),
-        ),
-        icon: const Icon(Icons.open_in_new_rounded, size: 16),
-        label: const Text('Editar estados'),
-      ),
-    );
+    return widget.asPopover ? list : SingleChildScrollView(child: list);
   }
 }

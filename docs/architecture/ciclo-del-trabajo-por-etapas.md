@@ -486,16 +486,22 @@ etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a la
     estados en las cinco etapas, con la aprobación arriba, y sólo elige:
     crear, editar, ordenar y borrar estados pasó a «Estados personalizados»,
     a un toque desde «Editar estados». Su editor suma «Etapa» y el
-    interruptor «Solicitar captura de repuestos», que vivía en el menú;
+    interruptor «Solicitar captura de repuestos», que vivía en el menú.
+    **Reemplazado el 2026-12-15:** el menú abre sólo los estados de la fase en
+    que va el trabajo, la aprobación se registra desde las fases y los estados
+    se editan desde el menú lateral (`flujo-del-trabajo.md` §3);
   - el orden manual de los estados venía mezclado entre fases (REPUESTOS
     antes que COMENZAR): los conocidos van en el orden del trabajo del
     lienzo y los propios del taller después;
   - la columna «Etapa» reemplaza a «Flujo» (mismo lugar y ancho guardados);
-    los tiempos siguen en la lista del teléfono y en el detalle;
-  - el formulario muestra «● ESTADO · Etapa ▾» junto al título y cambia el
+    los tiempos siguen en la lista del teléfono y en el detalle. Desde el
+    2026-12-15 muestra las tres fases con sus pasos;
+  - el formulario muestra «● ESTADO · Etapa ▾» junto al título (desde el
+    2026-12-15, «● ESTADO ▾» y las fases al lado) y cambia el
     estado por el mismo comando; con cambios sin guardar, primero guardar;
   - Desglosar queda oculto, salvo que sea el estado de un trabajo;
-  - pruebas: `job_status_stage_groups_test.dart`,
+  - pruebas: `job_status_stage_groups_test.dart` (hoy
+    `job_status_phases_test.dart`),
     `job_stage_indicator_test.dart` y las 420 que leen esos archivos; en la
     app de prueba contra producción, la tabla, el menú y el formulario de
     PG-00744 en escritorio claro y teléfono oscuro, sin cambiar ningún

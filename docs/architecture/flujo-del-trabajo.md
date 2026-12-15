@@ -1,9 +1,11 @@
 # Flujo del trabajo, de raíz
 
-Estado: activo, desde el 2026-12-14. Bloques 1 y 2 publicados (1.0.110 y
-1.0.111); bloque 3, «Recibir», construido el 2026-12-15.
+Estado: activo, desde el 2026-12-14. Bloques 1, 2 y 3 publicados (1.0.110,
+1.0.111 y 1.0.112) y el tramo 1 del bloque 4 prendido; las fases, que
+reemplazan la pantalla del bloque 1, construidas el 2026-12-15 (§3).
 Diseño: lienzo de Claude Design «Flujo del trabajo, de raíz» (Hoy, Corregido,
-Qué cambia y Paso a paso), aprobado entero por el dueño el 2026-12-14.
+Qué cambia y Paso a paso), aprobado entero por el dueño el 2026-12-14, y
+«Fases del trabajo», aprobado el 2026-12-15.
 Sigue a `docs/architecture/ciclo-del-trabajo-por-etapas.md` (etapas, aprobación
 como hecho, puertas contables). Arquitectura: `BIKE_WORKSHOP_MASTER_SCHEMA.md`,
 sección «El siguiente paso».
@@ -16,10 +18,11 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 
 ## 1. Cuando esté terminado
 
-- El coworker aprieta lo que hizo: Diagnosticar, Armar presupuesto, Enviar
-  presupuesto, Aprobó, Empezar, Terminar, Cobrar y entregar. El estado, el
-  aviso, el documento y el stock salen solos.
-- Los 16 estados se quedan con su nombre, y el menú sigue ofreciéndolos todos.
+- El coworker aprieta lo que hizo: Diagnosticar, Armar el presupuesto,
+  Enviarlo, cómo aprobó, Empezar, Terminar, Cobrar y, ese día u otro,
+  Entregar. El estado, el aviso, el documento y el stock salen solos.
+- Los 16 estados se quedan con su nombre. La pantalla abre los de la fase en
+  que va el trabajo; los de las otras dos están a un toque.
 - Un documento por trabajo que crece: versiones del presupuesto, una sola
   aprobación, la factura al terminar y el pago. El abono entra desde que está
   aprobado.
@@ -34,7 +37,7 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 
 | Bloque | Qué | Estado |
 |---|---|---|
-| 1 | El siguiente paso: un botón por trabajo, en la tabla, el teléfono, el formulario y el chat | Aplicado y prendido el 2026-12-14 |
+| 1 | El siguiente paso, y las fases en que se muestra: la tabla, el teléfono, el formulario y el chat | La regla, aplicada y prendida el 2026-12-14; la columna «Siguiente» pasó a ser las fases el 2026-12-15 |
 | 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
 | 3 | El comienzo: «Recibir» en vez del formulario completo, con el sí del mesón | Construido el 2026-12-15, con su interruptor |
 | 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramo 1 (la factura nace al terminar) aplicado y prendido el 2026-12-15; tramos 2 a 6 pendientes (§6) |
@@ -48,7 +51,7 @@ Hecho: `20261215003000_job_next_step` y `20261215013000_job_next_step_stage_by_c
 con sus verificaciones en `supabase/manual_checks/verification/` y su vuelta
 atrás en `supabase/manual_checks/recovery/`. Pruebas: `supabase/tests/job_next_step.sql`
 y `test/unit/job_next_step_test.dart`. El detalle de la base está en el Master
-Schema; el de las pantallas, en la fila «El siguiente paso» de
+Schema; el de las pantallas, en la fila «Las fases del trabajo» de
 `docs/architecture/canonical-ui-surfaces.md`.
 
 Lo que el bloque arregló, medido antes en producción:
@@ -77,6 +80,46 @@ salida en el 18,4 %, quedaba en la misma etapa en el 7,6 % y era distinto en
 el 27,6 %, casi siempre un salto de varios pasos. La revisión de la primera
 semana con el botón prendido compara esas cifras y mira los «distinto»: si se
 repite un salto, la regla le debe una salida.
+
+### Las fases (2026-12-15)
+
+La primera pantalla del bloque 1 fue una columna «Siguiente» con un botón
+lleno por fila. El dueño la rechazó el mismo día: repetía lo que ya decían
+«Estado» y «Etapa», y una columna entera de botones llenos no guía a nadie.
+Definió lo que faltaba: «no son solamente 5 etapas, hay diferentes fases», cada
+una con sus estados y sus pasos, y el resto de las columnas muestra lo que
+corresponde a la fase.
+
+Hecho (`20261215100000_job_phases`, aplicada el 2026-12-15 con su verificación
+y su vuelta atrás; el detalle está en el Master Schema y en la fila «Las fases
+del trabajo» de `docs/architecture/canonical-ui-surfaces.md`):
+
+| Fase | Pasos | Estados |
+|---|---|---|
+| Recepción | Diagnóstico, Presupuesto, Aprobación | Pendiente, Diagnóstico, Presupuesto, Contactar, Esperando Aprobación |
+| Taller | Comenzar, En curso, Terminado | COMENZAR, En Curso, En Pausa, REPUESTOS, Probado |
+| Entrega | Factura, Pago, Entrega | Terminado, Retiro sin servicio, Entregado |
+
+Cancelado no tiene fase: se llega desde cualquiera. Los estados y las cinco
+etapas de la base no cambian; las etapas siguen rigiendo las reglas (motivo al
+volver, esperas, puertas contables) y cada una cae en una fase.
+
+- **Cobrar y entregar son dos pasos.** El dueño: hay quien paga cuando está
+  terminada y la retira días después. Medido en 60 días: 22 trabajos se pagaron
+  antes de entregarse (hasta 25 días antes) y 8 se entregaron antes de pagarse.
+  `collect_deliver` ya no se propone; la base todavía lo entiende, por las apps
+  que no se han actualizado.
+- **Lo que falta de una fase anterior va primero.** Con un presupuesto en el
+  taller, o ya terminado, sin la aprobación anotada, la regla proponía
+  «Empezar» o «Cobrar» al lado de un estado que dice «Revisar: sin el sí».
+- **Se vuelve atrás desde el mismo lugar.** En 120 días hubo 796 cambios de
+  estado y 25 hacia una fase anterior.
+- **Un retiro sin servicio puede no pasar por el taller:** ahí el taller
+  muestra sólo lo que alcanzó a pasar.
+
+Lo que enseñó: antes de agregar algo a la tabla, mirar si ya hay una pieza que
+diga lo mismo. Si la hay, se rediseña ésa; una columna nueva al lado la
+repite.
 
 ## 4. Bloque 2: el presupuesto
 
@@ -192,8 +235,9 @@ cuadres (`just db-accounting`, documento por documento) y su relectura:
 3. **Volver desde Terminado** anula la factura sin pagos con su reverso.
 4. **El abono**: «Registrar abono» desde la aprobación, a una cuenta de
    anticipos de clientes, descontado al cobrar.
-5. **La pantalla**: sale «Facturar presupuesto»; «Cobrar y entregar» cobra el
-   saldo; «Lista para el retiro» dice el total y lo que falta.
+5. **La pantalla**: sale «Facturar presupuesto»; «Cobrar» cobra el saldo (la
+   entrega ya es otro paso, §3); «Lista para el retiro» dice el total y lo que
+   falta.
 6. **El tipo del trabajo** deja de cambiar al facturar (§5), con los reportes
    antes y después.
 

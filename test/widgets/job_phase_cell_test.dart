@@ -1,0 +1,297 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_phase.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_stage.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/workshop_operation_metrics.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_approval_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/job_phase_cell.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/job_phase_track.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/job_phase_fixtures.dart';
+
+// «Etapa» en la tabla, el formulario, el chat y el teléfono (lienzo «Fases
+// del trabajo»): se abre al pasar el mouse, se fija al apretarla y cada paso
+// avisa qué se eligió.
+
+JobPhaseBoard _board(Map<String, dynamic> json) {
+  final read = jobPhaseRead([json]);
+  return JobPhaseBoard.fromPlan(read.plans.values.single,
+      targets: read.targets);
+}
+
+typedef _Tap = ({JobStepCode step, JobApprovalChannel? channel});
+
+Future<void> _pump(
+  WidgetTester tester,
+  JobPhaseBoard board, {
+  List<_Tap>? taps,
+  Size size = const Size(1400, 900),
+  Alignment alignment = Alignment.topLeft,
+  Brightness brightness = Brightness.light,
+  bool busy = false,
+  double? cellWidth,
+}) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = size;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    theme: AppTheme.resolve(
+      preset: AppearancePresets.pacific,
+      brightness: brightness,
+    ),
+    home: Scaffold(
+      body: Align(
+        alignment: alignment,
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: SizedBox(
+            width: cellWidth,
+            child: JobPhaseCell(
+              board: board,
+              jobLabel: 'PG-00001',
+              busy: busy,
+              onAction: taps == null
+                  ? null
+                  : (action, channel, _) =>
+                      taps.add((step: action.step, channel: channel)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ));
+}
+
+Finder _action(String code) => find.byKey(ValueKey('job-phase-action-$code'));
+Finder _tab(JobPhase phase) =>
+    find.byKey(ValueKey('job-phase-tab-${phase.name}'));
+
+void main() {
+  testWidgets('la línea dice la fase, cómo va y las horas', (tester) async {
+    final handle = tester.ensureSemantics();
+    final since = DateTime.utc(2026, 12, 15, 15);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+        preset: AppearancePresets.pacific,
+        brightness: Brightness.light,
+      ),
+      home: Scaffold(
+        body: JobPhaseSummary(
+          board: _board(queuedWithoutApprovalJson()),
+          tramo: JobTramo(
+            jobId: 'job-1',
+            kind: WorkshopTramoKind.queue,
+            owner: WorkshopTimeOwner.workshop,
+            since: since,
+            openHours: 0.6,
+            source: WorkshopTimeSource.measured,
+            asOf: since,
+          ),
+          now: since,
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('En cola'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(
+          r'^Fase Taller, 2 de 3, En cola, .*h de taller abierto, falta la aprobación$')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('cabe en un espacio angosto sin desbordarse', (tester) async {
+    for (final width in [288.0, 200.0, 140.0, 90.0]) {
+      await _pump(tester, _board(waitingJson()), taps: [], cellWidth: width);
+      expect(tester.takeException(), isNull, reason: '$width');
+      expect(tester.getSize(find.byType(JobPhaseTrack)).width,
+          lessThanOrEqualTo(width));
+    }
+  });
+
+  testWidgets('al pasar el mouse se abre, y al salir se cierra',
+      (tester) async {
+    await _pump(tester, _board(inProgressJson()), taps: []);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(900, 700));
+    addTearDown(mouse.removePointer);
+
+    // Cruzarla sin detenerse no abre nada.
+    await mouse.moveTo(tester.getCenter(find.byType(JobPhaseTrack)));
+    await tester.pump(const Duration(milliseconds: 60));
+    await mouse.moveTo(const Offset(900, 700));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsNothing);
+
+    await mouse.moveTo(tester.getCenter(find.byType(JobPhaseTrack)));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsOneWidget);
+    expect(find.text('Falta repuesto'), findsOneWidget);
+
+    // Del renglón al panel no se cierra.
+    await mouse.moveTo(tester.getCenter(_action('finish')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_action('finish'), findsOneWidget);
+
+    await mouse.moveTo(const Offset(1300, 850));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsNothing);
+  });
+
+  testWidgets('apretarla la deja abierta y cada fase muestra lo suyo',
+      (tester) async {
+    final taps = <_Tap>[];
+    await _pump(tester, _board(inProgressJson()), taps: taps);
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsOneWidget);
+
+    await tester.tap(_tab(JobPhase.handover));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsNothing);
+    expect(find.textContaining('FV-00001'), findsOneWidget);
+
+    await tester.tap(_action('collect'));
+    await tester.pumpAndSettle();
+    expect(taps, [(step: JobStepCode.collect, channel: null)]);
+    // Elegido un paso, el panel se cierra.
+    expect(_tab(JobPhase.handover), findsNothing);
+  });
+
+  testWidgets('cobrar y entregar van por separado', (tester) async {
+    final taps = <_Tap>[];
+    await _pump(tester, _board(readyJson()), taps: taps);
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(_action('collect'), findsOneWidget);
+    await tester.tap(_action('deliver'));
+    await tester.pumpAndSettle();
+    expect(taps, [(step: JobStepCode.deliver, channel: null)]);
+  });
+
+  testWidgets('sin la aprobación se abre en recepción y un toque la registra',
+      (tester) async {
+    final taps = <_Tap>[];
+    await _pump(tester, _board(queuedWithoutApprovalJson()), taps: taps);
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Falta registrarla'), findsOneWidget);
+    for (final way in jobPhaseApprovalChannels) {
+      expect(find.byKey(ValueKey('job-phase-approve-${way.channel.code}')),
+          findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('job-phase-approve-phone')));
+    await tester.pumpAndSettle();
+    expect(
+        taps, [(step: JobStepCode.approve, channel: JobApprovalChannel.phone)]);
+  });
+
+  testWidgets('se cierra con un toque afuera y con Escape', (tester) async {
+    await _pump(tester, _board(inProgressJson()), taps: []);
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1200, 800));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsNothing);
+
+    // Con el teclado: se llega, se abre, se elige y se vuelve.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsNothing);
+  });
+
+  testWidgets('en la última fila se abre hacia arriba y entera',
+      (tester) async {
+    await _pump(
+      tester,
+      _board(queuedWithoutApprovalJson()),
+      taps: [],
+      size: const Size(1200, 640),
+      alignment: Alignment.bottomRight,
+    );
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final panel =
+        tester.getRect(find.byKey(const ValueKey('job-phase-panel-PG-00001')));
+    expect(panel.top, greaterThanOrEqualTo(0));
+    expect(panel.bottom, lessThanOrEqualTo(640));
+    expect(panel.right, lessThanOrEqualTo(1200));
+    expect(panel.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(JobPhaseTrack)).top));
+  });
+
+  testWidgets('en el teléfono se abre desde abajo, con objetivos de 48',
+      (tester) async {
+    final taps = <_Tap>[];
+    await _pump(
+      tester,
+      _board(queuedWithoutApprovalJson()),
+      taps: taps,
+      size: const Size(400, 840),
+    );
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+        find.byKey(const ValueKey('job-phase-sheet-PG-00001')), findsOneWidget);
+    expect(find.text('PG-00001'), findsOneWidget);
+    final way = find.byKey(const ValueKey('job-phase-approve-in_person'));
+    expect(tester.getSize(way).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(_tab(JobPhase.workshop)).height,
+        greaterThanOrEqualTo(48));
+    await tester.tap(_tab(JobPhase.workshop));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(_action('start')).height, greaterThanOrEqualTo(48));
+    await tester.tap(_action('start'));
+    await tester.pumpAndSettle();
+    expect(taps, [(step: JobStepCode.start, channel: null)]);
+    expect(
+        find.byKey(const ValueKey('job-phase-sheet-PG-00001')), findsNothing);
+  });
+
+  testWidgets('con un paso corriendo, o sin la lectura, sólo informa',
+      (tester) async {
+    final taps = <_Tap>[];
+    await _pump(tester, _board(inProgressJson()), taps: taps, busy: true);
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_action('finish'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await _pump(
+      tester,
+      JobPhaseBoard.fromStatus(
+          stage: JobStage.workshop, statusCode: 'EN_CURSO'),
+      taps: taps,
+    );
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(find.byType(InkWell), findsNothing);
+    expect(taps, isEmpty);
+  });
+
+  testWidgets('en oscuro no se rompe', (tester) async {
+    await _pump(tester, _board(waitingJson()),
+        taps: [], brightness: Brightness.dark);
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Esperando al cliente'), findsOneWidget);
+  });
+}

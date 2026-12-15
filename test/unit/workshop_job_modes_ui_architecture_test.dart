@@ -311,11 +311,15 @@ void main() {
       contains('state.paymentStateUnknown || !state.hasActivePayments'),
       reason: 'Unpaid or uncertain partial saves must not be auto-reconciled.',
     );
+    final typeBadge = form.substring(
+      form.indexOf('Widget _buildJobTypeBadge()'),
+      form.indexOf('IconData _jobTypeIcon('),
+    );
     expect(
-      form,
-      contains(
-        'Las conversiones válidas se realizan mediante acciones auditadas de la tabla.',
-      ),
+      typeBadge,
+      isNot(contains('Tooltip(')),
+      reason: 'El tipo es una etiqueta: aprobar, facturar y cobrar se hacen '
+          'desde las fases del mismo trabajo, no desde la tabla.',
     );
 
     expect(table, contains('InvoicePdfGenerator.generateQuotationPDF('));

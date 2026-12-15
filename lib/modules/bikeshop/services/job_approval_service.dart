@@ -26,11 +26,13 @@ enum JobApprovalChannel {
   final String shortLabel;
 
   /// Lo que una persona registra desde el ERP («Registrar aprobación ▾»). El
-  /// botón de WhatsApp, el sí escrito que lee Claude y el enlace del cliente
-  /// llegan solos.
+  /// botón de WhatsApp y el enlace del cliente llegan solos; el sí escrito
+  /// suele anotarlo Claude, y si no lo vio, lo registra quien lo leyó (lienzo
+  /// «Fases del trabajo», 2026-12-15).
   static const registrable = <JobApprovalChannel>[
     inPerson,
     phone,
+    whatsappText,
     workshop,
   ];
 

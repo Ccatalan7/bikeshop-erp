@@ -11,6 +11,7 @@ import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart';
+import '../models/job_phase.dart';
 import '../models/job_stage.dart';
 import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart';
@@ -20,6 +21,7 @@ import '../services/job_quote_versions_service.dart';
 import '../services/job_status_service.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import 'bike_fact_problems_snackbar.dart';
+import 'job_approval_block.dart' show showJobReasonDialog;
 import 'job_completion_blocked_dialog.dart';
 import 'job_status_undo_snackbar.dart';
 
@@ -28,20 +30,22 @@ import 'job_status_undo_snackbar.dart';
 /// ruta devolvió al cerrarse.
 typedef JobStepNavigate = Future<Object?> Function(String route);
 
-/// Lo que hace cada paso del botón (flujo del trabajo, bloque 1). Una sola
-/// pieza para la tabla, el formulario, el chat y el teléfono: cada pantalla
-/// pone el trabajo, el plan, el paso y cómo abrir una ruta; todo lo demás es
-/// igual en las cuatro.
+/// Lo que hace cada paso de las fases (flujo del trabajo, bloque 1 y las
+/// fases). Una sola pieza para la tabla, el formulario, el chat y el
+/// teléfono: cada pantalla pone el trabajo, el plan, el paso y cómo abrir una
+/// ruta; todo lo demás es igual en las cuatro.
 ///
 /// - Un paso que deja el trabajo en un estado va por el comando de siempre
 ///   (`transition_mechanic_job_status_v2`, por la bandeja), con el paso, el
 ///   estado que se veía y, si hace falta, el sí en el mismo toque.
-/// - «Enviar presupuesto» manda el WhatsApp; el estado lo deja la base.
+/// - «Enviar» manda el WhatsApp; el estado lo deja la base.
 /// - Armar el presupuesto o pedir la aprobación de un cambio abren las
 ///   líneas del trabajo, donde está la barra «Aprobado · Actual».
-/// - Cobrar abre el pago de la factura (la crea antes si falta) y entrega
-///   cuando no queda saldo.
+/// - Cobrar abre el pago de la factura (la crea antes si falta). Entregar es
+///   otro paso: hay quien paga y la retira otro día. Con la bici terminada y
+///   pagada, el aviso lo ofrece ahí mismo.
 ///
+/// [approvalChannel] es cómo aprobó el cliente, cuando ya se eligió.
 /// Devuelve verdadero si algo cambió.
 Future<bool> runJobNextStep(
   BuildContext context, {
@@ -50,6 +54,7 @@ Future<bool> runJobNextStep(
   required JobNextPlan plan,
   required JobStepOption option,
   required JobStepNavigate navigate,
+  JobApprovalChannel? approvalChannel,
   BuildContext? anchorContext,
   String? conversationId,
   void Function(MechanicJob job)? onJobUpdated,
@@ -63,6 +68,7 @@ Future<bool> runJobNextStep(
     plan: plan,
     option: option,
     navigate: navigate,
+    chosenChannel: approvalChannel,
     anchorContext: anchorContext,
     conversationId: conversationId,
     onJobUpdated: onJobUpdated,
@@ -80,6 +86,7 @@ class _JobStepRun {
     required this.plan,
     required this.option,
     required this.navigate,
+    required this.chosenChannel,
     required this.anchorContext,
     required this.conversationId,
     required this.onJobUpdated,
@@ -93,6 +100,7 @@ class _JobStepRun {
   final JobNextPlan plan;
   final JobStepOption option;
   final JobStepNavigate navigate;
+  final JobApprovalChannel? chosenChannel;
   final BuildContext? anchorContext;
   final String? conversationId;
   final void Function(MechanicJob job)? onJobUpdated;
@@ -107,26 +115,24 @@ class _JobStepRun {
       case JobStepCode.askChange:
       case JobStepCode.notifyChange:
         await navigate('/taller/pegas/$jobId?tab=products');
-        _refresh();
+        await _refresh();
         return false;
       case JobStepCode.sendQuote:
       case JobStepCode.resendQuote:
         return _sendQuote();
-      case JobStepCode.approveChange:
-        final channel = await _askApprovalChannel(allowNone: false);
-        if (channel == null || channel.channel == null) return false;
-        return _registerApproval(channel.channel!);
       case JobStepCode.approve:
-      case JobStepCode.approvePhone:
-        final channel = option.step == JobStepCode.approve
-            ? JobApprovalChannel.inPerson
-            : JobApprovalChannel.phone;
-        if (!option.movesStatus) return _registerApproval(channel);
+      case JobStepCode.approveChange:
+        final channel = chosenChannel ??
+            (await _askApprovalChannel(allowNone: false))?.channel;
+        if (channel == null) return false;
+        if (option.step == JobStepCode.approveChange || !option.movesStatus) {
+          return _registerApproval(channel);
+        }
         return _move(approvalChannel: channel);
+      case JobStepCode.undoApproval:
+        return _undoApproval();
       case JobStepCode.collect:
-        return _collect(deliverWhenPaid: false);
-      case JobStepCode.collectDeliver:
-        return _collect(deliverWhenPaid: true);
+        return _collect();
       case JobStepCode.backToWorkshop:
         final reason = await _askBackReason();
         if (reason == null) return false;
@@ -135,6 +141,7 @@ class _JobStepRun {
         return _move(
           reason: const JobStageMoveReason(JobStageMoveReasonCode.notApproved),
         );
+      case JobStepCode.toWorkshop:
       case JobStepCode.start:
       case JobStepCode.finish:
         if (plan.needsApproval) {
@@ -157,11 +164,30 @@ class _JobStepRun {
     }
   }
 
-  void _refresh() {
+  /// Todo lo que muestra el trabajo, como quedó en la base. La fila va antes
+  /// que la carga de la pantalla: esa carga puede partir de la copia guardada
+  /// y, al revés, devolvía la fila de antes (2026-12-15: deshecha la
+  /// aprobación, «Total» seguía diciendo «Aprobado»).
+  Future<void> _refresh() async {
     unawaited(JobNextStepService.shared.loadJobs([jobId]));
     // Un envío o un sí cambian lo que dicen las versiones del presupuesto.
     unawaited(JobQuoteVersionsService.shared.loadJobs([jobId]));
+    await _rereadJob();
     onChanged?.call();
+  }
+
+  /// Registrar o deshacer una aprobación, enviar el presupuesto y facturar
+  /// cambian el trabajo sin pasar por el comando de estado.
+  Future<void> _rereadJob() async {
+    final update = onJobUpdated;
+    if (update == null || !context.mounted) return;
+    try {
+      final job =
+          await context.read<BikeshopService>().rereadJobAfterApproval(jobId);
+      if (job != null) update(job);
+    } catch (error) {
+      debugPrint('[JobNextStep] reread failed: $error');
+    }
   }
 
   void _snack(String text, {bool success = false, bool danger = false}) {
@@ -223,11 +249,11 @@ class _JobStepRun {
       }
       return true;
     } on MechanicJobStatusTransitionPending catch (pending) {
-      _refresh();
+      await _refresh();
       _snack('$pending');
       return false;
     } on JobCompletionBlockedException catch (blocked) {
-      _refresh();
+      await _refresh();
       if (context.mounted) {
         await showJobCompletionBlocked(
           context,
@@ -239,7 +265,7 @@ class _JobStepRun {
       }
       return false;
     } catch (error) {
-      _refresh();
+      await _refresh();
       _snack(describeJobStepError(error), danger: true);
       return false;
     }
@@ -267,7 +293,7 @@ class _JobStepRun {
     } catch (error) {
       if (context.mounted) showJobStatusUndoFailed(context, error);
     } finally {
-      _refresh();
+      await _refresh();
     }
   }
 
@@ -283,7 +309,7 @@ class _JobStepRun {
       success: result.sent,
       danger: !result.sent,
     );
-    _refresh();
+    await _refresh();
     return result.sent;
   }
 
@@ -295,52 +321,120 @@ class _JobStepRun {
         operationKey: const Uuid().v4(),
       );
       _snack('$_label · ${approval.headline}', success: true);
-      _refresh();
+      await _refresh();
       return true;
     } catch (error) {
       _snack(JobApprovalService.describeError(error), danger: true);
-      _refresh();
+      await _refresh();
       return false;
     }
   }
 
-  /// «Cobrar» y «Cobrar y entregar»: el sí si falta, la factura si falta, el
-  /// pago, y la entrega cuando no queda saldo.
-  Future<bool> _collect({required bool deliverWhenPaid}) async {
-    var changed = false;
-    if (plan.needsApproval) {
-      final answer = await _askApprovalChannel(allowNone: false);
-      if (answer == null || answer.channel == null) return false;
-      if (!await _registerApproval(answer.channel!)) return false;
-      changed = true;
+  Future<bool> _undoApproval() async {
+    final approval = plan.facts.approval;
+    if (approval == null) return false;
+    final channel = JobApprovalChannel.fromCode(approval.channel);
+    final reason = await showJobReasonDialog(
+      context,
+      title: 'Deshacer aprobación · $_label',
+      detail: 'Aprobado · ${channel?.label ?? approval.channel}',
+      confirmLabel: 'Deshacer',
+    );
+    if (reason == null) return false;
+    try {
+      await JobApprovalService().undo(
+        approvalId: approval.id,
+        reason: reason.isEmpty ? null : reason,
+      );
+      _snack('$_label · Aprobación deshecha');
+      await _refresh();
+      return true;
+    } catch (error) {
+      _snack(JobApprovalService.describeError(error), danger: true);
+      await _refresh();
+      return false;
     }
+  }
+
+  /// «Cobrar»: el sí si falta, la factura si falta y el pago. La entrega es
+  /// otro paso; si la bici está lista y quedó pagada, el aviso la ofrece.
+  Future<bool> _collect() async {
+    var changed = false;
     var invoiceId = plan.invoiceId;
+    if (plan.needsApproval) {
+      final channel = (await _askApprovalChannel(allowNone: false))?.channel;
+      if (channel == null) return false;
+      if (!await _registerApproval(channel)) return false;
+      changed = true;
+      // Con el trabajo ya terminado, registrar la aprobación crea su factura.
+      await JobNextStepService.shared.loadJobs([jobId]);
+      invoiceId =
+          JobNextStepService.shared.planFor(jobId)?.invoiceId ?? invoiceId;
+    }
     if (invoiceId == null) {
       invoiceId = await _createInvoice();
       if (invoiceId == null) {
-        if (changed) _refresh();
+        if (changed) await _refresh();
         return changed;
       }
       changed = true;
     }
     await navigate('/sales/invoices/$invoiceId/payment');
-    await JobNextStepService.shared.loadJobs([jobId]);
+    await Future.wait([
+      JobNextStepService.shared.loadJobs([jobId]),
+      _rereadJob(),
+    ]);
+    onChanged?.call();
     final after = JobNextStepService.shared.planFor(jobId);
-    if (!deliverWhenPaid || after == null) {
-      onChanged?.call();
-      return true;
-    }
+    if (after == null) return true;
     if (after.balance >= 1) {
       _snack('$_label · Saldo ${jobStepMoney(after.balance)}');
-      onChanged?.call();
       return changed;
     }
-    final deliver = after.steps
-        .where((candidate) =>
-            candidate.step == JobStepCode.collectDeliver ||
-            candidate.step == JobStepCode.deliver)
-        .firstOrNull;
-    return _move(targetStatusId: deliver?.targetStatusId);
+    _offerDelivery(after);
+    return true;
+  }
+
+  /// Pagada y lista: casi siempre se la lleva en ese momento.
+  void _offerDelivery(JobNextPlan after) {
+    final deliver = after.stage == JobStage.readyForPickup.code
+        ? after.optionFor(JobStepCode.deliver)
+        : null;
+    if (deliver == null) {
+      _snack('$_label · Pagado', success: true);
+      return;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey('job-paid-snackbar'),
+          content: Text('$_label · Pagado'),
+          duration: const Duration(seconds: 10),
+          persist: false,
+          action: SnackBarAction(
+            key: const ValueKey('job-paid-deliver'),
+            label: deliver.step.label,
+            onPressed: () => unawaited(
+              _JobStepRun(
+                context: context,
+                jobId: jobId,
+                jobNumber: jobNumber,
+                plan: after,
+                option: deliver,
+                navigate: navigate,
+                chosenChannel: null,
+                anchorContext: null,
+                conversationId: conversationId,
+                onJobUpdated: onJobUpdated,
+                onChanged: onChanged,
+                onMissingPart: onMissingPart,
+              ).run(),
+            ),
+          ),
+        ),
+      );
   }
 
   /// La factura del presupuesto, la misma de «Facturar presupuesto»: un
@@ -399,8 +493,8 @@ class _JobStepRun {
     return _choose<({JobApprovalChannel? channel})>(
       title: 'Aprobación',
       options: [
-        for (final channel in JobApprovalChannel.registrable)
-          (label: channel.label, value: (channel: channel)),
+        for (final way in jobPhaseApprovalChannels)
+          (label: way.label, value: (channel: way.channel)),
         if (allowNone) (label: 'Sin aprobación', value: (channel: null)),
       ],
     );

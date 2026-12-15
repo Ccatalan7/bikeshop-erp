@@ -65,7 +65,7 @@ Future<void> _pump(
 void main() {
   for (final brightness in Brightness.values) {
     testWidgets(
-        'el trabajo del lienzo: número, bici, estado, etapa, '
+        'el trabajo del lienzo: número, bici, estado, '
         'aprobado y saldo (${brightness.name})', (tester) async {
       final job = _job(invoiceId: 'invoice-1');
       ConversationJobAction? ran;
@@ -83,7 +83,6 @@ void main() {
       expect(find.textContaining('PG-00743'), findsOneWidget);
       expect(find.textContaining('Scott Aspect 960'), findsOneWidget);
       expect(find.text('TERMINADO'), findsOneWidget);
-      expect(find.text('Para retirar'), findsOneWidget);
       final money = tester.widget<Text>(
         find.byKey(const ValueKey('conversation-job-money')),
       );
@@ -160,6 +159,41 @@ void main() {
       ),
     );
     expect(find.text('Enviar presupuesto'), findsNothing);
+  });
+
+  testWidgets('las fases van en su fila si la franja es angosta',
+      (tester) async {
+    final job = _job(invoiceId: 'invoice-1');
+    const phases = SizedBox(key: ValueKey('fases'), width: 288, height: 42);
+    Future<void> at(double width, {bool compact = false}) => _pump(
+          tester,
+          ConversationJobStrip(
+            job: job,
+            jobs: [job],
+            compact: compact,
+            phases: phases,
+            onStatusTap: (_) {},
+            onOpenJob: () {},
+          ),
+          width: width,
+        );
+    Rect rect(Finder finder) => tester.getRect(finder);
+    final line = find.byKey(const ValueKey('fases'));
+    final number = find.textContaining('PG-00743');
+
+    await at(1300);
+    expect(tester.takeException(), isNull);
+    expect(rect(line).top, lessThan(rect(number).bottom));
+
+    await at(900);
+    expect(tester.takeException(), isNull);
+    expect(rect(line).top, greaterThan(rect(number).bottom - 1));
+
+    await at(390, compact: true);
+    expect(tester.takeException(), isNull);
+    expect(rect(line).top, greaterThan(rect(number).bottom - 1));
+    // Sin acción propia: todo se hace desde las fases.
+    expect(find.text('Cobrar'), findsNothing);
   });
 
   testWidgets('en el teléfono: dos filas y toques de 48', (tester) async {

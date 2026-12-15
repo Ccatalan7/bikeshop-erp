@@ -18,11 +18,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/chat_review_service.dart';
-import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/models/job_phase.dart';
+import '../../bikeshop/services/job_approval_service.dart'
+    show JobApprovalChannel;
 import '../../bikeshop/services/job_next_step_service.dart';
 import '../../bikeshop/services/job_quote_versions_service.dart';
-import '../../bikeshop/widgets/job_next_step_bar.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
+import '../../bikeshop/widgets/job_phase_cell.dart';
+import '../../bikeshop/widgets/job_phase_track.dart' show JobPhaseTrack;
 import '../../bikeshop/widgets/chat_review_note.dart';
 import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/services/purchase_service.dart';
@@ -66,7 +69,6 @@ import '../../../shared/services/whatsapp_service.dart';
 import '../../../shared/services/route_share_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
-import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/file_download.dart';
@@ -1316,37 +1318,45 @@ class _ChatWindowState extends State<ChatWindow> {
   }
 
   String? _conversationNextStepsSignature;
-  JobStepCode? _conversationRunningStep;
+
+  /// Un paso del trabajo del chat está corriendo.
+  bool _conversationRunningStep = false;
 
   void _onNextStepsChanged() {
     if (mounted) setState(() {});
   }
 
-  /// El botón del siguiente paso en la franja: el mismo de la tabla, con el
-  /// número de este chat para «Enviar presupuesto».
-  Widget? _conversationNextStep(ConversationJob job) {
-    final plan = JobNextStepService.shared.planFor(job.jobId);
-    if (plan == null || plan.primary == null) return null;
-    return JobNextStepBar(
-      key: ValueKey('job-next-step-bar-chat-${job.jobId}'),
-      plan: plan,
-      density: widget.compact ? VbDensity.touch : VbDensity.comfortable,
-      wrap: widget.compact,
-      maxExits: widget.compact ? 1 : 2,
-      busyStep: _conversationRunningStep,
-      onStep: (option, anchor) =>
-          unawaited(_runConversationNextStep(job, plan, option, anchor)),
+  /// Las fases del trabajo en la franja: las mismas de la tabla, con el
+  /// número de este chat para enviar el presupuesto.
+  Widget _conversationPhases(ConversationJob job) {
+    return JobPhaseCell(
+      key: ValueKey('job-phase-chat-${job.jobId}'),
+      board: JobNextStepService.shared
+              .boardFor(job.jobId, statusName: job.statusName) ??
+          JobPhaseBoard.fromStatus(
+            stage: job.stage,
+            statusCode: job.statusCode,
+            statusName: job.statusName,
+          ),
+      jobLabel: job.numberLabel,
+      busy: _conversationRunningStep,
+      maxWidth: widget.compact ? 440 : JobPhaseTrack.fullWidth,
+      padding: EdgeInsets.symmetric(vertical: widget.compact ? 7 : 5),
+      onAction: (action, channel, anchor) =>
+          unawaited(_runConversationPhaseStep(job, action, channel, anchor)),
     );
   }
 
-  Future<void> _runConversationNextStep(
+  Future<void> _runConversationPhaseStep(
     ConversationJob job,
-    JobNextPlan plan,
-    JobStepOption option,
+    JobPhaseAction action,
+    JobApprovalChannel? channel,
     BuildContext anchor,
   ) async {
-    if (_conversationRunningStep != null) return;
-    setState(() => _conversationRunningStep = option.step);
+    if (_conversationRunningStep) return;
+    final plan = JobNextStepService.shared.planFor(job.jobId);
+    if (plan == null) return;
+    setState(() => _conversationRunningStep = true);
     final workspace = context.read<WorkspaceManager>();
     try {
       await runJobNextStep(
@@ -1354,14 +1364,15 @@ class _ChatWindowState extends State<ChatWindow> {
         jobId: job.jobId,
         jobNumber: job.jobNumber,
         plan: plan,
-        option: option,
+        option: action.option,
+        approvalChannel: channel,
         anchorContext: anchor,
         conversationId: _isWhatsAppConversation ? widget.conversation.id : null,
         navigate: (route) => workspace.pushActiveWorkspace<Object?>(route),
         onChanged: _reloadConversationJobs,
       );
     } finally {
-      if (mounted) setState(() => _conversationRunningStep = null);
+      if (mounted) setState(() => _conversationRunningStep = false);
     }
   }
 
@@ -1395,8 +1406,10 @@ class _ChatWindowState extends State<ChatWindow> {
       onOpenJob: () => unawaited(openConversationJob(context, job)),
       onStatusTap: (anchor) =>
           unawaited(_openConversationJobStatus(job, anchor)),
-      onAction: (action) => unawaited(_runConversationJobAction(job, action)),
-      nextStep: _conversationNextStep(job),
+      onAction: JobNextStepService.shared.planFor(job.jobId) != null
+          ? null
+          : (action) => unawaited(_runConversationJobAction(job, action)),
+      phases: job.workflowKind == 'sale' ? null : _conversationPhases(job),
       quote: JobQuoteVersionsService.shared.historyFor(job.jobId),
     );
   }

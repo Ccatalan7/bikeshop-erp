@@ -21,7 +21,13 @@ void main() {
     expect(table, contains("child: const Text('Cotización')"));
     expect(table, contains("'Presupuestos', budgets"));
     expect(table, contains("'Cotizaciones', quotations"));
-    expect(table, contains("? 'Presupuestado' : 'Cotizado'"));
+    // Qué es el monto lo dice un solo dueño, en la tabla y en el teléfono.
+    expect(table, contains('JobTotalSummary.of('));
+    expect(
+      File('lib/modules/bikeshop/models/job_total_summary.dart')
+          .readAsStringSync(),
+      contains("isStandaloneQuotation ? 'Cotizado' : 'Presupuesto'"),
+    );
     expect(table, contains('InvoicePdfGenerator.generateServiceBudgetPDF('));
     expect(table, contains('InvoicePdfGenerator.generateQuotationPDF('));
     expect(table, contains("? 'Facturar presupuesto'"));

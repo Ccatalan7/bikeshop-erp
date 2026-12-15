@@ -1,8 +1,11 @@
+import 'job_phase_facts.dart';
+
 // El siguiente paso de un trabajo (flujo del trabajo, bloque 1,
-// 20261215003000). La base dice qué sigue (`mechanic_job_next_steps_v1`): el
-// primer paso es el botón y los otros, hasta dos, las salidas a la vista. Esta
-// es su forma en la app y lo que cada paso dice en pantalla. Qué hace cada uno
-// lo decide `job_next_step_runner.dart`.
+// 20261215003000, y las fases, 20261215100000). La base dice qué sigue
+// (`mechanic_job_next_steps_v1`): el primero es el paso que sigue y los
+// otros, lo demás que suele hacerse desde ahí. Trae además los hechos de cada
+// fase y a qué estado lleva cada paso. Cómo se ve lo arma `job_phase.dart`;
+// qué hace cada paso lo decide `job_next_step_runner.dart`.
 
 /// El interruptor del taller (`company_settings.job_next_step_mode`): sólo
 /// con `on` la pantalla muestra el botón. Sin fila es sombra.
@@ -39,25 +42,29 @@ enum JobStepEffect {
   opens,
 }
 
-/// Cada paso con su código de la base y lo que dice en pantalla. [label] es
-/// el del botón; [exitLabel], el de la salida que va al lado de otro paso
-/// parecido («Aprobó en persona» y, al lado, «Por teléfono»).
+/// Cada paso con su código de la base y lo que dice en pantalla. El título de
+/// la fase ya dice de qué se habla, así que el nombre es corto: «Armar» en
+/// «Presupuesto», «Cobrar» en «Pago».
 enum JobStepCode {
   diagnose('diagnose', 'Diagnosticar', JobStepEffect.moves),
-  prepareQuote('prepare_quote', 'Armar presupuesto', JobStepEffect.opens),
-  sendQuote('send_quote', 'Enviar presupuesto', JobStepEffect.messages),
-  resendQuote('resend_quote', 'Reenviar presupuesto', JobStepEffect.messages),
-  approve('approve', 'Aprobó en persona', JobStepEffect.approves),
-  approvePhone('approve_phone', 'Aprobó por teléfono', JobStepEffect.approves,
-      exitLabel: 'Por teléfono'),
+  prepareQuote('prepare_quote', 'Armar', JobStepEffect.opens),
+  sendQuote('send_quote', 'Enviar', JobStepEffect.messages),
+  resendQuote('resend_quote', 'Reenviar', JobStepEffect.messages),
+
+  /// Un solo paso: cómo aprobó se elige al registrarlo.
+  approve('approve', 'Registrar aprobación', JobStepEffect.approves),
+
+  /// Sólo de la pantalla: la base no lo propone.
+  undoApproval('undo_approval', 'Deshacer aprobación', JobStepEffect.approves),
   decline('decline', 'No aceptó', JobStepEffect.moves),
   release('release', 'Para retirar', JobStepEffect.moves),
   pickedUp('picked_up', 'Retiró', JobStepEffect.moves),
+  toWorkshop('to_workshop', 'Pasar al taller', JobStepEffect.moves),
   start('start', 'Empezar', JobStepEffect.moves),
   missingPart('missing_part', 'Falta repuesto', JobStepEffect.moves),
   pause('pause', 'Pausar', JobStepEffect.moves),
   finish('finish', 'Terminar', JobStepEffect.moves),
-  partArrived('part_arrived', 'Llegó el repuesto', JobStepEffect.moves),
+  partArrived('part_arrived', 'Llegó', JobStepEffect.moves),
   continueWithout('continue_without', 'Seguir sin él', JobStepEffect.moves),
   contacted('contacted', 'Contactado', JobStepEffect.moves),
   resume('resume', 'Reanudar', JobStepEffect.moves),
@@ -66,18 +73,13 @@ enum JobStepCode {
   approveChange('approve_change', 'Aprobó', JobStepEffect.approves),
   backToWorkshop('back_to_workshop', 'Volver al taller', JobStepEffect.moves),
   deliver('deliver', 'Entregar', JobStepEffect.moves),
-  collectDeliver('collect_deliver', 'Cobrar y entregar', JobStepEffect.opens),
   collect('collect', 'Cobrar', JobStepEffect.opens);
 
-  const JobStepCode(this.code, this.label, this.effect, {String? exitLabel})
-      : _exitLabel = exitLabel;
+  const JobStepCode(this.code, this.label, this.effect);
 
   final String code;
   final String label;
   final JobStepEffect effect;
-  final String? _exitLabel;
-
-  String get exitLabel => _exitLabel ?? label;
 
   /// Le escribe al cliente: el botón lo dice con el avión.
   bool get messagesCustomer => effect == JobStepEffect.messages;
@@ -127,6 +129,41 @@ class JobStepOption {
   }
 }
 
+/// El estado del taller al que lleva un paso. Viene con cada lectura, uno por
+/// paso: la pantalla ofrece también los de otra fase.
+class JobStepTarget {
+  const JobStepTarget({required this.statusId, this.code, this.name});
+
+  final String statusId;
+  final String? code;
+  final String? name;
+
+  JobStepOption option(JobStepCode step) => JobStepOption(
+        step: step,
+        targetStatusId: statusId,
+        targetCode: code,
+        targetName: name,
+      );
+
+  static Map<JobStepCode, JobStepTarget> mapFrom(Object? raw) {
+    if (raw is! Map) return const {};
+    final targets = <JobStepCode, JobStepTarget>{};
+    for (final entry in raw.entries) {
+      final step = JobStepCode.fromCode(entry.key);
+      final value = entry.value;
+      if (step == null || value is! Map) continue;
+      final statusId = value['status_id']?.toString().trim() ?? '';
+      if (statusId.isEmpty) continue;
+      targets[step] = JobStepTarget(
+        statusId: statusId,
+        code: value['code']?.toString(),
+        name: value['name']?.toString(),
+      );
+    }
+    return targets;
+  }
+}
+
 /// Qué sigue en un trabajo, como lo leyó la base.
 class JobNextPlan {
   const JobNextPlan({
@@ -145,11 +182,14 @@ class JobNextPlan {
     this.quoteTotal,
     this.waitSince,
     this.waitFromCode,
+    this.waitFromStage,
+    this.facts = JobPhaseFacts.none,
   });
 
   final String jobId;
 
-  /// El primero es el botón; los otros, las salidas a la vista.
+  /// El primero es el paso que sigue; los otros, lo demás que suele hacerse
+  /// desde ahí.
   final List<JobStepOption> steps;
 
   /// El estado que tenía el trabajo cuando se leyó: el paso viaja con él y
@@ -172,15 +212,23 @@ class JobNextPlan {
   final DateTime? quoteSentAt;
   final double? quoteTotal;
 
-  /// Desde cuándo espera y de qué estado salió (REPUESTOS, En Pausa,
+  /// Desde cuándo espera y de qué estado y etapa salió (REPUESTOS, En Pausa,
   /// Contactar).
   final DateTime? waitSince;
   final String? waitFromCode;
+  final String? waitFromStage;
+
+  /// Lo que pasó en cada paso de las tres fases, con su fecha.
+  final JobPhaseFacts facts;
 
   JobStepOption? get primary => steps.isEmpty ? null : steps.first;
 
-  List<JobStepOption> get exits =>
-      steps.length <= 1 ? const [] : steps.sublist(1);
+  JobStepOption? optionFor(JobStepCode step) {
+    for (final option in steps) {
+      if (option.step == step) return option;
+    }
+    return null;
+  }
 
   /// Lo que entró después del sí: «Pedir aprobación +$12.000».
   double? get changeAmount {
@@ -223,16 +271,24 @@ class JobNextPlan {
       quoteTotal: _amount(raw['quote_total']),
       waitSince: wait is Map ? _time(wait['since']) : null,
       waitFromCode: wait is Map ? text(wait['from_code']) : null,
+      waitFromStage: wait is Map ? text(wait['from_stage']) : null,
+      facts: JobPhaseFacts.fromMap(raw['facts']),
     );
   }
 }
 
-/// Lo que devolvió `mechanic_job_next_steps_v1`: el modo y los planes.
+/// Lo que devolvió `mechanic_job_next_steps_v1`: el modo, los planes y a qué
+/// estado lleva cada paso.
 class JobNextStepsRead {
-  const JobNextStepsRead({required this.mode, required this.plans});
+  const JobNextStepsRead({
+    required this.mode,
+    required this.plans,
+    this.targets = const {},
+  });
 
   final JobNextStepMode mode;
   final Map<String, JobNextPlan> plans;
+  final Map<JobStepCode, JobStepTarget> targets;
 
   static JobNextStepsRead? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -246,21 +302,9 @@ class JobNextStepsRead {
     return JobNextStepsRead(
       mode: JobNextStepMode.fromCode(raw['mode']),
       plans: plans,
+      targets: JobStepTarget.mapFrom(raw['targets']),
     );
   }
-}
-
-/// Lo que dice el botón de un paso, con su monto cuando lo tiene.
-String jobStepButtonLabel(JobStepOption option, JobNextPlan plan,
-    {bool asExit = false}) {
-  final step = option.step;
-  if (step == JobStepCode.askChange) {
-    final amount = plan.changeAmount;
-    return amount == null
-        ? step.label
-        : '${step.label} +${jobStepMoney(amount)}';
-  }
-  return asExit ? step.exitLabel : step.label;
 }
 
 /// `$12.000`, sin decimales, como en el resto del taller.

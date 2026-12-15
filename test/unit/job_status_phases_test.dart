@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_phase.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_stage.dart';
-import 'package:vinabike_erp/modules/bikeshop/models/job_status_stage_groups.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_status_phases.dart';
 
-// B4.2: el menú de estado agrupado por las cinco etapas, y la clase de un
+// El menú de estado por fase (lienzo «Fases del trabajo»), y la clase de un
 // cambio igual que job_stage_move_kind de la base.
 
 JobStatusCustom _status(
@@ -52,75 +53,87 @@ final _shop = [
       phase: StatusPhase.complete, sortOrder: 4),
 ];
 
-List<String> _codes(JobStatusStageGroup group) =>
-    [for (final status in group.statuses) status.code];
+List<String> _codes(Iterable<JobStatusCustom> statuses) =>
+    [for (final status in statuses) status.code];
+
+List<String> _inPhase(JobStatusPhaseMenu menu, JobPhase phase) =>
+    _codes(menu.phases.firstWhere((group) => group.phase == phase).statuses);
 
 void main() {
-  group('el menú por etapas', () {
-    test('cinco etapas en orden, cada una en el orden del trabajo', () {
-      final groups = groupJobStatusesByStage(_shop);
-      expect(groups.map((group) => group.label), [
-        'Recepción',
-        'Con el cliente',
-        'En el taller',
-        'Para retirar',
-        'Cerrado',
+  group('el menú por fases', () {
+    test('tres fases, cada una en el orden del trabajo, y Cancelado aparte',
+        () {
+      final menu = jobStatusesByPhase(_shop);
+      expect(menu.phases.map((group) => group.phase.label),
+          ['Recepción', 'Taller', 'Entrega']);
+      expect(_inPhase(menu, JobPhase.reception), [
+        'PENDIENTE',
+        'DIAGNOSTICO',
+        'PRESUPUESTO',
+        'CONTACTAR',
+        'ESPERANDO_APROBACION',
       ]);
-      expect(_codes(groups[0]), ['PENDIENTE', 'DIAGNOSTICO', 'GARANTA']);
-      expect(_codes(groups[1]),
-          ['PRESUPUESTO', 'CONTACTAR', 'ESPERANDO_APROBACION']);
-      expect(_codes(groups[2]), [
+      expect(_inPhase(menu, JobPhase.workshop), [
         'COMENZAR',
         'EN_CURSO',
         'EN_PAUSA',
         'ESPERANDO_REPUESTOS',
         'PROBADO',
       ]);
-      expect(_codes(groups[3]), ['FINALIZADO', 'RETIRO_SIN_SERVICIO']);
-      expect(_codes(groups[4]), ['ENTREGADO', 'CANCELADO']);
+      expect(_inPhase(menu, JobPhase.handover),
+          ['FINALIZADO', 'RETIRO_SIN_SERVICIO', 'ENTREGADO']);
+      expect(_codes(menu.cancelled), ['CANCELADO']);
+      expect(menu.loose, isEmpty);
     });
 
-    test('Desglosar queda oculto, salvo que sea el estado actual', () {
-      final hidden = groupJobStatusesByStage(_shop);
-      expect(hidden.first.statuses.map((s) => s.code),
+    test('Garantía sale sólo en un reclamo', () {
+      expect(_inPhase(jobStatusesByPhase(_shop), JobPhase.reception),
+          isNot(contains('GARANTA')));
+      expect(
+        _inPhase(
+            jobStatusesByPhase(_shop, isWarranty: true), JobPhase.reception),
+        contains('GARANTA'),
+      );
+    });
+
+    test('el estado actual sale siempre, aunque esté retirado', () {
+      final menu = jobStatusesByPhase(_shop, currentStatusId: '3');
+      expect(_inPhase(menu, JobPhase.reception), contains('DESGLOSAR'));
+      expect(_inPhase(jobStatusesByPhase(_shop), JobPhase.reception),
           isNot(contains('DESGLOSAR')));
-      final current = groupJobStatusesByStage(_shop, currentStatusId: '3');
-      expect(current.first.statuses.map((s) => s.code), contains('DESGLOSAR'));
-    });
 
-    test('un estado inactivo no sale, salvo el actual', () {
-      final statuses = [
+      final inactive = [
         ..._shop,
-        _status('17', 'LAVADO', JobStage.workshop,
-            sortOrder: 9, isActive: false),
+        _status('17', 'LAVADO', JobStage.workshop, isActive: false),
       ];
+      expect(_inPhase(jobStatusesByPhase(inactive), JobPhase.workshop),
+          isNot(contains('LAVADO')));
       expect(
-        groupJobStatusesByStage(statuses)[2].statuses.map((s) => s.code),
-        isNot(contains('LAVADO')),
-      );
-      expect(
-        groupJobStatusesByStage(statuses, currentStatusId: '17')[2]
-            .statuses
-            .last
-            .code,
-        'LAVADO',
+        _inPhase(jobStatusesByPhase(inactive, currentStatusId: '17'),
+            JobPhase.workshop),
+        contains('LAVADO'),
       );
     });
 
-    test('un estado propio del taller va al final de su etapa, por su orden',
-        () {
-      final statuses = [
+    test('un estado propio del taller va al final de su fase', () {
+      final menu = jobStatusesByPhase([
         ..._shop,
         _status('18', 'LAVADO', JobStage.workshop, sortOrder: 0),
-      ];
-      expect(groupJobStatusesByStage(statuses)[2].statuses.last.code, 'LAVADO');
+      ]);
+      expect(_inPhase(menu, JobPhase.workshop).last, 'LAVADO');
     });
 
-    test('un estado sin etapa va en «Sin etapa», al final', () {
-      final statuses = [..._shop, _status('19', 'OTRO', null)];
-      final groups = groupJobStatusesByStage(statuses);
-      expect(groups.last.label, 'Sin etapa');
-      expect(_codes(groups.last), ['OTRO']);
+    test('un estado sin etapa no se pierde', () {
+      final menu = jobStatusesByPhase([..._shop, _status('19', 'OTRO', null)]);
+      expect(_codes(menu.loose), ['OTRO']);
+    });
+
+    test('se abre la fase del estado actual', () {
+      final menu = jobStatusesByPhase(_shop);
+      expect(menu.phaseOfStatus('10'), JobPhase.workshop);
+      expect(menu.phaseOfStatus('14'), JobPhase.handover);
+      expect(menu.phaseOfStatus('16'), isNull);
+      expect(menu.phaseOfStatus(null), isNull);
     });
   });
 

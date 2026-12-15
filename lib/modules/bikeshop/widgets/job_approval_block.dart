@@ -320,8 +320,8 @@ class JobApprovalBlock extends StatelessWidget {
   }
 }
 
-/// «Registrar aprobación ▾»: en persona, por teléfono o autorización del
-/// taller, y «No aceptó…» si se pasa [onReject]. Lo usan el bloque de la
+/// «Registrar aprobación ▾»: en persona, por teléfono, por WhatsApp o
+/// autorización del taller, y «No aceptó…» si se pasa [onReject]. Lo usan el bloque de la
 /// aprobación y la barra «Aprobado · Actual» del formulario.
 class JobApprovalRegisterMenu extends StatelessWidget {
   const JobApprovalRegisterMenu({
@@ -351,6 +351,7 @@ class JobApprovalRegisterMenu extends StatelessWidget {
             leadingIcon: Icon(switch (channel) {
               JobApprovalChannel.inPerson => Icons.storefront_outlined,
               JobApprovalChannel.phone => Icons.call_outlined,
+              JobApprovalChannel.whatsappText => Icons.chat_outlined,
               _ => Icons.handyman_outlined,
             }),
             onPressed: () => onRegister(channel),

@@ -7,7 +7,7 @@
 begin;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(69);
+select plan(82);
 
 -- 1. Quién puede qué.
 select has_function('public', 'transition_mechanic_job_status_v2',
@@ -44,13 +44,13 @@ select is(public.mechanic_job_next_step_codes('DIAGNOSTICO', 'recepcion', null, 
   array['send_quote', 'approve', 'finish'], 'con monto y WhatsApp: enviar el presupuesto');
 select is(public.mechanic_job_next_step_codes('DIAGNOSTICO', 'recepcion', null, 'quotation', 'bike',
     'pending', 55000, false, null, 55000, false, null, false, false),
-  array['approve', 'approve_phone', 'finish'], 'sin celular para WhatsApp: el sí en el mesón o por teléfono');
+  array['approve', 'finish'], 'sin celular para WhatsApp: registrar la aprobación');
 select is(public.mechanic_job_next_step_codes('ESPERANDO_APROBACION', 'con_cliente', null, 'quotation',
     'bike', 'pending', 110000, false, null, 110000, true, 110000, true, false),
-  array['approve', 'approve_phone', 'decline'], 'enviado y sin respuesta: el sí o el no');
+  array['approve', 'resend_quote', 'decline'], 'enviado y sin respuesta: la aprobación, reenviar o el no');
 select is(public.mechanic_job_next_step_codes('ESPERANDO_APROBACION', 'con_cliente', null, 'quotation',
     'bike', 'pending', 84000, false, null, 84000, true, 68000, true, false),
-  array['resend_quote', 'approve'], 'cambió después de enviarlo: reenviar');
+  array['resend_quote', 'approve', 'decline'], 'cambió después de enviarlo: reenviar');
 select is(public.mechanic_job_next_step_codes('COMENZAR', 'taller', null, 'quotation', 'bike',
     'approved', 52000, true, 52000, 52000, true, 52000, true, false),
   array['start', 'finish'], 'aprobado y en la cola: empezar');
@@ -65,10 +65,32 @@ select is(public.mechanic_job_next_step_codes('ESPERANDO_REPUESTOS', 'taller', '
   array['part_arrived', 'continue_without'], 'una espera primero se cierra');
 select is(public.mechanic_job_next_step_codes('CONTACTAR', 'con_cliente', 'para_retirar', 'service', 'bike',
     null, 73000, false, null, 73000, false, null, true, false),
-  array['contacted', 'collect_deliver'], 'el llamado para retirar vuelve a terminado');
+  array['contacted', 'collect', 'deliver'], 'el llamado para retirar vuelve a terminado');
 select is(public.mechanic_job_next_step_codes('FINALIZADO', 'para_retirar', null, 'service', 'bike',
     null, 73000, false, null, 73000, false, null, true, false),
-  array['collect_deliver', 'back_to_workshop'], 'terminado con saldo: cobrar y entregar');
+  array['collect', 'deliver', 'back_to_workshop'], 'terminado con saldo: cobrar, y entregar es otro paso');
+select is(public.mechanic_job_next_step_codes('FINALIZADO', 'para_retirar', null, 'service', 'bike',
+    null, 5000, false, null, 0, false, null, true, false),
+  array['deliver', 'back_to_workshop'], 'pagada y sin retirar: entregar');
+select is(public.mechanic_job_next_step_codes('FINALIZADO', 'para_retirar', null, 'quotation', 'bike',
+    'pending', 14000, false, null, 14000, false, null, true, false),
+  array['approve', 'collect', 'deliver', 'back_to_workshop'],
+  'terminada sin la aprobación anotada: primero lo que falta de recepción');
+select is(public.mechanic_job_next_step_codes('COMENZAR', 'taller', null, 'quotation', 'bike',
+    'pending', 47000, false, null, 47000, true, 55000, true, false),
+  array['approve', 'start', 'finish'], 'en el taller sin la aprobación: registrarla, y empezar sigue ahí');
+select is(public.mechanic_job_next_step_codes('EN_PAUSA', 'taller', 'taller', 'quotation', 'bike',
+    'pending', 18000, false, null, 18000, false, null, true, false),
+  array['approve', 'resume', 'finish'], 'en pausa sin la aprobación, lo mismo');
+select is(public.mechanic_job_next_step_codes('CONTACTAR', 'con_cliente', 'para_retirar', 'quotation', 'bike',
+    'pending', 14000, false, null, 14000, false, null, true, false),
+  array['approve', 'contacted', 'collect', 'deliver'],
+  'un llamado por una terminada sin aprobación no la devuelve a recepción');
+select is(public.mechanic_job_next_step_codes('RETIRO_SIN_SERVICIO', 'para_retirar', null, 'quotation', 'bike',
+    'pending', 14000, false, null, 14000, false, null, true, false),
+  array['picked_up', 'back_to_workshop'], 'se va sin servicio: no se espera ninguna aprobación');
+select is(public.mechanic_job_step_target_code('to_workshop'), 'COMENZAR',
+  'pasar al taller la deja en la cola');
 select is(public.mechanic_job_next_step_codes('FINALIZADO', 'para_retirar', null, 'warranty', 'bike',
     null, 20000, false, null, 20000, false, null, true, true),
   array['deliver', 'back_to_workshop'], 'una garantía cubierta se entrega sin cobrar');
@@ -389,8 +411,61 @@ select public.transition_mechanic_job_status_v2(
 select is((select jsonb_path_query_array(plan, '$.steps[*].code') || jsonb_path_query_array(plan, '$.steps[*].target_code')
              from (select value as plan from jsonb_array_elements(public.mechanic_job_next_steps_v1(
                array['b1500000-0000-4000-8000-000000000205'::uuid]) -> 'jobs')) p),
-  '["contacted", "collect_deliver", "FINALIZADO", "ENTREGADO"]'::jsonb,
+  '["contacted", "collect", "deliver", "FINALIZADO", "ENTREGADO"]'::jsonb,
   'un llamado desde terminado vuelve a terminado');
+select is((select plan #>> '{wait,from_stage}'
+             from (select value as plan from jsonb_array_elements(public.mechanic_job_next_steps_v1(
+               array['b1500000-0000-4000-8000-000000000205'::uuid]) -> 'jobs')) p),
+  'para_retirar', 'y la pantalla sabe que sigue en la entrega');
+
+-- 11b. Los hechos de cada fase y a qué estado lleva cada paso.
+select is((select (plan #>> '{facts,workflow_kind}') || ' ' || (plan #>> '{facts,intake_kind}') || ' '
+                  || (plan #> '{facts}' ? 'started_at')::text || ' '
+                  || (plan #> '{facts}' ? 'finished_at')::text || ' '
+                  || coalesce(plan #>> '{facts,approval,channel}', 'sin aprobación')
+             from (select value as plan from jsonb_array_elements(public.mechanic_job_next_steps_v1(
+               array['b1500000-0000-4000-8000-000000000203'::uuid]) -> 'jobs')) p),
+  'service bike true false in_person', 'trae lo que pasó, y lo que no pasó no viene');
+select is((select string_agg(key || ':' || (value ->> 'code'), ' ' order by key)
+             from jsonb_each(public.mechanic_job_next_steps_v1(
+               array['b1500000-0000-4000-8000-000000000203'::uuid]) -> 'targets')
+            where key in ('to_workshop', 'finish', 'deliver')),
+  'deliver:ENTREGADO finish:FINALIZADO to_workshop:COMENZAR',
+  'la pantalla sabe a qué estado lleva cada paso de cualquier fase');
+select ok(not has_function_privilege('authenticated',
+    'public.mechanic_job_phase_facts_internal(uuid,uuid[])', 'EXECUTE')
+  and not has_function_privilege('anon',
+    'public.mechanic_job_phase_facts_internal(uuid,uuid[])', 'EXECUTE'),
+  'los hechos se leen sólo por la lectura de la app');
+
+-- 11c. Registrar la aprobación de un trabajo que ya está en el taller no lo
+-- mueve, y el paso lo dice.
+insert into public.mechanic_jobs (
+  id, tenant_id, job_number, customer_id, bike_id, job_type, quotation_status, quotation_valid_until,
+  status, status_id, priority, client_request, total_cost, created_by
+) values (
+  'b1500000-0000-4000-8000-000000000210', 'b1500000-0000-4000-8000-000000000001', 'PG-B15-10',
+  'b1500000-0000-4000-8000-000000000101', 'b1500000-0000-4000-8000-000000000301', 'quotation', 'pending',
+  now() + interval '10 days', 'COMENZAR',
+  (select id from st where tenant_id = 'b1500000-0000-4000-8000-000000000001' and code = 'COMENZAR'),
+  'NORMAL', 'Frenos', 12000, 'b1500000-0000-4000-8000-000000000011');
+insert into public.mechanic_job_items (tenant_id, job_id, product_name, item_type, quantity,
+  unit_price, total_price, location_key)
+values ('b1500000-0000-4000-8000-000000000001', 'b1500000-0000-4000-8000-000000000210',
+  'Servicio', 'service', 1, 12000, 12000, 'none');
+select is((select jsonb_path_query_array(plan, '$.steps[*].code') || jsonb_build_array(plan #> '{steps,0,target_code}')
+             from (select value as plan from jsonb_array_elements(public.mechanic_job_next_steps_v1(
+               array['b1500000-0000-4000-8000-000000000210'::uuid]) -> 'jobs')) p),
+  '["approve", "start", "finish", null]'::jsonb, 'en el taller, registrar la aprobación no lleva a otro estado');
+select public.register_mechanic_job_approval_v1(
+  'b1500000-0000-4000-8000-000000000210', 'whatsapp_text', null, 'b15:si-por-whatsapp');
+select is((select job.status || ' ' || job.quotation_status || ' '
+                  || (plan #>> '{facts,approval,channel}') || ' ' || (plan #>> '{steps,0,code}')
+             from public.mechanic_jobs job,
+                  (select value as plan from jsonb_array_elements(public.mechanic_job_next_steps_v1(
+                    array['b1500000-0000-4000-8000-000000000210'::uuid]) -> 'jobs')) p
+            where job.id = 'b1500000-0000-4000-8000-000000000210'),
+  'COMENZAR approved whatsapp_text start', 'queda anotada, sigue en la cola y lo que sigue es empezar');
 
 -- 12. Volver al taller con su motivo.
 select public.transition_mechanic_job_status_v2(

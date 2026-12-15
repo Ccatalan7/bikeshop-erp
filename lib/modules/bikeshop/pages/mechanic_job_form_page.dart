@@ -81,8 +81,9 @@ import '../services/job_status_service.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
 import '../widgets/job_status_manager.dart';
 import '../widgets/job_status_undo_snackbar.dart';
-import '../widgets/job_next_step_bar.dart';
 import '../widgets/job_next_step_runner.dart';
+import '../widgets/job_phase_cell.dart';
+import '../widgets/job_phase_track.dart' show JobPhaseTrack;
 import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../models/job_intake.dart';
@@ -90,6 +91,7 @@ import '../services/job_intake_service.dart';
 import '../widgets/job_intake_parts.dart';
 import '../../crm/services/client_data_draft.dart';
 import '../models/job_next_step.dart';
+import '../models/job_phase.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_stage.dart';
@@ -6676,12 +6678,12 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             theme,
             isEditing: isEditing,
           );
-          final nextStep = isEditing ? _buildFormNextStep(compact: true) : null;
-          if (nextStep == null) return header;
+          final phases = isEditing ? _buildFormPhases(compact: true) : null;
+          if (phases == null) return header;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [header, nextStep],
+            children: [header, phases],
           );
         }
 
@@ -6786,10 +6788,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _buildHeaderStatusChip(theme),
-                              if (_buildFormNextStep(compact: false)
-                                  case final Widget nextStep) ...[
-                                const SizedBox(width: 12),
-                                Flexible(child: nextStep),
+                              if (_buildFormPhases(compact: false)
+                                  case final Widget phases) ...[
+                                const SizedBox(width: 18),
+                                Flexible(child: phases),
                               ],
                             ],
                           ),
@@ -18235,16 +18237,6 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(width: 4),
-            Tooltip(
-              message:
-                  'El estado operativo y las decisiones de presupuesto o garantía se cambian desde el chip Estado de la tabla.',
-              child: Icon(
-                Icons.info_outline,
-                size: 17,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -18804,44 +18796,30 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final theme = Theme.of(context);
     final label =
         _isServiceBudget ? 'Servicio · Presupuesto' : _jobType.displayName;
-    final explanation = _isServiceBudget
-        ? 'La bicicleta, ficha y diagnóstico ya pertenecen a este trabajo. Aprueba y factura el presupuesto mediante la acción auditada de la tabla.'
-        : _jobType == JobType.quotation
-            ? 'El modo no se cambia en esta ficha. Aprueba, rechaza, reabre o convierte la cotización mediante las acciones auditadas de la tabla.'
-            : 'El modo y la recepción quedan fijos al crear el registro. Las conversiones válidas se realizan mediante acciones auditadas de la tabla.';
-
-    return Tooltip(
-      message: explanation,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
         ),
-        child: Row(
-          children: [
-            Icon(_jobTypeIcon(_jobType),
-                size: 18, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
+      ),
+      child: Row(
+        children: [
+          Icon(_jobTypeIcon(_jobType),
+              size: 18, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            Icon(
-              Icons.info_outline,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -19940,12 +19918,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   Widget _buildHeaderStatusChip(ThemeData theme) {
     final scheme = theme.colorScheme;
-    final stage = _headerStatus?.stage;
     final name = _headerStatusName;
     return Builder(
       builder: (anchorContext) => Semantics(
         button: true,
-        label: 'Estado $name${stage == null ? '' : ', ${stage.label}'}',
+        label: 'Estado $name',
         hint: 'Cambiar estado',
         excludeSemantics: true,
         child: Material(
@@ -19970,29 +19947,14 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     _statusDotFor(scheme),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: name.toUpperCase(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                            if (stage != null)
-                              TextSpan(
-                                text: ' · ${stage.label}',
-                                style: TextStyle(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                          ],
-                        ),
+                      child: Text(
+                        name.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 2),
@@ -20021,12 +19983,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   /// la línea es el botón (48 de alto).
   Widget _buildCompactHeaderStatusTitle(ThemeData theme, String title) {
     final scheme = theme.colorScheme;
-    final stage = _headerStatus?.stage;
     final name = _headerStatusName;
     return Builder(
       builder: (anchorContext) => Semantics(
         button: true,
-        label: '$title. Estado $name${stage == null ? '' : ', ${stage.label}'}',
+        label: '$title. Estado $name',
         hint: 'Cambiar estado',
         excludeSemantics: true,
         child: InkWell(
@@ -20059,8 +20020,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          '${name.toUpperCase()}'
-                          '${stage == null ? '' : ' · ${stage.label}'}',
+                          name.toUpperCase(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -20085,33 +20045,47 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     );
   }
 
-  JobStepCode? _runningFormStep;
+  /// Un paso de las fases está corriendo.
+  bool _runningFormStep = false;
 
   void _onNextStepsChanged() {
     if (mounted) setState(() {});
   }
 
-  /// El paso que sigue, junto al estado (flujo del trabajo, bloque 1). En el
-  /// teléfono va en su propia fila bajo el encabezado, con el alto táctil.
-  Widget? _buildFormNextStep({required bool compact}) {
+  /// Las fases del trabajo, junto al estado: las mismas de la tabla. En el
+  /// teléfono van en su propia fila bajo el encabezado.
+  Widget? _buildFormPhases({required bool compact}) {
     final job = _existingJob;
     final jobId = job?.id;
-    if (job == null || jobId == null || job.deletedAt != null) return null;
-    final plan = JobNextStepService.shared.planFor(jobId);
-    if (plan == null || plan.primary == null) return null;
-    final bar = JobNextStepBar(
-      key: ValueKey('job-next-step-bar-form-$jobId'),
-      plan: plan,
-      density: compact ? VbDensity.touch : VbDensity.comfortable,
-      wrap: compact,
-      busyStep: _runningFormStep,
-      onStep: (option, anchor) =>
-          unawaited(_runFormNextStep(job, plan, option, anchor)),
+    if (job == null ||
+        jobId == null ||
+        job.deletedAt != null ||
+        job.isSaleWorkflow) {
+      return null;
+    }
+    final status = _headerStatus;
+    final cell = JobPhaseCell(
+      key: ValueKey('job-phase-form-$jobId'),
+      board:
+          JobNextStepService.shared.boardFor(jobId, statusName: status?.name) ??
+              JobPhaseBoard.fromStatus(
+                stage: status?.stage,
+                statusCode: status?.code ?? job.status.dbValue,
+                statusName: status?.name ?? job.statusDisplayName,
+              ),
+      jobLabel: job.jobNumber ?? 'Trabajo',
+      tramo: job.tramo,
+      busy: _runningFormStep || _jobStatusChanging,
+      maxWidth: compact ? 440 : JobPhaseTrack.fullWidth,
+      padding: compact
+          ? const EdgeInsets.fromLTRB(16, 9, 16, 9)
+          : const EdgeInsets.symmetric(vertical: 2),
+      onAction: (action, channel, anchor) =>
+          unawaited(_runFormPhaseStep(job, action, channel, anchor)),
     );
-    if (!compact) return bar;
+    if (!compact) return cell;
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(
@@ -20120,24 +20094,24 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
         ),
       ),
-      child: bar,
+      child: cell,
     );
   }
 
-  Future<void> _runFormNextStep(
+  Future<void> _runFormPhaseStep(
     MechanicJob job,
-    JobNextPlan plan,
-    JobStepOption option,
+    JobPhaseAction action,
+    JobApprovalChannel? channel,
     BuildContext anchor,
   ) async {
     final jobId = job.id;
-    if (jobId == null || _runningFormStep != null || _jobStatusChanging) {
-      return;
-    }
+    if (jobId == null || _runningFormStep || _jobStatusChanging) return;
+    final plan = JobNextStepService.shared.planFor(jobId);
+    if (plan == null) return;
     // El estado se cambia sobre lo guardado: con cambios sin guardar, primero
     // se guarda (igual que el menú de estado).
     if (_inlineDraftHasUnsavedChanges &&
-        option.step.effect != JobStepEffect.opens) {
+        action.step.effect != JobStepEffect.opens) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Cambios sin guardar'),
@@ -20149,14 +20123,15 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       return;
     }
     final statusService = context.read<JobStatusService>();
-    setState(() => _runningFormStep = option.step);
+    setState(() => _runningFormStep = true);
     try {
       await runJobNextStep(
         context,
         jobId: jobId,
         jobNumber: job.jobNumber,
         plan: plan,
-        option: option,
+        option: action.option,
+        approvalChannel: channel,
         anchorContext: anchor,
         // Las líneas del trabajo ya están aquí: se abre su pestaña.
         navigate: (route) async {
@@ -20179,7 +20154,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         onChanged: () => unawaited(_reloadAfterChatReview()),
       );
     } finally {
-      if (mounted) setState(() => _runningFormStep = null);
+      if (mounted) setState(() => _runningFormStep = false);
     }
   }
 

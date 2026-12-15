@@ -442,7 +442,10 @@ borra de la base cuando Mac, Windows y Android tengan esa versión.
    - «Etapa, al pasar el mouse»: la celda suma el tramo y sus horas, y el
      detalle muestra cada hito con su hora y su fuente. Los ejemplos son
      PG-00744, que esperó su presupuesto diciendo «Comenzar», y PG-00718, con
-     un inicio inferido y el feriado;
+     un inicio inferido y el feriado. Desde el 2026-12-15 «Etapa» son las
+     fases del trabajo, con sus pasos al pasar el mouse: las horas siguen
+     bajo la línea, y el detalle de los hitos se ve al abrir el trabajo
+     («Tiempos del trabajo») y en la tarjeta abierta del teléfono;
    - «En el teléfono, el mismo tramo»: la tarjeta dice el tramo, y al abrirla
      salen los hitos. Hoy, al abrir una tarjeta del teléfono, todavía sale
      «Espera · Ejecución · Ciclo» con las reglas de «Flujo»

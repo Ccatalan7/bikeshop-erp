@@ -108,6 +108,7 @@ void main() {
       expect(JobApprovalChannel.registrable, [
         JobApprovalChannel.inPerson,
         JobApprovalChannel.phone,
+        JobApprovalChannel.whatsappText,
         JobApprovalChannel.workshop,
       ]);
     });

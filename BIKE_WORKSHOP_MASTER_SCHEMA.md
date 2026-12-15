@@ -4976,13 +4976,21 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   nombre por estado: `sales_invoice_status_canonical` y el disparador
   `a00_sales_invoices_status_one_name` traducen cualquier sinónimo.
 
-### El siguiente paso (20261215003000 y 20261215013000)
+### El siguiente paso y las fases (20261215003000, 20261215013000 y 20261215100000)
 
 Es el bloque 1 del flujo del trabajo (`docs/architecture/flujo-del-trabajo.md`).
 Una sola función de la base dice qué sigue en cada trabajo abierto, y la leen
 igual la tabla, el formulario, el chat y el teléfono: el coworker hace una
-acción y el estado queda como consecuencia. Los estados, sus nombres y el menú
-no cambian, y el menú sigue ofreciendo todos.
+acción y el estado queda como consecuencia. Los estados y sus nombres no
+cambian.
+
+- **Las fases.** Son de la pantalla (`JobPhase`, `job_phase.dart`), no una
+  columna nueva: Recepción reúne las etapas `recepcion` y `con_cliente`;
+  Taller, `taller`; Entrega, `para_retirar` y `cerrado`. Cancelado no tiene.
+  «Contactar» cuelga de la etapa de donde salió. Cada fase tiene tres pasos
+  con lo que pasó, su fecha y lo que se puede hacer; el menú de estado abre los
+  de la fase en que va el trabajo. Las reglas (motivo al volver, esperas,
+  puertas contables) siguen sobre las etapas.
 
 - **La regla.** `mechanic_job_next_step_codes(...)` es pura: recibe el estado,
   la etapa, la etapa de origen de una espera, el tipo de trabajo, cómo entró,
@@ -4991,18 +4999,27 @@ no cambian, y el menú sigue ofreciendo todos.
   WhatsApp y si es una garantía cubierta. Devuelve los pasos en orden: el
   primero es el botón y los demás, salidas. Una espera (REPUESTOS, En Pausa,
   Contactar) primero se cierra; en el taller, un total mayor que el aprobado
-  pide su propio sí; en Para retirar, se cobra y entrega o se vuelve al
-  taller. Venta y Cancelado no tienen paso; Cerrado sólo «Cobrar» si queda
-  saldo.
+  pide su propio sí; en Para retirar, se cobra y se entrega, que son dos pasos,
+  o se vuelve al taller. Un presupuesto que ya está en el taller, o terminado,
+  sin la aprobación anotada la pide primero y deja lo demás detrás
+  (20261215100000). Venta y Cancelado no tienen paso; Cerrado sólo «Cobrar» si
+  queda saldo.
 - **Los hechos.** `mechanic_job_step_facts_internal` lee de cada trabajo lo
   que la regla necesita. La etapa sale de `job_statuses.stage` o, si el
   trabajo no tiene `status_id`, de `job_status_default_stage(upper(status))`
   (20261215013000: un trabajo viejo sin `status_id` proponía «Diagnosticar»
   estando terminado). El envío es el último aviso `quote_ready` que salió
   (los que WhatsApp marcó `failed` no cuentan), con el total de su tarjeta.
+  `mechanic_job_phase_facts_internal` (20261215100000, sin acceso desde
+  afuera) trae lo que pasó en cada paso de las fases: diagnóstico, cola,
+  comienzo, término y entrega con su fecha (del registro de cambios de estado),
+  la última versión del presupuesto que salió, la aprobación vigente con su
+  canal y la factura con su número, estado, total, pagado y último pago. Un
+  hecho que no ocurrió no viene.
 - **El destino.** `mechanic_job_step_target_code(step)`: `diagnose` →
   DIAGNOSTICO; `send_quote` y `resend_quote` → ESPERANDO_APROBACION;
-  `approve` y `approve_phone` → COMENZAR; `decline` y `release` →
+  `approve`, `approve_phone` y `to_workshop` → COMENZAR (el sí de un trabajo
+  que ya entró al taller sólo se anota); `decline` y `release` →
   RETIRO_SIN_SERVICIO; `picked_up` → CANCELADO; `start` y `back_to_workshop`
   → EN_CURSO; `missing_part` → ESPERANDO_REPUESTOS; `pause` → EN_PAUSA;
   `finish` → FINALIZADO; `deliver` y `collect_deliver` → ENTREGADO. Cerrar una
@@ -5042,8 +5059,12 @@ no cambian, y el menú sigue ofreciendo todos.
   `mechanic_job_step_agreement` clasifica cada cambio frente a lo propuesto:
   botón, salida, consecuencia, misma etapa o distinto.
 - **La lectura.** `mechanic_job_next_steps_v1(job_ids)`, con los permisos de
-  quien lee, da el plan de cada trabajo: el modo, los pasos con su efecto y
-  su destino, y el sí y el saldo con que se armó.
+  quien lee, da el plan de cada trabajo: el modo, los pasos con su destino, el
+  sí y el saldo con que se armó, y en `facts` los hechos de cada fase. Trae
+  además `targets`, el estado del taller al que lleva cada paso: la pantalla
+  ofrece los de cualquier fase, no sólo los que siguen. Una app anterior ignora
+  las dos claves nuevas. Medido el 2026-12-15 en producción, sin ids: 27 planes,
+  23 KB, 33 ms.
 - **El interruptor.** `company_settings.job_next_step_mode`
   (`job_next_step_mode()`, `job_next_step_set_mode_v1`): `shadow` sin fila
   (anota lo propuesto, no muestra nada ni corre consecuencias), `on` (desde

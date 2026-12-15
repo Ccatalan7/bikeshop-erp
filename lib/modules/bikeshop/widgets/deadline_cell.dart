@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../shared/widgets/reveal_on_hover.dart';
 import '../models/bikeshop_models.dart';
 
-class DeadlineCell extends StatefulWidget {
+/// El plazo de un trabajo. Sin plazo la celda queda vacía y, al pasar el
+/// mouse, ofrece agregarlo.
+class DeadlineCell extends StatelessWidget {
   final MechanicJob job;
   final VoidCallback? onTap;
 
@@ -13,54 +16,29 @@ class DeadlineCell extends StatefulWidget {
   });
 
   @override
-  State<DeadlineCell> createState() => _DeadlineCellState();
-}
-
-class _DeadlineCellState extends State<DeadlineCell> {
-  bool _isHovering = false;
-
-  @override
   Widget build(BuildContext context) {
-    final job = widget.job;
     final now = DateTime.now();
-    final canEdit = widget.onTap != null;
-    final idleGrey = Colors.grey.withValues(alpha: 0);
-    final hoverGreyFill = Colors.grey.withValues(alpha: 0.08);
-    final hoverGreyBorder = Colors.grey.withValues(alpha: 0.24);
+    final canEdit = onTap != null;
 
     // Check availability
     final hasDiagnostic = job.diagnosticDeadline != null;
     final hasDelivery = job.deliveryDeadline != null;
 
     if (!hasDiagnostic && !hasDelivery) {
-      return MouseRegion(
-        cursor: canEdit ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _isHovering = true),
-        onExit: (_) => setState(() => _isHovering = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 90),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: _isHovering ? hoverGreyFill : idleGrey,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: _isHovering ? hoverGreyBorder : idleGrey,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.event_busy, size: 14, color: Colors.grey.shade400),
-                const SizedBox(width: 4),
-                Text(
-                  'Sin plazo',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-                ),
-              ],
+      if (!canEdit) return const SizedBox.shrink();
+      return RevealOnHover(
+        child: TextButton.icon(
+          onPressed: onTap,
+          icon: const Icon(Icons.event_outlined, size: 15),
+          label: const Text('Plazo'),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            textStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -86,7 +64,7 @@ class _DeadlineCellState extends State<DeadlineCell> {
     return MouseRegion(
       cursor: canEdit ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Align(
           alignment: Alignment.centerLeft,
@@ -117,7 +95,7 @@ class _DeadlineCellState extends State<DeadlineCell> {
     if (showDiagnostic) {
       return _buildChip(
         icon: Icons.search,
-        label: DateFormat('dd/MM').format(widget.job.diagnosticDeadline!),
+        label: DateFormat('dd/MM').format(job.diagnosticDeadline!),
         isOverdue: isDiagOverdue,
         color: Colors.blue,
         showIndicator: hasDiagnostic && hasDelivery,
@@ -125,7 +103,7 @@ class _DeadlineCellState extends State<DeadlineCell> {
     } else {
       return _buildChip(
         icon: Icons.local_shipping_outlined,
-        label: DateFormat('dd/MM').format(widget.job.deliveryDeadline!),
+        label: DateFormat('dd/MM').format(job.deliveryDeadline!),
         isOverdue: isDeliveryOverdue,
         color: Colors.green,
         showIndicator: hasDiagnostic && hasDelivery,

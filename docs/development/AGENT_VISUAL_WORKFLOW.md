@@ -417,8 +417,8 @@ trabajo real. Se probó así, sin escribir nada:
 1. En el código, con la marca `// TEMPORAL-<bloque>` en cada línea: el
    interruptor forzado (`stageRulesMode => JobStageRulesMode.on`) y una guarda
    `if (true) return;` antes del envío.
-2. Una marca visible en la misma recarga (por ejemplo «Editar estados ·
-   prueba») y `read` hasta verla **antes** de tocar nada: si la marca no está,
+2. Una marca visible en la misma recarga (por ejemplo «Estado · prueba»)
+   y `read` hasta verla **antes** de tocar nada: si la marca no está,
    la recarga no entró y la guarda tampoco.
 3. Al terminar, `grep -rn "TEMPORAL-" lib` vacío, recarga, y un read-back en
    producción de que no hubo cambios (por ejemplo, filas de
@@ -428,6 +428,31 @@ Un arrastre del mouse (`drag`) no desplaza una lista de Flutter en escritorio:
 el mouse no es un dispositivo de arrastre. Si lo que hay que tocar queda bajo
 el borde de un menú anclado, se elige otro caso cuyo menú quepa (otro
 trabajo), no se arrastra.
+
+### Un cierre mandado no es un cierre hecho: se confirma con `read` (2026-12-15)
+
+Costó un trabajo real. En el ancho de teléfono se abrió la hoja de las fases de
+un trabajo para mirarla, se mandó Escape y, en la misma orden, un clic por
+coordenada a lo que quedaba debajo. La hoja seguía abierta, el clic cayó en «No
+aceptó» y el trabajo pasó a «Retiro sin servicio» con el presupuesto
+rechazado. Se deshizo en 49 segundos por el mismo comando de la app y se anuló
+un WhatsApp al cliente que había quedado en espera.
+
+- Después de cada cierre va un `read` que compruebe que ya no está, en una
+  orden aparte. El toque siguiente se manda recién con esa respuesta a la
+  vista, no encadenado ni en paralelo.
+- Un toque por coordenada no va nunca detrás de un cierre. Si lo siguiente
+  tiene clave o etiqueta, `tap` por identidad: sobre una hoja abierta falla en
+  vez de apretar lo que haya.
+- En la hoja del teléfono, la etiqueta «Cerrar» del asa es una acción del
+  lector de pantalla: `tap --label "Cerrar"` responde y no cierra nada. Se
+  cierra con Escape (`key 53`), y también se confirma.
+- Un panel que ofrece acciones sobre un trabajo se abre en uno del cliente
+  «Test»: alcance «Tests» de la tabla y el número en la búsqueda, para que en
+  pantalla no quede ningún trabajo real. Con uno real se captura la fila.
+- Si aun así pasa: deshacer por la app (`undoes_transition_id`, hasta 10
+  minutos), y revisar `workshop_customer_notices` en la base: un cambio de
+  estado puede dejar un aviso en espera para el cliente.
 
 ### Abrir no siempre es leer: el QR de la cuenta y el comprobante escriben (2026-11-06)
 
