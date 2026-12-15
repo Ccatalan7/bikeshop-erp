@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../shared/widgets/reveal_on_hover.dart';
 import '../models/bikeshop_models.dart';
 
-/// El plazo de un trabajo. Sin plazo la celda queda vacía y, al pasar el
-/// mouse, ofrece agregarlo.
+/// El plazo de un trabajo. Sin plazo, la celda ofrece agregarlo, siempre a la
+/// vista.
 class DeadlineCell extends StatelessWidget {
   final MechanicJob job;
   final VoidCallback? onTap;
@@ -26,13 +25,14 @@ class DeadlineCell extends StatelessWidget {
 
     if (!hasDiagnostic && !hasDelivery) {
       if (!canEdit) return const SizedBox.shrink();
-      return RevealOnHover(
+      return Align(
+        alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: onTap,
           icon: const Icon(Icons.event_outlined, size: 15),
           label: const Text('Plazo'),
           style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.zero,
             minimumSize: const Size(0, 30),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,

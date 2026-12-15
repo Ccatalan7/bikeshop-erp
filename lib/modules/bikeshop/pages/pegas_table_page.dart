@@ -25,7 +25,6 @@ import '../../../shared/widgets/modern_context_menu.dart';
 import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/services/whatsapp_service.dart';
-import '../../../shared/widgets/reveal_on_hover.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
@@ -8388,16 +8387,13 @@ class _PegasTablePageState extends State<PegasTablePage>
         );
 
       case 'priority':
-        // Ordena la cola del taller. En la recepción se ve sólo si alguien la
-        // cambió, o al pasar el mouse; terminada la bici, ya no dice nada.
+        // Ordena la cola del taller; terminada la bici, ya no dice nada.
+        // Siempre a la vista: nada de la tabla aparece sólo con el mouse
+        // encima (dueño, 2026-12-15).
         if (isPerBikeDetail || _isOutOfWorkshop(job)) {
           return const SizedBox.shrink();
         }
-        final priorityField = _buildPriorityField(job);
-        return _phaseOf(job) == JobPhase.reception &&
-                job.priority == JobPriority.normal
-            ? RevealOnHover(child: priorityField)
-            : priorityField;
+        return _buildPriorityField(job);
 
       case 'diagnosis':
         if (job.isSaleWorkflow) {
