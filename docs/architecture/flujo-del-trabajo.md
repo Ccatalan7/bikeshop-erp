@@ -40,7 +40,7 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 | 1 | El siguiente paso, y las fases en que se muestra: la tabla, el teléfono, el formulario y el chat | La regla, aplicada y prendida el 2026-12-14; la columna «Siguiente» pasó a ser las fases el 2026-12-15 |
 | 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
 | 3 | El comienzo: «Recibir» en vez del formulario completo, con el sí del mesón | Construido el 2026-12-15, con su interruptor |
-| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramo 1 (la factura nace al terminar) aplicado y prendido el 2026-12-15; tramos 2 a 6 pendientes (§6) |
+| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramo 1 (la factura nace al terminar) y 1b (la aprobación tardía) aplicados y prendidos el 2026-12-15; tramos 2 a 6 pendientes (§6) |
 
 Cada bloque trae su interruptor, parte en sombra cuando cambia lo que hace el
 taller, y se verifica con los trabajos reales antes de prenderlo.
@@ -264,18 +264,24 @@ en la misma transacción:
   no cambiaron.
 - No se gastó ningún número de trabajo, factura ni asiento.
 
-**Lo que falta del tramo (1b).** Un sí que llega con el trabajo ya terminado
-por el botón de WhatsApp, el portal o la revisión de chats no factura en ese
-momento: el trabajo queda en «Revisar: sin factura» y se factura al cobrar.
-- **Cifras.** De los dos sí tardíos de la semana en sombra, PG-00735 entró
-  por el «Aprobado» viejo de la tabla y PG-00755 por la app. Ese «Aprobado»
-  ya no existe: desde la B1.4 (2026-12-09) la tabla registra el sí con
-  «Registrar aprobación», que factura, y el último sí por el camino viejo
-  (`erp`) es del 2026-12-07. De 20 sí en 14 días, 12 llegaron por el botón de
-  WhatsApp, todos antes de terminar.
-- **El arreglo de raíz.** Un solo comando para el sí: WhatsApp y el portal
-  llaman la puerta al final de su comando, nunca desde un disparador ni a
-  mitad de él (el comando sigue usando el trabajo después de anotar el sí).
+### Tramo 1b, aplicado (20261215110000, 2026-12-15)
+
+Un sí que llega con el trabajo ya terminado por el botón de WhatsApp o el
+portal deja la factura en ese momento, igual que registrado en la app. Los tres
+caminos llaman una sola puerta (`mechanic_job_invoice_late_approval_internal`)
+al final de su comando, nunca desde un disparador ni a mitad de él.
+
+- **Prueba.** `supabase/tests/job_late_approval_invoices.sql` (21 casos). La
+  primera vuelta encontró que el portal no facturaba: ahí aprueba el cliente,
+  con su sesión, y la conversión exige ser del taller. Las 15 pruebas vecinas
+  siguen en verde.
+- **Ensayo contra producción,** en `begin … rollback`: PG-00753 terminado sin
+  la aprobación y aprobado con el botón quedó facturado por $12.000, con su
+  asiento cuadrado; los cuadres no cambiaron.
+- **Lo escrito en el chat** con el trabajo en marcha lo registra una persona
+  («Por WhatsApp» en las fases). Claude en los chats cierra su propuesta cuando
+  el trabajo ya partió; desde el 2026-12-04 pasó con 2 de 5, y las dos ya
+  tenían su aprobación por otro canal.
 
 **Lo que cambia en el taller.** Con la factura confirmada al terminar, el
 formulario protege productos y precios, que se corrigen desde la factura (ella

@@ -4924,8 +4924,9 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   - `confirmar`: el borrador que ya había.
 
   La factura pasa a `confirmed` con la fecha del momento (vence a 30 días)
-  y `ensure_sales_invoice_journal_entry`: el stock sale y el asiento queda el
-  día en que se terminó. Una factura `sent` cuenta como borrador.
+  y `ensure_sales_invoice_journal_entry_internal`: el stock sale y el asiento
+  queda el día en que se terminó, sin pedirle permiso de contabilidad a quien
+  termina. Una factura `sent` cuenta como borrador.
 
   Corre en el comando y no en un disparador, porque
   `handle_sales_invoice_change` no hace nada a más de un nivel de
@@ -4944,20 +4945,23 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   confirmó si no tiene pagos: el disparador borra el asiento y devuelve el
   stock. La conversión se queda.
 
-  `register_mechanic_job_approval_v1` factura en el momento un sí que llega
-  con el trabajo terminado y sin factura.
+  **Un sí que llega con el trabajo ya terminado factura en el momento**
+  (20261215110000), por cualquiera de los tres caminos:
+  - la app (`register_mechanic_job_approval_v1`);
+  - el botón de WhatsApp (`apply_whatsapp_job_action`);
+  - el portal (`respond_to_action_request`).
 
-  **Todavía no** factura en el momento un sí que llega por
-  `transition_mechanic_job_quotation`, con el trabajo ya terminado. Esos
-  caminos son:
-  - el botón de WhatsApp;
-  - el portal;
-  - la revisión de chats.
+  Los tres llaman, al final de su comando y con el presupuesto ya aprobado, a
+  `mechanic_job_invoice_late_approval_internal`, que mira el modo, que el
+  trabajo siga en `FINALIZADO` y que no tenga factura. En el portal aprueba el
+  cliente con su propia sesión: mientras se hace la factura la sesión es la
+  del servicio, y después vuelve a la suya. Si no se puede facturar, la
+  aprobación queda igual. La respuesta automática del chat no le promete
+  empezar a quien aprueba una bici que ya está terminada.
 
-  La tabla ya no aprueba por ese camino: desde la B1.4 (2026-12-09) usa
-  «Registrar aprobación» (`register_mechanic_job_approval_v1`).
-
-  Ese trabajo queda en «Revisar: sin factura» y se factura al cobrar.
+  Un sí escrito en el chat con el trabajo en marcha lo registra una persona
+  («Por WhatsApp» en las fases): Claude en los chats cierra su propuesta cuando
+  el trabajo ya partió.
 
   Con la factura confirmada, el formulario protege productos y precios
   («Factura FV-… confirmada»): se corrigen desde la factura, que rehace
