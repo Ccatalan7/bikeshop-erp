@@ -1281,10 +1281,14 @@ con guía, en computador y teléfono: «si dale contruyelo, me gustó»
   el ERP. Los otros cinco son cascos, guantes y rodilleras: su talla sale de
   la cabeza, la mano o la pierna, no de la estatura, así que no llevan esta
   guía `[Prod 2026-12-15]`.
-- **Falta.** Cuando la tienda nueva esté en vivo, sacar de la descripción de
-  esas 8 fichas las líneas «Estatura sugerida» y «Alcance (reach)», que
-  quedarían dichas dos veces. Antes no: hoy es el único lugar donde el cliente
-  las lee `[Prod 2026-12-15]`.
+- **En vivo desde el 2026-12-15** (servidor HTML, fuente
+  `core-cbb99a13f684.server-06d0a49c2bbe`): las 8 fichas muestran la tabla con
+  su talla marcada, y sus 8 variantes declaran estatura y reach. Recién con eso
+  salieron de la descripción de esos cuadros las líneas «Estatura sugerida» y
+  «Alcance (reach)», que habrían quedado dichas dos veces; antes eran el único
+  lugar donde el cliente las leía. Se guardó con el mismo comando que usa la
+  ficha del ERP (`save_product_with_specs_v2`) y cambió sólo la descripción
+  `[Prod 2026-12-15]`. La edición en el ERP sale con su próxima versión.
 
 ### La columna de compra desde el 2026-11-20
 

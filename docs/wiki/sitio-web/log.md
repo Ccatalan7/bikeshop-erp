@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-15 — publicación — [catálogo](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15): la guía de tallas, en vivo
+  en las 8 fichas del cuadro 715IND; su descripción ya no repite la estatura ni el reach `[Prod 2026-12-15]`.
 - 2026-12-15 — ingesta — [catálogo](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15),
   [datos estructurados](paginas/datos-estructurados.md), [editor](paginas/editor-del-sitio.md), [Merchant](paginas/merchant-y-perfil-de-google.md)
   y las fichas de Google, schema.org y Merchant: la guía de tallas de un modelo, con los datos en la ficha de cada variante y
