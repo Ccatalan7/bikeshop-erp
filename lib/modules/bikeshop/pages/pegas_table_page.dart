@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6983,6 +6984,11 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
+  /// El ancho de la ficha de «Estado»: el mismo en todas las filas y con tope.
+  /// Al ensanchar la columna, lo que sobra queda en blanco antes de «Etapa».
+  static double _statusChipWidth(BoxConstraints constraints) =>
+      constraints.maxWidth.isFinite ? math.min(constraints.maxWidth, 184) : 132;
+
   Widget _buildStatusBadge({
     required String label,
     required Color accentColor,
@@ -8259,8 +8265,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                 metaText: job.archiveReason,
                 metaIcon: Icons.delete_outline,
                 onTap: null,
-                maxWidth:
-                    constraints.maxWidth.isFinite ? constraints.maxWidth : 132,
+                maxWidth: _statusChipWidth(constraints),
               ),
             ),
           );
@@ -8279,8 +8284,7 @@ class _PegasTablePageState extends State<PegasTablePage>
               (job.isServiceBudget ? job.proposalStatusDisplayName : null);
           return LayoutBuilder(
             builder: (context, constraints) {
-              final chipWidth =
-                  constraints.maxWidth.isFinite ? constraints.maxWidth : 132.0;
+              final chipWidth = _statusChipWidth(constraints);
 
               return Align(
                 alignment: Alignment.centerLeft,
@@ -8332,8 +8336,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                 : null;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final chipWidth =
-                constraints.maxWidth.isFinite ? constraints.maxWidth : 132.0;
+            final chipWidth = _statusChipWidth(constraints);
 
             return Align(
               alignment: Alignment.centerLeft,

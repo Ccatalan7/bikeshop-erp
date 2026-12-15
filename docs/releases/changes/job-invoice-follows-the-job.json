@@ -23,7 +23,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "358769a13a183cefe6d3502e4946af840d97ed3af69fbcecc61a54f669745fdd"
+      "sha256": "4c498d180769c9f9076ac71b79bb9006e210887bcd62098b3260fe05dd6b6158"
     },
     {
       "path": "supabase/migrations/20261215220000_job_invoice_follows_the_job.sql",

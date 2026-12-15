@@ -11,7 +11,7 @@
   ],
   "module": "workshop",
   "title": "Etapa: tres líneas iguales",
-  "summary": "La columna «Etapa» muestra tres líneas iguales en cada fila, una por cada paso de la fase del trabajo, con su nombre debajo y la flecha siempre en el mismo lugar. Antes eran cinco líneas de largos distintos.",
+  "summary": "La columna «Etapa» muestra tres líneas iguales en cada fila, una por cada paso de la fase del trabajo, con su nombre debajo y la flecha siempre en el mismo lugar. Antes eran cinco líneas de largos distintos. La ficha de «Estado» ya no se estira al ensanchar su columna.",
   "items": [
     "El paso que sigue va en negrita; un aviso rojo marca el trabajo que avanzó sin su aprobación."
   ],
@@ -23,6 +23,10 @@
     {
       "path": "lib/modules/bikeshop/models/job_phase.dart",
       "sha256": "afc60b3fd663036f34e6df9182222137f5fe09dc566be03acb070cf5780fc037"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "4c498d180769c9f9076ac71b79bb9006e210887bcd62098b3260fe05dd6b6158"
     }
   ]
 }
