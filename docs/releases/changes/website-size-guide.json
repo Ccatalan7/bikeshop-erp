@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "website-size-guide",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "web",
+    "macos",
+    "windows",
+    "android"
+  ],
+  "module": "website",
+  "title": "La tienda muestra la guía de tallas",
+  "summary": "La ficha de un modelo con tallas dice para qué estatura es cada una, bajo su botón y en una tabla corta con la elegida marcada, en computador y teléfono.",
+  "items": [
+    "Quien queda entre dos tallas lee en qué se diferencian, y el botón de compra dice la talla que se agrega al carrito.",
+    "En el editor, la ficha de producto suma «Guía de tallas»: mostrarla, su título y su nota.",
+    "La ficha también le declara a Google la estatura y el reach de cada talla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/services/website_part_editing.dart",
+      "sha256": "3ee0770d9a73bd9cd6ace30b57603fb31e0638955c82c1a4fc80ab9e30b73d30"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/product_page_controls.dart",
+      "sha256": "ac6bd6dfb553aa19ca157590a17f0c9de8881437d6d377ffc1bb7936ed5b5b80"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_product_page_template.dart",
+      "sha256": "ffbbe1361fbf7e02d33e0f34ccaa497a4f8eed18b0ccd217830bd6c01b012c46"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_text_letters.dart",
+      "sha256": "85cbd9f178153e0060a18bbbaa85dc67981b93c8b67cbbbf3c249da0be1f6a7c"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/public_size_guide.dart",
+      "sha256": "f4527c1b484623b92dc47e7ae3062e3470173a2ed27aede914c39a26c306efdb"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/seo/public_product_structured_data.dart",
+      "sha256": "8a949228b438e1de10e03e026e9f9a1a8cbdb346104439da11702d9036c5a48a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/product_page_model.dart",
+      "sha256": "6444e294367c4a5da02b349eecb8669a1c7785678eb1d01e82acade20b1c24bc"
+    },
+    {
+      "path": "services/storefront_html/lib/src/product_page_view.dart",
+      "sha256": "738e60abfd7a1917d1c14c9d6adaddb93e7f84becee5581fcdcf5b7fd51acfae"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_css.dart",
+      "sha256": "fae322070b284763fadcc9b38955af2b4a1462e57b395c1b2f5d975ed245fcc6"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_script.dart",
+      "sha256": "f9277c0d88fa01a3949e905e62672da617d06c2ef8fa37cda8d9768b2ca8931e"
+    }
+  ]
+}

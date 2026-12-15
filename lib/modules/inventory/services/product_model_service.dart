@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/tenant_service.dart';
 import '../models/product_model_draft.dart';
+import '../models/product_size_guide.dart';
 
 /// Un guardado del modelo que la base se negó a hacer, en palabras del
 /// taller ([message]) y con su código (`product_model_*`).
@@ -83,6 +84,63 @@ class ProductModelService {
     } on PostgrestException catch (error) {
       throw explain(error, draft);
     }
+  }
+
+  /// Guarda la guía de tallas de [model]: lo que [draft] cambió, en la ficha
+  /// de todas las variantes de cada talla (20261215201743). Devuelve el
+  /// modelo con sus datos y lo que quedó en cada ficha.
+  Future<({ProductModel? model, List<ProductSheetChange> sheets})>
+      saveSizeGuide(ProductModel model, ProductSizeGuideDraft draft) async {
+    try {
+      final result = await _client.rpc(
+        'product_model_size_guide_save_v1',
+        params: {
+          'p_tenant_id': await _tenantId(),
+          'p_model_id': model.id,
+          'p_guide': {
+            if (model.updatedAt != null) 'updated_at': model.updatedAt,
+            'axis': draft.guide.axis,
+            'sizes': draft.changes,
+          },
+        },
+      );
+      final saved = ProductModel.fromJson(result);
+      return (
+        model: saved,
+        sheets: ProductSheetChange.listOf(
+          result is Map ? result['sheet_changes'] : null,
+          saved,
+        ),
+      );
+    } on PostgrestException catch (error) {
+      throw explainSizeGuide(error);
+    }
+  }
+
+  /// Lo que la base dijo de la guía, en palabras del taller.
+  static ProductModelException explainSizeGuide(PostgrestException error) {
+    final code = error.message.trim();
+    final detail = (error.details ?? '').toString().trim();
+    return switch (code) {
+      'product_model_stale' => ProductModelException(
+          code,
+          'Otra persona cambió este modelo mientras tanto.',
+        ),
+      'product_model_guide_invalid' => ProductModelException(
+          code,
+          detail.isEmpty || detail == 'sizes' || detail == 'axis'
+              ? 'Las tallas de este modelo cambiaron.'
+              : 'Talla $detail: revisa sus medidas.',
+        ),
+      'product_model_not_found' ||
+      'catalog_edit_forbidden' ||
+      'catalog_tenant_forbidden' =>
+        explain(error, null),
+      _ => ProductModelException(
+          'unknown',
+          'No se pudo guardar la guía: ${error.message}',
+        ),
+    };
   }
 
   /// Desarma el modelo: sus productos quedan sueltos.

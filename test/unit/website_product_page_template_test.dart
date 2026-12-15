@@ -47,6 +47,17 @@ void main() {
         '¿Tienes dudas con este producto?',
       );
       expect(template.resolvedAskTitle(inStock: false), '¿Lo necesitas?');
+      // The size guide (2026-12-15) shows where a model has heights, also on
+      // a site saved before it or by an older ERP.
+      for (final guide in [
+        template,
+        WebsiteProductPageTemplate.fromJson(const {'version': 1}),
+      ]) {
+        expect(guide.showSizeGuide, isTrue);
+        expect(guide.resolvedSizeGuideTitle, 'Guía de tallas');
+        expect(guide.sizeGuideNote, 'Medidas del fabricante');
+      }
+      expect(template.shortAddToCartLabel, 'Agregar');
     });
 
     test('round-trips every choice and says what a blank means', () {
@@ -69,6 +80,9 @@ void main() {
         fitsTitle: 'Para tu rueda',
         showAsk: false,
         askTitle: '¿Te ayudamos?',
+        showSizeGuide: false,
+        sizeGuideTitle: '¿Cuál es tu talla?',
+        sizeGuideNote: '',
       );
       final decoded = WebsiteProductPageTemplate.decode(custom.encode());
       expect(decoded, custom);
@@ -90,6 +104,10 @@ void main() {
       expect(blank.resolvedRelatedTitle, 'Productos relacionados');
       expect(custom.resolvedHelpTitle(technical: true), '¿Dudas?');
       expect(custom.resolvedAskTitle(inStock: false), '¿Te ayudamos?');
+      expect(decoded.sizeGuideNote, isEmpty);
+      expect(custom.resolvedSizeGuideTitle, '¿Cuál es tu talla?');
+      // A label a person wrote is never cut short.
+      expect(custom.shortAddToCartLabel, 'Lo quiero');
     });
   });
 }

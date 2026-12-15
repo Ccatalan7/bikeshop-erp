@@ -54,8 +54,19 @@ Una variante de un modelo con tallas y colores declara el modelo como
 `variesBy` (color y talla, los que Google lee) y `hasVariant`, con cada
 variante y su URL, precio, disponibilidad, `color` y `size`; la variante de la
 página conserva su nodo completo (ficha técnica, modelo, categoría)
-(`withPublicProductGroup`, 20261120230000). Va en la tienda nueva, que se
-publica cuando el dueño dice «publica» `[Repo 2026-11-20]`.
+(`withPublicProductGroup`, 20261120230000) `[Repo 2026-11-20]`.
+
+**Con guía de tallas** (2026-12-15), cada variante suma a su
+`additionalProperty` lo que la página muestra de su talla: «Estatura
+recomendada» (el texto que se ve, con `minValue` y `maxValue` en centímetros,
+`unitCode` `CMT`) y «Reach». `size` sigue siendo el texto simple («S2»), que
+es lo que muestran los ejemplos de variantes de Google `[GSC]`. No se usó
+`SizeSpecification`: de él Google nombra sólo el nombre, el grupo y el
+sistema de una talla de ropa `[GSC]`, y la medida sugerida del cuerpo que
+define schema.org (`suggestedMeasurement`) no aparece en sus páginas `[SO]`.
+Si el editor oculta la guía, tampoco se declara: Google lee lo mismo que el
+cliente
+([catálogo](catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15)) `[Repo]`.
 
 Lectura de la ficha técnica en el build: una llamada por producto, 8 a la vez,
 3 intentos; si una no se puede leer, el build se cae en vez de publicar un

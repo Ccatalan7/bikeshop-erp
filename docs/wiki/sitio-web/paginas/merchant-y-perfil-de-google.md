@@ -87,8 +87,11 @@ productos (dígito verificador correcto, sin el prefijo interno 2) `[Prod
   variantes de un modelo que van en el feed llevan el mismo `item_group_id`
   (el id del modelo), con su `g:color` y su `g:size`; un modelo con una sola
   variante en el feed no es grupo (`merchantVariantsOf`, lectura
-  `get_merchant_product_models_v1`). La función con este cambio se despliega
-  con la tienda nueva, cuando el dueño dice «publica» `[Repo 2026-11-20]`.
+  `get_merchant_product_models_v1`) `[Repo 2026-11-20]`. La guía de tallas
+  (2026-12-15) no cambió el feed: Merchant no tiene un campo para la estatura,
+  y los cuadros que la llevan se venden a pedido y no van en él
+  ([catálogo](catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15))
+  `[Prod 2026-12-15]`.
 - **Sin código de barras no es motivo para quedar fuera** (2026-10-08). Google
   marca la falta de GTIN o MPN como «rendimiento limitado», no como rechazo
   `[MC]`; el feed omite el identificador (nunca usa el SKU de la tienda ni

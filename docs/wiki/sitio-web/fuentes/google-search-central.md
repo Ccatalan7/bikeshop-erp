@@ -26,6 +26,13 @@ hace de verdad. Un blog de SEO que la contradice está equivocado o desactualiza
 | Fragmentos de reseñas (actualizada 2026-09-08) | `/search/docs/appearance/structured-data/review-snippet` | un negocio u organización que controla sus propias reseñas no obtiene estrellas; no agregar reseñas de otros sitios; la reseña marcada debe verse en la página |
 | Datos estructurados de negocio local | `/search/docs/appearance/structured-data/local-business` | `name` y `address` obligatorios; recomendado geo, teléfono, horario, imagen; usar el subtipo más específico |
 
+## Consultado el 2026-12-15 (para la guía de tallas)
+
+| Página | URL | Qué se tomó |
+|---|---|---|
+| Datos estructurados de variantes de producto | `/search/docs/appearance/structured-data/product-variants` | `variesBy` acepta seis cosas (color, talla, material, patrón, edad y género sugeridos); en los ejemplos la talla de cada variante es un texto simple; no nombra medidas del cuerpo |
+| Ficha de comercio, propiedad `size` (lectura sin los últimos 3 mil caracteres) | `/search/docs/appearance/structured-data/merchant-listing` | un solo valor, texto o `SizeSpecification`, del que recomienda nombre, grupo y sistema; no nombra `suggestedMeasurement`, `hasMeasurement` ni `additionalProperty` |
+
 ## Cómo leerla
 
 - Distingue **requisito** («required») de **recomendación**. Un aviso de Search

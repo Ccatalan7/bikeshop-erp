@@ -2080,7 +2080,7 @@ void main() {
 
     test('the sticky bar opens a layer to choose the options', () async {
       final html = await pageOf(bnSm);
-      expect(html, contains('<div class="buybar" data-buybar hidden>'));
+      expect(html, contains('<div class="buybar sized" data-buybar hidden>'));
       expect(
         html,
         contains(
@@ -2117,6 +2117,305 @@ void main() {
           contains('-webkit-tap-highlight-color:transparent'),
         );
       }
+    });
+
+    // 2026-12-15: the owner asked whether a frame sold by sizes had a size
+    // guide and approved its canvas. The figures are the variants' own, from
+    // their sheets (`variants[].fit`, 20261215201743).
+    group('its size guide', () {
+      Map<String, dynamic> fitted(
+        Map<String, dynamic> row,
+        num min,
+        num max, [
+        num? reach,
+      ]) => {
+        ...row,
+        'fit': {'height_min_cm': min, 'height_max_cm': max, 'reach_mm': ?reach},
+      };
+      final sm = fitted(bnSm, 160, 165, 440);
+      final xl = fitted(bnXl, 165, 185, 470);
+      final xxl = fitted(bnXxl, 180, 190, 490);
+      final blackXxl = fitted(nXxl, 180, 190, 490);
+      Future<String> guided(
+        Map<String, dynamic> row, {
+        List<Map<String, dynamic>>? variants,
+        WebsiteProductPageTemplate? template,
+      }) async {
+        final shell = _shell();
+        if (template != null) {
+          shell['settings'] = {
+            ...shell['settings'] as Map,
+            websiteProductPageTemplateSettingKey: template.encode(),
+          };
+        }
+        return _withSharedFiles(
+          await (await _get(
+            _FakeReads(
+              page: {
+                ..._page(
+                  product: {...row}
+                    ..remove('options')
+                    ..remove('fit'),
+                ),
+                'model': {
+                  ...model,
+                  'variants': variants ?? [sm, xl, xxl, blackXxl],
+                },
+              },
+              shell: shell,
+            ),
+            path(row),
+          )).readAsString(),
+        );
+      }
+
+      // Without the line breaks and the indentation of the markup.
+      String flat(String html) => html.replaceAll(RegExp(r'\n\s*'), '');
+
+      test('each size says its height, and a table compares them', () async {
+        final html = flat(await guided(xxl));
+        expect(
+          html,
+          contains(
+            '<p class="pick-head guided"><span>Talla: <strong>XXL</strong>'
+            '<span class="pick-fit"> · 1,80 a 1,90 m</span></span>'
+            '<span class="pick-note">Medidas del fabricante</span></p>',
+          ),
+        );
+        expect(html, contains('<ul class="size-list guided">'));
+        expect(
+          html,
+          contains(
+            '<a class="size-opt" aria-label="Talla S/M, estatura 1,60 a '
+            '1,65 m" title="S/M" data-fit="1,60 a 1,65 m" '
+            'href="${path(sm)}"><b>S/M</b><span>1,60–1,65 m</span></a>',
+          ),
+        );
+        // The colors stay as they were: the guide is about sizes.
+        expect(html, contains('Color: <strong>Blanco/Negro</strong></p>'));
+        expect(
+          html,
+          contains(
+            '<section class="size-guide" aria-labelledby="guia-de-tallas">'
+            '<h2 id="guia-de-tallas">Guía de tallas</h2><table>'
+            '<thead><tr><th scope="col">Talla</th><th scope="col">Estatura'
+            '</th><th scope="col">Reach</th></tr></thead><tbody>'
+            '<tr data-size="S/M"><th scope="row">S/M</th>'
+            '<td>1,60 a 1,65 m</td><td>440 mm</td></tr>'
+            '<tr data-size="L/XL"><th scope="row">L/XL</th>'
+            '<td>1,65 a 1,85 m</td><td>470 mm</td></tr>'
+            '<tr data-size="XXL" aria-current="true"><th scope="row">XXL</th>'
+            '<td>1,80 a 1,90 m</td><td>490 mm</td></tr></tbody></table>'
+            '<p>Entre 1,80 y 1,85 m calzan dos tallas: L/XL es más corta y '
+            'ágil; XXL, más larga y estable. Reach: largo del cuadro desde '
+            'la caja de motor hasta la dirección.</p></section>',
+          ),
+        );
+        // Between the sizes and the stock, as the approved canvas.
+        final at = [
+          'class="size-list guided"',
+          'class="size-guide"',
+          'class="avail"',
+          '<form class="cart"',
+        ].map(html.indexOf).toList();
+        expect(at, [...at]..sort());
+        expect(at.first, isPositive);
+      });
+
+      test('the guide shows every size, also one this color does not come '
+          'in', () async {
+        final html = await guided(blackXxl);
+        expect(
+          html,
+          contains(
+            '<span class="size-opt off" aria-disabled="true" '
+            'aria-label="Talla S/M, estatura 1,60 a 1,65 m, no viene en esta '
+            'combinación" title="S/M" data-fit="1,60 a 1,65 m"><b>S/M</b>'
+            '<span>1,60–1,65 m</span></span>',
+          ),
+        );
+        expect(html, contains('<tr data-size="S/M">'));
+        expect(html, contains('<tr data-size="XXL" aria-current="true">'));
+      });
+
+      test('the buttons say the size they add', () async {
+        final html = await guided(xxl);
+        // Whole, and with the short word for a narrow column.
+        expect(
+          html,
+          contains(
+            '<span class="add-text"><span data-add-label>'
+            '<span class="add-wide">Agregar al carrito</span>'
+            '<span class="add-tight">Agregar</span></span>'
+            '<span class="add-size"> · Talla XXL</span></span>',
+          ),
+        );
+        // On the phone, how many and which size; the layer shows the rest.
+        expect(
+          html,
+          contains('<span data-buybar-label>Agregar · Talla XXL</span>'),
+        );
+        expect(
+          html,
+          contains(
+            '<div class="buybar-qty" role="group" aria-label="Cantidad">',
+          ),
+        );
+        expect(html, isNot(contains('<span class="buybar-name">')));
+        // The label a person wrote is said whole in both.
+        final own = await guided(
+          xxl,
+          template: const WebsiteProductPageTemplate(
+            addToCartLabel: 'Lo quiero',
+          ),
+        );
+        expect(
+          own,
+          contains(
+            '<span data-add-label>Lo quiero</span>'
+            '<span class="add-size"> · Talla XXL</span>',
+          ),
+        );
+        expect(
+          own,
+          contains('<span data-buybar-label>Lo quiero · Talla XXL</span>'),
+        );
+      });
+
+      test('a size without its height says nothing, and is not in the '
+          'table', () async {
+        final html = await guided(xxl, variants: [sm, bnXl, xxl, blackXxl]);
+        expect(
+          html,
+          contains('title="L/XL" href="${path(bnXl)}"><b>L/XL</b></a>'),
+        );
+        expect(html, isNot(contains('<tr data-size="L/XL">')));
+        expect(html, contains('<tr data-size="XXL" aria-current="true">'));
+        expect(
+          html,
+          isNot(contains('calzan dos tallas')),
+          reason: 'S/M and XXL share no height',
+        );
+      });
+
+      test('without a reach the table has two columns', () async {
+        final html = await guided(
+          xxl,
+          variants: [
+            fitted(bnSm, 160, 175),
+            fitted(bnXxl, 172, 188),
+            fitted(nXxl, 172, 188),
+          ],
+        );
+        expect(html, isNot(contains('>Reach</th>')));
+        expect(html, isNot(contains('Reach:')));
+        expect(
+          html,
+          contains('<p>Entre 1,72 y 1,75 m calzan dos tallas: S/M y XXL.</p>'),
+        );
+      });
+
+      test('a model without heights has no guide, nor an empty one', () async {
+        final html = await pageOf(bnXxl);
+        expect(html, isNot(contains('class="size-guide"')));
+        expect(html, isNot(contains('Guía de tallas')));
+        expect(html, isNot(contains('Medidas del fabricante')));
+        expect(html, isNot(contains('data-fit=')));
+        expect(
+          html,
+          contains('<p class="pick-head">Talla: <strong>XXL</strong></p>'),
+        );
+        expect(html, contains('<ul class="size-list">'));
+        // Nor one with a single size that says it.
+        final single = await guided(xxl, variants: [bnSm, bnXl, xxl, nXxl]);
+        expect(single, isNot(contains('class="size-guide"')));
+        expect(single, isNot(contains('data-fit=')));
+      });
+
+      test(
+        'the editor writes its title and its note, and takes it away',
+        () async {
+          final written = await guided(
+            xxl,
+            template: const WebsiteProductPageTemplate(
+              sizeGuideTitle: '¿Cuál es tu talla?',
+              sizeGuideNote: 'Según la marca',
+            ),
+          );
+          expect(
+            written,
+            contains('<h2 id="guia-de-tallas">¿Cuál es tu talla?</h2>'),
+          );
+          expect(
+            written,
+            contains('<span class="pick-note">Según la marca</span>'),
+          );
+          final quiet = await guided(
+            xxl,
+            template: const WebsiteProductPageTemplate(sizeGuideNote: ''),
+          );
+          expect(quiet, isNot(contains('class="pick-note"')));
+          expect(quiet, contains('class="size-guide"'));
+          final off = await guided(
+            xxl,
+            template: const WebsiteProductPageTemplate(showSizeGuide: false),
+          );
+          expect(off, isNot(contains('class="size-guide"')));
+          expect(off, isNot(contains('data-fit=')));
+          expect(off, isNot(contains('Estatura recomendada')));
+        },
+      );
+
+      test('Google reads each size as it did, and who it is for', () async {
+        final html = await guided(xxl);
+        final group =
+            [
+              for (final match in RegExp(
+                r'<script type="application/ld\+json">(.*?)</script>',
+                dotAll: true,
+              ).allMatches(html))
+                ...(jsonDecode(match.group(1)!) as Map)['@graph'] as List? ??
+                    const [],
+            ].cast<Map<String, dynamic>>().singleWhere(
+              (node) => node['@type'] == 'ProductGroup',
+            );
+        final variants = (group['hasVariant'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(
+          [for (final variant in variants) variant['size']],
+          ['S/M', 'L/XL', 'XXL', 'XXL'],
+        );
+        expect(variants.first['additionalProperty'], [
+          {
+            '@type': 'PropertyValue',
+            'name': 'Estatura recomendada',
+            'value': '1,60 a 1,65 m',
+            'minValue': 160,
+            'maxValue': 165,
+            'unitCode': 'CMT',
+          },
+          {'@type': 'PropertyValue', 'name': 'Reach', 'value': '440 mm'},
+        ]);
+        // The page's own variant keeps its technical sheet beside it.
+        expect(
+          [
+            for (final property in variants[2]['additionalProperty'] as List)
+              (property as Map)['name'],
+          ],
+          ['Recorrido', 'Estatura recomendada', 'Reach'],
+        );
+        // Without the guide nothing is declared that the page does not say.
+        expect(await pageOf(bnXxl), isNot(contains('Estatura recomendada')));
+      });
+
+      test('a choice marks its height and its row before its page arrives; '
+          'how many stays', () async {
+        final html = await guided(xxl);
+        expect(html, contains("fit.textContent = a.dataset.fit ? ' · ' + "));
+        expect(html, contains("querySelectorAll('.size-guide tr[data-size]')"));
+        expect(html, contains('[data-bar-step]'));
+        expect(html, contains('if (has && wanted > 1) has.value ='));
+      });
     });
 
     test(

@@ -434,7 +434,10 @@ const storefrontScript = r'''
     note.dataset.state = 'in';
     note.querySelector('[data-note-text]').textContent = 'Ya tienes este producto en el carrito.';
     var add = addButtonEl(), label = add && add.querySelector('[data-add-label]');
-    if (label && !add.classList.contains('is-done')) label.textContent = 'Añadir otra unidad';
+    if (label && !add.classList.contains('is-done')) {
+      label.textContent = 'Añadir otra unidad';
+      add.classList.add('again');
+    }
   }
   showInCart();
 
@@ -461,6 +464,7 @@ const storefrontScript = r'''
         track('add_to_cart', { currency: 'CLP', value: item.price * added, items: [item] });
         pixel('AddToCart', { content_ids: [item.item_id], content_name: item.item_name, content_type: 'product', value: item.price * added, currency: 'CLP' });
         if (qtyInput) qtyInput.value = '1';
+        paintCount();
       }
       if (then === 'checkout' && (added > 0 || inCart())) {
         location.href = '/checkout';
@@ -558,17 +562,28 @@ const storefrontScript = r'''
       if (label) label.textContent = 'No se pudo';
     });
   });
-  // The − and + of the quantity, bounded like Flutter's selector.
+  // The − and + of the quantity, bounded like Flutter's selector: the
+  // form's and, for a product with sizes, the phone bar's (2026-12-15),
+  // which shows the form's number.
+  function qtyEl() { return document.querySelector('form.cart input[name=cantidad]'); }
+  function paintCount() {
+    var count = document.querySelector('[data-bar-count]'), input = qtyEl();
+    if (count && input) count.textContent = String(Math.max(1, Math.floor(Number(input.value) || 1)));
+  }
   document.addEventListener('click', function (event) {
-    var step = event.target.closest && event.target.closest('form.cart [data-step]');
+    var step = event.target.closest && event.target.closest('form.cart [data-step],[data-bar-step]');
     if (!step) return;
-    var input = document.querySelector('form.cart input[name=cantidad]');
+    var input = qtyEl();
     if (!input) return;
     var max = Number(input.max || 0);
-    var next = (Math.floor(Number(input.value) || 1)) + Number(step.dataset.step);
+    var next = (Math.floor(Number(input.value) || 1)) + Number(step.dataset.step || step.dataset.barStep);
     if (next < 1) next = 1;
     if (max > 0 && next > max) next = max;
     input.value = String(next);
+    paintCount();
+  });
+  document.addEventListener('input', function (event) {
+    if (event.target === qtyEl()) paintCount();
   });
 
   // The product's photos slide sideways (2026-11-20): a finger on the phone
@@ -706,6 +721,14 @@ const storefrontScript = r'''
     a.classList.add('on');
     var head = pick.querySelector('.pick-head strong');
     if (head) head.textContent = a.getAttribute('title') || head.textContent;
+    // With a size guide, so do who it is for and its row of the table.
+    var fit = pick.querySelector('.pick-fit');
+    if (!fit) return;
+    fit.textContent = a.dataset.fit ? ' · ' + a.dataset.fit : '';
+    [].forEach.call(document.querySelectorAll('.size-guide tr[data-size]'), function (row) {
+      if (row.dataset.size === a.getAttribute('title')) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
+    });
   }
   // Which value of which axis a choice is, to find it in the new selector.
   function keyOf(a) {
@@ -887,6 +910,10 @@ const storefrontScript = r'''
       }
     }
     keepImages(drawnImages(leaving), coming);
+    // How many the visitor asked for stays, up to what this one has.
+    var had = qtyEl(), has = nextBuy.querySelector('form.cart input[name=cantidad]');
+    var wanted = had ? Math.floor(Number(had.value) || 1) : 1;
+    if (has && wanted > 1) has.value = String(Number(has.max) > 0 ? Math.min(wanted, Number(has.max)) : wanted);
     if (newGallery) {
       gallery.parentNode.replaceChild(newGallery, gallery);
       initGallery(newGallery);
@@ -919,6 +946,7 @@ const storefrontScript = r'''
 
     bindCartForms();
     watchBar();
+    paintCount();
     showInCart();
     initTrail();
     measureLists(main);

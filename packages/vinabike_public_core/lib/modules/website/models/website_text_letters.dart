@@ -20,6 +20,8 @@ enum WebsitePartText {
 
   /// The product page.
   taxNote,
+  sizeGuideTitle,
+  sizeGuideNote,
   sheetTitle,
   helpTitle,
   helpText,

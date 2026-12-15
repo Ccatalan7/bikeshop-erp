@@ -2375,7 +2375,12 @@ la corrección del diagnóstico del 15-09 están en
           or pg_get_functiondef(p.oid) ilike '%''40001''%');
   ```
 
-  79 el 2026-09-28, antes de `20260928052000` (que saca las dos de la ficha).
+  79 el 2026-09-28, antes de `20260928052000` (que saca las dos de la ficha
+  de la bici). 84 el 2026-12-15, ya sin las de la ficha de producto, sus
+  componentes y el modelo con tallas (`20261215214128`, `20261215201743`). De
+  las que quedan en productos y compras, la app llama tres:
+  `save_product_set_aggregate`, la conversión a juego y
+  `prepare_purchase_plan_product_v1`.
 - **Costo:** una prueba del ítem 3 con la bici fixture abrió tres bucles en
   producción durante ~20 minutos hasta que se terminaron a mano; ninguno
   escribió (el conflicto aborta cada vuelta).
@@ -2620,10 +2625,14 @@ lista de compras, notificaciones) se corrigieron ese día.
 - Si un disparador de la tabla ya pone `new.updated_at := now()` en esa
   operación, el cliente no lo manda: se pisa igual y sólo confunde. `products`
   no tiene ninguno (27 disparadores leídos en producción), así que ahí el
-  cliente es el único que lo escribe; `backup_schedules`,
-  `bike_component_lifecycles`, `bike_interventions` y `job_subjects` sí lo
-  tienen. `DatabaseService.insert/update` también lo sellan en UTC, salvo con
-  `applyTimestamps: false`.
+  cliente es el único que lo escribe. Desde el 2026-12-15 la base sólo pone la
+  fecha cuando falta (`20261215213512`): 127 productos creados por SQL no la
+  tenían, y como la ficha técnica la exige para saber qué versión se edita, no
+  abría ni dejaba guardar. Un `update` por SQL igual la manda
+  (`updated_at = now()`), o una ficha abierta pisa el cambio sin enterarse.
+  `backup_schedules`, `bike_component_lifecycles`, `bike_interventions` y
+  `job_subjects` sí tienen uno. `DatabaseService.insert/update` también lo
+  sellan en UTC, salvo con `applyTimestamps: false`.
 - A una columna `date` va la fecha sin zona: ahí `.toUtc()` corre el día
   después de las 21:00 (nota del 2026-10-12 en `.github/copilot-instructions.md`,
   que cubre los filtros).

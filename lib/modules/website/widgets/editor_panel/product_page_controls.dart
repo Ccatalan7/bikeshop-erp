@@ -132,6 +132,50 @@ class _ProductPageSectionControls extends StatelessWidget {
         ],
       ),
       _CollapsibleSection(
+        title: 'Guía de tallas',
+        icon: Icons.straighten_rounded,
+        children: [
+          _EditorToggle(
+            key: const ValueKey('product-show-size-guide'),
+            label: 'Mostrar la guía',
+            value: value.showSizeGuide,
+            onChanged: (show) => stage(value.copyWith(showSizeGuide: show)),
+          ),
+          if (value.showSizeGuide) ...[
+            const SizedBox(height: 8),
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.sizeGuideTitle,
+              field: _EditorTextField(
+                key: const ValueKey('product-size-guide-title'),
+                label: 'Título',
+                value: value.sizeGuideTitle,
+                hint: WebsiteProductPageTemplate.defaultSizeGuideTitle,
+                onChanged: (text) =>
+                    stage(value.copyWith(sizeGuideTitle: text)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _PartTextField(
+              texts: texts,
+              text: WebsitePartText.sizeGuideNote,
+              field: _EditorTextField(
+                key: const ValueKey('product-size-guide-note'),
+                label: 'Nota junto a las tallas (en el computador)',
+                value: value.sizeGuideNote,
+                hint: 'Vacía, no se muestra',
+                onChanged: (text) => stage(value.copyWith(sizeGuideNote: text)),
+              ),
+            ),
+          ],
+          const _CatalogHelp(
+            'Sale en los modelos con tallas que tienen estatura. Las medidas '
+            'se escriben en Inventario, en la ficha del producto: «Modelo y '
+            'variantes» › «Guía de tallas».',
+          ),
+        ],
+      ),
+      _CollapsibleSection(
         title: 'Botones',
         icon: Icons.shopping_cart_outlined,
         children: [
@@ -165,8 +209,9 @@ class _ProductPageSectionControls extends StatelessWidget {
           ),
           const _CatalogHelp(
             'La barra muestra el precio y el botón abajo de la pantalla cuando '
-            'el botón de la ficha queda fuera de la vista. Agotado, la ficha '
-            'dice «No disponible» en lugar de los botones.',
+            'el botón de la ficha queda fuera de la vista; con tallas, la '
+            'cantidad y la talla elegida. Agotado, la ficha dice «No '
+            'disponible» en lugar de los botones.',
           ),
         ],
       ),

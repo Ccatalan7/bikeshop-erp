@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-15 — ingesta — [catálogo](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15),
+  [datos estructurados](paginas/datos-estructurados.md), [editor](paginas/editor-del-sitio.md), [Merchant](paginas/merchant-y-perfil-de-google.md)
+  y las fichas de Google, schema.org y Merchant: la guía de tallas de un modelo, con los datos en la ficha de cada variante y
+  su edición en el ERP; qué se dejó fuera del lienzo y por qué. Base aplicada y 8 cuadros con sus medidas `[Prod 2026-12-15]`;
+  la tienda y el ERP esperan su publicación.
 - 2026-12-14 — corrección — [catálogo](paginas/catalogo-y-fichas.md) y [checkout](paginas/checkout-y-pedidos.md#despacho-por-zona):
   las copias de fotos hacen fila y se reintentan (`20261214234000`), la versión liviana queda siempre anotada, y la ficha
   dice el despacho que paga ese precio en vez del tramo más barato.

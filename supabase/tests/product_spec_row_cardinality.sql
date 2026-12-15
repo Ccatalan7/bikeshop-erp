@@ -118,7 +118,7 @@ create temp table cardinality_saved as select md5(to_jsonb(p)::text) product_dig
 set local role authenticated;
 select throws_ok($$select pg_temp.cardinality_save('more_rows_than_total','cardinality-conflict')$$,'23514',null,
  'authenticated aggregate rejects excess occurrence count');
-select throws_ok($$select pg_temp.cardinality_save('equal_two_rows','cardinality-old-version',-1)$$,'40001',null,
+select throws_ok($$select pg_temp.cardinality_save('equal_two_rows','cardinality-old-version',-1)$$,'PT409',null,
  'an old template version cannot bypass the cardinality contract');
 reset role;
 select is((select md5(to_jsonb(p)::text) from public.products p where id='c0df2500-0000-4000-8000-000000000020'),

@@ -87,7 +87,7 @@ select is(public.get_product_spec_typed_configurations_v1(array['c0ae0000-0000-4
 select ok((select display_value like '%USB-C 1%' and display_value not like '%p1%' from public.get_public_product_technical_specs('c0ae0000-0000-4000-8000-000000000001','c0ae0000-0000-4000-8000-000000000020') where spec_key='allocations'),
  'public display resolves the link label');
 select lives_ok($$select pg_temp.coherence_save((select jsonb_set(vals,'{ports,rows,0,values,name}','"Frontal"') from coherence_saved),'coherence-rename')$$,'renaming the target preserves its identity');
-select throws_ok($$select pg_temp.coherence_save((select vals from coherence_saved),'coherence-stale',(select revision from coherence_saved))$$,'40001',null,'stale revision cannot resurrect a replaced target');
+select throws_ok($$select pg_temp.coherence_save((select vals from coherence_saved),'coherence-stale',(select revision from coherence_saved))$$,'PT409',null,'stale revision cannot resurrect a replaced target');
 reset role;
 select is((select value_json#>>'{rows,0,values,port_row_id}' from public.spec_facts f join public.spec_definitions d on d.id=f.spec_definition_id
  where f.subject_id='c0ae0000-0000-4000-8000-000000000020' and d.key='allocations'),'p1','all rejected attempts preserve the source observation');

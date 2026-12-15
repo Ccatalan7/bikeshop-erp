@@ -60,8 +60,8 @@ select throws_ok($$select pg_temp.spec_save('bad-width',pg_temp.spec_options('ch
 select is((select name from public.products where id='99b60000-0000-4000-8000-000000000020'),'X8 test','failed spec command leaves commercial data unchanged');
 select throws_ok($$update public.spec_facts set subject_id='99b60000-0000-4000-8000-000000000030' where subject_id='99b60000-0000-4000-8000-000000000020'$$,'23514',null,'moving observations cannot bypass the old reference guard');
 select is((select count(*)::integer from public.product_spec_save_receipts where operation_key='bad-width'),0,'failed command creates no receipt');
-select throws_ok($$select pg_temp.spec_save('stale',p_revision=>-1)$$,'40001',null,'stale editor cannot overwrite newer facts');
-select throws_ok($$select pg_temp.spec_save('old-template',p_version=>1)$$,'40001',null,'old template rejected');
+select throws_ok($$select pg_temp.spec_save('stale',p_revision=>-1)$$,'PT409',null,'stale editor cannot overwrite newer facts');
+select throws_ok($$select pg_temp.spec_save('old-template',p_version=>1)$$,'PT409',null,'old template rejected');
 select throws_ok($$select pg_temp.spec_save('foreign',p_patch=>'{"tenant_id":"99b60000-0000-4000-8000-000000000002"}')$$,'42501',null,'tenant cannot be selected in the payload');
 select throws_ok($$select pg_temp.spec_save('foreign-category',p_patch=>'{"category_id":"99b60000-0000-4000-8000-000000000011"}',p_version=>null)$$,null,null,'foreign category cannot be attached');
 select throws_ok($$select pg_temp.spec_save('wrong-mpn',p_patch=>'{"manufacturer_sku":"CN-other"}')$$,'23514',null,'reference requires the precise variant');
@@ -106,7 +106,7 @@ select is((select count(*)::integer from public.products where id='99b60000-0000
 create temp table template_revision as select id,contract_version from public.spec_templates where key='chain' and tenant_id is null;
 update public.spec_template_fields set helper_text=coalesce(helper_text,'') || ' test' where template_id=(select id from template_revision) and spec_definition_id=(select id from public.spec_definitions where key='chain_speeds');
 select ok((select t.contract_version>r.contract_version from public.spec_templates t join template_revision r using(id)),'field changes invalidate the contract version');
-select throws_ok($$select pg_temp.spec_save('stale-config',p_reference=>null,p_version=>(select contract_version from template_revision))$$,'40001',null,'an editor cannot silently use changed metadata');
+select throws_ok($$select pg_temp.spec_save('stale-config',p_reference=>null,p_version=>(select contract_version from template_revision))$$,'PT409',null,'an editor cannot silently use changed metadata');
 set constraints all immediate;
 select pass('all deferred guards accept the final consistent state');
 select * from finish();

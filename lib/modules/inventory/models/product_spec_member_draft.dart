@@ -232,13 +232,21 @@ class ProductSpecMemberDraft {
 /// The whole member command is submitted with the parent, its expected
 /// revision and the same idempotency key. Archiving is reversible until Save.
 class ProductSpecMemberDrafts {
-  ProductSpecMemberDrafts(this.source)
-      : _active = {
+  ProductSpecMemberDrafts(ProductSpecMemberProfiles source)
+      : _source = source,
+        _active = {
           for (final p in source.profiles)
             p.id: ProductSpecMemberDraft.fromProfile(p)
         };
 
-  final ProductSpecMemberProfiles source;
+  ProductSpecMemberProfiles get source => _source;
+  ProductSpecMemberProfiles _source;
+
+  /// The product's sheet moved to [revision] through another door of this
+  /// same form (the size guide), without touching its components: what is
+  /// being edited here goes on from there.
+  void adoptRevision(int revision) => _source = _source.atRevision(revision);
+
   final Map<String, ProductSpecMemberDraft> _active;
   final Map<String, ProductSpecMemberDraft> _archiving = {};
   List<ProductSpecMemberDraft> get active => List.unmodifiable(_active.values);

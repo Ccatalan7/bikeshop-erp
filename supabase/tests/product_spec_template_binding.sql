@@ -90,7 +90,7 @@ select throws_ok($$select public.save_product_with_specs_v1(
  (select id from public.spec_templates where key='chain' and tenant_id is null),
  (select contract_version from public.spec_templates where key='chain' and tenant_id is null),'{}',
  (select spec_revision from public.products where id='99b80000-0000-4000-8000-000000000021'),null,'wrong-template',
- (select updated_at from public.products where id='99b80000-0000-4000-8000-000000000021'))$$,'40001',null,'old editor cannot save through former template');
+ (select updated_at from public.products where id='99b80000-0000-4000-8000-000000000021'))$$,'PT409',null,'old editor cannot save through former template');
 select lives_ok($$select public.save_product_with_specs_v1(
  '{"id":"99b80000-0000-4000-8000-000000000021","name":"Without category","sku":"BIND-NOCAT","price":101}',false,
  (select id from public.spec_templates where key='tire' and tenant_id is null),

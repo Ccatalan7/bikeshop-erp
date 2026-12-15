@@ -263,6 +263,27 @@ a.size-opt:hover{border-color:var(--ink)}
 .size-opt.on{border-color:var(--ink);background:var(--ink);color:#fff}
 .size-opt.off{border-color:#e3e7ee;color:#6b7686;background:linear-gradient(to top right,transparent calc(50% - .75px),#cbd2dc calc(50% - .75px),#cbd2dc calc(50% + .75px),transparent calc(50% + .75px)),#f6f7f9}
 span.size-opt.off{cursor:not-allowed}
+/* The size guide (canvas approved on 2026-12-15): each size says the height
+   it is for under its name, three to a row as wide as the column gives, and
+   a short table under the selector compares them. */
+.pick-head.guided{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px}
+.pick-note{font:400 13px/1.3 var(--body);color:var(--c-2nd)}
+.size-list.guided{display:grid;grid-template-columns:repeat(3,minmax(0,128px))}
+@container (min-width:542px){.size-list.guided{grid-template-columns:repeat(4,minmax(0,128px))}}
+.guided .size-opt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;height:60px;padding:0 4px;white-space:nowrap}
+.guided .size-opt b{font:600 18px/1 var(--head)}
+.guided .size-opt span{font:500 13px/1.2 var(--body)}
+.size-guide{margin:0 0 24px}
+.size-guide h2{margin:0 0 10px;font:600 16px/1.3 var(--head);letter-spacing:.5px;text-transform:uppercase;color:var(--ink)}
+.size-guide table{width:100%;border:1px solid var(--c-line);border-radius:12px;border-collapse:separate;border-spacing:0;overflow:clip;font:400 14px/1.4 var(--body);font-variant-numeric:tabular-nums;color:var(--ink)}
+.size-guide :is(th,td){padding:9px 14px;border-bottom:1px solid var(--c-line);text-align:left}
+.size-guide :is(th,td):first-child{width:22%}
+.size-guide :is(th,td):nth-child(3){width:32%;text-align:right}
+.size-guide thead th{font-weight:600;color:var(--c-2nd);background:color-mix(in srgb,var(--ink) 3%,#fff)}
+.size-guide tbody th{font-weight:700}
+.size-guide tbody tr:last-child>*{border-bottom:0}
+.size-guide tr[aria-current]>*{background:color-mix(in srgb,var(--ink) 7.5%,#fff)}
+.size-guide p{margin:10px 0 0;font:400 13px/1.45 var(--body);color:var(--c-2nd)}
 .avail{display:flex;flex-direction:column;gap:12px;margin:0 0 22px;padding:18px 20px;border:1px solid var(--c-line);border-radius:16px;background:#fbfcfd}
 .avail p{display:flex;align-items:flex-start;gap:12px;margin:0;font:500 14.5px/1.45 var(--body);color:var(--c-2nd)}
 .avail svg{flex:none;color:var(--ink)}
@@ -302,6 +323,10 @@ span.size-opt.off{cursor:not-allowed}
 .add{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 16px;border:0;border-radius:14px;background:var(--primary);color:#fff;font:700 16px var(--body);cursor:pointer;transition:background .2s}
 .add:hover{filter:brightness(1.1)}
 .add .done,.add.is-done .idle{display:none}.add.is-done .done{display:block}.add.is-done{background:var(--c-ok)}
+/* The button names the size it adds (2026-12-15): whole where it fits, with
+   the short word («Agregar · Talla S2») in a narrow column. */
+.add-tight,.add.is-done .add-size{display:none}
+@container (max-width:379px){.add-wide,.add.again .add-size{display:none}.add-tight{display:inline}}
 /* The phone's buy bar (2026-10-24): only under 768 px, while the form's
    button is out of sight; the chat button rises above it. */
 .buybar{display:none}
@@ -312,8 +337,17 @@ span.size-opt.off{cursor:not-allowed}
 .buybar-price{font:700 18px/1.2 var(--body);font-variant-numeric:tabular-nums;color:var(--ink)}
 .buybar-add{flex:none;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--primary);color:#fff;font:700 15px var(--body);cursor:pointer}
 .buybar-add .done,.buybar-add.is-done .idle{display:none}.buybar-add.is-done .done{display:block}.buybar-add.is-done{background:var(--c-ok)}
+/* With sizes: how many, and the size the button names. Each half of the
+   counter is its − or its +, with the number over both. */
+.buybar.sized{gap:10px}
+.buybar-qty{position:relative;flex:none;display:grid;grid-template-columns:1fr 1fr;width:104px;height:52px;border:1px solid #cdd4de;border-radius:12px;background:#fff;overflow:hidden}
+.buybar-qty button{display:flex;align-items:center;padding:0 11px;border:0;background:none;color:var(--ink);cursor:pointer}
+.buybar-qty button+button{justify-content:flex-end}
+.buybar-qty span{position:absolute;inset:0;display:grid;place-items:center;font:700 16px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink);pointer-events:none}
+.sized .buybar-add{flex:1;min-width:0;justify-content:center;height:52px;padding:0 12px}
+.sized .buybar-add span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .has-buybar .chat-fab{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-.has-buybar body{padding-bottom:72px}
+.has-buybar body{padding-bottom:76px}
 }
 /* The sticky bar's layer for sizes and colors (2026-11-21): a sheet from
    the bottom on a phone, a card in the middle on a wider screen. */
@@ -736,6 +770,8 @@ $_compactHeaderCss}
 .highlights{margin-top:20px}
 .cart{grid-template-columns:120px minmax(0,1fr)}
 .swatch-opt{width:64px;height:64px}
+.pick-note{display:none}.size-list.guided{grid-template-columns:repeat(3,minmax(0,1fr))}.guided .size-opt span{font-size:12px}
+.size-guide h2{font-size:15px}.size-guide :is(th,td){padding:9px 12px}.size-guide tbody>tr>*{padding-block:10px}
 .trust{grid-auto-flow:row;gap:14px}.trust li{flex-direction:row;align-items:flex-start;gap:14px}
 .pd-fold summary{padding:20px 0}.pd-fold summary h2{font-size:21px}
 .details{margin-top:48px;padding-block:42px}
