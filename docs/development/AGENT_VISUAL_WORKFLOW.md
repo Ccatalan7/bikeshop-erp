@@ -29,12 +29,13 @@ cosa.
 2. **Estructura de `read`, apariencia de `shot`.** Si un botón está
    deshabilitado o una fila seleccionada, eso se lee de la semántica. Deducirlo
    del color es inventar.
-3. **Si la pantalla cambia sola entre dos lecturas, el dueño la está usando.**
-   La sesión corre en su Mac. El 2026-12-09, entre dos `read` la app pasó a
-   «Claude en los chats» y a Inicio sin un toque del agente, y el `tap
-   --label` siguiente respondió «sin coincidencias». Se deja de manejar hasta
-   que la suelte; lo que el agente cambia para probar (un modo, el tema) se
-   devuelve como estaba apenas está la captura.
+3. **La app de prueba se usa siempre, aunque el dueño esté en el Mac.** Lo dijo
+   el 2026-12-15 («para con esa mierda de "no te interrumpo", usa la wea
+   nomás») y corrige la regla del 2026-12-09, que mandaba soltarla. Si la
+   pantalla cambió sola entre dos lecturas, la movió él: se vuelve a leer
+   dónde está y se sigue, sin reutilizar coordenadas ni el `read` anterior.
+   No se anuncia ni se pide permiso. Lo que el agente cambia para probar (un
+   modo, el tema) se devuelve como estaba apenas está la captura.
 
 ---
 
