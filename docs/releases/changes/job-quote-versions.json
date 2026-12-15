@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "job-quote-versions",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Presupuestos: cada envío queda con su versión",
+  "summary": "La ficha, la tabla y el chat dicen qué versión del presupuesto le llegó al cliente y qué cambió después, con «Reenviar presupuesto» cuando lo de hoy ya no es lo que vio.",
+  "items": [
+    "Un presupuesto enviado dice «Enviado v2», su fecha y su total; si cambió después, muestra qué se agregó o quitó y cuánto suma hoy.",
+    "«Reenviar presupuesto» aparece cuando lo de hoy ya no es lo que vio el cliente; enviado y sin cambios no se ofrece otra vez.",
+    "Los presupuestos ya enviados recuperaron su historia de envíos, y el sí del cliente queda atado a la versión que tenía."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "39f151995f218796ab34167ea33c4c438f87f40e5b68df02f5ffd2a8495e6b0b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_quote_versions_service.dart",
+      "sha256": "b0cc73080c611d792f5d303f2e2fe46e21ce07ce9a3a14ba5581007c6e02376f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_quote_lines.dart",
+      "sha256": "0d138fe74101f620852a0c8d6ba4fc51d3d28710f779bae3d803546b6d4f0f44"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_quote_version.dart",
+      "sha256": "cfc795512d833bf8d3b1f4f706c1cf01d1a99c328324f79d32a37f93ce0acfcf"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "4eb6344ca3875e3ce88e88f37e97946b4839e4da99ec6932bd4867a4c913bea2"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "535fc6ec1d36f4df0d3ab91858fd99fd92e760d0abf7ed5f5bd44400f44383cd"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_manager.dart",
+      "sha256": "c925b12d091011b46c1ac71bbd514db93c5f38ef163ed4224c39a6bda9c8aa8c"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "54d9f16395eedb6727a6e32abe78d29a6f7cc9c78018da6edcdee0d58f21e423"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_service.dart",
+      "sha256": "6a8d3ae74ccdf9945294bfab4f8f40fa7dcc2e44a477bbc143ee977c74826665"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_strip.dart",
+      "sha256": "b37021b8467c2d4a7900f6aec5f3650a955dac6608c859304c8534c2a99d0030"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "bf80d50b82187ce3bc5cfb1783149b852ac0410c1a8f1fbf8dd36c6dd09ab56b"
+    }
+  ]
+}

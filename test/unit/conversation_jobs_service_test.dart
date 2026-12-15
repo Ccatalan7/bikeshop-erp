@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_quote_version.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_stage.dart';
 import 'package:vinabike_erp/modules/messaging/services/conversation_jobs_service.dart';
 
@@ -156,6 +157,36 @@ void main() {
     test('un presupuesto sin sí dice su monto', () {
       final job = _job(_row(stage: 'con_cliente'));
       expect(conversationJobApprovalLine(job), r'Sin aprobación · $43.000');
+    });
+
+    test('un presupuesto que salió dice su versión y si cambió (bloque 2)', () {
+      final job = _job(_row(stage: 'con_cliente'));
+      final sent = JobQuoteHistory.fromMap({
+        'job_id': 'job-1',
+        'versions': [
+          {
+            'id': 'v1',
+            'version': 1,
+            'total': 43000,
+            'first_sent_at': '2026-12-09T20:15:00Z',
+            'last_sent_at': '2026-12-09T20:15:00Z',
+            'sends': 1,
+            'source': 'envio',
+          },
+        ],
+      });
+      expect(
+          conversationJobApprovalLine(job, quote: sent), r'Enviado v1 $43.000');
+      final changed = JobQuoteHistory(
+        jobId: 'job-1',
+        versions: sent!.versions,
+        pending: JobQuotePending.fromMap({
+          'total': 49000,
+          'changes': {'lines': [], 'discount': 0, 'amount': 6000},
+        }),
+      );
+      expect(conversationJobApprovalLine(job, quote: changed),
+          r'Enviado v1 $43.000 · Cambió +$6.000');
     });
 
     test('sin líneas, sin presupuesto', () {

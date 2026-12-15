@@ -5000,6 +5000,39 @@ no cambian, y el menú sigue ofreciendo todos.
   45,9 %, con una salida en el 18,4 %, quedó en la misma etapa en el 7,6 % y
   fue distinto en el 27,6 %, casi siempre un salto de varios pasos.
 
+### Las versiones del presupuesto (20261215040000)
+
+Es el bloque 2 del flujo del trabajo. Antes había un solo aviso `quote_ready`
+por trabajo, que cada reenvío pisaba: de los envíos anteriores quedaba el
+mensaje con su monto y nada decía qué líneas vio el cliente.
+
+- **La tabla.** `mechanic_job_quote_versions` guarda cada versión que le llegó
+  al cliente: número, total, `document` (la proyección del PDF,
+  `job_quote_document_projection_internal`, de la que el PDF se vuelve a dibujar
+  igual), `content_hash`, primer y último envío, cuántos envíos, el aviso y los
+  mensajes. Lo que vio el cliente no se edita (`trg_mechanic_job_quote_versions_guard`):
+  sólo se suman envíos. Va en el respaldo (204) y la restauración la trae antes
+  del sí que apunta a ella (37 frente a 42).
+- **Quién la escribe.** El aviso que sale (`trg_workshop_notices_quote_version`,
+  al pasar a `sent` con un mensaje nuevo, también el que sale después por la
+  pasada) llama a `mechanic_job_record_quote_version_internal`: con la misma
+  huella suma el envío a la última versión; si no, crea la siguiente. Nunca
+  frena el aviso: si falla, sale igual con una advertencia.
+- **La huella.** `mechanic_job_quote_content_hash_internal`: cada línea con su
+  nombre, cantidad, precio y total, el descuento y el total, normalizados. Otro
+  nombre con el mismo total es otra versión.
+- **El sí.** `mechanic_job_approvals.quote_version_id` (diferible, `on delete
+  set null`): un sí con alcance `quote` apunta a la última versión enviada antes
+  de él (`trg_mechanic_job_approvals_quote_version`, que no corre al restaurar).
+- **La lectura.** `mechanic_job_quote_versions_v1(job_ids)`: las versiones con
+  lo que cambió frente a la anterior (`mechanic_job_quote_diff_internal`, por
+  nombre de línea: agregada, quitada o cambiada, con su monto) y `pending`, lo
+  que cambió desde la última hasta hoy; nula si no cambió.
+- **La historia.** Al aplicarse, los presupuestos ya enviados se rehicieron de
+  sus mensajes (los que WhatsApp no devolvió): 31 versiones de 29 trabajos y 32
+  envíos, con `source = 'historia'` y sin líneas (`document` nulo), y 14 sí
+  atados a su versión. Dos trabajos tuvieron una segunda versión.
+
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
 - Con el sí del cliente, el equipo **mueve el trabajo al estado de partida**

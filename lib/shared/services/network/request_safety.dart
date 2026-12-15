@@ -173,6 +173,8 @@ const Set<String> _readsWithoutReadName = {
   'mechanic_job_next_steps_v1',
   'conversation_jobs_v1',
   'mechanic_job_change_context_v1',
+  // Las versiones del presupuesto (20261215040000).
+  'mechanic_job_quote_versions_v1',
   // R-93 (2026-12-14): `STABLE` o `IMMUTABLE` en todas sus definiciones, o
   // sea lecturas que la base no deja escribir. La prueba
   // `request_safety_database_reads_test.dart` lee las migraciones y exige

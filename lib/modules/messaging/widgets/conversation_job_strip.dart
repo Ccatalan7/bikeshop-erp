@@ -4,6 +4,7 @@ import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../bikeshop/models/bikeshop_models.dart' show jobStatusColorFromHex;
+import '../../bikeshop/models/job_quote_version.dart';
 import '../services/conversation_jobs_service.dart';
 
 /// La franja del trabajo, arriba del chat (B2.2, R-27): el número y la bici,
@@ -24,6 +25,7 @@ class ConversationJobStrip extends StatelessWidget {
     this.onStatusTap,
     this.onAction,
     this.nextStep,
+    this.quote,
   });
 
   /// El trabajo que se muestra.
@@ -48,11 +50,14 @@ class ConversationJobStrip extends StatelessWidget {
   /// encendido en el taller, reemplaza a la acción de la franja.
   final Widget? nextStep;
 
+  /// Las versiones del presupuesto del trabajo (flujo del trabajo, bloque 2).
+  final JobQuoteHistory? quote;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final approvalLine = conversationJobApprovalLine(job);
+    final approvalLine = conversationJobApprovalLine(job, quote: quote);
     final balanceLine = conversationJobBalanceLine(job);
     final action = conversationJobAction(job, canSendQuote: canSendQuote);
     final money = [

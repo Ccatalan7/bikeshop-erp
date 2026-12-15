@@ -16,6 +16,7 @@ import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/job_next_step_service.dart';
+import '../services/job_quote_versions_service.dart';
 import '../services/job_status_service.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import 'bike_fact_problems_snackbar.dart';
@@ -158,6 +159,8 @@ class _JobStepRun {
 
   void _refresh() {
     unawaited(JobNextStepService.shared.loadJobs([jobId]));
+    // Un envío o un sí cambian lo que dicen las versiones del presupuesto.
+    unawaited(JobQuoteVersionsService.shared.loadJobs([jobId]));
     onChanged?.call();
   }
 

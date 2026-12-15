@@ -83,6 +83,7 @@ import '../widgets/job_status_undo_snackbar.dart';
 import '../widgets/job_next_step_bar.dart';
 import '../widgets/job_next_step_runner.dart';
 import '../services/job_next_step_service.dart';
+import '../services/job_quote_versions_service.dart';
 import '../models/job_next_step.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
@@ -2100,6 +2101,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
     if (jobId != null) {
       JobNextStepService.shared.addListener(_onNextStepsChanged);
       unawaited(JobNextStepService.shared.loadJobs([jobId]));
+      // Las versiones del presupuesto (flujo del trabajo, bloque 2).
+      JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
       _requestedChatReviewLinesActionId = widget.chatReviewActionId;
       _chatReviewService = widget.chatReviewService ?? ChatReviewService();
       _chatReviewNotes = ChatReviewNotesController(
@@ -2333,6 +2336,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       RouteExitGuard.unregister(exitGuardScope, this);
     }
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
+    JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
     _unbindWorkspaceCloseGuard();
     _chatReviewNotes
       ?..removeListener(_onChatReviewNotesChanged)
@@ -18867,6 +18871,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           JobApprovalBlock(
             job: _existingJob!,
             approval: _jobApproval,
+            quoteHistory:
+                JobQuoteVersionsService.shared.historyFor(_existingJob!.id),
             busy: _jobApprovalBusy,
             onRegister: _registerJobApproval,
             onUndo: _undoJobApproval,
@@ -18920,6 +18926,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   Future<void> _loadJobApproval(String? jobId) async {
     if (jobId == null || jobId.isEmpty) return;
+    // Lo que vio el cliente y lo que cambió desde entonces, con la aprobación.
+    unawaited(JobQuoteVersionsService.shared.loadJobs([jobId]));
     final lines = _loadJobLineApprovals(jobId);
     try {
       final approval = await _jobApprovalService.activeForJob(jobId);
@@ -19748,6 +19756,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final jobId = job?.id;
     if (job == null || jobId == null) return;
     final result = await WhatsAppService().sendJobQuote(jobId: jobId);
+    if (result.sent) {
+      unawaited(JobQuoteVersionsService.shared.loadJobs([jobId]));
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
